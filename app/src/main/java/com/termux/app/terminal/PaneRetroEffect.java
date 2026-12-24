@@ -219,11 +219,11 @@ public final class PaneRetroEffect {
         + "        rgb = mix(rgb, float3(n), in5);\n"
         + "        a = mix(a, 1.0, in5);\n"
         + "    }\n"
-        // Power on: a bright line at the centre opening to the whole picture over the first 60 %;
-        // power off: the picture squashes into that line, which then fades.
+        // Power on: a bright line at the centre, held while the pane slides in, opening to the whole
+        // picture as it lands; power off: the picture squashes into that line, which then fades.
         + "    if (uEvent > 1.5 && uEvent < 3.5) {\n"
         + "        float off = step(2.5, uEvent);\n"
-        + "        float open = mix(smoothstep(0.0, 0.6, uEventT), 1.0 - smoothstep(0.0, 0.7, uEventT), off);\n"
+        + "        float open = mix(smoothstep(0.25, 0.85, uEventT), 1.0 - smoothstep(0.0, 0.7, uEventT), off);\n"
         + "        float fade = 1.0 - off * smoothstep(0.7, 1.0, uEventT);\n"
         + "        float from = abs(p.y - cy);\n"
         + "        float lineH = 2.0 * uDensity;\n"

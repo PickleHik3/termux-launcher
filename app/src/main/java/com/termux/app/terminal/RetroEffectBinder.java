@@ -195,9 +195,18 @@ public final class RetroEffectBinder {
         if (!PaneScreenEvent.mayFire(kind, mStyle.usesCrt(), ValueAnimator.areAnimatorsEnabled(),
             InputQuiet.isQuiet(), switchOn))
             return false;
-        if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random(), last)) return false;
+        long durationMs = kind.goesWithPanes() ? pacedMs(mView.getContext(), kind.durationMs) : kind.durationMs;
+        // Animation speed Off: the panes land at once, and there is nothing to play it over.
+        if (durationMs <= 0L) return false;
+        if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random(), last, durationMs)) return false;
         mView.postInvalidateOnAnimation();
         return true;
+    }
+
+    /** {@code ms} at the speed the panes slide at: Animation speed, and Android's own on its animators. */
+    static long pacedMs(@NonNull android.content.Context context, long ms) {
+        float system = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? ValueAnimator.getDurationScale() : 1f;
+        return Math.round(com.termux.app.AnimationSpeed.scale(context, ms) * (double) system);
     }
 
     @NonNull

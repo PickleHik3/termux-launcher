@@ -119,6 +119,14 @@ public class TerminalPaneController {
          * start a new shell).
          */
         default void onHostedFloatEnded(@NonNull HostedOwner owner) {}
+
+        /**
+         * {@code owner}'s terminal switches off and closes when it has. True when the panes beside it
+         * then slide over it, and its frame carries the line it is down to: it goes at that line.
+         */
+        default boolean onHostedFloatSwitchesOff(@NonNull HostedOwner owner) {
+            return false;
+        }
     }
 
     /** onSessionFinished outcomes. */
@@ -960,13 +968,24 @@ public class TerminalPaneController {
     }
 
     /**
-     * Runs {@code r} after {@code delayMs} on the pane host's thread: for a pane held on screen
-     * while its closing event plays. Returns false, posting nothing, when the host is not in a
-     * window, so the caller runs it at once instead of leaving it queued until a re-attach.
+     * Switches {@code session}'s pane off ({@link PaneScreenEvent.Kind#POWER_OFF}), whoever closes
+     * it, and then runs {@code gone}, which takes the pane away: once the picture is down to its line
+     * where the other panes slide over it, else once the line has faded. False, running nothing, when
+     * nothing plays (no CRT look, Screen events off, no motion, the host in no window): the caller
+     * takes the pane away at once.
      */
-    public boolean postOnHost(@NonNull Runnable r, long delayMs) {
-        if (!mHostView.isAttachedToWindow()) return false;
-        return mHostView.postDelayed(r, delayMs);
+    public boolean switchOff(@NonNull TerminalSession session, @NonNull Runnable gone) {
+        if (!mHostView.isAttachedToWindow()
+            || !screenEvent(session, PaneScreenEvent.Kind.POWER_OFF, true)) return false;
+        Window owner = windowOf(session);
+        boolean slides = owner != null && mHost.onHostedFloatSwitchesOff(owner.hostedOwner);
+        return mHostView.postDelayed(gone, RetroEffectBinder.pacedMs(mHostView.getContext(),
+            slides ? PaneScreenEvent.OFF_LINE_MS : PaneScreenEvent.Kind.POWER_OFF.durationMs));
+    }
+
+    /** Switches {@code session}'s pane on ({@link PaneScreenEvent.Kind#POWER_ON}): it has just opened. */
+    public void switchOn(@Nullable TerminalSession session) {
+        screenEvent(session, PaneScreenEvent.Kind.POWER_ON, false);
     }
 
     /**
