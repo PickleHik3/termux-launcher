@@ -28,7 +28,7 @@ import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
  * the only per-frame call, and it does no allocation.
  *
  * <p><b>Why the slab is drawn rather than laid out.</b> A child view sized to the frame would need
- * a measure/layout pass per frame, on a view tree whose accessory stack is deliberately frozen for
+ * a measure/layout pass per frame, on a view tree whose keyboard container is deliberately frozen for
  * exactly that reason. Drawing a {@link Drawable} into the frame costs one {@code setBounds} and
  * one {@code draw}, and the outline clip trims the overdrawn edge.
  *

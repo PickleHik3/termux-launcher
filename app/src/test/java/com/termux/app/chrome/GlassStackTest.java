@@ -336,13 +336,9 @@ public class GlassStackTest {
     }
 
     @Test
-    public void overGlassTheRimIsTheDocksVisibleStrengthAndUnderItTheFullGradient() {
-        // The dock's rim sits under its blurred backdrop, which lets about 0.4 of it through; a rim
-        // drawn over glass is matched to that, under every look.
+    public void aRimOverGlassIsFainterThanOneWithNothingUnderIt() {
         assertEquals(GlassTokens.RIM_OVER_GLASS_START,
             ((GradientRimDrawable) glass.rimDrawable(8f)).startColor());
-        assertEquals(GlassTokens.RIM_START,
-            ((GradientRimDrawable) glass.rimUnderGlass(8f)).startColor());
     }
 
     @Test

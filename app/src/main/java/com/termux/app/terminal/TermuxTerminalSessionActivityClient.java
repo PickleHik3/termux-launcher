@@ -1536,7 +1536,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // kitty.conf's cursor_trail* directives are read from the same file, at the same time.
             if (mHost.paneController() != null)
                 mHost.paneController().applyCursorTrailKittyConfig(config);
-            mHost.requestFlushDockGeometryUpdate();
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in applyTerminalFonts()", e);
         }

@@ -608,15 +608,6 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         return mPictures.size();
     }
 
-    /** Whether {@code drawable} is a live picture this recorder hands out. */
-    public boolean shows(@Nullable Drawable drawable) {
-        if (drawable == null) return false;
-        for (int i = 0; i < mPictures.size(); i++) {
-            if (mPictures.get(i).owns(drawable)) return true;
-        }
-        return false;
-    }
-
     @Nullable
     private LivePicture find(@NonNull View surface) {
         for (int i = 0; i < mPictures.size(); i++) {

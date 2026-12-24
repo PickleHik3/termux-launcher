@@ -26,9 +26,9 @@ import org.robolectric.util.ReflectionHelpers;
 
 /**
  * The in-app keyboard stands laid out while it is down: visible, with a height, below the
- * screen and cut by the stack's one writer ({@code StackRenderer}). A drag that begins over it
+ * screen and cut by its one writer ({@code KeyboardRenderer}). A drag that begins over it
  * found a keyboard band to choreograph and wrote its translation, alpha and clip, and the clip it
- * cleared (the writer's, which hides the laid-out keyboard) was a foreign write on the stack.
+ * cleared (the writer's, which hides the laid-out keyboard) was a foreign write on it.
  * A keyboard that is down has no band: the drawer leaves it alone. A keyboard that is up is
  * still the drawer's to move.
  */
@@ -150,10 +150,9 @@ public class AppDrawerLaidOutKeyboardTest {
     }
 
     private void applyBands(float p) {
-        ReflectionHelpers.callInstanceMethod(controller, "applyAccessoryBands",
+        ReflectionHelpers.callInstanceMethod(controller, "applyKeyboardBand",
             ReflectionHelpers.ClassParameter.from(float.class, p),
             ReflectionHelpers.ClassParameter.from(float.class, (float) HEIGHT),
-            ReflectionHelpers.ClassParameter.from(float.class, 0f),
             ReflectionHelpers.ClassParameter.from(float.class, 0f),
             ReflectionHelpers.ClassParameter.from(float.class, 0f),
             ReflectionHelpers.ClassParameter.from(boolean.class, false));

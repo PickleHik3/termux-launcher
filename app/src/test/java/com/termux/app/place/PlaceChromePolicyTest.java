@@ -38,26 +38,12 @@ public class PlaceChromePolicyTest {
         assertFalse(PlaceChromePolicy.appsRowShown(left));
         assertTrue("the letters are their own index",
             PlaceChromePolicy.azRowShown(left));
-        assertTrue("with no row to fill, the matches ride the floating strip",
-            PlaceChromePolicy.azIndexStandsAlone(left));
         assertTrue(PlaceChromePolicy.appsRailShown(left));
-        assertFalse(PlaceChromePolicy.appsRailOnRight(left));
         // The letters still hold the bottom, so the dock is still drawn.
         assertTrue(PlaceChromePolicy.dockShown(left));
 
         PlaceLayout right = layout(RowPlacement.RIGHT, true);
         assertTrue(PlaceChromePolicy.appsRailShown(right));
-        assertTrue(PlaceChromePolicy.appsRailOnRight(right));
-    }
-
-    @Test
-    public void theLettersStandAloneWhereverTheAppsRowIsNotOnTheBottom() {
-        assertFalse("with the apps row under them the matches land in it",
-            PlaceChromePolicy.azIndexStandsAlone(layout(RowPlacement.BOTTOM, true)));
-        assertTrue(PlaceChromePolicy.azIndexStandsAlone(
-            layout(RowPlacement.HIDDEN, true)));
-        assertFalse("the switch is off, so there is no index at all",
-            PlaceChromePolicy.azIndexStandsAlone(layout(RowPlacement.HIDDEN, false)));
     }
 
     @Test
@@ -75,7 +61,6 @@ public class PlaceChromePolicyTest {
         assertFalse(PlaceChromePolicy.appsRowShown(l));
         assertFalse(PlaceChromePolicy.appsRailShown(l));
         assertTrue(PlaceChromePolicy.azRowShown(l));
-        assertTrue(PlaceChromePolicy.azIndexStandsAlone(l));
         assertTrue(PlaceChromePolicy.dockShown(l));
     }
 
@@ -87,36 +72,18 @@ public class PlaceChromePolicyTest {
     }
 
     @Test
-    public void theIndexRidesTheAppsRowOnlyWhereTheyShareAnEdge() {
-        // The apps row along the bottom with the index stored on the left: it does not ride the
-        // row, it stands on the left, and moving the row alone never drags it across the screen.
+    public void theLettersStandOnTheirOwnStoredEdge() {
         PlaceLayout apart = layout(RowPlacement.BOTTOM, true, Edge.LEFT);
-        assertFalse(PlaceChromePolicy.azRidesAppsRow(apart));
-        assertTrue(PlaceChromePolicy.azIndexStandsAlone(apart));
         assertEquals(Edge.LEFT, PlaceChromePolicy.azBarEdge(apart));
 
-        // Both along the bottom — the shipped arrangement — is riding, and is unchanged.
-        PlaceLayout riding = layout(RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertTrue(PlaceChromePolicy.azRidesAppsRow(riding));
-        assertFalse(PlaceChromePolicy.azIndexStandsAlone(riding));
-        assertEquals(Edge.BOTTOM, PlaceChromePolicy.azBarEdge(riding));
-
-        // A rail is a column with no slots to fill, so an index sharing that edge stands alone.
-        PlaceLayout rail = layout(RowPlacement.LEFT, true, Edge.LEFT);
-        assertFalse(PlaceChromePolicy.azRidesAppsRow(rail));
-        assertTrue(PlaceChromePolicy.azIndexStandsAlone(rail));
-
-        // Standing alone: the stored edge is honoured, on every edge.
         for (Edge edge : Edge.values()) {
             PlaceLayout standalone = layout(RowPlacement.HIDDEN, true, edge);
-            assertTrue(PlaceChromePolicy.azIndexStandsAlone(standalone));
             assertEquals(edge, PlaceChromePolicy.azBarEdge(standalone));
         }
 
-        // The switch off: there is no index to place, and nothing rides anything.
+        // The switch off: there is no index to place.
         PlaceLayout off = layout(RowPlacement.BOTTOM, false, Edge.BOTTOM);
         assertFalse(PlaceChromePolicy.azRowShown(off));
-        assertFalse(PlaceChromePolicy.azRidesAppsRow(off));
     }
 
     /**

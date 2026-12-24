@@ -13,7 +13,6 @@ import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.launcher.drawer.AppDrawerRopeColumnView;
 import com.termux.app.launcher.paging.PageTickStrip;
-import com.termux.app.launcher.paging.PageTickStripView;
 import com.termux.app.theme.SchemeTone;
 
 import org.junit.Test;
@@ -35,7 +34,7 @@ import java.util.regex.Pattern;
 /**
  * The views themselves, on the band the user was looking at.
  *
- * <p>{@code GlassInkTest} proves the arithmetic; this proves the four views ask it the right
+ * <p>{@code GlassInkTest} proves the arithmetic; this proves the views ask it the right
  * question. Both A&ndash;Z rails, the page ticks and the brightness floors that are not allowed
  * back.</p>
  */
@@ -172,7 +171,6 @@ public class AzLightHaloTest {
             "TermuxActivity.java",
             "launcher/drawer/AppDrawerRopeColumnView.java",
             "launcher/paging/PageTickStrip.java",
-            "launcher/paging/PageTickStripView.java",
             "chrome/GlassInk.java",
         };
         // hsv[n] = Math.max(<non-zero>, ...) and Math.max(hsv[n], <non-zero>), either order.

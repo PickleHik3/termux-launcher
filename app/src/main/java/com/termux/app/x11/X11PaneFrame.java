@@ -1050,7 +1050,7 @@ public final class X11PaneFrame extends PaneContentFrame
             last[0] = now;
             moved[0] = true;
             // A docked keyboard moves the height once; the wait is for a height that takes more
-            // than one pass to land (the pad's host, the accessory stack, the overlay decision),
+            // than one pass to land (the pad's host, the keyboard's container, the overlay decision),
             // each its own layout. Every one that moves it starts the wait again, so the release
             // falls after the last, never between two.
             removeCallbacks(release);

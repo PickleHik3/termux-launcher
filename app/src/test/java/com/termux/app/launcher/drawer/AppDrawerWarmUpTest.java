@@ -24,7 +24,6 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.launcher.AppShelf;
 import com.termux.app.TermuxActivity;
-import com.termux.app.dock.TestDockLayouts;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -95,8 +94,6 @@ public class AppDrawerWarmUpTest {
 
         host = new FakeAppDrawerHost(activity, preferences);
         host.viewRoot = root;
-        host.dockLayout = TestDockLayouts.capsule(
-            activity.getResources().getDisplayMetrics().density, 16);
         host.appShelf = new AppShelf(new android.view.View(activity));
         controller = new AppDrawerController(host);
     }

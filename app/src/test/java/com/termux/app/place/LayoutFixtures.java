@@ -2,17 +2,11 @@ package com.termux.app.place;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.dock.DockGeometry;
-import com.termux.app.dock.DockGeometry.Half;
-import com.termux.app.dock.DockGeometry.Snapshot;
-import com.termux.app.dock.DockLayoutPolicy;
-import com.termux.app.dock.DockStyle;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.Edge;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.app.place.PlaceLayout.RowPlacement;
-import com.termux.app.wall.PageRef;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,18 +14,13 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Five real layouts the geometry policies are run through, so a number two phases work out
- * (one predicts or pre-sizes it, a later one settles it) is checked on every one of them and a
- * formula that diverges on one layout fails here instead of on a phone
- * ({@code project-docs/active/motion-invariants-2026-10-30.md} section 5).
+ * Real screens the geometry policies are run through, so a number two phases work out (one predicts
+ * or pre-sizes it, a later one settles it) is checked on every one of them.
  *
- * <p>Each fixture builds both sides the way the activity builds them: {@link #pass} fills a
- * {@link StackLayout.Input} as {@code setTerminalToolbarHeight} does for the place on screen, and
- * {@link #rest} fills a {@link StackLayout.RestInput} as {@code travelRestReservationPx} does for
- * a place the crossing reads while Home is committed. The flush rule is 0 on both sides (it only
- * acts with the keyboard down on a lone terminal), and the bottom status band is the one number
- * both sides are handed: the activity measures it twice (the live bar's host, and its Style's
- * thickness at rest), which these fixtures cannot reach.</p>
+ * <p>Each fixture builds both sides the way the activity builds them: {@link Fixture#pass} fills a
+ * {@link KeyboardRoom.Input} as {@code applyKeyboardGeometry} does for the page on screen, and
+ * {@link Fixture#rest} a {@link KeyboardRoom.RestInput} as {@code travelRestInput} does for a page a
+ * crossing reads.
  */
 public final class LayoutFixtures {
 
@@ -41,27 +30,12 @@ public final class LayoutFixtures {
     public static final float DENSITY = 2.625f;
     /** Pong's in-app keyboard, as the pass measures it. */
     public static final int KEYBOARD_PX = 670;
-    /** The floating keyboard's width share in the fixtures. */
-    public static final float FLOATING_KEYBOARD_WIDTH_SCALE = 0.9f;
-    /** Pong's gesture-navigation band, 24dp at 420 dpi. */
-    public static final int KEPT_BAND_PX = Math.round(24f * DENSITY);
-    /** A flush padding the terminal's rule might stand. */
-    public static final int FLUSH_PX = 30;
-    /** Pong's text row. */
-    public static final int TEXT_ROW_PX = 32;
 
     /** Home: its pinned apps alone along the bottom, no status bar of its own. */
-    public static final PlaceLayout HOME = new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM,
-        false, Edge.BOTTOM, KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5);
+    public static final PlaceLayout HOME = layout(KeyboardMode.RESIZE, KeyboardForm.DOCKED);
 
-    /** A window: its pinned apps along the bottom, the status bar on top. */
-    private static PlaceLayout window(@NonNull Edge statusEdge, @NonNull KeyboardForm form) {
-        return new PlaceLayout(statusEdge, RowPlacement.BOTTOM, false, Edge.BOTTOM, KeyboardMode.RESIZE, form, 4, 5);
-    }
-
-    /** The same window with its pinned apps standing under the keyboard (pong's). */
-    private static PlaceLayout appsUnder(@NonNull PlaceLayout window) {
-        return window.withSlot(Element.APPS, new Slot(false, Edge.BOTTOM, 0, true));
+    private static PlaceLayout layout(@NonNull KeyboardMode mode, @NonNull KeyboardForm form) {
+        return new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, false, Edge.BOTTOM, mode, form, 4, 5);
     }
 
     /** One real layout and the screen it stands on. */
@@ -69,235 +43,60 @@ public final class LayoutFixtures {
         @NonNull public final String name;
         public final int widthPx;
         public final int heightPx;
-        public final float density;
-        /** The in-app keyboard's height, docked; what a floating one would be, floating. */
-        public final int keyboardPx;
-        public final int textRowPx;
-        /** The Terminal's layout. */
+        /** The window's layout. */
         @NonNull public final PlaceLayout window;
         /** Home's layout. */
-        @NonNull public final PlaceLayout home;
-        /** The terminal's tiled panes. */
-        public final int paneCount;
-        /** Home's Dock design; the Terminal's is the tray unless {@link #withDesign} set it. */
-        @NonNull public final DockStyle homeDesign;
-        /** The Terminal's Dock design. */
-        @NonNull public final DockStyle terminalDesign;
+        @NonNull public final PlaceLayout home = HOME;
 
-        /** The navigation band the content keeps clear under the gesture pill; 0 stands none. */
-        public final int keptBandPx;
-        /** What the terminal's flush rule pads the stack by wherever it may act; 0 stands none. */
-        public final int flushPx;
-
-        Fixture(@NonNull String name, int widthPx, int heightPx, @NonNull PlaceLayout window,
-                int paneCount) {
-            this(name, widthPx, heightPx, window, HOME, paneCount);
-        }
-
-        Fixture(@NonNull String name, int widthPx, int heightPx, @NonNull PlaceLayout window,
-                @NonNull PlaceLayout home, int paneCount) {
+        Fixture(@NonNull String name, int widthPx, int heightPx, @NonNull PlaceLayout window) {
             this.name = name;
             this.widthPx = widthPx;
             this.heightPx = heightPx;
-            this.density = DENSITY;
-            this.keyboardPx = KEYBOARD_PX;
-            this.textRowPx = TEXT_ROW_PX;
             this.window = window;
-            this.home = home;
-            this.paneCount = paneCount;
-            this.homeDesign = DockStyle.GLASS_TRAY;
-            this.terminalDesign = DockStyle.GLASS_TRAY;
-            this.keptBandPx = 0;
-            this.flushPx = 0;
         }
 
-        private Fixture(@NonNull Fixture of, @NonNull DockStyle homeDesign,
-                        @NonNull DockStyle terminalDesign, @NonNull String name, int keptBandPx,
-                        int flushPx) {
-            this.name = name;
-            this.widthPx = of.widthPx;
-            this.heightPx = of.heightPx;
-            this.density = of.density;
-            this.keyboardPx = of.keyboardPx;
-            this.textRowPx = of.textRowPx;
-            this.window = of.window;
-            this.home = of.home;
-            this.paneCount = of.paneCount;
-            this.homeDesign = homeDesign;
-            this.terminalDesign = terminalDesign;
-            this.keptBandPx = keptBandPx;
-            this.flushPx = flushPx;
-        }
-
-        /**
-         * This fixture with a navigation band kept under the gesture pill and the terminal's
-         * flush rule padding the stack, so the foot and the flush padding are not 0.
-         */
-        @NonNull
-        public Fixture withFoot(int keptBandPx, int flushPx) {
-            return new Fixture(this, homeDesign, terminalDesign, name + " with a foot",
-                keptBandPx, flushPx);
-        }
-
-        /** This fixture with Home's dock in {@code design}. */
-        @NonNull
-        public Fixture withHomeDesign(@NonNull DockStyle design) {
-            return new Fixture(this, design, terminalDesign,
-                name + " (Home " + design + ")", keptBandPx, flushPx);
-        }
-
-        /** This fixture with the one Dock design both sides wear, as the setting is global. */
-        @NonNull
-        public Fixture withDesign(@NonNull DockStyle design) {
-            return new Fixture(this, design, design, name + " (" + design + ")", keptBandPx,
-                flushPx);
-        }
-
-        public boolean floatingKeyboard() {
-            return window.keyboardForm == KeyboardForm.FLOATING;
-        }
-
-        /**
-         * The keyboard's height as the stack lays it out: 0 for a floating one, which its own
-         * frame lays out ({@code KeyboardGeometryChoreographer#measureHeightPx}).
-         */
+        /** The keyboard's height as its container lays it out: 0 for one in its own frame. */
         public int keyboardLaidOutPx() {
-            return floatingKeyboard() ? 0 : keyboardPx;
+            return window.keyboardForm == KeyboardForm.FLOATING ? 0 : KEYBOARD_PX;
         }
 
+        private boolean overlays(@NonNull PageKind page) {
+            return KeyboardOverlayPolicy.overlays(page, page == PageKind.HOME ? home : window);
+        }
+
+        /** The geometry pass on {@code page}, on screen with its keyboard up or down. */
         @NonNull
-        public PlaceLayout layoutOf(@NonNull PageRef page) {
-            return page.isHome() ? home : window;
-        }
-
-        private Half half(@NonNull PlaceLayout layout, boolean dockFloating) {
-            return Half.builder(layout).floating(dockFloating).dockHeightScale(1.95f)
-                .design(layout == home ? homeDesign : terminalDesign).build();
-        }
-
-        /** The device's dock snapshot with {@code rows}' rows standing, on {@code arrangement}. */
-        @NonNull
-        public Snapshot snapshot(@NonNull PageRef rows, boolean dockFloating) {
-            return Snapshot.builder(half(home, dockFloating), half(window, dockFloating))
-                .density(density).widthPx(widthPx)
-                .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(density))
-                .pinnedSlotCount(7)
-                .preferencesAvailable(true)
-                .rows(rows).arrangement(layoutOf(rows))
-                .build();
-        }
-
-        /**
-         * The geometry pass on {@code page}, committed and on screen, keyboard up or down, filled
-         * the way the activity fills it.
-         */
-        @NonNull
-        public StackLayout.Input pass(@NonNull PageRef page, boolean keyboardUp,
-                                      boolean dockFloating) {
-            PlaceLayout layout = layoutOf(page);
-            boolean home = page.isHome();
-            StackLayout.Input in = new StackLayout.Input(snapshot(page, dockFloating));
-            in.toolbarShown = PlaceChromePolicy.dockShown(layout);
+        public KeyboardRoom.Input pass(@NonNull PageKind page, boolean keyboardUp, boolean floating) {
+            KeyboardRoom.Input in =
+                new KeyboardRoom.Input(KeyboardRoom.edgeGapPx(floating, DENSITY), page);
             in.keyboardShown = keyboardUp;
             in.keyboardHeightPx = keyboardUp ? keyboardLaidOutPx() : 0;
-            in.keyboardOverlays = KeyboardOverlayPolicy.overlays(place(page), layout);
-            in.dockOverlays = home;
-            in.flushAllowed = !home && paneCount <= 1;
-            final int flush = flushPx;
-            in.flush = (content, margin) -> flush;
+            in.keyboardOverlays = overlays(page);
+            in.overHome = page == PageKind.HOME;
             return in;
         }
 
         /** {@link #pass} laid out. */
         @NonNull
-        public StackLayout.Result settle(@NonNull PageRef page, boolean keyboardUp,
-                                         boolean dockFloating) {
-            return StackLayout.layout(pass(page, keyboardUp, dockFloating), new DockGeometry());
+        public KeyboardRoom.Result settle(@NonNull PageKind page, boolean keyboardUp,
+                                          boolean floating) {
+            return KeyboardRoom.layout(pass(page, keyboardUp, floating));
         }
 
-        /**
-         * {@code page}'s rest as a crossing reads it while {@code committed} is on screen, its
-         * keyboard up or down, filled the way the activity fills it.
-         */
+        /** {@code page}'s rest as a crossing reads it, its keyboard up or down. */
         @NonNull
-        public StackLayout.RestInput rest(@NonNull PageRef committed, @NonNull PageRef page,
-                                          boolean keyboardUp, boolean dockFloating) {
-            StackLayout.RestInput in = new StackLayout.RestInput(
-                snapshot(committed, dockFloating), page).ownRows();
+        public KeyboardRoom.RestInput rest(@NonNull PageKind page, boolean keyboardUp,
+                                           boolean floating) {
+            KeyboardRoom.RestInput in =
+                new KeyboardRoom.RestInput(KeyboardRoom.edgeGapPx(floating, DENSITY), page);
             in.keyboardShown = keyboardUp;
-            // The keyboard's last measured height while it is down; the pass's while it shows,
-            // which is 0 for a floating one.
-            boolean shownNow = committed.equals(page) && keyboardUp;
-            in.keyboardHeightPx = shownNow ? keyboardLaidOutPx() : keyboardPx;
-            in.keyboardOverlays = KeyboardOverlayPolicy.overlays(place(page), layoutOf(page));
+            in.keyboardHeightPx = keyboardLaidOutPx();
+            in.keyboardOverlays = overlays(page);
             return in;
         }
 
-        /**
-         * {@code page}'s rest as the per-rest card answer reads it, filled the way the activity's
-         * pass would: the kept band, the Terminal's rest flush padding, the keyboard measured
-         * with the foot it wears, and the floating-form keyboard parked in its room.
-         */
-        @NonNull
-        public RestCards.Rest cardsRest(@NonNull PageRef page, boolean keyboardUp,
-                                        boolean dockFloating) {
-            return cardsRest(page, keyboardUp, keyboardUp, dockFloating);
-        }
-
-        /**
-         * {@link #cardsRest} with the other side's own rest keyboard {@code otherKeyboardUp}
-         * ({@link SideCards#restKeyboardUp}): what the activity hands the answer for the side
-         * not in front, whatever the front's keyboard is.
-         */
-        @NonNull
-        public RestCards.Rest cardsRest(@NonNull PageRef page, boolean keyboardUp,
-                                        boolean otherKeyboardUp, boolean dockFloating) {
-            RestCards.Rest rest = cardsRestOf(page, keyboardUp, dockFloating);
-            // The other side's rest, one level, as the answer reads it.
-            rest.other = cardsRestOf(page.isHome() ? PageRef.TERMINAL : PageRef.HOME,
-                otherKeyboardUp, dockFloating);
-            return rest;
-        }
-
-        /** {@link #cardsRest} for one side alone: no other side's rest. */
-        @NonNull
-        public RestCards.Rest cardsRestOf(@NonNull PageRef page, boolean keyboardUp,
-                                          boolean dockFloating) {
-            StackLayout.Input pass = pass(page, keyboardUp, dockFloating);
-            StackLayout.Result r = StackLayout.layout(pass, new DockGeometry());
-            boolean floatingForm = floatingKeyboard();
-            boolean laidOut = keyboardLaidOutPx() > 0;
-            int foot = BottomInsets.keyboardFootPx(keptBandPx, BottomInsets.keyboardWearsFoot(
-                dockFloating || floatingForm, floatingForm, false, r.bandsUnderKeyboard,
-                laidOut));
-            RestCards.Rest rest = new RestCards.Rest(pass, page, widthPx, heightPx, density,
-                laidOut ? keyboardLaidOutPx() + foot : 0);
-            rest.keptBandPx = keptBandPx;
-            // The A-Z bar off the dock, as the activity measures its edge host: the letter band.
-            rest.azEdgeThicknessPx = RestCards.azPlacementOf(layoutOf(page))
-                == RestCards.AzPlacement.EDGE
-                ? com.termux.app.terminal.AccessoryStackLayoutPolicy.computeAzRowHeightPx(true,
-                    false, false, density) : 0;
-            rest.restFlushPaddingPx = settle(PageRef.TERMINAL, false, dockFloating).flushPaddingPx;
-            if (floatingForm) {
-                rest.floatingKeyboardRoom = floatingKeyboardRoom();
-                rest.floatingKeyboardHeightPx = keyboardPx;
-                rest.floatingKeyboardWidthScale = FLOATING_KEYBOARD_WIDTH_SCALE;
-            }
-            return rest;
-        }
-
-        /** The floating keyboard's room: the screen under the status bar. */
-        @NonNull
-        public ChromeShape.Box floatingKeyboardRoom() {
-            return new ChromeShape.Box(0f, Math.round(28f * density), widthPx, heightPx);
-        }
-
-        /** {@link #rest} from Home. */
-        public int restReservationPx(@NonNull PageRef page, boolean keyboardUp,
-                                     boolean dockFloating) {
-            return StackLayout.restReservationPx(rest(PageRef.HOME, page, keyboardUp,
-                dockFloating));
+        public int restReservationPx(@NonNull PageKind page, boolean keyboardUp, boolean floating) {
+            return KeyboardRoom.restReservationPx(rest(page, keyboardUp, floating));
         }
 
         @NonNull @Override public String toString() {
@@ -305,106 +104,17 @@ public final class LayoutFixtures {
         }
     }
 
-    /** The wall place a page stands for. */
-    @NonNull
-    public static PageKind place(@NonNull PageRef page) {
-        return page.isHome() ? PageKind.HOME : PageKind.TERMINAL;
-    }
-
-    /** Pong: dock rows under the docked keyboard, status bar on top. */
     public static final Fixture PONG = new Fixture("pong", 1080, 2412,
-        appsUnder(window(Edge.TOP, KeyboardForm.DOCKED)), 1);
-    /** The tl16 emulator: nothing under the keyboard. */
-    public static final Fixture TL16 = new Fixture("tl16", 1080, 2400,
-        window(Edge.TOP, KeyboardForm.DOCKED), 1);
+        layout(KeyboardMode.RESIZE, KeyboardForm.DOCKED));
+    /** A 1080x2400 phone whose keyboard floats over a Display page instead of resizing it. */
+    public static final Fixture OVERLAY = new Fixture("overlay keyboard", 1080, 2400,
+        layout(KeyboardMode.OVERLAY, KeyboardForm.DOCKED));
     /** Pong with a floating keyboard. */
     public static final Fixture FLOATING_KEYBOARD = new Fixture("floating keyboard", 1080, 2412,
-        appsUnder(window(Edge.TOP, KeyboardForm.FLOATING)), 1);
-    /**
-     * Pong with two panes. Stack layout takes no pane count; the panes only stand the flush
-     * absorption down ({@link StackLayout.Input#flushAllowed}), which the keyboard does too.
-     */
-    public static final Fixture SPLIT_PANE = new Fixture("split pane", 1080, 2412,
-        appsUnder(window(Edge.TOP, KeyboardForm.DOCKED)), 2);
+        layout(KeyboardMode.RESIZE, KeyboardForm.FLOATING));
 
     public static final List<Fixture> ALL = Collections.unmodifiableList(Arrays.asList(
-        PONG, TL16, FLOATING_KEYBOARD, SPLIT_PANE));
-
-    /** Pong with its keyboard split. */
-    public static final Fixture SPLIT_KEYBOARD = new Fixture("split keyboard", 1080, 2412,
-        appsUnder(window(Edge.TOP, KeyboardForm.SPLIT)), 1);
-    /** The A–Z bar as a row of the dock on both sides, Home's riding its pinned apps. */
-    public static final Fixture AZ_ON_DOCK = new Fixture("a-z on the dock", 1080, 2400,
-        new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5),
-        new PlaceLayout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM,
-            KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5), 1);
-
-    /**
-     * A new install's layouts: the Terminal shows the status bar on top and nothing along the
-     * bottom; Home is {@link #HOME}.
-     */
-    public static final Fixture DEFAULT_INSTALL = new Fixture("default install", 1080, 2412,
-        new PlaceLayout(Edge.TOP, RowPlacement.HIDDEN, false, Edge.BOTTOM,
-            KeyboardMode.RESIZE, KeyboardForm.DOCKED, 4, 5), HOME, 1);
-
-    /**
-     * The A–Z bar off the dock on {@code edge} on both sides: a bar of its own with a glass sheet
-     * of its own (#307), the rest of each side's layout as on pong.
-     */
-    private static Fixture azOn(@NonNull String name, @NonNull Edge edge) {
-        return new Fixture(name, 1080, 2412,
-            PONG.window.withSlot(Element.AZ, Slot.on(edge, 0)),
-            HOME.withSlot(Element.AZ, Slot.on(edge, 0)), 1);
-    }
-
-    /** The A–Z bar along the left edge on both sides (#307). */
-    public static final Fixture AZ_LEFT = azOn("a-z on the left edge", Edge.LEFT);
-    /** The A–Z bar along the left edge on both sides, longer on Home, which shows no dock (#307). */
-    public static final Fixture AZ_LEFT_APART = new Fixture("a-z on the left edge, apart", 1080,
-        2412, AZ_LEFT.window, AZ_LEFT.home.withSlot(Element.APPS,
-            AZ_LEFT.home.slot(Element.APPS).withHidden(true)), 1);
-    /** The A–Z bar along the top edge on both sides, under the status bar (#307). */
-    public static final Fixture AZ_TOP = azOn("a-z on the top edge", Edge.TOP);
-    /** The A–Z bar along the left edge on Home only: the Terminal shows none (#307). */
-    public static final Fixture AZ_LEFT_HOME_ONLY = new Fixture("a-z on Home's left edge only",
-        1080, 2412, PONG.window, HOME.withSlot(Element.AZ, Slot.on(Edge.LEFT, 0)), 1);
-    /** The A–Z bar as its pull tab on both sides: no band and no glass at rest (#307). */
-    public static final Fixture AZ_TAB = new Fixture("a-z as a pull tab", 1080, 2412,
-        AZ_ON_DOCK.window.withAzTab(true), AZ_ON_DOCK.home.withAzTab(true), 1);
-
-    /**
-     * The fixtures the per-rest card answer is held to: {@link #ALL}, pong and tl16 with a foot and flush padding, a split
-     * keyboard, the A–Z bar on the dock, on the left and the top edge, on Home's left edge alone
-     * and as its pull tab, the floating keyboard with a foot and a new install, each in every design. Kept apart from {@link #ALL}, whose numbers other tests pin.
-     */
-    @NonNull
-    public static List<Fixture> cardFixtures() {
-        List<Fixture> base = new ArrayList<>(ALL);
-        base.add(PONG.withFoot(KEPT_BAND_PX, FLUSH_PX));
-        base.add(TL16.withFoot(KEPT_BAND_PX, FLUSH_PX));
-        base.add(SPLIT_KEYBOARD);
-        base.add(AZ_ON_DOCK);
-        base.add(AZ_LEFT);
-        base.add(AZ_TOP);
-        base.add(AZ_LEFT_HOME_ONLY);
-        base.add(AZ_TAB);
-        base.add(FLOATING_KEYBOARD.withFoot(KEPT_BAND_PX, FLUSH_PX));
-        base.add(DEFAULT_INSTALL);
-        List<Fixture> out = new ArrayList<>();
-        for (Fixture fixture : base)
-            for (DockStyle design : DockStyle.CHOICES) out.add(fixture.withDesign(design));
-        return out;
-    }
-
-    /** Every fixture in each of the four Dock designs, worn on both sides (one setting). */
-    @NonNull
-    public static List<Fixture> allDesigns() {
-        List<Fixture> out = new ArrayList<>();
-        for (Fixture fixture : ALL)
-            for (DockStyle design : DockStyle.CHOICES) out.add(fixture.withDesign(design));
-        return out;
-    }
+        PONG, OVERLAY, FLOATING_KEYBOARD));
 
     /** {@link #ALL} as JUnit's {@code Parameterized} wants them, named by {@link Fixture#name}. */
     @NonNull

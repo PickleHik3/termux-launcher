@@ -69,7 +69,7 @@ public class ChromeRendererTest {
     public void manyApplyRequestsInOneFrameCostOneCommit() {
         chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_BACKDROPS);
+        chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
 
         assertTrue(chrome.isCommitPending());
         assertEquals("the apply is coalesced, not run inline", 0, surfaces.applied.size());
@@ -115,7 +115,7 @@ public class ChromeRendererTest {
     public void aRenderPassThatInvalidatesACropBooksOneMore() {
         surfaces.chrome = chrome;
         surfaces.applyRequestsScopes =
-            ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_DOCK_BACKDROP;
+            ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP;
         surfaces.applyRequestsRemaining = 2;   // the commit's apply, then the first render pass
 
         chrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
@@ -149,7 +149,7 @@ public class ChromeRendererTest {
     @Test
     public void aSettledApplyStandsInForThePendingRender() {
         chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-        ChromeSpec gateSpec = new ChromeSpec(false, true, 0, true, true, false, 1f, 12);
+        ChromeSpec gateSpec = new ChromeSpec(true, 0, true, 1f, 12);
 
         chrome.applySettled(gateSpec);
 
@@ -166,7 +166,7 @@ public class ChromeRendererTest {
     public void aSettledApplyThatLeavesACropStaleBooksOneMore() {
         surfaces.chrome = chrome;
         surfaces.applyRequestsScopes =
-            ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_DOCK_BACKDROP;
+            ChromeRenderer.SCOPE_ACCESSORY_RENDER | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP;
         surfaces.applyRequestsRemaining = 1;
         chrome.requestSync(ChromeRenderer.SCOPE_ACCESSORY_RENDER);
 
@@ -221,23 +221,6 @@ public class ChromeRendererTest {
         assertEquals(0, surfaces.applied.size());
         assertFalse(chrome.isRenderSyncPending());
         assertFalse(chrome.isCommitPending());
-    }
-
-    @Test
-    public void theDockScopeDoesNotWidenToTheKeyboardsOwnCrop() {
-        chrome.ledger().recordApplied(SurfaceDirtyLedger.Backdrop.ACCESSORY, 12, false,
-            new android.graphics.Rect(0, 0, 1, 1));
-        chrome.ledger().recordApplied(SurfaceDirtyLedger.Backdrop.IN_APP_KEYBOARD, 12, false,
-            new android.graphics.Rect(0, 0, 1, 1));
-
-        chrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS);
-
-        assertTrue(chrome.ledger().isDirty(SurfaceDirtyLedger.Backdrop.ACCESSORY));
-        assertFalse("only the paths that touched all three may invalidate the keyboard crop",
-            chrome.ledger().isDirty(SurfaceDirtyLedger.Backdrop.IN_APP_KEYBOARD));
-
-        chrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
-        assertTrue(chrome.ledger().isDirty(SurfaceDirtyLedger.Backdrop.IN_APP_KEYBOARD));
     }
 
     @Test
@@ -297,7 +280,6 @@ public class ChromeRendererTest {
         chrome.onWallpaperChanged();
 
         assertEquals(0, chrome.blurCache().residentRadiiCount());
-        assertTrue(chrome.ledger().isDirty(SurfaceDirtyLedger.Backdrop.ACCESSORY));
         assertEquals(0, surfaces.applied.size());
 
         mainLooper().idle();
@@ -324,56 +306,16 @@ public class ChromeRendererTest {
     }
 
     @Test
-    public void aMemoryTrimReleasesTheFramesAndMarksEverySurfaceDirty() {
+    public void aMemoryTrimReleasesTheFramesAndMarksTheKeyboardsCropStale() {
         chrome.blurCache().obtain(0, wallpaperFrame);
-        chrome.ledger().recordApplied(SurfaceDirtyLedger.Backdrop.IN_APP_KEYBOARD, 12, false,
-            new android.graphics.Rect(0, 0, 1, 1));
+        chrome.ledger().keyboardCut();
 
         chrome.onTrimMemory();
 
         assertEquals(0, chrome.blurCache().residentRadiiCount());
-        for (SurfaceDirtyLedger.Backdrop backdrop : SurfaceDirtyLedger.Backdrop.values())
-            assertTrue(backdrop.name(), chrome.ledger().isDirty(backdrop));
+        assertTrue(chrome.ledger().isKeyboardStale());
         assertEquals("a trim rebuilds on demand rather than rendering on the way out",
             0, surfaces.applied.size());
-    }
-
-    @Test
-    public void theBlurRecoveryRetryReRendersWhenABackdropIsMissing() {
-        surfaces.blurHealthy = false;
-        chrome.ledger().recordApplied(SurfaceDirtyLedger.Backdrop.IN_APP_KEYBOARD, 12, false,
-            new android.graphics.Rect(0, 0, 1, 1));
-
-        chrome.requestSync(ChromeRenderer.SCOPE_BLUR_HEALTH);
-        assertEquals(0, surfaces.applied.size());
-
-        mainLooper().idleFor(java.time.Duration.ofMillis(150));
-
-        assertTrue("an unhealthy blur invalidates every backdrop",
-            chrome.ledger().isDirty(SurfaceDirtyLedger.Backdrop.IN_APP_KEYBOARD));
-        assertEquals(1, surfaces.applied.size());
-    }
-
-    @Test
-    public void blurHealthIsNotPolledWhileTheChromeIsNotOnScreen() {
-        surfaces.visible = false;
-        surfaces.blurHealthy = false;
-
-        chrome.requestSync(ChromeRenderer.SCOPE_BLUR_HEALTH);
-        mainLooper().idleFor(java.time.Duration.ofMillis(500));
-
-        assertEquals(0, surfaces.applied.size());
-    }
-
-    @Test
-    public void blurHealthIsNotPolledWhileTheDockIsNotBlurred() {
-        surfaces.spec = new ChromeSpec(true, false, 0, false, true, false, 1f, 0);
-        surfaces.blurHealthy = false;
-
-        chrome.requestSync(ChromeRenderer.SCOPE_BLUR_HEALTH);
-        mainLooper().idleFor(java.time.Duration.ofMillis(500));
-
-        assertEquals(0, surfaces.applied.size());
     }
 
     @Test
@@ -513,7 +455,7 @@ public class ChromeRendererTest {
         chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertEquals("the first pass runs at once", 1, surfaces.terminalGlassFrostUpdates);
         chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
-        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST | ChromeRenderer.SCOPE_BACKDROPS);
+        chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST | ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
         chrome.requestSync(ChromeRenderer.SCOPE_TERMINAL_FROST);
         assertEquals("the rest wait for the first frame", 1, surfaces.terminalGlassFrostUpdates);
         assertTrue(chrome.isFrostHeldForFirstFrame());

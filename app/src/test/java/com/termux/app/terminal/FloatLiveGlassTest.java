@@ -135,7 +135,6 @@ public class FloatLiveGlassTest {
         picture.setReachTop(90);
         picture.aimAt(0, -90);
         assertEquals("the strip takes no slot", 1, recorder.size());
-        assertTrue(recorder.shows(picture.aimedDrawable()));
         // Either holder letting go leaves the other holding it.
         slab.setLivePicture(null);
         assertEquals(strip.livePicture(), picture);

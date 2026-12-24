@@ -226,10 +226,9 @@ public class SheetsControllerTest {
     // ------------------------------------------------------------------ interceptors
 
     @Test
-    public void thePaletteInterceptorMovesTheSearchFieldAndClaimsOnlyWithAKeyboard() {
+    public void anInterceptorClaimsOnlyWithAKeyboard() {
         mSheets.setCommandPaletteInterceptorActive(true);
         mSheets.setCommandPaletteInterceptorActive(false);
-        assertEquals(java.util.Arrays.asList(true, false), mHost.promptUnderPalette);
         assertTrue("no in-app keyboard, no claim", mHost.claims.isEmpty());
 
         mSheets.setTerminalSheetInterceptorActive(true);
@@ -405,7 +404,6 @@ public class SheetsControllerTest {
         int typingClaimRestores;
         int hostsMade;
         final List<String> claims = new ArrayList<>();
-        final List<Boolean> promptUnderPalette = new ArrayList<>();
         int barKeyboardRaises;
         boolean hasBar;
         int dockRestyles;
@@ -493,7 +491,6 @@ public class SheetsControllerTest {
         @NonNull @Override public com.termux.app.chrome.GlassSurfaceFactory chromeGlass() { return null; }
         @Override public float dpToPx(float dp) { return dp; }
         @Override public void flushPendingAccessoryGeometry() { }
-        @Override public void setPromptFieldUnderPalette(boolean under) { promptUnderPalette.add(under); }
         @Override public void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) {
             claims.add("claim palette=" + palette + " sheet=" + sheet + " drawer=" + drawer);
         }

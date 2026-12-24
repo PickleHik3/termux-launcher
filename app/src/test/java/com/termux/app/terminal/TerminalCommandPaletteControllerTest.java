@@ -270,7 +270,7 @@ public class TerminalCommandPaletteControllerTest {
     public void keysInTheStackNeverTakeTheDocksPlaceAsTheSeed() {
         FakeCommandPaletteHost host = hostWithViews();
         FrameLayout stack = new FrameLayout(host.context());
-        stack.setId(R.id.accessory_stack_container);
+        stack.setId(R.id.docked_keyboard_host);
         FrameLayout keys = new FrameLayout(host.context());
         keys.setId(R.id.inapp_keyboard_container);
         stack.addView(keys, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 350));

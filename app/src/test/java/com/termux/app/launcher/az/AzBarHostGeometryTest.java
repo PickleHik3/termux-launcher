@@ -16,12 +16,6 @@ public class AzBarHostGeometryTest {
         assertEquals(0, AzBarHostGeometry.footprintPx(-5, -5, 0));
     }
 
-    @Test
-    public void aTopHostIsTheBarAndTheAirAroundIt() {
-        assertEquals(58 + 16, AzBarHostGeometry.rowHeightPx(8, 58));
-        assertEquals(0, AzBarHostGeometry.rowHeightPx(0, 0));
-    }
-
     /**
      * The column is the band the stack hands it, end to end. It used to subtract a top status
      * bar's height and the dock's, which was true while the side stacks stood outside the content

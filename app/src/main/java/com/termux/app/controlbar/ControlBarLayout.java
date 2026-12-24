@@ -86,8 +86,8 @@ public final class ControlBarLayout {
     }
 
     /**
-     * The accessory stack as the bar reads it on every frame it rides: what it draws, at rest and
-     * as drawn, and whether another surface holds it. A part of {@link Host}.
+     * The launcher keyboard's container, the stack the bar stands on, as the bar reads it on every
+     * frame it rides: what it shows and whether another surface holds it. A part of {@link Host}.
      */
     public interface Stack {
         /**
@@ -104,25 +104,12 @@ public final class ControlBarLayout {
         }
 
         /**
-         * How far the stack's laid-out top stands above the top of what it draws
-         * ({@link ControlBarPlacement#emptyTopPx}): room the stack keeps for rows it does not show
-         * (v1's lanes and cards, which stand down under the bar). The bar stands on what is drawn,
-         * the keyboard or the rows over it, never on that room (pong, 11-28: a bar-tall gap over
-         * the keyboard). 0 when the stack draws from its top. As drawn on this frame: it moves the
-         * bar's ride only, never its layout ({@link #restingEmptyTopPx}).
+         * How far the container's top stands above the top of what it shows
+         * ({@link KeyboardDrawn#emptyTopPx}): a Floating keyboard keeps a gap over its card, and the
+         * bar stands its own margin over the card, not over that gap. 0 when it shows from its top.
          */
         default int emptyTopPx() {
             return 0;
-        }
-
-        /**
-         * {@link #emptyTopPx} at the stack's rest with the keyboard up or down
-         * ({@code keyboardUp}), translations left out:
-         * what the bar and the pages are laid out against, so a reveal, whose rows and keyboard
-         * move each frame, lays nothing out (review P2, 11-28).
-         */
-        default int restingEmptyTopPx(boolean keyboardUp) {
-            return emptyTopPx();
         }
 
         /**
@@ -173,7 +160,7 @@ public final class ControlBarLayout {
 
         /**
          * The launcher keyboard's bottom as drawn on this frame, in the stack's own coordinates,
-         * the cut its slide down takes counted ({@link StackDrawnTop#glassBottomPx}), or -1 when
+         * the cut its slide down takes counted ({@link KeyboardDrawn#glassBottomPx}), or -1 when
          * not known: the keyboard then counts as drawn down to the screen's edge. The peek card's
          * foot draws only below it ({@link KeyboardHandle#peekFootDrawnPx}).
          */
@@ -189,11 +176,6 @@ public final class ControlBarLayout {
         /** How far the keyboard's glass stands in from each side, in px: the peek card's sides. */
         default int keyboardSidePx() {
             return 0;
-        }
-
-        /** Whether the rows over the keyboard (Trmx's extra keys) draw anything on this frame. */
-        default boolean rowsDrawn() {
-            return false;
         }
 
         /**
@@ -236,7 +218,7 @@ public final class ControlBarLayout {
 
     /**
      * @param host the pages host (a RelativeLayout) the bar, the stack and the Workspaces stand in
-     * @param stack the accessory stack the bar stands on
+     * @param stack the keyboard's container the bar stands on
      * @param workspaces the tiling desktop's Workspaces, laid out against the bar
      */
     public ControlBarLayout(@NonNull ControlBar bar, @NonNull View host, @NonNull View stack,
@@ -788,7 +770,7 @@ public final class ControlBarLayout {
         Stack stack = mLauncher.stack();
         boolean behind = DockedSheet.sheetBehindKeyboard(stack.docked(), mBar.form().isRail(),
             mBar.view().getVisibility() == View.VISIBLE && !mBar.steppedAside(),
-            stack.keyboardOnSheet(), stack.rowsDrawn(),
+            stack.keyboardOnSheet(),
             android.os.Build.VERSION.SDK_INT);
         if (apply && behind != mSheetBehind) syncSheet();
         return behind;
@@ -892,7 +874,7 @@ public final class ControlBarLayout {
             mBar.rideHandle(0f);
             rideSearch(translationPx);
             syncFoot(settledBottomPx(marginPx()),
-                ControlBarPlacement.drawnStackPx(stackDrawnPx(true), restTranslationPx()));
+                ControlBarPlacement.drawnStackPx(stackDrawnPx(), restTranslationPx()));
             // Nothing to ride: the fold stands at the keyboard's rest.
             mBar.fold(foldAt(restTranslationPx()));
             rideSheet(restTranslationPx());
@@ -908,7 +890,7 @@ public final class ControlBarLayout {
             post();
         }
         // Laid out at the rest; what the frame draws (its rows' and keyboard's tops) is a ride.
-        int drawnStack = stackDrawnPx(false);
+        int drawnStack = stackDrawnPx();
         float drawn = translationPx;
         if (mLauncher.stack().held()) {
             // Held by another surface, the stack stands where that surface draws the keyboard
@@ -916,7 +898,7 @@ public final class ControlBarLayout {
             // the layout lands on when the keyboard goes down for real.
             float held = ControlBarPlacement.drawnStackPx(drawnStack,
                 mLauncher.stack().heldTranslationPx(restTranslationPx()));
-            float floor = ControlBarPlacement.drawnStackPx(stackRestPx(false),
+            float floor = ControlBarPlacement.drawnStackPx(stackDrawnPx(),
                 heldKeysPx());
             drawn = drawnStack - Math.max(held, floor);
         }
@@ -955,7 +937,7 @@ public final class ControlBarLayout {
         if (strip == null) return;
         float ty = !mBar.form().ridesKeyboard() || strip.getHeight() <= 0 ? 0f
             : ControlBarPlacement.rideTyPx(hostBottom() - strip.getBottom(), floorPx(),
-                stackDrawnPx(false), drawn, mSearchGapPx);
+                stackDrawnPx(), drawn, mSearchGapPx);
         if (strip.getTranslationY() != ty) strip.setTranslationY(ty);
     }
 
@@ -995,7 +977,7 @@ public final class ControlBarLayout {
         if (mBar.form().isRail() || mBar.view().getHeight() <= 0) {
             int kept = mLauncher.keptBottomPx();
             float keyboardTop = ControlBarPlacement.bottomAbovePx(kept,
-                ControlBarPlacement.drawnStackPx(stackDrawnPx(false), mStackTranslationPx), 0);
+                ControlBarPlacement.drawnStackPx(stackDrawnPx(), mStackTranslationPx), 0);
             above = Math.max(kept + mLauncher.stack().keyboardGapPx(), keyboardTop - mBar.cornerRadiusPx());
         } else {
             above = drawnOutlineTopAbovePx() - mBar.outlineCornerPx();
@@ -1153,15 +1135,13 @@ public final class ControlBarLayout {
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
         if (!mBar.homeInFront()) {
             boolean typing = typingFor(keyboardUp);
-            return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx,
-                mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(),
+            return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(), drawnOf(reservedStackPx), marginPx(),
                 px(formFor(keyboardUp, false).isRail() ? mBar.homeRailDp(typing) : mBar.homeLayoutDp(typing)));
         }
         ControlBarForm form = formFor(keyboardUp);
         boolean typing = typingFor(keyboardUp);
         int room = form == mBar.form() && typing == mBar.typing() ? roomPx(form) : thicknessPx(form, typing);
-        return ControlBarPlacement.topInsetPx(floorPx(), drawnOf(reservedStackPx,
-            mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(), room);
+        return ControlBarPlacement.topInsetPx(floorPx(), drawnOf(reservedStackPx), marginPx(), room);
     }
 
     /** Whether the bar stands beside Home's pages as a rail, not under them, whichever place is in front. */
@@ -1190,18 +1170,10 @@ public final class ControlBarLayout {
         return thicknessPx(form);
     }
 
-    /**
-     * {@code stackPx} less the room the stack keeps above what it draws: at its rest
-     * ({@code resting}, for layout) or as drawn on this frame (for the ride).
-     */
-    private int drawnOf(int stackPx, boolean resting) {
-        return drawnOf(stackPx, resting ? mLauncher.stack().restingEmptyTopPx(
-            mLauncher.launcherKeyboardShown()) : mLauncher.stack().emptyTopPx());
-    }
-
-    private static int drawnOf(int stackPx, int roomPx) {
+    /** {@code stackPx} less the room the stack keeps above what it draws ({@link Stack#emptyTopPx}). */
+    private int drawnOf(int stackPx) {
         int stack = Math.max(0, stackPx);
-        return stack - Math.min(stack, Math.max(0, roomPx));
+        return stack - Math.min(stack, Math.max(0, mLauncher.stack().emptyTopPx()));
     }
 
     /** The host's bottom inside its padding, where the bar's bottom margin counts from. */
@@ -1211,18 +1183,11 @@ public final class ControlBarLayout {
 
     /**
      * How tall what the stack draws is laid out above the host's bottom: from the top of its shown
-     * content, not of the room it keeps above it ({@link Stack#emptyTopPx}), at its rest or as
-     * drawn now; 0 while it is away.
+     * content, not of the room it keeps above it ({@link Stack#emptyTopPx}); 0 while it is away.
      */
-    private int stackDrawnPx(boolean resting) {
+    private int stackDrawnPx() {
         if (mStack.getVisibility() != View.VISIBLE || mStack.getHeight() <= 0) return 0;
-        return drawnOf(hostBottom() - mStack.getTop(), resting);
-    }
-
-    /** {@link #stackDrawnPx} at the stack's rest with the keyboard up or down ({@code keyboardUp}). */
-    private int stackRestPx(boolean keyboardUp) {
-        if (mStack.getVisibility() != View.VISIBLE || mStack.getHeight() <= 0) return 0;
-        return drawnOf(hostBottom() - mStack.getTop(), mLauncher.stack().restingEmptyTopPx(keyboardUp));
+        return drawnOf(hostBottom() - mStack.getTop());
     }
 
     /**
@@ -1235,14 +1200,14 @@ public final class ControlBarLayout {
 
     /** {@link #settledBottomPx(int)} over {@code floorPx}, the least the bar stands over ({@link #floorPx}). */
     private int settledBottomPx(int floorPx, int gapPx) {
-        return ControlBarPlacement.settledBottomPx(floorPx, stackDrawnPx(true),
+        return ControlBarPlacement.settledBottomPx(floorPx, stackDrawnPx(),
             restTranslationPx(), gapPx);
     }
 
     /** {@link #settledBottomPx(int, int)} at the rest a launcher keyboard on its way down is going to. */
     private int downRestBottomPx(int floorPx, int gapPx) {
-        return ControlBarPlacement.settledBottomPx(floorPx, stackRestPx(false),
-            com.termux.app.place.StackScene.keyboardTranslationPx(0f, heldKeysPx()), gapPx);
+        return ControlBarPlacement.settledBottomPx(floorPx, stackDrawnPx(),
+            com.termux.app.place.KeyboardScene.keyboardTranslationPx(0f, heldKeysPx()), gapPx);
     }
 
     /**
@@ -1253,10 +1218,10 @@ public final class ControlBarLayout {
      */
     private int stoodOnPx() {
         if (keyboardGoingDown()) {
-            return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackRestPx(false),
-                com.termux.app.place.StackScene.keyboardTranslationPx(0f, heldKeysPx()), 0);
+            return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(),
+                com.termux.app.place.KeyboardScene.keyboardTranslationPx(0f, heldKeysPx()), 0);
         }
-        return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(true),
+        return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(),
             restTranslationPx(), 0);
     }
 
@@ -1291,7 +1256,7 @@ public final class ControlBarLayout {
     /** The stack's translation at its rest now: the down keyboard's share, else 0. */
     private float restTranslationPx() {
         int down = mLauncher.launcherKeyboardShown() ? 0 : mLauncher.keyboardDownLaidOutPx();
-        return com.termux.app.place.StackScene.keyboardTranslationPx(0f, down);
+        return com.termux.app.place.KeyboardScene.keyboardTranslationPx(0f, down);
     }
 
     /** Writes the bar's layout for {@code form}; whether anything changed. */
@@ -1644,12 +1609,10 @@ public final class ControlBarLayout {
     /**
      * What the stack drawn {@code drawnStackPx} tall shows of it: all of it, but nothing while
      * the launcher's keyboard, its top, is cut away whole. A Docked keyboard laid out down wears
-     * the band under the pill as its foot and is cut with it ({@code BottomInsets#keyboardTravelHiddenPx}),
-     * so the laid-out stack counts that band though it draws nothing there.
+     * the band under the pill as its foot and is cut with it, so the laid-out stack counts that band though it draws nothing there.
      */
     private float drawnUnderPx(float drawnStackPx) {
         Stack stack = mLauncher.stack();
-        if (stack.rowsDrawn()) return drawnStackPx;
         return ControlBarPlacement.stackShownPx(drawnStackPx, stack.keyboardTopPx(),
             stack.keyboardBottomPx());
     }
@@ -1671,7 +1634,7 @@ public final class ControlBarLayout {
         // As the sheet the card runs on behind the keyboard: as far as the bar stands at the
         // keyboard-up rest, read off the laid-out stack, so the rise never outruns the glass.
         if (mSheetBehind) mFootReachPx = Math.max(mFootReachPx, Math.round(
-            ControlBarPlacement.bottomAbovePx(floorPx(), stackRestPx(true), marginPx())));
+            ControlBarPlacement.bottomAbovePx(floorPx(), stackDrawnPx(), marginPx())));
         return mFootReachPx;
     }
 

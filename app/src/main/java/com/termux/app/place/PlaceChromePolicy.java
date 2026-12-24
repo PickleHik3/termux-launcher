@@ -34,23 +34,6 @@ public final class PlaceChromePolicy {
     }
 
     /**
-     * The index riding the pinned apps row: the two of them on the same edge, with that row lying
-     * down.
-     *
-     * <p>Two things have to hold. The row has to lie along the top or the bottom, since a rail
-     * standing in a column has no slots along the index's own axis to fill with matches. And the
-     * index has to stand on that same edge itself — moving only the row never drags the index
-     * across the screen after it, and an index the user put on another edge keeps a bar of its own
-     * there. Sharing the edge is what riding <em>is</em>, so the index's stored slot is never
-     * overridden and {@link #azBarEdge} is simply what it says.
-     */
-    public static boolean azRidesAppsRow(@NonNull PlaceLayout layout) {
-        if (!appsShown(layout) || !azRowShown(layout)) return false;
-        Edge apps = appsEdge(layout);
-        return !apps.isOnSide() && layout.slot(Element.AZ).edge == apps;
-    }
-
-    /**
      * The alphabets row as a band of its own on its edge. With an apps row to ride the matches
      * land in that row; without one they ride a floating strip above the letters.
      */
@@ -76,15 +59,6 @@ public final class PlaceChromePolicy {
     }
 
     /**
-     * The index standing on its own, with no apps row to fill: the scrub shows its matches on a
-     * floating strip instead of in the row. A rail leaves it standing alone, which is what
-     * landscape has always done, and so does an edge of its own.
-     */
-    public static boolean azIndexStandsAlone(@NonNull PlaceLayout layout) {
-        return azIndexShown(layout) && !azRidesAppsRow(layout);
-    }
-
-    /**
      * The edge the alphabets bar draws on: the one it is stored on, always. Riding the pinned apps
      * row is the two of them sharing an edge rather than the row carrying the index around, so
      * there is nothing left here to override — a row moved to another edge leaves the index where
@@ -106,10 +80,6 @@ public final class PlaceChromePolicy {
     /** The pinned apps as a column on a screen edge — the rail. */
     public static boolean appsRailShown(@NonNull PlaceLayout layout) {
         return appsShown(layout) && appsEdge(layout).isOnSide();
-    }
-
-    public static boolean appsRailOnRight(@NonNull PlaceLayout layout) {
-        return appsShown(layout) && appsEdge(layout) == Edge.RIGHT;
     }
 
     /** Whether anything at all lands on the dock, which is what decides it is drawn. */

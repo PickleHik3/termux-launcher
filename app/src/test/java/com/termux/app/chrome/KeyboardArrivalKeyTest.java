@@ -105,7 +105,7 @@ public class KeyboardArrivalKeyTest {
         List<Object> arriving = keyOf(spec, backdrop);
         Drawable card = new ColorDrawable(Color.GRAY);
         held.hold(arriving, card);
-        ColorMatrix keys = chrome.ink().lastBandEvenOutMatrix(KEYBOARD);
+        ColorMatrix keys = chrome.ink().bandEvenOutMatrix(KEYBOARD, new Rect(KEYS));
         assertNotNull("the keyboard band is evened out", keys);
         int generation = chrome.ink().evenOutGeneration();
 
@@ -154,12 +154,10 @@ public class KeyboardArrivalKeyTest {
         assertEquals("frozen, a plain read answers nothing", null, frozen);
 
         chrome.ink().standBandEvenOutOver(KEYBOARD, new Rect(KEYS), terminalGround);
-        ColorMatrix stood = chrome.ink().lastBandEvenOutMatrix(KEYBOARD);
+        ColorMatrix stood = chrome.ink().bandEvenOutMatrix(KEYBOARD, new Rect(KEYS));
         assertNotNull("past the freeze the arriving end is worked out", stood);
         assertFalse("standing books nothing", chrome.isCommitPending());
         int token = chrome.ink().bandEvenOutChanges(KEYBOARD);
-        assertTrue("the card's own read before the hold keeps it",
-            same(stood, chrome.ink().bandEvenOutMatrix(KEYBOARD, new Rect(KEYS))));
         chrome.holdEvenOut();
         assertTrue("held through the travel",
             same(stood, chrome.ink().bandEvenOutMatrix(KEYBOARD, new Rect(KEYS))));

@@ -155,11 +155,10 @@ public class SeamCrossingTest {
 
     /** What one frame answered, copied out of the crossing's reused answers. */
     private static final class Step {
-        float fraction, progress, dockReveal, keyboardReveal, frameKeyboardReveal;
-        float fieldShare;
+        float fraction, progress, keyboardReveal, frameKeyboardReveal;
         float endShare;
-        boolean active, rowsSink, relayout, restyle, restyleShape, bandsMoved;
-        PageKind stackDressPage;
+        boolean active, relayout, restyle, restyleShape;
+        PageKind keyboardDressPage;
         PlaceLayout layout;
     }
 
@@ -202,18 +201,14 @@ public class SeamCrossingTest {
             step.fraction = fraction;
             step.active = crossing.other() != null;
             step.progress = SeamTravel.otherHalfProgress(frame, committed);
-            step.dockReveal = answers.dockReveal();
             step.keyboardReveal = answers.keyboardReveal();
             step.frameKeyboardReveal = frame.keyboardReveal;
             step.endShare = answers.endShare();
-            step.rowsSink = answers.rowsSink(100);
             step.relayout = answers.relayout();
             step.restyle = answers.restyle();
             step.restyleShape = answers.restyleShape();
-            step.bandsMoved = answers.bandsMoved();
-            step.stackDressPage = crossing.stackDressPage();
+            step.keyboardDressPage = crossing.keyboardDressPage();
             step.layout = crossing.layout();
-            step.fieldShare = crossing.searchFieldShare(here.dress.searchField() ? 1f : 0f);
             steps.add(step);
             return step;
         }
@@ -278,26 +273,20 @@ public class SeamCrossingTest {
 
     /**
      * Halves whose rows differ and stand them both keep the stack as it stands to the landing:
-     * nothing is laid out, dressed or sunk on the way, the rows stay whole and the keyboard
+     * nothing is laid out or dressed on the way, and the keyboard
      * follows the frame's own reveal.
      */
     private static void assertNothingStandsMidWay(@NonNull Drive drive) {
         for (Step step : drive.steps) {
             assertFalse("nothing to lay out at " + step.fraction, step.relayout);
             assertFalse("nothing to dress at " + step.fraction, step.restyle);
-            assertFalse("nothing sinks at " + step.fraction, step.rowsSink);
             assertNull(step.layout);
-            assertNull(step.stackDressPage);
-            assertEquals("the rows stay whole at " + step.fraction, 1f, step.dockReveal, EPSILON);
+            assertNull(step.keyboardDressPage);
             assertEquals("the keyboard keeps its own travel at " + step.fraction,
                 step.frameKeyboardReveal, step.keyboardReveal, EPSILON);
         }
     }
 
-    /**
-     * The one layout with its bottom rows in another order, outermost first: the window's, and
-     * Home's less the extra keys.
-     */
     private static PlaceLayout windowStacking(Element... outermostFirst) {
         PlaceLayout layout = window();
         for (int order = 0; order < outermostFirst.length; order++) {
@@ -347,16 +336,10 @@ public class SeamCrossingTest {
                 homeLayout, false);
     }
 
-
-
-
-    /** The bands and the Search field the other half rests with, drawn by the last frame. */
+    /** The other half's rest, drawn by the last frame. */
     private static void assertBandsLandOnTheOtherHalfsRest(@NonNull Drive drive) {
         Step last = drive.last();
         assertEquals(1f, last.progress, EPSILON);
-        assertEquals("all of the rows showing", 1f, last.dockReveal, EPSILON);
-        assertEquals("the Search field as the other half rests",
-            drive.there.dress.searchField() ? 1f : 0f, last.fieldShare, EPSILON);
         assertEquals("the stack is dressed alike on both halves", drive.here.stack,
             drive.there.stack);
     }
@@ -392,8 +375,7 @@ public class SeamCrossingTest {
                 .slow(0f, 0.7f).slow(0.7f, 0f);
             assertNothingStandsMidWay(drive);
             assertNull(drive.last().layout);
-            assertNull(drive.last().stackDressPage);
-            assertEquals(1f, drive.last().dockReveal, EPSILON);
+            assertNull(drive.last().keyboardDressPage);
             SeamCrossing.Landing landing = drive.crossing.land();
             assertFalse(landing.laidOut());
             drive.crossing.end();
@@ -413,7 +395,7 @@ public class SeamCrossingTest {
             assertFalse(landing.laidOut());
             drive.crossing.end();
             assertFalse(landing.redressesBack(from));
-            assertNull(drive.crossing.stackDressPage());
+            assertNull(drive.crossing.keyboardDressPage());
         }
     }
 
@@ -461,8 +443,7 @@ public class SeamCrossingTest {
             PageKind.HOME, home(), false).slow(0f, 0.8f).slow(0.8f, 0f);
         assertNothingStandsMidWay(drive);
         assertEquals(1f, drive.last().keyboardReveal, EPSILON);
-        assertEquals(1f, drive.last().dockReveal, EPSILON);
-        assertNull(drive.last().stackDressPage);
+        assertNull(drive.last().keyboardDressPage);
         assertFalse(drive.crossing.land().redressesBack(PageKind.HOME));
     }
 
@@ -503,181 +484,11 @@ public class SeamCrossingTest {
         SeamCrossing crossing = new SeamCrossing();
         Frame frame = PlaceChromeTravel.rest(PageKind.TERMINAL, new Rest(true, false));
         SeamCrossing.Answers answers = crossing.frame(frame, true, false, false);
-        assertEquals(frame.dockReveal, answers.dockReveal(), EPSILON);
         assertEquals(frame.keyboardReveal, answers.keyboardReveal(), EPSILON);
         assertFalse(answers.relayout());
         assertFalse(answers.moved());
         assertNull(crossing.layout());
         assertNull(crossing.other());
-    }
-
-    // ---- The rows the seam stands wear their own half's design ----
-
-    /** The Terminal with the pinned apps alone along the bottom and the bar on top. */
-    private static PlaceLayout appsOnlyWindow() {
-        return window()
-            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ).withHidden(true));
-    }
-
-    // ---- The dock's foot under the gesture pill ----
-
-
-    /** The foot's keyboard over a drive's frames, the live keyboard up throughout. */
-    private static List<Boolean> footKeyboards(@NonNull Drive drive, float... fractions) {
-        List<Boolean> out = new ArrayList<>();
-        Boolean previous = null;
-        for (float fraction : fractions) {
-            Step step = drive.step(fraction);
-            boolean keyboard = drive.crossing.footKeyboardUp(true);
-            // The foot is laid out by the geometry pass, which runs on the seam's relayout
-            // frames: it changes only there, never on a frame of its own.
-            if (previous != null && previous != keyboard)
-                assertTrue("the foot changes on a relayout frame, " + fraction, step.relayout);
-            if (previous != null && previous != keyboard)
-                assertTrue("out of sight, " + fraction, step.dockReveal
-                    <= 2f * SLOW * MAX_CURVE_SLOPE + EPSILON);
-            previous = keyboard;
-            out.add(keyboard);
-        }
-        return out;
-    }
-
-    private static float[] slowWay(float from, float to) {
-        int n = Math.round(Math.abs(to - from) / SLOW);
-        float[] out = new float[n + 1];
-        for (int i = 0; i <= n; i++) out[i] = from + (to - from) * i / n;
-        return out;
-    }
-
-    /**
-     * The developer's crossing: the Terminal with its keyboard up and the pinned apps alone, Home
-     * with the pinned apps and the index, keyboard down. Both stand rows, so no other rows are
-     * stood on the way and the foot answers the live keyboard throughout.
-     */
-    private static Drive footDrive(@NonNull PageKind from) {
-        Stored stored = homeLayoutOn();
-        return from == PageKind.HOME
-            ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                appsOnlyWindow(), true)
-            : drive(stored, PageKind.TERMINAL, appsOnlyWindow(), true, PageKind.HOME,
-                home(), false);
-    }
-
-    /** A Terminal with no dock rows at all, the bar alone: Home's rows slide in over it. */
-    private static PlaceLayout rowlessWindow() {
-        return window()
-            .withSlot(Element.APPS, Slot.on(Edge.BOTTOM, Element.APPS).withHidden(true))
-            .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ).withHidden(true));
-    }
-
-    /** The slide in: Home's rows rise over a window that stands none, keyboard down on Home. */
-    private static Drive slideInDrive() {
-        return drive(new Stored(), PageKind.TERMINAL, rowlessWindow(), false,
-            PageKind.HOME, home(), false);
-    }
-
-    @Test
-    public void theFootAnswersTheLiveKeyboardThroughoutWhenNoRowsAreStood() {
-        for (PageKind from : BOTH) {
-            Drive drive = footDrive(from);
-            List<Boolean> keyboards = footKeyboards(drive, slowWay(0f, 1f));
-            assertSame(SeamTravel.DockPlan.NONE,
-                SeamTravel.dockPlan(drive.here.layout, drive.there.layout));
-            for (int i = 0; i < keyboards.size(); i++) assertTrue("at " + i, keyboards.get(i));
-            // The settle reads the live keyboard, as it is then, and finds nothing held.
-            drive.crossing.land(across(from));
-            assertFalse(drive.crossing.footKeyboardUp(false));
-            assertTrue(drive.crossing.footKeyboardUp(true));
-            drive.crossing.end();
-        }
-    }
-
-    private static PageKind across(PageKind page) {
-        return page == PageKind.HOME ? PageKind.TERMINAL : PageKind.HOME;
-    }
-
-    @Test
-    public void aSlideInStandsTheFootOfTheArrivingHalfFromItsFirstFrame() {
-        Drive drive = slideInDrive();
-        List<Boolean> keyboards = footKeyboards(drive, slowWay(0f, 1f));
-        assertSame(SeamTravel.DockPlan.SLIDE_IN,
-            SeamTravel.dockPlan(drive.here.layout, drive.there.layout));
-        assertTrue("short of the other half the live keyboard answers", keyboards.get(0));
-        assertFalse("Home's rows own the foot by the end", keyboards.get(keyboards.size() - 1));
-        // Parity: the settle on Home reads the live keyboard, down there, and finds the same.
-        boolean travelled = keyboards.get(keyboards.size() - 1);
-        drive.crossing.land();
-        assertEquals(travelled, drive.crossing.footKeyboardUp(drive.there.keyboardUp));
-        drive.crossing.end();
-    }
-
-    @Test
-    public void aSlideInThatFallsBackPutsTheFootBackWithTheCommittedRows() {
-        Drive drive = slideInDrive();
-        float[] out = slowWay(0f, 0.7f);
-        float[] back = slowWay(0.7f, 0f);
-        float[] way = new float[out.length + back.length + 1];
-        System.arraycopy(out, 0, way, 0, out.length);
-        System.arraycopy(back, 0, way, out.length, back.length);
-        way[way.length - 1] = 0f;
-        List<Boolean> keyboards = footKeyboards(drive, way);
-        assertTrue("Home's rows had it on the way", keyboards.contains(false));
-        assertTrue("the live keyboard again", keyboards.get(keyboards.size() - 1));
-        drive.crossing.land();
-        assertTrue(drive.crossing.footKeyboardUp(true));
-        drive.crossing.end();
-    }
-
-    /**
-     * Pong round 12: the crossing landed on Home and ended, and the settle's first geometry pass
-     * still read the Terminal's keyboard up, so the foot dropped for a pass before the keyboard's
-     * state caught up. The travelled answer holds through the landing until the live keyboard
-     * agrees, for a few passes at most.
-     */
-    @Test
-    public void theFootHoldsThroughTheLandingUntilTheKeyboardStateLands() {
-        Drive drive = slideInDrive();
-        List<Boolean> keyboards = footKeyboards(drive, slowWay(0f, 1f));
-        boolean travelled = keyboards.get(keyboards.size() - 1);
-        assertFalse(travelled);
-        drive.crossing.land(PageKind.HOME);
-        // Landed, then ended: the page's commit has run, the keyboard has not yet gone.
-        assertEquals("through the commit", travelled, drive.crossing.footKeyboardUp(true));
-        drive.crossing.end();
-        assertEquals("crossing just ended, keyboard state not yet committed", travelled,
-            drive.crossing.footKeyboardUp(true));
-        // The keyboard's state lands: the live answer, the same, and the hold is gone.
-        assertEquals(travelled, drive.crossing.footKeyboardUp(false));
-        assertTrue("nothing held after", drive.crossing.footKeyboardUp(true));
-    }
-
-    @Test
-    public void aKeyboardThatNeverLandsGivesTheFootBackAfterAFewPasses() {
-        Drive drive = slideInDrive();
-        footKeyboards(drive, slowWay(0f, 1f));
-        drive.crossing.land(PageKind.HOME);
-        drive.crossing.end();
-        for (int i = 0; i < SeamCrossing.LANDED_FOOT_READS; i++)
-            assertFalse("held, pass " + i, drive.crossing.footKeyboardUp(true));
-        assertTrue("the fail-safe lets go", drive.crossing.footKeyboardUp(true));
-    }
-
-    @Test
-    public void aSlideThatFallsBackHoldsNothingAtItsLanding() {
-        Drive drive = slideInDrive();
-        footKeyboards(drive, slowWay(0f, 0.7f));
-        footKeyboards(drive, slowWay(0.7f, 0.6f));
-        // The wall went back to the Terminal without a frame under the swap to undo it.
-        drive.crossing.land(PageKind.TERMINAL);
-        drive.crossing.end();
-        assertTrue(drive.crossing.footKeyboardUp(true));
-    }
-
-    @Test
-    public void atRestTheLiveKeyboardAnswers() {
-        SeamCrossing crossing = new SeamCrossing();
-        assertTrue(crossing.footKeyboardUp(true));
-        assertFalse(crossing.footKeyboardUp(false));
     }
 
     // ---- Between two Home pages (#173 slice E) ----

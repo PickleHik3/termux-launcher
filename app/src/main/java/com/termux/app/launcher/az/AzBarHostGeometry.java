@@ -6,9 +6,7 @@ package com.termux.app.launcher.az;
  *
  * <p>The bar keeps the same letter band it has on the dock and the same chin beside it, so a bar
  * on any edge is the same thing to hit as the one along the bottom. On a side edge the host is a
- * column like the apps rail and the extra keys column, and it is one band on the same edge stack
- * as them, so three or four columns share one edge with none of them drawn over
- * ({@link com.termux.app.place.EdgeStackPolicy#contentInsets} adds the bands up).
+ * column beside the pages, which take the width it leaves.
  *
  * <p>Pure: no views, no resources, only densities and pixels.
  */
@@ -47,11 +45,6 @@ public final class AzBarHostGeometry {
      */
     public static int footprintPx(int edgeInsetPx, int marginPx, int thicknessPx) {
         return Math.max(0, edgeInsetPx) + 2 * Math.max(0, marginPx) + Math.max(0, thicknessPx);
-    }
-
-    /** A top host's height: the bar plus a margin above and below it. */
-    public static int rowHeightPx(int marginPx, int thicknessPx) {
-        return 2 * Math.max(0, marginPx) + Math.max(0, thicknessPx);
     }
 
     /**

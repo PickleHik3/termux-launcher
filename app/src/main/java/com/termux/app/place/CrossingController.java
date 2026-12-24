@@ -1,13 +1,10 @@
 package com.termux.app.place;
 
 import android.os.Trace;
-import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.R;
 import com.termux.app.chrome.ChromeRenderer;
 import com.termux.app.terminal.GeometryScheduler;
 
@@ -22,12 +19,6 @@ public final class CrossingController {
     /** What only the activity gives the crossing's driver. */
     public interface Host {
         // ---- window and views ------------------------------------------------------
-
-        /** The window's view of {@code id}, looked up afresh; null while it has none. */
-        @Nullable <T extends View> T findViewById(int id);
-
-        /** The window's view of {@code id}, found once per tree; null while it has none. */
-        @Nullable @SuppressWarnings("unchecked") <T extends View> T hotView(int id);
 
         /** The activity, as the Context the animation speed is read in. */
         @NonNull android.content.Context context();
@@ -86,17 +77,17 @@ public final class CrossingController {
          * Home page {@code pageId}'s own keyboard as a crossing end carries it
          * ({@link PlaceKeyboard#pageKeyboard}); the crossing rule's Q1. Read once per pager step.
          */
-        default int homePageKeyboard(int pageId) { return StackEnd.PAGE_KEYBOARD_REST; }
+        default int homePageKeyboard(int pageId) { return PlaceKeyboard.PAGE_REST; }
 
         /**
          * The two Home ends of a crossing between Home pages carry {@code leaving}'s and
-         * {@code arriving}'s keyboards ({@code StackRenderer#setHomePageKeyboards}).
+         * {@code arriving}'s keyboards ({@code KeyboardRenderer#setHomePageKeyboards}).
          */
         default void setHomePagesKeyboards(int leaving, int arriving) {}
 
         /**
          * The window end of a crossing from Home carries the arriving page's own keyboard where it
-         * differs from the Terminal's rest ({@code StackRenderer#setWindowEndKeyboard}).
+         * differs from the Terminal's rest ({@code KeyboardRenderer#setWindowEndKeyboard}).
          */
         default void setWindowEndKeyboard(boolean fromHome, boolean toHome,
                                           boolean arrivingRestKeyboardUp) {}
@@ -104,7 +95,7 @@ public final class CrossingController {
         /**
          * Two Home pages that differ only in their keyboard, which no crossing pairs: the stack's
          * scene reads the pager's travel for them, so the keyboard rides with its page and
-         * everything else stays ({@code StackRenderer#setEnds}). {@code progress} 0 is the page
+         * everything else stays ({@code KeyboardRenderer#setEnds}). {@code progress} 0 is the page
          * in front, 1 its neighbour.
          */
         default void rideHomePagesKeyboard(int leaving, int arriving, float progress,
@@ -180,12 +171,6 @@ public final class CrossingController {
         /** The look {@code page} wears. */
         com.termux.app.look.PageLook.Snapshot pageLookOf(@NonNull com.termux.app.wall.PageRef page);
 
-        /** The page the stack's rows stand for. */
-        com.termux.app.page.PageKind stackDressPage();
-
-        /** The stack as the geometry pass last applied it; null before one. */
-        @Nullable com.termux.app.place.StackLayout.Result appliedStack();
-
         /** The stack dressed again for the half it now stands in. */
         void restyleStackForDress(boolean shapeDiffers);
 
@@ -226,14 +211,6 @@ public final class CrossingController {
             return false;
         }
 
-        /**
-         * The keyboard's height the stack's container is laid out taller by while the keyboard is
-         * down; 0 otherwise. The dock's rows are the container less this.
-         */
-        default int keyboardDownLaidOutPx() {
-            return 0;
-        }
-
         /** The IME's lift, px. */
         int imeLiftPx();
 
@@ -245,9 +222,6 @@ public final class CrossingController {
         /** The room the content is reserved as applied. */
         int appliedContentReservationPx();
 
-        /** The terminal's flush padding it last rested with. */
-        int terminalRestFlushPaddingPx();
-
         /** The content held at the room it was committed with. */
         void beginTravelHold();
 
@@ -257,31 +231,13 @@ public final class CrossingController {
         /** A keyboard up on both places crosses from one material to the other. */
         void syncKeyboardMaterialTravel(@NonNull com.termux.app.place.PlaceChromeTravel.Frame frame);
 
-        // ---- dock ------------------------------------------------------------------
+        // ---- container -------------------------------------------------------------
 
-        /** One snapshot of both halves for the dock's geometry, rows standing for {@code rowsPage}. */
-        @NonNull com.termux.app.dock.DockGeometry.Snapshot dockSnapshot(@NonNull PlaceLayout arrangement, @NonNull com.termux.app.page.PageKind rowsPage);
+        /** The gap under the keyboard's container in this Style ({@link KeyboardRoom#edgeGapPx}). */
+        int keyboardEdgeGapPx(boolean floating);
 
-        /** {@code page}'s half of the dock's geometry. */
-        @NonNull com.termux.app.dock.DockGeometry.Half dockHalf(@NonNull com.termux.app.wall.PageRef page, @NonNull PlaceOrientation orientation, @NonNull PlaceLayout fallbackLayout);
-
-        /** Whether the dock's band ease runs. */
-        boolean dockBandEaseRunning();
-
-        /** The dock's slab dressed for the half it stands in. */
-        void restyleDockSurface();
-
-        /** The dock's translation the wall's travel owns, px. */
-        float dockTravelTranslationPx();
-
-        /** The place the slab's Dock design last travelled to; null for none. */
-        @Nullable com.termux.app.page.PageKind dockDesignTravelledTo();
-
-        /** The place the slab's Dock design travelled to. */
-        void setDockDesignTravelledTo(@Nullable com.termux.app.page.PageKind place);
-
-        /** A band only one half's dock carries following its page across the seam. */
-        void syncSeamBandShare(@NonNull com.termux.app.place.SeamCrossing.Answers seam);
+        /** How far below its layout the keyboard's container is drawn. */
+        float keyboardTravelPx();
 
         // ---- chrome travel state ---------------------------------------------------
 
@@ -298,9 +254,6 @@ public final class CrossingController {
 
         /** Records that something was moved or faded during this slide. */
         void setChromeTravelMoved(boolean moved);
-
-        /** Whether the prompt field stands under the palette. */
-        boolean promptFieldUnderPalette();
 
         /** A landing's re-dress still waiting for its post, had now. */
         void flushLandingRestyle();
@@ -398,8 +351,7 @@ public final class CrossingController {
         // the dock's dress at the chrome's progress into the other half.
         Trace.beginSection("Travel.answers");
         com.termux.app.place.SeamCrossing.Answers seam = mCrossing.frame(frame,
-            mHost.preferences() != null && mHost.chrome() != null, mHost.dockBandEaseRunning(),
-            mHost.promptFieldUnderPalette());
+            mHost.preferences() != null && mHost.chrome() != null, false, false);
         Trace.endSection();
         Trace.beginSection("Travel.blends");
         // The inks over each page's ground, and the keyboard toward a page where it is down,
@@ -407,8 +359,6 @@ public final class CrossingController {
         syncEndBlend(seam);
         // The band behind the system bar crosses with the bar's glass by the same share, written
         // by the top stack's renderer from the status travel below.
-        // A band only one half's dock carries follows its page across the seam.
-        mHost.syncSeamBandShare(seam);
         Trace.endSection();
         // The keyboard is never pre-rolled for a crossing (ADR 0030 section 5): it stays laid out on
         // a page that has it down, and one that is not laid out shows at the landing.
@@ -416,17 +366,9 @@ public final class CrossingController {
         // at rest, so nothing is given back or taken, and no pane resizes while it runs.
         // Across the seam the dock's rows and the status bar are the halves' own: the stack is
         // given the other half's rows where none of them shows, and their reveal is the seam's.
-        float dockReveal = syncSeamTravel(seam);
+        syncSeamTravel(seam);
         Trace.beginSection("Travel.stack");
-        int keyboardPx = mHost.travelKeyboardLaidOutPx();
-        int dockPx = travelDockLaidOutPx(keyboardPx);
-        // The stack as the crossing answers it (Crossing#stack): with a keyboard in the stack the
-        // rows sink into its top edge, since the stack's own translation carries the keyboard
-        // too, both moved by the translation.
-        boolean wasMoved = mHost.dockTravelTranslationPx() != 0f;
-        float translation = mCrossing.stack(seam, dockReveal, keyboardPx, dockPx,
-            travelDockRowsPx(keyboardPx));
-        if (translation != 0f || wasMoved) mHost.setChromeTravelMoved(true);
+        travelKeyboard(seam);
         Trace.endSection();
         // A keyboard up on both places crosses from one material to the other with the wall.
         Trace.beginSection("Travel.material");
@@ -555,8 +497,8 @@ public final class CrossingController {
     /** Whether the pager's travel drives the stack's two Home ends for the keyboard alone. */
     private boolean mHomeKeyboardRides;
     /** The step's pages' own keyboards ({@link Host#homePageKeyboard}); REST for none. */
-    private int mHomeStepFrontKeyboard = StackEnd.PAGE_KEYBOARD_REST;
-    private int mHomeStepTowardKeyboard = StackEnd.PAGE_KEYBOARD_REST;
+    private int mHomeStepFrontKeyboard = PlaceKeyboard.PAGE_REST;
+    private int mHomeStepTowardKeyboard = PlaceKeyboard.PAGE_REST;
 
     /**
      * The keyboard rides with its Home page on a pager step no crossing pairs: where the page in
@@ -567,21 +509,21 @@ public final class CrossingController {
     private void rideHomePagesKeyboard(int side, float progress) {
         int a = mHomeStepFrontKeyboard;
         int b = mHomeStepTowardKeyboard;
-        boolean rides = side != 0 && mHomeStepTowardId >= 0 && a != StackEnd.PAGE_KEYBOARD_REST
-            && b != StackEnd.PAGE_KEYBOARD_REST && a != b;
+        boolean rides = side != 0 && mHomeStepTowardId >= 0 && a != PlaceKeyboard.PAGE_REST
+            && b != PlaceKeyboard.PAGE_REST && a != b;
         if (!rides) {
             if (mHomeKeyboardRides) {
                 mHomeKeyboardRides = false;
-                mHost.setHomePagesKeyboards(StackEnd.PAGE_KEYBOARD_REST,
-                    StackEnd.PAGE_KEYBOARD_REST);
-                mHost.rideHomePagesKeyboard(StackEnd.PAGE_KEYBOARD_REST,
-                    StackEnd.PAGE_KEYBOARD_REST, 0f, KeyboardColumn.LEAVES_UNKNOWN);
+                mHost.setHomePagesKeyboards(PlaceKeyboard.PAGE_REST,
+                    PlaceKeyboard.PAGE_REST);
+                mHost.rideHomePagesKeyboard(PlaceKeyboard.PAGE_REST,
+                    PlaceKeyboard.PAGE_REST, 0f, KeyboardRide.LEAVES_UNKNOWN);
             }
             return;
         }
         mHomeKeyboardRides = true;
         mHost.rideHomePagesKeyboard(a, b, progress > 1f ? 1f : progress,
-            KeyboardColumn.leavesDirectionOf(side));
+            KeyboardRide.leavesDirectionOf(side));
     }
 
     /** Home's pager at rest: a keyboard pairing lets go and the page in front takes its keyboard. */
@@ -589,8 +531,8 @@ public final class CrossingController {
         mHomePagerMoved = false;
         if (mHomeKeyboardRides) {
             mHomeKeyboardRides = false;
-            mHost.rideHomePagesKeyboard(StackEnd.PAGE_KEYBOARD_REST, StackEnd.PAGE_KEYBOARD_REST,
-                0f, KeyboardColumn.LEAVES_UNKNOWN);
+            mHost.rideHomePagesKeyboard(PlaceKeyboard.PAGE_REST, PlaceKeyboard.PAGE_REST,
+                0f, KeyboardRide.LEAVES_UNKNOWN);
         }
         mHost.onHomePageAtRest();
     }
@@ -612,16 +554,15 @@ public final class CrossingController {
         mHomeStepTowardId = side != 0 && inRun && neighbour >= 0 && neighbour < ids.size()
             ? ids.get(neighbour) : -1;
         mHomeStepFrontKeyboard = mHomeStepFrontId >= 0 ? mHost.homePageKeyboard(mHomeStepFrontId)
-            : StackEnd.PAGE_KEYBOARD_REST;
+            : PlaceKeyboard.PAGE_REST;
         mHomeStepTowardKeyboard = mHomeStepTowardId >= 0
-            ? mHost.homePageKeyboard(mHomeStepTowardId) : StackEnd.PAGE_KEYBOARD_REST;
+            ? mHost.homePageKeyboard(mHomeStepTowardId) : PlaceKeyboard.PAGE_REST;
     }
 
     /**
      * A crossing between Home pages {@code hereId}, in front, and {@code thereId}, its neighbour,
      * modelled on the wall's (readSeamTravel): both ends with their dresses, arrangements resolved
-     * for their own ids, and rests from one snapshot holding the second Home half
-     * (DockGeometry.Snapshot#otherHome). Begun only where the two cross (SeamCrossing#crosses).
+     * for their own ids, and rests. Begun only where the two cross (SeamCrossing#crosses).
      * Whether it began.
      */
     private boolean beginHomePagesCrossing(int hereId, int thereId) {
@@ -653,15 +594,6 @@ public final class CrossingController {
         PlaceLayout thereLayout = thereArrangement.layout();
         // One keyboard across Home's pages: up on both or on neither, as it is now.
         boolean keyboardUp = mHost.committedKeyboardVisible() && !mHost.isKeyboardFloating();
-        // Both ends' docks at rest from one snapshot, the arriving page's as its second Home half.
-        com.termux.app.dock.DockGeometry.Snapshot rests =
-            mHost.dockSnapshot(hereLayout, com.termux.app.page.PageKind.HOME).toBuilder()
-                .otherHome(mHost.dockHalf(therePage, orientation, thereLayout))
-                .build();
-        com.termux.app.dock.DockLayout hereRest =
-            com.termux.app.dock.DockGeometry.compute(rests.restOf(herePage));
-        com.termux.app.dock.DockLayout thereRest =
-            com.termux.app.dock.DockGeometry.compute(rests.restOf(therePage));
         com.termux.app.place.SeamCrossing.Endpoint here =
             com.termux.app.place.SeamCrossing.Endpoint.of(herePage, hereDress,
                 mHost.pageLookOf(herePage), hereArrangement, hereLayout,
@@ -687,7 +619,7 @@ public final class CrossingController {
             == com.termux.app.launcher.home.HomePageTransition.SLIDE;
         mCrossing.begin(here, there,
             com.termux.app.place.SeamCrossing.Stage.of(mHost.isSplitPanesEnabled(), pagesSlide),
-            hereRest, thereRest, mHost.arrangementRevision());
+            mHost.arrangementRevision());
         return true;
     }
 
@@ -701,15 +633,9 @@ public final class CrossingController {
         Trace.beginSection("Home.pagesTravel");
         try {
             com.termux.app.place.SeamCrossing.Answers seam = mCrossing.frame(frame,
-                mHost.preferences() != null && mHost.chrome() != null, mHost.dockBandEaseRunning(),
-                mHost.promptFieldUnderPalette());
-            float dockReveal = syncSeamTravel(seam);
-            int keyboardPx = mHost.travelKeyboardLaidOutPx();
-            int dockPx = travelDockLaidOutPx(keyboardPx);
-            boolean wasMoved = mHost.dockTravelTranslationPx() != 0f;
-            float translation = mCrossing.stack(seam, dockReveal, keyboardPx, dockPx,
-                travelDockRowsPx(keyboardPx));
-            if (translation != 0f || wasMoved) mHost.setChromeTravelMoved(true);
+                mHost.preferences() != null && mHost.chrome() != null, false, false);
+            syncSeamTravel(seam);
+            float translation = travelKeyboard(seam);
             if (mCrossing.holdsContent()) mCrossing.coverAt(translation);
         } finally {
             Trace.endSection();
@@ -776,26 +702,7 @@ public final class CrossingController {
         // The crossing's two ends: the committed page and the one this frame reaches.
         com.termux.app.wall.PageRef herePage = mHost.endpointPageOf(mHost.lastWallPage());
         com.termux.app.wall.PageRef therePage = mHost.endpointPageOf(other);
-        // Both ends' docks at rest, worked out once as the crossing begins and held for its
-        // life (ADR 0012): an end's rest is its own (Stack layout), its rows in its dress, its
-        // Search field wholly in or out, nothing squeezed, whichever end is
-        // committed, so one snapshot answers both. A frame that reaches another page of the same
-        // half reads the ends' dresses again and the rests the crossing holds.
-        com.termux.app.dock.DockLayout hereRest;
-        com.termux.app.dock.DockLayout thereRest;
-        com.termux.app.dock.DockGeometry.Snapshot rests = null;
         Trace.endSection();
-        if (begins) {
-            Trace.beginSection("Seam.rests");
-            rests = mHost.dockSnapshot(committed, mHost.lastWallPage());
-            hereRest = com.termux.app.dock.DockGeometry.compute(rests.restOf(herePage));
-            thereRest = com.termux.app.dock.DockGeometry.compute(rests.restOf(therePage));
-            Trace.endSection();
-        } else {
-            hereRest = mCrossing.heldRest(herePage);
-            thereRest = mCrossing.heldRest(therePage);
-            if (hereRest == null || thereRest == null) return;
-        }
         Trace.beginSection("Seam.endpoints");
         boolean otherHome = therePage.isHome();
         // A keyboard in the stack, not one floating in a frame of its own: the committed half's
@@ -824,7 +731,7 @@ public final class CrossingController {
         Trace.beginSection("Seam.begin");
         mCrossing.begin(here, there,
             com.termux.app.place.SeamCrossing.Stage.of(mHost.isSplitPanesEnabled(), pagesSlide),
-            hereRest, thereRest, mHost.arrangementRevision());
+            mHost.arrangementRevision());
         Trace.endSection();
         if (!begins) return;
         Trace.beginSection("Seam.blends");
@@ -838,36 +745,6 @@ public final class CrossingController {
         // even-out they stand on, so the ground moving under them asks for no whole apply each
         // frame. The landing lets it go after its own frame (runLandingSettle).
         if (mHost.chrome() != null) mHost.chrome().holdEvenOut();
-        // Toward Home, the grid is given the room Home's dock leaves it at rest now, so it is laid
-        // out at its final size for the slide rather than re-measured at the landing.
-        if (otherHome && rests != null) {
-            Trace.beginSection("Seam.homeGrid");
-            applyArrivingHomeGridReserve(rests, therePage, thereRest, otherArrangement);
-            Trace.endSection();
-        }
-    }
-
-    /**
-     * The widget pane given the band Home's dock takes from it at rest, as a crossing toward Home
-     * begins: Home's own rows in its own dress, its status band and whether its keyboard comes up
-     * (Stack layout's rest), the figure Home's settle lays out. From here to the landing no pass
-     * hands it another (syncAccessoryStack).
-     */
-    private void applyArrivingHomeGridReserve(
-            @NonNull com.termux.app.dock.DockGeometry.Snapshot rests,
-            @NonNull com.termux.app.wall.PageRef homePage,
-            @NonNull com.termux.app.dock.DockLayout homeRest, @NonNull ResolvedArrangement home) {
-        View widgetPane = mHost.findViewById(R.id.widget_pane);
-        if (!(widgetPane instanceof com.termux.app.launcher.widget.WidgetPaneView)) return;
-        com.termux.app.place.StackLayout.RestInput in =
-            new com.termux.app.place.StackLayout.RestInput(rests, homePage);
-        in.toolbarShown = home.dockShown();
-        in.imeLiftPx = mHost.imeLiftPx();
-        in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
-        in.keyboardShown = mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isEnabled()
-            && mHost.wantsKeyboardOnEnter(com.termux.app.page.PageKind.HOME);
-        ((com.termux.app.launcher.widget.WidgetPaneView) widgetPane).setDockReservePx(
-            com.termux.app.place.StackLayout.restGridDockReservePx(in, homeRest));
     }
 
     /**
@@ -896,7 +773,7 @@ public final class CrossingController {
      * and from Home the Terminal's status bar is laid out as the slide starts, off screen with
      * its page. Returns the dock's reveal for this frame.
      */
-    private float syncSeamTravel(@NonNull com.termux.app.place.SeamCrossing.Answers seam) {
+    private void syncSeamTravel(@NonNull com.termux.app.place.SeamCrossing.Answers seam) {
         if (seam.relayout()) {
             Trace.beginSection("Wall.seamLayout");
             try {
@@ -910,18 +787,6 @@ public final class CrossingController {
                 // through the pass below (applyPlaceSizes).
                 if (seam.restyle()) mHost.restyleStackForDress(seam.restyleShape());
                 mHost.syncPlaceLayout();
-                // The slab's Dock design goes with the stack's dress, on the frame it changes
-                // halves while none of it shows — a slide in's first — so the dock rises as it
-                // rests and the settle has nothing to re-dress
-                // (SeamCrossing#stackDesign), whether a finger, a home press or a tap started it.
-                if (seam.restyle()) {
-                    com.termux.app.page.PageKind wears =
-                        mCrossing.seam().stackSearchFieldApart() ? mCrossing.seam().other() : null;
-                    if (wears != mHost.dockDesignTravelledTo()) {
-                        mHost.setDockDesignTravelledTo(wears);
-                        mHost.restyleDockSurface();
-                    }
-                }
                 // In this frame, so the stack's height the translation below reads is the new one.
                 mHost.geometryRequestNow(GeometryScheduler.Reason.PLACE_TRAVEL,
                     GeometryScheduler.ResizePolicy.AT_SETTLE);
@@ -930,7 +795,14 @@ public final class CrossingController {
             }
         }
         if (seam.moved()) mHost.setChromeTravelMoved(true);
-        return seam.dockReveal();
+    }
+
+    /** The keyboard drawn where this frame of the crossing has it; answers how far below its layout. */
+    private float travelKeyboard(@NonNull com.termux.app.place.SeamCrossing.Answers seam) {
+        boolean wasMoved = mHost.keyboardTravelPx() != 0f;
+        float translation = mCrossing.keyboard(seam, mHost.travelKeyboardLaidOutPx());
+        if (translation != 0f || wasMoved) mHost.setChromeTravelMoved(true);
+        return translation;
     }
 
     /** The end share last applied; NaN while none has been. */
@@ -992,10 +864,9 @@ public final class CrossingController {
     public int travelRestReservationPx(@NonNull com.termux.app.page.PageKind place,
                                         boolean keyboardShown) {
         com.termux.app.wall.PageRef side = mHost.arrangedPageOf(place);
-        com.termux.app.dock.DockGeometry.Snapshot snapshot =
-            mHost.dockSnapshot(mHost.arrangement().layout(), mHost.stackDressPage());
-        com.termux.app.place.StackLayout.RestInput in =
-            new com.termux.app.place.StackLayout.RestInput(snapshot, side).ownRows();
+        ResolvedArrangement own = mHost.arrangementOf(side);
+        com.termux.app.place.KeyboardRoom.RestInput in =
+            new com.termux.app.place.KeyboardRoom.RestInput(mHost.keyboardEdgeGapPx(own.floating()), side.kind);
         in.imeLiftPx = mHost.imeLiftPx();
         in.homeKeyboardAlwaysOn = mHost.homeKeyboardAlwaysOn();
         in.keyboardShown = keyboardShown;
@@ -1006,43 +877,10 @@ public final class CrossingController {
         // The place's own arrangement decides it, like its Style: the one on screen when it is the
         // committed place, else its half's stored layout.
         PlaceLayout placeLayout = place == mHost.lastWallPage()
-            ? mHost.arrangement().layout() : snapshot.half(side).layout;
+            ? mHost.arrangement().layout() : own.layout();
         in.keyboardOverlays = KeyboardOverlayPolicy.overlays(place == mHost.lastWallPage()
             ? KeyboardOverlayPolicy.keyboardPlace(place, mHost.displayWindowInFront()) : place,
             placeLayout);
-        // The Terminal's flush padding is part of its rest: the applied one while it is the place,
-        // else the one it last rested with, so Home's terminal page and the slide back are laid
-        // out at the height the landing settles at, not one padding taller.
-        in.flushPaddingPx = place != com.termux.app.page.PageKind.TERMINAL || keyboardShown ? 0
-            : place == mHost.lastWallPage()
-                ? (mHost.appliedStack() != null ? mHost.appliedStack().flushPaddingPx : 0)
-                : mHost.terminalRestFlushPaddingPx();
         return PageRoom.bottomInsetPx(in);
-    }
-
-    /**
-     * Everything else the stack lays out above the keyboard, and the margin under it: what has to
-     * slide down for the dock to leave the screen. A status bar standing along the bottom is a
-     * band of the same stack but not the dock's, so it is left out; it rides along with the
-     * container.
-     */
-    private int travelDockLaidOutPx(int keyboardPx) {
-        View stack = mHost.hotView(R.id.accessory_stack_container);
-        if (stack == null) return 0;
-        ViewGroup.LayoutParams params = stack.getLayoutParams();
-        int margin = params instanceof ViewGroup.MarginLayoutParams
-            ? Math.max(0, ((ViewGroup.MarginLayoutParams) params).bottomMargin) : 0;
-        return com.termux.app.place.PlaceChromeTravel.dockLaidOutPx(travelDockRowsPx(keyboardPx),
-            margin);
-    }
-
-    /** The dock's rows alone as the stack lays them out above the keyboard, without the margin. */
-    private int travelDockRowsPx(int keyboardPx) {
-        View stack = mHost.hotView(R.id.accessory_stack_container);
-        if (stack == null) return 0;
-        ViewGroup.LayoutParams params = stack.getLayoutParams();
-        int height = params != null && params.height > 0 ? params.height : 0;
-        return com.termux.app.place.PlaceChromeTravel.dockRowsLaidOutPx(height,
-            keyboardPx);
     }
 }

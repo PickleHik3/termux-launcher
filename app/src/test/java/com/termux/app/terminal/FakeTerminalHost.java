@@ -251,17 +251,6 @@ class FakeTerminalHost implements TerminalHost {
         record("setRootViewLoggingEnabled");
     }
 
-    /** The legend the terminal is currently showing, or null while no mode is up. */
-    public TerminalModeHintCard.Mode modeHint;
-
-    @Override public void showTerminalModeHint(TerminalModeHintCard.Mode mode) {
-        modeHint = mode;
-    }
-
-    @Override public void requestFlushDockGeometryUpdate() {
-        flushDockRequests++;
-    }
-
     // --- Settings ---
 
     @Override public TermuxAppSharedPreferences preferences() {

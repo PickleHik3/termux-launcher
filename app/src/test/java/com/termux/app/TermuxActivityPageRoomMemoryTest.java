@@ -122,7 +122,7 @@ public class TermuxActivityPageRoomMemoryTest {
         ReflectionHelpers.setField(mActivity, "mTerminalView", terminalView);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient", sessionClient);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalViewClient", viewClient);
-        ReflectionHelpers.setField(mActivity, "mAccessoryStackReady", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardHostReady", true);
         layout();
 
         ReflectionHelpers.callInstanceMethod(mActivity, "createPaneWallController",

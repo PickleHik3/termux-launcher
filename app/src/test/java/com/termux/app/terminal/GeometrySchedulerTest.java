@@ -82,7 +82,6 @@ public class GeometrySchedulerTest {
         mScheduler.request(Reason.KEYBOARD, ResizePolicy.NONE);
         mScheduler.request(Reason.INSETS, ResizePolicy.NOW);
         mScheduler.request(Reason.LAYOUT, ResizePolicy.NONE);
-        mScheduler.request(Reason.METRICS, ResizePolicy.NONE);
         mScheduler.request(Reason.KEYBOARD, ResizePolicy.NOW);
 
         assertEquals("one frame booked for all of them", 1, mHost.frames.size());
@@ -112,7 +111,7 @@ public class GeometrySchedulerTest {
         assertFalse(mScheduler.isGridHeld());
 
         // The reflow it released reports its new rows: the same facts again.
-        mScheduler.request(Reason.METRICS, ResizePolicy.NONE);
+        mScheduler.request(Reason.LAYOUT, ResizePolicy.NONE);
         mHost.layout();
 
         assertEquals(1, mHost.passes.size());
@@ -145,7 +144,6 @@ public class GeometrySchedulerTest {
             // Each frame of the fold moves the terminal's top and relayouts the pane host.
             mHost.key++;
             mScheduler.request(Reason.LAYOUT, ResizePolicy.NONE);
-            mScheduler.request(Reason.METRICS, ResizePolicy.NONE);
             mHost.layout();
             mHost.advance(16);
         }

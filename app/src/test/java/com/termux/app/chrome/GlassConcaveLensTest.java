@@ -112,7 +112,7 @@ public class GlassConcaveLensTest {
         float py = -by + GlassRefraction.concaveLipPx(GlassRefraction.concaveBandPx(density, 2f * by));
         GlassRefraction.concaveOffset(concave, 0f, py, bx, by, by, density);
         GlassRefraction.restBendOffset(convex, 0f, py, bx, by, by, look.thicknessPx(density),
-            0f, 0f, density);
+            density);
         assertTrue("concave samples further out (up)", concave[1] < 0f);
         assertTrue("convex samples further in (down)", convex[1] > 0f);
         assertEquals(1, GlassRefraction.CONCAVE_SIGN);
@@ -130,8 +130,8 @@ public class GlassConcaveLensTest {
         float hs = SLAB_DP * density / 2f;
         GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
         GlassSlab slab = GlassSlab.DEFAULT;
-        float w = GlassRefraction.lensZonePx(slab, hs, density, 1f, 0f, 0f, 0f);
-        float t = GlassRefraction.lensThicknessPx(slab, look.thicknessPx(density), hs, density, 1f, 0f);
+        float w = GlassRefraction.lensZonePx(slab, hs, density, 1f);
+        float t = GlassRefraction.lensThicknessPx(slab, look.thicknessPx(density), hs, density, 1f);
         float last = 0f;
         boolean folds = false;
         for (float y = STEP; y < hs; y += STEP) {

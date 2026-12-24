@@ -8,9 +8,6 @@ import androidx.annotation.NonNull;
 
 /**
  * The picture a glass surface's backdrop shows: what the effect on that view bends and blurs.
- * Today it is always {@link StoredPicture}, the shared pre-blurred wallpaper frame; the seam is
- * here so a live picture can stand in without the effect builder ({@link GlassEffects}) or the
- * install path knowing which one it has.
  */
 public interface GlassPicture {
 

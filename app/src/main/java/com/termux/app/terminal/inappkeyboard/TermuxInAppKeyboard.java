@@ -268,7 +268,6 @@ public final class TermuxInAppKeyboard {
     /** The user's edits to keys as stored when the layouts were last built ({@link KeyEdits}). */
     private String mKeyEditsStoredValue;
     private LayoutModifier.LayoutOptions mLayoutOptions;
-    private final int[] mLaunchWaveLocation = new int[2];
 
     @Nullable private VisibilityListener mVisibilityListener;
     private ShowReason mLastShowReason;
@@ -1624,20 +1623,6 @@ public final class TermuxInAppKeyboard {
         return true;
     }
 
-    /** Forwards the default-dock launch wave into the embedded key renderer. */
-    public void animateLaunchWave(int color, float originXOnScreen, float originYOnScreen) {
-        if (mKeyboardView == null || !isVisible()) return;
-        mKeyboardView.getLocationOnScreen(mLaunchWaveLocation);
-        mKeyboardView.animateLaunchWave(color, originXOnScreen - mLaunchWaveLocation[0],
-            originYOnScreen - mLaunchWaveLocation[1]);
-    }
-
-    /** Fades a launch modulation before keyboard or dock geometry is replaced. */
-    public void fadeOutLaunchWave() {
-        if (mKeyboardView != null)
-            mKeyboardView.fadeOutLaunchWave();
-    }
-
     private static void hideSystemImeViaInsets(Activity activity) {
         if (activity.getWindow() == null) return;
         androidx.core.view.WindowCompat.getInsetsController(activity.getWindow(),
@@ -1810,7 +1795,7 @@ public final class TermuxInAppKeyboard {
      * Yields to a real text field.
      *
      * @param keepKeyboardInPlace leave the embedded keyboard's container where it is instead of
-     *                            hiding it and relayouting the accessory stack — for a field under a
+     *                            hiding it and relayouting the keyboard's container — for a field under a
      *                            surface that already covers the keyboard and holds the stack's
      *                            geometry frozen, such as the open app drawer
      */
@@ -2134,7 +2119,7 @@ public final class TermuxInAppKeyboard {
             || scheme.resolvedKeyboardBackground() != null || !scheme.resolvedOverrides().isEmpty();
     }
 
-    /** The last palette handed to the view, for {@link #setGlassFace} to compare against. */
+    /** The last palette handed to the view. */
     @Nullable private juloo.keyboard2.Theme.Palette mAppliedPalette;
 
     /** Whether two palettes draw the same legends and caps, all that a face can move. */

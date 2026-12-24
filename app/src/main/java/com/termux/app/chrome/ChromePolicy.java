@@ -1,7 +1,6 @@
 package com.termux.app.chrome;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.settings.preferences.FrostStops;
 import com.termux.shared.termux.settings.preferences.LookGrid;
@@ -51,67 +50,6 @@ public final class ChromePolicy {
     }
 
     /**
-     * The default edge-to-edge dock and a glass-matched keyboard are one rectangular material.
-     * Render one backdrop through both instead of placing two independently cropped glass layers
-     * next to each other. Floating/capsule styling deliberately remains on its separate path.
-     */
-    public static boolean shouldUseUnifiedDefaultKeyboardGlassSurface(boolean toolbarShown,
-                                                                      boolean keyboardShown,
-                                                                      boolean roundedDockStyle,
-                                                                      boolean keyboardGlassSurface) {
-        return shouldUseUnifiedDefaultKeyboardGlassSurface(toolbarShown, keyboardShown,
-            roundedDockStyle, keyboardGlassSurface, true);
-    }
-
-    /**
-     * The same on the page the rows stand ({@code pageLiftsRows}, see {@code HomeKeyboardCover}):
-     * on a page no keyboard lifts (Home) the keyboard draws over the dock and wears its own coat
-     * of glass, so the two are never one surface and the dock's host stays above the keyboard's
-     * column at both keyboard states.
-     */
-    public static boolean shouldUseUnifiedDefaultKeyboardGlassSurface(boolean toolbarShown,
-                                                                      boolean keyboardShown,
-                                                                      boolean roundedDockStyle,
-                                                                      boolean keyboardGlassSurface,
-                                                                      boolean pageLiftsRows) {
-        return pageLiftsRows && toolbarShown && keyboardShown && !roundedDockStyle
-            && keyboardGlassSurface;
-    }
-
-    /**
-     * Whether that one expanded dock+keyboard surface is the material on screen yet, so the
-     * keyboard-local coat of the same glass can come off.
-     *
-     * <p>Two things can hold it back, and only one of them always applies. The geometry does: until
-     * the shared surface has actually laid out over the keyboard as well, taking the local coat off
-     * uncovers the wallpaper. The blurred crop only applies when there is a frame to blur — with the
-     * blur at 0, or under a live wallpaper that leaves Android holding no still, the tint alone is
-     * the whole material and there is no crop to wait for.</p>
-     *
-     * <p>Waiting for one anyway is what made the keyboard read darker than the band above it: the
-     * expanded surface already paints the dock's glass under the keyboard, and the local coat
-     * painted the same translucent glass again on top. Two coats of one material is a visibly
-     * darker keyboard, and no amount of matching the two recipes could have closed it.</p>
-     */
-    /**
-     * Whether the dock's glass host is laid out over the keyboard too: its bottom reaches the
-     * stack's bottom ({@code stackHeightPx}) and it is taller than the keyboard alone. The host
-     * stands below the stack's top by the lane slack and its top inset, so its height is never
-     * the stack's own.
-     */
-    public static boolean unifiedHostLaidOut(int hostBottomPx, int hostHeightPx,
-                                             int stackHeightPx, int keyboardHeightPx) {
-        return stackHeightPx > 0 && hostBottomPx >= stackHeightPx
-            && hostHeightPx > keyboardHeightPx;
-    }
-
-    public static boolean unifiedKeyboardSurfaceIsTheMaterial(boolean geometryReady,
-                                                              boolean blurEnabled,
-                                                              boolean cropReady) {
-        return geometryReady && (!blurEnabled || cropReady);
-    }
-
-    /**
      * The one gap between the screen's bottom edge and whatever surface stands on it: the dock's
      * rows, the keyboard under them, a status bar along the bottom, or the pane itself when the
      * stack is away. Floating keeps its card's gap ({@code capsuleBottomGapPx}); Docked is flush.
@@ -136,7 +74,7 @@ public final class ChromePolicy {
      *
      * @param ownGapPx the gap this host carries under itself before the allowance: a keyboard
      *                 floating in a frame of its own keeps the card's gap here; one standing in
-     *                 the accessory stack carries none, since the stack's own margin is the shared
+     *                 the keyboard's container carries none, since the stack's own margin is the shared
      *                 bottom edge gap ({@link #bottomEdgeGapPx}) for the keyboard and the dock alike
      */
     public static int keyboardChinBottomMarginPx(boolean capsule, int ownGapPx, int chinPx) {
@@ -164,37 +102,17 @@ public final class ChromePolicy {
             marginDp, capsule, density);
     }
 
+    /** The gap a Floating keyboard keeps above itself, dp. */
+    public static final int KEYBOARD_GAP_DP = 4;
+
     /**
-     * The keyboard host's top margin: a capsule in the stack keeps the keyboard gap above it; a
+     * The keyboard host's top margin: a capsule keeps the keyboard gap above it; a
      * floating card's host runs straight up to its grab handle, and a Docked slice is flush.
      */
     public static int keyboardHostTopMarginPx(boolean capsule, boolean floatingForm,
                                               float density) {
         return capsule && !floatingForm
-            ? com.termux.app.dock.UnderKeyboardBand.keyboardGapPx(density) : 0;
-    }
-
-    /**
-     * True when the scheme's background color or the opacity slider repaints the surface.
-     *
-     * <p>"Match all surfaces" outranks both. An edited keyboard scheme sets a background swatch,
-     * which used to drop the keyboard onto its own local surface painted in that colour — a
-     * surface no dock/status opacity write reaches, so the keyboard sat visibly lighter than
-     * every other surface until the keyboard section was reset. While surfaces are normalized the
-     * keyboard renders the shared material and the scheme keeps only its key colours.</p>
-     */
-    public static boolean hasInAppKeyboardBackgroundOverride(boolean surfacesNormalized,
-                                                             @Nullable Integer schemeBackgroundColor,
-                                                             int backgroundOpacityPercent,
-                                                             int sharedMaterialOpacityPercent) {
-        if (surfacesNormalized)
-            return false;
-        // Compare against the opacity the shared dock material actually renders, not a
-        // compile-time default: a detached row holding the shared number repaints nothing, and
-        // judging it against a constant is what let a default flip silently split the unified
-        // dock/keyboard/nav glass sheet on every install detached at the old value.
-        return schemeBackgroundColor != null
-            || backgroundOpacityPercent != sharedMaterialOpacityPercent;
+            ? Math.round(Math.max(0f, density) * KEYBOARD_GAP_DP) : 0;
     }
 
     /**

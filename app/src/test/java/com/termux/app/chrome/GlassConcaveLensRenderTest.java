@@ -87,7 +87,7 @@ public class GlassConcaveLensRenderTest {
         } else {
             GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
             GlassRefraction.restBendOffset(off, px, py, bx, by, by, look.thicknessPx(DENSITY),
-                0f, 0f, DENSITY);
+                DENSITY);
         }
     }
 
