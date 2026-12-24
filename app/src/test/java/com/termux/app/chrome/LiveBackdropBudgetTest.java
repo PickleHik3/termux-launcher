@@ -154,7 +154,9 @@ public class LiveBackdropBudgetTest {
             picture.recordNode(1084, height + 4);
             picture.groundScene(frame, 1, 0f, scene, new android.graphics.Rect(0, 200, 1080, 200 + height), 0);
         }
-        long held = picture.blurLayerBytes(1084, 844) + picture.sceneGroundBytes();
+        assertFalse("the scene has a ground", picture.mSceneRegion.isEmpty());
+        long held = picture.blurLayerBytes(1084, 844)
+            + LiveBackdrop.layerBytes(picture.mSceneRegion.width(), picture.mSceneRegion.height());
         assertTrue(held + " B held", held <= LiveBackdrop.MAX_LAYER_BYTES);
     }
 
