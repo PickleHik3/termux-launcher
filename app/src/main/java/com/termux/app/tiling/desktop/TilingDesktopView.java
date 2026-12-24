@@ -4412,14 +4412,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
 
-        /** The page's panes that wear a title line now, in no order. */
         @Nullable
         PaneFrame frameOf(long paneId) {
             return mFrames.get(paneId);
         }
 
+        /** The page's panes that wear a title line now, or whose bar is on its way to it or from it, in no order. */
         void linedFrames(@NonNull List<PaneFrame> out) {
-            for (PaneFrame frame : mFrames.values()) if (frame.inLine()) out.add(frame);
+            for (PaneFrame frame : mFrames.values()) if (frame.lineShare() >= 0f) out.add(frame);
+        }
+
+        /** Whether a pane's bar is on its way to the title line or from it. */
+        boolean barOnItsWay() {
+            for (PaneFrame frame : mFrames.values()) if (frame.barOnItsWay()) return true;
+            return false;
+        }
+
+        /** A pane's bar went on along its way to the title line or from it: the line shows as much. */
+        void barMoved() {
+            stripMoved();
         }
 
         /**
@@ -4823,8 +4834,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * How much of its title-lined panes shows in the page's viewport where the strip stands
          * now, 0 to 1, each pane counted against its own width (or the viewport's, if wider): one
          * whole at rest, two halves mid-swipe between two of them. A bare window's title line shows
-         * as much (spec 2026-12-16, a swipe between a bare and a split window). None on a page with
-         * a full-screen pane.
+         * as much (spec 2026-12-16, a swipe between a bare and a split window), and as near as a
+         * splitting window's bar stands to it. None on a page with a full-screen pane.
          */
         float lineShare() {
             float width = mViewport.getWidth();
@@ -4832,7 +4843,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float x = mStrip.getLeft() + mStrip.getTranslationX();
             float share = 0f;
             for (PaneFrame frame : mFrames.values()) {
-                if (!frame.inLine()) continue;
+                float near = frame.lineShare();
+                if (near <= 0f) continue;
                 // One that just came (another tab, a pane dropped here) is not laid out yet: it
                 // counts where it is placed, or the line goes away and comes back.
                 LayoutParams placed = (LayoutParams) frame.getLayoutParams();
@@ -4841,7 +4853,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 float wide = laid ? frame.getWidth() : placed.width;
                 float left = Math.max(0f, at);
                 float right = Math.min(width, at + wide);
-                if (right > left) share += (right - left) / Math.min(width, wide);
+                if (right > left) share += near * (right - left) / Math.min(width, wide);
             }
             return Math.min(1f, share);
         }
@@ -5264,10 +5276,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mNearLine;
         }
 
-        void setNearLine(float near) {
-            if (near == mNearLine || mBarLine == null) return;
+        /** Moves the bar that is on its way; true when it moved. */
+        boolean setNearLine(float near) {
+            if (near == mNearLine || mBarLine == null) return false;
             mNearLine = near;
             invalidate();
+            return true;
+        }
+
+        /** How much of the title line this pane's bar keeps out: all on it, as near as it stands on its way, below 0 for none. */
+        float lineShare() {
+            return inLine() ? 1f : barOnItsWay() ? mNearLine : -1f;
+        }
+
+        /** Whether the pane's own bar is on its way to or from the title line, at either end. */
+        private boolean barOnItsWay() {
+            return mBarLine != null;
         }
 
         /** Whether the pane's own top bar is on its way to or from the line under the top row. */
@@ -5414,8 +5438,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         // ---- the title line: the chrome draws this pane's bar on it (TitleLine.Content) ----
 
         @Override public void drawLine(@NonNull Canvas canvas, @NonNull View line, int bandTopPx, int ink) {
-            if (!inLine()) return;
-            if (mTabBar.setLineInk(ink)) mTabBar.prepare();
+            boolean onItsWay = barOnItsWay();
+            if (!inLine() && !onItsWay) return;
+            if (!onItsWay && mTabBar.setLineInk(ink)) mTabBar.prepare();
             line.getLocationInWindow(mLineAt);
             getLocationInWindow(mFrameAt);
             int saved = canvas.save();
@@ -5426,6 +5451,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             canvas.clipRect(deskLeft, 0, deskLeft + TilingDesktopView.this.getWidth(), line.getHeight());
             // The bar on the line's band, across wherever the pane stands now (it slides with a
             // swipe); its own place in the pane, where a press lands, is that band's at rest.
+            if (onItsWay) {
+                // Over the pane's own, which the line's glass covers as far as the line still shows.
+                canvas.translate(mFrameAt[0] - mLineAt[0], mFrameAt[1] - mLineAt[1]);
+                drawBar(canvas, ink);
+                canvas.restoreToCount(saved);
+                return;
+            }
             canvas.translate(mFrameAt[0] - mLineAt[0], bandTopPx - mTabBar.barBox().top);
             mTabBar.draw(canvas);
             WindowStateMark mark = markOf(mPaneId);
@@ -6140,18 +6172,42 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             // A title line's bar is drawn by the chrome's line, over the row's glass.
             if (hasTabBar() && !inLine()) {
-                float grown = shownWidth() - getWidth();
-                // On its way to or from a title line its parts go to where that has them.
-                BareLine line = mBarLine;
-                float left = line == null ? 0f : mTabBar.lineNameIn(line.left, line.cornerPx) * mNearLine;
-                float right = line == null ? 0f : mTabBar.linePillIn(line.right, line.cornerPx) * mNearLine;
                 int saved = canvas.save();
-                canvas.translate(0f, titleBarShiftPx() + barDownPx());
-                mTabBar.draw(canvas, grown, left, right);
+                leaveOutLine(canvas);
+                drawBar(canvas, 0);
                 canvas.restoreToCount(saved);
             }
             if (!mInFloat) drawBarTint(canvas);
             drawStateMark(canvas);
+        }
+
+        @NonNull private final Rect mLineClip = new Rect();
+
+        /** Leaves out of {@code canvas} what the title line this bar goes to or leaves covers now: its glass would show it twice. */
+        private void leaveOutLine(@NonNull Canvas canvas) {
+            View line = mLineView;
+            if (line == null || !barOnItsWay() || line.getVisibility() != VISIBLE) return;
+            if (!line.getClipBounds(mLineClip)) mLineClip.set(0, 0, line.getWidth(), line.getHeight());
+            if (mLineClip.isEmpty()) return;
+            line.getLocationInWindow(mLineAt);
+            getLocationInWindow(mFrameAt);
+            float down = mLineAt[1] - mFrameAt[1];
+            if (mBarLine.atBottom) canvas.clipRect(0f, 0f, shownWidth(), down + mLineClip.top);
+            else canvas.clipRect(0f, down + mLineClip.bottom, shownWidth(), shownHeight());
+        }
+
+        /** This frame's own title bar, where it stands now: on its own ground, or in a line's ink ({@code lineInk}). */
+        private void drawBar(@NonNull Canvas canvas, int lineInk) {
+            float grown = shownWidth() - getWidth();
+            // On its way to or from a title line its parts go to where that has them.
+            BareLine line = mBarLine;
+            float left = line == null ? 0f : mTabBar.lineNameIn(line.left, line.cornerPx) * mNearLine;
+            float right = line == null ? 0f : mTabBar.linePillIn(line.right, line.cornerPx) * mNearLine;
+            int saved = canvas.save();
+            canvas.translate(0f, titleBarShiftPx() + barDownPx());
+            if (lineInk == 0) mTabBar.draw(canvas, grown, left, right);
+            else mTabBar.drawOnLine(canvas, grown, left, right, lineInk);
+            canvas.restoreToCount(saved);
         }
 
         /** True while {@link #drawUnderLayerMask} draws the layer's corner mask, after the frame's clip. */

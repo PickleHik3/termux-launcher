@@ -777,7 +777,7 @@ final class LandingSlide {
         // will have it.
         if (mSplit && frame != mCarriedFrame) {
             frame.setContentShift(Math.round(r[10] + (r[15] - r[10]) * t), Math.round(r[11] + (r[12] - r[11]) * t));
-            frame.setNearLine(r[13] + (r[14] - r[13]) * t);
+            if (frame.setNearLine(r[13] + (r[14] - r[13]) * t)) page.barMoved();
             frame.setPictureRoom(Math.round(r[20] + (r[22] - r[20]) * t), Math.round(r[21] + (r[23] - r[21]) * t));
             frame.showLinesAbove(Math.round(Math.max(r[16], r[17])), Math.round(r[16] + (r[17] - r[16]) * t));
         }

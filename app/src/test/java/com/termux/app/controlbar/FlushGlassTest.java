@@ -31,4 +31,15 @@ public class FlushGlassTest {
         new FlushGlass(inner, ControlBarPlacement.FlushEdge.RIGHT, 30).setBounds(0, 0, 100, 400);
         assertEquals(new Rect(0, 0, 130, 400), inner.getBounds());
     }
+
+    @Test
+    public void aSheetDrawnInTakesItsRimAlong() {
+        ColorDrawable inner = new ColorDrawable(0xFF000000);
+        FlushGlass glass = new FlushGlass(inner, 0, 30, 0, 0);
+        glass.setBounds(0, 0, 400, 100);
+        glass.cut(-10, 80);
+        assertEquals(new Rect(0, -40, 400, 20), inner.getBounds());
+        glass.cut(0, 0);
+        assertEquals(new Rect(0, -30, 400, 100), inner.getBounds());
+    }
 }

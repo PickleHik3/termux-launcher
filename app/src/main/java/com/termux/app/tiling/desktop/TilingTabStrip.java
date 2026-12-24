@@ -716,13 +716,16 @@ final class TilingTabStrip {
         if (colour == mBarColour && fades == mFades && ink == mInk) return false;
         mBarColour = colour;
         mFades = fades;
-        if (ink != mInk) {
-            mInk = ink;
-            if (mPinMark != null) mPinMark.setTint(mInk);
-            tintIcons();
-        }
+        wearInk(ink);
         mLaidWidth = -1;
         return true;
+    }
+
+    private void wearInk(int ink) {
+        if (ink == mInk) return;
+        mInk = ink;
+        if (mPinMark != null) mPinMark.setTint(mInk);
+        tintIcons();
     }
 
     /**
@@ -1000,6 +1003,19 @@ final class TilingTabStrip {
             else canvas.drawRect(bar.left, bar.top, bar.right + grownPx, fade.top, mFill);
             canvas.drawRect(fade.left, fade.top, fade.right + grownPx, fade.bottom, mSeamPaint);
         }
+        drawParts(canvas, grownPx, left, right);
+    }
+
+    /** {@link #draw(Canvas, float, float, float)} over the title line's glass: in its {@code ink}, on no ground. */
+    void drawOnLine(@NonNull Canvas canvas, float grownPx, float left, float right, int ink) {
+        int own = mInk;
+        wearInk(ink);
+        drawParts(canvas, grownPx, left, right);
+        wearInk(own);
+    }
+
+    private void drawParts(@NonNull Canvas canvas, float grownPx, float left, float right) {
+        if (mTabs.isEmpty()) return;
         int saved = canvas.save();
         canvas.translate(left, 0f);
         drawParts(canvas, grownPx - left - right);

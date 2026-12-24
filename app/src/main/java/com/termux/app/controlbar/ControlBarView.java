@@ -1103,6 +1103,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // top runs square behind Android's status bar.
                     if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelowLeft && !mLineBelowRight) {
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
+                    } else if (mLineBelowLeft && mLineBelowRight && mLineBelowPx < topCornerPx()
+                            && JoinedCorner.CUTS) {
+                        // The line draws in shorter than the corner, which rounds into the spot again.
+                        float corner = topCornerPx();
+                        JoinedCorner.cardPart(mOutlinePath, mJoinedRoom, view.getWidth(), 0f, view.getHeight(),
+                            mFlush == ControlBarPlacement.FlushEdge.NONE ? 0f : -2f * corner,
+                            view.getHeight() + mLineBelowPx, corner);
+                        outline.setPath(mOutlinePath);
                     } else {
                         float[] radii = mOutlineRadii;
                         java.util.Arrays.fill(radii, topCornerPx());
@@ -1149,6 +1157,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     float half = (capsuleBottom - capsuleTop) / 2f;
                     mOutlinePath.addRoundRect(mApartTop.left, capsuleTop, mApartTop.right, capsuleBottom,
                         half, half, android.graphics.Path.Direction.CW);
+                    outline.setPath(mOutlinePath);
+                    return;
+                }
+                if (mLineAbove && mLineAbovePx < top && JoinedCorner.CUTS) {
+                    // The line on it draws in shorter than the corner, which rounds into the Dock again.
+                    JoinedCorner.cardPart(mOutlinePath, mJoinedRoom, view.getWidth(), mOutlineRect[1], mOutlineRect[3],
+                        mOutlineRect[1] - mLineAbovePx,
+                        mOutlineRect[3] + (mFlush == ControlBarPlacement.FlushEdge.BOTTOM ? 2f * top : 0f), top);
                     outline.setPath(mOutlinePath);
                     return;
                 }
@@ -5728,13 +5744,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Whether a bare window's title line is joined under the top spot's left and right ends (spec bare-single-window 2026-12-16). */
     private boolean mLineBelowLeft;
     private boolean mLineBelowRight;
+    /** How much of that line shows, px, as far as the corner: past it the two meet square. */
+    private int mLineBelowPx = Integer.MAX_VALUE;
+    @NonNull private final android.graphics.Path mJoinedRoom = new android.graphics.Path();
     /** Whether a bare window's title line stands on the Dock's top. */
     private boolean mLineAbove;
+    /** How much of that line shows, px, as far as the corner: past it the two meet square. */
+    private int mLineAbovePx = Integer.MAX_VALUE;
 
-    /** A title line stands on the Dock, or no longer: its top corners go square. Compares first. */
-    void setLineAbove(boolean above) {
-        if (above == mLineAbove) return;
+    /**
+     * A title line stands on the Dock, or no longer: its top corners go square. {@code shownPx} of the
+     * line shows: shorter than the corner, the corner rounds into the Dock again. Compares first.
+     */
+    void setLineAbove(boolean above, int shownPx) {
+        int px = Math.min(shownPx, Math.round(outlineCornerPx()) + 1);
+        if (above == mLineAbove && (!above || px == mLineAbovePx)) return;
         mLineAbove = above;
+        mLineAbovePx = px;
         invalidateOutline();
     }
 
@@ -5766,9 +5792,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /**
      * A title line is joined under the top spot's {@code left} and {@code right} ends, or no longer:
      * its bottom corner there goes square, the outline cutting its glass ({@link TopSpot#dressGlass}).
-     * Compares first.
+     * {@code shownPx} of the line shows: drawn in shorter than the corner, the corner rounds into the
+     * spot again ({@link JoinedCorner}). Compares first.
      */
-    void setLineBelow(boolean left, boolean right) {
+    void setLineBelow(boolean left, boolean right, int shownPx) {
+        int px = Math.min(shownPx, Math.round(topCornerPx()) + 1);
+        boolean moved = px != mLineBelowPx;
+        mLineBelowPx = px;
+        if (moved && mTopSpot != null) mTopSpot.setLineBelowPx(px);
+        if (moved && left && right) invalidateOutline();
         if (left == mLineBelowLeft && right == mLineBelowRight) return;
         mLineBelowLeft = left;
         mLineBelowRight = right;

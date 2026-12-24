@@ -1325,7 +1325,7 @@ public class TilingDesktopTest {
         desktop.setTitleLineSink((windows, atBottom, atOnce) -> {
             if (windows.isEmpty()) shares.add(-1f);
         });
-        desktop.setTitleLineShare(shares::add);
+        desktop.setTitleLineShare((s, atOnce) -> shares.add(s));
         idle();
         assertEquals("whole at rest", 1f, shares.get(shares.size() - 1), 0f);
         shares.clear();
@@ -1337,6 +1337,65 @@ public class TilingDesktopTest {
         idle();
         assertTrue("alone now", frame(desktop, second).inLine());
         for (float share : shares) assertEquals("whole all the while: " + shares, 1f, share, 0f);
+    }
+
+    /**
+     * A lone window's title line draws in with its title as the window splits, and comes out with it
+     * as the window is alone again: no jump at either end of either way, and never a fade.
+     */
+    @Test public void aTitleLineDrawsInAndOutWithItsWindowsTitle() {
+        titleLineDrawsInAndOut(false);
+    }
+
+    /** The same with the title bars at the bottom, the line on the Dock. */
+    @Test public void aTitleLineOnTheDockDrawsInAndOutWithItsWindowsTitle() {
+        titleLineDrawsInAndOut(true);
+    }
+
+    private void titleLineDrawsInAndOut(boolean onDock) {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(onDock ? bareLook(titleBarLook(true)) : bareLook());
+        desktop.setTitleLineBand(onDock ? new android.graphics.Rect(0, 1900, 1000, 1940)
+            : new android.graphics.Rect(0, 60, 1000, 100), 0f, onDock);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        float[] share = {-1f};
+        boolean[] faded = {false};
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
+        desktop.setTitleLineShare((s, atOnce) -> {
+            faded[0] |= (s > 0f) != (share[0] > 0f) && !atOnce;
+            share[0] = s;
+        });
+        assertEquals("whole while alone", 1f, share[0], 0f);
+        faded[0] = false;
+
+        desktop.split();
+        assertLineGoes(desktop, share, 1f, 0f);
+        landSlides();
+        idle();
+        assertEquals("none over two panes", 0f, share[0], 0f);
+
+        desktop.run(TilingInput.Command.CLOSE);
+        assertLineGoes(desktop, share, 0f, 1f);
+        landSlides();
+        idle();
+        assertEquals("whole again", 1f, share[0], 0f);
+        assertFalse("it never fades", faded[0]);
+    }
+
+    /** Through {@code desktop}'s slide the line's {@code share} goes from {@code from} to {@code to}, no step large. */
+    private static void assertLineGoes(TilingDesktop desktop, float[] share, float from, float to) {
+        assertEquals("before the first frame", from, share[0], 0.001f);
+        float last = from;
+        for (int i = 0; i <= 50; i++) {
+            holdAt(desktop, i / 50f);
+            assertTrue("one way: " + last + " to " + share[0], to > from ? share[0] >= last : share[0] <= last);
+            assertEquals("no jump at " + i, last, share[0], 0.2f);
+            last = share[0];
+        }
+        assertEquals("at the end", to, last, 0.001f);
     }
 
     /** Split again while the last pane still goes back to its line: its title goes on from where it stands. */
@@ -1601,7 +1660,7 @@ public class TilingDesktopTest {
             shown.clear();
             shown.addAll(windows);
         });
-        desktop.setTitleLineShare(s -> share[0] = s);
+        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
         desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
@@ -7331,7 +7390,7 @@ public class TilingDesktopTest {
         });
         float[] share = {-1f};
         desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
-        desktop.setTitleLineShare(s -> share[0] = s);
+        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
         desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
