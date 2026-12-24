@@ -3281,7 +3281,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPickerRestore = null;
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
-            if (!isFinishing() && !isDestroyed()) mPicker.open();
+            if (isFinishing() || isDestroyed()) return;
+            mPicker.open();
+            if (!mPicker.isOpen()) resumeSetupWizardAfterPicker();
         };
         if (root != null) root.post(open);
         else open.run();

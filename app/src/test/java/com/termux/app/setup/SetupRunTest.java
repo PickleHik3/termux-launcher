@@ -142,6 +142,26 @@ public class SetupRunTest {
         assertTrue(run.isOpen());
     }
 
+    /** The picker takes a moment to build and rise: the page stands until it covers it. */
+    @Test
+    public void thePageStaysUnderTheWallpaperPicker() {
+        Activity activity = activity();
+        SetupWizardController run = controller(activity);
+        run.open(true);
+        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue}) {
+            pause();
+            press(activity, label);
+        }
+        View name = find(activity.findViewById(R.id.window_layers_root),
+            activity.getString(R.string.flow_wallpaper_photo));
+        ((View) name.getParent()).performClick();
+        assertTrue("the picker has the screen", run.isSuspended());
+        assertTrue(shows(activity, "3 / 5"));
+        run.resumeFromPicker();
+        assertTrue(run.isActive());
+        assertTrue(shows(activity, "3 / 5"));
+    }
+
     @Test
     public void aDoubleTapAnswersOnePage() {
         Activity activity = activity();

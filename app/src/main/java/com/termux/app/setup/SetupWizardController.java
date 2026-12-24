@@ -471,7 +471,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     // ------------------------------------------------------------------------- wallpaper picker
 
-    /** The picker takes the screen: the flow steps out of sight, its state and page kept. */
+    /** The picker takes the screen: it rises over the flow, whose state and page are kept. */
     private void suspendForPicker() {
         if (!mOpen || mSuspended)
             return;
@@ -485,11 +485,22 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (mState != null && mState.picks().wallpaperMark == null)
             mState.picks().wallpaperMark = SetupWallpaper.mark(mHost.context());
         FlowResume.picking(true);
+        reachable(false);
+    }
+
+    /**
+     * Whether TalkBack and a hardware keyboard reach the flow. It stays drawn under the picker, so
+     * the launcher never shows between the two.
+     */
+    private void reachable(boolean reachable) {
         FrameLayout layer = mLayer;
-        if (layer != null)
-            layer.setVisibility(View.GONE);
-        showLauncher();
-        mHost.holdPaneWall(false);
+        if (layer == null) return;
+        layer.setImportantForAccessibility(reachable ? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        layer.setDescendantFocusability(reachable ? ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        if (!reachable) layer.clearFocus();
+        else if (mFlow != null) mFlow.requestFocus();
     }
 
     /** The picker is done: the flow comes back on the same page. */
@@ -499,12 +510,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         mSuspended = false;
         FlowResume.picking(false);
         mHost.holdPaneWall(true);
-        FrameLayout layer = mLayer;
-        if (layer != null)
-            layer.setVisibility(View.VISIBLE);
-        ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
-        if (content != null)
-            hideLauncher(content);
+        reachable(true);
+        relayout();
         settlePickerTrip();
         show(true);
     }
