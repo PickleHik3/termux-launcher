@@ -72,15 +72,16 @@ final class MarkDrawer {
     /**
      * Home's pages pill, from the strip the view placed: from {@code stripStart} along it, in the
      * band from {@code bandFrom} to {@code bandTo} across it (in x down the {@code rail}); its thumb
-     * where it stands at {@code now}. Without {@code chrome} the caller draws the track and the
+     * where it stands at {@code now}. A strip longer than {@code roomPx} is scrolled by
+     * {@code scrollPx}. Without {@code chrome} the caller draws the track and the
      * thumb and the lit pip's label takes {@code litInk} of the ink on the accent
      * ({@link PagePill}). A Workspace's marks are its window pips ({@link WindowPipDrawer}).
      */
     void drawMarks(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
-                   float stripStart, float bandFrom, float bandTo, boolean rail, long now,
-                   boolean chrome, float litInk) {
+                   float stripStart, float roomPx, float scrollPx, float bandFrom, float bandTo,
+                   boolean rail, long now, boolean chrome, float litInk) {
         mLabelRows = rows;
-        mPill.draw(canvas, strip, stripStart, (bandFrom + bandTo) / 2f, bandTo - bandFrom, rail, mThumb, now,
-            mPillLabels, chrome, litInk);
+        mPill.draw(canvas, strip, stripStart, roomPx, scrollPx, (bandFrom + bandTo) / 2f, bandTo - bandFrom, rail,
+            mThumb, now, mPillLabels, chrome, litInk);
     }
 }

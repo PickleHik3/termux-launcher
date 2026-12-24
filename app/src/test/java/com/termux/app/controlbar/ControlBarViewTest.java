@@ -1031,6 +1031,80 @@ public class ControlBarViewTest {
         assertTrue("page 3 is drawn in its cell", inThree > 0);
     }
 
+    /** Home's twelve pages, page {@code front} in front, along a row or down the rail. */
+    private void twelvePages(int front, boolean rail) {
+        view.setForm(rail ? ControlBarForm.RAIL : ControlBarForm.TWO_ROWS);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(12, front)));
+        int width = rail ? Math.round(view.railDp(false)) : 388;
+        int height = rail ? 400 : room();
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
+    }
+
+    /** What shows of the pages: the marks-only part of the status box. */
+    private android.graphics.RectF pagesShown() {
+        android.graphics.RectF box = new android.graphics.RectF();
+        assertTrue(view.statusBounds(box));
+        // A cell is given in whole pixels, the box is not.
+        box.inset(-1f, -1f);
+        return box;
+    }
+
+    /** Pages that did not fit were pressed together until a number was wider than its button. */
+    @Test public void morePagesThanFitKeepTheirSizeAndTheOneInFrontIsInView() {
+        for (boolean rail : new boolean[] {false, true}) {
+            for (int front : new int[] {0, 6, 11}) {
+                twelvePages(front, rail);
+                android.graphics.Rect cell = view.markCell(front);
+                String at = "page " + (front + 1) + (rail ? " down the rail " : " along the row ") + cell;
+                assertTrue(at, Math.min(cell.width(), cell.height()) >= PageSegments.MIN_WIDTH_DP - 1f);
+                assertTrue(at + " in " + pagesShown(), pagesShown().contains(new android.graphics.RectF(cell)));
+                tap(cell.exactCenterX(), cell.exactCenterY());
+                assertEquals(at, Arrays.asList("mark " + front), heard);
+                heard.clear();
+            }
+        }
+    }
+
+    @Test public void aSlideAlongMorePagesThanFitScrollsThemAndTurnsNone() {
+        for (boolean rail : new boolean[] {false, true}) {
+            twelvePages(0, rail);
+            android.graphics.Rect third = view.markCell(2);
+            float x = third.exactCenterX();
+            float y = third.exactCenterY();
+            int back = rail ? third.top : third.left;
+            swipe(x, y, rail ? x : x - 60f, rail ? y - 60f : y);
+            assertEquals("no page turned", java.util.Collections.emptyList(), heard);
+            android.graphics.Rect now = view.markCell(2);
+            assertTrue("the pages went with the finger", (rail ? now.top : now.left) < back - 30);
+            // The page that stands there now takes the tap.
+            int there = view.virtualViewAt(x, y);
+            assertTrue("a later page stands under the finger", there > 2);
+            // The flick's glide has to end first: a finger that catches it only stops it.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(3));
+            there = view.virtualViewAt(x, y);
+            tap(x, y);
+            assertEquals(Arrays.asList("mark " + there), heard);
+            heard.clear();
+        }
+    }
+
+    /** Left scrolled, no page showed as the one in front. */
+    @Test public void pagesLeftScrolledAwayComeBackToTheOneInFront() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        twelvePages(0, false);
+        android.graphics.Rect first = view.markCell(0);
+        android.graphics.Rect third = view.markCell(2);
+        swipe(third.exactCenterX(), third.exactCenterY(), third.exactCenterX() - 60f, third.exactCenterY());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS / 2,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue("left where the finger put them", view.markCell(0).left < first.left);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(first, view.markCell(0));
+    }
+
     @Test public void foldingBackToTwoRowsBringsTheMarksBack() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.setForm(ControlBarForm.TWO_ROWS);
