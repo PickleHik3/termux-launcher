@@ -344,23 +344,6 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
         return slider;
     }
 
-    /** A text action in the accent, as edit mode's (Change, Cancel). */
-    @NonNull
-    public TextView action(@NonNull Context context, @NonNull View.OnClickListener click) {
-        TextView view = new TextView(context);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        view.setTextColor(MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8));
-        view.setSingleLine(true);
-        view.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        view.setGravity(Gravity.CENTER);
-        view.setMinHeight(dp(context, ROW_DP));
-        view.setMinWidth(0);
-        view.setPadding(dp(context, 12), 0, dp(context, 12), 0);
-        view.setBackgroundResource(EditModeController.selectableBorderless(context));
-        view.setOnClickListener(click);
-        return view;
-    }
-
     /** One row's horizontal line, centred, at least a row tall. */
     @NonNull
     private static LinearLayout line(@NonNull Context context) {

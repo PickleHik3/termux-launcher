@@ -196,16 +196,6 @@ public final class LauncherToolRegistry {
             return new Binding(stroke, BindingCondition.ALWAYS);
         }
 
-        /** Builds unconditional bindings for the common case. */
-        @NonNull
-        public static List<Binding> all(@NonNull String... strokes) {
-            List<Binding> bindings = new ArrayList<>(strokes.length);
-            for (String stroke : strokes) {
-                bindings.add(of(stroke));
-            }
-            return bindings;
-        }
-
         @NonNull
         @Override
         public String toString() {
