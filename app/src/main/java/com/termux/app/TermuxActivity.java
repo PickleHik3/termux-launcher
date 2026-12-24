@@ -25348,6 +25348,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public int keyboardGapPx() {
                 return mControlBarLayout == null ? -1 : mControlBarLayout.keyboardGapPx();
             }
+            @Override public void onKeyboardPassed() {
+                // From Android 13 the Dock's sheet behind the keys does it as it comes or goes.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) redressKeysBesideDock();
+            }
         });
         // The stack's height and Android's navigation move the bar; asked after each layout and
         // set only when it changed, never from inside the pass.

@@ -600,6 +600,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return -1;
         }
 
+        /** The bar has come out from under the launcher's keyboard, or gone under it: the keys are dressed for what stands on them. */
+        default void onKeyboardPassed() {
+        }
+
         /** Whether a surface the bar opened that the bar does not know to close is up (the pinned app's menu). */
         boolean surfaceOpen();
     }
@@ -1054,6 +1058,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPassesKeyboard == passes) return;
         mPassesKeyboard = passes;
         if (mShownChanged != null) mShownChanged.run();
+        if (!passes && mFullScreenHost != null) mFullScreenHost.onKeyboardPassed();
     }
 
     /** Whether the bar stands on the launcher's keyboard, and goes under it. */
@@ -1340,7 +1345,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * it with itself, as it does its handle.
      */
     public void setAzRow(@Nullable View row) {
-        if (mAzRow != null && mAzRow != row) mAzRow.setAlpha(azRestingAlpha(mAzRow));
+        if (mAzRow != null && mAzRow != row) {
+            mAzRow.setAlpha(azRestingAlpha(mAzRow));
+            mAzRow.setClipBounds(null);
+        }
         mAzRow = row;
         if (row != null) row.setAlpha(asideAsked() ? 0f : azRestingAlpha(row));
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
@@ -2751,11 +2759,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setRaiseOffset(0f);
     }
 
+    /** Cuts {@code view}, {@code topPx} below the bar's top and moving with it, where the keyboard under the bar begins. */
+    private void cutAtKeyboard(@NonNull View view, float topPx) {
+        view.setClipBounds(mKeyboardEdgePx < 0f || mRaiseOffsetPx <= 0f ? null : new android.graphics.Rect(0, 0,
+            view.getWidth(), Math.max(0, Math.round(mKeyboardEdgePx - mRaiseOffsetPx - topPx))));
+    }
+
     private void setRaiseOffset(float offsetPx) {
         mRaiseOffsetPx = offsetPx;
-        // It goes under the keyboard, whose glass shows what is behind it.
-        mView.setClipBounds(mKeyboardEdgePx < 0f || offsetPx <= 0f ? null
-            : new android.graphics.Rect(0, 0, mView.getWidth(), Math.max(0, Math.round(mKeyboardEdgePx - offsetPx))));
+        // It goes under the keyboard, whose glass shows what is behind it, and its letters with it.
+        cutAtKeyboard(mView, 0f);
+        if (mAzRow != null) cutAtKeyboard(mAzRow, mView.azItem().top);
+        // The title line stands on it, behind it, and goes along.
+        if (mDockLine != null && mDockLine.place() != null) mDockLine.setTranslationY(mDockLine.place().top + offsetPx);
         ride(mRideTyPx);
         placePeek();
     }
@@ -3927,6 +3943,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         TitleLineView line = mTitleLine;
         ControlBarView bar = mTopBar;
         if (line == null || bar == null || !(line.getParent() instanceof View) || mTitleLineHeightPx <= 0) return;
+        if (mFull.fullScreen() && line.place() != null) {
+            // Neither row nor line there: one on its way out draws in where it stood, and the band
+            // told stays the Workspaces', where the line comes back.
+            boolean on = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom;
+            line.show(on, mTitleLineAtOnce);
+            mLineUnderLeft &= on;
+            mLineUnderRight &= on;
+            joinRow(line, bar);
+            return;
+        }
         View layer = (View) line.getParent();
         float density = layer.getResources().getDisplayMetrics().density;
         TitleLine.Place place;
@@ -4121,14 +4147,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
             && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged();
         TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
-            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() + mView.outlineTopPx()),
+            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() - mRaiseOffsetPx + mView.outlineTopPx()),
             mTitleLineHeightPx, mView.outlineCornerPx());
         boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
         if (place != null) {
             line.setPlace(place);
             line.setInk(mHost.ink());
             if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
-            if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+            line.setTranslationY(place.top + mRaiseOffsetPx);
             sizeLine(line, place);
         }
         line.show(shown, mTitleLineAtOnce);
@@ -4136,6 +4162,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setLineAbove(shown, line.shownPx());
         if (was != shown) dressDockGlass(mHost.cornerRadiusPx());
         else joinDock();
+        // In full screen no pane wears a line: the band told stays where it comes back.
+        if (mFull.fullScreen()) return;
         TitleLineListener listener = mTitleLineListener;
         if (place == null) {
             if (mDockLineToldNone) return;
