@@ -25225,6 +25225,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() && !mFailsafeRequest.isAsked()
             ? this::explainFailedSetup : null);
         mTilingDesktop.setMarkSource(new TrmxMarks());
+        mTilingDesktop.setLinuxLeastWidth(id -> mLinuxWindows == null ? 0f : mLinuxWindows.leastWidthPx(id));
         mTilingDesktop.setHomePages(() -> {
             if (mHomePagesDrag == null && mPaneWallController != null) {
                 mHomePagesDrag = mPaneWallController.homePagesDrag(() -> mWidgetPaneController);

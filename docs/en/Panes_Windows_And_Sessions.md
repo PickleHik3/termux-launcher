@@ -49,7 +49,10 @@ in the Workspace's menu (hold the Workspace's number in the Dock), or with leade
 Workspace in front.
 
 **Linux apps.** With **One Linux app at a time** on (Settings, Workspace), each Linux app opens as a
-full-screen window and nothing opens beside it unless you split it yourself.
+full-screen window and nothing opens beside it unless you split it yourself. With it off, Linux apps
+share a window like terminals do, but one that needs more width than half the window opens below the
+focused pane or in a full-screen window of its own. In a pane you make narrower yourself, the whole
+app is shown smaller.
 
 ## Move between panes
 <!-- asked: how do I move to the next pane | swiping on the terminal does not switch windows | switch panes -->

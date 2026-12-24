@@ -59,9 +59,14 @@ public class WindowsTest {
     /** Opens {@code spec} in Workspace 1 and answers how its panes stand, a window as "id+id". */
     private static String opened(TilingStack stack, java.util.Map<TilingWorkspace, Windows.State> book,
                                  boolean alone, PaneSpec spec) {
+        return opened(stack, book, PHONE.withLinuxAlone(alone), spec);
+    }
+
+    private static String opened(TilingStack stack, java.util.Map<TilingWorkspace, Windows.State> book,
+                                 Windows.Metrics room, PaneSpec spec) {
         stack.openIn(Place.workspace(1), spec, false);
         TilingWorkspace workspace = stack.workspace(1);
-        Windows.State state = PaneDrop.windowsOf(workspace, book, PHONE.withLinuxAlone(alone));
+        Windows.State state = PaneDrop.windowsOf(workspace, book, room);
         book.put(workspace, state);
         List<String> windows = new ArrayList<>();
         for (Windows.Window window : state.windows) {
@@ -108,6 +113,20 @@ public class WindowsTest {
         stack.focusPane(shell);
         book.put(workspace, PaneDrop.windowsOf(workspace, book, PHONE.withLinuxAlone(true)));
         assertEquals("s s", opened(stack, book, true, PaneSpec.shell("/home")));
+    }
+
+    /** A Linux app too wide for half a phone (Firefox) opens below or in a window of its own, never in the half. */
+    @Test
+    public void anAppTooWideForHalfAWindowIsNotPutBesideAnother() {
+        TilingStack stack = TilingStack.empty(1);
+        java.util.Map<TilingWorkspace, Windows.State> book = new java.util.HashMap<>();
+        Windows.Metrics wide = PHONE.withLeast(id -> stack.pane(id).kind() == PaneKind.LINUX_APP ? PHONE.width * 0.8f : 0f);
+        Windows.Metrics narrow = PHONE.withLeast(id -> stack.pane(id).kind() == PaneKind.LINUX_APP ? PHONE.width * 0.3f : 0f);
+        opened(stack, book, PHONE, PaneSpec.shell("/home"));
+        assertEquals("below, at the full width", "sL", opened(stack, book, wide, PaneSpec.linuxApp("a", "A")));
+        assertEquals("a shell would halve it", "sL s", opened(stack, book, wide, PaneSpec.shell("/home")));
+        assertEquals("sL sL", opened(stack, book, wide, PaneSpec.linuxApp("b", "B")));
+        assertEquals("one that fits the half goes there", "sL sLL", opened(stack, book, narrow, PaneSpec.linuxApp("c", "C")));
     }
 
     @Test

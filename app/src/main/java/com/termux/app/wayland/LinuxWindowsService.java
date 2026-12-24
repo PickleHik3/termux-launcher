@@ -80,6 +80,8 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
     };
     /** Main thread only. */
     private final LongSparseArray<Window> mWindows = new LongSparseArray<>();
+    /** The least size each window's app says it can draw at (width, height); told before its window is. */
+    private final LongSparseArray<int[]> mLeastSizes = new LongSparseArray<>();
     private boolean mLoaded;
     /** Written on the main thread, read by binder threads to drop calls for a stopped host. */
     private volatile boolean mRunning;
@@ -458,6 +460,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             broadcast(cb -> cb.onWindowDestroyed(id));
         }
         mWindows.clear();
+        mLeastSizes.clear();
     }
 
     /**
@@ -486,6 +489,8 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             for (int i = 0; i < mWindows.size(); i++) {
                 long id = mWindows.keyAt(i);
                 Window w = mWindows.valueAt(i);
+                int[] least = mLeastSizes.get(id);
+                if (least != null) callback.onWindowLeastSize(id, least[0], least[1]);
                 callback.onWindowCreated(id, w.title, w.appId, w.clientPid, w.flags | ILinuxWindows.WINDOW_REPLAYED, w.parentId);
                 callback.onWindowChanged(id, w.title, w.appId, w.width, w.height);
                 if (w.iconPixels != null || w.iconName != null) {
@@ -557,6 +562,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
 
     @Override
     public void onWindowDestroyed(long id) {
+        mLeastSizes.remove(id);
         if (mWindows.get(id) == null) return;
         mWindows.remove(id);
         broadcast(cb -> cb.onWindowDestroyed(id));
@@ -642,6 +648,13 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         if (!mRunning || w == null) return;
         w.clearCorner = px;
         broadcast(cb -> cb.onWindowClearCorner(id, px));
+    }
+
+    @Override
+    public void onWindowLeastSize(long id, int width, int height) {
+        if (!mRunning) return;
+        mLeastSizes.put(id, new int[] {width, height});
+        broadcast(cb -> cb.onWindowLeastSize(id, width, height));
     }
 
     @Override

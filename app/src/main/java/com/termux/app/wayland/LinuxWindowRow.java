@@ -166,6 +166,48 @@ public final class LinuxWindowRow {
         return scale;
     }
 
+    /** Finest step of a scale the host carries (120ths, wp_fractional_scale_v1). */
+    private static final float SCALE_UNITS = 120f;
+
+    /**
+     * The scale a Main window draws at in a slot of {@code slotW} x {@code slotH} px, where it would
+     * draw at {@code scale} and its app cannot draw itself smaller than {@code leastW} x
+     * {@code leastH} of its own units (0: unsaid): finer than {@code scale} as far as the app needs to
+     * fit, but not under 1, where some apps stop following; {@link #fitFrame} does the rest.
+     */
+    public static float fitScale(float scale, int leastW, int leastH, int slotW, int slotH) {
+        float fit = scale;
+        if (leastW > 0 && slotW > 0) fit = Math.min(fit, (float) slotW / leastW);
+        if (leastH > 0 && slotH > 0) fit = Math.min(fit, (float) slotH / leastH);
+        if (fit >= scale) return scale;
+        // Down to a step the host carries exactly: rounded up, the app would be a unit too big again.
+        return Math.min(scale, Math.max(1f, (float) Math.floor(fit * SCALE_UNITS) / SCALE_UNITS));
+    }
+
+    /**
+     * The size, into {@code out}, to lay out a Main window's view at in its slot when its app cannot
+     * draw itself smaller than {@code leastW} x {@code leastH} px, and the scale to show the view at:
+     * the slot's own size at 1 when the app fits it, else as much bigger, the same on both axes, as
+     * makes the app fit, so that shown smaller it fills the slot in its true shape. No side is laid
+     * out over {@code maxSide} unless the app needs it: past it a frame is cut, so in a thin slot the
+     * app stands in the slot's middle instead of filling it.
+     */
+    public static float fitFrame(int slotW, int slotH, float leastW, float leastH, int maxSide, @NonNull int[] out) {
+        out[0] = slotW;
+        out[1] = slotH;
+        if (slotW <= 0 || slotH <= 0) return 1f;
+        float over = Math.max(leastW / slotW, leastH / slotH);
+        // Up to a pixel over is a rounding of the scale, not an app that does not fit.
+        if (leastW <= slotW + 1f && leastH <= slotH + 1f) return 1f;
+        out[0] = fitSide(slotW * over, leastW, maxSide);
+        out[1] = fitSide(slotH * over, leastH, maxSide);
+        return 1f / over;
+    }
+
+    private static int fitSide(float side, float least, int maxSide) {
+        return (int) Math.ceil(Math.max(Math.min(side, maxSide), least) - 1e-3f);
+    }
+
     /**
      * The width a window's scale is chosen for ({@link LinuxDisplayScale#windowScale}): its slot's
      * when its view is laid out at its drawn size (a Fixed window, a Main one shown whole), else its
