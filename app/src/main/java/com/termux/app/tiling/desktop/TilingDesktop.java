@@ -1004,6 +1004,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return isWorkspaceInFront() ? mStack.focusedPaneId() : TilingStack.NO_PANE;
     }
 
+    /** The focused pane of the place in front, a Float focused on Home's page too; or {@link TilingStack#NO_PANE}. */
+    public long focusedPaneId() {
+        return mStack.focusedPaneId();
+    }
+
     /**
      * Focuses pane {@code paneId}, going to its place; a minimised pane is shown again (a tap
      * on its mark). False when there is no such pane.
@@ -2684,6 +2689,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             String name = paneName(id);
             out.pane(name == null ? "" : name, left, top, right, bottom, radius);
         });
+    }
+
+    /** The ids {@link #forEachPaneOnScreen} walks: no minimised pane, no tab behind another. */
+    @NonNull
+    public java.util.Set<Long> paneIdsOnScreen() {
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        mView.forEachPaneOnScreen((id, left, top, right, bottom, radius) -> ids.add(id));
+        return ids;
     }
 
     /** What pane {@code paneId} is called on its strip (its name, its shell's title, else its kind); null when gone. */

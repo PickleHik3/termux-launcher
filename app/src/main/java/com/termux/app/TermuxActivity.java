@@ -28186,15 +28186,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return new com.termux.app.terminal.TrmxPanes() {
                 @NonNull @Override public List<Pane> panes() {
                     List<Pane> out = new ArrayList<>();
-                    com.termux.app.tiling.Place front = desktop.front();
-                    long focused = desktop.frontFocusedPaneId();
+                    long focused = desktop.focusedPaneId();
+                    java.util.Set<Long> onScreen = desktop.paneIdsOnScreen();
                     for (com.termux.app.tiling.TilingPane pane : desktop.panes()) {
                         com.termux.app.tiling.Place place = desktop.placeOfPane(pane.id());
                         out.add(new Pane(pane.id(), place == null ? "" : place.toString(),
                             desktop.paneName(pane.id()),
                             pane.kind().name().toLowerCase(java.util.Locale.ROOT),
-                            front.equals(place) && pane.id() == focused, pane.isFloat(),
-                            desktop.paneShell(pane.id())));
+                            pane.id() == focused, pane.isFloat(),
+                            onScreen.contains(pane.id()), desktop.paneShell(pane.id())));
                     }
                     return out;
                 }
