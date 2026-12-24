@@ -362,6 +362,23 @@ public final class ControlBarLayout {
     }
 
     /**
+     * How much taller the Workspaces will be than they are laid out now with the launcher's keyboard
+     * up ({@code opening}) or down, px, asked as it starts on its way: as far as what they stand on
+     * goes. A bar whose own rows change with the keyboard is counted as it is.
+     */
+    public int keyboardRoomChangePx(boolean opening) {
+        View room = roomAnchor();
+        boolean onStack = mBar.form().isRail() || mFullScreen;
+        View stands = onStack ? mWorkspaces : room;
+        if (stands == null || stands.getBottom() <= 0) return 0;
+        int floor = onStack ? mLauncher.keptBottomPx() : floorPx();
+        int gap = onStack ? 0 : marginPx();
+        int then = opening ? ControlBarPlacement.settledBottomPx(floor, stackDrawnPx(), 0f, gap)
+            : downRestBottomPx(floor, gap);
+        return hostBottom() - stands.getBottom() - then;
+    }
+
+    /**
      * {@link KeyboardHandle.Listener#applies} flipped: the card follows now, and the bar's floor
      * and the card's place are laid out again after this frame.
      */

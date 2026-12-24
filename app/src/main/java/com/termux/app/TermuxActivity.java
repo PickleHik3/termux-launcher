@@ -23756,7 +23756,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The windows are arranged for the room the keyboard lands on from the first frame and shown
         // on their way there with it; what folds into tabs folds at once. The room change is the travel's.
         if (mKeyboardMoveWindows)
-            mTilingDesktop.beginKeyboardMove(opening, travelPx, mKeyboardSwipeRoomChangePx);
+            mTilingDesktop.beginKeyboardMove(opening, travelPx,
+                mControlBarLayout == null ? 0 : mControlBarLayout.keyboardRoomChangePx(opening));
         applyKeyboardMove(from);
         return true;
     }

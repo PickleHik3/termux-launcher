@@ -30,7 +30,7 @@ public class SlideFloorTest {
         int travel = 700;
         // Up or down, keyboard-up flag either way: the keyboard's top as KeyboardMove draws it.
         for (float offset : new float[] {0f, 350f, 700f}) {
-            float top = KeyboardMove.keyboardTopPx(roomBottom, travel, offset);
+            float top = KeyboardMove.roomBottomPx(roomBottom, travel, offset);
             assertEquals(top, SlideFloor.bottomPx(true, top, 2000, 0, 2000), EPS);
             assertEquals(top, SlideFloor.bottomPx(false, top, 2000, 0, 2000), EPS);
         }
@@ -44,7 +44,7 @@ public class SlideFloorTest {
         float edge = 8f;
         int downHeight = 2000;
         int travel = 700;
-        float landed = KeyboardMove.keyboardTopPx(downHeight - edge, travel, 0f);
+        float landed = KeyboardMove.roomBottomPx(downHeight - edge, travel, 0f);
         float rest = SlideFloor.bottomPx(true, Float.NaN, downHeight - travel, 0, downHeight - travel);
         assertEquals(edge, rest - landed, EPS);
         assertTrue(rest <= downHeight - travel);
@@ -64,7 +64,7 @@ public class SlideFloorTest {
         float top = 100f;
         float down = SlideFloor.downRoomBottomPx(top, top + 1300f, 1000f, 1000f, 2000f);
         assertEquals(top + 2000f, down, EPS);
-        assertEquals(top + 1300f, KeyboardMove.keyboardTopPx(down, 700, 0f), EPS);
+        assertEquals(top + 1300f, KeyboardMove.roomBottomPx(down, 700, 0f), EPS);
         // Once laid out for the down room, the room itself is the answer.
         assertEquals(top + 2000f, SlideFloor.downRoomBottomPx(top, top + 2000f, 1000f, 1000f, 2000f), EPS);
         // Another width (a rotation) or nothing remembered: the room as it stands.

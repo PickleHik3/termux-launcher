@@ -905,6 +905,45 @@ public class ControlBarFullScreenTest {
         assertEquals("one resize into full screen", 1, resized[0]);
     }
 
+    /** The panes start on their way with the keyboard's first frame: they are told the room before it is laid out. */
+    @Test public void theRoomTheKeyboardTakesAndGivesIsToldAheadAsItIsLaidOut() {
+        for (boolean full : new boolean[] {false, true}) {
+            RelativeLayout host = new RelativeLayout(activity);
+            View stack = new View(activity);
+            View workspaces = new View(activity);
+            host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+            RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 610);
+            stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+            host.addView(stack, stackParams);
+            activity.setContentView(host);
+            if (bar.view().getParent() != null) ((android.view.ViewGroup) bar.view().getParent()).removeView(bar.view());
+            bar.view().setId(View.generateViewId());
+            KeyboardHost keyboard = new KeyboardHost(600);
+            keyboard.downLaidOutPx = 600;
+            ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+            host.addView(bar.view(), layout.firstParams());
+            layout.setFullScreen(full);
+            lay(host);
+            layout.sync();
+            lay(host);
+            int down = workspaces.getHeight();
+
+            keyboard.shown = true;
+            int told = layout.keyboardRoomChangePx(true);
+            layout.sync();
+            lay(host);
+            assertTrue("full screen " + full, workspaces.getHeight() < down - 400);
+            int up = workspaces.getHeight();
+            assertEquals("up, full screen " + full, up - down, told);
+
+            keyboard.headingUp = false;
+            told = layout.keyboardRoomChangePx(false);
+            layout.sync();
+            lay(host);
+            assertEquals("down, full screen " + full, workspaces.getHeight() - up, told);
+        }
+    }
+
     /**
      * Pong 12-19: closing the keyboard over a Workspace, the panes stood at the keyboard-up room
      * over bare wallpaper while the keys fell, and grew only once they had landed. Above a row

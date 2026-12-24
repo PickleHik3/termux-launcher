@@ -1301,7 +1301,7 @@ public class TilingDesktopTest {
         float[] bottomDown = shownRows(bottom);
         List<Integer> heights = heightsOf(bottom);
 
-        // The keyboard is taller than the room it takes: the bar over it stands lower than before.
+        // The keyboard is taller than the room it takes: the bar waits out what it has over that.
         up[0] = true;
         desktop.beginKeyboardMove(true, 840, 0);
         desktop.keyboardMoveFrame(840f);
@@ -1311,7 +1311,7 @@ public class TilingDesktopTest {
         assertEquals(topDown[1], shownRows(top)[1], 1f);
         desktop.keyboardMoveFrame(420f);
         idle();
-        assertEquals("half way up with it", bottomDown[1] - 400f, shownRows(bottom)[1], 1f);
+        assertEquals("up with the bar, 420 from the end", bottomDown[1] - 380f, shownRows(bottom)[1], 1f);
         assertTrue("the pane above gives way too", shownRows(top)[1] < topDown[1] - 50f);
         assertTrue("and nothing was laid out on the way", heights.isEmpty());
         TilingDesktopView view = (TilingDesktopView) desktop.view();
@@ -1375,7 +1375,7 @@ public class TilingDesktopTest {
         up[0] = true;
         desktop.beginKeyboardMove(true, 800, -780);
         desktop.keyboardMoveFrame(600f);
-        assertEquals("before any pass", down - 195f, shownRows(bottom)[1], 1f);
+        assertEquals("before any pass", down - 180f, shownRows(bottom)[1], 1f);
         // The Dock over the keyboard stands taller than was counted on: they land on it all the same.
         desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
         idle();
@@ -1384,6 +1384,41 @@ public class TilingDesktopTest {
         idle();
         assertEquals(down - 800f, shownRows(bottom)[1], 1f);
         assertFalse(bottom.hasDragBox());
+    }
+
+    /**
+     * Started with the keyboard up, its first way down left a strip of bare wallpaper over the Dock
+     * for a frame, and the room it left was not learnt, so no later move knew it either.
+     */
+    @Test public void afterAStartWithTheKeyboardUpEveryMoveKnowsTheRoomUnderIt() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {true};
+        desktop.setKeyboardUp(() -> up[0]);
+        // At this width the keyboard has never been down.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(900, 1200));
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+
+        desktop.beginKeyboardMove(false, 840, 800);
+        desktop.keyboardMoveFrame(40f);
+        assertEquals("cut on the Dock's top before the view is laid out", 1240f, view.cutBelowPx(1), 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(900, 2000));
+        idle();
+        desktop.keyboardMoveFrame(840f);
+        up[0] = false;
+        desktop.endKeyboardMove(false);
+        idle();
+        float down = shownRows(bottom)[1];
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 840, -800);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("on their way", down - 400f, shownRows(bottom)[1], 1f);
+        assertEquals("cut on the Dock's top as well", 1600f, view.cutBelowPx(1), 1f);
     }
 
     /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
