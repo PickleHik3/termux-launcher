@@ -197,6 +197,54 @@ public class LinuxWindowsControllerFixedPaneTest {
     }
 
     /**
+     * Firefox and an Xfce window in half a phone's width (pong, 12-24): the app could not draw itself
+     * that narrow and was squeezed on one axis. It draws finer instead, and fills the tile as before.
+     */
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    public void aTileTooNarrowForItsAppMakesItDrawFiner() throws Exception {
+        callback.onWindowLeastSize(6L, 500, 300);
+        FrameLayout slot = splitTileOf(6L);
+        layOut(frame, 625);
+        View v = slot.getChildAt(0);
+        textureCame(v);
+        assertEquals(FrameLayout.LayoutParams.MATCH_PARENT, lp(slot).width);
+        assertEquals(1f, v.getScaleX(), 0f);
+        Object[] sent = lastConfigure(6L);
+        assertEquals(slot.getWidth(), sent[1]);
+        float logical = slot.getWidth() / (Float) sent[3];
+        assertTrue("the app gets the width it needs: " + logical, logical >= 500f);
+        assertTrue("and no finer than that: " + logical, logical < 510f);
+
+        layOut(frame, 1500);
+        textureCame(v);
+        assertEquals("a wide tile draws at its own scale again",
+            LinuxDisplayScale.windowScale(null, density(), slot.getWidth()), (Float) lastConfigure(6L)[3], 0f);
+    }
+
+    /** Where a finer scale is not enough, or not the app's to follow (X11), it is shown smaller in its true shape. */
+    @Test
+    public void anX11AppWiderThanItsTileFillsItInItsTrueShape() throws Exception {
+        callback.onWindowCreated(6L, "Chromium", "chromium", 1234, ILinuxWindows.WINDOW_X11, 0L);
+        idle();
+        frame = controller.takeIntoPane(6L);
+        layOut(frame, 520);
+        FrameLayout slot = frame.slot();
+        View v = slot.getChildAt(0);
+        // Told late, as an app that changes its mind does.
+        callback.onWindowLeastSize(6L, slot.getWidth() * 2, 300);
+        idle();
+        assertEquals(slot.getWidth() * 2, lp(slot).width);
+        assertEquals(slot.getHeight() * 2, lp(slot).height);
+        assertEquals(0.5f, v.getScaleX(), 0.001f);
+        assertEquals(0.5f, v.getScaleY(), 0.001f);
+
+        layOut(frame, 520 * 3);
+        assertEquals("a tile it fits in is filled as before", FrameLayout.LayoutParams.MATCH_PARENT, lp(slot).width);
+        assertEquals(1f, v.getScaleX(), 0f);
+    }
+
+    /**
      * gtk3-demo --run=entry_buffer on pong (12-04): the dialog of a window already in a tile is
      * drawn over it at its own size, centred, told to draw (the host draws only a visible window;
      * the Linux page is not in front under the tiling desktop) and takes touches.

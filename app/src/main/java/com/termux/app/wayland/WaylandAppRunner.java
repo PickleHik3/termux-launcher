@@ -354,6 +354,9 @@ public final class WaylandAppRunner {
         public void onWindowClearCorner(long id, int px) {}
 
         @Override
+        public void onWindowLeastSize(long id, int width, int height) {}
+
+        @Override
         public void onWindowEdgeRows(long id, int top, int bottom) {}
 
         @Override

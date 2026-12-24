@@ -119,6 +119,13 @@ oneway interface ILinuxWindowsCallback {
      * it. Told on a change, and replayed with the window once it is known.
      */
     void onWindowEdgeRows(long id, int top, int bottom);
+    /**
+     * The least size the window's app says it can draw itself at, 0 on an axis it says nothing of
+     * (since VERSION 21): in the app's own units for a Wayland window (px / scale), px for an X11
+     * one. Told, and replayed, before onWindowCreated when the app says one, so the window can be
+     * given a place it fits in; then on a change.
+     */
+    void onWindowLeastSize(long id, int width, int height);
     /** ILinuxWindows.stopIfIdle left the host running: a window is open or opening (since VERSION 15). */
     void onIdleStopRefused();
     /** The window's own layer holds this many bytes of buffers now, 0 when none (since VERSION 17). */

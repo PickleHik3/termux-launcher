@@ -34,6 +34,7 @@ struct Methods {
     presented: JStaticMethodID,
     opaque: JStaticMethodID,
     clear_corner: JStaticMethodID,
+    least_size: JStaticMethodID,
     edge_rows: JStaticMethodID,
     picture: JStaticMethodID,
     layer_bytes: JStaticMethodID,
@@ -87,6 +88,10 @@ pub trait HostEvents {
     /// The window's posted pixels are see-through only in corner squares of `px` launcher pixels
     /// (0: none). Told before `window_opaque` whenever it changes.
     fn window_clear_corner(&mut self, id: i64, px: i32);
+    /// The least size the window's app says it can draw itself at (0 on an axis: unsaid): logical for
+    /// a Wayland window, px for an X11 one. Told before `window_created` when it says one, then on a
+    /// change.
+    fn window_least_size(&mut self, id: i64, width: i32, height: i32);
     /// The first and the last row of what the window shows are each one solid opaque colour
     /// (`0xFFRRGGBB`) or not (0); told on a change only.
     fn window_edge_rows(&mut self, id: i64, top: u32, bottom: u32);
@@ -124,6 +129,7 @@ impl JavaCallbacks {
             presented: env.get_static_method_id(&local, "onSurfacePresented", "(JI)V")?,
             opaque: env.get_static_method_id(&local, "onWindowOpaque", "(JZ)V")?,
             clear_corner: env.get_static_method_id(&local, "onWindowClearCorner", "(JI)V")?,
+            least_size: env.get_static_method_id(&local, "onWindowLeastSize", "(JII)V")?,
             edge_rows: env.get_static_method_id(&local, "onWindowEdgeRows", "(JII)V")?,
             picture: env.get_static_method_id(&local, "onWindowPicture", "(JII[I)V")?,
             layer_bytes: env.get_static_method_id(&local, "onLayerBytes", "(JJ)V")?,
@@ -299,6 +305,11 @@ impl HostEvents for AttachedCallbacks {
     fn window_clear_corner(&mut self, id: i64, px: i32) {
         let m = self.methods.clear_corner;
         call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: px }]));
+    }
+
+    fn window_least_size(&mut self, id: i64, width: i32, height: i32) {
+        let m = self.methods.least_size;
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: width }, jvalue { i: height }]));
     }
 
     fn window_edge_rows(&mut self, id: i64, top: u32, bottom: u32) {

@@ -32,9 +32,9 @@ oneway interface ILinuxWindows {
      * onWindowIcon. 13: WINDOW_LAYER, LAYER_* and onWindowLayer. 14: setSurfaceTagged,
      * onSurfacePresented and onWindowOpaque. 15: stopIfIdle and onIdleStopRefused. 16:
      * onWindowEdgeRows. 17: setLayer, useView, onLayerBytes and onLayerLost. 18: onPointerIcon. 19: onWindowClearCorner, and onWindowOpaque
-     * means opaque but for those corners.
+     * means opaque but for those corners. 21: onWindowLeastSize.
      */
-    const int VERSION = 20;
+    const int VERSION = 21;
 
     // Host states, ILinuxWindowsCallback.onHostState.
     /** Asked to start; running or stopped follows. */

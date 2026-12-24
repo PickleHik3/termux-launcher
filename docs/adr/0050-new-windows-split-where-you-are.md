@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-02
 amends: 0048 §2 (a bay no longer fills by a fixed loop)
+amended: 2026-12-24 (§1: a Linux app's own least width counts as the least pane)
 ---
 
 # New windows split where you are
@@ -21,6 +22,9 @@ users the keys were made for already know.
    dwindle). A bay holds three windows when it is taller than wide and four when wider; once the
    focused bay holds that many, or a half would fall under the least pane, leader+Return opens a
    new full-screen bay right of it. `BayPlacement` owns the rule and `Bays.sync` applies it.
+   (2026-12-24: for a Linux app the least width is what the app says it needs, at the smallest text
+   the launcher gives it, so an app too wide for half a phone never lands in the half, and no new
+   window halves it. By hand it still can be: it is then shown whole, smaller, filling its tile.)
 2. **leader+Shift+Return opens a full-screen bay right of the bay in front**, whatever the bay
    holds. No chord opens one to the left; a drop still can.
 3. **Auto tile is per Workspace**, on by default and kept with the Workspace's saved form. Off,

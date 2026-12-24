@@ -219,13 +219,16 @@ public final class LinuxWindowsController implements WallLinux {
             return windowClass == ILinuxWindows.WINDOW_CLASS_FIXED;
         }
 
+        /** Its view is laid out bigger than its slot and shown smaller ({@link #placeMain}). */
+        boolean fitted;
+
         /**
-         * Its view is laid out at its own size inside a bigger slot: {@link #isFixed}, or a
+         * Its view is laid out at a size of its own, not its slot's: {@link #isFixed}, {@link #fitted}, or a
          * dialog over its parent or over the page in front ({@link #placeDialog}). Its scale is
          * chosen for that slot's width ({@link LinuxWindowRow#scaleWidth}).
          */
         boolean atOwnSizeInSlot() {
-            return isFixed() || !layer && !inRow && !inPane;
+            return isFixed() || fitted || !layer && !inRow && !inPane;
         }
 
         /** A dialog drawn in its parent's slot: no window of its own, nor over the page in front. */
@@ -340,6 +343,8 @@ public final class LinuxWindowsController implements WallLinux {
     /** Close asked and not yet answered, per window: the offer of Force close waits on it. */
     private final LongSparseArray<Runnable> forceCloseDue = new LongSparseArray<>();
     private final LongSparseArray<Win> windows = new LongSparseArray<>();
+    /** The least size each window's app says it can draw at ({@code onWindowLeastSize}); told before its window is. */
+    private final LongSparseArray<int[]> leastSizes = new LongSparseArray<>();
     @Nullable private ILinuxWindows service;
     @Nullable private IBinder binder;
     /** The live binding to the host; null when not listening. A dead one is replaced, never reused. */
@@ -356,6 +361,7 @@ public final class LinuxWindowsController implements WallLinux {
     private final LinuxRefreshVote refresh;
     private final int[] dialogFrame = new int[4];
     private final int[] fixedFrame = new int[4];
+    private final int[] fitSize = new int[2];
     /** The page in front, as the wall last told ({@link #setFrontPage}). */
     @Nullable private PageKind frontKind;
     private int frontPageId = -1;
@@ -367,7 +373,7 @@ public final class LinuxWindowsController implements WallLinux {
         for (int i = 0; i < windows.size(); i++) {
             Win w = windows.valueAt(i);
             if (w.floating && w.overShown || w.overParent()) placeDialog(w);
-            else if (w.isFixed()) placeFixed(w);
+            else placeInSlot(w);
         }
     };
     private final View.OnLayoutChangeListener slotWatcher = (v, l, t, r, b, ol, ot, or, ob) -> {
@@ -563,6 +569,15 @@ public final class LinuxWindowsController implements WallLinux {
         }
 
         @Override
+        public void onWindowLeastSize(long id, int width, int height) {
+            main.post(() -> {
+                leastSizes.put(id, new int[] {width, height});
+                Win w = windows.get(id);
+                if (w != null) rescale(w);
+            });
+        }
+
+        @Override
         public void onWindowEdgeRows(long id, int top, int bottom) {
             main.post(() -> {
                 EdgeRowListener listener = edgeRowListener;
@@ -653,7 +668,7 @@ public final class LinuxWindowsController implements WallLinux {
      */
     private void windowAppRestored(long id) {
         Win w = windows.get(id);
-        if (w != null) reconfigure(w);
+        if (w != null) rescale(w);
     }
 
     private final WaylandAppRunner.WindowAppListener windowAppListener = this::windowAppRestored;
@@ -848,6 +863,7 @@ public final class LinuxWindowsController implements WallLinux {
         service = null;
         clipboard.setInFront(false);
         windows.clear();
+        leastSizes.clear();
         icons.clear();
         windowsChanged();
     }
@@ -1117,6 +1133,7 @@ public final class LinuxWindowsController implements WallLinux {
         detachViews(w);
         if (w.cursor != null) w.cursor.hide();
         windows.remove(id);
+        leastSizes.remove(id);
         dropPicture(id);
         cancelForceClose(id);
         attention.clear((int) id);
@@ -1162,6 +1179,7 @@ public final class LinuxWindowsController implements WallLinux {
             dropPicture(windows.keyAt(i));
         }
         windows.clear();
+        leastSizes.clear();
         icons.clear();
         focusedId = 0;
         clipboard.hostGone();
@@ -1447,10 +1465,10 @@ public final class LinuxWindowsController implements WallLinux {
                 slot.addView(v, 0, new FrameLayout.LayoutParams(0, 0, Gravity.CENTER));
             } else {
                 slot.addView(v, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT));
+                    FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
             }
         }
-        if (w.isFixed()) placeFixed(w);
+        placeInSlot(w);
         for (int i = 0; i < windows.size(); i++) {
             Win d = windows.valueAt(i);
             if (d.parentId != w.id || d.inRow || d.floating) continue;
@@ -1582,6 +1600,72 @@ public final class LinuxWindowsController implements WallLinux {
         }
     }
 
+    /** Lays {@code w}'s view out in the tile it stands in; nothing for one that stands elsewhere. */
+    private void placeInSlot(@NonNull Win w) {
+        if (w.isFixed()) placeFixed(w);
+        else placeMain(w);
+    }
+
+    /**
+     * Lays a Main window out in its tile. It fills it; a tile smaller than its app can draw itself
+     * gives it a finer scale first ({@link #configuredScale}), and where that is not enough its view
+     * is laid out bigger and shown smaller ({@link LinuxWindowRow#fitFrame}), so the app is never
+     * squeezed on one axis. The view's own transform maps a touch. Compares first.
+     */
+    private void placeMain(@NonNull Win w) {
+        View v = w.view;
+        if (v == null || !w.inPane || !(v.getParent() instanceof FrameLayout)) return;
+        FrameLayout slot = (FrameLayout) v.getParent();
+        int slotW = slot.getWidth();
+        int slotH = slot.getHeight();
+        // Not laid out yet: the slot's layout change places it (replaceAll).
+        if (slotW <= 0 || slotH <= 0) return;
+        int[] least = leastOf(w);
+        float show = 1f;
+        fitSize[0] = slotW;
+        fitSize[1] = slotH;
+        if (least != null) {
+            float px = w.scales() ? fitScale(w, scale(w, slotW), slotW, slotH) : 1f;
+            show = LinuxWindowRow.fitFrame(slotW, slotH, least[0] * px, least[1] * px, fitSize);
+        }
+        w.fitted = show != 1f;
+        int lw = w.fitted ? fitSize[0] : FrameLayout.LayoutParams.MATCH_PARENT;
+        int lh = w.fitted ? fitSize[1] : FrameLayout.LayoutParams.MATCH_PARENT;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+        if (lp.width != lw || lp.height != lh || lp.gravity != Gravity.CENTER) {
+            lp.width = lw;
+            lp.height = lh;
+            lp.gravity = Gravity.CENTER;
+            v.setLayoutParams(lp);
+        }
+        if (v.getScaleX() != show) v.setScaleX(show);
+        if (v.getScaleY() != show) v.setScaleY(show);
+    }
+
+    /** What {@code w}'s app says it cannot draw itself smaller than; null when it says nothing, and for a desktop, which takes any size. */
+    @Nullable
+    private int[] leastOf(@NonNull Win w) {
+        return w.isWaylandDesktop() || WaylandDesktopServer.isRootfulTitle(w.title) ? null : leastSizes.get(w.id);
+    }
+
+    /** The scale {@code w} draws at in a tile of {@code slotW} x {@code slotH}, where {@code scale} is its own. */
+    private float fitScale(@NonNull Win w, float scale, int slotW, int slotH) {
+        int[] least = leastOf(w);
+        return least == null || !w.scales() ? scale : LinuxWindowRow.fitScale(scale, least[0], least[1], slotW, slotH);
+    }
+
+    /**
+     * The least width, in px, window {@code id}'s app can be shown in with its text at a size to
+     * read: what it says it needs at the finest scale a window takes on its own; 0 when it says
+     * nothing.
+     */
+    public float leastWidthPx(long id) {
+        Win w = windows.get(id);
+        int[] least = w == null || w.isFixed() ? null : leastOf(w);
+        if (least == null) return 0f;
+        return w.scales() ? least[0] * scale(w, 1) : least[0];
+    }
+
     // ---- windows over the page in front -------------------------------------------------------
 
     /** The wall told which page is in front (every landing): a window over another page hides. */
@@ -1688,14 +1772,14 @@ public final class LinuxWindowsController implements WallLinux {
         String app = WaylandAppRunner.shared(context).appFor(w.id);
         if (app == null) {
             WaylandAppRunner.shared(context).setWindowScale(w.id, LinuxDisplayScale.stepScale(step));
-            reconfigure(w);
+            rescale(w);
             return;
         }
         // A stop is the app's own Scale: the per-app page shows it, and every window of the app takes it.
         appSettings().setScale(app, com.termux.app.x11.DisplayScaleSteps.scaleValue(step));
         for (int i = 0; i < windows.size(); i++) {
             Win other = windows.valueAt(i);
-            if (other == w || app.equals(WaylandAppRunner.shared(context).appFor(other.id))) reconfigure(other);
+            if (other == w || app.equals(WaylandAppRunner.shared(context).appFor(other.id))) rescale(other);
         }
     }
 
@@ -1904,12 +1988,22 @@ public final class LinuxWindowsController implements WallLinux {
         int slotWidth = w.view != null && w.view.getParent() instanceof FrameLayout
             ? ((FrameLayout) w.view.getParent()).getWidth() : 0;
         float scale = scale(w, LinuxWindowRow.scaleWidth(w.atOwnSizeInSlot(), width, slotWidth));
+        if (w.inPane && !w.isFixed()) {
+            FrameLayout slot = slotOf(w);
+            if (slot != null) scale = fitScale(w, scale, slot.getWidth(), slot.getHeight());
+        }
         // A desktop draws at a whole factor and its view shows it scaled down to the stop.
         if (WaylandDesktopServer.isRootfulTitle(w.title)) scale = WaylandDesktopServer.hostScale(scale);
         // A Wayland desktop ignores the host's scale and sets its own from its config: its window
         // is told its size in real pixels.
         if (w.isWaylandDesktop()) scale = 1f;
         return scale;
+    }
+
+    /** Window {@code w}'s own scale, or the least its app draws at, changed: what fits its tile did too. */
+    private void rescale(@NonNull Win w) {
+        if (w.inPane && !w.isFixed()) placeMain(w);
+        reconfigure(w);
     }
 
     private void reconfigure(@NonNull Win w) {
