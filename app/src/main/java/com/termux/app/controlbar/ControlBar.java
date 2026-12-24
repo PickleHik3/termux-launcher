@@ -908,8 +908,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether the command palette is open ({@link #setPaletteShown}). */
     private boolean mPaletteShown;
 
-    /** How long the Dock takes to step aside for the palette, and to come back. */
+    /** How long the Dock takes to step aside for the palette or a search, and to come back from a search. */
     static final long PALETTE_ASIDE_MS = 150L;
+    /**
+     * How long it takes to come back as the palette shuts, at the Normal animation speed: it stands
+     * whole under the card by the time that starts to fade ({@code CommandPaletteShape#shownAt}), or
+     * bare wallpaper shows through the two.
+     */
+    public static final long PALETTE_BACK_MS = 66L;
 
     /**
      * The command palette opened, or began to shut. A Dock in a row steps aside while it is open
@@ -932,7 +938,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasAside = steppedAside();
         mPaletteShown = shown;
         mFeed.litTools.refresh();
-        stepAside(wasAside, back);
+        stepAside(wasAside, back, shown || mSearchShown ? PALETTE_ASIDE_MS
+            : com.termux.app.AnimationSpeed.scale(mView.getContext(), PALETTE_BACK_MS));
     }
 
     /** Scrollback search is open: its strip stands in the Dock's place ({@link #setSearchShown}). */
@@ -948,7 +955,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSearchShown == shown) return;
         boolean wasAside = steppedAside();
         mSearchShown = shown;
-        stepAside(wasAside, back);
+        stepAside(wasAside, back, PALETTE_ASIDE_MS);
         // Full screen's handle stands where the strip does.
         showForState();
     }
@@ -965,7 +972,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return (mPaletteShown || mSearchShown) && !mView.form().isRail();
     }
 
-    private void stepAside(boolean wasAside, @Nullable Runnable back) {
+    private void stepAside(boolean wasAside, @Nullable Runnable back, long fadeMs) {
         boolean aside = asideAsked();
         mComingBack = !aside && wasAside;
         syncPillsHidden();
@@ -981,8 +988,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mComingBack = false;
             if (back != null) back.run();
         };
-        fadeAside(mView, aside ? 0f : 1f, whole);
-        if (mAzRow != null) fadeAside(mAzRow, aside ? 0f : azRestingAlpha(mAzRow), null);
+        fadeAside(mView, aside ? 0f : 1f, whole, fadeMs);
+        if (mAzRow != null) fadeAside(mAzRow, aside ? 0f : azRestingAlpha(mAzRow), null, fadeMs);
     }
 
     /**
@@ -1007,14 +1014,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return asideAsked() || mComingBack && !mView.form().isRail();
     }
 
-    private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then) {
+    private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then, long fadeMs) {
         view.animate().cancel();
         if (view.getAlpha() == alpha) {
             if (then != null) then.run();
             return;
         }
         android.view.ViewPropertyAnimator fade = view.animate().alpha(alpha)
-            .setDuration(PALETTE_ASIDE_MS);
+            .setDuration(fadeMs);
         if (then != null) fade.withEndAction(then);
         fade.start();
     }
@@ -1239,7 +1246,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasAside = steppedAside();
         mView.setForm(form);
         // A search stays open as the screen turns: a rail comes back, a row steps aside again.
-        if (mSearchShown && rail != form.isRail()) stepAside(wasAside, null);
+        if (mSearchShown && rail != form.isRail()) stepAside(wasAside, null, PALETTE_ASIDE_MS);
         // An item's room, and so the form it wears and the sources that form reads, turns with the rail.
         if (rail != form.isRail()) syncStatusItems();
         syncAzRow();

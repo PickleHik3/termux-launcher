@@ -488,7 +488,6 @@ public final class TerminalCommandPaletteController
     }
 
     private void showWithKeyboard(boolean raised) {
-        mTrmxMarginPx = readTrmxMarginPx();
         mRaisedKeyboard = raised;
         String query = mInitialQuery;
         mInitialQuery = null;
@@ -525,6 +524,7 @@ public final class TerminalCommandPaletteController
     @VisibleForTesting
     void show() {
         if (!bindViews()) return;
+        mTrmxMarginPx = readTrmxMarginPx();
         // Two full-screen glass surfaces must never stack: the palette is transient and summonable
         // over anything, so the drawer is the one that yields. Immediate rather than animated —
         // a plane springing shut behind a palette sprouting open reads as a glitch, not a handoff.

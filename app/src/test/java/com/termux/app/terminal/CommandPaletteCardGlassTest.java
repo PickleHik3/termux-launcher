@@ -136,6 +136,52 @@ public class CommandPaletteCardGlassTest {
         assertTrue("faint when it goes: " + alpha, alpha < 0.15f);
     }
 
+    /** The first card after a start stood further in from the screen's sides than every later one. */
+    @Test
+    public void theFirstCardIsAsWideAsTheNext() {
+        Fixture f = new Fixture();
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        f.trmx.desktop = true;
+        f.trmx.bar.set(0, f.trmx.bar.top, f.host.viewRoot.getWidth(), f.trmx.bar.top + 60);
+        f.palette.toggle();
+        android.graphics.RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
+        float left = frame.left;
+        float right = frame.right;
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 11_000_000L);
+        f.palette.toggle();
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 11_000_000L);
+        f.palette.toggle();
+        assertEquals(frame.left, left, 0.5f);
+        assertEquals(frame.right, right, 0.5f);
+    }
+
+    /**
+     * The Dock comes back under the card as it shuts. Both were see-through at once before, and at
+     * the Faster animation speed the card was gone while the Dock was still faint (12-24).
+     */
+    @Test
+    public void theCardStandsWholeUntilTheDockIsBackUnderItAtEverySpeed() {
+        for (String speed : new String[] {com.termux.app.AnimationSpeed.NORMAL,
+                com.termux.app.AnimationSpeed.SLOWER, com.termux.app.AnimationSpeed.FASTER}) {
+            Fixture f = new Fixture();
+            com.termux.app.AnimationSpeed.set(f.host.context(), speed);
+            f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+            f.trmx.bar.bottom = f.trmx.bar.top + 60;
+            f.palette.toggle();
+            long t = 1_000_000_000L;
+            for (int i = 0; i < 120; i++) f.palette.doFrame(t += 11_000_000L);
+            f.palette.toggle();
+            long shutAt = t;
+            while (f.glass.getAlpha() >= 1f) f.palette.doFrame(t += 11_000_000L);
+            long back = com.termux.app.AnimationSpeed.scale(f.host.context(),
+                com.termux.app.controlbar.ControlBar.PALETTE_BACK_MS);
+            long whole = (t - shutAt) / 1_000_000L;
+            assertTrue(speed + ": the card fades from " + whole + " ms, the Dock is back at " + back, whole >= back);
+        }
+        com.termux.app.AnimationSpeed.set(new Fixture().host.context(), com.termux.app.AnimationSpeed.NORMAL);
+    }
+
     /**
      * The Dock rides down with the keyboard under an open card, told as each frame is about to be
      * drawn: the card's glass is where the card is on that frame, with no layout to wait for.
@@ -174,6 +220,9 @@ public class CommandPaletteCardGlassTest {
         final android.graphics.drawable.Drawable glass =
             new android.graphics.drawable.ColorDrawable(0x40FFFFFF);
         int released;
+        boolean desktop;
+
+        @Override public boolean desktopOn() { return desktop; }
 
         @Override public boolean barOnScreen(@NonNull Rect out) {
             out.set(bar);
