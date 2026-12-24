@@ -205,6 +205,33 @@ public class TrmxJoinedAzRowTest {
         }
     }
 
+    /** Hide in the letters' popup used to write a layout nothing on Home reads. */
+    @Test
+    public void hidePutsHomesSideLettersAway() throws Exception {
+        homeWithTheJoinedRow();
+        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        DockLayoutStore docks = DockLayoutStore.shared(screen);
+        try {
+            docks.placeAz("left");
+            ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+            AzScrubRowView column = ReflectionHelpers.getField(screen, "mAzBarHostRowView");
+            assertTrue("the letters stand on the side", column.isShown());
+
+            com.termux.app.surfaces.SurfaceLongPress.Host popup =
+                (com.termux.app.surfaces.SurfaceLongPress.Host) ReflectionHelpers.callConstructor(
+                    Class.forName("com.termux.app.TermuxActivity$SurfaceLongPressHost"),
+                    ReflectionHelpers.ClassParameter.from(TermuxActivity.class, screen));
+            popup.hideLetters();
+            ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+
+            assertFalse("and are put away", column.isShown());
+        } finally {
+            docks.placeAz("bottom");
+        }
+    }
+
     /** Home with the A–Z at the bottom: the row the control bar lends the letters, in the window. */
     private AzScrubRowView homeWithTheJoinedRow() {
         screen = Robolectric.buildActivity(TermuxActivity.class).get();

@@ -106,6 +106,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
         /** The Dock's corner radius in Floating, for a Dock {@code shortSidePx} thick. */
         float dockCornerRadiusPx(int shortSidePx);
+        /** Whether the Dock stands down the screen's side: its drawer opens across, with no hop. */
+        default boolean dockIsRail() { return false; }
 
         /** The launcher row the grid borrows icons, tint and launch ladder from; null before built. */
         @Nullable AppShelf appShelf();
@@ -1820,7 +1822,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
         mOpenRect = resolveOpenRect();
 
-        boolean rail = seedView.getHeight() > seedView.getWidth();
+        boolean rail = mHost.dockIsRail();
         mTravelPx = AppDrawerTransitionGeometry.resolveOpenTravelPx(
             AppDrawerPullGeometry.travelSpanPx(rail, host.getWidth(), host.getHeight()),
             dp(MIN_TRAVEL_DP), dp(MAX_TRAVEL_DP));

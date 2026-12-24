@@ -680,14 +680,15 @@ public final class TrmxGlassWear {
      */
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     static final class RefractedPicture extends Drawable implements Drawable.Callback,
-            ScreenCurve.Curved, GlassTop.Topped {
+            ScreenCurve.Curved, GlassTop.Topped, GlassEdge.Edged, GlassCorner.Rounded {
         @NonNull private final Drawable mPicture;
         @NonNull private final GlassRefraction.Program mProgram;
         @NonNull private final android.graphics.RenderNode mNode =
             new android.graphics.RenderNode("trmx-glass-bend");
-        private final float mRadiusPx;
+        private final float mDensity;
+        private float mRadiusPx;
         private final int mSeams;
-        private final float mReachPx;
+        private float mReachPx;
         @NonNull private final GlassRefraction.Look mLook;
         @NonNull private final float[] mRim = new float[4];
         private int mNodeWidth;
@@ -699,10 +700,10 @@ public final class TrmxGlassWear {
                          int seams) {
             mPicture = picture;
             mProgram = program;
-            mRadiusPx = radiusPx / REFRACTION_SCALE;
+            mDensity = density / REFRACTION_SCALE;
             mSeams = seams;
-            mReachPx = GlassRefraction.seamReachPx(look, density / REFRACTION_SCALE, mRadiusPx);
             mLook = look;
+            setRadius(radiusPx / REFRACTION_SCALE);
             program.setLook(look);
             picture.setCallback(this);
         }
@@ -744,10 +745,34 @@ public final class TrmxGlassWear {
             invalidateSelf();
         }
 
-        /** The effect copies its uniforms: made again as the bounds, the top or the curve moves. */
+        private void setRadius(float radiusPx) {
+            mRadiusPx = radiusPx;
+            mReachPx = GlassRefraction.seamReachPx(mLook, mDensity, radiusPx);
+        }
+
+        @Override
+        public void setCornerRadiusPx(float radiusPx) {
+            if (mRadiusPx == radiusPx / REFRACTION_SCALE) return;
+            setRadius(radiusPx / REFRACTION_SCALE);
+            makeEffect();
+            invalidateSelf();
+        }
+
+        private float mEdgeOut = GlassEdge.AS_DRESSED;
+
+        @Override
+        public void setEdgeOut(float share) {
+            if (mEdgeOut == share) return;
+            mEdgeOut = share;
+            makeEffect();
+            invalidateSelf();
+        }
+
+        /** The effect copies its uniforms: made again as the bounds, the top, the edge, the corner or the curve moves. */
         private void makeEffect() {
             if (mNodeWidth <= 0 || mNodeHeight <= 0) return;
-            GlassRefraction.rimRect(mRim, 0f, mTopPx / (float) REFRACTION_SCALE, mNodeWidth, mNodeHeight, mReachPx, mSeams);
+            GlassRefraction.rimRect(mRim, 0f, mTopPx / (float) REFRACTION_SCALE, mNodeWidth, mNodeHeight, mReachPx, mSeams,
+                mEdgeOut);
             // The program is the surface's, shared with whatever picture replaced this one
             // (KeptPrograms): every uniform the effect copies is this picture's own.
             mProgram.setLook(mLook);
@@ -838,7 +863,8 @@ public final class TrmxGlassWear {
      * event or a landed frame swaps the picture without the owner dressing again.
      */
     public static final class SwappingGlass extends DrawableWrapper
-            implements UnderLight.Lit, GlassCorner.Rounded, ScreenCurve.Curved, GlassTop.Topped {
+            implements UnderLight.Lit, GlassCorner.Rounded, ScreenCurve.Curved, GlassTop.Topped,
+            GlassEdge.Edged {
         /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
         private int mUnderColour;
         private float mUnderStrength;
@@ -860,6 +886,7 @@ public final class TrmxGlassWear {
                 if (mCornerPx >= 0f) GlassCorner.apply(glass, mCornerPx);
                 if (mCurveBend > 0f) ScreenCurve.apply(glass, mCurveBend, mCurveRect);
                 if (mTopPx != 0) GlassTop.apply(glass, mTopPx);
+                if (mEdgeOut != GlassEdge.AS_DRESSED) GlassEdge.apply(glass, mEdgeOut);
                 lights = UnderLight.apply(glass, mUnderColour, mUnderStrength);
                 if (mOnLightsChanged != null) UnderLight.watch(glass, mGlassChanged);
             }
@@ -913,6 +940,16 @@ public final class TrmxGlassWear {
             if (mTopPx == topPx) return;
             mTopPx = topPx;
             GlassTop.apply(getDrawable(), topPx);
+        }
+
+        /** Where the edge stands as last set, kept across a swap of the picture. */
+        private float mEdgeOut = GlassEdge.AS_DRESSED;
+
+        @Override
+        public void setEdgeOut(float share) {
+            if (mEdgeOut == share) return;
+            mEdgeOut = share;
+            GlassEdge.apply(getDrawable(), share);
         }
 
         /** The outline's corner as last set, kept across a swap of the picture; -1 until set. */

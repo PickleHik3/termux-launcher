@@ -20,8 +20,6 @@ public class EditorDoorTest {
     @Test
     public void aScreensDoorOpensThatScreensCard() {
         for (PageKind page : pagesAndNone()) {
-            assertEquals("the Home sheet's Appearance opens Global, from any page",
-                EditorCard.APPEARANCE, EditorDoor.HOME_SHEET_APPEARANCE.cardFor(page, null));
             assertEquals("the terminal's sheet opens the Terminal card, not the editor at rest",
                 EditorCard.TERMINAL, EditorDoor.TERMINAL_SHEET_APPEARANCE.cardFor(page, null));
         }
@@ -29,8 +27,8 @@ public class EditorDoorTest {
 
     @Test
     public void theWallpaperThePaletteAndSettingsLookOpenGlobal() {
-        for (EditorDoor door : new EditorDoor[] {EditorDoor.HOME_SHEET_WALLPAPER,
-                EditorDoor.TERMINAL_SHEET_WALLPAPER, EditorDoor.EDITOR_PALETTE, EditorDoor.EDITOR_GLOBAL_CHIP, EditorDoor.SETTINGS_LOOK,
+        for (EditorDoor door : new EditorDoor[] {EditorDoor.TERMINAL_SHEET_WALLPAPER,
+                EditorDoor.EDITOR_PALETTE, EditorDoor.EDITOR_GLOBAL_CHIP, EditorDoor.SETTINGS_LOOK,
                 EditorDoor.LAUNCHERCTL_WALLPAPER}) {
             for (PageKind page : pagesAndNone())
                 assertEquals(door.doorName, EditorCard.APPEARANCE, door.cardFor(page, null));
@@ -39,18 +37,17 @@ public class EditorDoorTest {
 
     @Test
     public void everyWallpaperDoorOpensThePicker() {
-        // Home long-press › Wallpaper, the palette's Wallpaper (launcherctl set_wallpaper) and
-        // the Terminal's More › Wallpaper: no card holds a Change row, so each opens the picker.
-        for (EditorDoor door : new EditorDoor[] {EditorDoor.HOME_SHEET_WALLPAPER,
-                EditorDoor.LAUNCHERCTL_WALLPAPER, EditorDoor.TERMINAL_SHEET_WALLPAPER}) {
+        // The palette's Wallpaper (launcherctl set_wallpaper) and the Terminal's More › Wallpaper:
+        // no card holds a Change row, so each opens the picker.
+        for (EditorDoor door : new EditorDoor[] {EditorDoor.LAUNCHERCTL_WALLPAPER,
+                EditorDoor.TERMINAL_SHEET_WALLPAPER}) {
             assertTrue(door.doorName, door.opensWallpaperPicker());
         }
         int pickers = 0;
         for (EditorDoor door : EditorDoor.values()) {
             if (door.opensWallpaperPicker()) pickers++;
         }
-        assertEquals("only the Wallpaper doors", 3, pickers);
-        assertFalse(EditorDoor.HOME_SHEET_APPEARANCE.opensWallpaperPicker());
+        assertEquals("only the Wallpaper doors", 2, pickers);
         assertFalse(EditorDoor.TERMINAL_SHEET_APPEARANCE.opensWallpaperPicker());
     }
 

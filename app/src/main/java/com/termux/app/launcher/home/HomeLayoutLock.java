@@ -17,11 +17,11 @@ public final class HomeLayoutLock {
     public enum Edit {
         /** A long press on a widget, an icon or a folder: edit mode and its drag. */
         HOLD_TO_EDIT,
-        /** The corner tab's pencil, and the sheet's Edit widgets. */
+        /** The corner tab's pencil, and a widget moved, sized or removed in edit mode. */
         EDIT_WIDGETS,
-        /** A new page, from the corner tab's + or the sheet. */
+        /** A new page, from the corner tab's + or Overview. */
         ADD_PAGE,
-        /** A widget or an app put on the page from the sheet. */
+        /** A widget or an app put on a page. */
         ADD_ITEM,
         /** A page taken away, or the pages arranged. */
         EDIT_PAGES
@@ -30,20 +30,5 @@ public final class HomeLayoutLock {
     /** Whether {@code edit} may go ahead. */
     public static boolean allows(boolean locked, @NonNull Edit edit) {
         return !locked;
-    }
-
-    /** Whether Home's sheet offers {@code item} while the layout is {@code locked}. */
-    public static boolean sheetOffers(boolean locked, @NonNull HomeActionsSheetPolicy.Item item) {
-        switch (item) {
-            case ADD_WIDGET:
-            case ADD_APP:
-            case ADD_PAGE:
-            case EDIT_WIDGETS:
-            case EDIT_PAGES:
-            case REMOVE_PAGE:
-                return !locked;
-            default:
-                return true;
-        }
     }
 }

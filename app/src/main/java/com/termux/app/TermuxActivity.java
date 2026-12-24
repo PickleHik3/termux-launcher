@@ -25,7 +25,6 @@ import android.graphics.ColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ColorDrawable;
@@ -2291,8 +2290,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mImeLiftPx = computeDockImeLiftPx(insetsCompat);
             mDisplayKeys.applyDisplayImeRoom(mDisplayKeys.displayImeRoomPx(insetsCompat));
             applyTerminalOverlayInsets(insetsCompat);
-            // The root consumes the insets, so the overlays after it in this frame are handed them.
-            if (mSheets.homeActionsSheetIfBuilt() != null) mSheets.homeActionsSheetIfBuilt().applyInsets(insetsCompat);
+            // The root consumes the insets, so the sheet after it in this frame is handed them.
             if (mSheets.terminalActionsSheetIfBuilt() != null) mSheets.terminalActionsSheetIfBuilt().applyInsets(insetsCompat);
             // The drawer plane pins itself above a system keyboard; guarded on the field so a
             // keyboard rising over the terminal never builds a drawer that was never opened.
@@ -10594,6 +10592,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int azBarHostBandPx() {
         return AzBarHostGeometry.footprintPx(0, azBarColumnPadPx(), azBarThicknessPx());
     }
+
     /**
      * Stands Home's letters on the side they are set to, or hands them to the bar's card.
      *
@@ -10954,6 +10953,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The air a column of letters keeps on either side under Docked. */
     private static final float AZ_DOCKED_COLUMN_AIR_DP = 2f;
+
     private boolean isLauncherCatalogEnabled() {
         return isAzIndexEnabled();
     }
@@ -16121,6 +16121,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return resolveDockCapsuleCornerRadiusPx(shortSidePx);
         }
 
+        @Override public boolean dockIsRail() {
+            return mControlBar != null && mControlBar.form().isRail();
+        }
+
         @Nullable @Override public com.termux.app.launcher.AppShelf appShelf() {
             return mAppShelf;
         }
@@ -16831,24 +16835,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
-            // Home's long-press sheet lies over the Home page that summoned it.
-            @Override public boolean onBack() {
-                if (mSheets.homeActionsSheetIfBuilt() == null || !mSheets.homeActionsSheetIfBuilt().isOpen()) return false;
-                mSheets.homeActionsSheetIfBuilt().close();
-                return true;
-            }
-            @Override public boolean isOpen() {
-                return mSheets.homeActionsSheetIfBuilt() != null && mSheets.homeActionsSheetIfBuilt().isOpen();
-            }
-            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mSheets.homeActionsSheetIfBuilt() != null) mSheets.homeActionsSheetIfBuilt().closeImmediately();
-            }
-            @Override public void exitViews(@NonNull java.util.List<View> out) {
-                if (isOpen()) out.add(mSheets.homeActionsSheetIfBuilt());
-            }
-        });
-        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
-            // The terminal's More sheet, the Home sheet's twin.
+            // The terminal's More sheet.
             @Override public boolean onBack() {
                 if (mSheets.terminalActionsSheetIfBuilt() == null || !mSheets.terminalActionsSheetIfBuilt().isOpen()) return false;
                 mSheets.terminalActionsSheetIfBuilt().close();
@@ -18193,7 +18180,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
      * Overview, edit mode). Called wherever a layer opens or closes: the typing claim
      * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
-     * the actions sheets' open and close, the Add widget card's close, edit
+     * the actions sheet's open and close, the Add widget card's close, edit
      * mode's open and close, and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
@@ -19759,17 +19746,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // -------------------------------------------------------------- the stack and the typing slot
         @Override public void flushPendingAccessoryGeometry() { TermuxActivity.this.flushPendingAccessoryGeometry(); }
         @Override public void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) { TermuxActivity.this.applyInAppKeyboardTypingClaim(palette, sheet, drawer); }
-        // -------------------------------------------------------------- the actions sheets
+        // -------------------------------------------------------------- the actions sheet
         @Override public @Nullable TerminalSession currentSession() { return TermuxActivity.this.getCurrentSession(); }
         @Override public void onActionsSheetChanged() { syncTrackpadSheet(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return TermuxActivity.this.shouldUseWallpaperPassthroughMode(); }
         @Override public boolean isTerminalStylingAvailable() { return TermuxActivity.this.isTerminalStylingAvailable(); }
         @Override public void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) { TermuxActivity.this.handleTerminalAction(terminalActionId(action)); }
-        @Override public void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) { TermuxActivity.this.runHomeAction(item); }
-        @Override public @Nullable com.termux.app.launcher.widget.WidgetPaneController widgetPaneController() { return mWidgetPaneController; }
-        @Override public boolean isDefaultHomeApp() { return TermuxActivity.this.isDefaultHomeApp(); }
-        @Override public @NonNull com.termux.app.wall.UseAs useAs() { return TermuxActivity.this.useAs(); }
-        @Override public void setHomeActionsAnchor(float rawX, float rawY) { mHomeActionsRawX = rawX; mHomeActionsRawY = rawY; }
         @Override public @Nullable TermuxAppSharedPreferences preferences() { return mPreferences; }
         // -------------------------------------------------------------- glass and shape
         @Override public @NonNull com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return mChrome.frost(); }
@@ -21998,12 +21980,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** Home's long-press sheet, built on the first long press and laid over everything. */
-    /** Where the long press that opened the sheet rested, on screen; the grid's wheels hang there. */
-    private float mHomeActionsRawX, mHomeActionsRawY;
-
     /**
-     * Puts an app on Home as an icon, from the app menu's Add to Home or the sheet's Add an app:
+     * Puts an app on Home as an icon, from the app menu's Add to Home:
      * the page in front when it has room, else the first that has, else a new page. Home turns to
      * it, the icon grows into its place and a notice offers Undo. An open drawer gets out of the
      * way first, so the icon is seen landing.
@@ -22297,53 +22275,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         onSystemImeRequested();
         dialog.show();
         input.requestFocus();
-    }
-
-    /** Each row runs what the corner tab, the palette and Settings already run for it. */
-    private void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) {
-        switch (item) {
-            case TERMINAL: openHomeFloatHere(); break;
-            case ADD_WIDGET:
-                if (mWidgetPaneController != null) mWidgetPaneController.openPicker();
-                break;
-            case ADD_APP:
-                if (mWidgetPaneController != null) {
-                    com.termux.app.launcher.home.HomeAppPicker.show(this, this::addAppToHome);
-                }
-                break;
-            case ADD_PAGE: {
-                View pane = findViewById(R.id.widget_pane);
-                if (pane instanceof com.termux.app.launcher.widget.WidgetPaneView)
-                    ((com.termux.app.launcher.widget.WidgetPaneView) pane).addWidgetPage();
-                break;
-            }
-            case EDIT_PAGES: overview().open(); break;
-            case EDIT_WIDGETS: {
-                com.termux.app.wall.WidgetPaneFrame page = mPaneWallController == null ? null
-                    : mPaneWallController.widgetsPage();
-                if (page == null) break;
-                int[] onScreen = new int[2];
-                page.getLocationOnScreen(onScreen);
-                float x = mHomeActionsRawX - onScreen[0];
-                float y = mHomeActionsRawY - onScreen[1];
-                page.runPencil(new android.graphics.RectF(x, y, x, y));
-                break;
-            }
-            case REMOVE_PAGE:
-                if (mWidgetPaneController != null) mWidgetPaneController.removeCurrentPage();
-                break;
-            case LOCK_LAYOUT: break; // a switch on the card; see onLayoutLockChanged
-            case WALLPAPER:
-                // The wallpaper picker: no editor card has a Change row.
-                openSurfaceEditor(com.termux.app.surfaces.EditorDoor.HOME_SHEET_WALLPAPER);
-                break;
-            case APPEARANCE:
-                openSurfaceEditor(com.termux.app.surfaces.EditorDoor.HOME_SHEET_APPEARANCE);
-                break;
-            case LAUNCHER_SETTINGS: openSettings(); break;
-            case SET_DEFAULT_HOME: HomeAppChooser.open(this); break;
-            case HELP: showHelpOverlay(); break;
-        }
     }
 
     /** The keyboard's room as the last geometry pass laid it. */

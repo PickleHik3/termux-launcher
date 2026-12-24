@@ -564,17 +564,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         else if (id == ACTION_EDIT && !mHost.editWidgets()) openGridSizePopup();
     }
 
-    /**
-     * The pencil, asked for from outside the tab (Home's long-press sheet's Edit widgets): edit the
-     * widgets, or on a page with none, the grid's wheels hanging off {@code anchor}, a rectangle in
-     * this page's own coordinates.
-     */
-    public void runPencil(@NonNull android.graphics.RectF anchor) {
-        if (mHost == null) return;
-        dismissControls();
-        if (!mHost.editWidgets()) openGridSizePopup(anchor);
-    }
-
     /** The wheels, hanging off the tab that opened them. */
     private void openGridSizePopup() {
         if (mHost == null || mControls == null) return;

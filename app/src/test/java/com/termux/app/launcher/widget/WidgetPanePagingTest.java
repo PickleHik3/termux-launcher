@@ -36,7 +36,7 @@ public class WidgetPanePagingTest {
         assertEquals(2, fixture.repository.pageCount());
         assertEquals(1, fixture.controller.currentPage());
         assertEquals(1, fixture.pane.currentPage());
-        fixture.controller.menuRemovePage();
+        assertTrue(fixture.controller.removePage(fixture.repository.pageIdAt(1)));
         assertEquals(1, fixture.repository.pageCount());
         assertEquals(0, fixture.controller.currentPage());
     }

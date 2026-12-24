@@ -1272,7 +1272,7 @@ final class StackOverviewView extends FrameLayout {
         outline.setCornerRadius(mCardCorner);
         outline.setStroke(res(R.dimen.overview_pane_stroke), OverviewLook.cardFace(mLook.onSurface));
         add.setBackground(outline);
-        add.setContentDescription(getContext().getString(R.string.home_actions_add_page));
+        add.setContentDescription(getContext().getString(R.string.overview_add_home_page));
         add.setFocusable(true);
         add.setOnClickListener(v -> mListener.onAddPage());
         return add;

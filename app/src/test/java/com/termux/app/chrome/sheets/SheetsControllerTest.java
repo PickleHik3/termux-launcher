@@ -473,11 +473,6 @@ public class SheetsControllerTest {
         @Override public boolean shouldUseWallpaperPassthroughMode() { return false; }
         @Override public boolean isTerminalStylingAvailable() { return false; }
         @Override public void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) { }
-        @Override public void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) { }
-        @Nullable @Override public WidgetPaneController widgetPaneController() { return null; }
-        @Override public boolean isDefaultHomeApp() { return false; }
-        @NonNull @Override public com.termux.app.wall.UseAs useAs() { return com.termux.app.wall.UseAs.TERMINAL; }
-        @Override public void setHomeActionsAnchor(float rawX, float rawY) { }
         @Nullable @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() { return preferences; }
         @SuppressWarnings("ConstantConditions")
         @NonNull @Override public com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return null; }
