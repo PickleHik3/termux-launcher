@@ -73,7 +73,7 @@ public class X11LinuxAppRunnerTest {
      */
     @Test public void aWaylandDesktopRunsItsOwnCommandWithTheSocketAndThePidWrittenDown() {
         String script = X11LinuxAppRunner.waylandDesktopScript(waylandSession("sway", "sway"),
-            "/p/tmp/wayland-0");
+            "/p/tmp/wayland-0", null);
         assertTrue(script.startsWith(RuntimeFolderProfile.prefixLaunchBlock()));
         assertTrue(script.contains("export WAYLAND_DISPLAY='/p/tmp/wayland-0'\n"));
         assertTrue(script.contains("export " + X11LinuxAppRunner.SESSION_MARKER_VAR + "=$$\n"));
@@ -89,7 +89,7 @@ public class X11LinuxAppRunnerTest {
     @Test public void aWlrootsDesktopGetsPixmanAndShmDefaultsTheUserCanOverride() {
         for (String exec : Arrays.asList("sway", "labwc", "/p/bin/sway --unsupported-gpu")) {
             String script = X11LinuxAppRunner.waylandDesktopScript(waylandSession("w", exec),
-                "/p/tmp/wayland-0");
+                "/p/tmp/wayland-0", null);
             assertTrue(exec, script.contains(": \"${WLR_RENDERER:=pixman}\" \"${WLR_ALLOCATOR:=shm}\"\n"
                 + "export WLR_RENDERER WLR_ALLOCATOR\n"));
             assertTrue("after the socket", script.indexOf("WAYLAND_DISPLAY=")
@@ -98,7 +98,7 @@ public class X11LinuxAppRunnerTest {
             assertFalse(script.contains("WLR_BACKENDS"));
         }
         assertFalse(X11LinuxAppRunner.waylandDesktopScript(waylandSession("river", "river"),
-            "/p/tmp/wayland-0").contains("WLR_"));
+            "/p/tmp/wayland-0", null).contains("WLR_"));
         // An X11 launch never gets them.
         assertFalse(X11LinuxAppRunner.sessionScript(session("xfce", "startxfce4", "XFCE"), ":1",
             Collections.emptyList(), null).contains("WLR_"));
@@ -126,7 +126,7 @@ public class X11LinuxAppRunnerTest {
         // A Wayland desktop and an app on the shared apps bus never see the X11 pin.
         assertFalse(X11LinuxAppRunner.waylandDesktopScript(
             new LinuxAppCatalog.LinuxApp(ProotDistro.Container.PREFIX, "sway", "sway", "sway", "", "",
-                "", false, true, "", true), "/p/tmp/wayland-0").contains("dbus-update-activation"));
+                "", false, true, "", true), "/p/tmp/wayland-0", null).contains("dbus-update-activation"));
     }
 
     @Test public void theScriptSetsTheDisplayTheEnvironmentAndRunsTheCommand() {
@@ -258,22 +258,20 @@ public class X11LinuxAppRunnerTest {
             X11LinuxAppRunner.script(app("firefox --new-window"), ":1", Collections.emptyList(), false));
     }
 
-    @Test public void onlyAnInstalledGpuProfileIsUsedAndSoftwareMeansNothingExtra() {
-        X11GpuProbe.Inputs adreno = new X11GpuProbe.Inputs();
-        adreno.kgsl = true;
-        adreno.vulkanVendor = "adreno";
-        assertTrue("nothing installed: no exports that would break GL",
-            X11LinuxAppRunner.installedEnv(X11GpuProbe.evaluate(adreno)).isEmpty());
+    @Test public void automaticSoftwareKeepsEveryAppOffAnInstalledDriver() {
+        // Mesa left to itself draws OpenGL with whatever it finds, and GTK 4 looks for a Vulkan driver.
+        X11GpuProbe.Inputs adreno = adrenoWithTurnipAndVirgl();
+        java.util.List<String> env = X11LinuxAppRunner.installedEnv(X11GpuProbe.evaluate(adreno), X11GpuProfileStore.AUTO, false,
+            GraphicsEvidenceTest.untested()).env;
+        assertTrue(env.toString(), env.contains("GALLIUM_DRIVER=llvmpipe"));
+        assertTrue(env.toString(), env.contains("VK_ICD_FILENAMES=/dev/null"));
+        adreno.icdFiles = Arrays.asList("freedreno_icd.aarch64.json", "lvp_icd.aarch64.json");
+        assertTrue("Mesa's own software Vulkan stays", X11LinuxAppRunner.installedEnv(X11GpuProbe.evaluate(adreno),
+            X11GpuProfileStore.AUTO, false, GraphicsEvidenceTest.untested()).env.toString().contains("/lvp_icd.aarch64.json"));
 
-        adreno.mesaDri = true;
-        adreno.icdFiles = Collections.singletonList("freedreno_icd.aarch64.json");
-        assertEquals(Arrays.asList("MESA_LOADER_DRIVER_OVERRIDE=zink", "TU_DEBUG=noconform"),
-            X11LinuxAppRunner.installedEnv(X11GpuProbe.evaluate(adreno)));
-
-        X11GpuProbe.Inputs emulator = new X11GpuProbe.Inputs();
-        emulator.eglVendor = "emulation";
-        emulator.mesaDri = true;
-        assertTrue(X11LinuxAppRunner.installedEnv(X11GpuProbe.evaluate(emulator)).isEmpty());
+        assertEquals("a driver that passed is used as it is", Arrays.asList("MESA_LOADER_DRIVER_OVERRIDE=zink", "TU_DEBUG=noconform"),
+            X11LinuxAppRunner.installedEnv(X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl()), X11GpuProfileStore.AUTO, false,
+                GraphicsEvidenceTest.passed("turnip-zink")).env);
     }
 
     private static X11GpuProbe.Inputs adrenoWithTurnipAndVirgl() {
@@ -285,18 +283,15 @@ public class X11LinuxAppRunnerTest {
         return adreno;
     }
 
-    @Test public void aPickedInstalledProfileIsUsedOverTheRanking() {
+    @Test public void aPickedInstalledProfileIsUsedWithoutATest() {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
-        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, "virgl", false);
+        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, "virgl", false, GraphicsEvidenceTest.untested());
         assertEquals(X11GpuProbe.Profile.VIRGL, choice.profile);
         assertTrue(choice.env.contains("GALLIUM_DRIVER=virpipe"));
         assertFalse(choice.fellBack);
 
         assertEquals("virgl's server comes with the pick", "virgl_test_server_android", choice.server);
 
-        X11LinuxAppRunner.GpuChoice auto = X11LinuxAppRunner.installedEnv(gpu, X11GpuProfileStore.AUTO, false);
-        assertEquals("auto keeps the ranking", X11GpuProbe.Profile.TURNIP_ZINK, auto.profile);
-        assertEquals(null, auto.server);
     }
 
     @Test public void aProfilesServerIsStartedOnceAndDetachedBeforeTheApp() {
@@ -321,18 +316,32 @@ public class X11LinuxAppRunnerTest {
         X11GpuProbe.Inputs adreno = adrenoWithTurnipAndVirgl();
         adreno.virglServer = false;
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adreno);
-        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, "virgl", false);
+        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, "virgl", false, GraphicsEvidenceTest.untested());
         assertEquals(X11GpuProbe.Profile.SOFTWARE, choice.profile);
         assertTrue(choice.fellBack);
         assertEquals(gpu.software().env, choice.env);
 
-        X11LinuxAppRunner.GpuChoice notForThisGpu = X11LinuxAppRunner.installedEnv(gpu, "virgl-angle", false);
+        X11LinuxAppRunner.GpuChoice notForThisGpu = X11LinuxAppRunner.installedEnv(gpu, "virgl-angle", false, GraphicsEvidenceTest.untested());
         assertTrue("a profile this GPU has no row for falls back too", notForThisGpu.fellBack);
+    }
+
+    /** GTK 4 takes any Vulkan driver it finds, whatever draws OpenGL. */
+    @Test public void aVulkanDriverThatFrozeThePhoneIsOutOfReachOfEveryOtherChoice() {
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
+        GraphicsEvidence froze = new GraphicsEvidence(null, false, null, 0L, java.util.Collections.singleton("turnip-zink"), 1L);
+        for (String pick : new String[]{"software", "virgl", "virgl-angle", "turnip-zink", X11GpuProfileStore.AUTO}) {
+            assertTrue(pick, X11LinuxAppRunner.installedEnv(gpu, pick, false, froze).env.contains(gpu.noVulkanDriver));
+        }
+        assertTrue(X11LinuxAppRunner.installedEnv(gpu, "virgl", true, froze).env.contains(gpu.noVulkanDriver));
+        assertTrue("a sway desktop picks no driver for its apps", X11LinuxAppRunner.waylandDesktopScript(waylandSession("sway", "sway"),
+            "/p/tmp/wayland-0", gpu.noVulkanDriver).contains("export " + gpu.noVulkanDriver + "\n"));
+        assertFalse("nothing froze: a choice made by hand is left as it was",
+            X11LinuxAppRunner.installedEnv(gpu, "software", false, GraphicsEvidenceTest.untested()).env.contains(gpu.noVulkanDriver));
     }
 
     @Test public void anAppsSoftwareSwitchWinsOverThePick() {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
-        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, "virgl", true);
+        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, "virgl", true, GraphicsEvidenceTest.untested());
         assertEquals(X11GpuProbe.Profile.SOFTWARE, choice.profile);
         assertFalse(choice.fellBack);
         assertTrue(choice.env.contains("GALLIUM_DRIVER=llvmpipe"));
@@ -348,13 +357,13 @@ public class X11LinuxAppRunnerTest {
         mali.mesaDri = true;
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(mali);
 
-        X11LinuxAppRunner.GpuChoice auto = X11LinuxAppRunner.installedEnv(gpu, X11GpuProfileStore.AUTO, false);
+        X11LinuxAppRunner.GpuChoice auto = X11LinuxAppRunner.installedEnv(gpu, X11GpuProfileStore.AUTO, false, GraphicsEvidenceTest.untested());
         assertEquals(X11GpuProbe.Profile.SOFTWARE, auto.profile);
         assertTrue(auto.env.contains("LIBGL_ALWAYS_SOFTWARE=1"));
         assertFalse(X11LinuxAppRunner.usesVirgl(auto.env));
-        assertTrue("the exports for a shell are software's too", gpu.toEnv().contains("LIBGL_ALWAYS_SOFTWARE=1"));
+        assertTrue("the exports for a shell are software's too", gpu.toEnv(auto).contains("LIBGL_ALWAYS_SOFTWARE=1"));
 
-        X11LinuxAppRunner.GpuChoice chosen = X11LinuxAppRunner.installedEnv(gpu, "virgl-angle", false);
+        X11LinuxAppRunner.GpuChoice chosen = X11LinuxAppRunner.installedEnv(gpu, "virgl-angle", false, GraphicsEvidenceTest.untested());
         assertEquals("the user may still choose it, warned", X11GpuProbe.Profile.VIRGL_ANGLE, chosen.profile);
     }
 
@@ -648,18 +657,6 @@ public class X11LinuxAppRunnerTest {
             X11LinuxAppRunner.script(app("firefox"), ":1", Collections.emptyList(), false, null));
     }
 
-    @Test public void aKnownFreezeGpuStartsEveryAppInSoftwareEvenWithVirglInstalled() {
-        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
-        in.eglVendor = "mali";
-        in.glRenderer = "Mali-G52 MC2";
-        in.virglServer = true;
-        in.angle = true;
-        in.mesaDri = true;
-        java.util.List<String> env = X11LinuxAppRunner.installedEnv(X11GpuProbe.evaluate(in));
-        org.junit.Assert.assertTrue(env.toString(), env.contains("GALLIUM_DRIVER=llvmpipe"));
-        org.junit.Assert.assertFalse(X11LinuxAppRunner.usesVirgl(env));
-    }
-
     @Test public void aDesktopWritesToALogFileNotTheHostsPipes() {
         String script = X11LinuxAppRunner.sessionScript(session("xfce", "startxfce4", "XFCE"),
             ":1", Collections.emptyList(), null);
@@ -742,42 +739,35 @@ public class X11LinuxAppRunnerTest {
         X11GpuProbe.Inputs in = adrenoWithTurnipAndVirgl();
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(in);
         X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.appChoice(gpu, prefixApp("firefox"),
-            "virgl", null, false);
+            "virgl", null, false, GraphicsEvidenceTest.untested());
         assertEquals(X11GpuProbe.Profile.SOFTWARE, choice.profile);
         assertEquals(null, choice.server);
     }
 
     @Test
     public void firefoxOnAutomaticThatResolvesToVirglDrawsInSoftware() {
-        // A GPU no profile names: the ranking puts virgl first, so Automatic means virgl.
-        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
-        in.eglVendor = "somevendor";
-        in.mesaDri = true;
-        in.virglServer = true;
-        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(in);
-        X11LinuxAppRunner.GpuChoice automatic = X11LinuxAppRunner.installedEnv(gpu,
-            X11GpuProfileStore.AUTO, false);
-        assertEquals(X11GpuProbe.Profile.VIRGL, automatic.profile);
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
+        GraphicsEvidence virgl = GraphicsEvidenceTest.passed("virgl");
         X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.appChoice(gpu, prefixApp("firefox"),
-            X11GpuProfileStore.AUTO, null, false);
+            X11GpuProfileStore.AUTO, null, false, virgl);
         assertEquals(X11GpuProbe.Profile.SOFTWARE, choice.profile);
         assertEquals(null, choice.server);
         assertEquals(X11GpuProbe.Profile.VIRGL, X11LinuxAppRunner.appChoice(gpu, prefixApp("xterm"),
-            X11GpuProfileStore.AUTO, null, false).profile);
+            X11GpuProfileStore.AUTO, null, false, virgl).profile);
     }
 
     @Test
     public void anExplicitPerAppVirglChoiceStaysVirgl() {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
         assertEquals(X11GpuProbe.Profile.VIRGL, X11LinuxAppRunner.appChoice(gpu,
-            prefixApp("firefox"), "turnip-zink", "virgl", false).profile);
+            prefixApp("firefox"), "turnip-zink", "virgl", false, GraphicsEvidenceTest.untested()).profile);
     }
 
     @Test
     public void anAppNotOnTheListStaysOnVirgl() {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
         assertEquals(X11GpuProbe.Profile.VIRGL, X11LinuxAppRunner.appChoice(gpu,
-            prefixApp("xterm"), "virgl", null, false).profile);
+            prefixApp("xterm"), "virgl", null, false, GraphicsEvidenceTest.untested()).profile);
     }
 
     @Test
@@ -787,6 +777,6 @@ public class X11LinuxAppRunnerTest {
             ProotDistro.Container.PREFIX, "firefox", "Desk", "startx", "", "", "", false,
             true, "");
         assertEquals(X11GpuProbe.Profile.VIRGL,
-            X11LinuxAppRunner.appChoice(gpu, desktop, "virgl", null, false).profile);
+            X11LinuxAppRunner.appChoice(gpu, desktop, "virgl", null, false, GraphicsEvidenceTest.untested()).profile);
     }
 }

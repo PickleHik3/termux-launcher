@@ -255,11 +255,11 @@
     <string name="settings_gui_apps_display_wayland_summary">Каждое приложение открывается в своём окне и тратит меньше заряда.</string>
     <string name="settings_gui_apps_display_x11">X11 Display</string>
     <string name="settings_gui_apps_display_x11_summary">Приложения делят один экран, как раньше.</string>
-    <string name="settings_gui_apps_check_picked">Приложения Linux будут рисовать через: %1$s. %2$s.</string>
-    <string name="settings_gui_apps_check_nothing">Графика остаётся в автоматическом режиме.</string>
     <string name="settings_x11_gpu_bench_unchanged">Графика остаётся как была.</string>
+    <string name="settings_x11_gpu_bench_picked">Приложения Linux теперь рисуют через: %1$s.</string>
+    <string name="settings_x11_gpu_bench_software">Ни один драйвер не прошёл проверку, поэтому приложения Linux рисуют программно.</string>
     <string name="settings_x11_gpu_bench_interrupted">Проверка графики прервалась, когда вы ушли с главного экрана. Запустите её снова, чтобы закончить.</string>
-    <string name="settings_gui_apps_check_later">После «Готово» на главном экране пройдёт короткая проверка графики. Ненадолго может открыться тестовое окно.</string>
+    <string name="settings_x11_gpu_froze_notice">Возможно, телефон завис из-за варианта «%1$s», поэтому приложения Linux его больше не используют.</string>
     <string name="settings_gui_apps_graphics_headline">Графика</string>
     <string name="settings_gui_apps_graphics_sentence">Выберите, как приложения рисуют на этом телефоне. Можно пропустить и изменить в любой момент.</string>
     <string name="settings_gui_apps_graphics_open">Выбрать графику</string>
@@ -467,6 +467,16 @@
     <string name="settings_x11_gpu_device_title">Графика этого телефона</string>
     <string name="settings_x11_gpu_device_reading">Проверяем возможности телефона…</string>
     <string name="settings_x11_gpu_last_run">Последний тест: %1$s</string>
+    <string name="settings_x11_gpu_not_tested">Ещё не проверено</string>
+    <string name="settings_x11_gpu_changed">С тех пор обновился драйвер или Android. Запустите тест ещё раз для проверки.</string>
+    <string name="settings_x11_gpu_share">Поделиться результатом</string>
+    <string name="settings_x11_gpu_froze_title">Возможно, этот телефон завис из-за варианта «%1$s»</string>
+    <string name="settings_x11_gpu_froze_test_body">Телефон перезагрузился во время проверки. Приложения Linux используют этот драйвер, только если выбрать его снова.</string>
+    <string name="settings_x11_gpu_froze_apps_body">Телефон перезагрузился, когда были открыты приложения Linux. Они используют этот драйвер, только если выбрать его снова.</string>
+    <string name="settings_x11_gpu_froze_pill">Возможно, вешал этот телефон</string>
+    <string name="settings_x11_gpu_froze_use_title">Использовать «%1$s»?</string>
+    <string name="settings_x11_gpu_froze_use_message">Возможно, телефон уже зависал из-за этого. Сначала сохраните работу. Если телефон снова зависнет, перезагрузите его, и приложения Linux перестанут использовать этот драйвер.</string>
+    <string name="settings_x11_gpu_froze_use">Использовать</string>
     <string name="settings_x11_gpu_hint_title">Приложения вешали телефоны с этим чипом</string>
     <string name="settings_x11_gpu_hint_body">На этом графическом чипе приложения, рисующие через OpenGL телефона, вешали весь телефон до перезагрузки. Программная отрисовка здесь безопасна, и тест проверяет только её.</string>
     <string name="settings_x11_gpu_hint_pill">Вешало такие же телефоны</string>
@@ -476,7 +486,10 @@
     <string name="settings_x11_gpu_section_advanced">Дополнительно</string>
     <string name="settings_x11_gpu_section_profiles">Чем рисовать приложения Linux</string>
     <string name="settings_x11_gpu_auto_title">Автоматически</string>
-    <string name="settings_x11_gpu_auto_summary">Лучшее из установленного на телефоне, сейчас %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary">Лучшее из прошедшего проверку на телефоне, сейчас %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary_untested">Программно, пока тест не найдёт для телефона вариант лучше.</string>
+    <string name="settings_x11_gpu_auto_summary_carried">То, что телефон использовал раньше, сейчас %1$s. Запустите тест для проверки.</string>
+    <string name="settings_x11_gpu_auto_summary_safe">Безопасный вариант для этого телефона, сейчас %1$s.</string>
     <string name="settings_x11_gpu_profile_turnip_zink">Драйвер Adreno</string>
     <string name="settings_x11_gpu_profile_turnip_zink_summary">Открытый драйвер для графики Qualcomm. Обычно самый быстрый на таких телефонах.</string>
     <string name="settings_x11_gpu_profile_virgl">OpenGL телефона</string>
@@ -492,6 +505,7 @@
     <string name="settings_x11_gpu_score">Оценка %1$d</string>
     <string name="settings_x11_gpu_outcome_crashed">Не завершено</string>
     <string name="settings_x11_gpu_outcome_timed_out">Слишком долго</string>
+    <string name="settings_x11_gpu_outcome_memory">Заняло слишком много памяти</string>
     <string name="settings_x11_gpu_outcome_not_accelerated">Работало без графического чипа</string>
     <string name="settings_x11_gpu_driver_too_old">Нужен более новый графический драйвер, чем в этом телефоне</string>
     <string name="settings_x11_gpu_outcome_skipped">Не проверялось на этом чипе</string>
@@ -572,6 +586,7 @@
     <string name="settings_x11_gpu_confirm_partial">Некоторые размеры подсчитать не удалось.</string>
     <string name="settings_x11_gpu_confirm_note">Сначала обновит установленные пакеты. Занимает около 5 минут.</string>
     <string name="settings_x11_gpu_confirm_windows">Тест идёт на главном экране: оставайтесь на нём и не гасите экран до конца.</string>
+    <string name="settings_x11_gpu_confirm_freeze">Неподходящий драйвер может повесить телефон до перезагрузки. Сначала сохраните работу.</string>
     <string name="settings_x11_gpu_confirm_run">Запустить</string>
     <string name="permission_x11_display_description">Позволяет серверу дисплея, запущенному из вашей оболочки, показывать экран в лаунчере.</string>
     <string name="termux_wall_display_stop_title">Остановить дисплей?</string>
@@ -3276,7 +3291,6 @@
     <string name="setup_display_benchmark_run">Запустить тест</string>
     <string name="setup_display_benchmark_skip">Пропустить, выбрать «Авто»</string>
     <string name="setup_display_benchmark_done">Готово: лучший профиль выбирается автоматически.</string>
-    <string name="setup_display_benchmark_failed">Тест не удался. Используется программный режим.</string>
     <string name="setup_display_done">Готово</string>
     <string name="setup_card_ai_name">ИИ на устройстве</string>
     <string name="setup_card_ai_description">Выберите модели и скачайте их.</string>

@@ -76,7 +76,7 @@ public class X11GpuSetupScriptTest {
      * counts only what its own install added, so its clean-up never takes the launcher's Mesa out.
      */
     @Test public void aBusyPackageManagerIsWaitedForAndItsPackagesAreNotCountedAsOurs() throws Exception {
-        String waits = "LOCK_WAIT=5; LOCK_POLL=1; MINE=; INSTALLING=0; BEFORE=\nsleep() { :; }\ndetail() { echo \"$*\"; }\n"
+        String waits = "LOCK_WAIT=5; LOCK_POLL=1; MINE=; INSTALLING=0; BEFORE=\nsleep() { :; }\ndetail() { echo \"$*\"; }\nnote_added() { :; }\n"
             + "echo bash > $TMPDIR/db; installed_now() { tr '\\n' ' ' < $TMPDIR/db; }\n"
             + function("set_minus") + function("pacman_runs") + function("pm_waits")
             + "tries() { echo x >> $TMPDIR/n; wc -l < $TMPDIR/n; }\n";
@@ -147,6 +147,10 @@ public class X11GpuSetupScriptTest {
 
     /** Runs the script's write_results over {@code earlier} (an earlier results file) with CARRY as given. */
     private static String writeResults(String earlier, int carry) throws Exception {
+        return writeResults(earlier + "phone\tacme/one/one:13/AB\t120\t1\n", carry, "WINDOWED=no");
+    }
+
+    private static String writeResults(String earlier, int carry, String windows) throws Exception {
         String s = script();
         int start = s.indexOf("write_results() {");
         int end = s.indexOf("\n}\n", start) + 3;
@@ -157,9 +161,9 @@ public class X11GpuSetupScriptTest {
         String body = "set -uo pipefail\n"
             + "declare -A STATUSES=([software]=ok [turnip-zink]=ok [virgl]=ok) SCORES=([software]=15 [turnip-zink]=192 [virgl]=180)"
             + " RENDERERS=([software]=llvmpipe [turnip-zink]=zink [virgl]=virgl)\n"
-            + "CANDIDATES=(turnip-zink virgl); LENT_PROVEN=; CARRY=" + carry + "; WINDOWED=no; GPU_NAME=test; ROUTE=windows\n"
+            + "CANDIDATES=(turnip-zink virgl); LENT_PROVEN=; CARRY=" + carry + "; BUILD=acme/one/one:14/CD; declare -A W_STATUS=() W_SCORE=() W_RENDERER=() X_STATUS=() X_SCORE=() X_RENDERER=(); " + windows + "; GPU_NAME=test; ROUTE=windows\n"
             + "OUT_DIR=" + dir.getAbsolutePath() + "; RESULTS_FILE=" + results.getAbsolutePath() + "\n"
-            + s.substring(start, end) + "\nwrite_results\n";
+            + "way_versions() { :; }\n" + function("own_results") + "\n" + s.substring(start, end) + "\nwrite_results\n";
         Files.write(sh.toPath(), body.getBytes(StandardCharsets.UTF_8));
         Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
         String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -183,6 +187,43 @@ public class X11GpuSetupScriptTest {
         assertFalse("a way that failed in a window keeps no proof", failed.contains("battery\tvirgl"));
     }
 
+    /** A new phone with the home folder of an old one: its first test must not pass on the old one's windows. */
+    @Test public void anInterruptedRunTakesNothingFromAnotherPhonesFile() throws Exception {
+        for (String phone : new String[]{"", "phone\tacme/two/two:14/CD\t120\t1\n"}) {
+            String kept = writeResults(earlierRun("ok") + phone, 1, "WINDOWED=no");
+            assertFalse(kept, kept.contains("\tok\t100\t") || kept.contains("battery\t"));
+            assertEquals("software", winner(kept));
+        }
+    }
+
+    @Test public void softwareFailingInItsWindowLeavesWhatWasComparedThereBefore() throws Exception {
+        String failed = "WINDOWED=void; W_STATUS[software]=timed-out; W_SCORE[software]=0";
+        String earlier = earlierRun("ok") + "phone\tacme/one/one:14/CD\t120\t1\n";
+        assertEquals("turnip-zink", winner(writeResults(earlier, 1, failed)));
+        String first = writeResults("", 1, failed);
+        assertTrue("with nothing before, it is what the run found: " + first, first.contains("software\tok\t15\tllvmpipe\ttimed-out\t0"));
+        assertEquals("software", winner(first));
+    }
+
+    /** Not even software drew off-screen: an earlier pass stays, and a first run says so, which ends the offer. */
+    @Test public void aRunThatCouldNotStartKeepsWhatThisPhoneFoundBefore() throws Exception {
+        String s = script();
+        int start = s.indexOf("run_test software \"");
+        String step = s.substring(start, s.indexOf("\nfi\n", start) + 4);
+        String earlier = earlierRun("ok") + "phone\tacme/one/one:13/AB\t120\t1\n";
+        for (String before : new String[]{earlier, "battery\tvirgl\tproven\n"}) {
+            File file = File.createTempFile("results", ".tsv");
+            file.deleteOnExit();
+            Files.write(file.toPath(), before.getBytes(StandardCharsets.UTF_8));
+            String after = bash("declare -A ENV=([software]=x) SCORES=() STATUSES=() RENDERERS=(); CANDIDATES=(); GPU_NAME=test; LOG=log\n"
+                + "ROUTE=windows; BUILD=acme/one/one:14/CD; OUT_DIR=" + file.getParent() + "; RESULTS_FILE=" + file.getAbsolutePath() + "\n"
+                + "say() { :; }; way_versions() { :; }; run_test() { STATUS=timed-out; SCORE=0; RENDERER=; }\n"
+                + "trap 'cat \"$RESULTS_FILE\"' EXIT\n" + function("own_results") + function("write_results") + step);
+            if (before.equals(earlier)) assertEquals(earlier.trim(), after.trim());
+            else assertTrue(after, after.contains("software\ttimed-out\t0"));
+        }
+    }
+
     @Test public void aRunWithNoWindowRowsKeepsTheProofsTheSetupsCheckWrote() throws Exception {
         String kept = writeResults("battery\tturnip-zink\tproven\n", 1);
         assertTrue(kept, kept.contains("battery\tturnip-zink\tproven"));
@@ -192,27 +233,24 @@ public class X11GpuSetupScriptTest {
         assertFalse(writeResults(earlierRun("ok"), 0).contains("battery\t"));
     }
 
+    /** The way chosen from the file {@code results}, as a run ends. */
+    private static String winner(String results) throws Exception {
+        File file = File.createTempFile("results", ".tsv");
+        file.deleteOnExit();
+        Files.write(file.toPath(), results.getBytes(StandardCharsets.UTF_8));
+        return bash("declare -A SCORES=(); ROUTE=windows; RESULTS_FILE=" + file.getAbsolutePath() + "\n"
+            + function("pick_winner") + "pick_winner; echo $WINNER");
+    }
+
     @Test public void aWayThatFailedInAWindowBeforeIsNotChosenByAnInterruptedRun() throws Exception {
-        String s = script();
-        int a = s.indexOf("pick_winner() {");
-        int b = s.indexOf("\n}\n", a) + 3;
-        int c = s.indexOf("last_window_failed() {");
-        int d = s.indexOf("\n}\n", c) + 3;
-        File dir = Files.createTempDirectory("pw").toFile();
-        File results = new File(dir, "r.tsv");
-        Files.write(results.toPath(), ("software\tok\t15\tx\tok\t20\tx\tok\t25\tx\n"
-            + "turnip-zink\tok\t192\tz\ttimed-out\t3\tz\tok\t90\tz\n"
-            + "virgl\tok\t180\tv\tok\t100\tv\tok\t90\tv\n").getBytes(StandardCharsets.UTF_8));
-        File sh = new File(dir, "run.sh");
-        Files.write(sh.toPath(), ("set -uo pipefail\nRESULTS_FILE=" + results.getAbsolutePath() + "\nBASE=15\n"
-            + "declare -A STATUSES=([turnip-zink]=ok [virgl]=ok) SCORES=([turnip-zink]=192 [virgl]=180) ROUTE_FAIL=()\n"
-            + "AVAILABLE=(turnip-zink virgl)\n" + s.substring(a, b) + s.substring(c, d)
-            + "CARRY=1; pick_winner; echo \"carry:$WINNER\"; CARRY=0; pick_winner; echo \"plain:$WINNER\"\n")
-            .getBytes(StandardCharsets.UTF_8));
-        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
-        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        p.waitFor();
-        assertTrue(out, out.contains("carry:virgl") && out.contains("plain:turnip-zink"));
+        String crashed = "software\tok\t15\tx\tok\t20\tx\tok\t25\tx\n"
+            + "turnip-zink\tok\t192\tz\ttimed-out\t3\tz\tok\t90\tz\nvirgl\tok\t180\tv\tok\t100\tv\tok\t90\tv\n";
+        assertEquals("virgl", winner(writeResults(crashed, 1)));
+        assertEquals("with nothing in a window at all, none has passed", "software", winner(writeResults(crashed, 0)));
+        // Its X11 window score is under twice software's: too slow there.
+        String slow = "software\tok\t15\tx\tok\t18\tx\tok\t45\tx\n"
+            + "turnip-zink\tok\t188\tz\tok\t131\tz\tok\t88\tz\nvirgl\tok\t197\tv\tok\t76\tv\tok\t225\tv\n";
+        assertEquals("virgl", winner(writeResults(slow, 1)));
     }
 
     @Test public void aWayTooSlowInAWindowIsNotCheckedForLessBattery() throws Exception {
@@ -232,30 +270,6 @@ public class X11GpuSetupScriptTest {
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         p.waitFor();
         assertEquals(out, "skipped:virgl\n", out);
-    }
-
-    @Test public void anInterruptedRunHoldsBackAWayAnEarlierWindowTestFoundTooSlow() throws Exception {
-        String s = script();
-        int a = s.indexOf("pick_winner() {");
-        int b = s.indexOf("\n}\n", a) + 3;
-        int c = s.indexOf("last_window_failed() {");
-        int d = s.indexOf("\n}\n", c) + 3;
-        File dir = Files.createTempDirectory("pw2").toFile();
-        File results = new File(dir, "r.tsv");
-        // Off-screen virgl is faster, but its earlier X11 window score is under twice software's (too
-        // slow in a window), so the run that kept those results must not choose it.
-        Files.write(results.toPath(), ("software\tok\t15\tx\tok\t18\tx\tok\t45\tx\n"
-            + "turnip-zink\tok\t188\tz\tok\t131\tz\tok\t225\tz\n"
-            + "virgl\tok\t197\tv\tok\t76\tv\tok\t88\tv\n").getBytes(StandardCharsets.UTF_8));
-        File sh = new File(dir, "run.sh");
-        Files.write(sh.toPath(), ("set -uo pipefail\nRESULTS_FILE=" + results.getAbsolutePath() + "\nBASE=15\n"
-            + "declare -A STATUSES=([turnip-zink]=ok [virgl]=ok) SCORES=([turnip-zink]=188 [virgl]=197) ROUTE_FAIL=()\n"
-            + "AVAILABLE=(turnip-zink virgl)\n" + s.substring(a, b) + s.substring(c, d)
-            + "CARRY=1; pick_winner; echo \"carry:$WINNER\"\n").getBytes(StandardCharsets.UTF_8));
-        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
-        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        p.waitFor();
-        assertEquals(out, "carry:turnip-zink\n", out);
     }
 
     @Test public void theHomeScreenFilesDecideWhenWindowsMayBeTestedAndWhenTheirResultsCount() throws Exception {

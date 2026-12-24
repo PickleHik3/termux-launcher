@@ -261,6 +261,7 @@ public class SettingsBackupTest {
         Install source = new Install("source", 2f);
         source.main().edit()
             .putString("app_launcher_az_usage_stats_v1", "source-usage")
+            .putString("x11_gpu_profile_pick", "virgl")
             .putInt("managed_wallpaper_system_id", 11)
             .putBoolean("first_boot_tour_skipped", true)
             .commit();
@@ -282,6 +283,8 @@ public class SettingsBackupTest {
         assertEquals("target-usage", target.main().getString("app_launcher_az_usage_stats_v1", null));
         assertEquals(42, target.main().getInt("managed_wallpaper_system_id", 0));
         assertEquals("abc", target.main().getString("current_session", null));
+        assertFalse("another phone's graphics driver was not tested on this one",
+            target.main().contains("x11_gpu_profile_pick"));
         assertFalse(target.main().contains("first_boot_tour_skipped"));
         assertFalse("a setting the backup does not hold falls back to its default",
             target.main().contains("app_launcher_dock_height"));

@@ -31,6 +31,7 @@ import com.termux.app.x11.ProotDistro;
 import com.termux.app.x11.X11AppSettings;
 import com.termux.app.x11.X11AppSettingsStore;
 import com.termux.app.x11.X11Apps;
+import com.termux.app.x11.GraphicsGuard;
 import com.termux.app.x11.X11GpuProbe;
 import com.termux.app.x11.X11LinuxAppRunner;
 import com.termux.app.x11.X11GpuProfileStore;
@@ -79,6 +80,8 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
     @Nullable X11GpuProbe.Result probeForTest;
     /** The profiles the Graphics row offers beyond software; every one until the probe answers. */
     @NonNull private List<X11GpuProbe.Profile> offered = allProfiles();
+    /** The profiles that froze this phone: choosing one asks first. */
+    @NonNull private java.util.Set<String> froze = java.util.Collections.emptySet();
     @Nullable private String appId;
     @Nullable private X11AppSettingsStore store;
 
@@ -158,9 +161,11 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
             } catch (RuntimeException e) {
                 return;
             }
+            java.util.Set<String> frozen = new java.util.HashSet<>(GraphicsGuard.get(app).froze().keySet());
             handler.post(() -> {
                 if (!isAdded()) return;
                 offered = fitting;
+                froze = frozen;
                 refreshRows();
             });
         });
@@ -183,11 +188,30 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         row.setEntries(entries);
         row.setEntryValues(values);
         row.setOnPreferenceChangeListener((preference, newValue) -> {
+            if (KEY_GRAPHICS.equals(key) && froze.contains(String.valueOf(newValue))) {
+                useFrozen(String.valueOf(newValue));
+                return false;
+            }
             save(key, String.valueOf(newValue));
             refreshRows();
             return true;
         });
         return row;
+    }
+
+    /** Asks before this app draws with a driver that froze the phone. */
+    private void useFrozen(@NonNull String id) {
+        X11GpuProbe.Profile profile = X11GpuProbe.Profile.of(id);
+        if (profile == null) return;
+        Context app = requireContext().getApplicationContext();
+        GraphicsAccelerationFragment.askToUseFrozen(requireContext(), profile, () -> {
+            if (executor.isShutdown()) return;
+            executor.execute(() -> GraphicsGuard.get(app).allow(id));
+            froze = new java.util.HashSet<>(froze);
+            froze.remove(id);
+            save(KEY_GRAPHICS, id);
+            refreshRows();
+        });
     }
 
     @Override

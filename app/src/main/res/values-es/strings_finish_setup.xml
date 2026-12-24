@@ -8,5 +8,7 @@
     </plurals>
     <string name="finish_setup_linux_message">Se instalará: %1$s.</string>
     <string name="finish_setup_graphics_add_on">complemento de gráficos</string>
+    <string name="finish_setup_graphics_test">Prueba los gráficos de las apps de Linux</string>
+    <string name="finish_setup_graphics_test_message">La prueba encuentra los gráficos más fluidos para las apps de Linux en este teléfono. Tarda unos 5 minutos.</string>
     <string name="finish_setup_hide">No volver a mostrar</string>
 </resources>

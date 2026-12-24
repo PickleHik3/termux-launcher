@@ -253,11 +253,11 @@
     <string name="settings_gui_apps_display_wayland_summary">Cada app abre na própria janela e gasta menos bateria.</string>
     <string name="settings_gui_apps_display_x11">X11 Display</string>
     <string name="settings_gui_apps_display_x11_summary">Os apps dividem uma única tela, como antes.</string>
-    <string name="settings_gui_apps_check_picked">Os apps Linux vão desenhar com %1$s. %2$s.</string>
-    <string name="settings_gui_apps_check_nothing">Os gráficos continuam no automático.</string>
     <string name="settings_x11_gpu_bench_unchanged">Os gráficos continuam como estavam.</string>
+    <string name="settings_x11_gpu_bench_picked">Os apps Linux agora desenham com %1$s.</string>
+    <string name="settings_x11_gpu_bench_software">Nenhum driver passou no teste, então os apps Linux desenham por software.</string>
     <string name="settings_x11_gpu_bench_interrupted">O teste gráfico foi interrompido quando você saiu da tela inicial. Execute de novo para terminar.</string>
-    <string name="settings_gui_apps_check_later">Depois de Concluir, um teste gráfico rápido roda na tela inicial. Uma janela de teste pode abrir por um instante.</string>
+    <string name="settings_x11_gpu_froze_notice">%1$s pode ter travado o celular, então os apps Linux não o usam mais.</string>
     <string name="settings_gui_apps_graphics_headline">Gráficos</string>
     <string name="settings_gui_apps_graphics_sentence">Escolha como os apps desenham neste celular. Você pode pular e mudar quando quiser.</string>
     <string name="settings_gui_apps_graphics_open">Escolher gráficos</string>
@@ -465,6 +465,16 @@
     <string name="settings_x11_gpu_device_title">Gráficos deste celular</string>
     <string name="settings_x11_gpu_device_reading">Verificando o que este celular consegue fazer…</string>
     <string name="settings_x11_gpu_last_run">Último teste %1$s</string>
+    <string name="settings_x11_gpu_not_tested">Ainda não testado</string>
+    <string name="settings_x11_gpu_changed">O driver ou o Android foi atualizado desde então. Execute o teste de novo para conferir.</string>
+    <string name="settings_x11_gpu_share">Compartilhar resultado</string>
+    <string name="settings_x11_gpu_froze_title">%1$s pode ter travado este celular</string>
+    <string name="settings_x11_gpu_froze_test_body">O celular reiniciou durante o teste. Os apps Linux só usam este driver se você o escolher de novo.</string>
+    <string name="settings_x11_gpu_froze_apps_body">O celular reiniciou com apps Linux abertos. Eles só usam este driver se você o escolher de novo.</string>
+    <string name="settings_x11_gpu_froze_pill">Pode ter travado este celular</string>
+    <string name="settings_x11_gpu_froze_use_title">Usar %1$s?</string>
+    <string name="settings_x11_gpu_froze_use_message">Ele pode ter travado este celular antes. Salve seu trabalho primeiro. Se o celular travar de novo, reinicie-o e os apps Linux deixam de usar este driver.</string>
+    <string name="settings_x11_gpu_froze_use">Usar</string>
     <string name="settings_x11_gpu_hint_title">Apps já travaram celulares com este chip</string>
     <string name="settings_x11_gpu_hint_body">Neste chip gráfico, apps que desenham pelo OpenGL do celular travaram o aparelho inteiro até ele ser reiniciado. Software é a opção segura aqui, e o teste usa só ela.</string>
     <string name="settings_x11_gpu_hint_pill">Travou celulares como este</string>
@@ -474,7 +484,10 @@
     <string name="settings_x11_gpu_section_advanced">Avançado</string>
     <string name="settings_x11_gpu_section_profiles">Desenhar apps Linux com</string>
     <string name="settings_x11_gpu_auto_title">Automático</string>
-    <string name="settings_x11_gpu_auto_summary">A melhor opção instalada neste celular, agora %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary">A melhor opção que passou no teste neste celular, agora %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary_untested">Software até o teste encontrar uma opção melhor para este celular.</string>
+    <string name="settings_x11_gpu_auto_summary_carried">O que este celular já usava, agora %1$s. Execute o teste para conferir.</string>
+    <string name="settings_x11_gpu_auto_summary_safe">A opção segura para este celular, agora %1$s.</string>
     <string name="settings_x11_gpu_profile_turnip_zink">Driver Adreno</string>
     <string name="settings_x11_gpu_profile_turnip_zink_summary">O driver aberto para gráficos Qualcomm. Costuma ser o mais rápido nesses celulares.</string>
     <string name="settings_x11_gpu_profile_virgl">OpenGL do celular</string>
@@ -490,6 +503,7 @@
     <string name="settings_x11_gpu_score">Pontuação %1$d</string>
     <string name="settings_x11_gpu_outcome_crashed">Não terminou</string>
     <string name="settings_x11_gpu_outcome_timed_out">Demorou demais</string>
+    <string name="settings_x11_gpu_outcome_memory">Usou memória demais</string>
     <string name="settings_x11_gpu_outcome_not_accelerated">Rodou sem o chip gráfico</string>
     <string name="settings_x11_gpu_driver_too_old">Precisa de um driver gráfico mais novo que o deste celular</string>
     <string name="settings_x11_gpu_outcome_skipped">Não testado neste chip</string>
@@ -569,6 +583,7 @@
     <string name="settings_x11_gpu_confirm_partial">Não foi possível calcular alguns tamanhos.</string>
     <string name="settings_x11_gpu_confirm_note">Atualiza primeiro os pacotes instalados. Leva cerca de 5 minutos.</string>
     <string name="settings_x11_gpu_confirm_windows">O teste roda na tela inicial: fique nela, com a tela ligada, até terminar.</string>
+    <string name="settings_x11_gpu_confirm_freeze">Um driver que não combina com este celular pode travá-lo até você reiniciar. Salve seu trabalho primeiro.</string>
     <string name="settings_x11_gpu_confirm_run">Executar</string>
     <string name="permission_x11_display_description">Permite que o servidor de display iniciado no seu shell mostre a tela dele no launcher.</string>
     <string name="termux_wall_display_stop_title">Parar o display?</string>
@@ -3231,7 +3246,6 @@
     <string name="setup_display_benchmark_run">Executar teste</string>
     <string name="setup_display_benchmark_skip">Pular, usar Automático</string>
     <string name="setup_display_benchmark_done">Concluído: o melhor perfil é escolhido automaticamente.</string>
-    <string name="setup_display_benchmark_failed">O teste falhou. O modo por software é usado.</string>
     <string name="setup_display_done">Concluído</string>
     <string name="setup_card_ai_name">IA no aparelho</string>
     <string name="setup_card_ai_description">Escolha modelos e baixe-os.</string>
