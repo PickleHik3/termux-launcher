@@ -22,7 +22,8 @@ import java.util.List;
  * window's own title bar holds (its name or tabs and the pane pill) where the window stands. It
  * takes no touch: a press falls through to the pane, whose bar stands right under it.
  */
-final class TitleLineView extends View {
+final class TitleLineView extends View
+        implements com.termux.app.chrome.GroundStripView.GlassSpan, com.termux.app.chrome.LivePicture.Reach {
 
     /** The glow's strength over the glass when the window wants the user. */
     static final int GLOW_ALPHA = 0x48;
@@ -30,6 +31,7 @@ final class TitleLineView extends View {
     @NonNull private final List<TitleLine.Content> mContents = new ArrayList<>();
     @NonNull private final Paint mPaint = new Paint();
     @NonNull private final Path mOutlinePath = new Path();
+    @NonNull private final Path mRoomPath = new Path();
     @NonNull private final float[] mRadii = new float[8];
     @Nullable private TitleLine.Place mPlace;
     @Nullable private TopSpot.GlassSource mGlassSource;
@@ -52,11 +54,19 @@ final class TitleLineView extends View {
             @Override public void getOutline(View view, Outline outline) {
                 TitleLine.Place place = mPlace;
                 float r = place == null ? 0f : place.cornerPx;
+                int shown = shownPx();
+                float top = place != null && place.squareBottom ? view.getHeight() - shown : 0f;
+                if (place != null && shown < r && JoinedCorner.CUTS) {
+                    JoinedCorner.cardPart(mOutlinePath, mRoomPath, view.getWidth(), top, top + shown,
+                        top - (place.squareTop ? 2f * r : 0f), top + shown + (place.squareBottom ? 2f * r : 0f), r);
+                    outline.setPath(mOutlinePath);
+                    return;
+                }
                 java.util.Arrays.fill(mRadii, r);
                 if (place == null || place.squareTop) java.util.Arrays.fill(mRadii, 0, 4, 0f);
                 if (place != null && place.squareBottom) java.util.Arrays.fill(mRadii, 4, 8, 0f);
                 mOutlinePath.reset();
-                mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), mRadii, Path.Direction.CW);
+                mOutlinePath.addRoundRect(0, top, view.getWidth(), top + shown, mRadii, Path.Direction.CW);
                 outline.setConvexPath(mOutlinePath);
             }
         });
@@ -111,8 +121,8 @@ final class TitleLineView extends View {
     }
 
     /**
-     * Shows {@code share} of the line's height, cut straight from the bar it joins (its top, or on
-     * the Dock its bottom): a clip on the view, so nothing is laid out or drawn again.
+     * Shows {@code share} of the line's height, drawn in towards the bar it joins (its top, or on
+     * the Dock its bottom), its round edge and rim with it: nothing is laid out, no glass made.
      */
     void setShare(float share) {
         float now = Math.max(0f, Math.min(1f, share));
@@ -121,15 +131,62 @@ final class TitleLineView extends View {
         cut();
     }
 
+    /** How much of the line's height shows, px. */
+    int shownPx() {
+        return Math.round(getHeight() * mShare);
+    }
+
+    @Override public int glassFromPx() {
+        return -1;
+    }
+
+    @Override public int glassToPx() {
+        return -1;
+    }
+
+    /** It is the end of the card it makes with the bar it joins: its shape goes on past both corners there. */
+    @Override public int glassTopPx() {
+        TitleLine.Place place = mPlace;
+        return place == null ? 0 : place.squareBottom ? getHeight() - shownPx()
+            : place.joined ? -Math.round(2f * place.cornerPx) : 0;
+    }
+
+    @Override public int glassPastPx() {
+        TitleLine.Place place = mPlace;
+        return place != null && place.joined && place.squareBottom ? Math.round(2f * place.cornerPx) : 0;
+    }
+
+    @Override public int liveReachPx() {
+        return 0;
+    }
+
+    /** Lower than its corner, its round edge bends in what lies as far under the bar as the arc runs on. */
+    @Override public int liveReachTopPx() {
+        TitleLine.Place place = mPlace;
+        return JoinedCorner.CUTS && place != null && place.joined && place.squareTop ? Math.round(place.cornerPx) : 0;
+    }
+
+    @Override public int liveReachBottomPx() {
+        TitleLine.Place place = mPlace;
+        return JoinedCorner.CUTS && place != null && place.joined && place.squareBottom ? Math.round(place.cornerPx) : 0;
+    }
+
     private void cut() {
         int h = getHeight();
+        int shown = shownPx();
+        TitleLine.Place place = mPlace;
+        boolean up = place != null && place.squareBottom;
+        if (getBackground() instanceof FlushGlass && place != null) {
+            // Never shorter than its two corners, or they shrink: it reaches further past the joined edge.
+            int past = Math.max(0, Math.round(place.cornerPx) - shown);
+            ((FlushGlass) getBackground()).cut(up ? h - shown : -past, up ? -past : h - shown);
+        }
+        invalidateOutline();
         if (mShare >= 1f || h <= 0) {
             if (getClipBounds() != null) setClipBounds(null);
             return;
         }
-        int shown = Math.round(h * mShare);
-        TitleLine.Place place = mPlace;
-        if (place != null && place.squareBottom) mClip.set(0, h - shown, getWidth(), h);
+        if (up) mClip.set(0, h - shown, getWidth(), h);
         else mClip.set(0, 0, getWidth(), shown);
         setClipBounds(mClip);
     }
@@ -167,8 +224,9 @@ final class TitleLineView extends View {
         Drawable glass = source.glass(place.cornerPx, this);
         mGlassWorn = glass != null;
         int extra = Math.round(place.cornerPx) + 1;
-        setBackground(glass == null || (!place.squareTop && !place.squareBottom) ? glass
+        setBackground(glass == null ? null
             : new FlushGlass(glass, 0, place.squareTop ? extra : 0, 0, place.squareBottom ? extra : 0));
+        cut();
     }
 
     private void letGlassGo() {

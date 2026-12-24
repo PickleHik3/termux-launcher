@@ -428,6 +428,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         termuxSessionListNotifyUpdated();
     }
 
+    /** A pane that goes with its shell doesn't flash a line that asks for Enter on its way out. */
+    @Override
+    public boolean showsExitLine(@NonNull TerminalSession session) {
+        com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
+        return panes == null || panes.windowOf(session) == null
+            || KilledShellNotice.keepsPane(session.getExitStatus(), session.isFinishRequested());
+    }
+
     @Override
     public void onSessionFinished(@NonNull TerminalSession finishedSession) {
         // Ahead of everything below: a session that held the in-app keyboard down for a program
@@ -457,7 +465,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // `kill` from another shell): the pane stays with its "[Process completed (signal N)]"
             // line until Enter, as in stock Termux, rather than its window vanishing unexplained.
             // The snow plays on the pane as it is; nothing waits for it.
-            panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW);
+            panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW, false);
             showKilledShellNotice(finishedSession);
             mHost.scheduleHeaderRefresh();
             mHost.rebuildDrawerSessions();
@@ -470,7 +478,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (inWindow) {
             PaneScreenEvent.Kind closing = finishedSession.isFinishRequested()
                 ? PaneScreenEvent.Kind.POWER_OFF : PaneScreenEvent.Kind.DEATH_SNOW;
-            if (panes.screenEvent(finishedSession, closing)
+            if (panes.screenEvent(finishedSession, closing, true)
                 && panes.postOnHost(() -> finishedSessionAfterHold(finishedSession),
                     closing.durationMs))
                 return;
@@ -717,7 +725,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         // Whatever the bell behaviour, ignore included: the tear is the pane's, not a sound.
         TerminalPaneController bellPanes = mHost.paneController();
-        if (bellPanes != null) bellPanes.screenEvent(session, PaneScreenEvent.Kind.BELL_TEAR);
+        if (bellPanes != null) bellPanes.screenEvent(session, PaneScreenEvent.Kind.BELL_TEAR, false);
         raiseAttentionNotice(session);
         switch(mHost.properties().getBellBehaviour()) {
             case TermuxPropertyConstants.IVALUE_BELL_BEHAVIOUR_VIBRATE:
