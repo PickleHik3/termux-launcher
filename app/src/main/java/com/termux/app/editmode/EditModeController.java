@@ -328,6 +328,26 @@ public final class EditModeController {
 
         /** Brings {@code place} to the front; false when it is not there. */
         boolean goToPlace(int place);
+
+        /** How many Workspaces a step goes round, numbered from 1: the empty one waiting at the end is not among them. */
+        default int workspacesToShow() {
+            return Math.max(0, workspaceCount() - 1);
+        }
+
+        /** How many pages Home has. */
+        default int homePageCount() {
+            return 1;
+        }
+
+        /** The Home page in front, or last in front, from 0. */
+        default int homePage() {
+            return 0;
+        }
+
+        /** Shows Home page {@code page}, Home in front; false when it is not there. */
+        default boolean goToHomePage(int page) {
+            return false;
+        }
     }
 
     /**
@@ -5393,7 +5413,7 @@ public final class EditModeController {
         int accent = stage.accent;
         int onAccent = stage.onAccent;
         mShowHome = previewButton(context, column, R.drawable.ic_ms_home, R.string.edit_mode_preview_home,
-            ink, accent, onAccent, view -> showPlace(EditPlaces.HOME));
+            ink, accent, onAccent, view -> showHome());
         mShowWorkspace = previewButton(context, column, R.drawable.ic_ms_desktop_windows,
             R.string.edit_mode_preview_workspace, ink, accent, onAccent, view -> showWorkspace());
         mShowKeyboard = previewButton(context, column, R.drawable.ic_ms_keyboard,
@@ -5432,12 +5452,43 @@ public final class EditModeController {
         place();
     }
 
-    /** The Workspace a Workspace card would bring ({@link EditPlaces#target}), else the last or the first. */
+    /** Home, or with Home itself showing already its next page, round to the first. */
+    private void showHome() {
+        if (!(mHost instanceof PlaceHost)) return;
+        PlaceHost host = (PlaceHost) mHost;
+        if (host.frontPlace() != EditPlaces.HOME || previewUp()) {
+            showPlace(EditPlaces.HOME);
+            return;
+        }
+        int next = EditPlaces.next(host.homePage(), 0, host.homePageCount());
+        if (next != EditPlaces.STAY) host.goToHomePage(next);
+        refresh();
+        place();
+    }
+
+    /**
+     * The Workspace a Workspace card would bring ({@link EditPlaces#target}), else the last or the
+     * first; with one showing already, the next one, round to the first.
+     */
     private void showWorkspace() {
         if (!(mHost instanceof PlaceHost)) return;
         PlaceHost host = (PlaceHost) mHost;
-        if (host.frontPlace() != EditPlaces.HOME) {
-            putPreviewsDown();
+        int front = host.frontPlace();
+        if (front != EditPlaces.HOME) {
+            int next = previewUp() ? EditPlaces.STAY : EditPlaces.next(front, 1, host.workspacesToShow());
+            if (next == EditPlaces.STAY) {
+                putPreviewsDown();
+            } else if (host.goToPlace(next)) {
+                // Among Workspaces the user moves on, and leaving stays there; only a visit that
+                // began on Home goes back to it.
+                if (mStartPlace > EditPlaces.HOME) {
+                    mStartPlace = next;
+                    mMovedTo = EditPlaces.STAY;
+                } else {
+                    mMovedTo = next;
+                }
+            }
+            refresh();
             place();
             return;
         }
@@ -5445,6 +5496,12 @@ public final class EditModeController {
             host.workspaceCount(), mHoldsPane, mHoldsTerminal);
         if (to == EditPlaces.STAY) to = host.lastWorkspace() > EditPlaces.HOME ? host.lastWorkspace() : 1;
         showPlace(to);
+    }
+
+    /** Whether the palette or a keyboard the preview raised covers the place: its button's tap only puts that down. */
+    private boolean previewUp() {
+        return (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown())
+            || ((mPreviewKeyboard || mCardKeyboard) && mHost.isKeyboardShown());
     }
 
     private void toggleKeyboardPreview() {
@@ -5519,8 +5576,19 @@ public final class EditModeController {
         syncPalettePreview();
         boolean placed = mHost instanceof PlaceHost;
         boolean onHome = placed && ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
-        if (mShowHome != null) lightPreview(mShowHome, onHome);
-        if (mShowWorkspace != null) lightPreview(mShowWorkspace, placed && !onHome);
+        if (mShowHome != null) {
+            lightPreview(mShowHome, onHome);
+            stepPreview(mShowHome, onHome ? ((PlaceHost) mHost).homePage() : -1,
+                onHome ? ((PlaceHost) mHost).homePageCount() : 0,
+                R.string.edit_mode_preview_home, R.string.edit_mode_preview_next_home);
+        }
+        if (mShowWorkspace != null) {
+            boolean onWorkspace = placed && !onHome;
+            lightPreview(mShowWorkspace, onWorkspace);
+            stepPreview(mShowWorkspace, onWorkspace ? ((PlaceHost) mHost).frontPlace() - 1 : -1,
+                onWorkspace ? ((PlaceHost) mHost).workspacesToShow() : 0,
+                R.string.edit_mode_preview_workspace, R.string.edit_mode_preview_next_workspace);
+        }
         DockBoard board = mArranging ? board() : null;
         if (mShowKeyboard != null) {
             setVisible(mShowKeyboard, board != null || !onHome);
@@ -5530,6 +5598,19 @@ public final class EditModeController {
             setVisible(mShowPalette, !mArranging);
             lightPreview(mShowPalette, ((MiniatureHost) mHost).paletteShown());
         }
+    }
+
+    /**
+     * A place button whose place is showing says which of its {@code count} it is, {@code at} from
+     * 0, and that another tap shows the next; with one or none it only names its place.
+     */
+    private void stepPreview(@NonNull EditGlyphButton button, int at, int count, int name, int next) {
+        boolean steps = count > 1 && at >= 0 && at < count;
+        button.dots(steps ? count : 0, at);
+        Context context = button.getContext();
+        button.say(context.getString(steps ? next : name));
+        ViewCompat.setStateDescription(button, steps
+            ? context.getString(R.string.edit_mode_preview_step, at + 1, count) : null);
     }
 
     private static void lightPreview(@NonNull EditGlyphButton button, boolean lit) {

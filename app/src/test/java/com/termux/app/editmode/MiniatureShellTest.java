@@ -21,6 +21,7 @@ import android.widget.LinearLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
@@ -106,6 +107,20 @@ public class MiniatureShellTest {
             @NonNull @Override public List<EditOutlines.Pane> panesOnScreen() { return Collections.emptyList(); }
             @Nullable @Override public EditOutlines.Box homeOnScreen() { return homeBox; }
             @Override public void onPanesAtRest(@Nullable Runnable atRest) { }
+            @Override public int frontPlace() { return front; }
+            @Override public int lastWorkspace() { return 1; }
+            @Override public int workspaceCount() { return workspaces + 1; }
+            @Override public boolean workspaceHolds(int number, boolean terminal) { return number <= workspaces; }
+            @Override public boolean goToPlace(int place) {
+                front = place;
+                return true;
+            }
+            @Override public int homePageCount() { return homePages; }
+            @Override public int homePage() { return homePage; }
+            @Override public boolean goToHomePage(int page) {
+                homePage = page;
+                return true;
+            }
         });
         // A widget on the desktop, in desktop coordinates (where it stands at full size).
         Thing clock = new Thing("widget:7", ThingIds.WIDGET, ThingIds.HOME, "Clock",
@@ -119,11 +134,82 @@ public class MiniatureShellTest {
         });
     }
 
-    private interface Host extends EditModeController.MiniatureHost, EditModeController.OutlineHost { }
+    private interface Host extends EditModeController.MiniatureHost, EditModeController.OutlineHost,
+        EditModeController.PlaceHost { }
+
+    /** The place in front (0 is Home), Home's page in front of how many, and the Workspaces there are. */
+    private int front;
+    private int homePage;
+    private int homePages = 1;
+    private int workspaces = 1;
 
     private void openAndLayOut() {
         controller.open(null);
         ShadowLooper.idleMainLooper();
+    }
+
+    /** Taps the button TalkBack names {@code label}, and says where that leaves the miniature. */
+    @NonNull
+    private String tapPlace(int label) {
+        View button = described(layer, layer.getContext().getString(label));
+        assertNotNull(layer.getContext().getString(label), button);
+        button.performClick();
+        ShadowLooper.idleMainLooper();
+        return front == 0 ? "Home " + (homePage + 1) : "Workspace " + front;
+    }
+
+    @Nullable
+    private static View described(@NonNull View view, @NonNull String label) {
+        if (label.contentEquals(String.valueOf(view.getContentDescription()))) return view;
+        if (!(view instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            View found = described(((ViewGroup) view).getChildAt(i), label);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @Test public void theButtonOfThePlaceShowingGoesToTheNextOfItsKind() {
+        homePages = 3;
+        homePage = 1;
+        workspaces = 2;
+        openAndLayOut();
+
+        assertEquals("Home 3", tapPlace(R.string.edit_mode_preview_next_home));
+        assertEquals("round to the first", "Home 1", tapPlace(R.string.edit_mode_preview_next_home));
+        assertEquals("Workspace 1", tapPlace(R.string.edit_mode_preview_workspace));
+        assertEquals("Workspace 2", tapPlace(R.string.edit_mode_preview_next_workspace));
+        assertEquals("Workspace 1", tapPlace(R.string.edit_mode_preview_next_workspace));
+        // From another place the Home button only brings Home, on the page it had.
+        assertEquals("Home 1", tapPlace(R.string.edit_mode_preview_home));
+        tapPlace(R.string.edit_mode_preview_workspace);
+        controller.leave();
+        assertEquals("leaving goes back to Home, where edit mode opened", 0, front);
+    }
+
+    @Test public void aPlaceWithNoOtherHasNothingToStepTo() {
+        openAndLayOut();
+        assertEquals("Home 1", tapPlace(R.string.edit_mode_preview_home));
+        assertEquals("Workspace 1", tapPlace(R.string.edit_mode_preview_workspace));
+        assertEquals("Workspace 1", tapPlace(R.string.edit_mode_preview_workspace));
+    }
+
+    @Test public void leavingStaysOnTheWorkspaceSteppedTo() {
+        workspaces = 3;
+        front = 1;
+        openAndLayOut();
+        assertEquals("Workspace 2", tapPlace(R.string.edit_mode_preview_next_workspace));
+        controller.leave();
+        assertEquals(2, front);
+    }
+
+    @Test public void aTapWithThePaletteUpOnlyPutsItDown() {
+        homePages = 2;
+        openAndLayOut();
+        palette = true;
+        assertEquals("Home 1", tapPlace(R.string.edit_mode_preview_next_home));
+        assertFalse(palette);
+        assertEquals("Home 2", tapPlace(R.string.edit_mode_preview_next_home));
     }
 
     @Test public void openDrawsTheShellAsAMiniatureAndLeaveRestoresIt() {

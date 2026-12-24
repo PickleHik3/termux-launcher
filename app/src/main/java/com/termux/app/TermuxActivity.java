@@ -13944,6 +13944,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return place > 0 && desktop.goTo(com.termux.app.tiling.Place.workspace(place));
         }
 
+        @Override public int workspacesToShow() {
+            return mTilingDesktop == null ? 0 : mTilingDesktop.lastLevel();
+        }
+
+        @Override public int homePageCount() {
+            return wallPages().homePageIdsForRepository().size();
+        }
+
+        @Override public int homePage() {
+            return mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
+        }
+
+        @Override public boolean goToHomePage(int page) {
+            return mPaneWallController != null
+                && mPaneWallController.goToHomePageAt(page, !isReducedMotionEnabled());
+        }
+
         @Override public void openExtraKeys() {
             showExtraKeysRowEditor();
         }
