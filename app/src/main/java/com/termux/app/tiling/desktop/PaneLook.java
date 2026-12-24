@@ -147,10 +147,6 @@ public final class PaneLook {
         }
     }
 
-    /** The rim's colour names (the theme's three roles). A test holds the list to the declaration's. */
-    public static final java.util.List<String> RIM_COLOURS = java.util.Collections.unmodifiableList(
-        java.util.Arrays.asList(RimColour.PRIMARY, RimColour.SECONDARY, RimColour.TERTIARY));
-
     /** What the panes wear before any setting is read: 4dp gap, 4dp corners, titlebar on top, a rim, no dim, whole Linux windows. */
     public static final Source DEFAULT = new Source() {
         @Override public int gapDp() { return 4; }
