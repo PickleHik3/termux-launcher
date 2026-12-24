@@ -55,6 +55,8 @@ public final class StackOverview {
         boolean refusesPageEdit();
         /** Home page {@code from} goes to stand at {@code to}; false when it stayed. */
         boolean movePage(int from, int to);
+        /** An empty Home page goes after the last; false when none was added. */
+        boolean addPage();
     }
 
     /** What a Workspace's row does with the Workspace whole: its menu, and where it is let go. */
@@ -561,6 +563,13 @@ public final class StackOverview {
         rebuild();
     }
 
+    /** The card after Home's last page: one more, in sight as it comes. */
+    private void addPage() {
+        if (mHost.refusesPageEdit() || !mHost.addPage()) return;
+        rebuild();
+        if (mView != null) mView.showAddPage();
+    }
+
     /** Workspace {@code from} was let go where Workspace {@code to} stands, both as the rows show them. */
     private void moveWorkspace(int from, int to) {
         int now = numberNow(Place.workspace(from));
@@ -820,6 +829,10 @@ public final class StackOverview {
         @Override public boolean onPlaceLifted(boolean homePage) {
             dismissMenu();
             return !homePage || !mHost.refusesPageEdit();
+        }
+
+        @Override public void onAddPage() {
+            addPage();
         }
 
         @Override public void onMovePage(int from, int to) {

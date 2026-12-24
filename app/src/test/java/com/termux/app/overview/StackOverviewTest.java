@@ -133,6 +133,10 @@ public class StackOverviewTest {
                 mAsked.add("move page " + from + " to " + to);
                 return true;
             }
+            @Override public boolean addPage() {
+                mStack = TilingStack.firstStart(mStack.homePageCount() + 1, "/home");
+                return true;
+            }
             @Override public boolean moveWorkspace(int from, int to) {
                 mAsked.add("move workspace " + from + " to " + to);
                 return mStack.moveWorkspace(from, to);
@@ -1401,6 +1405,21 @@ public class StackOverviewTest {
         View named = (View) text("Work").getParent();
         assertTrue(named.getContentDescription().toString().startsWith("Work"));
         assertNotNull(text("Page 1"));
+    }
+
+    @Test public void thePlusAfterHomesLastPageAddsOneUnlessHomeIsLocked() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mLocked = true;
+        mController.open();
+        idle();
+        assertTrue(described("Add a page").get(0).performClick());
+        idle();
+        assertEquals(2, mStack.homePageCount());
+
+        mLocked = false;
+        assertTrue(described("Add a page").get(0).performClick());
+        idle();
+        assertNotNull("Overview stays up and shows it", text("Page 3"));
     }
 
     @Test public void aRemovedPageLeavesAndARefusedOneStays() {

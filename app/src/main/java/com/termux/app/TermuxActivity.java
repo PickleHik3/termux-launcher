@@ -27836,6 +27836,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean movePage(int from, int to) {
             return wallPagesStore().edit(pages -> pages.moveHomePage(from, to)).ok();
         }
+        @Override public boolean addPage() { return addHomePageWithLook() >= 0; }
         @Override public boolean moveWorkspace(int from, int to) { return mDesktop.moveWorkspace(from, to); }
         @Override public void renameWorkspace(long uid, @NonNull Runnable onChanged) {
             com.termux.app.tiling.TilingStack now = mDesktop.snapshot();

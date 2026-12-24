@@ -3,6 +3,7 @@ package com.termux.app.overview;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
@@ -102,6 +103,8 @@ final class StackOverviewView extends FrameLayout {
          * menu goes. False keeps the place where it is (Home's layout is locked).
          */
         default boolean onPlaceLifted(boolean homePage) { return true; }
+        /** The card after Home's last page was tapped: a new page goes there. */
+        default void onAddPage() {}
         /** Home page {@code from} was let go to stand at {@code to}, both from 0. */
         default void onMovePage(int from, int to) {}
         /** Workspace {@code from} was let go to stand at number {@code to}. */
@@ -143,6 +146,8 @@ final class StackOverviewView extends FrameLayout {
         @NonNull final List<View> cards = new ArrayList<>();
         /** The row's cards a key can select, in order: Home's pages, then its panes. */
         @NonNull final List<View> nav = new ArrayList<>();
+        /** Home's card that adds a page, after its last; null on the other rows. */
+        @Nullable View addPage;
         /** The index in {@link #nav} of the card in front; -1 for none. */
         int frontNav = -1;
         @NonNull final List<WindowCard> faces = new ArrayList<>();
@@ -816,6 +821,14 @@ final class StackOverviewView extends FrameLayout {
             params.setMarginEnd(gap);
             cards.addView(item, params);
         }
+        if (row.homePages > 0) {
+            views.addPage = buildAddPageCard();
+            views.nav.add(views.addPage);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                res(R.dimen.overview_stack_card_width), res(R.dimen.overview_stack_picture_height));
+            params.setMarginEnd(gap);
+            cards.addView(views.addPage, params);
+        }
         for (StackOverviewModel.Card card : row.cards) {
             View item = buildCard(model, row, label, card, views);
             if (card.front) views.frontNav = views.nav.size();
@@ -1161,6 +1174,34 @@ final class StackOverviewView extends FrameLayout {
                 });
         }
         return item;
+    }
+
+    /** The card after Home's last page: an outline the size of a page's tile, with a plus. */
+    @NonNull
+    private View buildAddPageCard() {
+        ImageView add = new ImageView(getContext());
+        add.setImageResource(R.drawable.ic_rl_add);
+        add.setColorFilter(mLook.onSurfaceVariant);
+        int across = (res(R.dimen.overview_stack_card_width) - res(R.dimen.overview_stack_tile_icon)) / 2;
+        int down = (res(R.dimen.overview_stack_picture_height) - res(R.dimen.overview_stack_tile_icon)) / 2;
+        add.setPadding(across, down, across, down);
+        GradientDrawable outline = new GradientDrawable();
+        outline.setCornerRadius(mCardCorner);
+        outline.setStroke(res(R.dimen.overview_pane_stroke), OverviewLook.cardFace(mLook.onSurface));
+        add.setBackground(outline);
+        add.setContentDescription(getContext().getString(R.string.home_actions_add_page));
+        add.setFocusable(true);
+        add.setOnClickListener(v -> mListener.onAddPage());
+        return add;
+    }
+
+    /** Brings Home's card that adds a page into sight, and with it the page just added before it. */
+    void showAddPage() {
+        for (RowViews views : mRows) {
+            View add = views.addPage;
+            if (add == null) continue;
+            post(() -> add.requestRectangleOnScreen(new Rect(0, 0, add.getWidth(), add.getHeight()), false));
+        }
     }
 
     /** A Home page's name as its card reads: its own, else "Page N". */
