@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The "Low-memory preset" switch of Settings → App behavior: the preferences that keep a weak
+ * The "Low memory preset" switch of Settings › System: the preferences that keep a weak
  * phone smooth, written through the same setters the Appearance editor and the other Settings
  * pages use. Nothing here changes a default; turning it off puts back what it replaced.
  */
@@ -46,14 +46,23 @@ public final class LowMemoryPreset {
      * keeps the first snapshot, which is the user's own look.
      */
     public static void turnOn(@NonNull TermuxAppSharedPreferences prefs) {
+        turnOn(prefs, false);
+    }
+
+    /**
+     * {@link #turnOn(TermuxAppSharedPreferences)}, leaving the Look alone when {@code keepLook}: the
+     * first launch puts the Look its user picked on beside the preset, and {@link #turnOff} must not
+     * take it off again.
+     */
+    public static void turnOn(@NonNull TermuxAppSharedPreferences prefs, boolean keepLook) {
         SharedPreferences store = prefs.getSharedPreferences();
         if (store == null || prefs.isLowMemoryPresetEnabled()) {
-            apply(prefs);
+            apply(prefs, keepLook);
             prefs.setLowMemoryPresetEnabled(true);
             return;
         }
         Map<String, ?> before = new HashMap<>(store.getAll());
-        apply(prefs);
+        apply(prefs, keepLook);
         Map<String, ?> after = store.getAll();
         JSONObject snapshot = new JSONObject();
         try {
@@ -134,14 +143,8 @@ public final class LowMemoryPreset {
         }
     }
 
-    private static void apply(@NonNull TermuxAppSharedPreferences prefs) {
-        for (SurfacePresets.Preset look : SurfacePresets.presets()) {
-            if (LOOK_ID.equals(look.id)) SurfacePresets.apply(prefs, look);
-        }
-        // The Look the glass wears is the Trmx store's: a pick there is what changes it (the
-        // keys above are the older fallbacks). The snapshot records what the pick wrote and
-        // cleared, so turning the preset off puts the worn Look and its own values back.
-        com.termux.app.chrome.SheetLook.trmxLook(prefs).pick(LOOK_ID, true);
+    private static void apply(@NonNull TermuxAppSharedPreferences prefs, boolean keepLook) {
+        if (!keepLook) wearLook(prefs);
         // What the editor's Terminal Opacity slider writes: the terminal's own key, and the copy
         // wallpaper mode restores from. The other surfaces keep the Look's opacity.
         prefs.setTerminalBackgroundOpacity(TERMINAL_OPACITY_PERCENT);
@@ -151,5 +154,15 @@ public final class LowMemoryPreset {
         prefs.setTerminalRetroEffect(EFFECT_NONE);
         prefs.setWallpaperParallaxEnabled(false);
         prefs.setLazyModeEnabled(true);
+    }
+
+    private static void wearLook(@NonNull TermuxAppSharedPreferences prefs) {
+        for (SurfacePresets.Preset look : SurfacePresets.presets()) {
+            if (LOOK_ID.equals(look.id)) SurfacePresets.apply(prefs, look);
+        }
+        // The Look the glass wears is the Trmx store's: a pick there is what changes it (the
+        // keys above are the older fallbacks). The snapshot records what the pick wrote and
+        // cleared, so turning the preset off puts the worn Look and its own values back.
+        com.termux.app.chrome.SheetLook.trmxLook(prefs).pick(LOOK_ID, true);
     }
 }

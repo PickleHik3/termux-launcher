@@ -9,7 +9,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.ai.TaiLoadBudget;
-import com.termux.app.AnimationSpeed;
 import com.termux.app.fragments.settings.termux.TaiGpuName;
 import com.termux.app.x11.X11GpuProbe;
 
@@ -18,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * How capable this phone is, as the setup wizard pre-selects its Power, AI and Panes choices.
+ * How capable this phone is, as the first launch decides what it starts with ({@link SetupState}).
  * {@link #decide} is pure; {@link #read} is the thin Android reader.
  *
  * <p>Thresholds (the spec's "Device detection and tiers"):
@@ -63,45 +62,6 @@ final class DeviceTier {
             this.ramBytes = ramBytes;
             this.gpu = gpu;
             this.tier = tier;
-        }
-    }
-
-    /** What a tier pre-selects. Updaters keep their stored values instead. */
-    static final class Defaults {
-        final boolean ai;
-        final boolean fancierGlass;
-        final boolean parallax;
-        final boolean lazy;
-        final boolean lowMemory;
-        @NonNull final String animationSpeed;
-        final boolean autotiling;
-
-        Defaults(boolean ai, boolean fancierGlass, boolean parallax,
-                 boolean lazy, boolean lowMemory, @NonNull String animationSpeed,
-                 boolean autotiling) {
-            this.ai = ai;
-            this.fancierGlass = fancierGlass;
-            this.parallax = parallax;
-            this.lazy = lazy;
-            this.lowMemory = lowMemory;
-            this.animationSpeed = animationSpeed;
-            this.autotiling = autotiling;
-        }
-    }
-
-    @NonNull
-    static Defaults defaults(@NonNull Tier tier) {
-        switch (tier) {
-            case LOW:
-                return new Defaults(false, false, false, true, true,
-                    AnimationSpeed.SLOWER, true);
-            case MID:
-                return new Defaults(true, true, true, false, false,
-                    AnimationSpeed.NORMAL, true);
-            case HIGH:
-            default:
-                return new Defaults(true, true, true, false, false,
-                    AnimationSpeed.NORMAL, true);
         }
     }
 
