@@ -173,6 +173,11 @@ public class PhotoShaderPickerLayoutTest {
         return out;
     }
 
+    /** The page's own side margin, that of the Photo, Video and Shader tabs over it. */
+    private int margin() {
+        return mThemed.getResources().getDimensionPixelSize(R.dimen.settings_gutter);
+    }
+
     private static final java.util.List<String> MANY = java.util.Arrays.asList(
         "a", "b", "c", "d", "e", "f", "g", "h", "i", "j");
 
@@ -188,7 +193,7 @@ public class PhotoShaderPickerLayoutTest {
         assertTrue("the row overflows", row.getWidth() > scroll.getWidth());
         View first = page.tile(0);
         int visibleRight = first.getRight() - scroll.getScrollX();
-        assertEquals("the first shader sits on the right edge", scroll.getWidth(), visibleRight);
+        assertEquals("the first shader sits on the right margin", scroll.getWidth() - margin(), visibleRight);
         assertEquals("a leading offset of zero", 0, page.scrollX());
     }
 
@@ -304,10 +309,11 @@ public class PhotoShaderPickerLayoutTest {
             View frame = first.findViewById(R.id.live_scene_frame);
             View row = (View) first.getParent();
             if (dir == View.LAYOUT_DIRECTION_LTR) {
-                assertEquals("LTR: the first thumbnail is on the row's left", 0, first.getLeft() + frame.getLeft());
+                assertEquals("LTR: the first thumbnail is on the page's left margin", margin(),
+                    first.getLeft() + frame.getLeft());
             } else {
-                assertEquals("RTL: the first thumbnail is on the row's right",
-                    row.getWidth(), first.getLeft() + frame.getRight());
+                assertEquals("RTL: the first thumbnail is on the page's right margin",
+                    row.getWidth() - margin(), first.getLeft() + frame.getRight());
             }
         }
     }
