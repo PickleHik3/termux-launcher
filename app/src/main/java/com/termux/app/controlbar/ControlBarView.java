@@ -5217,6 +5217,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean mPillChrome = true;
     private float mPillLitInk = 1f;
 
+    /** Whether that move runs and things travel in it: not with Reduce motion, whose move is a fade. */
+    boolean placeGlides(long now) {
+        return placeMoving(now) && !mPlaceFade && isAttachedToWindow();
+    }
+
     /** Whether the move between Home and a Workspace runs at {@code now}. */
     boolean placeMoving(long now) {
         return mPlaceStartMs >= 0L && PlaceMorph.runningAt(now - mPlaceStartMs, mPlaceFade);

@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import android.animation.ValueAnimator;
 import android.content.res.Configuration;
 import android.view.View;
 import android.view.ViewGroup;
@@ -444,7 +445,13 @@ public final class ControlBarLayout {
      * never both. A clip and a translation only.
      */
     private void ridePeek(float translationPx) {
-        boolean rides = KeyboardHandle.peekShown(mBar.keyboardHandleShown(),
+        // Between Home and a Workspace the card's top is the floor's, and it fades on the way.
+        boolean glides = floorGlides();
+        int shortPx = !glides ? 0 : Math.max(0, peekTopPx() - drawnFloorPx());
+        int bandHeight = peekTopPx() - mLauncher.keptBottomPx();
+        boolean leaves = glides && !peekUnder() && !mLauncher.launcherKeyboardShown();
+        mBar.glidePeek(leaves, shortPx, bandHeight <= 0 ? 1f : 1f - Math.min(1f, shortPx / (float) bandHeight));
+        boolean rides = KeyboardHandle.peekShown(mBar.keyboardHandleShown() || leaves,
             mLauncher.launcherKeyboardShown(), translationPx);
         float ty = 0f;
         float above = -1f;
@@ -920,11 +927,12 @@ public final class ControlBarLayout {
                 heldKeysPx());
             drawn = drawnStack - Math.max(held, floor);
         }
-        mDrawnBottomAbovePx = ControlBarPlacement.bottomAbovePx(floorPx(),
+        int floor = drawnFloorPx();
+        mDrawnBottomAbovePx = ControlBarPlacement.bottomAbovePx(floor,
             ControlBarPlacement.drawnStackPx(drawnStack, drawn), gap);
         syncFoot(mDrawnBottomAbovePx, ControlBarPlacement.drawnStackPx(drawnStack, drawn));
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
-            floorPx(), drawnStack, drawn, gap);
+            floor, drawnStack, drawn, gap);
         mBar.ride(mRideTyPx);
         View handle = mBar.handleView();
         mBar.rideHandle(handle.getHeight() <= 0 ? 0f : FullScreenHandle.rideTyPx(hostBottom() - handle.getBottom(),
@@ -1608,6 +1616,56 @@ public final class ControlBarLayout {
      */
     private int floorPx() {
         return peekUnder() ? peekTopPx() : mLauncher.keptBottomPx();
+    }
+
+    /** The floor as it is drawn, on its way between Home's and a Workspace's; null before the first ride. */
+    @Nullable private ControlBarMorph.Run mFloor;
+    /** Android's navigation as the floor was last read over it. */
+    private int mFloorKeptPx;
+    @Nullable private ValueAnimator mFloorAnimator;
+
+    /**
+     * {@link #floorPx} as this frame draws it. The peek card comes and goes with a Workspace, and
+     * the bar with it stood its height higher, or lower, from one frame to the next: between the
+     * two the floor glides, on the time and curve of the bar's own height
+     * ({@link PlaceMorph#CURVE}). Any other change of the floor (Android's navigation, a keyboard
+     * turned off) is there at once, as what else stands on it is.
+     */
+    private int drawnFloorPx() {
+        int floor = floorPx();
+        int kept = mLauncher.keptBottomPx();
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        ControlBarMorph.Run run = mFloor;
+        if (run == null) {
+            run = new ControlBarMorph.Run(floor);
+            mFloor = run;
+        } else if (Math.round(run.targetPx()) != floor) {
+            boolean jump = kept != mFloorKeptPx || !mBar.placeGlides(now);
+            run.retarget(floor, now, jump, PlaceMorph.CURVE);
+            if (!jump) glideFloor();
+            else if (mFloorAnimator != null) mFloorAnimator.cancel();
+        }
+        mFloorKeptPx = kept;
+        return Math.round(run.heightAt(now));
+    }
+
+    /** Rides the bar again on every frame until the floor has arrived; a translation only. */
+    private void glideFloor() {
+        ValueAnimator animator = mFloorAnimator;
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setDuration(PlaceMorph.HEIGHT_MS);
+            animator.addUpdateListener(a -> rideAgain());
+            mFloorAnimator = animator;
+        }
+        animator.cancel();
+        animator.start();
+    }
+
+    /** Whether the drawn floor is on its way between Home's and a Workspace's. */
+    private boolean floorGlides() {
+        return mFloor != null
+            && !mFloor.doneAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
     }
 
     private int peekTopPx() {

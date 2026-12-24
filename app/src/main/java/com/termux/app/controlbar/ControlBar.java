@@ -1067,6 +1067,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setFoldRowListener(listener);
     }
 
+    /** Whether the bar is on its way between Home and a Workspace ({@link ControlBarView#placeGlides}). */
+    boolean placeGlides(long now) {
+        return mView.placeGlides(now);
+    }
+
     /** The keyboard's peek card, added to the pages host over the stack. */
     @NonNull
     public View keyboardPeekView() {
@@ -1125,12 +1130,28 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The keyboard's grip is the strip's other owner: it follows at once.
         if (changed) mHost.keyboardHandle().shownChanged();
         // The foot stands on the screen's edge: only a card that owns the strip rides.
-        float ty = owns ? tyPx : 0f;
+        float ty = (owns ? tyPx : 0f) + mPeekDropPx;
         if (mKeyboardPeek.getTranslationY() != ty) {
             mKeyboardPeek.setTranslationY(ty);
             // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
             mKeyboardPeek.invalidate();
         }
+    }
+
+    /** The card stands on though no handle does: it goes with a Workspace's bar ({@link #glidePeek}). */
+    private boolean mPeekLeaves;
+    /** How far down from its place the card is drawn on its way, px. */
+    private float mPeekDropPx;
+
+    /**
+     * The card on its way with the bar's floor: {@code dropPx} below its place and {@code shown} of
+     * it there; {@code leaves} while it goes with a Workspace, whose handle is already away. Before
+     * {@link #ridePeek}, on the same frame.
+     */
+    void glidePeek(boolean leaves, float dropPx, float shown) {
+        mPeekLeaves = leaves;
+        mPeekDropPx = Math.max(0f, dropPx);
+        if (mKeyboardPeek.getAlpha() != shown) mKeyboardPeek.setAlpha(shown);
     }
 
     /**
@@ -1143,17 +1164,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * The peek card's visibility: GONE where no handle stands, else whether it draws any row (its
+     * The peek card's visibility: GONE until a handle stands, then whether it draws any row (its
      * band while it owns the strip, its foot under the keyboard's drawn bottom). Its glass is worn
      * before it shows and let go once it cannot show on any frame of the ride; the keyboard's
      * glass cut follows on the same frame.
      */
     private void syncPeek() {
-        boolean handle = keyboardHandleShown();
+        boolean handle = keyboardHandleShown() || mPeekLeaves;
         syncPeekGlass(handle && mPeekRides && !mSheetBehind);
         syncGlassCut();
         boolean draws = mPeekOwns || (mPeekRides && mPeekFootDrawnPx > 0);
-        int peek = !handle ? View.GONE : draws ? View.VISIBLE : View.INVISIBLE;
+        // Once it has stood it is never gone again: that is a layout of the window, in the middle of a slide.
+        int peek = handle && draws ? View.VISIBLE
+            : !handle && mKeyboardPeek.getVisibility() == View.GONE ? View.GONE : View.INVISIBLE;
         if (mKeyboardPeek.getVisibility() == peek) return;
         if (peek == View.VISIBLE) mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
         mKeyboardPeek.setVisibility(peek);

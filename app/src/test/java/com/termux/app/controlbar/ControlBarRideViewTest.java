@@ -313,6 +313,52 @@ public class ControlBarRideViewTest {
     }
 
     /**
+     * Between Home and a Workspace the keyboard's peek card came, or went, with its whole height
+     * under the bar in one frame (pong, 12-24). The bar glides over it, both ways, and the card
+     * fades with it, standing on until the bar is down.
+     */
+    @Config(sdk = Build.VERSION_CODES.Q)
+    @Test public void theBarGlidesOverThePeekCardBetweenHomeAndAWorkspace() {
+        goTo(true);
+        idle();
+        float home = barBottom();
+        View card = bar.keyboardPeekView();
+
+        goTo(false);
+        assertEquals("from where it stood", home, barBottom(), 1f);
+        assertEquals(0f, card.getAlpha(), 0.05f);
+        idle();
+        assertEquals("its margin over the card", home - BAND, barBottom(), 0.5f);
+        assertEquals(1f, card.getAlpha(), 0f);
+        assertEquals(0f, card.getTranslationY(), 0f);
+
+        goTo(true);
+        assertEquals("and back from there", home - BAND, barBottom(), 1f);
+        assertEquals("the card goes with it", View.VISIBLE, card.getVisibility());
+        idle();
+        assertEquals(home, barBottom(), 0.5f);
+        assertEquals(View.INVISIBLE, card.getVisibility());
+    }
+
+    private void goTo(boolean home) {
+        homeFront = home;
+        bar.onFrontChanged();
+        runPosted();
+        layout.sync();
+        settle();
+        layout.ride(StackScene.keyboardTranslationPx(0f, KEYBOARD));
+    }
+
+    private float barBottom() {
+        return bar.view().getBottom() + bar.view().getTranslationY();
+    }
+
+    private static void idle() {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2 * PlaceMorph.HEIGHT_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    /**
      * Emulator, 2026-11-30: a grab in the bar's margin alone stood inside Android's home gesture,
      * and a swipe up on it went home. With the keyboard down a Workspace's bar stands on the
      * keyboard's peek card: the card's top is the bar's floor (one owner,
@@ -432,7 +478,7 @@ public class ControlBarRideViewTest {
         // No handle here at all: the entry goes with it.
         handleApplies = false;
         drawStack(0f);
-        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
         assertEquals(2, glassLetGo);
         assertEquals("no cut outlives the handle", 0, glassCut());
     }
@@ -609,7 +655,7 @@ public class ControlBarRideViewTest {
 
         handleApplies = false;
         layout.keyboardHandleAppliesChanged();
-        assertEquals("the card goes at once", View.GONE, bar.keyboardPeekView().getVisibility());
+        assertEquals("the card goes at once", View.INVISIBLE, bar.keyboardPeekView().getVisibility());
         runPosted();
         settle();
         assertEquals("the floor drops its band", H - MARGIN, barDrawnBottom(), 0.5f);

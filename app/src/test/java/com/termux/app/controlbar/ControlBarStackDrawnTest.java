@@ -549,7 +549,7 @@ public class ControlBarStackDrawnTest {
         assertTrue(bar.keyboardHandleShown());
         bar.setForm(ControlBarForm.RAIL);
         assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
-        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
         bar.setForm(ControlBarForm.ONE_ROW);
         assertTrue(bar.keyboardHandleShown());
     }
