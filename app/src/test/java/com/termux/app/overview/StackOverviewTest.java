@@ -1332,6 +1332,20 @@ public class StackOverviewTest {
         assertNotNull("not the one that took its number", mStack.pane(more[1]));
     }
 
+    @Test public void aTapGoesToItsWorkspaceThoughOneAboveItWentMeanwhile() {
+        twoMoreWhileTheSecondIsClosing();
+        View pressed = rowOf("Workspace 3");
+        int[] at = new int[2];
+        pressed.getLocationOnScreen(at);
+        long t = SystemClock.uptimeMillis();
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at[0] + 5f, at[1] + 5f, 0));
+        mClosing.run();
+        pressed.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, at[0] + 5f, at[1] + 5f, 0));
+        idle();
+
+        assertEquals("by the number it has now", Collections.singletonList("go " + Place.workspace(2)), mAsked);
+    }
+
     @Test public void aRowUnderAFingerStaysUntilItIsLetGo() {
         twoMoreWhileTheSecondIsClosing();
         View held = rowOf("Workspace 1");

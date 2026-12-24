@@ -256,13 +256,17 @@ final class StackOverviewView extends FrameLayout {
         @NonNull final View source;
         /** What dims while its copy is under the finger. */
         @NonNull final View shown;
+        /** Whether it can be carried; the only one of its kind has nowhere to go. */
+        final boolean lifts;
 
-        Carried(@Nullable PlaceGlyphs.Kind glyph, int page, int row, @NonNull View source, @NonNull View shown) {
+        Carried(@Nullable PlaceGlyphs.Kind glyph, int page, int row, @NonNull View source, @NonNull View shown,
+                boolean lifts) {
             this.glyph = glyph;
             this.page = page;
             this.row = row;
             this.source = source;
             this.shown = shown;
+            this.lifts = lifts;
         }
     }
 
@@ -821,7 +825,7 @@ final class StackOverviewView extends FrameLayout {
         // A Workspace's row, and the Display place's, is held for its menu; the finger going on carries it.
         boolean held = !row.waiting && !row.isHome();
         boolean offersHome = held && mListener.offersHome(row.place);
-        Carried carried = held && movable(model) > 1 ? new Carried(null, -1, index, block, block) : null;
+        Carried carried = held ? new Carried(null, -1, index, block, block, movable(model) > 1) : null;
         if (!row.waiting) {
             // The whole row goes to its place (round 3: only its label did); its cards keep their own.
             block.setClickable(true);
@@ -1232,7 +1236,7 @@ final class StackOverviewView extends FrameLayout {
             context.getString(R.string.overview_stack_home)));
         tile.setOnClickListener(v -> mListener.onPlace(Place.home(page)));
         // Held, it opens its menu; the finger going on carries it to another place among Home's pages.
-        Carried carried = pages > 1 ? new Carried(null, page, -1, tile, item) : null;
+        Carried carried = new Carried(null, page, -1, tile, item, pages > 1);
         tile.setOnTouchListener((v, event) -> onPlaceTouch(v, carried, event));
         tile.setOnLongClickListener(v -> {
             holdPlace(v);
@@ -1572,7 +1576,7 @@ final class StackOverviewView extends FrameLayout {
     private boolean onGlyphTouch(@NonNull View v, @NonNull PlaceGlyphs.Kind kind, @NonNull MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             if (mGhost != null) return false;
-            press(new Carried(kind, -1, -1, v, v), ev);
+            press(new Carried(kind, -1, -1, v, v, true), ev);
             mLiftable = true;
             return false;
         }
@@ -1590,7 +1594,7 @@ final class StackOverviewView extends FrameLayout {
     private boolean onPlaceTouch(@NonNull View v, @Nullable Carried place, @NonNull MotionEvent ev) {
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             if (mGhost != null || place == null) return false;
-            press(new Carried(null, place.page, place.row, v, place.shown), ev);
+            press(new Carried(null, place.page, place.row, v, place.shown, place.lifts), ev);
             return false;
         }
         return onCarriedTouch(v, ev);
@@ -1607,7 +1611,7 @@ final class StackOverviewView extends FrameLayout {
     /** {@code v} was held: with the finger still down on it, travelling on from here carries its place. */
     private void holdPlace(@NonNull View v) {
         Carried place = mCarried;
-        if (place == null || place.source != v || mCarrying) return;
+        if (place == null || place.source != v || mCarrying || !place.lifts) return;
         mLiftable = true;
         mDownX = mFingerX;
         mDownY = mFingerY;

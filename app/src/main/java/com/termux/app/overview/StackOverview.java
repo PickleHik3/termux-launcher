@@ -583,14 +583,19 @@ public final class StackOverview {
 
     /** A held Workspace row's menu: Set as home where it is offered, Rename and Close; the Display's: Remove. */
     private void showWorkspaceMenu(@NonNull Place place, @NonNull View anchor) {
-        if (!place.isHome() && mHost.stack().isDisplayPlace(place.workspaceNumber())) {
+        Place now = placeNow(place);
+        if (now == null) {
+            rebuild();
+            return;
+        }
+        if (!now.isHome() && mHost.stack().isDisplayPlace(now.workspaceNumber())) {
             showDisplayMenu(anchor);
             return;
         }
         // The rows may be read again, and numbered anew, under the open menu: it keeps the Workspace itself.
         long uid = uidNow(place);
         List<AppMenuCard.Item> rows = new ArrayList<>(3);
-        if (mHost.offersHome(place)) {
+        if (mHost.offersHome(now)) {
             rows.add(item(R.string.page_overview_menu_set_home, R.drawable.ic_rl_home, () -> {
                 int number = mHost.stack().numberOfUid(uid);
                 if (number > 0) setHome(Place.workspace(number));
@@ -611,6 +616,14 @@ public final class StackOverview {
         StackOverviewModel now = read();
         int row = shown.rowIn(now, shown.rowAt(place));
         return row < 0 ? 0 : now.rows().get(row).place.workspaceNumber();
+    }
+
+    /** Where the place shown as {@code place} stands now; null when it has gone. Home's pages stay put. */
+    @Nullable
+    private Place placeNow(@NonNull Place place) {
+        if (place.isHome()) return place;
+        int number = numberNow(place);
+        return number > 0 ? Place.workspace(number) : null;
     }
 
     /** The {@code uid} of the Workspace shown as {@code place}; 0 when it has gone. */
@@ -845,8 +858,14 @@ public final class StackOverview {
         }
 
         @Override public void onPlace(@NonNull Place place) {
+            // Found again before the close forgets the rows.
+            Place now = placeNow(place);
+            if (now == null) {
+                rebuild();
+                return;
+            }
             close();
-            mHost.goTo(place);
+            mHost.goTo(now);
         }
 
         @Override public void onAiPage() {
@@ -903,7 +922,9 @@ public final class StackOverview {
         }
 
         @Override public void onSetHome(@NonNull Place place) {
-            setHome(place);
+            Place now = placeNow(place);
+            if (now == null) rebuild();
+            else setHome(now);
         }
 
         @Override public void onRemoveDisplayPlace() {
