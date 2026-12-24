@@ -10680,11 +10680,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the letters stand in their own capsule, so on the wallpaper: their ink is then chosen on the wallpaper under them, not on a glass face.
+     * Whether the letters stand beside Home, so on the bare wallpaper in either Style: their ink is
+     * then chosen on the wallpaper under them, not on the Dock's glass.
      */
     private boolean azLettersOnWallpaper() {
-        return mAzScrubRowView != null && mAzScrubRowView == mAzBarHostRowView
-            && isFloatingStyle();
+        return mAzScrubRowView != null && mAzScrubRowView == mAzBarHostRowView;
     }
 
     /**
@@ -11309,11 +11309,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncDockGlassInks(float dockOpacity) {
         if (mChrome == null) return;
-        // The pull tab keeps a floor under the dock's opacity (refreshAzTabGlass); every other
-        // home of the letters (the dock, the plank, their own capsule) wears the dock's own.
+        // The pull tab keeps a floor under the dock's opacity (refreshAzTabGlass); letters in the
+        // Dock wear the Dock's own.
         float azOpacity = mAzScrubRowView != null && mAzScrubRowView == mAzTabRowView
             ? Math.max(dockOpacity, AzTabPolicy.MIN_GLASS_OPACITY) : dockOpacity;
-        // Glass off in their own capsule: no glass under the letters, the wallpaper is the face.
+        // Beside Home there is no glass under the letters: the wallpaper is the face.
         if (azLettersOnWallpaper()) azOpacity = 0f;
         if (mChrome.glass().noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, azOpacity))
             syncAzScrubLettersAndTint();
