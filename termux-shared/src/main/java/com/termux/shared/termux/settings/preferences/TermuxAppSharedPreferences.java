@@ -300,25 +300,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         setAppLauncherDockStyle(style.storageValue());
     }
 
-    // ---- Style, Corners and Margin per half of the wall (ADR 0008) ----
-    //
-    // Linked across the wall since #84: both halves wear the Terminal's values, the keys every
-    // surface always read, a Home layout of its own included, so crossing between the halves
-    // never changes the chrome's shape. A half is still named so callers that ask for one keep
-    // reading and writing the right value; Home's old keys beside them (TERMUX_APP.KEY_HOME_*)
-    // are dropped by the layout store's migration and never read.
-
-    /** The Style a half wears: the Terminal's {@link #getLayoutStyle()} on either half. */
-    @NonNull
-    public LayoutStyle getLayoutStyle(boolean home) {
-        return getLayoutStyle();
-    }
-
-    /** Sets the Style both halves wear, from either half. */
-    public void setLayoutStyle(boolean home, @NonNull LayoutStyle style) {
-        setLayoutStyle(style);
-    }
-
     /**
      * Whether edit mode alone edits {@code property}: Corners and Margin, kept in the one stores
      * ({@link #oneStoreValue}). The Appearance editor neither shows nor restores them.
@@ -375,33 +356,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(0, Math.min(TERMUX_APP.MAX_LOOK_CORNERS_DP, dp)), false);
     }
 
-    /** Corners for a half, in dp: Global's on either half. */
-    public int getLayoutCornersDp(boolean home) {
-        return getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS);
-    }
-
-    /** Sets the Corners both halves wear, from either half. */
-    public void setLayoutCornersDp(boolean home, int dp) {
-        setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, dp);
-    }
-
-    /**
-     * The Margin the surfaces wear, in dp as stored: Global's on every page, Home's and the
-     * Terminal's alike (one Margin since 2026-11-08, {@link LookGridMarginMigration}). The half
-     * is still named so callers that ask for one keep compiling against one answer.
-     */
-    public int getLayoutMarginDp(boolean home) {
-        return getGlobalMarginDp();
-    }
-
     /** Global's Margin, in dp as stored: what every kind of page wears until it holds its own. */
     public int getGlobalMarginDp() {
         return getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP);
-    }
-
-    /** Sets Global's Margin, which every kind of page without its own follows. */
-    public void setLayoutMarginDp(boolean home, int dp) {
-        setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, dp);
     }
 
     /**
