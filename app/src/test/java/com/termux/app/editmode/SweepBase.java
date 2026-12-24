@@ -239,6 +239,8 @@ public abstract class SweepBase {
             keepOpen(this);
             activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
             layer = new FrameLayout(activity);
+            // As the launcher's own layers (activity_termux.xml): never mirrored, in any language.
+            layer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             activity.setContentView(layer);
             keyedOthers.put(EditSession.Keyed.MARGIN, 8);
             keyedOthers.put(EditSession.Keyed.TILE_GAP, 6);

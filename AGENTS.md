@@ -105,6 +105,8 @@ Raise these if you think they are wrong; don't silently undo them.
 - No negative or concave corner radius. A stored `-1` radius means "follow the style", resolved only
   in `resolveAutoCornerRadiusDp`.
 - Z order is the window layer (`WindowLayer`, joined through `WindowLayers`); no `bringToFront`.
+- The launcher shell, edit mode included, stays left to right in every language; only the sheet plane
+  follows the locale (`activity_termux.xml`).
 - Shipped defaults are pinned for existing installs (`adoptShippedSurfaceDefaults()`). Only raising
   `AppearanceReset.NUMBER` resets carried-over appearance, and only on the developer's say.
 - `SettingsLayoutUtils.applyItemLayout` overwrites every preference's layout; a preference with its
