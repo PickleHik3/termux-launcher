@@ -100,6 +100,6 @@ printf '\n'
 # Only in the edition that runs Termux's packages under a name of its own.
 if command -v as-termux >/dev/null 2>&1; then
   $wide && printf '  '
-  link 'https://picklehik3.github.io/termux-launcher-site/docs/#wiki/termux-guides' "$termux_guides"
+  link 'https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md' "$termux_guides"
   printf '\n'
 fi
