@@ -44,3 +44,13 @@ model's provider.
   listed · pong, a build of that branch, installed new: the developer first uninstalls the older `io.trmx.tl` there,
   which wipes that edition's data. A script that installs programs of its own, such as AnLinux's Alpine and
   termux-ohmyzsh; both pass on x86_64 (emulator or container).
+- 2026-12-25 · AFTER PUBLISHING the next 2.0.0 drop · Ask the developer: limit the store's graphics driver to it?
+  Not a device check: a question that waits for the drop's version number. The store's graphics driver
+  (`mesa-wayland-egl` 26.3.3+tl.7) can be installed by launchers without the guard that tests it on the phone first
+  and blocks it after a freeze (ADR 0072). That guard is in no drop up to pre.12. Gain: older launchers are no longer
+  offered the driver without it; phones that already have it keep it. Loss: on Wayland, a phone without the driver
+  draws Linux apps in software until its launcher is updated, and pre.12 may show an install offer the store refuses.
+  On a yes, in the tlstore repo: add `;min-launcher=2.0.0-pre.N` (the drop just published) to the options of
+  `mesa-wayland-egl` in `scripts/items.tsv` (not `keep-older.sh`, which would keep the driver for older
+  launchers), commit to `main`, then `gh workflow run release.yml --repo PickleHik3/tlstore`; a push alone
+  publishes nothing. · passes when the developer has answered and a yes is published; then delete this item.
