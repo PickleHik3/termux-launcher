@@ -261,8 +261,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         /** Where its glass ends across it, px; -1 for the whole card. */
         int glassToPx();
 
-        /** How far below its top its glass starts, px. */
+        /**
+         * How far below its top its glass starts, px; below 0 where it carries on a card over it, whose
+         * round shape the two make together.
+         */
         default int glassTopPx() {
+            return 0;
+        }
+
+        /** How far past its bottom it goes on in a card under it, px. */
+        default int glassPastPx() {
             return 0;
         }
     }
@@ -299,7 +307,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             int right = w;
             int top = 0;
             if (card instanceof GlassSpan) {
-                top = Math.max(0, Math.min(h, ((GlassSpan) card).glassTopPx()));
+                top = Math.min(h, ((GlassSpan) card).glassTopPx());
+                bottom += ((GlassSpan) card).glassPastPx();
                 int fromPx = ((GlassSpan) card).glassFromPx();
                 int toPx = ((GlassSpan) card).glassToPx();
                 if (fromPx >= 0 && toPx > fromPx) {

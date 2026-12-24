@@ -7,37 +7,34 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Space;
 import android.widget.TextView;
 
-import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.shape.CornerFamily;
 import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 import com.termux.R;
-import com.termux.app.launcher.home.HomeActionsSheetPolicy.Group;
-import com.termux.app.launcher.home.HomeActionsSheetPolicy.Item;
 import com.termux.app.material.M3;
 import com.termux.app.material.ModalSheetMotion;
 import com.termux.app.material.ModalSheetSlide;
 
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
- * Home's long-press sheet: a Material 3 modal bottom sheet that slides up from the bottom of the
- * screen over a dim, with the launcher's name, then the Home page's actions and the launcher's in
- * two rounded groups of two-column rows ({@link HomeActionsSheetPolicy} says which rows).
+ * The bottom sheet the terminal's More menu stands in: a Material 3 modal bottom sheet that slides
+ * up from the bottom of the screen over a dim, with a title, then its {@link ActionSheetRow}s in
+ * two rounded groups of two-column rows ({@link TerminalActionsSheet} says which rows).
  *
  * <p>Like the widget picker it never takes a window of its own: it is a {@link BottomSheetBehavior}
  * card in a {@link CoordinatorLayout} the activity lays over everything, so the stock drag and
@@ -46,27 +43,17 @@ import java.util.function.Function;
  * {@link ModalSheetMotion}'s time and curves, the same as the widget picker; the behavior stays
  * expanded and only the drag is its own. It wears the app's Material surface, never glass, so it follows the
  * app's light or dark theme. A tap on the dim, a swipe down or Back puts it away; a row puts it away
- * and tells the {@link Listener} which action was chosen.
+ * and is handed back to whoever opened the sheet.
  *
  * <p>The card runs down under the navigation bar and pads its rows above it, as edit
  * mode's sheet and the drawer plane do. The activity hands it the window's insets ({@link
  * #applyInsets}): the shell's root fits the system windows and consumes them, so a dispatch never
  * reaches an overlay standing after it in the content frame.
  */
-public final class HomeActionsSheet extends CoordinatorLayout {
+public final class ActionSheet extends CoordinatorLayout {
 
-    /** Told which row was tapped; the sheet is already on its way down. */
+    /** Told as the sheet goes away. */
     public interface Listener {
-        /**
-         * A row was tapped. A row that opens a surface over the whole screen (edit
-         * mode's doors, {@link HomeActionsSheetPolicy#opensEditor}) is told once the sheet has
-         * settled hidden, so nothing of that surface draws over the closing card.
-         */
-        void onHomeAction(@NonNull Item item);
-
-        /** The Lock layout row was tapped; the sheet stays up and redraws its rows. */
-        default void onLayoutLockChanged(boolean locked) { }
-
         /** The sheet has settled away, by a row, the dim, a swipe down or Back. */
         default void onSheetClosed() { }
 
@@ -80,11 +67,12 @@ public final class HomeActionsSheet extends CoordinatorLayout {
     @NonNull private final Listener listener;
     @NonNull private final View scrim;
     @NonNull private final LinearLayout card;
-    @NonNull private final TextView lockedNote;
-    @NonNull private final View pageGroup;
-    @NonNull private final LinearLayout pageRows;
-    @NonNull private final View launcherGroup;
-    @NonNull private final LinearLayout launcherRows;
+    @NonNull private final TextView titleView;
+    @NonNull private final NestedScrollView scroll;
+    @NonNull private final View firstGroup;
+    @NonNull private final LinearLayout firstRows;
+    @NonNull private final View secondGroup;
+    @NonNull private final LinearLayout secondRows;
     @NonNull private BottomSheetBehavior<LinearLayout> behavior;
     @NonNull private final BottomSheetBehavior.BottomSheetCallback behaviorCallback;
     @NonNull private final ModalSheetSlide slide;
@@ -93,31 +81,30 @@ public final class HomeActionsSheet extends CoordinatorLayout {
     /** The band under the card's rows, from the last {@link #setBottomBandPx}. */
     private int bottomBandPx;
     private boolean open;
-    /** The rows for a layout that is locked (true) or not, so the lock row can redraw in place. */
-    @NonNull private Function<Boolean, List<Item>> source = locked -> java.util.Collections.emptyList();
-    private boolean locked;
-    /** Rows a caller other than Home filled the sheet with, or null while Home's own are up. */
-    @Nullable private List<ActionSheetRow> customRows;
     @Nullable private Consumer<ActionSheetRow> onRowPicked;
     /** A tapped row's action waiting for the card to settle hidden; null when none waits. */
     @Nullable private Runnable afterHidden;
-    @NonNull private final TextView titleView;
-    @NonNull private final CharSequence homeTitle;
     /** Android's process-limit notice, over the rows while it stands. */
     @NonNull private final com.termux.app.processlimit.ProcessLimitNoticeView processLimitNotice;
 
-    public HomeActionsSheet(@NonNull Context context, @NonNull Listener listener) {
+    public ActionSheet(@NonNull Context context, @NonNull Listener listener) {
         super(context);
         this.listener = listener;
-        LayoutInflater.from(context).inflate(R.layout.home_actions_sheet, this, true);
-        scrim = findViewById(R.id.home_actions_scrim);
-        card = findViewById(R.id.home_actions_card);
-        lockedNote = findViewById(R.id.home_actions_locked_note);
-        pageGroup = findViewById(R.id.home_actions_group_page);
-        pageRows = findViewById(R.id.home_actions_group_page_rows);
-        launcherGroup = findViewById(R.id.home_actions_group_launcher);
-        launcherRows = findViewById(R.id.home_actions_group_launcher_rows);
-        processLimitNotice = findViewById(R.id.home_actions_process_limit);
+        LayoutInflater.from(context).inflate(R.layout.action_sheet, this, true);
+        scrim = findViewById(R.id.action_sheet_scrim);
+        card = findViewById(R.id.action_sheet_card);
+        titleView = findViewById(R.id.action_sheet_title);
+        scroll = findViewById(R.id.action_sheet_scroll);
+        // Rows that all fit leave every drag to the behavior, so a finger slipping down on a row
+        // springs back; nested scrolling hides the sheet on any release that is not moving up.
+        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+            scroll.setNestedScrollingEnabled(
+                scroll.canScrollVertically(1) || scroll.canScrollVertically(-1)));
+        firstGroup = findViewById(R.id.action_sheet_first_group);
+        firstRows = findViewById(R.id.action_sheet_first_group_rows);
+        secondGroup = findViewById(R.id.action_sheet_second_group);
+        secondRows = findViewById(R.id.action_sheet_second_group_rows);
+        processLimitNotice = findViewById(R.id.action_sheet_process_limit);
         processLimitNotice.setHost(new com.termux.app.processlimit.ProcessLimitNoticeView.Host() {
             @Override public void onNoticeResized() {
                 if (open) settleExpandedAfterLayout();
@@ -144,13 +131,9 @@ public final class HomeActionsSheet extends CoordinatorLayout {
         surface.setFillColor(ColorStateList.valueOf(M3.surfaceContainerLow(context)));
         card.setBackground(surface);
         // The rows' ripples stay inside each group's rounded corners.
-        pageGroup.setClipToOutline(true);
-        launcherGroup.setClipToOutline(true);
-        TextView title = findViewById(R.id.home_actions_title);
-        titleView = title;
-        homeTitle = title.getText();
-        ViewCompat.setAccessibilityHeading(title, true);
-        ViewCompat.setAccessibilityPaneTitle(card, title.getText());
+        firstGroup.setClipToOutline(true);
+        secondGroup.setClipToOutline(true);
+        ViewCompat.setAccessibilityHeading(titleView, true);
 
         behavior = BottomSheetBehavior.from(card);
         behavior.setHideable(true);
@@ -212,47 +195,18 @@ public final class HomeActionsSheet extends CoordinatorLayout {
         return open;
     }
 
-    /** Fill the groups with {@code items} and slide the sheet up. */
-    public void open(@NonNull List<Item> items) {
-        open(isLocked -> items, false);
-    }
-
-    /**
-     * Fill the groups from {@code rowsFor} (the rows for a locked or an unlocked layout) and slide
-     * the sheet up. Tapping the Lock layout row asks it again, with the card still open.
-     */
-    public void open(@NonNull Function<Boolean, List<Item>> rowsFor, boolean layoutLocked) {
-        dropAfterHidden();
-        customRows = null;
-        onRowPicked = null;
-        setTitle(homeTitle);
-        source = rowsFor;
-        locked = layoutLocked;
-        refill();
-        processLimitNotice.refreshIfShown();
-        boolean wasOpen = open;
-        open = true;
-        if (!wasOpen) behavior = ModalSheetSlide.armExpanded(card, behavior, behaviorCallback);
-        setVisibility(VISIBLE);
-        com.termux.app.window.WindowLayers.raiseWithin(this);
-        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
-        if (insets != null) applyInsets(insets);
-        if (wasOpen) return;
-        slideInAfterLayout();
-    }
-
     /**
      * Fill the two groups with {@code rows} (by {@link ActionSheetRow#group}) under {@code title}
      * and slide the sheet up; a tap puts it away and hands the row to {@code onPicked}.
      */
-    public void openRows(@NonNull CharSequence title, @NonNull List<ActionSheetRow> rows,
-                         @NonNull Consumer<ActionSheetRow> onPicked) {
+    public void open(@NonNull CharSequence title, @NonNull List<ActionSheetRow> rows,
+                     @NonNull Consumer<ActionSheetRow> onPicked) {
         dropAfterHidden();
-        customRows = rows;
         onRowPicked = onPicked;
-        locked = false;
         setTitle(title);
-        refill();
+        fill(firstGroup, firstRows, rows, 0);
+        fill(secondGroup, secondRows, rows, 1);
+        scroll.scrollTo(0, 0);
         processLimitNotice.refreshIfShown();
         boolean wasOpen = open;
         open = true;
@@ -297,35 +251,13 @@ public final class HomeActionsSheet extends CoordinatorLayout {
     }
 
     /**
-     * When the rows change under an open card, expanding again on the first frame after layout
-     * leaves it at the new height's offset rather than the old one's.
+     * When the notice changes height in an open card, expanding again on the first frame after
+     * layout leaves it at the new height's offset rather than the old one's.
      */
     private void settleExpandedAfterLayout() {
         com.termux.app.window.FirstLayout.beforeNextDraw(this, () -> {
             if (open) behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
         });
-    }
-
-    private void refill() {
-        if (customRows != null) {
-            fillRows(pageGroup, pageRows, customRows, 0);
-            fillRows(launcherGroup, launcherRows, customRows, 1);
-            if (lockedNote.getVisibility() == VISIBLE) lockedNote.setVisibility(GONE);
-            return;
-        }
-        List<Item> items = source.apply(locked);
-        fill(pageGroup, pageRows, HomeActionsSheetPolicy.inGroup(items, Group.PAGE));
-        fill(launcherGroup, launcherRows, HomeActionsSheetPolicy.inGroup(items, Group.LAUNCHER));
-        boolean note = locked && items.contains(Item.LOCK_LAYOUT);
-        if (note != (lockedNote.getVisibility() == VISIBLE)) lockedNote.setVisibility(note ? VISIBLE : GONE);
-    }
-
-    private void toggleLock(boolean nowLocked) {
-        if (!open || nowLocked == locked) return;
-        locked = nowLocked;
-        refill();
-        settleExpandedAfterLayout();
-        listener.onLayoutLockChanged(nowLocked);
     }
 
     /** Slide the sheet away. */
@@ -365,15 +297,16 @@ public final class HomeActionsSheet extends CoordinatorLayout {
 
     /**
      * Slides the sheet away and runs {@code action}: at once, or, for a row that opens a surface
-     * over the whole screen ({@code waits}), once the card has settled hidden
-     * ({@link HomeActionsSheetPolicy#runsOnceHidden}). The card cannot be dragged back up while
-     * the action waits, so the slide always ends hidden.
+     * over the whole screen ({@code waits}), once the card has settled hidden. A card that is
+     * already hidden (it was never laid out, or the slide ended within the tap) has no slide to
+     * wait for. The card cannot be dragged back up while the action waits, so the slide always
+     * ends hidden.
      */
     private void closeThen(boolean waits, @NonNull Runnable action) {
         close();
         boolean settledHidden = behavior.getState() == BottomSheetBehavior.STATE_HIDDEN
             || getVisibility() != VISIBLE;
-        if (!HomeActionsSheetPolicy.runsOnceHidden(waits, settledHidden)) {
+        if (!waits || settledHidden) {
             action.run();
             return;
         }
@@ -419,31 +352,8 @@ public final class HomeActionsSheet extends CoordinatorLayout {
     }
 
     /** One group: its rows two to a line, the last line half empty for an odd count. */
-    private void fill(@NonNull View group, @NonNull LinearLayout rows, @NonNull List<Item> items) {
-        rows.removeAllViews();
-        group.setVisibility(items.isEmpty() ? GONE : VISIBLE);
-        LayoutInflater inflater = LayoutInflater.from(getContext());
-        for (List<Item> line : HomeActionsSheetPolicy.lines(items)) {
-            LinearLayout lineView = new LinearLayout(getContext());
-            lineView.setOrientation(LinearLayout.HORIZONTAL);
-            // A line of one is either the lock row, which spans it, or an odd row beside a spacer.
-            boolean spans = line.size() == 1 && line.get(0) == Item.LOCK_LAYOUT;
-            for (int column = 0; column < (spans ? 1 : 2); column++) {
-                if (column < line.size()) {
-                    lineView.addView(row(inflater, lineView, line.get(column)));
-                } else {
-                    lineView.addView(new View(getContext()),
-                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-                }
-            }
-            rows.addView(lineView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-    }
-
-    /** One group of caller-supplied rows, laid out as Home's are. */
-    private void fillRows(@NonNull View group, @NonNull LinearLayout rows,
-                          @NonNull List<ActionSheetRow> all, int groupIndex) {
+    private void fill(@NonNull View group, @NonNull LinearLayout rows,
+                      @NonNull List<ActionSheetRow> all, int groupIndex) {
         List<ActionSheetRow> mine = new java.util.ArrayList<>();
         for (ActionSheetRow row : all) if (row.group == groupIndex) mine.add(row);
         rows.removeAllViews();
@@ -454,9 +364,10 @@ public final class HomeActionsSheet extends CoordinatorLayout {
             lineView.setOrientation(LinearLayout.HORIZONTAL);
             for (int column = 0; column < 2; column++) {
                 if (i + column < mine.size()) {
-                    lineView.addView(customRow(inflater, lineView, mine.get(i + column)));
+                    lineView.addView(row(inflater, lineView, mine.get(i + column)));
                 } else {
-                    lineView.addView(new View(getContext()),
+                    // A Space takes no height of its own, so the row beside it sets the line's.
+                    lineView.addView(new Space(getContext()),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
                 }
             }
@@ -466,15 +377,13 @@ public final class HomeActionsSheet extends CoordinatorLayout {
     }
 
     @NonNull
-    private View customRow(@NonNull LayoutInflater inflater, @NonNull ViewGroup line,
-                           @NonNull ActionSheetRow item) {
-        View row = inflater.inflate(R.layout.home_actions_sheet_row, line, false);
-        Context context = getContext();
-        ImageView icon = row.findViewById(R.id.home_actions_row_icon);
+    private View row(@NonNull LayoutInflater inflater, @NonNull ViewGroup line,
+                     @NonNull ActionSheetRow item) {
+        View row = inflater.inflate(R.layout.action_sheet_row, line, false);
+        ImageView icon = row.findViewById(R.id.action_sheet_row_icon);
         icon.setImageResource(item.icon);
-        icon.setImageTintList(ColorStateList.valueOf(item.accent
-            ? M3.primary(context) : M3.onSurfaceVariant(context)));
-        TextView label = row.findViewById(R.id.home_actions_row_label);
+        icon.setImageTintList(ColorStateList.valueOf(M3.onSurfaceVariant(getContext())));
+        TextView label = row.findViewById(R.id.action_sheet_row_label);
         label.setText(item.label);
         row.setContentDescription(item.label);
         row.setTag(item.token);
@@ -490,83 +399,10 @@ public final class HomeActionsSheet extends CoordinatorLayout {
         return row;
     }
 
-    @NonNull
-    private View row(@NonNull LayoutInflater inflater, @NonNull ViewGroup line,
-                     @NonNull Item item) {
-        View row = inflater.inflate(R.layout.home_actions_sheet_row, line, false);
-        Context context = getContext();
-        ImageView icon = row.findViewById(R.id.home_actions_row_icon);
-        icon.setImageResource(iconFor(item));
-        // Terminal is the sheet's primary row, so its glyph wears the accent.
-        icon.setImageTintList(ColorStateList.valueOf(item == Item.TERMINAL
-            ? M3.primary(context) : M3.onSurfaceVariant(context)));
-        TextView label = row.findViewById(R.id.home_actions_row_label);
-        label.setText(labelFor(item));
-        row.setContentDescription(label.getText());
-        row.setTag(item);
-        if (item == Item.LOCK_LAYOUT) {
-            // A plain row that says what a tap does: the open lock and Lock layout while the
-            // layout is free, the closed lock and Unlock layout while it is locked. The card
-            // stays up and redraws the row.
-            icon.setImageResource(locked ? R.drawable.ic_symbol_lock : R.drawable.ic_symbol_lock_open);
-            label.setText(locked ? R.string.home_actions_unlock_layout : R.string.home_actions_lock_layout);
-            label.setMaxLines(1);
-            row.setContentDescription(label.getText());
-            row.setOnClickListener(view -> toggleLock(!locked));
-            return row;
-        }
-        row.setOnClickListener(view -> select(item));
-        return row;
-    }
-
-    private void select(@NonNull Item item) {
-        if (!open) return;
-        closeThen(HomeActionsSheetPolicy.opensEditor(item), () -> listener.onHomeAction(item));
-    }
-
-    /** The row for {@code item} while the sheet is up, or null. */
+    /** The row standing for {@code token} ({@link ActionSheetRow#token}) while the sheet is up, or null. */
     @VisibleForTesting
-    View rowFor(@NonNull Object item) {
-        return findViewWithTag(item);
-    }
-
-    @StringRes
-    static int labelFor(@NonNull Item item) {
-        switch (item) {
-            case TERMINAL: return R.string.home_actions_terminal;
-            case ADD_WIDGET: return R.string.home_actions_add_widget;
-            case ADD_APP: return R.string.home_actions_add_app;
-            case ADD_PAGE: return R.string.home_actions_add_page;
-            case EDIT_WIDGETS: return R.string.home_actions_edit_widgets;
-            case EDIT_PAGES: return R.string.home_actions_edit_pages;
-            case REMOVE_PAGE: return R.string.home_actions_remove_page;
-            case LOCK_LAYOUT: return R.string.home_actions_lock_layout;
-            case WALLPAPER: return R.string.home_actions_wallpaper;
-            case APPEARANCE: return R.string.home_actions_appearance;
-            case LAUNCHER_SETTINGS: return R.string.home_actions_launcher_settings;
-            case SET_DEFAULT_HOME: return R.string.home_actions_set_default_home;
-            case HELP: default: return R.string.home_actions_help;
-        }
-    }
-
-    /** The glyphs the drawer and the settings already wear for these. */
-    @DrawableRes
-    static int iconFor(@NonNull Item item) {
-        switch (item) {
-            case TERMINAL: return R.drawable.ic_rl_terminal;
-            case ADD_WIDGET: return R.drawable.ic_symbol_grid_view;
-            case ADD_APP: return R.drawable.ic_rl_apps;
-            case ADD_PAGE: return R.drawable.ic_rl_add;
-            case EDIT_WIDGETS: return R.drawable.ic_symbol_edit;
-            case EDIT_PAGES: return R.drawable.ic_layout_home;
-            case REMOVE_PAGE: return R.drawable.ic_symbol_delete;
-            case LOCK_LAYOUT: return R.drawable.ic_symbol_lock;
-            case WALLPAPER: return R.drawable.ic_symbol_wallpaper;
-            case APPEARANCE: return R.drawable.ic_symbol_palette;
-            case LAUNCHER_SETTINGS: return R.drawable.ic_settings;
-            case SET_DEFAULT_HOME: return R.drawable.ic_symbol_check_circle;
-            case HELP: default: return R.drawable.ic_symbol_help;
-        }
+    View rowFor(@NonNull Object token) {
+        return findViewWithTag(token);
     }
 
     private float dp(float value) {

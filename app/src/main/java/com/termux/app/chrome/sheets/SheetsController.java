@@ -99,12 +99,12 @@ public final class SheetsController {
         /** The one owner of the in-app keyboard's interceptor slot, given what is open now. */
         void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer);
 
-        // -------------------------------------------------------------- the actions sheets
+        // -------------------------------------------------------------- the actions sheet
 
         /** The session in front; null when there is none. */
         @Nullable com.termux.terminal.TerminalSession currentSession();
         /**
-         * An actions sheet has come up or has gone. It stays in its layer and only hides, so whoever
+         * The actions sheet has come up or has gone. It stays in its layer and only hides, so whoever
          * asks what is up there hears it here.
          */
         void onActionsSheetChanged();
@@ -113,6 +113,7 @@ public final class SheetsController {
         boolean isTerminalStylingAvailable();
         /** Runs a terminal actions row (the activity's menu id for it, through handleTerminalAction). */
         void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action);
+
         // -------------------------------------------------------------- the palette and the drawer
         /** The preferences; null until they have been read. */
         @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences();
@@ -777,19 +778,18 @@ public final class SheetsController {
         host.setLayoutParams(margins);
     }
 
-    // ================================================================== the actions sheets
+    // ================================================================== the actions sheet
 
     /** The band under the pill the sheets layer reaches through ({@link #applyBottomBand}). */
     private int mBottomBandPx;
 
     /**
      * The one owner's band ({@link com.termux.app.place.BottomInsets#sheetsBandPx}): kept here,
-     * handed to the actions sheets built or yet to be, and read by the drawer's host.
+     * handed to the actions sheet built or yet to be, and read by the drawer's host.
      */
     public void applyBottomBand(int bandPx) {
         mBottomBandPx = bandPx;
         if (mTerminalActionsSheet != null) mTerminalActionsSheet.setBottomBandPx(bandPx);
-        if (mHomeActionsSheet != null) mHomeActionsSheet.setBottomBandPx(bandPx);
     }
 
     /** The band the sheets layer reaches through under the pill; 0 while the system keyboard is up. */
@@ -797,19 +797,12 @@ public final class SheetsController {
         return mBottomBandPx;
     }
 
-    @Nullable private com.termux.app.launcher.home.HomeActionsSheet mTerminalActionsSheet;
-    @Nullable private com.termux.app.launcher.home.HomeActionsSheet mHomeActionsSheet;
+    @Nullable private com.termux.app.launcher.home.ActionSheet mTerminalActionsSheet;
 
     /** The terminal's actions sheet if it has been built; null otherwise. */
     @Nullable
-    public com.termux.app.launcher.home.HomeActionsSheet terminalActionsSheetIfBuilt() {
+    public com.termux.app.launcher.home.ActionSheet terminalActionsSheetIfBuilt() {
         return mTerminalActionsSheet;
-    }
-
-    /** Home's actions sheet if it has been built; null otherwise. */
-    @Nullable
-    public com.termux.app.launcher.home.HomeActionsSheet homeActionsSheetIfBuilt() {
-        return mHomeActionsSheet;
     }
 
     /**
@@ -827,10 +820,8 @@ public final class SheetsController {
         android.view.ViewGroup content = com.termux.app.window.WindowLayers.host(activity, com.termux.app.window.WindowLayer.SHEETS);
         if (content == null) return false;
         if (mTerminalActionsSheet == null) {
-            mTerminalActionsSheet = new com.termux.app.launcher.home.HomeActionsSheet(activity,
-                new com.termux.app.launcher.home.HomeActionsSheet.Listener() {
-                    @Override public void onHomeAction(
-                            @NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) { }
+            mTerminalActionsSheet = new com.termux.app.launcher.home.ActionSheet(activity,
+                new com.termux.app.launcher.home.ActionSheet.Listener() {
                     @Override public void onSheetClosed() {
                         TerminalView terminalView = mHost.terminalView();
                         if (terminalView != null) terminalView.onContextMenuClosed(null);
@@ -846,7 +837,7 @@ public final class SheetsController {
         // One door to the wallpaper, the Look and the Layout: the editor, at rest on the Terminal.
         // Style stands only when the companion is installed: a row that opens the Appearance
         // settings under the name of a plugin the device does not have is a broken promise.
-        mTerminalActionsSheet.openRows(activity.getString(R.string.terminal_actions_title),
+        mTerminalActionsSheet.open(activity.getString(R.string.terminal_actions_title),
             com.termux.app.launcher.home.TerminalActionsSheet.rows(activity,
                 mHost.shouldUseWallpaperPassthroughMode(), mHost.isTerminalStylingAvailable(),
                 currentSession.getPid()),

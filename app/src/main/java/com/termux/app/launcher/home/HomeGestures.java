@@ -70,7 +70,7 @@ public final class HomeGestures {
          * Terminal page. The stored value keeps its old name.
          */
         TERMINAL("terminal", false),
-        /** Opens a terminal as a Float on the Home page in view, as Home's long-press Terminal does. */
+        /** Opens a terminal as a Float on the Home page in view, as Float terminal on Home's menu does. */
         FLOATING_TERMINAL("floating_terminal", false),
         /** Opens the app picked for this gesture. */
         APP("app", false);

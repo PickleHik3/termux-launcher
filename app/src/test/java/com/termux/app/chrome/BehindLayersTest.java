@@ -178,6 +178,28 @@ public class BehindLayersTest {
         assertEquals(120f, view.centerX(), 1e-3f);
     }
 
+    /**
+     * The wallpaper cut with other margins: the widget stands on the old cut as it did, whether it
+     * goes as the new cut is asked for and is back before it (the app), or takes its new place at
+     * once (edit mode's preview).
+     */
+    @Test
+    public void theWidgetKeepsItsPlaceWhileTheOldCutStandsIn() {
+        Rect narrow = new Rect(0, 0, 240, 400);
+        BehindScene there = new BehindScene(WIDGET, HOME, narrow.width(), narrow.height());
+        for (boolean goes : new boolean[] {true, false}) {
+            showWidget();
+            RectF stood = new RectF(backdrop.behindBox());
+            backdrop.setBehind(goes ? null : there, goes ? null : white());
+            backdrop.showFrame(null, narrow, 0x80000000);
+            if (goes) backdrop.setBehind(there, white());
+            assertEquals(stood, backdrop.behindBox());
+            backdrop.showFrame(Bitmap.createBitmap(240, 400, Bitmap.Config.ARGB_8888), narrow, 0x80000000);
+            assertEquals("nor does it move as the new one lands", stood, backdrop.behindBox());
+            backdrop.setBehind(null, null);
+        }
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void inTheComposedFrameTheSubjectHidesTheWidget() {

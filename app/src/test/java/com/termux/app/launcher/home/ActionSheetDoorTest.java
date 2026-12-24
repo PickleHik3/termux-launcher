@@ -31,17 +31,17 @@ import java.util.List;
 import android.app.Application;
 
 /**
- * A row that opens the Appearance editor is handed to the activity only once Home's sheet has
+ * A row that opens the Appearance editor is handed to the activity only once the sheet has
  * slid away, so the editor's chrome never draws over the closing card; every other row still runs
  * at once, and a sheet put away without its slide drops the waiting row.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, qualifiers = "w411dp-h918dp-420dpi", application = Application.class)
-public class HomeActionsSheetDoorTest {
+public class ActionSheetDoorTest {
 
     private ContextThemeWrapper themed;
     private FrameLayout content;
-    private final List<HomeActionsSheetPolicy.Item> told = new ArrayList<>();
+    private final List<Object> told = new ArrayList<>();
 
     @Before
     public void setUp() {
@@ -52,18 +52,7 @@ public class HomeActionsSheetDoorTest {
     }
 
     @Test
-    public void onlyTheEditorsDoorsWaitAndOnlyWhileTheCardIsStillSliding() {
-        assertTrue(HomeActionsSheetPolicy.opensEditor(HomeActionsSheetPolicy.Item.WALLPAPER));
-        assertTrue(HomeActionsSheetPolicy.opensEditor(HomeActionsSheetPolicy.Item.APPEARANCE));
-        assertFalse(HomeActionsSheetPolicy.opensEditor(HomeActionsSheetPolicy.Item.ADD_WIDGET));
-        assertFalse(HomeActionsSheetPolicy.opensEditor(HomeActionsSheetPolicy.Item.TERMINAL));
-        assertTrue(HomeActionsSheetPolicy.runsOnceHidden(true, false));
-        assertFalse("no slide to wait for", HomeActionsSheetPolicy.runsOnceHidden(true, true));
-        assertFalse(HomeActionsSheetPolicy.runsOnceHidden(false, false));
-    }
-
-    @Test
-    public void theTerminalSheetsEditorRowsWaitToo() {
+    public void onlyTheEditorsRowsWait() {
         assertTrue(TerminalActionsSheet.Action.APPEARANCE.opensEditor());
         assertTrue(TerminalActionsSheet.Action.SET_WALLPAPER.opensEditor());
         assertFalse(TerminalActionsSheet.Action.SETTINGS.opensEditor());
@@ -72,29 +61,17 @@ public class HomeActionsSheetDoorTest {
 
     @Test
     public void aRowThatOpensNoEditorRunsAtOnce() {
-        HomeActionsSheet sheet = openSheet();
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.ADD_WIDGET);
+        ActionSheet sheet = openSheet();
+        View row = sheet.rowFor(TerminalActionsSheet.Action.SETTINGS);
         assertNotNull(row);
         row.performClick();
-        assertEquals(Arrays.asList(HomeActionsSheetPolicy.Item.ADD_WIDGET), told);
-    }
-
-    @Test
-    public void theSheetIsGoneOnlyAfterItsDoor() {
-        HomeActionsSheet sheet = openSheet();
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.WALLPAPER);
-        assertNotNull(row);
-        row.performClick();
-        assertEquals("the card still slides", Arrays.asList(), steps);
-
-        idle(2000);
-        assertEquals(Arrays.asList("door WALLPAPER", "gone"), steps);
+        assertEquals(Arrays.<Object>asList(TerminalActionsSheet.Action.SETTINGS), told);
     }
 
     @Test
     public void aSheetPutAwayWithoutItsSlideIsGoneWithNoDoor() {
-        HomeActionsSheet sheet = openSheet();
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.WALLPAPER);
+        ActionSheet sheet = openSheet();
+        View row = sheet.rowFor(TerminalActionsSheet.Action.SET_WALLPAPER);
         assertNotNull(row);
         row.performClick();
         sheet.closeImmediately();
@@ -104,20 +81,18 @@ public class HomeActionsSheetDoorTest {
     private final List<String> steps = new ArrayList<>();
 
     @NonNull
-    private HomeActionsSheet openSheet() {
-        HomeActionsSheet sheet = new HomeActionsSheet(themed, new HomeActionsSheet.Listener() {
-            @Override public void onHomeAction(@NonNull HomeActionsSheetPolicy.Item item) {
-                told.add(item);
-                steps.add("door " + item);
-            }
-
+    private ActionSheet openSheet() {
+        ActionSheet sheet = new ActionSheet(themed, new ActionSheet.Listener() {
             @Override public void onSheetGone() {
                 steps.add("gone");
             }
         });
         content.addView(sheet, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        sheet.open(locked -> HomeActionsSheetPolicy.itemsFor(false, true, true, 2, locked), false);
+        sheet.open("Terminal", TerminalActionsSheet.rows(themed, false, true, 7), row -> {
+            told.add(row.token);
+            steps.add("door " + row.token);
+        });
         idle(2000);
         assertTrue(sheet.isOpen());
         steps.clear();
@@ -130,8 +105,8 @@ public class HomeActionsSheetDoorTest {
 
     @Test
     public void theWallpaperDoorOpensOnceTheSheetHasSettledHidden() {
-        HomeActionsSheet sheet = openSheet();
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.WALLPAPER);
+        ActionSheet sheet = openSheet();
+        View row = sheet.rowFor(TerminalActionsSheet.Action.SET_WALLPAPER);
         assertNotNull(row);
         row.performClick();
         assertFalse("the sheet is on its way down", sheet.isOpen());
@@ -139,13 +114,13 @@ public class HomeActionsSheetDoorTest {
 
         idle(2000);
         assertEquals(View.GONE, sheet.getVisibility());
-        assertEquals(Arrays.asList(HomeActionsSheetPolicy.Item.WALLPAPER), told);
+        assertEquals(Arrays.<Object>asList(TerminalActionsSheet.Action.SET_WALLPAPER), told);
     }
 
     @Test
     public void aSheetPutAwayWithoutItsSlideDropsTheWaitingDoor() {
-        HomeActionsSheet sheet = openSheet();
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.APPEARANCE);
+        ActionSheet sheet = openSheet();
+        View row = sheet.rowFor(TerminalActionsSheet.Action.APPEARANCE);
         assertNotNull(row);
         row.performClick();
         sheet.closeImmediately();

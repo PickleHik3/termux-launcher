@@ -923,13 +923,14 @@ public class TerminalPaneController {
     }
 
     /**
-     * Plays {@code kind} on {@code session}'s pane, if it has one ({@link PaneContentFrame#screenEvent}).
+     * Plays {@code kind} on {@code session}'s pane, if it has one ({@link PaneContentFrame#screenEvent}):
+     * its {@code last} when the pane goes after it.
      *
      * @return whether the event started
      */
-    public boolean screenEvent(@Nullable TerminalSession session, @NonNull PaneScreenEvent.Kind kind) {
+    public boolean screenEvent(@Nullable TerminalSession session, @NonNull PaneScreenEvent.Kind kind, boolean last) {
         PaneContentFrame frame = session == null ? null : mPaneFrames.get(session);
-        return frame != null && frame.screenEvent(kind);
+        return frame != null && frame.screenEvent(kind, last);
     }
 
     /** Drop a finished shell's pane. Returns one of FINISHED_*. */

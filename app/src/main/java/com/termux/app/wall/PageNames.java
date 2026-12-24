@@ -21,7 +21,7 @@ public final class PageNames {
                 return number > 0 ? context.getString(R.string.page_name_home_number, number)
                     : context.getString(R.string.overview_stack_home);
             }
-            case TERMINAL: return context.getString(R.string.home_actions_terminal);
+            case TERMINAL: return context.getString(R.string.page_name_terminal);
             case ASSISTANT: return context.getString(R.string.assistant_title);
             case LINUX: return context.getString(R.string.linux_window_app);
             case DISPLAY:

@@ -4,12 +4,9 @@
 ]>
 <resources>
     <string name="widget_add">Добавить виджет</string>
-    <string name="home_actions_title">Trmx Launcher</string>
-    <string name="home_actions_close">Закрыть</string>
-    <string name="home_actions_terminal">Терминал</string>
+    <string name="action_sheet_close">Закрыть</string>
+    <string name="page_name_terminal">Терминал</string>
     <string name="terminal_actions_title">Терминал</string>
-    <string name="home_actions_add_widget">Добавить виджет</string>
-    <string name="home_actions_add_app">Добавить приложение</string>
     <string name="home_add_to_home">На главный экран</string>
     <string name="home_app_added">Добавлено на страницу %1$d главного экрана</string>
     <string name="home_pin_title">На главный экран</string>
@@ -36,14 +33,8 @@
     <string name="home_multi_pick_moved">Перемещено объектов: %1$d</string>
     <string name="home_folder_default_name">Папка</string>
     <string name="home_folder_remove_app">Убрать из папки</string>
-    <string name="home_actions_add_page">Добавить страницу</string>
-    <string name="home_actions_edit_pages">Обзор</string>
-    <string name="home_actions_remove_page">Удалить страницу</string>
-    <string name="home_actions_wallpaper">Обои</string>
-    <string name="home_actions_appearance">Оформление</string>
-    <string name="home_actions_launcher_settings">Настройки лаунчера</string>
-    <string name="home_actions_set_default_home">Сделать главным экраном по умолчанию</string>
-    <string name="home_actions_help">Справка</string>
+    <string name="overview_add_home_page">Добавить страницу</string>
+    <string name="terminal_actions_wallpaper">Обои</string>
     <string name="widget_unsupported">Это устройство не поддерживает виджеты</string>
     <string name="widget_remove_failed">Не удалось удалить виджет</string>
     <string name="widget_add_busy">Сначала закончите добавлять текущий виджет</string>

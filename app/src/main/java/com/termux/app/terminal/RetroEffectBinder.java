@@ -40,6 +40,15 @@ public final class RetroEffectBinder {
          */
         float card(@NonNull View view, @NonNull float[] rect);
 
+        /**
+         * Writes the box the view is shown in, {@code left, top, right, bottom} in its own px, into
+         * {@code box} while that is not the one it is laid out in (a pane whose size is on its way):
+         * the picture is that box's then, and the card is told in its px. False at rest.
+         */
+        default boolean shownBox(@NonNull float[] box) {
+            return false;
+        }
+
         /** Whether the terminal's own ground is light. */
         default boolean lightGround() {
             return false;
@@ -114,6 +123,9 @@ public final class RetroEffectBinder {
     @NonNull private final float[] mScale = new float[2];
     @NonNull private final float[] mVeilScale = new float[2];
     @NonNull private final float[] mCard = new float[5];
+    /** The box the view is shown in ({@link Shape#shownBox}), and whether it had one when last read. */
+    @NonNull private final float[] mBox = new float[4];
+    private boolean mBoxed;
     /** Where the pane stood in the veil and how much of it, at the last frame; NaN before one. */
     private float mSeenX = Float.NaN;
     private float mSeenY = Float.NaN;
@@ -173,16 +185,17 @@ public final class RetroEffectBinder {
      * it ends. Nothing on a style that is not CRT, while Android's animations are
      * off, or with the Screen events switch ({@code switchOn}) off; a kind that
      * {@link PaneScreenEvent.Kind#waitsForQuiet} also holds within
-     * {@link PaneScreenEvent#INPUT_QUIET_MS} of a key or a scroll.
+     * {@link PaneScreenEvent#INPUT_QUIET_MS} of a key or a scroll. The pane goes after its
+     * {@code last}, which stays on its last frame until then.
      *
      * @return whether the event started
      */
-    public boolean fire(@NonNull PaneScreenEvent.Kind kind, boolean switchOn) {
+    public boolean fire(@NonNull PaneScreenEvent.Kind kind, boolean switchOn, boolean last) {
         if (kind == PaneScreenEvent.Kind.NONE) return false;
         if (!PaneScreenEvent.mayFire(kind, mStyle.usesCrt(), ValueAnimator.areAnimatorsEnabled(),
             InputQuiet.isQuiet(), switchOn))
             return false;
-        if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random())) return false;
+        if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random(), last)) return false;
         mView.postInvalidateOnAnimation();
         return true;
     }
@@ -387,16 +400,22 @@ public final class RetroEffectBinder {
             clear();
             return;
         }
-        int width = mView.getWidth();
-        int height = mView.getHeight();
+        boolean boxed = mShape.shownBox(mBox);
+        int width = boxed ? Math.round(mBox[2] - mBox[0]) : mView.getWidth();
+        int height = boxed ? Math.round(mBox[3] - mBox[1]) : mView.getHeight();
         if (width <= 0 || height <= 0) {
-            clear();
+            // A pane that opens from an edge, or closes to one, shows nothing there: the look stays on.
+            if (!boxed) clear();
             return;
         }
         // Where the view is, is only known in a window; the first frame after attaching asks again.
         if (!mView.isAttachedToWindow()) return;
         mView.getLocationInWindow(mLocation);
         scaleOf(mView, mScale);
+        if (boxed) {
+            mLocation[0] += Math.round(mBox[0] * mScale[0]);
+            mLocation[1] += Math.round(mBox[1] * mScale[1]);
+        }
         View root = mView.getRootView();
         if (root != mVeilRoot) {
             mVeilRoot = root;
@@ -420,8 +439,9 @@ public final class RetroEffectBinder {
         }
         float share = veil == null ? 0f : veil.share();
         if (originX != mSeenX || originY != mSeenY || share != mSeenVeil) {
-            // The first place it is seen at is no move.
-            if (!Float.isNaN(mSeenX)) {
+            // The first place it is seen at is no move, nor is one on its way to another size: its
+            // picture is worked out for each box, on the screen's own rows from the first to the last.
+            if (!Float.isNaN(mSeenX) && !boxed && !mBoxed) {
                 mMoving = true;
                 mView.removeCallbacks(mSettle);
                 mView.postDelayed(mSettle, SETTLE_MS);
@@ -430,8 +450,9 @@ public final class RetroEffectBinder {
             mSeenY = originY;
             mSeenVeil = share;
         }
+        mBoxed = boxed;
         float radius = mShape.card(mView, mCard);
-        readOpenEdges(root);
+        if (!boxed) readOpenEdges(root);
         boolean tube = mStyle.usesCrt();
         mScratch.place(width, height, originX, originY, toVeilX, toVeilY, density,
                 RetroVeil.periodPx(mStyle, density), share)
@@ -440,7 +461,9 @@ public final class RetroEffectBinder {
             .open(mOpenLeft, mOpenTop, mOpenRight, mOpenBottom)
             .picture(mShape.lightGround(), mStyle.wearsVeil() ? mDim : 0f, tube && mComposite);
         if (mApplied && mOnScreenStyle == mStyle) mScratch.nearScale(mOnScreen);
-        if (away()) {
+        if (boxed) {
+            setDown();
+        } else if (away()) {
             // The picture it wears as it comes into sight, so neither way out nor in makes another.
             setDown();
             mScratch.moving(1f);
@@ -455,7 +478,8 @@ public final class RetroEffectBinder {
             mScratch.event(live.kind.id, live.progress(now), live.seed);
             // The next frame of the event; once it is done the slot is empty, the uniforms go
             // back to 0 and the plain effect is wrapped once more, and the frames stop.
-            mView.postInvalidateOnAnimation();
+            if (live.progress(now) < 1f) mView.postInvalidateOnAnimation();
+            else mView.postInvalidateDelayed(live.leftMs(now));
         }
         boolean stars = mStyle == PaneRetroStyle.STARFIELD;
         if (stars) {

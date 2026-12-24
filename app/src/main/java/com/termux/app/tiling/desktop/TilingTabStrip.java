@@ -190,12 +190,39 @@ final class TilingTabStrip {
     static final int DIM_PILL_GLASS_ALPHA = 0x33;
 
     /**
+     * On a dark ground a colour darker than this doesn't show (a light theme's own is at 0.11), nor on
+     * a light one a colour lighter than {@link #TOO_LIGHT} (a dark theme's is at 0.57).
+     */
+    private static final double TOO_DARK = 0.14;
+    private static final double TOO_LIGHT = 0.45;
+
+    /**
+     * Whether {@code colour} shows on the ground {@code ink} is read on: a line on glass much darker
+     * or lighter than the theme takes the glass's ink, and the theme's colours may be lost there.
+     */
+    static boolean showsUnder(int ink, int colour) {
+        double of = ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(colour, 0xFF));
+        return ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(ink, 0xFF)) > TOO_DARK
+            ? of > TOO_DARK : of < TOO_LIGHT;
+    }
+
+    /**
      * The resting pill's glass, which the shown tab wears too: the accent on the focused pane, the
-     * bar's ink (light or dark for a worn row) on the others.
+     * bar's ink (light or dark for a worn row) on the others, and where the accent would not show.
      */
     static int restingGlass(boolean focused, int accent, int ink) {
+        if (focused && !showsUnder(ink, accent)) return ColorUtils.setAlphaComponent(ink, PILL_GLASS_ALPHA);
         return focused ? ColorUtils.setAlphaComponent(accent, PILL_GLASS_ALPHA)
             : ColorUtils.setAlphaComponent(ink, DIM_PILL_GLASS_ALPHA);
+    }
+
+    /**
+     * The resting pill's glass: its own colour {@code hue} whatever it stands on, as the pane's pill
+     * above the Dock wears it, else {@link #restingGlass}.
+     */
+    static int restingPill(int hue, boolean focused, int accent, int ink) {
+        return hue == NO_HUE ? restingGlass(focused, accent, ink)
+            : ColorUtils.setAlphaComponent(hue, focused ? HUE_ALPHA : DIM_HUE_ALPHA);
     }
 
     /** The bar's alpha for a pane glass of {@code panesOpacityPercent}: a step more than the pane's own. */
@@ -714,13 +741,16 @@ final class TilingTabStrip {
         if (colour == mBarColour && fades == mFades && ink == mInk) return false;
         mBarColour = colour;
         mFades = fades;
-        if (ink != mInk) {
-            mInk = ink;
-            if (mPinMark != null) mPinMark.setTint(mInk);
-            tintIcons();
-        }
+        wearInk(ink);
         mLaidWidth = -1;
         return true;
+    }
+
+    private void wearInk(int ink) {
+        if (ink == mInk) return;
+        mInk = ink;
+        if (mPinMark != null) mPinMark.setTint(mInk);
+        tintIcons();
     }
 
     /**
@@ -998,6 +1028,19 @@ final class TilingTabStrip {
             else canvas.drawRect(bar.left, bar.top, bar.right + grownPx, fade.top, mFill);
             canvas.drawRect(fade.left, fade.top, fade.right + grownPx, fade.bottom, mSeamPaint);
         }
+        drawParts(canvas, grownPx, left, right);
+    }
+
+    /** {@link #draw(Canvas, float, float, float)} over the title line's glass: in its {@code ink}, on no ground. */
+    void drawOnLine(@NonNull Canvas canvas, float grownPx, float left, float right, int ink) {
+        int own = mInk;
+        wearInk(ink);
+        drawParts(canvas, grownPx, left, right);
+        wearInk(own);
+    }
+
+    private void drawParts(@NonNull Canvas canvas, float grownPx, float left, float right) {
+        if (mTabs.isEmpty()) return;
         int saved = canvas.save();
         canvas.translate(left, 0f);
         drawParts(canvas, grownPx - left - right);
@@ -1174,9 +1217,7 @@ final class TilingTabStrip {
     private void drawPill(@NonNull Canvas canvas) {
         TitleBar.Box p = mPill;
         boolean lit = pillLit();
-        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF)
-            : mHue != NO_HUE ? ColorUtils.setAlphaComponent(mHue, mFocused ? HUE_ALPHA : DIM_HUE_ALPHA)
-            : restingGlass(mFocused, mAccent, mInk);
+        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingPill(mHue, mFocused, mAccent, mInk);
         PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lit, mPillSpec, mDensity, mFill);
     }
 

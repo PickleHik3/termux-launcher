@@ -2277,8 +2277,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mImeLiftPx = computeDockImeLiftPx(insetsCompat);
             mDisplayKeys.applyDisplayImeRoom(mDisplayKeys.displayImeRoomPx(insetsCompat));
             applyTerminalOverlayInsets(insetsCompat);
-            // The root consumes the insets, so the overlays after it in this frame are handed them.
-            if (mSheets.homeActionsSheetIfBuilt() != null) mSheets.homeActionsSheetIfBuilt().applyInsets(insetsCompat);
+            // The root consumes the insets, so the sheet after it in this frame is handed them.
             if (mSheets.terminalActionsSheetIfBuilt() != null) mSheets.terminalActionsSheetIfBuilt().applyInsets(insetsCompat);
             // The drawer plane pins itself above a system keyboard; guarded on the field so a
             // keyboard rising over the terminal never builds a drawer that was never opened.
@@ -17031,24 +17030,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
-            // Home's long-press sheet lies over the Home page that summoned it.
-            @Override public boolean onBack() {
-                if (mSheets.homeActionsSheetIfBuilt() == null || !mSheets.homeActionsSheetIfBuilt().isOpen()) return false;
-                mSheets.homeActionsSheetIfBuilt().close();
-                return true;
-            }
-            @Override public boolean isOpen() {
-                return mSheets.homeActionsSheetIfBuilt() != null && mSheets.homeActionsSheetIfBuilt().isOpen();
-            }
-            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mSheets.homeActionsSheetIfBuilt() != null) mSheets.homeActionsSheetIfBuilt().closeImmediately();
-            }
-            @Override public void exitViews(@NonNull java.util.List<View> out) {
-                if (isOpen()) out.add(mSheets.homeActionsSheetIfBuilt());
-            }
-        });
-        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
-            // The terminal's More sheet, the Home sheet's twin.
+            // The terminal's More sheet.
             @Override public boolean onBack() {
                 if (mSheets.terminalActionsSheetIfBuilt() == null || !mSheets.terminalActionsSheetIfBuilt().isOpen()) return false;
                 mSheets.terminalActionsSheetIfBuilt().close();
@@ -18392,7 +18374,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
      * Overview, edit mode). Called wherever a layer opens or closes: the typing claim
      * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
-     * the actions sheets' open and close, the Add widget card's close, edit
+     * the actions sheet's open and close, the Add widget card's close, edit
      * mode's open and close, and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
@@ -19916,7 +19898,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // -------------------------------------------------------------- the stack and the typing slot
         @Override public void flushPendingAccessoryGeometry() { TermuxActivity.this.flushPendingAccessoryGeometry(); }
         @Override public void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) { TermuxActivity.this.applyInAppKeyboardTypingClaim(palette, sheet, drawer); }
-        // -------------------------------------------------------------- the actions sheets
+        // -------------------------------------------------------------- the actions sheet
         @Override public @Nullable TerminalSession currentSession() { return TermuxActivity.this.getCurrentSession(); }
         @Override public void onActionsSheetChanged() { syncTrackpadSheet(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return TermuxActivity.this.shouldUseWallpaperPassthroughMode(); }
@@ -22151,11 +22133,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** Home's long-press sheet, built on the first long press and laid over everything. */
-    /** Where the long press that opened the sheet rested, on screen; the grid's wheels hang there. */
-
     /**
-     * Puts an app on Home as an icon, from the app menu's Add to Home or the sheet's Add an app:
+     * Puts an app on Home as an icon, from the app menu's Add to Home:
      * the page in front when it has room, else the first that has, else a new page. Home turns to
      * it, the icon grows into its place and a notice offers Undo. An open drawer gets out of the
      * way first, so the icon is seen landing.

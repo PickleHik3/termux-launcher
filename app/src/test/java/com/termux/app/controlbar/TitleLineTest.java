@@ -27,6 +27,7 @@ public class TitleLineTest {
         assertEquals(40f, p.cornerPx, EPS);
     }
 
+    /** Below Android 13, as here, no view is cut to a part of a corner; from there on it is the row's own. */
     @Test
     public void aLargeRowCornerIsHeldToTheLinesHeight() {
         TitleLine.Place p = TitleLine.underRow(0, 1080, 200, LINE, 200f);

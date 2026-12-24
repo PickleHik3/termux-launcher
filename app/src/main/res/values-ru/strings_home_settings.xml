@@ -30,12 +30,8 @@
     <string name="settings_home_labels_title">Подписи</string>
     <string name="settings_home_labels_summary">Показывает названия под значками и папками главного экрана.</string>
     <string name="settings_home_layout_locked_summary">Защищает значки и виджеты от случайного перемещения. Нажатия по-прежнему открывают их.</string>
-    <string name="home_actions_lock_layout">Закрепить расположение</string>
-    <string name="home_actions_unlock_layout">Открепить расположение</string>
-    <string name="home_actions_locked_note">Расположение закреплено. Открепите его, чтобы что-то добавить или изменить.</string>
     <string name="home_layout_locked_refusal">Главный экран закреплён. Удерживайте пустое место, чтобы открепить.</string>
     <string name="home_layout_locked_refusal_editing">Главный экран закреплён. Открепите его в разделе Настройки › Главный экран.</string>
-    <string name="home_actions_edit_widgets">Изменить виджеты</string>
     <string name="assistant_page_added">Страница ассистента добавлена</string>
     <string name="tai_chats_category_title">Чаты</string>
     <string name="tai_delete_all_chats_title">Удалить все чаты</string>

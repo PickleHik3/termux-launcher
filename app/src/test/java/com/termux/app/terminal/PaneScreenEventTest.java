@@ -44,6 +44,16 @@ public class PaneScreenEventTest {
         assertTrue(new PaneScreenEvent(PaneScreenEvent.Kind.NONE, 0L, 0f).done(0L));
     }
 
+    /** A closing pane's text must not come back once its switch-off has played, before the pane is gone. */
+    @Test public void aPanesLastEventStaysOnItsLastFrame() {
+        PaneScreenEvent.Slot slot = new PaneScreenEvent.Slot();
+        assertTrue(slot.fire(PaneScreenEvent.Kind.POWER_OFF, 1000L, 0f, true));
+        PaneScreenEvent live = slot.live(1400L);
+        assertNotNull("still on it while the pane goes", live);
+        assertEquals(1f, live.progress(1400L), 0f);
+        assertNull("a pane that stayed shows again", slot.live(1250L + PaneScreenEvent.LAST_STAYS_MS));
+    }
+
     @Test public void aNewEventReplacesTheLiveOneAndTheSlotEmptiesWhenDone() {
         PaneScreenEvent.Slot slot = new PaneScreenEvent.Slot();
         assertNull(slot.live(0L));

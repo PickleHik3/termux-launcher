@@ -4376,6 +4376,24 @@ public final class TerminalView extends View {
         return mEmulator.predictRowsOnlyResizeShift(rows) * mRenderer.mFontLineSpacing;
     }
 
+    /**
+     * {@link #rowsMovePx} on the way there, as a finger takes the text's height from {@code fromPx}
+     * to {@code toPx}: with the finger between two counts of rows, not a line at a time.
+     */
+    public float rowsTravelPx(int fromPx, float toPx) {
+        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || mTopRow != 0) return 0f;
+        return rowsAlongPx(toPx) - rowsAlongPx(fromPx);
+    }
+
+    private float rowsAlongPx(float heightPx) {
+        float rows = Math.max(LEAST_ROWS,
+            (heightPx - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing);
+        int whole = (int) rows;
+        int at = mEmulator.predictRowsOnlyResizeShift(whole);
+        int next = mEmulator.predictRowsOnlyResizeShift(whole + 1);
+        return (at + (next - at) * (rows - whole)) * mRenderer.mFontLineSpacing;
+    }
+
     /** How strongly the band is drawn now, 0 to 1. */
     float historyBandShown() {
         return mHistoryBandShown;

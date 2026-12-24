@@ -284,7 +284,7 @@ public final class PinnedAppsEditor {
         folderAction.setContentDescription(context.getString(R.string.pinned_editor_create_folder));
         folderAction.setCheckable(true);
 
-        MaterialButton cancel = textButton(context.getString(R.string.home_actions_close));
+        MaterialButton cancel = textButton(context.getString(R.string.action_sheet_close));
         cancel.setOnClickListener(v -> dialog.dismiss());
         final MaterialButton save = new MaterialButton(context);
         save.setText(R.string.pinned_editor_done);

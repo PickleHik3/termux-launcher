@@ -270,7 +270,12 @@ public final class LivePicture implements GlassPicture {
     }
 
     int reachTopPx() {
-        return mReachTopPx;
+        return mSurface instanceof Reach ? Math.max(mReachTopPx, ((Reach) mSurface).liveReachTopPx()) : mReachTopPx;
+    }
+
+    /** {@link #reachTopPx} as the picture drawn now was recorded. */
+    private int drawnReachTopPx() {
+        return mRecordedReach >= 0 ? mRecordedReach : reachTopPx();
     }
 
     /**
@@ -367,6 +372,11 @@ public final class LivePicture implements GlassPicture {
          * laid past its bottom edge (the Docked Dock's card running on to the screen's edge).
          */
         default int liveReachBottomPx() {
+            return 0;
+        }
+
+        /** The same above its top: a glass whose edge bends in what is beneath the bar it joins there. */
+        default int liveReachTopPx() {
             return 0;
         }
     }
@@ -1521,10 +1531,10 @@ public final class LivePicture implements GlassPicture {
             // The holder (an ImageView) has already moved the canvas to its content box.
             // The recording's origin is the surface's, less the margin and the reach above it.
             if (mSecond) {
-                canvas.translate(-drawnMarginPx() - mAimedX, -drawnMarginPx() - mReachTopPx - mAimedY);
+                canvas.translate(-drawnMarginPx() - mAimedX, -drawnMarginPx() - drawnReachTopPx() - mAimedY);
             } else {
                 canvas.translate(-drawnMarginPx() - mSurface.getPaddingLeft(),
-                    -drawnMarginPx() - mReachTopPx - mSurface.getPaddingTop());
+                    -drawnMarginPx() - drawnReachTopPx() - mSurface.getPaddingTop());
             }
             if (layers) {
                 ((RecordingCanvas) canvas).drawRenderNode(shown);
