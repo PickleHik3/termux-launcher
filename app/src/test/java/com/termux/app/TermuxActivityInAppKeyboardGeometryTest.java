@@ -482,6 +482,22 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertTrue(display.isFocused());
     }
 
+    /** Something of the launcher's typed into over the display has the keys, and the pad after it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadMakesWayForTheKeysWhileTheLauncherIsTypedInto() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "ensureInAppTypingKeyboard");
+        assertNull("the keys can be touched", seat.touchpad());
+        ReflectionHelpers.callInstanceMethod(mActivity, "restoreInAppKeyboardTypingClaim");
+        assertNotNull("the pad is back once nothing else types", seat.touchpad());
+    }
+
     /** A display stopped in Mouse mode takes the touchpad along, and the keyboard raised for it. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test

@@ -18481,6 +18481,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!mInAppKeyboard.isVisible()) {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                 .ShowReason.TEXT_ENTRY);
+        } else {
+            mTouchpad.showKeysForTyping();
         }
         return true;
     }
@@ -20787,6 +20789,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case DISPLAY:
                 mInAppKeyboard.setKeyValueInterceptor(x11KeyboardBridge());
+                mTouchpad.typingEnded();
                 break;
             case ASSISTANT: {
                 com.termux.app.terminal.inappkeyboard.TypingPage page = typingFrontPage();
@@ -27660,6 +27663,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
             restoreInAppKeyboardTypingClaim();
+            mTouchpad.showKeysForTyping();
             // The reply is an entry: it raises the keyboard as its own (KeyboardOwner.Raiser.ENTRY),
             // and only what it raised goes with it.
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_OPENED,
@@ -31270,9 +31274,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Only a keyboard raised here is put away with the palette: one already up stays.
             // Over the Display it is the keyboard the Display types on.
             com.termux.app.terminal.CommandPaletteDoor.Front front = front();
+            boolean displayTakesSystemKeyboard = mDisplayKeys.takesSystemKeyboardInFront(
+                front == com.termux.app.terminal.CommandPaletteDoor.Front.DISPLAY);
+            if (inApp && !displayTakesSystemKeyboard && mTouchpad.showKeysForTyping()) return true;
             switch (com.termux.app.terminal.CommandPaletteBarKeyboard.raise(front,
-                mDisplayKeys.takesSystemKeyboardInFront(
-                    front == com.termux.app.terminal.CommandPaletteDoor.Front.DISPLAY), inApp,
+                displayTakesSystemKeyboard, inApp,
                 inApp && mInAppKeyboard.isVisible(), inApp && mInAppKeyboard.yieldsToHardwareKeyboard(),
                 getResources().getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS,
                 isImeVisible())) {
@@ -31311,6 +31317,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void lowerKeyboard() {
+            mTouchpad.typingEnded();
             if (mBarPaletteRaisedDisplayIme) {
                 // Down over the Display's view, which keeps its focus: nothing is handed away.
                 mBarPaletteRaisedDisplayIme = false;
