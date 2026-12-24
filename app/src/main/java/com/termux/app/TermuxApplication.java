@@ -56,6 +56,8 @@ public class TermuxApplication extends Application {
 
     /** {@code UI_MODE_NIGHT_MASK} bits last seen, so only an actual day/night flip does anything. */
     private volatile int mLastNightModeMask;
+    /** The screen scale (dpi) the icon artwork was last sized for. */
+    private volatile int mLastDensityDpi;
 
     /**
      * One thread for the start-up installers' asset compare-and-write, so they leave the main
@@ -265,6 +267,7 @@ public class TermuxApplication extends Application {
             TermuxShellIntegrationInstaller.ensureInstalled(this);
             TermuxLauncherConfigInstaller.ensureInstalled(this);
         }
+        mLastDensityDpi = context.getResources().getConfiguration().densityDpi;
         mLastNightModeMask = context.getResources().getConfiguration().uiMode
             & Configuration.UI_MODE_NIGHT_MASK;
         mReady = true;
@@ -299,6 +302,11 @@ public class TermuxApplication extends Application {
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (!mReady) return;
+        if (newConfig.densityDpi != mLastDensityDpi) {
+            mLastDensityDpi = newConfig.densityDpi;
+            LauncherAppDataProvider scaled = LauncherAppDataProvider.peekInstance();
+            if (scaled != null) scaled.onDisplayScaleChanged();
+        }
         int nightModeMask = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if (nightModeMask == mLastNightModeMask) return;
         mLastNightModeMask = nightModeMask;

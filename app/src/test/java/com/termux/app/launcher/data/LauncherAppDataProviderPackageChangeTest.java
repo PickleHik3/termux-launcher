@@ -95,6 +95,35 @@ public class LauncherAppDataProviderPackageChangeTest {
         assertEquals(1, told[0]);
     }
 
+    /** Artwork picked for the old Display size has too few pixels, though the store's cap did not rise. */
+    @Test public void aNewDisplaySizeLoadsTheIconsAgain() {
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        com.termux.app.launcher.model.AppRef ref =
+            new com.termux.app.launcher.model.AppRef("com.example.held", "Main");
+        LauncherAppEntry entry = new LauncherAppEntry(ref, "Held", null);
+        provider.icons().prime(ref, new android.graphics.drawable.BitmapDrawable(context.getResources(),
+            android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888)));
+        assertNotNull("sanity: held", provider.icons().peek(entry));
+
+        provider.onDisplayScaleChanged();
+
+        assertNull(provider.icons().peek(entry));
+    }
+
+    /** The Dock redraws its pins from the list as the icons reload, and leaves out what it lacks. */
+    @Test public void aNewDisplaySizeKeepsTheAppListWhileTheIconsLoad() {
+        String held = "com.example.held";
+        installLauncherApp(held, held + ".Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        LauncherAppEntry entry = onlyEntryFor(held, provider.getAllAppsBlocking());
+
+        provider.onDisplayScaleChanged();
+
+        assertNotNull(provider.findByRef(entry.appRef));
+        provider.loadBlockingForTest();
+        assertNotNull(provider.findByRef(entry.appRef));
+    }
+
     private void installLauncherApp(String pkg, String activity) {
         PackageInfo packageInfo = new PackageInfo();
         packageInfo.packageName = pkg;

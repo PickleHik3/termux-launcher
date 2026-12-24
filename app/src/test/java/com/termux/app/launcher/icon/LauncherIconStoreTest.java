@@ -11,6 +11,7 @@ import android.os.Build;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -41,11 +42,18 @@ public class LauncherIconStoreTest {
 
     private Resources resources;
     private List<String> loads;
+    private float densityBefore;
 
     @Before
     public void setUp() {
         resources = RuntimeEnvironment.getApplication().getResources();
         loads = new ArrayList<>();
+        densityBefore = resources.getDisplayMetrics().density;
+    }
+
+    @After
+    public void restoreDensity() {
+        resources.getDisplayMetrics().density = densityBefore;
     }
 
     private static AppRef ref(String id) {
@@ -362,13 +370,20 @@ public class LauncherIconStoreTest {
     // ------------------------------------------------------------------ cap follows the screen
 
     private LauncherIconStore storeAtDensity(float density, int memoryClassMb, Drawable loaded) {
-        float before = resources.getDisplayMetrics().density;
         resources.getDisplayMetrics().density = density;
-        try {
-            return store(memoryClassMb, loaded);
-        } finally {
-            resources.getDisplayMetrics().density = before;
-        }
+        return store(memoryClassMb, loaded);
+    }
+
+    /** Android's Display size went up under the living process: Large icons need more pixels. */
+    @Test
+    public void aLargerDisplaySizeRaisesTheCapForTheSameIconSize() {
+        LauncherIconStore store = storeAtDensity(2.625f, 512, artwork(284));
+        assertFalse(store.setLargestIconDp(60f));
+        assertEquals(192, store.capPx());
+
+        resources.getDisplayMetrics().density = 4.0f;
+        assertTrue(store.setLargestIconDp(60f));
+        assertEquals(240, store.capPx());
     }
 
     @Test

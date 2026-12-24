@@ -113,9 +113,9 @@ public final class LauncherAppDataProvider {
         (prefs, key) -> {
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_APP_LAUNCHER_DRAWER_ICON_SIZE.equals(key)) {
-                // A raised cap dropped the store; the renders and catalogue made from the old
-                // artwork are stale with it.
-                if (applyIconSizes(prefs)) invalidateIconArtwork(true);
+                // A raised cap dropped the store; the renders made from the old artwork are stale
+                // with it.
+                if (applyIconSizes(prefs)) reloadArtwork();
             }
         };
 
@@ -166,12 +166,34 @@ public final class LauncherAppDataProvider {
         new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable iconSizeRefresh = this::refreshIconSizes;
 
+    /**
+     * Android's Display size moved: the same icons take a different number of pixels now. The
+     * artwork loads again whatever the cap does, since a plain bitmap icon was picked for the old
+     * scale and is never enlarged.
+     */
+    @androidx.annotation.MainThread
+    public void onDisplayScaleChanged() {
+        applyIconSizes(iconSizePreferences());
+        reloadArtwork();
+    }
+
+    /**
+     * Every icon is loaded and drawn again at its present size. The app list stays meanwhile: the
+     * Dock redraws its pins from it, and a pin it could not find there would be left out.
+     */
+    private void reloadArtwork() {
+        dropArtwork();
+        refreshAsync(null, this::notifyIconArtworkInvalidated);
+    }
+
     private void refreshIconSizes() {
-        if (applyIconSizes(context.getSharedPreferences(
-                com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
-                Context.MODE_PRIVATE))) {
-            invalidateIconArtwork(true);
-        }
+        if (applyIconSizes(iconSizePreferences())) reloadArtwork();
+    }
+
+    private android.content.SharedPreferences iconSizePreferences() {
+        return context.getSharedPreferences(
+            com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
+            Context.MODE_PRIVATE);
     }
 
     private void scheduleIconSizeRefresh() {
