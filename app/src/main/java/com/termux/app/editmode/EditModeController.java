@@ -2194,8 +2194,7 @@ public final class EditModeController {
         androidx.appcompat.widget.TooltipCompat.setTooltipText(dot, name);
         dot.setOnClickListener(click);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(TOUCH_DP), dp(TOUCH_DP));
-        params.rightMargin = dp(2);
-        row.addView(dot, params);
+        ChipFit.add(row, dot, params, dp(2));
         return dot;
     }
 
@@ -2554,8 +2553,8 @@ public final class EditModeController {
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
         value.setGravity(Gravity.CENTER);
         value.setMinWidth(dp(28));
-        controls.addView(value, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ChipFit.add(controls, value, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), dp(4));
         TextView more = addChip(context, controls, "+", view -> step(setting, 1));
         more.setContentDescription(context.getString(moreRes));
         more.setMinWidth(dp(TOUCH_DP));
@@ -6869,13 +6868,12 @@ public final class EditModeController {
         LinearLayout.LayoutParams params = segment
             ? new LinearLayout.LayoutParams(0, dp(TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(TOUCH_DP));
-        params.rightMargin = dp(inline || segment ? 4 : 8);
         if (segment) {
             // Its share of the row, the text shrinking to fit it rather than cutting.
             ChipFit.apply(chip, 9, 14);
             ChipFit.even(row, false);
         }
-        row.addView(chip, params);
+        ChipFit.add(row, chip, params, dp(inline || segment ? 4 : 8));
         return chip;
     }
 
