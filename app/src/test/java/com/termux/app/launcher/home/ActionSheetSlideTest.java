@@ -6,8 +6,11 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
+import android.graphics.Rect;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.ContextThemeWrapper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -85,6 +88,45 @@ public class ActionSheetSlideTest {
         assertEquals(View.VISIBLE, sheet.getVisibility());
         assertEquals(BottomSheetBehavior.STATE_EXPANDED, sheet.behaviorForTest().getState());
         assertEquals(0f, sheet.cardTranslationYForTest(), 0f);
+    }
+
+    @Test public void aFingerSlippingDownOnARowLeavesTheSheetUp() {
+        open();
+        idle(1000);
+        dragDownFromARow(50);
+        assertEquals("nothing ran and nothing closed", new ArrayList<String>(), steps);
+        assertTrue(sheet.isOpen());
+        assertEquals(View.VISIBLE, sheet.getVisibility());
+    }
+
+    @Test public void aQuickFlickDownOnARowPutsTheSheetAway() {
+        open();
+        idle(1000);
+        dragDownFromARow(8);
+        assertEquals("closed, and no row ran", Arrays.asList("closed", "gone"), steps);
+        assertEquals(View.GONE, sheet.getVisibility());
+    }
+
+    /** The same 120 px down from a row's middle, a tenth of it every {@code stepMs}. */
+    private void dragDownFromARow(long stepMs) {
+        View row = sheet.rowFor(TerminalActionsSheet.Action.RESET);
+        assertNotNull(row);
+        Rect at = new Rect();
+        assertTrue(row.getGlobalVisibleRect(at));
+        long down = SystemClock.uptimeMillis();
+        touch(MotionEvent.ACTION_DOWN, down, at.centerX(), at.centerY());
+        for (int step = 1; step <= 10; step++) {
+            idle(stepMs);
+            touch(MotionEvent.ACTION_MOVE, down, at.centerX(), at.centerY() + step * 12);
+        }
+        touch(MotionEvent.ACTION_UP, down, at.centerX(), at.centerY() + 120);
+        idle(1000);
+    }
+
+    private void touch(int action, long down, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        sheet.dispatchTouchEvent(event);
+        event.recycle();
     }
 
     private static void idle(long ms) {

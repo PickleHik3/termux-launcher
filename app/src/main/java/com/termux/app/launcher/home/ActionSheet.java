@@ -95,6 +95,11 @@ public final class ActionSheet extends CoordinatorLayout {
         card = findViewById(R.id.action_sheet_card);
         titleView = findViewById(R.id.action_sheet_title);
         scroll = findViewById(R.id.action_sheet_scroll);
+        // Rows that all fit leave every drag to the behavior, so a finger slipping down on a row
+        // springs back; nested scrolling hides the sheet on any release that is not moving up.
+        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+            scroll.setNestedScrollingEnabled(
+                scroll.canScrollVertically(1) || scroll.canScrollVertically(-1)));
         firstGroup = findViewById(R.id.action_sheet_first_group);
         firstRows = findViewById(R.id.action_sheet_first_group_rows);
         secondGroup = findViewById(R.id.action_sheet_second_group);

@@ -140,6 +140,8 @@ public final class ModalSheetSlide {
         fresh.setSkipCollapsed(current.getSkipCollapsed());
         fresh.setFitToContents(current.isFitToContents());
         fresh.setDraggable(current.isDraggable());
+        // Zero on a behavior built in code: the slowest slip down would count as a fling and hide.
+        fresh.setSignificantVelocityThreshold(current.getSignificantVelocityThreshold());
         if (!current.isFitToContents()) fresh.setExpandedOffset(current.getExpandedOffset());
         fresh.addBottomSheetCallback(callback);
         current.removeBottomSheetCallback(callback);
