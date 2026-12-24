@@ -20,6 +20,7 @@ import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.app.terminal.WallCornerMask;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.app.terminal.inappkeyboard.TypingPage;
+import com.termux.app.tiling.desktop.AppGround;
 import com.termux.app.x11.DisplayScaleRail;
 import com.termux.app.x11.DisplayScaleRailView;
 
@@ -29,7 +30,7 @@ import com.termux.app.x11.DisplayScaleRailView;
  * and carries its title bar, and the window meets that bar with a straight edge. Scale brings out
  * the scale rail here ({@link #showRail}). {@link LinuxWindowsController} fills its window slot.
  */
-public final class LinuxWindowPageView extends PaneContentFrame implements TypingPage {
+public final class LinuxWindowPageView extends PaneContentFrame implements TypingPage, AppGround {
 
     /** What the frame asks of the controller. */
     public interface Host extends DisplayScaleRail.Host {
@@ -122,6 +123,10 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Typin
     /** The app's last row is one solid opaque {@code colour}, or not (0). */
     void setBottomRow(int colour) {
         bottomRow = colour;
+    }
+
+    @Override public int appGround() {
+        return bottomRow;
     }
 
     /** The app drew at a new size: its picture is up in a moment. */

@@ -6927,13 +6927,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * {@link #dragGroundColour}, and for a Linux window the colour its app draws along the bottom,
-         * at the window's own opacity: the app draws the room it grew into only once it is told of it.
+         * {@link #dragGroundColour}, and for a Linux window its app's own ({@link AppGround}), at the
+         * window's opacity: the app draws the room it grew into only once it is told of it.
          */
         private int grownGroundColour() {
-            if (mGround != GROUND_LINUX || !TitleBarJoin.hasRow(mLinuxBottomRow)) return dragGroundColour();
-            return androidx.core.graphics.ColorUtils.setAlphaComponent(mLinuxBottomRow,
-                Math.round(Color.alpha(mLinuxBottomRow) * PaneLook.linuxAlpha(Math.max(0, mLinuxOpacity))));
+            View app = mGround == GROUND_LINUX && getChildCount() > 0 ? getChildAt(0) : null;
+            int ground = app instanceof AppGround ? ((AppGround) app).appGround() : 0;
+            return ground == 0 ? dragGroundColour() : androidx.core.graphics.ColorUtils.setAlphaComponent(ground,
+                Math.round(Color.alpha(ground) * app.getAlpha()));
         }
 
         /**

@@ -1658,9 +1658,8 @@ public class TilingDesktopTest {
         host.motion = true;
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
+        host.linux.views.put(70L, new DrawnApp());
         desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
-        idle();
-        desktop.linuxEdgeRows(70, 0xFF112233, 0xFF445566);
         idle();
         TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
         int before = window.getHeight();
@@ -1675,6 +1674,18 @@ public class TilingDesktopTest {
         View app = ((ViewGroup) window).getChildAt(0);
         int drew = Math.round(app.getBottom() + app.getTranslationY());
         assertEquals("under what it drew", 0xFF445566, drawn.getPixel(drawn.getWidth() / 2, (drew + shown) / 2));
+    }
+
+    /** An app that draws its whole view, and the room it grows into in the colour of its last row. */
+    private final class DrawnApp extends View implements AppGround {
+        DrawnApp() {
+            super(activity);
+            setBackgroundColor(0xFF445566);
+        }
+
+        @Override public int appGround() {
+            return 0xFF445566;
+        }
     }
 
     /** Fills the shell's screen as it is laid out, with a hundred lines above it. */
