@@ -3682,6 +3682,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private int mTitleLineHeightPx;
     @NonNull private List<? extends TitleLine.Content> mTitleLineContents = Collections.emptyList();
     private boolean mTitleLineAtBottom;
+    /** The line comes or goes with no fade, from {@link #setTitleLine} until its share is told and it is placed. */
+    private boolean mTitleLineAtOnce;
     @Nullable private android.graphics.Rect mTitleLineBand;
     private float mTitleLineCorner = -1f;
     @Nullable private android.graphics.Rect mDockLineBand;
@@ -3728,13 +3730,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (crossed) placeTitleLine();
         TitleLineView line = mTitleLineAtBottom ? mDockLine : mTitleLine;
         if (line != null && line.getVisibility() == View.VISIBLE) line.invalidate();
+        if (!mTitleLinePosted) mTitleLineAtOnce = false;
     }
 
     /**
      * The bare windows the line shows, the one in front first; none hides it. Its glass is let go
-     * while hidden.
+     * while hidden. It fades, or, {@code atOnce}, is there or gone in this frame: the window's own
+     * title stands in its place.
      */
-    public void setTitleLine(@NonNull List<? extends TitleLine.Content> contents, boolean atBottom) {
+    public void setTitleLine(@NonNull List<? extends TitleLine.Content> contents, boolean atBottom, boolean atOnce) {
+        mTitleLineAtOnce = atOnce;
         mTitleLineContents = contents;
         mTitleLineAtBottom = atBottom;
         List<TitleLine.Content> none = Collections.emptyList();
@@ -3770,6 +3775,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                         placeTitleLine();
                     } finally {
                         mTitleLineAfterLayout = false;
+                        mTitleLineAtOnce = false;
                     }
                 });
             }
@@ -3790,7 +3796,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             && mDockKind != DockLayoutKind.HOME;
         // On its way out it stays where it stood, whatever stands there next.
         if (shown || !line.leaving()) standTitleLine(line, bar.inkColour(), place);
-        line.show(shown);
+        line.show(shown, mTitleLineAtOnce);
         boolean below = shown && place.joined && bar.standsOnTop();
         bar.setLineBelow(below && place.left == rowLeft, below && place.right == rowRight);
         // Home's own row is not where a Workspace's line stands: the band told last stays the
@@ -3944,7 +3950,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
             sizeLine(line, place);
         }
-        line.show(shown);
+        line.show(shown, mTitleLineAtOnce);
         if (mView.lineAbove() != shown) {
             mView.setLineAbove(shown);
             dressDockGlass(mHost.cornerRadiusPx());

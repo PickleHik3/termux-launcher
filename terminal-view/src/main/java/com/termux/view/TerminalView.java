@@ -208,6 +208,8 @@ public final class TerminalView extends View {
     /** How strongly the band is drawn, 0 to 1: it fades in or out when it turns on or off. */
     private float mHistoryBandShown;
     @Nullable private ValueAnimator mHistoryBandFade;
+    /** How far above the grid the lines that scrolled away are drawn, past the view's top ({@link #setLinesAbove}). */
+    private int mLinesAbovePx;
     @Nullable private Paint mHistoryBandVeil;
     private static final android.graphics.PorterDuffXfermode VEIL_OUT =
         new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT);
@@ -4353,7 +4355,8 @@ public final class TerminalView extends View {
         ValueAnimator running = mHistoryBandFade;
         mHistoryBandFade = null;
         if (running != null) running.cancel();
-        if (!fade || !isShown() || mEmulator == null) {
+        // The lines of a pane that grew (setLinesAbove) are there already: nothing to fade in.
+        if (!fade || !isShown() || mEmulator == null || on && mLinesAbovePx > 0) {
             mHistoryBandShown = target;
             invalidate();
             return;
@@ -4374,6 +4377,40 @@ public final class TerminalView extends View {
         });
         mHistoryBandFade = motion;
         motion.start();
+    }
+
+    /**
+     * Draws the lines that scrolled away for {@code px} above the grid, past this view's own top,
+     * at full strength; 0 ends it. For a pane that grows with this view laid out as it was: its
+     * frame carries the view down to where the rows will stand ({@link #rowsMovePx}), uncovers these
+     * lines above them through the view's clip bounds, and nothing is drawn again on the way.
+     */
+    public void setLinesAbove(int px) {
+        if (px == mLinesAbovePx) return;
+        mLinesAbovePx = px;
+        invalidate();
+    }
+
+    /** The top edge of the grid's first row in this view, as it is drawn now. */
+    public int gridTopPx() {
+        return mRenderer == null ? 0 : Math.round(currentDrawOffset()) + mRenderer.mFontLineSpacingAndAscent;
+    }
+
+    /** How far above the grid {@link #setLinesAbove} draws. */
+    public int linesAbovePx() {
+        return mLinesAbovePx;
+    }
+
+    /**
+     * How far down, px, the rows on screen go in the grid when it gets {@code heightPx} for its text
+     * at these columns, negative for up: the last line stays in a shorter one, and a taller one
+     * brings lines back above them. 0 scrolled back, where the resize goes to the last line, and on
+     * the alternate screen.
+     */
+    public int rowsMovePx(int heightPx) {
+        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || mTopRow != 0) return 0;
+        int rows = rowsFor(Math.max(0, heightPx), 0, mRenderer.mFontLineSpacingAndAscent, mRenderer.mFontLineSpacing);
+        return mEmulator.predictRowsOnlyResizeShift(rows) * mRenderer.mFontLineSpacing;
     }
 
     /** How strongly the band is drawn now, 0 to 1. */
@@ -4489,6 +4526,24 @@ public final class TerminalView extends View {
     }
 
     /**
+     * Where the grid's first row starts in this view once it has {@code widthPx} by
+     * {@code heightPx} for its text (its insets taken off), into {@code out} (x, y): with the
+     * columns and rows {@link #updateSize} gives it there, centred as
+     * {@link #getHorizontalContentOffset} and {@link #getVerticalContentOffset} do. False without
+     * a renderer.
+     */
+    public boolean gridAt(int widthPx, int heightPx, @NonNull float[] out) {
+        if (mRenderer == null) return false;
+        int columns = Math.max(4, (int) (widthPx / mRenderer.mFontWidth));
+        out[0] = Math.max(0f, (widthPx - columns * mRenderer.mFontWidth) / 2f);
+        int height = Math.max(0, heightPx);
+        int rows = rowsFor(height, 0, mRenderer.mFontLineSpacingAndAscent, mRenderer.mFontLineSpacing);
+        out[1] = verticalContentOffsetPx(height, 0, rows * mRenderer.mFontLineSpacing
+            + mRenderer.mFontLineSpacingAndAscent) + mRenderer.mFontLineSpacingAndAscent;
+        return true;
+    }
+
+    /**
      * The first time a pending resize is held, keeps the slack the grid had above it in a view
      * {@code heightPx} tall, so the held grid stays where it was at the top from then on.
      */
@@ -4568,12 +4623,15 @@ public final class TerminalView extends View {
             final int travelRows = currentTravelFillRows();
             // Outside a travel, a bare pane's band shows the lines that scrolled away above the
             // grid, up to the view's top: drawn the same way, with nothing cut above them.
-            final float bandShown = mHistoryBandShown;
             final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
+            // A pane that grows shows them higher than that, and whole.
+            final float pastTopPx = mLinesAbovePx > 0 ? Math.max(0f, mLinesAbovePx - gridTopPx) : 0f;
+            final float bandShown = mLinesAbovePx > 0 ? 1f : mHistoryBandShown;
             // Rows raised over the top of a very short view take no place in it: there it draws nothing.
             final boolean lifted = travelRows == 0 && liftRows() > 0;
-            final int fillRows = travelRows > 0 ? travelRows : lifted ? 0 : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
-                mEmulator.isAlternateBufferActive(), gridTopPx,
+            final int fillRows = travelRows > 0 ? travelRows : lifted ? 0 : historyBandRows(
+                bandShown > 0f && (mTextTopInsetPx > 0 || mLinesAbovePx > 0),
+                mEmulator.isAlternateBufferActive(), gridTopPx + pastTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
             // Under a bottom inset (the fold's capsules over a bare pane) the band shows the lines
             // below the screen while the transcript is scrolled back: following it, none.
@@ -4587,7 +4645,7 @@ public final class TerminalView extends View {
                 ? canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null) : -1;
             final float fillClipTop = travelRows > 0 ? GridPixels.snap(travelFillClipTopPx(
                 mTravelAnchorOffsetPx, mTravelHeadroomChangePx, mTravelProgress,
-                mRenderer.mFontLineSpacingAndAscent)) : 0f;
+                mRenderer.mFontLineSpacingAndAscent)) : -pastTopPx;
             final int drawTopRow = mTopRow - fillRows;
             final int extraRows = fillRows + belowRows + (scrollOffset != 0f ? 1 : 0);
             // Everything this pane draws stays inside it, in every state: rows displaced by a
@@ -4596,7 +4654,7 @@ public final class TerminalView extends View {
             // children draw outside their bounds on purpose (glows, rims, shadows), so the clip
             // is this view's own, not the frame's (ADR 0019).
             canvas.save();
-            canvas.clipRect(0, 0, getWidth(), getHeight());
+            canvas.clipRect(0f, -pastTopPx, getWidth(), getHeight());
             if (drawOffset != 0f) canvas.translate(0f, drawOffset);
             if (paintingPaddingFill)
                 drawPaddingFill(canvas, getHorizontalContentOffset(), drawOffset,

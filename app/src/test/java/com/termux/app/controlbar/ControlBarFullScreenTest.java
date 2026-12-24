@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -14,6 +15,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.RelativeLayout;
 
 import androidx.annotation.NonNull;
@@ -727,6 +729,58 @@ public class ControlBarFullScreenTest {
         lay(decor);
         decor.getViewTreeObserver().dispatchOnGlobalLayout();
         for (android.graphics.Rect band : told) assertEquals("the first visit finds it there", ahead, band);
+    }
+
+    /**
+     * A window that landed bare gives its own title to the line in that frame, told before the line's
+     * share of the screen is; one that comes in with a move fades in, as the bar does.
+     */
+    @Test public void aTitleTakenOverFromItsPaneShowsWithoutAFade() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        bar.attachTopBar(layer);
+        bar.setTitleLineHeightPx(40);
+        View decor = activity.getWindow().getDecorView();
+        bar.onFrontChanged();
+        bar.followTitleLine(0f);
+        lay(decor);
+        decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        TitleLineView line = find(decor, TitleLineView.class);
+        assertNotNull(line);
+        TitleLine.Content title = new TitleLine.Content() {
+            @Override public void drawLine(@androidx.annotation.NonNull android.graphics.Canvas canvas,
+                                           @androidx.annotation.NonNull View on, int bandTopPx, int ink) { }
+            @Override public boolean wantsAttention() { return false; }
+            @Override public void watchLine(@androidx.annotation.Nullable View on) { }
+        };
+        for (boolean atOnce : new boolean[] {true, false}) {
+            bar.setTitleLine(java.util.Collections.singletonList(title), false, atOnce);
+            bar.followTitleLine(1f);
+            assertEquals("shown", View.VISIBLE, line.getVisibility());
+            assertEquals("at once " + atOnce, atOnce ? 1f : 0f, line.getAlpha(), 0f);
+            bar.setTitleLine(java.util.Collections.<TitleLine.Content>emptyList(), false, true);
+            bar.followTitleLine(0f);
+            assertFalse("gone at once", line.getVisibility() == View.VISIBLE);
+        }
+        // Told so while it shows already, it changes nothing: the next move away fades as ever.
+        for (int i = 0; i < 2; i++) {
+            bar.setTitleLine(java.util.Collections.singletonList(title), false, true);
+            bar.followTitleLine(1f);
+        }
+        bar.followTitleLine(0f);
+        assertEquals("fades out", View.VISIBLE, line.getVisibility());
+    }
+
+    @androidx.annotation.Nullable private static <T extends View> T find(View view, Class<T> type) {
+        if (type.isInstance(view)) return type.cast(view);
+        if (!(view instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            T found = find(((ViewGroup) view).getChildAt(i), type);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     /**

@@ -1,0 +1,85 @@
+package com.termux.app.tiling.desktop;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.tiling.ScrollingLayoutPolicy;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * What a page showed at a render, and whether the next render's change is one motion: its panes
+ * slide to their new places ({@link LandingSlide}) where they would otherwise jump. Pure.
+ */
+final class PageShown {
+
+    /** The panes the page showed. */
+    @NonNull final Set<Long> panes;
+    /** The panes of its bare windows. */
+    @NonNull final Set<Long> bare;
+    /** The window in front, by its place in the row. */
+    final int first;
+    /** The panes of that window and where each is laid out. */
+    @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> front;
+    /** The room they are laid out in. */
+    @NonNull private final ScrollingLayoutPolicy.Viewport mRoom;
+
+    PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first,
+              @NonNull ScrollingLayoutPolicy.Layout layout, @NonNull ScrollingLayoutPolicy.Viewport room) {
+        this.panes = panes;
+        this.bare = bare;
+        this.first = first;
+        this.front = new HashMap<>();
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.column == first) front.put(p.paneId, p);
+        mRoom = room;
+    }
+
+    /**
+     * Whether a render moves as one motion from {@code before}: a window turned bare or split
+     * ({@link #turned}), or the panes of the window in front, all in sight before and now, gained
+     * one, lost one or changed places. Not while the row runs to another window: a pane moved there
+     * goes with the row. {@code stayed}: this page was the one in front at that render too.
+     */
+    boolean movesFrom(@NonNull PageShown before, boolean stayed) {
+        if (before.first != first) return false;
+        return turned(before) || (stayed && rearranged(before));
+    }
+
+    /**
+     * The page went from having a bare window to having none or back, or a pane of the window in
+     * front that showed before too went bare or was framed. The second alone tells it where another
+     * window in the row stays bare.
+     */
+    private boolean turned(@NonNull PageShown before) {
+        if (before.bare.isEmpty() != bare.isEmpty()) return true;
+        for (long pane : front.keySet()) {
+            if (before.panes.contains(pane) && before.bare.contains(pane) != bare.contains(pane)) return true;
+        }
+        return false;
+    }
+
+    private boolean rearranged(@NonNull PageShown before) {
+        Set<Long> now = front.keySet();
+        Set<Long> then = before.front.keySet();
+        // Maximised, or with one pane over the others, the row behind is not what changes on screen.
+        if (then.isEmpty() || !panes.containsAll(now) || !before.panes.containsAll(then)) return false;
+        // Another tab shown in a group's place is neither a pane more nor one less.
+        if (now.size() != then.size()) return now.containsAll(then) || then.containsAll(now);
+        if (!now.equals(then) || !sameRoom(before.mRoom)) return false;
+        for (Map.Entry<Long, ScrollingLayoutPolicy.Placement> pane : front.entrySet()) {
+            if (!samePlace(pane.getValue(), before.front.get(pane.getKey()))) return true;
+        }
+        return false;
+    }
+
+    private boolean sameRoom(@NonNull ScrollingLayoutPolicy.Viewport other) {
+        return mRoom.width == other.width && mRoom.height == other.height && mRoom.gap == other.gap;
+    }
+
+    private static boolean samePlace(@NonNull ScrollingLayoutPolicy.Placement a,
+                                     @NonNull ScrollingLayoutPolicy.Placement b) {
+        return Math.abs(a.left - b.left) < 0.5f && Math.abs(a.top - b.top) < 0.5f
+            && Math.abs(a.right - b.right) < 0.5f && Math.abs(a.bottom - b.bottom) < 0.5f;
+    }
+}
