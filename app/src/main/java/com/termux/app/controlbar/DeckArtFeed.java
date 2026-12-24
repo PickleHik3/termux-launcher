@@ -244,7 +244,8 @@ final class DeckArtFeed {
                 if (missing[i] == null) continue;
                 // A newer set of apps or a new size: what is left here is not drawn any more.
                 if (generation != mGeneration) return;
-                AppDeckArt art = renders.art(missing[i], density, share);
+                LauncherAppEntry entry = missing[i];
+                AppDeckArt art = quietly(() -> renders.art(entry, density, share));
                 if (art == null) continue;
                 final int index = i;
                 mPost.execute(() -> {
@@ -317,13 +318,23 @@ final class DeckArtFeed {
         final int size = mSize;
         work().execute(() -> {
             if (size != mSize) return;
-            AppDeckBead bead = renders.bead(accent, density);
+            AppDeckBead bead = quietly(() -> renders.bead(accent, density));
             mPost.execute(() -> {
                 if (size != mSize || accent != mBeadAccent) return;
                 mBead = bead;
                 mSink.onArtArrived();
             });
         });
+    }
+
+    /** What {@code render} makes, or null when it cannot: a bad icon costs its app the art, never the home screen. */
+    @Nullable
+    private static <T> T quietly(@NonNull java.util.function.Supplier<T> render) {
+        try {
+            return render.get();
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
     }
 
     private void askShadow() {
@@ -334,7 +345,7 @@ final class DeckArtFeed {
         final int size = mSize;
         work().execute(() -> {
             if (size != mSize) return;
-            Bitmap shadow = renders.shadow(density);
+            Bitmap shadow = quietly(() -> renders.shadow(density));
             mPost.execute(() -> {
                 if (size != mSize) return;
                 mShadow = shadow;

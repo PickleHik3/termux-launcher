@@ -281,8 +281,7 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
         chip.setOnClickListener(click);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, touch);
-        params.setMarginEnd(dp(context, 8));
-        controls.addView(chip, params);
+        ChipFit.add(controls, chip, params, dp(context, 8));
         showChip(chip, false);
         return chip;
     }

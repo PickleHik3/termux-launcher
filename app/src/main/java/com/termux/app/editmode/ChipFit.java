@@ -54,6 +54,17 @@ public final class ChipFit {
     }
 
     /**
+     * Stands {@code chip} last in {@code row}, {@code gapPx} after what is there. The gap goes before
+     * a chip and never after one, so the row ends where its last chip does, in line with the
+     * switches and sliders of the rows around it.
+     */
+    public static void add(@NonNull LinearLayout row, @NonNull View chip,
+                           @NonNull LinearLayout.LayoutParams params, int gapPx) {
+        if (row.getChildCount() > 0) params.setMarginStart(gapPx);
+        row.addView(chip, params);
+    }
+
+    /**
      * Keeps every chip in {@code row} ({@link #apply}'d, at any depth) at the size the longest
      * word needs, whenever the row's width or its words change. Asking twice is asking once.
      * {@code bold}: the chosen one turns bold, so room is kept for that.

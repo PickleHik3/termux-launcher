@@ -37,6 +37,8 @@ public class DeckArtFeedTest {
         final Map<Float, Bitmap> shadows = new HashMap<>();
         final int budget;
         final int perApp;
+        /** The app whose icon does not load; the shadow does not render either while there is one. */
+        @Nullable String broken;
         /** How many times {@link #perApp} the art rendered next takes. */
         int artBytesTimes = 1;
 
@@ -55,6 +57,7 @@ public class DeckArtFeedTest {
 
         @Nullable @Override public AppDeckArt art(@NonNull LauncherAppEntry entry, float density, float share) {
             artAt.add(density);
+            if (entry.appRef.packageName.equals(broken)) throw new android.content.res.Resources.NotFoundException(broken);
             AppDeckArt art = newArt(shrinks ? Math.round(10 * share * share) : 10 * artBytesTimes);
             held.put(key(entry, density), art);
             return art;
@@ -62,6 +65,7 @@ public class DeckArtFeedTest {
 
         @Nullable @Override public Bitmap shadow(float density) {
             shadowAt.add(density);
+            if (broken != null) throw new IllegalStateException("shadow");
             Bitmap shadow = Bitmap.createBitmap(2, 2, Bitmap.Config.ALPHA_8);
             shadows.put(density, shadow);
             return shadow;
@@ -111,6 +115,25 @@ public class DeckArtFeedTest {
 
     private static void runAll(List<Runnable> queue) {
         while (!queue.isEmpty()) queue.remove(0).run();
+    }
+
+    /** Nothing else catches what the art thread throws, and Home would go down with it. */
+    @Test
+    public void anIconThatDoesNotLoadCostsOnlyItsAppTheArt() {
+        FakeRenders renders = new FakeRenders(10000, newArt().bytes());
+        renders.broken = "com.example.app1";
+        List<Runnable> work = new ArrayList<>();
+        List<Runnable> main = new ArrayList<>();
+        DeckArtFeed feed = new DeckArtFeed(1f, () -> { }, renders, work::add, main::add);
+        feed.setApps(apps(3));
+
+        runAll(work);
+        runAll(main);
+
+        assertTrue(feed.art(0) != null);
+        assertNull(feed.art(1));
+        assertTrue("the apps after it still get theirs", feed.art(2) != null);
+        assertNull(feed.shadow());
     }
 
     @Test
