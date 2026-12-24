@@ -125,7 +125,10 @@ final class CalendarMonthGridView extends View {
             int mark = dayMarks[day];
             if (mark != 0) {
                 set(rect, grid.dots.get(i), rtl, width);
-                fillPaint.setColor(isToday ? todayColours[1] : mark);
+                // The disc often ends above the dot; its own ink shows only on the disc.
+                boolean onDisc = isToday && Math.hypot(rect.centerX() - disc[0],
+                    rect.centerY() - disc[1]) < disc[2];
+                fillPaint.setColor(onDisc ? todayColours[1] : mark);
                 canvas.drawCircle(rect.centerX(), rect.centerY(), rect.width() / 2f, fillPaint);
             }
         }

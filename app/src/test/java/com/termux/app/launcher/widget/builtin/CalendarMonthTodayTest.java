@@ -25,10 +25,11 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Collections;
 
-/** The month grid marks today with its filled disc in every week, not only in the first. */
+/** Today's disc and event dot in the month grid, in every week and not only in the first. */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+@Config(sdk = Build.VERSION_CODES.P, qualifiers = "xxhdpi",
+    application = Application.class)
 public class CalendarMonthTodayTest {
     /** Starts on a Monday and spans five weeks. */
     private static final YearMonth JUNE = YearMonth.of(2026, 6);
@@ -39,31 +40,54 @@ public class CalendarMonthTodayTest {
         int firstWeek = discPixels(2);
         assertTrue("a disc in the first week: " + firstWeek, firstWeek > 100);
         for (int day : new int[] {9, 16, 23, 30}) {
-            assertEquals("the disc on day " + day, firstWeek, discPixels(day), firstWeek * 0.2);
+            // A two-digit number hides more of its disc than the 2 does.
+            int pixels = discPixels(day);
+            assertTrue("the disc on day " + day + ": " + pixels + " of " + firstWeek,
+                pixels > firstWeek * 0.6);
         }
+    }
+
+    @Test public void todaysEventDotKeepsItsColourBelowTheDisc() {
+        int mark = 0xFF00C853;
+        int plain = count(draw(16, 10, mark), mark);
+        assertTrue("a dot on another day: " + plain, plain > 0);
+        assertEquals(plain, count(draw(16, 16, mark), mark), plain * 0.3);
     }
 
     /** How many pixels the disc's own colour covers with {@code day} as today. */
     private static int discPixels(int day) {
-        Context context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
+        BuiltinWidgetStyle style = style();
+        return count(draw(day, 0, 0), CalendarTodayDiscPolicy.todayDiscColours(style.card,
+            style.primary, style.onPrimary, style.onSurface)[0]);
+    }
+
+    private static BuiltinWidgetStyle style() {
+        return BuiltinWidgetStyle.resolve(context(), BuiltinWidgetStyle.Numerals.SANS, false, null);
+    }
+
+    private static Context context() {
+        return new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
             com.google.android.material.R.style.Theme_Material3_Dark);
-        BuiltinWidgetStyle style = BuiltinWidgetStyle.resolve(context,
-            BuiltinWidgetStyle.Numerals.SANS, false, null);
-        CalendarLayoutPlanner.Grid grid = CalendarLayoutPlanner.grid(184f, 150f, 7, 5, 0, NAMES,
+    }
+
+    /** The grid at the 2×2 card's size with {@code day} as today and one event on {@code marked}. */
+    private static Bitmap draw(int day, int marked, int mark) {
+        Context context = context();
+        CalendarLayoutPlanner.Grid grid = CalendarLayoutPlanner.grid(152f, 140f, 7, 5, 0, NAMES,
             LETTERS, WidgetTokens.Role.LABEL_FORCED, WidgetTokens.Role.LABEL, 1f,
             (text, role, numeric, size) -> text.length() * 0.6f * size);
-        CalendarMonthGridView view = new CalendarMonthGridView(context, style);
+        CalendarMonthGridView view = new CalendarMonthGridView(context, style());
         view.set(grid, JUNE, JUNE.atDay(day), DayOfWeek.MONDAY,
-            Collections.<LocalDate, Integer>emptyMap(), NAMES, LETTERS);
+            marked == 0 ? Collections.<LocalDate, Integer>emptyMap()
+                : Collections.singletonMap(JUNE.atDay(marked), mark), NAMES, LETTERS);
         float density = context.getResources().getDisplayMetrics().density;
-        int width = Math.round(184f * density), height = Math.round(150f * density);
+        int width = Math.round(152f * density), height = Math.round(140f * density);
         view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, width, height);
         Bitmap drawn = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         view.draw(new Canvas(drawn));
-        return count(drawn, CalendarTodayDiscPolicy.todayDiscColours(style.card, style.primary,
-            style.onPrimary, style.onSurface)[0]);
+        return drawn;
     }
 
     private static int count(@NonNull Bitmap bitmap, int colour) {
