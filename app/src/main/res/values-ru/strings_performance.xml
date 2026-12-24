@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_destination_performance">Батарея и скорость</string>
     <string name="settings_performance_glass_header">Стекло</string>
     <string name="settings_performance_motion_header">Движение</string>
     <string name="settings_performance_glass_refraction_title">Преломление стекла</string>

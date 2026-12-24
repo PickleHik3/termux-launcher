@@ -91,9 +91,4 @@
         <item>TFT-Raster</item>
         <item>Sternenfeld</item>
     </string-array>
-    <string-array name="settings_idle_tear_rate_entries">
-        <item>Selten (alle 2–5 Minuten)</item>
-        <item>Manchmal (alle 30–90 Sekunden)</item>
-        <item>Oft (alle 10–30 Sekunden)</item>
-    </string-array>
 </resources>

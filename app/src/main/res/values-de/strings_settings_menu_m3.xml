@@ -37,7 +37,6 @@
     <string name="settings_general_more_header">Sicherung, Zugriff und Info</string>
     <string name="settings_general_home_app_header">Start-App</string>
     <string name="settings_behavior_idle_title">Aktivität im Leerlauf verringern</string>
-    <string name="settings_behavior_idle_summary">Spart Akku, während du weg bist. Leerlaufanimationen pausieren, Statuswerte aktualisieren seltener, und das Glas bricht kein Licht mehr.</string>
     <string name="settings_behavior_vibration_header">Vibration</string>
     <string name="settings_behavior_vibration_title">Vibration erlauben</string>
     <string name="settings_behavior_vibration_summary">Hauptschalter. Ausschalten, um die Vibration von Launcher und Tastatur abzustellen</string>

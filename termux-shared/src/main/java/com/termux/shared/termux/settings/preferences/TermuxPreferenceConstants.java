@@ -1908,8 +1908,8 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TRMX_DOCK_CUES_SHOWN = "trmx_dock_cues_shown";
 
         /**
-         * The Low-memory preset switch of Settings → App behavior. On means the preset is applied
-         * and {@link #KEY_LOW_MEMORY_PRESET_SNAPSHOT} holds what it replaced.
+         * Low memory of Settings › System › Effects was picked, and keeps the glass from following
+         * what moves. {@link #KEY_LOW_MEMORY_PRESET_SNAPSHOT} holds what it replaced.
          */
         public static final String KEY_LOW_MEMORY_PRESET = "low_memory_preset";
         public static final boolean DEFAULT_VALUE_LOW_MEMORY_PRESET = false;

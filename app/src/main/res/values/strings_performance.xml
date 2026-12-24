@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copy for Settings › System's battery, glass and motion rows: a switch says what you get on and what you give up off. -->
 <resources>
-    <string name="settings_destination_performance">Battery &amp; performance</string>
-
     <string name="settings_performance_glass_header">Glass</string>
     <string name="settings_performance_motion_header">Motion</string>
 

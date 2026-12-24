@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_destination_performance">Batería y rendimiento</string>
     <string name="settings_performance_glass_header">Cristal</string>
     <string name="settings_performance_motion_header">Movimiento</string>
     <string name="settings_performance_glass_refraction_title">Refracción del cristal</string>

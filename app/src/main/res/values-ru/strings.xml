@@ -124,12 +124,7 @@
     <string name="settings_terminal_engine_standard">Стандартный (Termux)</string>
     <string name="settings_terminal_engine_ghostty">Быстрый (LibGhostty)</string>
     <string name="settings_terminal_screen_events_title">События экрана</string>
-    <string name="settings_terminal_screen_events_summary">Разрыв при сигнале, включение и выключение, дрожь фокуса и помехи при закрытии на панелях ЭЛТ</string>
     <string name="settings_terminal_retro_composite_title">Композитный сигнал</string>
-    <string name="settings_terminal_retro_composite_summary">Смешивает соседние пиксели по горизонтали, как видеокабель: дизеринг и пиксель-арт читаются как оттенки. Текст становится чуть мягче.</string>
-    <string name="settings_idle_animations_title">Анимации в покое</string>
-    <string name="settings_idle_animations_summary">Лёгкие помехи и мерцание на панелях ЭЛТ, пока ничего не происходит. Расходует заряд.</string>
-    <string name="settings_idle_tear_rate_title">Частота помех в покое</string>
     <string name="linux_clipboard_label">Приложение Linux</string>
     <string name="settings_clipboard_header">Буфер обмена</string>
     <string name="settings_osc52_clipboard_read_title">Разрешить программам читать буфер обмена</string>

@@ -123,12 +123,7 @@
     <string name="settings_terminal_engine_standard">Estándar (Termux)</string>
     <string name="settings_terminal_engine_ghostty">Rápido (LibGhostty)</string>
     <string name="settings_terminal_screen_events_title">Eventos de pantalla</string>
-    <string name="settings_terminal_screen_events_summary">Salto con la campana, encendido y apagado, temblor al enfocar y nieve al cerrarse en los paneles CRT</string>
     <string name="settings_terminal_retro_composite_title">Señal compuesta</string>
-    <string name="settings_terminal_retro_composite_summary">Mezcla los píxeles vecinos en horizontal como un cable de vídeo, para que el tramado y el pixel art se vean como tonos. El texto queda un poco más suave.</string>
-    <string name="settings_idle_animations_title">Animaciones en reposo</string>
-    <string name="settings_idle_animations_summary">Fallos y parpadeos de ambiente en los paneles CRT mientras no pasa nada. Gasta batería.</string>
-    <string name="settings_idle_tear_rate_title">Frecuencia de los fallos en reposo</string>
     <string name="linux_clipboard_label">App de Linux</string>
     <string name="settings_clipboard_header">Portapapeles</string>
     <string name="settings_osc52_clipboard_read_title">Permitir que los programas lean el portapapeles</string>

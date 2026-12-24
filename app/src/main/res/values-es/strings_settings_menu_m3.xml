@@ -37,7 +37,6 @@
     <string name="settings_general_more_header">Copia de seguridad, acceso e información</string>
     <string name="settings_general_home_app_header">App de inicio</string>
     <string name="settings_behavior_idle_title">Reducir la actividad en reposo</string>
-    <string name="settings_behavior_idle_summary">Ahorra batería cuando no lo usas. Las animaciones en reposo se pausan, el estado se actualiza menos y el cristal deja de curvar la luz.</string>
     <string name="settings_behavior_vibration_header">Vibración</string>
     <string name="settings_behavior_vibration_title">Permitir la vibración</string>
     <string name="settings_behavior_vibration_summary">Control general. Desactívalo para quitar la vibración del launcher y del teclado</string>

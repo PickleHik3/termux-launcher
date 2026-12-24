@@ -123,12 +123,7 @@
     <string name="settings_terminal_engine_standard">Standard (Termux)</string>
     <string name="settings_terminal_engine_ghostty">Rapide (LibGhostty)</string>
     <string name="settings_terminal_screen_events_title">Événements d’écran</string>
-    <string name="settings_terminal_screen_events_summary">Déchirure à la sonnerie, allumage et extinction, tremblement au focus, neige à la fermeture sur les panneaux CRT</string>
     <string name="settings_terminal_retro_composite_title">Signal composite</string>
-    <string name="settings_terminal_retro_composite_summary">Mélange les pixels voisins à l’horizontale comme un câble vidéo, pour que le tramage et le pixel art se lisent comme des nuances. Le texte devient un peu plus doux.</string>
-    <string name="settings_idle_animations_title">Animations au repos</string>
-    <string name="settings_idle_animations_summary">Parasites et scintillement légers sur les panneaux CRT quand rien ne se passe. Consomme de la batterie.</string>
-    <string name="settings_idle_tear_rate_title">Fréquence des parasites au repos</string>
     <string name="linux_clipboard_label">Appli Linux</string>
     <string name="settings_clipboard_header">Presse-papiers</string>
     <string name="settings_osc52_clipboard_read_title">Autoriser les programmes à lire le presse-papiers</string>
