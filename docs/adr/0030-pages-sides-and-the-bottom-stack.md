@@ -6,6 +6,11 @@ amends: 0023 §2 (what only one side has belongs to that side, not to each page;
 
 # Pages, sides and the bottom stack
 
+> Amended 2026-12-24: the two sides' rows, the scene that paired them and the crossing between them
+> are gone with the old Dock. What stands is the keyboard's part: one pure scene
+> (`place/KeyboardScene`), one writer (`KeyboardRenderer`), and Home's keyboard memory kept per
+> page.
+
 Runs on the frame order of [ADR 0028](0028-one-frame-pipeline-a-view-property-has-one-writer.md).
 
 ADR 0023 §2 said what only one page has travels with that page, but it was never built; a second

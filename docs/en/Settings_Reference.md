@@ -62,7 +62,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
 | Animation speed | `motion.animation_speed` | slower, normal, faster, off | normal | How fast the launcher's own animations run, or whether they play at all. |
-| Page transition | `motion.page_transition` | slide | slide | How a page turns when you swipe between Home pages, the Terminal and windows. |
+| Page transition | `motion.page_transition` | slide | slide | How Home's pages turn. Slide is the only way left; an older choice is read as Slide. |
 | Idle animations | `motion.idle_animations` | false, true | false | Lets the retro screen effect play small glitches while the terminal sits idle. |
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |
@@ -75,14 +75,14 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Effects | `battery.effects` | low_memory, balanced, full; reads custom for your own mix | full on a phone with more than 6 GB of RAM, else balanced | Sets the glass, wallpaper and terminal effects together. |
 | Live blur | `glass.live_blur` | true or false | true on a phone with more than 6 GB of RAM, else false | Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play. |
 
-## Status bar, dock and Home
+## Dock and Home
 
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
-| Battery in the status bar | `status.battery` | false, true | false | Shows the battery level in the status bar. |
-| Media in the status bar | `status.media` | false, true | true | Shows what is playing in the status bar. |
-| Weather in the status bar | `status.weather` | false, true | true | Shows the weather in the status bar. |
-| AM and PM on the clock | `status.clock_am_pm` | false, true | true | Shows AM or PM beside the status bar clock. |
+| Battery in the status bar | `status.battery` | false, true | false | The old status bar's battery. It never shows: Battery is a Dock item, placed in the Dock editor. |
+| Media in the status bar | `status.media` | false, true | true | The old status bar's song. It never shows: Now playing is a Dock item, placed in the Dock editor. |
+| Weather in the status bar | `status.weather` | false, true | true | The old status bar's weather. It never shows: Weather is a Dock item, placed in the Dock editor. |
+| AM and PM on a new clock | `status.clock_am_pm` | false, true | true | Whether a Clock you add to Home starts on 12 hours. Each Clock has its own setting after that. |
 | Dock style | `dock.style` | docked, floating | docked | Whether the dock and bars sit on the screen's edge or float as cards. |
 | Notification dots | `notifications.dots` | false, true | false | Marks app icons that have notifications. |
 | Notification badge | `notifications.badge_style` | dot, count | dot | Whether an app icon shows a dot or the number of notifications. |
@@ -154,8 +154,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Global shine | `look.shine` | 0 to 100 | 50 | How much light catches the glass's rim and lens. |
 | Global vibrancy | `look.vibrancy` | 70 to 150 | 100 | How much the glass lifts the colours behind it. |
 | Global margin | `look.margin` | 0 to 24 | 8 | The gap between the Dock, the top bar, the windows and the screen edge, in dp. |
-| Status bar opacity | `look.status.opacity` | 0 to 100 | 34 | The status bar's own opacity; until you set one it follows the Global look. |
-| Status bar blur | `look.status.blur` | 0 to 7 | 2 | The status bar's own blur; until you set one it follows the Global look. |
+| Status bar opacity | `look.status.opacity` | 0 to 100 | 34 | The old status bar's opacity. Nothing on screen wears it. |
+| Status bar blur | `look.status.blur` | 0 to 7 | 2 | The old status bar's blur. Nothing on screen wears it. |
 | Dock opacity | `look.dock.opacity` | 0 to 100 | 34 | The dock's own opacity; until you set one it follows the Global look. |
 | Dock blur | `look.dock.blur` | 0 to 7 | 2 | The dock's own blur; until you set one it follows the Global look. |
 | Keyboard opacity | `look.keyboard.opacity` | 0 to 100 | 34 | The keyboard's own opacity; until you set one it follows the Global look. |

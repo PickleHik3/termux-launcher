@@ -991,7 +991,7 @@
     <string name="action_enable_background_image">Hintergrundbild zeigen</string>
     <string name="action_disable_background_image">Hintergrundbild ausblenden</string>
     <string name="title_wallpaper_read_permission">Zugriff auf das Hintergrundbild erlauben</string>
-    <string name="msg_wallpaper_read_permission">Statusleiste, Dock und Tastatur zeichnen dein Hintergrundbild unscharf. Erlaube den Speicherzugriff, um die Unschärfe einzuschalten.</string>
+    <string name="msg_wallpaper_read_permission">Dock und Tastatur zeichnen dein Hintergrundbild unscharf. Erlaube den Speicherzugriff, um die Unschärfe einzuschalten.</string>
     <string name="action_wallpaper_read_permission_allow">Erlauben</string>
     <string name="action_wallpaper_read_permission_dismiss">Nicht jetzt</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Erlaube dem Launcher Root-Zugriff, um den Bildschirm zu sperren.</string>
@@ -1186,7 +1186,7 @@
     <string name="essential_rules_clears_pill">Löscht mit</string>
     <string name="termux_log_level_title">Protokollstufe</string>
     <string name="font_toggle_compact_size_title">Kleinere Textgröße</string>
-    <string name="font_toggle_compact_size_summary">Worauf die Textgrößentaste der Statusleiste umschaltet</string>
+    <string name="font_toggle_compact_size_summary">Worauf „Textgröße umschalten“ ein Terminal umstellt</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Auto, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Auto</string>
@@ -2147,7 +2147,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Darüberlegen</string>
     <string name="display_touchpad_keyboard_mode_resize">Anpassen</string>
     <string name="tool_extra_keys_edit">Tastenreihe bearbeiten</string>
-    <string name="tool_desc_extra_keys_edit">Öffnet den Editor für die Zusatztastenreihe des Terminals.</string>
+    <string name="tool_desc_extra_keys_edit">Öffnet den Dock-Editor, in dem die Zusatztasten jetzt sind.</string>
     <string name="tool_window_new">Neues Fenster</string>
     <string name="tool_window_next">Nächstes Fenster</string>
     <string name="tool_window_previous">Vorheriges Fenster</string>
@@ -2371,7 +2371,7 @@
     <string name="key_inspector_hint">Drücke Tasten. Jedes Ereignis zeigt die Android-Taste, die Belegung, die sie übernommen hat, und die gesendeten Bytes.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Scrollt zum vorherigen Shell-Prompt. Braucht die Shell-Integration.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Scrollt zum nächsten Shell-Prompt. Braucht die Shell-Integration.</string>
-    <string name="tool_desc_appearance_surface_editor">Stellt die Flächen von Dock, Tastatur, Statusleiste und Terminal ein.</string>
+    <string name="tool_desc_appearance_surface_editor">Stellt die Flächen von Dock, Tastatur und Terminal ein.</string>
     <string name="tool_desc_app_open_settings">Öffnet die Launcher-Einstellungen.</string>
     <string name="tool_app_open_help">Hilfe</string>
     <string name="tool_desc_app_open_help">Öffnet die Hilfe für den Ort, an dem du bist: Home oder Terminal.</string>
@@ -3087,7 +3087,7 @@
     <string name="setup_cards_step_done">Erledigt: %s</string>
     <string name="setup_cards_step_pending">Nicht erledigt: %s</string>
     <string name="setup_card_shizuku_name">Shizuku oder Root</string>
-    <string name="setup_card_shizuku_description">Verbinde Shizuku oder Root für das CPU-Widget in der Statusleiste und das Sperren des Bildschirms per Doppeltippen.</string>
+    <string name="setup_card_shizuku_description">Verbinde Shizuku oder Root, um die CPU-Auslastung im Dock zu sehen und den Bildschirm per Doppeltippen zu sperren.</string>
     <string name="setup_card_shizuku_step">Shizuku starten und Zugriff erteilen oder Root erlauben</string>
     <string name="setup_card_shizuku_guide">Anleitung zur Einrichtung von Shizuku</string>
     <string name="setup_card_accessibility_name">Bedienungshilfe</string>

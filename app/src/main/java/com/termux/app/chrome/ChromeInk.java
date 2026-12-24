@@ -2338,6 +2338,31 @@ public final class ChromeInk {
         return mPolarity;
     }
 
+    /**
+     * The Dock's vote in the chrome's polarity. It chooses its own ink ({@code
+     * controlbar.ControlBarLegibility}), so it asks no question of its band; {@code face} is what
+     * its content stands on, transparent for none yet.
+     */
+    public void voteDock(@ColorInt int face) {
+        if (Color.alpha(face) == 0) return;
+        readMode();
+        vote(GlassBackdropCache.Band.DOCK, OnGlass.opaque(face));
+    }
+
+    /** {@code band}'s content left the chrome's glass: what it voted there no longer counts. */
+    void withdrawVote(@NonNull GlassBackdropCache.Band band) {
+        mVotes.remove(band);
+        if (mHomeVotes.remove(band) != null) decideHome();
+    }
+
+    private void decideHome() {
+        if (mHomeVotes.isEmpty()) return;
+        Polarity home = decide(mHomePolarity, meanVote(mHomeVotes));
+        if (home == mHomePolarity) return;
+        mHomePolarity = home;
+        if (mOnWidgetPolarityChanged != null) mOnWidgetPolarityChanged.run();
+    }
+
     /** The hysteresis both polarities share: {@code current} holds until the other wins by the margin. */
     @NonNull
     private static Polarity decide(@Nullable Polarity current, @ColorInt int mean) {
@@ -3057,11 +3082,7 @@ public final class ChromeInk {
         if (mLegibility != null && mLegibility.crossing()) return;
         if (mFrontHome != null && mFrontHome.getAsBoolean()) {
             mHomeVotes.put(band, flatGlass);
-            Polarity home = decide(mHomePolarity, meanVote(mHomeVotes));
-            if (home != mHomePolarity) {
-                mHomePolarity = home;
-                if (mOnWidgetPolarityChanged != null) mOnWidgetPolarityChanged.run();
-            }
+            decideHome();
         }
         Integer previous = mVotes.put(band, flatGlass);
         if (previous != null && previous == flatGlass) return;

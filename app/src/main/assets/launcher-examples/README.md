@@ -11,7 +11,7 @@ replaced without warning.
 |---|---|---|
 | `~/.termux/termux-launcher-bindings.conf` | yes, if absent | Key bindings, chords, modal keymaps, launching Android apps from a chord |
 | `~/.termux/fonts.conf` | yes, if absent | Terminal faces, symbol maps, fallback chain, ligatures, OpenType features, variable axes, box drawing, cell metrics |
-| `~/.termux/termux.properties` | yes, if absent | `TERM`, volume and back keys, extra keys, cursor, scrollback, margins, colours, app behaviour |
+| `~/.termux/termux.properties` | yes, if absent | `TERM`, volume and back keys, cursor, scrollback, margins, colours, app behaviour |
 | `~/.termux/keyboard/layout.xml` | no — copy it yourself | In-app keyboard layout, including the space bar's swipe slots |
 | `~/.config/kitty/kitty.conf` | no — never created by the app | Font directives only, in kitty's own spelling; every other kitty setting is ignored |
 

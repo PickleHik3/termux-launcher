@@ -1,6 +1,7 @@
 package com.termux.app.setup.progress;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -47,6 +48,7 @@ public class SetupStatusCardTest {
         card.show(SetupStatus.of(parts).get(0));
         layOutAndDraw();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue("a hint waits while the card makes way", card.hasStatus());
 
         away = false;
         card.show(SetupStatus.of(parts).get(0));

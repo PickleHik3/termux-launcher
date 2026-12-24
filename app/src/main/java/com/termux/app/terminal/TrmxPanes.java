@@ -36,17 +36,21 @@ public interface TrmxPanes {
         public final boolean current;
         /** It is a Float; a tile is not. */
         public final boolean floating;
+        /** It is on screen: in the place in front (or pinned), neither minimised nor a tab behind. */
+        public final boolean onScreen;
         /** Its shell, for a terminal whose shell runs; null otherwise. */
         @Nullable public final TerminalSession shell;
 
         public Pane(long id, @NonNull String place, @Nullable String name, @NonNull String kind,
-                      boolean current, boolean floating, @Nullable TerminalSession shell) {
+                      boolean current, boolean floating, boolean onScreen,
+                      @Nullable TerminalSession shell) {
             this.id = id;
             this.place = place;
             this.name = name;
             this.kind = kind;
             this.current = current;
             this.floating = floating;
+            this.onScreen = onScreen;
             this.shell = shell;
         }
     }

@@ -16,7 +16,7 @@ public final class CommandPaletteHomeTyping {
     /**
      * Offers {@code codePoint}, typed with Ctrl down or not, to the palette.
      *
-     * @param onHome        whether Home is the place in front
+     * @param onHome        whether Home is in front with no layer open over it
      * @param floatHasFocus whether a Home float holds the typing
      * @return whether the palette opened with it; false leaves the key to the caller
      */

@@ -241,6 +241,23 @@ public final class GlassInk {
     }
 
     /**
+     * The ink for {@code band}'s content standing on the bare wallpaper, away from the chrome:
+     * whichever of the two inks the wallpaper under it asks for ({@link WallpaperInk#bareInk}),
+     * toned until it reads. It takes no part in the chrome's polarity: a dark wallpaper beside the
+     * page would turn the page's light cards dark.
+     */
+    @NonNull
+    public static OnGlass.Resolution wallpaperInk(@NonNull ChromeInk ink,
+                                                  @NonNull GlassBackdropCache.Band band,
+                                                  @NonNull Rect screenRect, @ColorInt int darkInk,
+                                                  @ColorInt int paleInk, double target) {
+        ink.withdrawVote(band);
+        int face = ink.faceUnder(band, screenRect);
+        return OnGlass.resolveBare(face, WallpaperInk.bareInk(face, darkInk, paleInk),
+            ink.target(target));
+    }
+
+    /**
      * The ink for labels whose colour is the theme's, on the face they really stand on
      * ({@link ChromeInk#faceUnder}): {@code themeInk} itself wherever it already clears
      * {@code target}; otherwise the nearest tone of it that does, on whichever side of the face

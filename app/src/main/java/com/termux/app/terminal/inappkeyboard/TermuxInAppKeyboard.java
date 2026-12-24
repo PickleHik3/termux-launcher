@@ -1530,6 +1530,13 @@ public final class TermuxInAppKeyboard {
             view.setVoiceTypingActive(active);
     }
 
+    /** The launcher is taking the touch stream for its own popup: the keys held now type nothing. */
+    public void dropPresses() {
+        Keyboard2View view = mKeyboardView;
+        if (view != null)
+            view.dropPresses();
+    }
+
     /**
      * On-screen bounds of one key of the rendered layout, named the way a layout file names it
      * ("ctrl", "alt", "shift", "enter", "c"). False while the keyboard is down, and false for a
