@@ -911,18 +911,41 @@ public class TermuxActivityInAppKeyboardGeometryTest {
      */
     @Test
     public void theKeyboardsTopIsReadOnceTheWindowIsLaidOut() {
+        com.termux.app.terminal.TerminalPaneController panes = homeInAWindowJustBuilt(View.VISIBLE);
+        ReflectionHelpers.setField(mActivity, "mHomeFloatKeyboardShown", true);
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
+        assertEquals("nothing to read yet", -1, keyboardTopOf(panes));
+
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        int[] stack = new int[2];
+        mActivity.findViewById(R.id.docked_keyboard_host).getLocationOnScreen(stack);
+        assertTrue("read off the stack where it stands: " + keyboardTopOf(panes) + " from " + stack[1],
+            keyboardTopOf(panes) >= stack[1] && stack[1] > 0);
+    }
+
+    /** With the launcher keyboard off its stack is hidden and never laid out; the phone's keyboard still covers Home. */
+    @Test
+    public void thePhonesKeyboardIsReadWithTheLaunchersSwitchedOff() {
+        com.termux.app.terminal.TerminalPaneController panes = homeInAWindowJustBuilt(View.GONE);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        ReflectionHelpers.setField(mActivity, "mHomeFloatImePushPx", 200);
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
+        assertTrue("its top is known: " + keyboardTopOf(panes), keyboardTopOf(panes) > 0);
+    }
+
+    /** Home in front, in a window on a screen whose Dock and keyboard stack is new in it: no place yet. */
+    private com.termux.app.terminal.TerminalPaneController homeInAWindowJustBuilt(int stackVisibility) {
         prepareActivity(true);
-        ReflectionHelpers.callInstanceMethod(mActivity, "initializeInAppKeyboard",
-            ReflectionHelpers.ClassParameter.from(Bundle.class, null));
-        mController = ReflectionHelpers.getField(mActivity, "mInAppKeyboard");
+        ReflectionHelpers.setField(mActivity, "mTermuxActivityRootView",
+            mActivity.findViewById(R.id.activity_termux_root_view));
         com.termux.app.terminal.TerminalPaneController panes = new com.termux.app.terminal.TerminalPaneController(
             ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
             mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
         panes.setHomeFloatLayer(new com.termux.app.terminal.HomeFloatLayer(mActivity));
         ReflectionHelpers.setField(mActivity, "mPaneController", panes);
-        ReflectionHelpers.setField(mActivity, "mHomeFloatKeyboardShown", true);
         ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
-        // The window on a screen, its stack new in it: attached, and without a place yet.
         View built = mActivity.findViewById(R.id.docked_keyboard_host);
         ViewGroup window = (ViewGroup) built.getParent();
         int at = window.indexOfChild(built);
@@ -930,19 +953,11 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         View fresh = mActivity.getLayoutInflater().inflate(R.layout.activity_termux, null)
             .findViewById(R.id.docked_keyboard_host);
         ((ViewGroup) fresh.getParent()).removeView(fresh);
-        fresh.setVisibility(View.VISIBLE);
+        fresh.setVisibility(stackVisibility);
         window.addView(fresh, at, built.getLayoutParams());
         Robolectric.buildActivity(android.app.Activity.class).setup().get()
             .setContentView(mActivity.getWindow().getDecorView());
-
-        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
-        assertEquals("nothing to read yet", -1, keyboardTopOf(panes));
-
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        int[] stack = new int[2];
-        fresh.getLocationOnScreen(stack);
-        assertTrue("read off the stack where it stands: " + keyboardTopOf(panes) + " from " + stack[1],
-            keyboardTopOf(panes) >= stack[1] && stack[1] > 0);
+        return panes;
     }
 
     private static int keyboardTopOf(com.termux.app.terminal.TerminalPaneController panes) {

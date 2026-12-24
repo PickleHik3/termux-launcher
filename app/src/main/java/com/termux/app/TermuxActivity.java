@@ -22354,8 +22354,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View root = findViewById(R.id.activity_termux_root_view);
         if (stack == null || root == null) return;
         // A window just built, as a light/dark switch builds it, comes here before its first layout: a
-        // keyboard read off a stack with no place yet stands at the screen's top.
-        if (!stack.isLaidOut()) {
+        // keyboard read off a stack with no place yet stands at the screen's top. The system keyboard
+        // is read off the root, and with the launcher's switched off the stack never gets a place.
+        if (mHomeFloatKeyboardShown && !stack.isLaidOut()) {
             if (mObstructionsWait != null) mObstructionsWait.removeListener();
             mObstructionsWait = androidx.core.view.OneShotPreDrawListener.add(stack, () -> {
                 mObstructionsWait = null;
