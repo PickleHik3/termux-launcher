@@ -1748,7 +1748,7 @@ public final class TermuxInAppKeyboard {
                 // A text field of the place that is typed into with this keyboard (the Assistant's)
                 // keeps the focus it has: taking it back would end the typing it was shown for.
                 Trace.beginSection("Keyboard.suppress.focus");
-                if (!mTextFieldHoldsFocus) terminalView.requestFocus();
+                if (!mTextFieldHoldsFocus && !mHost.keepKeysWithDisplay()) terminalView.requestFocus();
                 Trace.endSection();
             } finally {
                 Trace.endSection();

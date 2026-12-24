@@ -15970,6 +15970,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
+        public boolean keepKeysWithDisplay() {
+            return returnFocusToDisplayWindow();
+        }
+
+        @Override
         public boolean offerBindingChord(@NonNull KeyEvent down) {
             return mTermuxTerminalViewClient != null
                 && mTermuxTerminalViewClient.consumeInAppKeyboardChord(down);
@@ -24625,6 +24630,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public boolean consumeLauncherKey(@NonNull KeyEvent event) {
                 return consumeDisplayWindowKey(event);
+            }
+            @Override public void onDisplayShown() {
+                if (displayViewMayTakeFocus()) returnFocusToDisplayWindow();
             }
         });
         page.applyEnabled(true);

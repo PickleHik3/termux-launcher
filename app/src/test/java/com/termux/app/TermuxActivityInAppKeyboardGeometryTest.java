@@ -463,6 +463,25 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
     }
 
+    /** A keyboard or touchpad coming up over the display leaves a hardware key and Back with it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theDisplayKeepsTheKeysWhenTheKeyboardComesUp() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        com.termux.app.x11.DisplayKeys keys = ReflectionHelpers.getField(mActivity, "mDisplayKeys");
+        com.termux.x11.LorieView display = keys.displayView();
+        display.setVisibility(View.VISIBLE);
+        com.termux.app.x11.DisplayViewFocus.admit(display);
+        assertTrue(display.requestFocus());
+
+        mActivity.setMouseMode(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("the touchpad is up", mController.isVisible());
+        assertFalse("the terminal behind it takes none", mActivity.getTerminalView().isFocused());
+        assertTrue(display.isFocused());
+    }
+
     /** A display stopped in Mouse mode takes the touchpad along, and the keyboard raised for it. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test

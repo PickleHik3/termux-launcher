@@ -56,6 +56,12 @@ public interface InAppKeyboardHost extends HostActions {
 
     TerminalView getTerminalView();
 
+    /**
+     * Leaves Android's key focus with the display's window when that is the one in front, so a
+     * hardware key and Back reach it while this keyboard is up; false when it is the terminal's.
+     */
+    default boolean keepKeysWithDisplay() { return false; }
+
     TerminalSession getCurrentSession();
 
     /** Re-run the pre-in-app-keyboard soft-input policy exactly once after disabling the feature. */
