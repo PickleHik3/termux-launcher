@@ -79,6 +79,11 @@ public final class SceneController implements LatencyProbe.CommitListener {
             return false;
         }
 
+        /** Whether the screen point lies on the launcher's keyboard while it is shown. */
+        default boolean overKeyboard(float rawX, float rawY) {
+            return false;
+        }
+
         /**
          * A scene went up on the wallpaper ({@code moves}) or came down for good: glass over a
          * moving ground shows it live, whatever else is beneath.
@@ -339,8 +344,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         int action = ev.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             poll();
-            // Taps on the keyboard and the extra keys are typing, and the scene does not see typing.
-            mGestureOverKeys = overKeys(mActivity.getWindow().getDecorView(), ev.getRawX(), ev.getRawY());
+            // Taps on the keyboard are typing, and the scene does not see typing.
+            mGestureOverKeys = mLayer != null && mHost.overKeyboard(ev.getRawX(), ev.getRawY());
         }
         SceneLayerView layer = mLayer;
         if (layer == null || mGestureOverKeys) return;
@@ -395,37 +400,6 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (wake != null && layer != null && wake.holdDue(SystemClock.uptimeMillis())) {
             layer.wakeMotion();
         }
-    }
-
-    /** Whether a shown keyboard or extra-keys view lies under the screen point. */
-    /** Which view classes are rows of keys, asked of every view in the window on each press. */
-    private static final android.util.ArrayMap<Class<?>, Boolean> KEY_CLASSES = new android.util.ArrayMap<>();
-
-    private static boolean isKeys(@NonNull View view) {
-        if (view instanceof juloo.keyboard2.Keyboard2View) return true;
-        Boolean keys = KEY_CLASSES.get(view.getClass());
-        if (keys == null) {
-            keys = view.getClass().getSimpleName().contains("ExtraKeys");
-            KEY_CLASSES.put(view.getClass(), keys);
-        }
-        return keys;
-    }
-
-    private boolean overKeys(@NonNull View view, float x, float y) {
-        // Walked from the decor down, so a view is reached only while its parents show.
-        if (view.getVisibility() != View.VISIBLE) return false;
-        if (isKeys(view)) {
-            view.getLocationOnScreen(mLoc);
-            return x >= mLoc[0] && x < mLoc[0] + view.getWidth()
-                && y >= mLoc[1] && y < mLoc[1] + view.getHeight();
-        }
-        if (view instanceof android.view.ViewGroup) {
-            android.view.ViewGroup group = (android.view.ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                if (overKeys(group.getChildAt(i), x, y)) return true;
-            }
-        }
-        return false;
     }
 
     /** A terminal bell. The shader contract has no bell input; kept for the activity's call site. */

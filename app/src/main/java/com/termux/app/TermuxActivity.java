@@ -2478,6 +2478,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void groundMoves(boolean moves) {
                         mGlass.setGroundStill(!moves);
                     }
+                    @Override public boolean overKeyboard(float rawX, float rawY) {
+                        View keys = mAttachedInAppKeyboardView;
+                        return viewContainsScreenPoint(keys, rawX, rawY);
+                    }
                     private final int[] mDockAt = new int[2];
                     @Override public boolean overDock(float rawX, float rawY) {
                         if (mControlBar == null) return false;
@@ -3022,7 +3026,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int noticeAction = ev.getActionMasked();
             if (noticeAction == MotionEvent.ACTION_DOWN)
                 mNoticePillStream = com.termux.app.notice.AppNotice.pillClaimsWindowDown(
-                    this, ev.getX(), ev.getY());
+                    this::hotView, ev.getX(), ev.getY());
             if (mNoticePillStream) {
                 if (noticeAction == MotionEvent.ACTION_UP || noticeAction == MotionEvent.ACTION_CANCEL)
                     mNoticePillStream = false;
