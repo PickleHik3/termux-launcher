@@ -645,6 +645,36 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         return shell;
     }
 
+    /**
+     * Terminal only with every terminal closed: there is no Home to stand on, so the first
+     * terminal starts by itself. With Home shown an empty Workspace stays empty.
+     */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void terminalOnlyAlwaysHasATerminalToComeTo() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
+        while (desktop.hasTerminal())
+            desktop.closeShellPaneNow(stack.firstOfKind(com.termux.app.tiling.PaneKind.SHELL).id());
+        ReflectionHelpers.setField(mActivity, "mPaneController",
+            new com.termux.app.terminal.TerminalPaneController(
+                ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+                mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater()));
+        int[] started = {0};
+        ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient",
+            new TermuxTerminalSessionActivityClient(mActivity, mActivity.terminalHost()) {
+                @Override public void addNewSession(boolean isFailSafe, String sessionName) {
+                    started[0]++;
+                }
+            });
+        ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
+        assertEquals("Home is there to come to", 0, started[0]);
+
+        mActivity.getPreferences().setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL);
+        ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
+        assertEquals(1, started[0]);
+    }
+
     /** What the keyboard remembers across a restart, as the activity's store holds it. */
     private KeyboardOwnerPrefs ownerStore() {
         return new KeyboardOwnerPrefs(mActivity);

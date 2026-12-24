@@ -26816,12 +26816,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return false;
     }
 
-    /** Home floats came, went, were minimised or restored: what stands around them follows. */
-    private void onHomeFloatsChangedInActivity() {
-        refreshSurfaces();
-        scheduleArrangementAutosave();
-    }
-
     /** What the Terminal widgets' coordinator reads and does through the activity. */
     private final class TerminalWidgetHost
             implements com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator.Host {

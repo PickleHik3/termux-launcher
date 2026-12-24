@@ -294,12 +294,7 @@ public final class PaneWallLayout extends ViewGroup
      */
     private int mGlowPageWidth;
     private int mGlowPageHeight;
-    /**
-     * Where the bottom border's glow lies for the press that lit it, in its page's own pixels: the
-     * page's {@code left, right, bottom}, and how far down the air below the page reached
-     * ({@link BorderGlow#belowBand}).
-     */
-    private final float[] mGlowEdge = new float[3];
+    /** How far down the air below the page reached when the press lit the glow. */
     private float mGlowAirBottom;
     /** Reused for the wall's place in its window, so a press allocates nothing. */
     private final int[] mWindowLocation = new int[2];
@@ -2413,8 +2408,6 @@ public final class PaneWallLayout extends ViewGroup
     float sink() {
         return mSink;
     }
-
-    // ---- Surface pages ---------------------------------------------------------------------
 
     // ---- Motion ----------------------------------------------------------------------------
 
