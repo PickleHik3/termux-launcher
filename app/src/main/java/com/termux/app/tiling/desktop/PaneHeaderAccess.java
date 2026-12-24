@@ -42,6 +42,8 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
 
     PaneHeaderAccess(@NonNull View host, @NonNull Source source) {
         super(host);
+        // The helper makes its host focusable: Android's own highlight would grey the whole pane.
+        host.setDefaultFocusHighlightEnabled(false);
         mHost = host;
         mSource = source;
     }
