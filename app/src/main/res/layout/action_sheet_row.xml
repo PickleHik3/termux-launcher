@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row of Home's long-press sheet: a leading icon and its label, half a group's width. -->
+<!-- One row of ActionSheet: a leading icon and its label, half a group's width. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
     android:layout_height="56dp"
@@ -13,14 +13,14 @@
     android:paddingRight="16dp">
 
     <ImageView
-        android:id="@+id/home_actions_row_icon"
+        android:id="@+id/action_sheet_row_icon"
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:importantForAccessibility="no"
         android:scaleType="fitCenter" />
 
     <TextView
-        android:id="@+id/home_actions_row_label"
+        android:id="@+id/action_sheet_row_label"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginLeft="12dp"

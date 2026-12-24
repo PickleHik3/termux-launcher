@@ -28,7 +28,7 @@ import java.util.Arrays;
 import java.util.List;
 import android.app.Application;
 
-/** The terminal's More menu drawn on Home's sheet, and Home's own rows still as they were. */
+/** The terminal's More menu: its rows, and the sheet that draws them. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, qualifiers = "w411dp-h918dp-420dpi", application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,10 +43,8 @@ public class TerminalActionsSheetTest {
     }
 
     @NonNull
-    private HomeActionsSheet sheet() {
-        return new HomeActionsSheet(themed, new HomeActionsSheet.Listener() {
-            @Override public void onHomeAction(@NonNull HomeActionsSheetPolicy.Item item) { }
-        });
+    private ActionSheet sheet() {
+        return new ActionSheet(themed, new ActionSheet.Listener() { });
     }
 
     private static List<Object> tokens(List<ActionSheetRow> rows) {
@@ -63,7 +61,6 @@ public class TerminalActionsSheetTest {
             tokens(rows));
         for (ActionSheetRow row : rows) {
             assertEquals(row.token.toString(), ((Action) row.token).group, row.group);
-            assertEquals(false, row.accent);
         }
         assertEquals(0, rows.get(4).group);
         assertEquals(1, rows.get(5).group);
@@ -77,7 +74,7 @@ public class TerminalActionsSheetTest {
     }
 
     @Test public void wallpaperOpensThePickerAndReadsApartFromTheSwitch() {
-        assertEquals("Wallpaper", themed.getString(R.string.home_actions_wallpaper));
+        assertEquals("Wallpaper", themed.getString(R.string.terminal_actions_wallpaper));
         assertEquals("Show wallpaper", themed.getString(R.string.action_enable_background_image));
         assertEquals("Hide wallpaper", themed.getString(R.string.action_disable_background_image));
         assertNotNull(Action.SET_WALLPAPER.door());
@@ -89,47 +86,17 @@ public class TerminalActionsSheetTest {
     }
 
     @Test public void theSheetDrawsTheRowsUnderItsTitleAndHandsBackTheTappedOne() {
-        HomeActionsSheet sheet = sheet();
+        ActionSheet sheet = sheet();
         List<Object> picked = new ArrayList<>();
-        sheet.openRows("Terminal", TerminalActionsSheet.rows(themed, false, true, 7),
+        sheet.open("Terminal", TerminalActionsSheet.rows(themed, false, true, 7),
             row -> picked.add(row.token));
-        assertEquals("Terminal", ((TextView) sheet.findViewById(R.id.home_actions_title)).getText().toString());
+        assertEquals("Terminal", ((TextView) sheet.findViewById(R.id.action_sheet_title)).getText().toString());
         assertTrue(sheet.isOpen());
         View reset = sheet.rowFor(Action.RESET);
         assertNotNull(reset);
         reset.performClick();
         assertEquals(Arrays.<Object>asList(Action.RESET), picked);
         assertEquals(false, sheet.isOpen());
-    }
-
-    @Test public void homeRowsAreUnchangedAndTheTitleComesBack() {
-        HomeActionsSheet sheet = sheet();
-        sheet.openRows("Terminal", TerminalActionsSheet.rows(themed, false, true, 7), row -> { });
-        sheet.closeImmediately();
-        sheet.open(HomeActionsSheetPolicy.itemsFor(true, true, false, 1, false));
-        assertEquals(themed.getString(R.string.home_actions_title),
-            ((TextView) sheet.findViewById(R.id.home_actions_title)).getText().toString());
-        assertNull(sheet.rowFor(Action.RESET));
-        for (HomeActionsSheetPolicy.Item item : HomeActionsSheetPolicy.itemsFor(true, true, false, 1, false)) {
-            assertNotNull(item.name(), sheet.rowFor(item));
-        }
-        assertEquals(R.drawable.ic_rl_terminal, HomeActionsSheet.iconFor(HomeActionsSheetPolicy.Item.TERMINAL));
-        assertEquals(R.string.home_actions_terminal, HomeActionsSheet.labelFor(HomeActionsSheetPolicy.Item.TERMINAL));
-    }
-
-    @Test public void lockRowSaysWhatATapDoesAndFlipsInPlace() {
-        HomeActionsSheet sheet = sheet();
-        sheet.open(locked -> HomeActionsSheetPolicy.itemsFor(true, true, false, 1, locked), false);
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.LOCK_LAYOUT);
-        assertNotNull(row);
-        assertEquals(themed.getString(R.string.home_actions_lock_layout),
-            ((TextView) row.findViewById(R.id.home_actions_row_label)).getText().toString());
-        row.performClick();
-        View flipped = sheet.rowFor(HomeActionsSheetPolicy.Item.LOCK_LAYOUT);
-        assertNotNull(flipped);
-        assertEquals(themed.getString(R.string.home_actions_unlock_layout),
-            ((TextView) flipped.findViewById(R.id.home_actions_row_label)).getText().toString());
-        assertTrue(sheet.isOpen());
     }
 
     @Test public void theWallpaperRowSaysWhatTheTapWillDo() {

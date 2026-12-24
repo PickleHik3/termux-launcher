@@ -1,7 +1,7 @@
 package com.termux.app.material;
 
 /**
- * The numbers the app's two modal bottom sheets (the widget picker and Home's long-press sheet)
+ * The numbers the app's two modal bottom sheets (the widget picker and the terminal's More)
  * open and close by, from Launcher3's widget sheet: 267 ms, an emphasized decelerate in, an
  * emphasized accelerate out, 28 dp top corners. Both sheets read this one owner, and
  * {@link ModalSheetSlide} plays them. No Android types, so the numbers are pinned by a JVM test.

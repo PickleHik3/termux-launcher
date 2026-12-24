@@ -515,7 +515,7 @@ public class EditorRowKindsTest {
             ChipsRow row = ChipsRow.build(f.themed, Arrays.asList(
                 new ChipsRow.Link(R.drawable.ic_symbol_palette, "Global"),
                 new ChipsRow.Link(R.drawable.ic_symbol_tune, "Gestures"),
-                new ChipsRow.Link(R.drawable.ic_symbol_grid_view, "Edit pages"),
+                new ChipsRow.Link(R.drawable.ic_rl_add, "Edit pages"),
                 new ChipsRow.Link(R.drawable.ic_symbol_icon_pack, "Icon pack"),
                 new ChipsRow.Link(R.drawable.ic_symbol_terminal, "Tool colours")), opened::add);
             f.layOut(row.root);

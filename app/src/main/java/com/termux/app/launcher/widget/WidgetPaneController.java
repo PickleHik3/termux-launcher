@@ -112,8 +112,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return BuiltinWidgetStyle.Numerals.SANS;
         }
         /**
-         * A long press on the page's free area: the host puts up Home's long-press sheet, whose
-         * rows act on the page on screen. The raw point is where the finger rested.
+         * A long press on the page's free area: the host opens Home's menu. The raw point is
+         * where the finger rested.
          */
         default void onHomeLongPressed(float rawX, float rawY) { }
         /**
@@ -904,8 +904,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * The Widgets page's edit pencil, and Home's long-press sheet's Edit widgets: one entry,
-     * with the same gestures and the same ways out.
+     * The Widgets page's edit pencil.
      */
     public boolean editWidgets() {
         // Locked, the pencil is spent on the notice: no edit mode, and no grid wheels either.
@@ -944,11 +943,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         currentPage = appended;
         render();
-    }
-
-    /** Whether the Home page on screen holds no widget. */
-    public boolean currentPageEmpty() {
-        return widgets.repository().recordsOnPage(currentPage).isEmpty();
     }
 
     /**
@@ -2364,18 +2358,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public boolean blurEnabled() { return false; }
             @Override public int blurRadiusDp() { return 0; }
         };
-
-    /** Home's long-press sheet's Remove page: the page on screen goes, if it may. */
-    public void removeCurrentPage() {
-        menuRemovePage();
-    }
-
-    void menuRemovePage() {
-        // The sheet offers it only for an empty page, and asks nothing: a page that has gained
-        // something since is not taken away from here (Overview asks first).
-        if (itemsOnPage(currentPage) > 0) return;
-        removePage(currentPage);
-    }
 
     /** How many things page {@code page} holds: widgets, icons and folders. */
     public int itemsOnPage(int page) {

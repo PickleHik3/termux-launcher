@@ -12,7 +12,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.annotation.NonNull;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.termux.R;
@@ -30,23 +29,21 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Home's sheet opens and closes by its slide, and a drag-dismissed sheet opens again. */
+/** The sheet opens and closes by its slide, and a drag-dismissed sheet opens again. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, qualifiers = "w411dp-h918dp-420dpi", application = Application.class)
-public class HomeActionsSheetSlideTest {
+public class ActionSheetSlideTest {
     private final List<String> steps = new ArrayList<>();
-    private HomeActionsSheet sheet;
+    private ActionSheet sheet;
+    private ContextThemeWrapper themed;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        ContextThemeWrapper themed = new ContextThemeWrapper(activity,
+        themed = new ContextThemeWrapper(activity,
             R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         FrameLayout content = new FrameLayout(themed);
         activity.setContentView(content, new ViewGroup.LayoutParams(1080, 2412));
-        sheet = new HomeActionsSheet(themed, new HomeActionsSheet.Listener() {
-            @Override public void onHomeAction(@NonNull HomeActionsSheetPolicy.Item item) {
-                steps.add("door " + item);
-            }
+        sheet = new ActionSheet(themed, new ActionSheet.Listener() {
             @Override public void onSheetClosed() { steps.add("closed"); }
             @Override public void onSheetGone() { steps.add("gone"); }
         });
@@ -55,23 +52,24 @@ public class HomeActionsSheetSlideTest {
     }
 
     private void open() {
-        sheet.open(locked -> HomeActionsSheetPolicy.itemsFor(false, true, true, 2, locked), false);
+        sheet.open("Terminal", TerminalActionsSheet.rows(themed, false, true, 7),
+            row -> steps.add("door " + row.token));
     }
 
     @Test public void aRowsCloseRunsItsActionAfterTheSheetIsHidden() {
         open();
         idle(1000);
         assertTrue(sheet.isOpen());
-        View c = sheet.findViewById(R.id.home_actions_card);
+        View c = sheet.findViewById(R.id.action_sheet_card);
         assertEquals("the card stands on the bottom edge", sheet.getHeight(), c.getBottom());
-        View row = sheet.rowFor(HomeActionsSheetPolicy.Item.WALLPAPER);
+        View row = sheet.rowFor(TerminalActionsSheet.Action.SET_WALLPAPER);
         assertNotNull(row);
         row.performClick();
         assertTrue("still sliding away: " + steps, steps.isEmpty());
         idle(1000);
         assertEquals(View.GONE, sheet.getVisibility());
         assertEquals(0f, sheet.cardTranslationYForTest(), 0f);
-        assertEquals(Arrays.asList("closed", "door WALLPAPER", "gone"), steps);
+        assertEquals(Arrays.asList("closed", "door SET_WALLPAPER", "gone"), steps);
     }
 
     @Test public void aReopenAfterADragDismissEndsExpandedAtRest() {
