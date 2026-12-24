@@ -139,6 +139,25 @@ public class LiveBackdropBudgetTest {
         }
     }
 
+    /**
+     * A clear glass over a live scene keeps the ground it has while that covers it. One that shrank
+     * holds its own picture at a half from then on, and that beside the old, larger ground passed
+     * the share.
+     */
+    @Test
+    public void aClearGlassThatShrankOverASceneStaysInsideItsShare() {
+        LivePicture picture = new LivePicture(new View(ApplicationProvider.getApplicationContext()), 0f);
+        android.graphics.Bitmap frame =
+            android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Rect scene = new android.graphics.Rect(0, 0, 1080, 2400);
+        for (int height : new int[] {1400, 840}) {
+            picture.recordNode(1084, height + 4);
+            picture.groundScene(frame, 1, 0f, scene, new android.graphics.Rect(0, 200, 1080, 200 + height), 0);
+        }
+        long held = picture.blurLayerBytes(1084, 844) + picture.sceneGroundBytes();
+        assertTrue(held + " B held", held <= LiveBackdrop.MAX_LAYER_BYTES);
+    }
+
     @Test
     public void aLayerIsAQuarterOnEachSideRoundedUp() {
         assertEquals(1L * 1L * 4L, LiveBackdrop.layerBytes(1, 1));

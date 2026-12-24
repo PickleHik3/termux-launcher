@@ -1160,11 +1160,11 @@ public final class LivePicture implements GlassPicture {
         }
         mSceneSigmaPx = frameSigmaPx;
         if (frame == mGroundFrame && generation == mGroundGen && sceneInRoot.equals(mGroundRect)
-            && mSceneRegion.contains(region) && tint == mGroundTint
+            && holdsSceneRegion(region) && tint == mGroundTint
             && ((tint >>> 24) == 0 || mGroundFilter == mFilter) && ground.hasDisplayList()) {
             return;
         }
-        if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
+        if (!holdsSceneRegion(region)) mSceneRegion.set(region);
         mGroundPrevious = null;
         mGroundFade.cancel();
         mGroundGlide = null;
@@ -1199,6 +1199,18 @@ public final class LivePicture implements GlassPicture {
         } finally {
             ground.endRecording();
         }
+    }
+
+    /**
+     * Whether the scene ground held now serves {@code region}: it covers it and, where it is the
+     * larger, still fits the picture's share beside the blur layer. A clear glass that shrank holds
+     * a finer blur layer ({@link #scaleFor}), which its old ground may leave no room for.
+     */
+    private boolean holdsSceneRegion(@NonNull Rect region) {
+        if (!mSceneRegion.contains(region)) return false;
+        return mSceneRegion.equals(region) || Math.max(0, mBlurWidth) * 4L * Math.max(0, mBlurHeight)
+            + LiveBackdrop.layerBytes(mSceneRegion.width(), mSceneRegion.height())
+            <= LiveBackdrop.MAX_LAYER_BYTES;
     }
 
     @NonNull private final android.graphics.Paint mScenePaint =
