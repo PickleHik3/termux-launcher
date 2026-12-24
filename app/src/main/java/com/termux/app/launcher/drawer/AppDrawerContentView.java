@@ -258,6 +258,7 @@ public final class AppDrawerContentView extends FrameLayout
     @Nullable private List<LauncherAppEntry> mClassified;
     private long mClassifiedUsageVersion = -1L;
     private int mClassifiedListVersion = -1;
+    private int mClassifiedFileVersion = -1;
     @Nullable private Map<String, AppDrawerCategory> mClassifiedRoles;
     private long mClassifiedAtMs;
     private static final long CLASSIFY_REUSE_WINDOW_MS = 60_000L;
@@ -926,7 +927,8 @@ public final class AppDrawerContentView extends FrameLayout
 
     /**
      * Runs the category pipeline over {@code catalogue}, unless the last run saw the same entries
-     * (an updated app is a new one: the tiles must not keep the old), the same usage history and happened within {@link #CLASSIFY_REUSE_WINDOW_MS}.
+     * (an updated app is a new one: the tiles must not keep the old), the same usage history and the
+     * same categories and category file, and happened within {@link #CLASSIFY_REUSE_WINDOW_MS}.
      *
      * <p>Every open rebinds the grid, and a rebind pushes the catalogue and then re-applies the
      * results, so the pipeline ran two or three times per pull on identical input — each run a
@@ -938,10 +940,13 @@ public final class AppDrawerContentView extends FrameLayout
     private void classifyCatalogue(@NonNull List<LauncherAppEntry> catalogue, boolean force) {
         long now = System.currentTimeMillis();
         long usageVersion = mUsageStats.version();
+        // The file first: its new sections join the list.
+        int fileVersion = mCategoryAssignments.fileVersion();
         int listVersion = LauncherCategoryListStore.version();
         Map<String, AppDrawerCategory> roles = AppDrawerSystemRoleResolver.resolve(getContext());
         if (!force && mClassified != null && usageVersion == mClassifiedUsageVersion
-            && listVersion == mClassifiedListVersion && roles == mClassifiedRoles
+            && listVersion == mClassifiedListVersion && fileVersion == mClassifiedFileVersion
+            && roles == mClassifiedRoles
             && now - mClassifiedAtMs >= 0 && now - mClassifiedAtMs < CLASSIFY_REUSE_WINDOW_MS
             && AppDrawerSameList.entries(mClassified, catalogue))
             return;
@@ -951,6 +956,7 @@ public final class AppDrawerContentView extends FrameLayout
         mClassified = new ArrayList<>(catalogue);
         mClassifiedUsageVersion = usageVersion;
         mClassifiedListVersion = listVersion;
+        mClassifiedFileVersion = fileVersion;
         mClassifiedRoles = roles;
         mClassifiedAtMs = now;
     }
@@ -2202,7 +2208,7 @@ public final class AppDrawerContentView extends FrameLayout
         // the wrong position for every letter that also has a profile app. Sorting here is what
         // makes each letter one contiguous run, which is the whole premise of both the section
         // index and the highlight.
-        // While the provider reloads (a finished category sort, an icon pack, a hidden app) it
+        // Until the provider's first load is in (or one an icon pack picked early started again) it
         // holds nothing; the drawer keeps what it shows until the warm-up's callback brings the
         // fresh catalogue, rather than show an empty drawer for that second.
         boolean loaded = provider.hasLoadedApps();

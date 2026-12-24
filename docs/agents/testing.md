@@ -23,8 +23,7 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
   falls back to the phone.
 - This launcher becomes the emulator's home screen when installed. Set the stock launcher back
   as home before you hand the emulator over.
-- Simulate other phones with `wm size` / `wm density` / `font_scale`, and force-stop the app
-  after a density or font change, or the layout keeps the old dp scale.
+- Simulate other phones with `wm size` / `wm density` / `font_scale`.
 - Swap checks (stable → drop → stable) need release builds of both; they install over each other
   because every build shares one signing key.
 - `SLOT=<slot> scripts/app-driver.sh fresh` puts the debug build on a clean emulator and gets past the

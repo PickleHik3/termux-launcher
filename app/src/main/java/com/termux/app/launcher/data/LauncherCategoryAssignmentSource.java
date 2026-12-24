@@ -48,6 +48,7 @@ public final class LauncherCategoryAssignmentSource
     private boolean loaded;
     private long cachedLastModified;
     private long cachedLength;
+    private int fileVersion;
 
     public LauncherCategoryAssignmentSource(@NonNull LauncherCategoryOverrideStore overrides,
                                             @NonNull LauncherCategoryListStore list) {
@@ -105,6 +106,12 @@ public final class LauncherCategoryAssignmentSource
         return resolve(list, file.categoryForPackage(packageName));
     }
 
+    /** Moves on when the file has changed since it was last asked: a sort, a paste or a hand edit. */
+    public synchronized int fileVersion() {
+        file();
+        return fileVersion;
+    }
+
     /** Forces the next read to hit the disk; call after writing the file. */
     public synchronized void invalidate() {
         loaded = false;
@@ -124,6 +131,7 @@ public final class LauncherCategoryAssignmentSource
         cachedLastModified = lastModified;
         cachedLength = length;
         loaded = true;
+        fileVersion++;
         if (!categoryFile.isFile()) {
             parsed = null;
             return null;
