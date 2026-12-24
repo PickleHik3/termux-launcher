@@ -70,7 +70,6 @@ public class ResolvedArrangementTest {
 
                         assertEquals(cell, home, a.home());
                                         LayoutVariant variant = home ? KindFixtures.HOME_PAGE : LayoutVariant.NORMAL;
-                                        assertEquals(cell, style, a.layoutStyle());
                         assertEquals(cell, style == LayoutStyle.FLOATING, a.floating());
                 
                         // The pinned apps and the index stand on both halves.

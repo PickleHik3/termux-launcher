@@ -387,16 +387,6 @@ public final class GlassRefraction {
                 .withEdgeShare(edgeSharePercent);
         }
 
-        /**
-         * This look with no bend: its rim's width and light and its colour kept, everything else
-         * the defaults. For glass whose edge is a hole in one sheet rather than a lens (a joined
-         * Docked frame's insert), where a bend would pull the wallpaper in at the rim.
-         */
-        @NonNull
-        public Look unbent() {
-            return new Look(0, edgeWidthDp, edgeLightPercent).withColour(vibrancyPercent, frameTint);
-        }
-
         /** True when the look changes the backdrop's colour at all. */
         public boolean coloursBackdrop() {
             return colour.changesBackdrop();

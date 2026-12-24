@@ -85,26 +85,6 @@ public final class EdgeStackPolicy {
         return Collections.unmodifiableList(on);
     }
 
-    /** The bottom edge's bands under the keyboard, outermost first; none in the shipped layout. */
-    @NonNull
-    public static List<Element> underKeyboard(@NonNull PlaceLayout layout) {
-        return keyboardSide(layout, true);
-    }
-
-    /** The bottom edge's bands over the keyboard, outermost first: all of them, as shipped. */
-    @NonNull
-    public static List<Element> overKeyboard(@NonNull PlaceLayout layout) {
-        return keyboardSide(layout, false);
-    }
-
-    @NonNull
-    private static List<Element> keyboardSide(@NonNull PlaceLayout layout, boolean under) {
-        List<Element> side = new ArrayList<>(4);
-        for (Element element : stack(layout, Edge.BOTTOM))
-            if (standsUnderKeyboard(layout, element) == under) side.add(element);
-        return Collections.unmodifiableList(side);
-    }
-
     /**
      * Where an element sits in the stack of the edge it draws on: its own slot's number. Asked
      * about an edge the element does not hold, it answers with the band it would take there, which

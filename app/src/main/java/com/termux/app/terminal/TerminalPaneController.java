@@ -20,7 +20,6 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
-import com.termux.app.chrome.LiveChromeShape;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TextStyle;
@@ -42,6 +41,9 @@ import java.util.Map;
  * size holds, and reports lifecycle back through {@link Host}.
  */
 public class TerminalPaneController {
+
+    /** The air a terminal keeps from what stands above and below it, never more than Margin. */
+    public static final float FRAME_VERTICAL_GAP_DP = 4f;
 
     public static final String EDGE_LEFT = "left";
     public static final String EDGE_RIGHT = "right";
@@ -2091,7 +2093,7 @@ public class TerminalPaneController {
 
     /** The small gap a float keeps above the keyboard, in px: the air the Terminal keeps from it. */
     private int keyboardGapPx() {
-        return Math.round(dp(LiveChromeShape.TERMINAL_VERTICAL_GAP_DP));
+        return Math.round(dp(FRAME_VERTICAL_GAP_DP));
     }
 
     private int dp(int dp) {

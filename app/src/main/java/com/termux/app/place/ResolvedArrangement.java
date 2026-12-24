@@ -192,11 +192,6 @@ public final class ResolvedArrangement {
         return mLayout;
     }
 
-    @NonNull
-    public LayoutStyle layoutStyle() {
-        return mStyle;
-    }
-
     /** The Floating Style: each piece a rounded card with air around it. */
     public boolean floating() {
         return mStyle == LayoutStyle.FLOATING;

@@ -85,7 +85,7 @@ public class WindowLayoutTest {
     public void everyTopLevelViewSitsInANamedLayerHost() throws Exception {
         Element container = byId(root(), "terminal_root_container");
         assertEquals(Arrays.asList("wallpaper_backdrop", "ground_strip",
-            "docked_frame_glass", "terminal_status_bar_background"),
+            "terminal_status_bar_background"),
             ids(children(byId(container, "window_layer_ground"))));
         assertEquals("the chrome's own views are put in from code", Arrays.asList(),
             ids(children(byId(container, "window_layer_chrome"))));

@@ -65,22 +65,12 @@ public class EdgeStackPolicyTest {
     // ------------------------------------------------------------------ under the keyboard
 
     @Test
-    public void theShippedLayoutHasNothingUnderTheKeyboard() {
-        PlaceLayout shipped = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM);
-        assertTrue(EdgeStackPolicy.underKeyboard(shipped).isEmpty());
-        assertEquals(EdgeStackPolicy.stack(shipped, Edge.BOTTOM),
-            EdgeStackPolicy.overKeyboard(shipped));
-    }
-
-    @Test
     public void bandsUnderTheKeyboardAreTheBottomStacksOutermost() {
         // Even numbered after the others, the band under the keyboard is nearer the screen's edge.
         PlaceLayout layout = layout(Edge.TOP, RowPlacement.BOTTOM, true, Edge.BOTTOM)
             .withSlot(Element.APPS, new Slot(false, Edge.BOTTOM, 5, true));
         assertEquals(Arrays.asList(Element.APPS, Element.AZ),
             EdgeStackPolicy.stack(layout, Edge.BOTTOM));
-        assertEquals(Arrays.asList(Element.APPS), EdgeStackPolicy.underKeyboard(layout));
-        assertEquals(Arrays.asList(Element.AZ), EdgeStackPolicy.overKeyboard(layout));
     }
 
     @Test

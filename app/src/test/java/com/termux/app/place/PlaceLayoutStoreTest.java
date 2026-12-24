@@ -803,7 +803,6 @@ public class PlaceLayoutStoreTest {
         PlaceLayout layout = store().resolve(PlaceOrientation.PORTRAIT);
         for (Element element : Element.values())
             assertFalse(element.toString(), layout.slot(element).underKeyboard);
-        assertTrue(EdgeStackPolicy.underKeyboard(layout).isEmpty());
         // Reading wrote nothing.
         assertFalse(prefs.contains("layout.portrait."
             + PlaceLayoutStore.underKeyboardKeyName(Element.APPS)));
@@ -843,8 +842,6 @@ public class PlaceLayoutStoreTest {
             store().slot(PlaceOrientation.PORTRAIT, Element.APPS));
         assertFalse("landscape keeps its own",
             store().slot(PlaceOrientation.LANDSCAPE, Element.APPS).underKeyboard);
-        assertEquals(Arrays.asList(Element.APPS),
-            EdgeStackPolicy.underKeyboard(store().resolve(PlaceOrientation.PORTRAIT)));
 
         // Put away, it remembers the side it comes back to.
         store.setSlot(PlaceOrientation.PORTRAIT, Element.APPS,
