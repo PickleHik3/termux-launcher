@@ -43,6 +43,8 @@ glossary file to read for it.
 - Fast loop `gradle-slot :app:assembleDebug`; a phone build is `:app:assembleStaging` (a diagnostic
   round on pong may be debug; before a cut pong runs the base as staging, and
   `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
+- To compare with an older version, install its APK, don't build it: `apk-store get v2-redesign^1` prints the
+  path ([building](docs/agents/building.md), "An older version").
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
   (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
   `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
