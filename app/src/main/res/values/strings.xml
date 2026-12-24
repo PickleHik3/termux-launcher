@@ -86,10 +86,6 @@
     <string name="settings_layout_keyboard_form_docked">Docked</string>
     <string name="settings_layout_keyboard_form_floating">Floating</string>
     <string name="settings_layout_keyboard_form_split">Split</string>
-    <string name="settings_layout_miniature_status">Status bar</string>
-    <string name="settings_layout_miniature_apps">Pinned apps</string>
-    <string name="settings_layout_miniature_alphabets">A–Z index</string>
-    <string name="settings_layout_miniature_keys">Extra keys</string>
     <string name="az_pull_tab_description">A–Z index. Slide along it to find and open apps.</string>
     <!-- The one Settings row and corner button for wallpaper, Look, Layout and the icon pack. -->
     <string name="settings_destination_terminal">Terminal</string>
@@ -1187,7 +1183,7 @@
     <string name="wallpaper_target_lock_screen">Lock screen</string>
     <string name="wallpaper_target_home_and_lock_screen">Home &amp; Lock Screen</string>
     <string name="title_wallpaper_read_permission">Allow wallpaper access</string>
-    <string name="msg_wallpaper_read_permission">The status bar, dock and keyboard blur your wallpaper. Allow storage access to turn the blur on.</string>
+    <string name="msg_wallpaper_read_permission">The Dock and keyboard blur your wallpaper. Allow storage access to turn the blur on.</string>
     <string name="action_wallpaper_read_permission_allow">Allow</string>
     <string name="action_wallpaper_read_permission_dismiss">Not now</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Allow root access for the launcher to lock the screen.</string>
@@ -1451,13 +1447,11 @@
 
             <!-- Split panes Category -->
     <string name="font_toggle_compact_size_title">Smaller text size</string>
-    <string name="font_toggle_compact_size_summary">What the status bar\'s text size button switches to</string>
+    <string name="font_toggle_compact_size_summary">What Switch text size changes a terminal to</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Auto, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Auto</string>
     <string name="settings_font_toggle_title">Text size button</string>
-                <string name="termux_top_pane_notification_access_title">Media and pinned notifications</string>
-                <string name="termux_top_pane_notification_access_summary">Grant notification access so the status bar can show the active media session and rule-matched notifications.</string>
                 <string name="settings_essential_notifications_title">Pinned notifications</string>
                 <string name="settings_essential_notifications_summary">Pin matching notifications to the top pane. Match an app package, keywords, or both</string>
                 <string name="essential_rules_empty">No rules yet. A rule needs an app package, keywords, or both.</string>
@@ -2676,7 +2670,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Overlay</string>
     <string name="display_touchpad_keyboard_mode_resize">Resize</string>
     <string name="tool_extra_keys_edit">Edit key row</string>
-    <string name="tool_desc_extra_keys_edit">Open the editor for the terminal extra-keys row.</string>
+    <string name="tool_desc_extra_keys_edit">Open the Dock editor, where the extra keys are now.</string>
     <string name="tool_window_new">New window</string>
     <string name="tool_window_next">Next window</string>
     <string name="tool_window_previous">Previous window</string>
@@ -2910,7 +2904,7 @@
     <string name="key_inspector_hint">Press keys. Each event shows the Android key, the binding that claimed it, and the bytes sent.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Scroll to the previous shell prompt. Needs shell integration.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Scroll to the next shell prompt. Needs shell integration.</string>
-    <string name="tool_desc_appearance_surface_editor">Tune the dock, keyboard, status bar, and terminal surfaces.</string>
+    <string name="tool_desc_appearance_surface_editor">Tune the Dock, keyboard and terminal surfaces.</string>
     <string name="tool_desc_app_open_settings">Open the launcher settings screen.</string>
     <string name="tool_app_open_help">Help</string>
     <string name="tool_desc_app_open_help">Open help for where you are: Home or the Terminal.</string>
@@ -3830,7 +3824,7 @@
     <string name="setup_cards_step_done">Done: %s</string>
     <string name="setup_cards_step_pending">Not done: %s</string>
     <string name="setup_card_shizuku_name">Shizuku or root</string>
-    <string name="setup_card_shizuku_description">Connect Shizuku or root for the CPU widget in the status bar and double-tap to lock the screen.</string>
+    <string name="setup_card_shizuku_description">Connect Shizuku or root to see CPU use in the Dock and to lock the screen with a double tap.</string>
     <string name="setup_card_shizuku_step">Start Shizuku and grant access, or allow root</string>
     <string name="setup_card_shizuku_guide">Shizuku setup guide</string>
     <string name="setup_card_accessibility_name">Accessibility service</string>

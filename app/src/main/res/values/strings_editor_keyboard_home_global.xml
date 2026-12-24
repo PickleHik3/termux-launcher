@@ -7,7 +7,6 @@
     <string name="editor_st_unit_c">°C</string>
     <!-- Link rows (overhaul §4): a one-fact line for a card (›), the page's path for Settings (↗). -->
     <string name="editor_link_font_summary">Settings › Terminal › Font</string>
-    <string name="editor_link_camera_cutout_summary">Settings › Status bar</string>
 
     <!-- Keyboard card. -->
     <string name="editor_row_bottom_padding">Bottom padding</string>

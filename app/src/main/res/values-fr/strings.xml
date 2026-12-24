@@ -1005,7 +1005,7 @@
     <string name="action_enable_background_image">Afficher le fond d’écran</string>
     <string name="action_disable_background_image">Masquer le fond d’écran</string>
     <string name="title_wallpaper_read_permission">Autoriser l’accès au fond d’écran</string>
-    <string name="msg_wallpaper_read_permission">La barre d’état, le Dock et le clavier floutent votre fond d’écran. Autorisez l’accès au stockage pour activer le flou.</string>
+    <string name="msg_wallpaper_read_permission">Le Dock et le clavier floutent votre fond d’écran. Autorisez l’accès au stockage pour activer le flou.</string>
     <string name="action_wallpaper_read_permission_allow">Autoriser</string>
     <string name="action_wallpaper_read_permission_dismiss">Pas maintenant</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Autorisez l’accès root pour que le lanceur verrouille l’écran.</string>
@@ -1207,7 +1207,7 @@
     <string name="termux_app_launcher_empty_pinned_hint">Appui long ici pour épingler vos applis</string>
     <string name="termux_log_level_title">Niveau de journalisation</string>
     <string name="font_toggle_compact_size_title">Taille du texte réduit</string>
-    <string name="font_toggle_compact_size_summary">La taille appliquée par le bouton de la barre d’état</string>
+    <string name="font_toggle_compact_size_summary">La taille appliquée par « Changer la taille du texte »</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Auto, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Auto</string>
@@ -2191,7 +2191,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Superposer</string>
     <string name="display_touchpad_keyboard_mode_resize">Redimensionner</string>
     <string name="tool_extra_keys_edit">Modifier la rangée de touches</string>
-    <string name="tool_desc_extra_keys_edit">Ouvre l’éditeur de la rangée de touches supplémentaires.</string>
+    <string name="tool_desc_extra_keys_edit">Ouvre l’éditeur du Dock, où se trouvent maintenant les touches supplémentaires.</string>
     <string name="tool_window_new">Nouvelle fenêtre</string>
     <string name="tool_window_next">Fenêtre suivante</string>
     <string name="tool_window_previous">Fenêtre précédente</string>
@@ -2417,7 +2417,7 @@
     <string name="key_inspector_hint">Appuyez sur des touches. Chaque événement montre la touche Android, le raccourci qui l’a prise et les octets envoyés.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Défile jusqu’à l’invite précédente du shell. Nécessite l’intégration du shell.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Défile jusqu’à l’invite suivante du shell. Nécessite l’intégration du shell.</string>
-    <string name="tool_desc_appearance_surface_editor">Règle le Dock, le clavier, la barre d’état et le terminal.</string>
+    <string name="tool_desc_appearance_surface_editor">Règle le Dock, le clavier et le terminal.</string>
     <string name="tool_desc_app_open_settings">Ouvre les paramètres du lanceur.</string>
     <string name="tool_app_open_help">Aide</string>
     <string name="tool_desc_app_open_help">Ouvre l’aide de l’endroit où vous êtes : l’accueil ou le terminal.</string>
@@ -3170,7 +3170,7 @@
     <string name="setup_cards_step_done">Fait : %s</string>
     <string name="setup_cards_step_pending">À faire : %s</string>
     <string name="setup_card_shizuku_name">Shizuku ou root</string>
-    <string name="setup_card_shizuku_description">Connectez Shizuku ou root pour le widget CPU de la barre d’état et le double appui qui verrouille l’écran.</string>
+    <string name="setup_card_shizuku_description">Connectez Shizuku ou root pour voir l’utilisation du CPU dans le Dock et verrouiller l’écran d’un double appui.</string>
     <string name="setup_card_shizuku_step">Démarrez Shizuku et accordez l’accès, ou autorisez root</string>
     <string name="setup_card_shizuku_guide">Guide de configuration de Shizuku</string>
     <string name="setup_card_accessibility_name">Service d’accessibilité</string>
