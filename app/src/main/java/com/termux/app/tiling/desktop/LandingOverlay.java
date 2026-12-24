@@ -38,6 +38,7 @@ final class LandingOverlay {
     private static final int FILL_ALPHA = 0x40;
     private static final int EDGE_ALPHA = 0x99;
 
+    @NonNull private final android.content.Context mContext;
     @NonNull private final Host mHost;
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final float[] mOrigin = new float[2];
@@ -73,6 +74,7 @@ final class LandingOverlay {
     @NonNull private final float[] mFlyTo = new float[4];
 
     LandingOverlay(@NonNull android.content.Context context, @NonNull Host host) {
+        mContext = context;
         mHost = host;
         mSeen = new Fade(context, host::invalidate);
     }
@@ -157,7 +159,7 @@ final class LandingOverlay {
         mLevel = level;
         mShown = true;
         mFading = fade;
-        start(fade ? StackMotion.FADE_MS : StackMotion.MOVE_MS, glide || fade);
+        start(durationMs(fade), glide || fade);
     }
 
     /** The carry ended: its frame fades out where it is drawn now. */
@@ -197,12 +199,16 @@ final class LandingOverlay {
         System.arraycopy(to, 0, mFlyTo, 0, 4);
         mFlying = true;
         mFlyFading = reduced;
-        start(reduced ? StackMotion.FADE_MS : StackMotion.MOVE_MS, true);
+        start(durationMs(reduced), true);
     }
 
     /** Whether anything is drawn: a frame of a carry, one fading out, or a pill flying home. */
     boolean drawing() {
         return mShown || mFlying || mLeaving && mSeen.now() > 0f;
+    }
+
+    private long durationMs(boolean fade) {
+        return StackMotion.durationMs(mContext, fade ? StackMotion.Kind.FADE : StackMotion.Kind.SLIDE);
     }
 
     private void start(long durationMs, boolean animate) {

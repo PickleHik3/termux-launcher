@@ -44,7 +44,8 @@ and only Turnip's Vulkan swapchain hands us dma-bufs at all.
   `mesa-wayland-egl`, 26.3.1+tl.3): the Vulkan WSI forces its prime buffer-blit into the lent
   dma-buf (Turnip renders tiled, one GPU blit writes the linear buffer). GL apps on Zink present
   through the same WSI. The launcher's `MesaWaylandOverlay` compares `MESA_VERSION` and needs no
-  change.
+  change. (Since 26.3.3 the item carries its own `libgallium`, LLVM linked in, and works beside any
+  installed Mesa.)
 
 ## Consequences
 

@@ -335,6 +335,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private TilingStack mStack;
     /** Shell pane id to the handle of its shell. */
     @NonNull private final Map<Long, String> mShells = new HashMap<>();
+    /** The folder each shell was last read to be in, for its tab: an ended shell has none to read. */
+    @NonNull private final Map<Long, String> mShellFolders = new HashMap<>();
     /** Whether the store holds the mark that programs are starting. */
     private boolean mRestoreGuardArmed;
     @NonNull private final Runnable mRestoreSettled = this::restoreSettled;
@@ -937,9 +939,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mStack.frontIdentity();
     }
 
-    /** Whether the pages are moving now: a slide, a fade or a pan under the finger. */
+    /** Whether the pages are moving now, a slide, a fade or a pan under the finger, or the panes of one. */
     public boolean pagesAreMoving() {
-        return inGesture();
+        return inGesture() || mView.panesSliding();
     }
 
     /** The panes of the Workspace in front in the order they stand, Floats last; none on Home. */
@@ -3833,9 +3835,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             render();
             return;
         }
-        render();
+        mGapLetGo = true;
+        try {
+            render();
+        } finally {
+            mGapLetGo = false;
+        }
         scheduleSave();
     }
+
+    /** The render that lays out a gap where the finger let it go: its panes stand there already, none slides. */
+    private boolean mGapLetGo;
 
     /** A double tap on an edge's handle undoes its pushes; home stays where it is ({@link Windows#unpush}). */
     @Override
@@ -4378,6 +4388,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private void closePane(long id, @Nullable TerminalPaneController.Window hosted) {
         mShells.remove(id);
+        mShellFolders.remove(id);
         mPictures.drop(id);
         TilingPane pane = mStack.pane(id);
         if (pane != null && pane.kind() != PaneKind.SHELL) letContentGo(pane);
@@ -4662,7 +4673,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             for (boolean b : bare) anyBare |= b;
             // Full screen stood at the row's start: left, the row is back where it was, with no slide there.
             boolean leftFullScreen = page.mFullScreen && fullScreen == null;
-            page.setViewport(fullScreen != null, anyBare);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
                 ? mView.panScroll(number) : Float.NaN;
@@ -4691,23 +4701,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
-            // The window in front turning bare or split moves there as one motion (spec "Motion").
-            // Each window by its own panes: one that turns moves though another in the row stays bare.
+            // The panes of the window in front move to their new places as one motion (PageShown).
             Set<Long> bareNow = new HashSet<>();
-            Set<Long> front = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareNow.add(p.paneId);
-                if (p.column == state.first) front.add(p.paneId);
             }
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
-            PageShown now = new PageShown(panesNow, bareNow, state.first);
+            PageShown now = new PageShown(panesNow, bareNow, state.first, layout, viewport);
             PageShown before = mPageShown.put(number, now);
             if (number == current && fullScreen == null && !leftFullScreen && Float.isNaN(slid)
-                && !mView.isResizingGap() && before != null && turned(before, now, front)) {
-                boolean split = front.size() > 1 && !bareNow.contains(state.focused);
+                && !mView.isResizingGap() && !mGapLetGo && before != null
+                && now.movesFrom(before, mBareFrontPage == current)) {
+                boolean split = now.front.size() > 1 && !bareNow.contains(state.focused);
                 mView.armSplitSlide(number, splitOpened(split, before.panes, state.focused));
             }
+            page.setViewport(fullScreen != null, anyBare);
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
                 number == current && !mView.isResizingGap()
@@ -4800,7 +4809,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
         android.os.Trace.beginSection("Render.titleLine");
-        tellTitleLine(current, frontLined);
+        tellTitleLine(current, frontLined, mView.panesSliding());
         android.os.Trace.endSection();
         mBareFront = frontLined;
         mBareFrontPage = current;
@@ -5350,6 +5359,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         TerminalSession shell = shellOf(pane.id());
         String cwd = shell != null ? shell.getCwd() : pane.workingDirectory();
+        // Not started yet it opens with the name it will have, and ended it keeps the one it had.
+        if (shell != null && cwd != null) mShellFolders.put(pane.id(), cwd);
+        else if (shell != null) cwd = shell.getPid() == 0 ? shell.getStartDirectory() : mShellFolders.get(pane.id());
         int group = shell == null ? -1 : shell.getForegroundProcessGroup();
         boolean running = shell != null && group > 0 && group != shell.getPid();
         String label = TabLabels.label(running, shell == null ? null : shell.getTitle(),
@@ -5973,41 +5985,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
-    /** What a page showed at a render, which the next one's motion goes by. */
-    private static final class PageShown {
-        @NonNull final Set<Long> panes;
-        /** The panes of its bare windows. */
-        @NonNull final Set<Long> bare;
-        /** The window in front, by its place in the row. */
-        final int first;
-
-        PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first) {
-            this.panes = panes;
-            this.bare = bare;
-            this.first = first;
-        }
-    }
-
     /** What each page showed at its last render. */
     @NonNull private final Map<Integer, PageShown> mPageShown = new HashMap<>();
 
     /**
-     * Whether a render moves as a split does: the page went from having a bare window to having
-     * none or back, or a pane of the window in {@code front} that showed before too went bare or
-     * was framed. The second alone tells it where another window in the row stays bare. Neither
-     * counts while the row runs to another window: a pane moved there goes with the row.
-     */
-    private static boolean turned(@NonNull PageShown before, @NonNull PageShown now, @NonNull Set<Long> front) {
-        if (before.first != now.first) return false;
-        if (before.bare.isEmpty() != now.bare.isEmpty()) return true;
-        for (long pane : front) {
-            if (before.panes.contains(pane) && before.bare.contains(pane) != now.bare.contains(pane)) return true;
-        }
-        return false;
-    }
-
-    /**
-     * The pane that opens out of an edge as a window turns bare or split: the focused one, only when
+     * The pane that opens out of an edge as a window splits: the focused one, only when
      * its window is {@code split} now and it is new to the page ({@code before}, the panes it showed
      * last). A single pane given a frame grows its margins and corners where it stands, and
      * a tab group alone in its window swaps the tab it shows: neither opens from nothing.
@@ -6033,7 +6015,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // A window that turned bare in a split's motion shows its line and ground once it lands.
         mView.setSplitLanded((frame, pane) -> {
             redressShell(frame, pane);
-            tellTitleLine(mBareFrontPage, mBareFront);
+            tellTitleLine(mBareFrontPage, mBareFront, true);
             tellTitleLineShare();
             tellBareGround();
         });
@@ -6059,6 +6041,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean bare = mBareFront != TilingStack.NO_PANE;
         long front = bare ? mBareFront : mWindowFront;
         BareGround ground = front == TilingStack.NO_PANE ? null : mView.bareGround(mBareFrontPage, front);
+        // A pane that just opened has no ground before its shell is dressed, and tells it then:
+        // until so the screen keeps the last window's, or it blinks and its fade is cut short.
+        if (ground != null && mBareGroundTold != null && !mView.groundWorn(mBareFrontPage, front)) {
+            ground = mBareGroundTold;
+        }
         if (ground == null) bare = false;
         if (!BareGround.same(ground, mBareGroundTold) || bare != mBareTold) {
             mBareGroundTold = ground;
@@ -6096,7 +6083,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** Takes the bare windows the chrome's title line shows, the one in front first; none hides it. */
     public interface TitleLineSink {
-        void show(@NonNull List<? extends com.termux.app.controlbar.TitleLine.Content> windows, boolean atBottom);
+        void show(@NonNull List<? extends com.termux.app.controlbar.TitleLine.Content> windows, boolean atBottom,
+                  boolean atOnce);
     }
 
     /**
@@ -6193,9 +6181,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Tells the sink the panes of page {@code current} that wear a title line, {@code front} (the
      * focused pane of the window in front) first while it wears one. A split window in front still
-     * gives its page's bare ones: a swipe brings their line out by its share.
+     * gives its page's bare ones: a swipe brings their line out by its share. {@code atOnce}: a
+     * pane's own bar stands where the line does and one takes over from the other.
      */
-    private void tellTitleLine(int current, long front) {
+    private void tellTitleLine(int current, long front, boolean atOnce) {
         TitleLineSink sink = mTitleLineSink;
         if (sink == null) return;
         List<TilingDesktopView.PaneFrame> lined = new ArrayList<>();
@@ -6212,7 +6201,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (lined.equals(mTitleLineShown) && bottom == mTitleLineShownAtBottom) return;
         mTitleLineShown = lined;
         mTitleLineShownAtBottom = bottom;
-        sink.show(lined, bottom);
+        sink.show(lined, bottom, atOnce);
     }
 
     /** See {@link #mTopRowShowsHistory}: the panes are dressed again when it changes. */

@@ -125,6 +125,11 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   letting `loriePresentFlip` through for such a buffer moves the copy into the launcher (51 to 1174
   million). What is left is what Wayland Display does (ADR 0059): the server lends buffers through DRI3 and
   Mesa's X11 swapchain draws into them, a change in tlstore's Mesa add-on too.
+- A shm buffer goes back to its app as soon as it is copied, on the same tick and before the frame
+  callback (`Paced::give_back`); the host still reads it for a repaint, and copies the next commit
+  whole after one. Held until the next commit instead, GTK 3 makes a new buffer and copies the old
+  picture into it for every frame: a blinking caret cost six times the processor time on pong. A
+  window with a popup or subsurface keeps its buffer, since each of their frames reads it again.
 - A window on its view is locked whole and drawn where the buffer it got back is behind
   (`wayland-host/src/buffer_age.rs`): the platform's partial lock copies the rest of the frame every
   time (5.4 ms for a caret in a 1038x1798 window on pong, 0.33 ms this way). A phone whose buffers
@@ -193,6 +198,10 @@ What was told and never installed, or a finished set-up lacks, is Settings' **Fi
 (`LinuxAppPartsLeft`, `FinishSettingUpRow`) until it is installed or hidden.
 
 ## Buffers the host lends (ADR 0059)
+
+The add-on is an overlay over the installed `mesa` (`MesaWaylandOverlay`): `libEGL_mesa.so.0`, Turnip
+and, from 26.3.3, the `libgallium` they load, LLVM linked in. From then on it works beside any
+`mesa`, and only that package's presence is checked; an older one needs the same Mesa release.
 
 A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.4) asks the
 host for its swapchain buffers over `tl_buffer_pool_v1` and draws into them; a window on its

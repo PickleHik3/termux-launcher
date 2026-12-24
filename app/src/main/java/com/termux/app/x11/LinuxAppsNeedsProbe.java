@@ -43,7 +43,7 @@ public final class LinuxAppsNeedsProbe {
         String refreshed = readText(TlstoreInstaller.refreshedCatalogFile());
         String shipped = readText(TlstoreInstaller.shippedCatalogFile());
         MesaWaylandOverlay.Answer graphics = MesaWaylandOverlay.check();
-        boolean graphicsFits = LinuxAppsNeeds.fits(
+        boolean graphicsFits = MesaWaylandOverlay.listedFits(
             LinuxAppsNeeds.catalogueVersion(MesaWaylandOverlay.ITEM_ID, refreshed, shipped),
             InstalledPackageVersion.installed("mesa"));
         boolean soundFits = LinuxAppsNeeds.fits(

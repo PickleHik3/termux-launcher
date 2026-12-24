@@ -42,11 +42,16 @@ final class FadingView {
 
     /** Brings the view, or sends it away; false when it already is. */
     boolean show(boolean shown) {
+        return show(shown, false);
+    }
+
+    /** {@link #show(boolean)}, with no fade when {@code atOnce}. */
+    boolean show(boolean shown, boolean atOnce) {
         if (stands() == shown) return false;
         boolean drawn = mView.getVisibility() == View.VISIBLE;
         mLeaving = !shown;
         if (shown && !drawn) mView.setVisibility(View.VISIBLE);
-        if (mView.isAttachedToWindow() && mView.getParent() instanceof View
+        if (!atOnce && mView.isAttachedToWindow() && mView.getParent() instanceof View
             && ((View) mView.getParent()).isLaidOut()) {
             if (shown && !drawn) mShown.set(0f);
             else if (!drawn || mShown.now() == 0f) mShown.set(1f);

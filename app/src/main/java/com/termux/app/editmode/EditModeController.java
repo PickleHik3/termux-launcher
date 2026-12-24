@@ -5931,7 +5931,8 @@ public final class EditModeController {
         for (View group : mFramedOnlyGroups) {
             group.animate().cancel();
             if (fade && group.isAttachedToWindow()) {
-                group.animate().alpha(alpha).setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS).start();
+                group.animate().alpha(alpha).setDuration(
+                    com.termux.app.tiling.desktop.StackMotion.moveMs(group.getContext())).start();
             } else {
                 group.setAlpha(alpha);
             }
