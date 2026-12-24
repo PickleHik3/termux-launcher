@@ -5,10 +5,11 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.BuildConfig;
-import com.termux.privileged.lane.PrivilegedCatalog;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
@@ -33,12 +34,55 @@ public final class StoreCatalogue {
         return list == null ? null : version(list, BuildConfig.VERSION_NAME, System.getProperty("os.arch", ""), item);
     }
 
+    /**
+     * The engine's {@code pick_catalog}: the user's copy wins when it has a serial and either the
+     * base has none or the user's is greater; the base is the fallback; null when neither exists.
+     */
+    @Nullable
+    public static File pick(@NonNull File baseCatalog, @NonNull File userCatalog) throws IOException {
+        Long userSerial = userCatalog.isFile() ? serialOf(userCatalog) : null;
+        Long baseSerial = baseCatalog.isFile() ? serialOf(baseCatalog) : null;
+        if (userSerial != null && (baseSerial == null || userSerial > baseSerial)) return userCatalog;
+        if (baseCatalog.isFile()) return baseCatalog;
+        return null;
+    }
+
+    /** The {@code serial=<n>} of the first comment line that carries one; null when there is none. */
+    @Nullable
+    private static Long serialOf(@NonNull File catalog) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+            Files.newInputStream(catalog.toPath()), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.startsWith("#")) continue;
+                Long serial = serialOfComment(line);
+                if (serial != null) return serial;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Long serialOfComment(@NonNull String comment) {
+        int at = comment.indexOf("serial=");
+        if (at < 0) return null;
+        int end = at + "serial=".length();
+        int start = end;
+        while (end < comment.length() && Character.isDigit(comment.charAt(end))) end++;
+        if (end == start) return null;
+        try {
+            return Long.parseLong(comment.substring(start, end));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     /** The text of the newer of the two lists, or null when there is none to read. */
     @VisibleForTesting
     @Nullable
     static String current(@NonNull File shipped, @NonNull File refreshed) {
         try {
-            File list = PrivilegedCatalog.pick(shipped, refreshed);
+            File list = pick(shipped, refreshed);
             return list == null ? null : new String(Files.readAllBytes(list.toPath()), StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException e) {
             return null;
