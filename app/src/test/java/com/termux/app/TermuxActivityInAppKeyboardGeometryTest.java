@@ -432,6 +432,22 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertNull("the launcher is behind another app", host.shellInFront());
     }
 
+    /** Mouse mode's touchpad, Back to the app and the display's return after a stop all ask this. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theDisplayIsInFrontWhileItsWindowIs() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertFalse(displayInFront());
+        desktop.openDisplay();
+        assertTrue(displayInFront());
+        assertTrue(desktop.adoptShell(runningShell(), true));
+        assertFalse("a terminal beside it has the keys", displayInFront());
+    }
+
+    private boolean displayInFront() {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "isDisplayWindowInFront");
+    }
+
     /** A shell the service holds, with no process: a JVM test has no code for one. */
     private com.termux.terminal.TerminalSession runningShell() {
         com.termux.terminal.TerminalSession shell = new com.termux.terminal.TerminalSession("sh", "/",

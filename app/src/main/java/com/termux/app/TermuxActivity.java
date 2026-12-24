@@ -1738,8 +1738,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled();
             }
             @Override public boolean isDisplayTypingTargetInFront() {
-                return TermuxActivity.this.isDisplayTypingTargetInFront(
-                    isDisplayWindowInFront());
+                return isDisplayWindowInFront();
             }
             @Nullable @Override public com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard inAppKeyboard() {
                 return mInAppKeyboard;
@@ -2910,12 +2909,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applySeamlessStatusBackgroundModeIfNeeded();
         applyTerminalSurfaceAppearance();
         if (mControlBar != null) mControlBar.setInFront(true);
-        // onStop let go of the display's surface; nothing else re-attaches it when the wall
-        // already rests on the Display place, and a display whose surface is not attached takes
-        // no touch and misses every setting changed while we were away.
-        if (mDisplayServer.controller() != null && isDisplayWindowInFront() && !mPaneWallController.wall().isMoving()) {
-            mDisplayPages.attach();
-        }
+        // onStop let go of the display's surface, and no focus change comes to take it up again: a
+        // display whose surface is not attached stands frozen and takes no touch.
+        mDisplayPages.resume();
         // The default home can have been changed while we were stopped.
         mDefaultHomeApp = null;
         syncRecentsVisibilityPolicy();
@@ -15937,13 +15933,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.terminal.keybind.TrmxHintCardPresenter trmxCard = trmxHintCard();
             // The keyboard says Shift only when it changes: the strip hears it wherever it happens.
             if (trmxCard != null) trmxCard.setOnScreenShift(modifiers.isShift());
-            // Over the display the modifiers are X's; the terminal's hint strip stays down.
-            if (isDisplayWindowInFront()) return;
             // The hint card answers the held leader or Ctrl+Alt.
             if (trmxCard != null) {
                 trmxCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
                 return;
             }
+            // Over the display the modifiers are X's; the terminal's hint strip stays down.
+            if (isDisplayWindowInFront()) return;
             mKeybindHintPresenter.onInAppModifiersChanged(modifiers);
         }
 
@@ -20812,7 +20808,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Whether the settled place is the display window, with a display attached to type into. */
     private boolean isDisplayWindowTyping() {
-        return isDisplayTypingTargetInFront(settledWallPage() == com.termux.app.page.PageKind.DISPLAY)
+        return isDisplayWindowInFront()
             && mDisplayServer.controller() != null
             && mPaneWallController != null && mPaneWallController.displayWindow() != null;
     }
@@ -24481,12 +24477,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the wall is on a Display page (ADR 0015, A3b): what the keyboard's form, the keys
-     * and help read as "the display is in front". Mid-slide, the page the wall committed to.
+     * Whether the window in front is the Display's: what mouse mode's touchpad, the keyboard's
+     * route, the typing claim, Back and the focus hand-back read as "the display is in front".
      */
     private boolean isDisplayWindowInFront() {
-        return mPaneWallController != null
-            && mPaneWallController.currentPage() == com.termux.app.page.PageKind.DISPLAY;
+        return mTilingDesktop != null
+            && mTilingDesktop.frontKind() == com.termux.app.tiling.PaneKind.DISPLAY;
     }
 
     /** The row place of the window in front, a Linux window's included (#392). */
@@ -24910,7 +24906,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * true when it did, so a caller that would hand it to a terminal pane leaves it be.
      */
     private boolean returnFocusToDisplayWindow() {
-        if (!isDisplayTypingTargetInFront(settledWallPage() == com.termux.app.page.PageKind.DISPLAY)) return false;
+        if (!isDisplayWindowInFront()) return false;
         com.termux.x11.LorieView display = mDisplayKeys.displayView();
         if (display == null) return false;
         display.requestFocus();
@@ -24968,27 +24964,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The display's view holds the keys on its own window at rest, where they are X's: the wall's
-     * Display place, or Trmx's Display window in front (the wall does not lay that one out). An
-     * open palette over it is offered them first ({@link #consumeDisplayWindowKey}), and they stay
-     * with the display when it closes.
+     * The display's view holds the keys on its own window, where they are X's. An open palette over
+     * it is offered them first ({@link #consumeDisplayWindowKey}), and they stay with the display
+     * when it closes.
      */
     private boolean isDisplayKeyHolderShowing() {
         View focus = getCurrentFocus();
         return focus instanceof com.termux.x11.LorieView && focus.isShown()
-            && isDisplayTypingTargetInFront(isDisplayWindowInFront());
-    }
-
-    /**
-     * Whether a Display is the typing target in front: the wall's Display place ({@code
-     * wallOnDisplay}) or Trmx's Display window in front. The one answer the keyboard's route, its
-     * room band, the typing claim and the focus hand-back read ({@link
-     * com.termux.app.x11.DisplayTypingTarget}).
-     */
-    private boolean isDisplayTypingTargetInFront(boolean wallOnDisplay) {
-        return com.termux.app.x11.DisplayTypingTarget.inFront(wallOnDisplay,
-            mTilingDesktop != null
-                && mTilingDesktop.frontKind() == com.termux.app.tiling.PaneKind.DISPLAY);
+            && isDisplayWindowInFront();
     }
 
     /**
@@ -30000,6 +29983,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                             .TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
                                     }
                                 }
+                                // Mouse mode's touchpad stands over the display's window alone.
+                                mTouchpad.syncDisplayTouchpad();
+                                applyPlaceSystemImeOwner();
                             }
                             @Override public void parked() {
                                 mDisplayPages.leave();
