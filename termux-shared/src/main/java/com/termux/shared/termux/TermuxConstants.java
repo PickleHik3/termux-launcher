@@ -356,7 +356,7 @@ public final class TermuxConstants {
      * Termux package name
      */
     // Default: "com.termux"
-    public static final String TERMUX_PACKAGE_NAME = "io.vaj.tl";
+    public static final String TERMUX_PACKAGE_NAME = "io.trmx.tl";
 
     /**
      * Termux GitHub repo name

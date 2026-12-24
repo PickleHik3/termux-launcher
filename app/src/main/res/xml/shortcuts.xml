@@ -18,7 +18,7 @@
         tools:targetApi="n_mr1">
         <intent
             android:action="android.intent.action.RUN"
-            android:targetPackage="io.vaj.tl"
+            android:targetPackage="io.trmx.tl"
             android:targetClass="com.termux.app.TermuxActivity"
             android:name="android.shortcut.conversation"/>
     </shortcut>
@@ -31,10 +31,10 @@
         tools:targetApi="n_mr1">
         <intent
             android:action="android.intent.action.RUN"
-            android:targetPackage="io.vaj.tl"
+            android:targetPackage="io.trmx.tl"
             android:targetClass="com.termux.app.TermuxActivity"
             android:name="android.shortcut.conversation">
-            <extra android:name="io.vaj.tl.app.failsafe_session" android:value="true"/>
+            <extra android:name="io.trmx.tl.app.failsafe_session" android:value="true"/>
         </intent>
     </shortcut>
 
@@ -46,7 +46,7 @@
         tools:targetApi="n_mr1">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="io.vaj.tl"
+            android:targetPackage="io.trmx.tl"
             android:targetClass="com.termux.app.activities.SettingsActivity"
             android:name="android.shortcut.conversation"/>
     </shortcut>

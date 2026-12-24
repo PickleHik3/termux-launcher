@@ -42,7 +42,7 @@ android {
         || Boolean.parseBoolean(project.property('x11Server').toString())
 
     defaultConfig {
-        applicationId "io.vaj.tl"
+        applicationId "io.trmx.tl"
         buildConfigField "String", "LITERT_LM_VERSION", "\"${project.ext.litertLmVersion}\""
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
@@ -68,7 +68,7 @@ android {
         buildConfigField "boolean", "WAYLAND_DISPLAY", String.valueOf(waylandEnabled)
 
         manifestPlaceholders = [
-            TERMUX_PACKAGE_NAME    : "io.vaj.tl",
+            TERMUX_PACKAGE_NAME    : "io.trmx.tl",
             TERMUX_APP_NAME        : "Termux:Monet",
             TERMUX_API_APP_NAME    : "Termux:API",
             TERMUX_GUI_APP_NAME    : "Termux:GUI",
@@ -88,9 +88,9 @@ android {
                 enable ((gradle.startParameter.taskNames.any { it.contains("Debug") || it.contains("Staging") } && splitAPKsForDebugBuilds == "1") ||
                     (gradle.startParameter.taskNames.any { it.contains("Release") } && splitAPKsForReleaseBuilds == "1"))
                 reset()
-                // The io.vaj.tl bootstrap is available only for aarch64. Do not publish APKs
-                // that can install on unsupported architectures and then fail during bootstrap.
-                include 'arm64-v8a'
+                // Only the ABIs assets/repath carries a tl-repath for: without it the stock
+                // bootstrap cannot be moved to this application id.
+                include 'x86_64', 'arm64-v8a'
                 universalApk false
             }
         }
@@ -757,9 +757,9 @@ tasks.named("preBuild").configure {
     dependsOn tasks.named("generateLicenseResources")
 }
 
-// The VAJ bootstrap is NOT embedded in the APK. It is downloaded and SHA-256 verified on first run
-// by TermuxInstaller (openBootstrapInputStream), mirroring how the com.termux edition fetches its
-// bootstrap at runtime. Keep the URL/hash there in sync with the accepted bootstrap.
+// The bootstrap is Termux's own, downloaded on first run and rewritten for this application id by
+// tl-repath (TermuxInstaller.moveToThisPackage). An id of another length does not work, and a new
+// id needs repath/build.sh run with NEW=<id>.
 
 // $PREFIX/bin/termux-x11 hands app_process a few kilobytes of dex that finds this APK, checks
 // its signature and calls CmdEntryPoint.main. It is not installable and is not a dependency:
