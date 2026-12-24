@@ -240,6 +240,9 @@ final class LandingSlide {
         /** Whether its title bar is the line over a bare window then, or none. */
         boolean lined();
 
+        /** The pane's own bar goes along: to the title line this look wears, or from the one worn now. */
+        void takeBar();
+
         /** The room its terminal has then short of the frame's top and bottom, into {@code out}. */
         void roomIn(@NonNull float[] out);
 
@@ -255,6 +258,12 @@ final class LandingSlide {
         if (!mSplit || mEnded || mOpening.contains(frame) || !mFrames.contains(frame)) return false;
         mBareAtEnd.put(frame, look);
         return true;
+    }
+
+    /** {@code frame}'s bar goes along to the look held for it ({@link #holdBare}). */
+    void takeBar(@NonNull TilingDesktopView.PaneFrame frame) {
+        EndLook look = mBareAtEnd.get(frame);
+        if (look != null) look.takeBar();
     }
 
     /** The page's room narrows from a bare window's, or full screen's, at the end: until then the frames slide in from its edges. */
@@ -931,7 +940,7 @@ final class LandingSlide {
         EndLook look = mBareAtEnd.get(frame);
         if (look != null) {
             r[13] = frame.nearLine();
-            r[14] = look.bare() ? 1f : 0f;
+            r[14] = look.lined() ? 1f : 0f;
         }
         ViewGroup.LayoutParams laid = frame.getLayoutParams();
         float[] now = new float[3];
@@ -948,6 +957,12 @@ final class LandingSlide {
         // Where a bare window shows them they go on up to its top; elsewhere the grid is the first.
         boolean history = look == null ? frame.historyBand() : look.history();
         r[17] = rows <= 0f ? 0f : history ? end[1] + rows : rows;
+        if (mFull) {
+            // Back from full screen its rows went by there: the bare look lands with them, or they fade in from nothing.
+            if (rows <= 0f && history) r[17] = end[1];
+            // On the way in those a bare window shows are there from the first frame.
+            if ((mFrom == null || !mFrom.containsKey(frame)) && frame.historyBand()) r[16] = now[1];
+        }
         if (frame == mCarriedFrame) {
             r[10] = r[15];
             r[11] = r[12];
@@ -961,9 +976,9 @@ final class LandingSlide {
         else frame.roomLaid(room);
         r[22] = room[0];
         r[23] = room[1];
-        // Full screen has no title bar; over a bare window its line takes the bar in as it lands.
+        // Full screen has no title bar. One that does not go along to its title line comes with that as it lands.
         r[27] = frame.barShown();
-        r[28] = frame.barStays() && !(mFull && look != null && look.lined()) ? 1f : 0f;
+        r[28] = frame.barStays() && !(mFull && look != null && look.lined() && frame.lineShare() < 0f) ? 1f : 0f;
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */

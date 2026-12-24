@@ -4472,8 +4472,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         @Override public boolean history() {
                             return frame.showsHistory(wears, history, reachPx, clear);
                         }
+
+                        @Override public void takeBar() {
+                            frame.takeBarAlong(wears ? line : null, clear);
+                        }
                     })) {
-                    frame.takeBarAlong(wears ? line : null, clear);
+                    slide.takeBar(frame);
                     continue;
                 }
                 frame.setBare(wears, reachPx, below, history, line, clear);
@@ -4534,8 +4538,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     TilingTabStrip.Tab tab = tabs.get(id);
                     if (tab != null) line.add(tab);
                 }
-                if (full && slide.holds(frame) && !slide.opens(frame) && !line.isEmpty()) frame.turnBar(true);
+                boolean turns = full && slide.holds(frame) && !slide.opens(frame) && !line.isEmpty();
+                if (turns) frame.turnBar(true);
                 frame.setTabBar(line, strip.shown, maximised.contains(strip.shown), mTabListener);
+                // Back from full screen it had no bar to take along as its look was held.
+                if (turns) slide.takeBar(frame);
                 mTabBarScratch.add(strip.shown);
             }
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
@@ -4919,11 +4926,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * now, 0 to 1, each pane counted against its own width (or the viewport's, if wider): one
          * whole at rest, two halves mid-swipe between two of them. A bare window's title line shows
          * as much (spec 2026-12-16, a swipe between a bare and a split window), and as near as a
-         * splitting window's bar stands to it. None on a page with a full-screen pane.
+         * splitting window's bar stands to it. None on a page with a full-screen pane, once that has landed.
          */
         float lineShare() {
             float width = mViewport.getWidth();
-            if (mFullScreen || width <= 0f) return 0f;
+            if (mFullScreen && !barOnItsWay() || width <= 0f) return 0f;
             float x = mStrip.getLeft() + mStrip.getTranslationX();
             float share = 0f;
             for (PaneFrame frame : mFrames.values()) {
@@ -5345,6 +5352,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * {@code clear} of the camera.
          */
         void takeBarAlong(@Nullable BareLine to, @Nullable TopClear clear) {
+            // The line it goes to was told its place behind the render that sent it there.
+            if (mBarLine != null && to != null) mBarLine = to;
             if (mBarLine != null || !hasTabBar()) return;
             boolean leaves = to == null && inLine();
             if (!leaves && (to == null || inLine() || to.atBottom != titleBarAtBottom())) return;
@@ -5391,7 +5400,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Where the content's room starts as the pane is shown: below a top bar, wherever that is on its way. */
         private float roomTopPx() {
-            return !topBarOnItsWay() ? getPaddingTop()
+            return !topBarOnItsWay() ? mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop()
                 : mTabBar.topOffset() + barDownPx() + Math.round(mTabBar.heightPx());
         }
 
@@ -6272,7 +6281,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // A terminal that reaches up under the top row goes on showing there, over the bar that leaves.
                 boolean above = topBarLeaves() && terminalReachesUp();
                 canvas.clipRect(getPaddingLeft(), above ? 0f : roomTopPx(), shownWidth() - getPaddingRight(),
-                    shownHeight() - getPaddingBottom());
+                    shownHeight() - (mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom()));
                 if (above) canvas.clipOutRect(0f, roomTopPx() - Math.round(mTabBar.heightPx()), shownWidth(), roomTopPx());
                 super.dispatchDraw(canvas);
                 canvas.restoreToCount(saved);

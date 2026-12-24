@@ -1513,6 +1513,73 @@ public class TilingDesktopTest {
         }
     }
 
+    /** The lines a lone window shows over its grid, under its title: gone in the first frame to full screen, faded in after the way back. */
+    @Test public void theLinesUnderTheTitleStayOnTheWayToFullScreenAndBack() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.setTopRowShowsHistory(true);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        com.termux.view.TerminalView terminal = window.terminal();
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(terminal);
+        idle();
+        fill(terminal);
+        assertTrue("shown at rest", window.historyBand());
+        int over = window.textTopInsetPx();
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        assertTrue("drawn", terminal.linesAbovePx() >= over);
+        assertTrue("and whole in the first frame", terminal.gridTopPx() - terminal.getClipBounds().top >= over);
+        landSlides();
+        idle();
+        assertEquals(0, terminal.linesAbovePx());
+
+        int[] landed = {-1};
+        ((TilingDesktopView) desktop.view()).setSplitLanded((frame, pane) -> landed[0] = terminal.linesAbovePx());
+        assertTrue(desktop.setFrontFullScreen(false));
+        landSlides();
+        idle();
+        assertTrue("there as it lands: " + landed[0], landed[0] > 0);
+        assertEquals("and end with it", 0, terminal.linesAbovePx());
+    }
+
+    /** With the title bars at the bottom the last line stood cut in half there until the pane landed. */
+    @Test public void theLastLineShowsWholeAsItsTitleGoesFromUnderIt() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(titleBarLook(true)));
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1900, 1000, 1940), 0f, true);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        com.termux.view.TerminalView terminal = window.terminal();
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(terminal);
+        idle();
+        fill(terminal);
+        int bar = window.getPaddingBottom();
+        assertTrue("room for the title: " + bar, bar > 0);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        int tint = 0x40FFFFFF;
+        ((android.graphics.Paint) fieldOf(window, "mDragGround")).setColor(tint);
+        ((ViewGroup) window).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        holdAt(desktop, 1f);
+        int shown = Math.round(window.shownHeight());
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            window.getWidth(), shown, android.graphics.Bitmap.Config.ARGB_8888);
+        window.draw(new android.graphics.Canvas(drawn));
+        for (int y = shown - 3 * bar; y < shown - 2; y++) {
+            assertEquals("the shell's ground once, row " + (shown - y) + " from the bottom", 0x40,
+                android.graphics.Color.alpha(drawn.getPixel(window.getWidth() / 2, y)), 1);
+        }
+    }
+
     /** Fills the shell's screen as it is laid out, with a hundred lines above it. */
     private static void fill(com.termux.view.TerminalView terminal) {
         int columns = (int) (terminal.getWidth() / terminal.mRenderer.getFontWidth());
@@ -1760,6 +1827,40 @@ public class TilingDesktopTest {
         idle();
         assertEquals("whole again", 1f, share[0], 0f);
         assertFalse("it never fades", faded[0]);
+    }
+
+    /** Full screen takes a lone window's title line with it, and back: it came back whole in the last frame. */
+    @Test public void aTitleLineGoesWithItsWindowToFullScreenAndBack() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        float[] share = {-1f};
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
+        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        assertEquals("whole at rest", 1f, share[0], 0f);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertLineGoes(desktop, share, 1f, 0f);
+        landSlides();
+        idle();
+        assertFalse("no title in full screen", window.hasTabBar());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        // Turned meanwhile: the row says where its line stands now as it comes back.
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 90, 1000, 130), 0f, false);
+        assertLineGoes(desktop, share, 0f, 1f);
+        assertEquals("its title whole as it gets there", 1f, window.barShown(), 0.001f);
+        float there = window.getTop() + window.getTranslationY() + window.mTabBar.barBox().top + window.barDownPx();
+        landSlides();
+        idle();
+        assertEquals("no jump as it lands", there, window.getTop() + window.mTabBar.barBox().top, 1f);
+        assertTrue("on the line", window.inLine());
+        assertEquals("whole again", 1f, share[0], 0f);
     }
 
     /** Through {@code desktop}'s slide the line's {@code share} goes from {@code from} to {@code to}, no step large. */
