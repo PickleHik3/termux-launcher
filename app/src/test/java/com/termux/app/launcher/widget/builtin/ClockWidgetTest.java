@@ -289,6 +289,9 @@ public class ClockWidgetTest {
                 if (Math.abs(w - h) > 1.5f) failures.add(where + ": the dial is not round");
                 break;
             }
+            case BAUHAUS:
+                if (Math.abs(w - h) > 1.5f) failures.add(where + ": the dial is not round");
+                break;
             case NUMERALS: {
                 float[] sizes = faceView.numeralsSizesPx();
                 if (sizes[2] > w + 0.5f) failures.add(where + ": numerals run " + sizes[2] + "px");

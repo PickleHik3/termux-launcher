@@ -97,6 +97,15 @@ public class PointersCancelTest
   }
 
   @Test
+  public void aPressInASideStripTypesNothingWhenTheHostTakesItForItsPopup()
+  {
+    pointers.onTouchDown(20f, 20f, 0, letter);
+    pointers.dropPresses();
+    pointers.onTouchCancelCommit(40f, 960f);
+    assertTrue(handler.ups.toString(), handler.ups.isEmpty());
+  }
+
+  @Test
   public void aPlainReleaseStillTypesTheSpace()
   {
     pointers.onTouchDown(300f, 20f, 0, space);

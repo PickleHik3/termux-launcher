@@ -17,19 +17,23 @@
     <string name="bw_calendar_tomorrow">Tomorrow</string>
     <string name="bw_calendar_all_day">All day</string>
     <string name="bw_calendar_today">Today</string>
-    <string name="bw_calendar_previous_month">Previous month</string>
-    <string name="bw_calendar_next_month">Next month</string>
-    <string name="bw_calendar_this_month">Back to this month</string>
     <string name="bw_calendar_untitled">(No title)</string>
 
-    <!-- The Calendar widget: headings, and two labels joined on one line. -->
-    <string name="bw_calendar_next_up">Next up</string>
+    <!-- The Calendar widget: labels joined on one line. -->
     <string name="bw_calendar_joined">%1$s · %2$s</string>
+    <!-- A weekday and the number of its week. -->
+    <string name="bw_calendar_week">%1$s, week %2$d</string>
 
-    <!-- The Calendar widget's gear: what the 2×2 shows. -->
+    <!-- The Calendar widget's settings: what it shows at 2×2, and at 4×2. -->
     <string name="bw_calendar_view">At 2×2</string>
     <string name="bw_calendar_view_events">Events</string>
     <string name="bw_calendar_view_month">Month</string>
+    <string name="bw_calendar_view_dots">Dots</string>
+    <string name="bw_calendar_view_date">Date</string>
+    <string name="bw_calendar_wide">At 4×2</string>
+    <string name="bw_calendar_wide_weeks">Five weeks</string>
+    <string name="bw_calendar_wide_almanac">Almanac</string>
+    <string name="bw_calendar_wide_day">Day</string>
 
     <!-- The Calendar widget: what a screen reader says. -->
     <string name="bw_calendar_cd_agenda">%1$s. %2$s</string>

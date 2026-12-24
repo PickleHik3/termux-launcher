@@ -85,15 +85,11 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 - **The keyboard follows text fields.** Tapping a text field on the
   display brings the keyboard up and tapping elsewhere puts it down; see
   [The keyboard follows text fields](#the-keyboard-follows-text-fields).
-- **The keyboard floats.** In either orientation the keyboard comes up over the display instead
-  of squeezing it, so the picture keeps the size it was given and nothing on it moves as you type,
-  whether the keyboard came up from a text field or by hand. To make room for the keyboard
-  instead, press the keyboard mode button on the touchpad (shown on the pad while the keyboard is
-  docked); it switches the orientation the phone is in, and each orientation keeps its own. If an
-  older version left the display making room in portrait without you choosing it, the update
-  puts it back to floating once; the same button switches it back.
-  Settings → Keyboard & input → Input → Keyboard behaviour (Overlay or Resize display) sets both orientations
-  at once.
+- **Room for the keyboard.** A docked keyboard stands under your windows, so the display gets
+  shorter while it is up and its full height back when it goes. A floating keyboard lies over the
+  display: the picture keeps its size and nothing on it moves as you type. **Form**, on the
+  keyboard card's Layout tab, picks between them; see [Keyboard](Keyboard.md). **Keyboard behaviour**
+  (Overlay or Resize display) and the touchpad's keyboard mode button change nothing in 2.0.
 - **The controls.** Hold a corner of the display and a small tab of buttons drops out of it: power
   starts or stops the display, the cog opens its settings, and the others open edit mode and
   Help. A tap in the corner goes to the display, so a maximised window keeps its own controls
@@ -115,8 +111,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   pointer drawn over the window; a tap then a slide drags.
 - **Mouse mode.** The **Mouse mode** action (a Dock button, the in-app keyboard as a
   `tool:mouse.toggle` key, or a chord) swaps the keyboard for a touchpad of the same size while
-  the display is showing. Over a split keyboard the parting widens instead and the touchpad
-  stands in it, so both halves keep typing. Its gestures are a laptop's: a finger moves the pointer and a tap
+  the display is showing. Its gestures are a laptop's: a finger moves the pointer and a tap
   clicks; hold, or tap and touch again, then move, to drag. Two fingers scroll, keep going after a
   fast lift, and pinch to zoom; two fingers tapping together click the right button. Three fingers
   tapping click the middle button, swiping left or right switch windows, and swiping down bring

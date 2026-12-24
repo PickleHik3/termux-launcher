@@ -1019,7 +1019,7 @@
     <string name="action_enable_background_image">Показать обои</string>
     <string name="action_disable_background_image">Скрыть обои</string>
     <string name="title_wallpaper_read_permission">Разрешить доступ к обоям</string>
-    <string name="msg_wallpaper_read_permission">Строка состояния, Dock и клавиатура размывают обои. Разрешите доступ к хранилищу, чтобы включить размытие.</string>
+    <string name="msg_wallpaper_read_permission">Dock и клавиатура размывают обои. Разрешите доступ к хранилищу, чтобы включить размытие.</string>
     <string name="action_wallpaper_read_permission_allow">Разрешить</string>
     <string name="action_wallpaper_read_permission_dismiss">Не сейчас</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Разрешите лаунчеру root-доступ, чтобы блокировать экран.</string>
@@ -1222,7 +1222,7 @@
     <string name="essential_rules_clears_pill">Очищает</string>
     <string name="termux_log_level_title">Уровень журнала</string>
     <string name="font_toggle_compact_size_title">Размер мелкого текста</string>
-    <string name="font_toggle_compact_size_summary">На какой размер переключает кнопка в строке состояния</string>
+    <string name="font_toggle_compact_size_summary">На какой размер переключает «Переключить размер текста»</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Авто, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Авто</string>
@@ -2209,7 +2209,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Поверх</string>
     <string name="display_touchpad_keyboard_mode_resize">Изменить размер</string>
     <string name="tool_extra_keys_edit">Изменить строку клавиш</string>
-    <string name="tool_desc_extra_keys_edit">Открывает редактор дополнительной строки клавиш терминала.</string>
+    <string name="tool_desc_extra_keys_edit">Открывает редактор Dock: дополнительные клавиши теперь там.</string>
     <string name="tool_window_new">Новое окно</string>
     <string name="tool_window_next">Следующее окно</string>
     <string name="tool_window_previous">Предыдущее окно</string>
@@ -2435,7 +2435,7 @@
     <string name="key_inspector_hint">Нажимайте клавиши. Для каждого события видны клавиша Android, занявшее её сочетание и отправленные байты.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Прокручивает к предыдущему приглашению оболочки. Нужна интеграция с оболочкой.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Прокручивает к следующему приглашению оболочки. Нужна интеграция с оболочкой.</string>
-    <string name="tool_desc_appearance_surface_editor">Настройка Dock, клавиатуры, строки состояния и терминала.</string>
+    <string name="tool_desc_appearance_surface_editor">Настройка Dock, клавиатуры и терминала.</string>
     <string name="tool_desc_app_open_settings">Открывает настройки лаунчера.</string>
     <string name="tool_app_open_help">Справка</string>
     <string name="tool_desc_app_open_help">Открывает справку по текущему месту: главный экран или терминал.</string>
@@ -3175,7 +3175,7 @@
     <string name="setup_cards_step_done">Готово: %s</string>
     <string name="setup_cards_step_pending">Не сделано: %s</string>
     <string name="setup_card_shizuku_name">Shizuku или root</string>
-    <string name="setup_card_shizuku_description">Подключите Shizuku или root для виджета CPU в строке состояния и блокировки экрана двойным касанием.</string>
+    <string name="setup_card_shizuku_description">Подключите Shizuku или root, чтобы видеть загрузку CPU в Dock и блокировать экран двойным касанием.</string>
     <string name="setup_card_shizuku_step">Запустите Shizuku и дайте доступ или разрешите root</string>
     <string name="setup_card_shizuku_guide">Как настроить Shizuku</string>
     <string name="setup_card_accessibility_name">Служба специальных возможностей</string>

@@ -35,11 +35,6 @@ public class LauncherInputCharPreferenceTest {
     }
 
     @Test
-    public void theSwitchIsOnByDefaultSoAnExistingStoreKeepsItsPrefix() {
-        assertEquals(true, TERMUX_APP.DEFAULT_APP_LAUNCHER_INPUT_CHAR_ENABLED);
-    }
-
-    @Test
     public void switchedOffOrBlankThereIsNoPrefix() {
         assertEquals(' ', TermuxAppSharedPreferences.searchPrefixChar(false, "%"));
         assertEquals(' ', TermuxAppSharedPreferences.searchPrefixChar(true, "  "));

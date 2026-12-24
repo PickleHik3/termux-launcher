@@ -1086,7 +1086,7 @@
     <string name="action_enable_background_image">Show wallpaper</string>
     <string name="action_disable_background_image">Hide wallpaper</string>
     <string name="title_wallpaper_read_permission">Allow wallpaper access</string>
-    <string name="msg_wallpaper_read_permission">The status bar, dock and keyboard blur your wallpaper. Allow storage access to turn the blur on.</string>
+    <string name="msg_wallpaper_read_permission">The Dock and keyboard blur your wallpaper. Allow storage access to turn the blur on.</string>
     <string name="action_wallpaper_read_permission_allow">Allow</string>
     <string name="action_wallpaper_read_permission_dismiss">Not now</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Allow root access for the launcher to lock the screen.</string>
@@ -1313,7 +1313,7 @@
 
             <!-- Split panes Category -->
     <string name="font_toggle_compact_size_title">Smaller text size</string>
-    <string name="font_toggle_compact_size_summary">What the status bar\'s text size button switches to</string>
+    <string name="font_toggle_compact_size_summary">What Switch text size changes a terminal to</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Auto, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Auto</string>
@@ -2398,7 +2398,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Overlay</string>
     <string name="display_touchpad_keyboard_mode_resize">Resize</string>
     <string name="tool_extra_keys_edit">Edit key row</string>
-    <string name="tool_desc_extra_keys_edit">Open the editor for the terminal extra-keys row.</string>
+    <string name="tool_desc_extra_keys_edit">Open the Dock editor, where the extra keys are now.</string>
     <string name="tool_window_new">New window</string>
     <string name="tool_window_next">Next window</string>
     <string name="tool_window_previous">Previous window</string>
@@ -2629,7 +2629,7 @@
     <string name="key_inspector_hint">Press keys. Each event shows the Android key, the binding that claimed it, and the bytes sent.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Scroll to the previous shell prompt. Needs shell integration.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Scroll to the next shell prompt. Needs shell integration.</string>
-    <string name="tool_desc_appearance_surface_editor">Tune the dock, keyboard, status bar, and terminal surfaces.</string>
+    <string name="tool_desc_appearance_surface_editor">Tune the Dock, keyboard and terminal surfaces.</string>
     <string name="tool_desc_app_open_settings">Open the launcher settings screen.</string>
     <string name="tool_app_open_help">Help</string>
     <string name="tool_desc_app_open_help">Open help for where you are: Home or the Terminal.</string>
@@ -3418,7 +3418,7 @@
     <string name="setup_cards_step_done">Done: %s</string>
     <string name="setup_cards_step_pending">Not done: %s</string>
     <string name="setup_card_shizuku_name">Shizuku or root</string>
-    <string name="setup_card_shizuku_description">Connect Shizuku or root for the CPU widget in the status bar and double-tap to lock the screen.</string>
+    <string name="setup_card_shizuku_description">Connect Shizuku or root to see CPU use in the Dock and to lock the screen with a double tap.</string>
     <string name="setup_card_shizuku_step">Start Shizuku and grant access, or allow root</string>
     <string name="setup_card_shizuku_guide">Shizuku setup guide</string>
     <string name="setup_card_accessibility_name">Accessibility service</string>

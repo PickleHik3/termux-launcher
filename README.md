@@ -30,8 +30,8 @@ Where a feature was ported from or inspired by another project, that project is 
 **The home screen**
 
 - Termux as the actual Android home launcher, the idea borrowed from [TEL](https://github.com/t-e-l/tel): the terminal is the home screen, with an app dock, a full app drawer (vertical, horizontal and category layouts, folders), Android widget pages and a Linux display beside it
-- An expandable status bar with sessions and window chips, live CPU, RAM and weather shown in the launcher's own icon family
-- Notification dots, pinned notification cards and a notification history for the shell
+- A Dock you lay out yourself: your apps, your windows, the keys a terminal needs, and live CPU, RAM and weather in the launcher's own icon family
+- Notification dots and a notification history for the shell
 - Looks and themes: Material You colours from your wallpaper (from [termux-monet](https://github.com/Termux-Monet/termux-monet)), glass surfaces with blur, edge light and corner radius you can tune per surface, icon packs, cursor trails, and theme templates (after [Noctalia](https://github.com/noctalia-dev/noctalia-shell)) so shell tools follow the wallpaper too
 - Backup and restore of your settings, config files and downloaded AI models
 
@@ -40,7 +40,7 @@ Where a feature was ported from or inspired by another project, that project is 
 - Kitty graphics (`timg -pk foo.jpg`, animations included) and Sixel images in the terminal
 - The [kitty](https://github.com/kovidgoyal/kitty) protocols, adapted from kitty's code: the kitty keyboard protocol, text sizing (OSC 66), hyperlinks (OSC 8), notifications and progress (OSC 99, OSC 9;4), clipboard read and write from programs (OSC 52 and the extended OSC 5522, pictures included), colour queries and multiple cursors; `kitten icat` and `kitten clipboard` work (kitty's remote control does not, there is no kitty to talk to)
 - Fonts the kitty way: an in-app font picker installs Nerd Fonts and writes a kitty-style `fonts.conf`, with fallback fonts, ligatures, variable axes and clean box drawing
-- Native sessions, windows, recursive split and floating panes, layouts and workspace restore (**Ctrl + Alt** is the default keybind); tiling after [Hyprland](https://github.com/hyprwm/Hyprland), the focused pane after [focus.nvim](https://github.com/nvim-focus/focus.nvim), terminal padding after [Ghostty](https://github.com/ghostty-org/ghostty)
+- Workspaces with tiled and floating panes that you can save and open again (**Ctrl + Alt** is the default keybind); tiling after [Hyprland](https://github.com/hyprwm/Hyprland), the focused pane after [focus.nvim](https://github.com/nvim-focus/focus.nvim), terminal padding after [Ghostty](https://github.com/ghostty-org/ghostty)
 - Touch that reaches desktop TUIs. Drags scroll mouse-aware programs and taps click, as in Termux; the difference is a short press-and-hold that hands the finger to the program as a held mouse button, so programs written for a desktop mouse work by touch: select in vim, click around lazygit, drag a pane edge. Mouse mode turns the whole screen into a mouse for programs that take one
 - A searchable command palette for actions, apps and contacts, a tmux-style leader key, modal keymaps and on-screen key hints
 - Quick select of URLs, paths and hashes on screen; scrollback search and vim-style copy mode (work in progress)
@@ -50,7 +50,7 @@ Where a feature was ported from or inspired by another project, that project is 
 
 **Typing**
 
-- A built-in terminal keyboard on fresh installs: a trimmed [Unexpected Keyboard](https://github.com/Julow/Unexpected-Keyboard) by Jules Aguillon embedded in the app, docked, floating or split, with an extra-keys row and a Fn layer; the Android keyboard and no keyboard are a switch away
+- A built-in terminal keyboard on fresh installs: a trimmed [Unexpected Keyboard](https://github.com/Julow/Unexpected-Keyboard) by Jules Aguillon embedded in the app, docked or floating, with a Fn layer, and more keys as buttons in the Dock; the Android keyboard and no keyboard are a switch away
 - Edit, reset and create keyboard layouts in Settings and cycle through them from the space bar
 - The keyboard's paste key can paste the screenshot you just took on Android: only the latest fresh screenshot is offered, it lands as a file path under the terminal's tmp folder, and a plain paste still gives you the clipboard text
 
@@ -71,10 +71,10 @@ The models run in the launcher's own runtime, on Google's [LiteRT-LM](https://gi
   - **fastfetch** with **animated GIF logos** drawn through kitty graphics
   - **btop** that sees the whole phone, run as the shell user through Shizuku
   - **terminal-browser** (a fork of [zenbu-labs/terminal-browser](https://github.com/zenbu-labs/terminal-browser)): a real browser in a pane beside your shell, with touch, and an agent CLI (`terminal-browser action`) that lets a coding agent open pages, read them and click through them
-  - The **termux-launcher agent skill**: Claude Code, Codex, OpenCode or pi learn to run their work in a pane or window beside you, split and arrange panes, notify you and show progress, show images, open terminal-browser, answer questions about the launcher, and read their answers aloud with the on-device voice
+  - The **termux-launcher agent skill**: Claude Code, Codex, OpenCode or pi learn to run their work in a pane or window beside you, split and arrange panes, notify you, show images, open terminal-browser, answer questions about the launcher, and read their answers aloud with the on-device voice
   - **Claude Code**, **opencode v2** and **Codex** made to run on Android (the first two through a patched musl loader, Codex from Termux's own package), and [herdr](https://github.com/herdrdev/herdr), a workspace that keeps agents running after you close the terminal
   - A fish shell setup with the store's own prompt (Pure's layout, Nerd Font icons, your wallpaper's colours), eza and zoxide; [sigye](https://github.com/am2rican5/sigye), kitten, and the Termux:API commands without the Termux:API app
-- Optional Shizuku integration: screen lock, CPU usage in the status bar, and a privileged lane for tools such as btop
+- Optional Shizuku integration: screen lock, CPU usage in the Dock, and a privileged lane for tools such as btop
 
 ## Editions
 

@@ -13,10 +13,17 @@ fall short. It is an opt-in per widget, offered by every widget with a Glass row
 Clear stop does not turn it on.
 _Avoid_: Clear (that is a Look stop), transparent, no card
 
+**Calendar design**:
+What the Calendar draws at a size. The 2×2 and the 4×2 are each set to one of several (Events, Month,
+Dots, Date; Five weeks, Almanac, Day) and keep their choice when the widget is resized; the other
+sizes have one each. Where a design's numbers would be too small to read, a simpler one takes over.
+_Avoid_: calendar view, mode, Agenda and Calendar month (the two widgets the Calendar replaces)
+
 **Clock face**:
-One of the designs a clock is drawn in: Analog, Numerals, Slab, Flip, LCD, LED matrix, Tape and
-Minimal, the same designs on the Dock's Clock item and on the Clock widget. A new Clock widget starts on the
-Dock's current face, and from then on each is chosen on its own.
+One of the designs a clock is drawn in: Analog, Bauhaus, Numerals, Slab, Flip, LCD, LED matrix, Tape
+and Minimal on the Clock widget; the Dock's Clock item offers those that read at its sizes, without
+Bauhaus, Numerals and Tape. A new Clock widget starts on the Dock's current face, and from then on
+each is chosen on its own.
 _Avoid_: clock style (the setting's old name), skin, Analog clock and Digital clock (the two widgets
 the Clock replaces)
 

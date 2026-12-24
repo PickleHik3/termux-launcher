@@ -136,7 +136,7 @@ final class ClockLayoutPlanner {
             left = addZones(span, inner, fontScale, zones, measure, face != ClockFace.FLIP,
                 parts);
         }
-        if (face == ClockFace.ANALOG) {
+        if (face.isDial()) {
             dial(span, left, texts, parts);
         } else {
             digital(span, left, texts, faceMeasure, parts);
@@ -238,7 +238,7 @@ final class ClockLayoutPlanner {
         texts.addUnder(inner.left, top + faceHeight, inner.width, false, parts);
     }
 
-    // ----- the Analog face ------------------------------------------------------------------
+    // ----- the dials ------------------------------------------------------------------------
 
     /**
      * The round dial: alone and centred at 1×1; with the texts beside it on a card much wider than

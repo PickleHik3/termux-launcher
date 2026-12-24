@@ -1,45 +1,21 @@
 package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
-/** How each source's number becomes a {@link ReadingValue}. Pure. */
+/** How each source's number becomes what the readings draw. Pure. */
 public final class ReadingFormat {
 
     private ReadingFormat() {}
 
-    /** A load or charge in percent; null when unknown (below 0) so the reading is not offered. */
-    @Nullable
-    public static ReadingValue percent(@NonNull ReadingKind kind, int percent) {
-        if (percent < 0) return null;
-        return new ReadingValue(kind, String.valueOf(Math.min(100, percent)), "%");
+    /** A load or charge in percent, at most 100; {@link ReadingGlyphs#UNKNOWN} for one below 0. */
+    public static int percent(int percent) {
+        return percent < 0 ? ReadingGlyphs.UNKNOWN : Math.min(100, percent);
     }
 
-    /**
-     * The battery's charge: the chip's own text ({@code "87%"}, or {@code "--"} before the first
-     * reading) read back as a number; null while unknown.
-     */
-    @Nullable
-    public static ReadingValue battery(@NonNull String chipText) {
-        String digits = chipText.endsWith("%") ? chipText.substring(0, chipText.length() - 1) : chipText;
-        try {
-            return percent(ReadingKind.BATTERY, Integer.parseInt(digits.trim()));
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    /** The temperature in whole degrees, in Fahrenheit when asked; null when the weather is not known. */
-    @Nullable
-    public static ReadingValue weather(boolean valid, double celsius, boolean fahrenheit) {
-        if (!valid || Double.isNaN(celsius)) return null;
-        double degrees = fahrenheit ? celsius * 9d / 5d + 32d : celsius;
-        return new ReadingValue(ReadingKind.WEATHER, String.valueOf(Math.round(degrees)), "°");
-    }
-
-    /** Media has a session: the icon alone, no number. */
+    /** The temperature in whole degrees ("21°"), in Fahrenheit when asked; empty when the weather is not known. */
     @NonNull
-    public static ReadingValue media() {
-        return new ReadingValue(ReadingKind.MEDIA, "", "");
+    public static String weather(boolean valid, double celsius, boolean fahrenheit) {
+        if (!valid || Double.isNaN(celsius)) return "";
+        return Math.round(fahrenheit ? celsius * 9d / 5d + 32d : celsius) + "°";
     }
 }

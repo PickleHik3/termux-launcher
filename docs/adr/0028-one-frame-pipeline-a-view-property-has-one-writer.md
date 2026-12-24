@@ -6,6 +6,12 @@ amends: 0012 §1 and §6 (the crossing's work is the pipeline's scenes and write
 
 # One frame pipeline; a view property has one writer
 
+> Amended 2026-12-24: the order and the rule hold; two of the things they were written for are gone.
+> §6's layer 2 is the Dock, its top row and the keyboard, with no status bar, window chips or rows
+> of their own, and §9's Appearance editor is edit mode (ADR 0052). The bottom stack's scene is the
+> keyboard's (`place/KeyboardScene`), written by `KeyboardRenderer`; the pipeline's table is
+> `window/FrameStep`.
+
 Spec: [#253](https://github.com/PickleHik3/termux-launcher/issues/253), map [#236](https://github.com/PickleHik3/termux-launcher/issues/236). Index: `project-docs/active/window-restructure-2026-11-17.md`.
 
 The launcher's window was drawn by many writers and timed by many clocks: 31 pre-draw registrations in

@@ -79,8 +79,13 @@ public final class DisplayViewFocus {
         DISPLAY_AWAY,
         /** The display's view on its own window at rest: the keys are X's. */
         DISPLAY_SHOWING,
-        /** Any other view: a terminal on screen, a text field. */
+        /** Any other view: a terminal on screen, a text field, a view of the search's own. */
         OTHER,
+        /**
+         * A view that is not typed into, outside an open search: a widget, a Dock button. It keeps
+         * its keys (Enter and Space press it) until a search is open, which owns them all.
+         */
+        UNTYPED,
         /**
          * A terminal view that cannot type: off screen (its window minimized) or with no session
          * attached, which swallows every key. Either way the keys belong to the overlays.
@@ -110,9 +115,7 @@ public final class DisplayViewFocus {
      */
     @NonNull
     public static Route routeFor(@NonNull Holder holder, int keyCode, boolean terminalTypes) {
-        if (holder == Holder.OTHER || holder == Holder.DISPLAY_SHOWING) return Route.PASS;
-        if (keyCode == KeyEvent.KEYCODE_BACK) return Route.PASS;
-        return terminalTypes ? Route.TERMINAL : Route.OVERLAYS;
+        return routeFor(holder, keyCode, terminalTypes, true, false);
     }
 
     /**
@@ -131,7 +134,30 @@ public final class DisplayViewFocus {
                                  boolean terminalShown, boolean searchOpen) {
         if (holder == Holder.OTHER || holder == Holder.DISPLAY_SHOWING) return Route.PASS;
         if (keyCode == KeyEvent.KEYCODE_BACK) return Route.PASS;
+        if (holder == Holder.UNTYPED) return searchOpen ? Route.OVERLAYS : Route.PASS;
         if (searchOpen || !terminalShown) return Route.OVERLAYS;
         return terminalTypes ? Route.TERMINAL : Route.OVERLAYS;
+    }
+
+    /**
+     * Whether a key struck with the focus on a view that is not typed into is Android's, to move
+     * that focus: Tab always, an arrow unless it steps through a search's results. Android moves
+     * it only with a key the activity leaves, and an open search leaves none.
+     *
+     * @param arrowsSelect whether a search open beside the focus has results to step through
+     */
+    public static boolean movesFocus(int keyCode, int metaState, boolean arrowsSelect) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_TAB:
+                return (metaState & (KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON
+                    | KeyEvent.META_META_ON)) == 0;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                return !arrowsSelect;
+            default:
+                return false;
+        }
     }
 }

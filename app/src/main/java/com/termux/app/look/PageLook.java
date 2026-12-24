@@ -97,10 +97,10 @@ public final class PageLook {
             return values[slot.ordinal()][property.ordinal()];
         }
 
-        // The 15 pair values (status bar x4, keyboard x5, dock tint and grain, app bar opacity,
-        // extra keys blur, material and intensity), named as the preference getters were.
+        // Values named as the preference getters were.
 
         public int statusBarOpacity() { return value(SurfaceSlot.STATUS, SurfaceProperty.OPACITY); }
+
         /** The keyboard's whole-backdrop opacity (0..100); an unset value renders opaque (100). */
         public int inAppKeyboardBackdropOpacity() { return keyboardBackdropOpacity; }
 

@@ -36,8 +36,8 @@ import java.util.List;
  * and Home's pages from the activity, turns them into rows ({@link ControlBarRows}) and hands them
  * to its view; a touch on the view comes back here and goes to the desktop or the activity.
  *
- * <p>The reading slot ({@link ReadingSlot}) is wired by {@link #attachReadings}: a tap on it asks for
- * the next reading and a hold opens {@link ReadingCardView}.
+ * <p>The reading slot ({@link ReadingSlot}) is wired by {@link #attachReadings}: a tap or a hold on a
+ * reading opens {@link ReadingCardView}.
  *
  * <p>A hold on the place badge opens the Workspace's menu ({@link WorkspaceMenu}, #420); a held
  * button says what it does ({@link DockHintCard}); a hold on the bar's empty room does nothing.
@@ -3685,12 +3685,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void attachReadings(@NonNull ReadingSlot.Host host) {
         if (mReadings != null) return;
         mReadings = new ReadingSlot(mView.getContext(), host, new ReadingSlot.Sink() {
-            @Override public void onSlot(boolean shown, @Nullable ReadingValue value) {
+            @Override public void onSlot(boolean shown) {
                 mSlotShown = shown;
                 pushReading();
             }
 
-            @Override public void onAll(@NonNull ReadingSet set) {
+            @Override public void onAll() {
                 if (mReadingCard != null && mReadingCard.isOpen() && mReadings != null) {
                     mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
                 }
@@ -4408,7 +4408,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return (int) Math.floor(largest * 100f + 1e-3f);
     }
 
-    /** {@code bar.reading} or {@code bar.reading_kind} changed: the slot is read again. */
+    /** {@code bar.reading} changed: the slot is read again. */
     public void onReadingSettingChanged() {
         if (mReadings == null) return;
         mReadings.refresh();
@@ -4493,7 +4493,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onReading(@NonNull ControlBarView from, @Nullable ReadingKind glyph) {
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
-        // tapped, which has the exact ones; a reading that stands alone (media) still steps on.
+        // tapped, which has the exact ones.
         onReadingHeld(from, from.readingCell(), glyph);
     }
 
@@ -4536,7 +4536,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         // One popover at a time: it opens fresh on the tab of what was touched.
         mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
-        ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind(),
+        ReadingKind tab = StatusPopoverPage.openingTab(glyph,
             com.termux.app.statusbar.TopPaneFeed.getMedia() != null);
         // The dock stands above its reading cell by its padding: the gap is kept from the dock's
         // drawn top, not the cell's.

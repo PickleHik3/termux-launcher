@@ -6,6 +6,11 @@ amends: 0009's "nothing resizes on the swipe", by naming who guarantees it
 
 # One owner for the dock's measurements and dressing, measured from a snapshot of both halves
 
+> Amended 2026-12-24: the old Dock, its two halves and their rows are gone, and Dock geometry, Dock
+> rows and Stack layout with them. Where the one Dock stands is `controlbar/ControlBarPlacement`'s
+> answer (ADR 0038), and the keyboard's container has a pure answer of its own
+> (`place/KeyboardRoom`). The rule stands: one owner measures, and a slide is an input to it.
+
 _Two ADRs carry the number 0011. See also
 [0011: The launcher can wear a wallpaper of its own](0011-the-launcher-can-wear-a-wallpaper-of-its-own.md); a citation of
 ADR 0011 means whichever of the two its subject is._

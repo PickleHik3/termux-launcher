@@ -55,6 +55,8 @@ glossary file to read for it.
   restatement redundant. Assert what the user or the next layer sees; wiring (a repaint, a
   listener, a refresh call), constants and source text are left to the compiler and the device
   check. A bug only motion or a device shows is proven by the log or the recording instead.
+- An existing test that reads source text stays when no other test covers what it checks, even if it
+  has never gone red. Drop one only when another test covers it, or it only watches for a deleted name.
 - Open only the doc the task needs, and within it the section you need:
   - [building](docs/agents/building.md): build variants, installs, pong's install tiers;
   - [testing](docs/agents/testing.md): test scopes, device checks, owed checks;

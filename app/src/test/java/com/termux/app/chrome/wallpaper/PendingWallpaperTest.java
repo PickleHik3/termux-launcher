@@ -554,10 +554,6 @@ public class PendingWallpaperTest {
         assertNull(port.previous);
     }
 
-    @Test public void theCandidateBoundIsTheJournalBound() {
-        assertEquals(com.termux.app.journal.EditJournal.MAX_ENTRIES, PendingWallpaper.MAX_CANDIDATES);
-    }
-
     @Test public void thePhonesWallpaperIsTriedUndoneAndCommittedWithoutAPicture() throws IOException {
         FakeWallpaperPort port = new FakeWallpaperPort();
         port.requireFiles = true;

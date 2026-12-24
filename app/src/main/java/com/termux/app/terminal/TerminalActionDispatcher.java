@@ -1363,11 +1363,12 @@ public final class TerminalActionDispatcher {
             state.put("hasCurrentSession", host.currentSession() != null);
             List<TrmxPanes.Pane> panes = host.trmxPanes().panes();
             int current = -1;
-            for (int i = 0; i < panes.size(); i++) if (panes.get(i).current) current = i;
             int visible = 0;
             int floating = 0;
-            for (TrmxPanes.Pane pane : panes) {
-                if (current < 0 || !pane.place.equals(panes.get(current).place)) continue;
+            for (int i = 0; i < panes.size(); i++) {
+                TrmxPanes.Pane pane = panes.get(i);
+                if (pane.current) current = i;
+                if (!pane.onScreen) continue;
                 visible++;
                 if (pane.floating) floating++;
             }

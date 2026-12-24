@@ -139,6 +139,14 @@ and in the source files' own headers. The same texts are in the app's
   down to the letters of first launch's font sample, ship as
   `app/src/main/assets/fonts/sample/jetbrains-mono.ttf` and `fira-code.ttf`. The license texts are
   reproduced in THIRD_PARTY_LICENSES.txt.
+- **[League Gothic](https://github.com/theleagueof/league-gothic)**,
+  **[Google Sans Flex](https://github.com/googlefonts/googlesans-flex)** and
+  **[Gloock](https://github.com/duartp/gloock)** — SIL OFL 1.1 — Copyright 2010 The League Gothic
+  Project Authors; Copyright 2015 The Google Sans Flex Authors; Copyright 2022 The Gloock Project
+  Authors. One style of each, cut down to the characters the Calendar widget draws (digits; for
+  Gloock also Latin letters) and renamed, ships as
+  `app/src/main/assets/fonts/calendar/date-condensed.ttf`, `date-rounded.ttf` and
+  `date-serif.ttf`. The license texts are reproduced in THIRD_PARTY_LICENSES.txt.
 - **[Silero VAD](https://github.com/snakers4/silero-vad) v5.1.2** — MIT — Copyright 2020-present
   Silero Team. The voice key's speech detector, `app/src/main/assets/vad/silero_vad_v5.tflite`, is
   the 16 kHz graph of the upstream `silero_vad.onnx` rebuilt for LiteRT with its weights unchanged

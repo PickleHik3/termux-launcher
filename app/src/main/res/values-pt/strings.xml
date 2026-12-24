@@ -1005,7 +1005,7 @@
     <string name="action_enable_background_image">Mostrar papel de parede</string>
     <string name="action_disable_background_image">Ocultar papel de parede</string>
     <string name="title_wallpaper_read_permission">Permitir acesso ao papel de parede</string>
-    <string name="msg_wallpaper_read_permission">A barra de status, o Dock e o teclado desfocam seu papel de parede. Permita o acesso ao armazenamento para ligar o desfoque.</string>
+    <string name="msg_wallpaper_read_permission">O Dock e o teclado desfocam seu papel de parede. Permita o acesso ao armazenamento para ligar o desfoque.</string>
     <string name="action_wallpaper_read_permission_allow">Permitir</string>
     <string name="action_wallpaper_read_permission_dismiss">Agora não</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Permita o acesso root para o launcher bloquear a tela.</string>
@@ -1204,7 +1204,7 @@
     <string name="essential_rules_clears_pill">Limpa</string>
     <string name="termux_log_level_title">Nível de registro</string>
     <string name="font_toggle_compact_size_title">Tamanho do texto menor</string>
-    <string name="font_toggle_compact_size_summary">Para qual tamanho o botão da barra de status muda</string>
+    <string name="font_toggle_compact_size_summary">Para qual tamanho “Trocar tamanho do texto” muda um terminal</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Automático, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Automático</string>
@@ -2178,7 +2178,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Sobrepor</string>
     <string name="display_touchpad_keyboard_mode_resize">Redimensionar</string>
     <string name="tool_extra_keys_edit">Editar linha de teclas</string>
-    <string name="tool_desc_extra_keys_edit">Abre o editor da linha de teclas extras do terminal.</string>
+    <string name="tool_desc_extra_keys_edit">Abre o editor do Dock, onde agora ficam as teclas extras.</string>
     <string name="tool_window_new">Nova janela</string>
     <string name="tool_window_next">Próxima janela</string>
     <string name="tool_window_previous">Janela anterior</string>
@@ -2403,7 +2403,7 @@
     <string name="key_inspector_hint">Aperte teclas. Cada evento mostra a tecla do Android, o atalho que a usou e os bytes enviados.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Rola até o prompt anterior do shell. Precisa da integração com o shell.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Rola até o próximo prompt do shell. Precisa da integração com o shell.</string>
-    <string name="tool_desc_appearance_surface_editor">Ajusta o Dock, o teclado, a barra de status e o terminal.</string>
+    <string name="tool_desc_appearance_surface_editor">Ajusta o Dock, o teclado e o terminal.</string>
     <string name="tool_desc_app_open_settings">Abre as configurações do launcher.</string>
     <string name="tool_app_open_help">Ajuda</string>
     <string name="tool_desc_app_open_help">Abre a ajuda de onde você está: Início ou Terminal.</string>
@@ -3131,7 +3131,7 @@
     <string name="setup_cards_step_done">Feito: %s</string>
     <string name="setup_cards_step_pending">Não feito: %s</string>
     <string name="setup_card_shizuku_name">Shizuku ou root</string>
-    <string name="setup_card_shizuku_description">Conecte o Shizuku ou root para o widget de CPU na barra de status e o toque duplo que bloqueia a tela.</string>
+    <string name="setup_card_shizuku_description">Conecte o Shizuku ou root para ver o uso da CPU no Dock e bloquear a tela com um toque duplo.</string>
     <string name="setup_card_shizuku_step">Inicie o Shizuku e conceda o acesso, ou permita root</string>
     <string name="setup_card_shizuku_guide">Guia do Shizuku</string>
     <string name="setup_card_accessibility_name">Serviço de acessibilidade</string>

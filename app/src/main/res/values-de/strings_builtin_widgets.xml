@@ -19,7 +19,7 @@
     <string name="builtin_widget_notifications_description">Nachrichten und Personen zuerst, nach App gruppiert.</string>
     <string name="builtin_widget_tasks_description">Offene Aufgaben griffbereit und zum Abhaken.</string>
     <string name="builtin_widget_notes_description">Eine Notiz auf Home, die du zum Bearbeiten öffnest.</string>
-    <string name="builtin_widget_calendar_description">Was als Nächstes kommt, dann der ganze Monat.</string>
+    <string name="builtin_widget_calendar_description">Der Tag, die Woche oder der Monat und was als Nächstes kommt.</string>
     <string name="builtin_widget_terminal_description">Ein Terminal auf Home, in das du tippen kannst.</string>
     <string name="bw_glance_now">jetzt</string>
     <string name="bw_glance_in_minutes">in %1$d min</string>

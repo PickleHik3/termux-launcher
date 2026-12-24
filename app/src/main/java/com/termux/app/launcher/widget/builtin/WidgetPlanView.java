@@ -241,6 +241,7 @@ final class WidgetPlanView extends View {
             case CAUTION: return style.warm;
             case MOON: return style.primary;
             case RULE: return style.outlineVariant;
+            case ON_CHIP: return style.onPrimaryContainer;
             case FAINT: return androidx.core.graphics.ColorUtils.setAlphaComponent(style.onSurfaceVariant,
                 Math.round(android.graphics.Color.alpha(style.onSurfaceVariant) * FAINT_SHARE));
             case SOFT:

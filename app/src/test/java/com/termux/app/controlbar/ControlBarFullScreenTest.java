@@ -459,7 +459,6 @@ public class ControlBarFullScreenTest {
         boolean[] sampled = new boolean[1];
         bar.attachReadings(new ReadingSlot.Host() {
             @Override public boolean shown() { return true; }
-            @Override public void remember(@NonNull ReadingKind kind) { }
             @Override public boolean fahrenheit() { return false; }
             @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card, boolean processes) {
                 sampled[0] = wanted;

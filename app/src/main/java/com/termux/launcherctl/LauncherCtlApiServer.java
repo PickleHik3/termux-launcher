@@ -3397,7 +3397,7 @@ public class LauncherCtlApiServer {
             "  launcherctl pane open --no-focus -- htop   # a new pane next to the focused one\n" +
             "  id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)\n" +
             "  launcherctl notify --title Build '42 tests passed'   # the phone's notification shade\n" +
-            "  launcherctl progress 42; launcherctl progress clear  # the ring on this window's chip\n" +
+            "  launcherctl progress error; launcherctl progress clear  # marks this pane as needing you\n" +
             "  git diff | launcherctl clipboard copy               # onto the Android clipboard\n" +
             "  launcherctl keyboard show --source focus   # a text field took focus\n" +
             "  launcherctl keyboard hide --hold            # keep it down until this asks again\n" +
@@ -3550,9 +3550,9 @@ public class LauncherCtlApiServer {
             "Usage:\n" +
             "  launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]\n" +
             "\n" +
-            "Does what the OSC 9;4 escape does. clear takes the ring away; error and paused keep the\n" +
-            "last percentage unless given one. It goes to $TERMUX_LAUNCHER_PANE when that is set, to\n" +
-            "--pane when given, else to the current pane.\n" +
+            "Does what the OSC 9;4 escape does. Only error shows, as a pane that needs you, until clear;\n" +
+            "no percentage is drawn. error and paused keep the last one unless given one. It goes to\n" +
+            "$TERMUX_LAUNCHER_PANE when that is set, to --pane when given, else to the current pane.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    clipboard) cat <<'EOF'\n" +

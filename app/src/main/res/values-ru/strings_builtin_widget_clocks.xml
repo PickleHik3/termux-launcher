@@ -9,6 +9,7 @@
     <string name="bw_clocks_description_time">Часы, %1$s</string>
     <string name="bw_clock_face">Циферблат</string>
     <string name="bw_clock_face_analog">Стрелки</string>
+    <string name="bw_clock_face_bauhaus">Баухаус</string>
     <string name="bw_clock_face_numerals">Цифры</string>
     <string name="bw_clock_weight">Насыщенность</string>
     <string name="bw_clock_weight_thin">Тонкий</string>

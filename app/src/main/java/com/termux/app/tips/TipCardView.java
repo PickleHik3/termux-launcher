@@ -2,6 +2,7 @@ package com.termux.app.tips;
 
 import android.content.Context;
 import android.graphics.Outline;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -160,6 +161,20 @@ public final class TipCardView extends FrameLayout {
         return Math.max(Math.max(0, statusBarPx), Math.max(0, cutoutTopPx)) + Math.max(0, gapPx);
     }
 
+    /**
+     * Where {@code bar} comes to rest, in {@code host}'s coordinates: as laid out, whatever moves
+     * or scales it while it is drawn (its ride with a keyboard, edit mode's miniature).
+     */
+    @NonNull
+    public static Rect restIn(@NonNull View host, @NonNull View bar) {
+        Rect rest = new Rect(0, 0, bar.getWidth(), bar.getHeight());
+        View root = bar.getRootView();
+        if (!(root instanceof ViewGroup) || host.getRootView() != root) return rest;
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(bar, rest);
+        ((ViewGroup) root).offsetRectIntoDescendantCoords(host, rest);
+        return rest;
+    }
+
     /** The card stands where its hint, the bar and the layer say; set only when that moved. */
     private void place() {
         Tip tip = mTip;
@@ -185,14 +200,10 @@ public final class TipCardView extends FrameLayout {
                 androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
             topMargin = topClearPx(status, cutout, gap);
         } else {
-            int[] bl = new int[2];
-            int[] hl = new int[2];
-            bar.getLocationInWindow(bl);
-            host.getLocationInWindow(hl);
-            int left = bl[0] - hl[0];
-            // Where the bar comes to rest: it rides there by its translation as a keyboard moves.
-            int top = bl[1] - hl[1] - Math.round(bar.getTranslationY());
-            int right = left + bar.getWidth();
+            Rect rest = restIn(host, bar);
+            int left = rest.left;
+            int top = rest.top;
+            int right = rest.right;
             gravity = Gravity.BOTTOM | Gravity.START;
             // The rail is read from the bar as it stands: taller than wide.
             boolean rail = bar.getHeight() > bar.getWidth();

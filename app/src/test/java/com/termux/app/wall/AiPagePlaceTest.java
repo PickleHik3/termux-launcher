@@ -97,15 +97,6 @@ public class AiPagePlaceTest {
         assertTrue(place.inFront());
     }
 
-    /** Nothing offers the AI page by itself: no notice on start or after an update. */
-    @Test public void theLauncherPutsUpNoNoticeForTheAiPage() throws Exception {
-        java.io.File file = new java.io.File("src/main/java/com/termux/app/TermuxActivity.java");
-        if (!file.isFile()) file = new java.io.File("app/src/main/java/com/termux/app/TermuxActivity.java");
-        String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
-            java.nio.charset.StandardCharsets.UTF_8);
-        assertFalse(text.contains("trmx_ai_page_nudge"));
-    }
-
     @Test public void aPageTheWallCannotShowIsAFailedWayIn() {
         FakeHost host = new FakeHost(true);
         host.wallShowsWhenOn = false;

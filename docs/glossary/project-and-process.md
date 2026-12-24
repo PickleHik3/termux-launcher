@@ -103,7 +103,7 @@ _Avoid_: build (for a published version), edition version
 
 **Seams**:
 The deep modules and their host interfaces that were extracted out of `TermuxActivity`:
-`TerminalHost`, `SurfaceEditorController.Host`, `ChromeRenderer` and friends. Work on a controller
+`TerminalHost`, `ChromeRenderer.Surfaces`, `TilingDesktop.Host` and friends. Work on a controller
 through its seam, not through the activity.
 _Avoid_: managers, helpers
 

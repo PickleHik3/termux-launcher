@@ -53,6 +53,7 @@ public class SetupStatusCardTest {
         card.show(SetupStatus.of(parts).get(0));
         layOutAndDraw();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue("a hint waits while the card makes way", card.hasStatus());
 
         away = false;
         card.show(SetupStatus.of(parts).get(0));
@@ -77,7 +78,7 @@ public class SetupStatusCardTest {
         parts.modelsLive = true;
         card.show(SetupStatus.of(parts).get(0));
         View pill = card.getChildAt(0);
-        assertTrue(card.stands());
+        assertTrue(stands(card));
 
         away = true;
         rowLeaves = true;
@@ -85,22 +86,26 @@ public class SetupStatusCardTest {
         rowAlpha = 0.4f;
         card.topBarFades();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertTrue("on its way out with the row", card.stands());
+        assertTrue("on its way out with the row", stands(card));
         assertEquals(0.4f, pill.getAlpha(), 0.001f);
         rowAlpha = 0f;
         rowLeaves = false;
         card.topBarFades();
-        assertFalse(card.stands());
+        assertFalse(stands(card));
 
         away = false;
         rowAlpha = 0.1f;
         card.placeSoon();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
-        assertTrue(card.stands());
+        assertTrue(stands(card));
         assertEquals("no sooner than the row", 0.1f, pill.getAlpha(), 0.001f);
         rowAlpha = 1f;
         card.topBarFades();
         assertEquals(1f, pill.getAlpha(), 0f);
+    }
+
+    private static boolean stands(SetupStatusCard card) {
+        return card.getParent() != null && card.getChildAt(0).getVisibility() == View.VISIBLE;
     }
 
     private void layOutAndDraw() {
