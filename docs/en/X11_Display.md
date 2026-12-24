@@ -88,7 +88,8 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 - **Room for the keyboard.** A docked keyboard stands under your windows, so the display gets
   shorter while it is up and its full height back when it goes. A floating keyboard lies over the
   display: the picture keeps its size and nothing on it moves as you type. **Form**, on the
-  keyboard card's Layout tab, picks between them; see [Keyboard](Keyboard.md).
+  keyboard card's Layout tab, picks between them; see [Keyboard](Keyboard.md). **Keyboard behaviour**
+  (Overlay or Resize display) and the touchpad's keyboard mode button change nothing in 2.0.
 - **The controls.** Hold a corner of the display and a small tab of buttons drops out of it: power
   starts or stops the display, the cog opens its settings, and the others open edit mode and
   Help. A tap in the corner goes to the display, so a maximised window keeps its own controls
