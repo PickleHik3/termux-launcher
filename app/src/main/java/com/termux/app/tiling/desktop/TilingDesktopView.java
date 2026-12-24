@@ -3865,10 +3865,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * pane; {@link TilingStack#NO_PANE} for none) opening beside the pane it was split off. Not with
      * reduced motion, nor while a drop slides.
      */
-    void armSplitSlide(int level, long opened, @Nullable Map<Long, ScrollingLayoutPolicy.Placement> covered) {
+    void armSplitSlide(int level, long opened, boolean full,
+                       @Nullable Map<Long, ScrollingLayoutPolicy.Placement> covered) {
         if (!panesSlide()) return;
         Page page = mPages.get(level);
-        if (page == null || page.mFullScreen || !page.isShown()) return;
+        if (page == null || page.mFullScreen && !full || !page.isShown()) return;
         Map<PaneFrame, float[]> from = null;
         List<PaneFrame> leaving = new ArrayList<>();
         if (!mSlides.isEmpty()) {
@@ -3893,6 +3894,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         LandingSlide next = new LandingSlide(page, opened, mSlideHost, true, from);
         if (covered != null) next.uncovers(covered);
         for (PaneFrame frame : leaving) next.leave(frame);
+        if (full) next.turnsFull();
         mSlides.add(next);
     }
 
@@ -3946,7 +3948,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         boolean riding = false;
         for (Page page : mPages.values()) {
             LandingSlide slide = slideOn(page);
-            boolean rides = slide != null && slide.rides();
+            // Back from full screen this view gives the Dock its room at once, and the pane is still on its way.
+            boolean rides = slide != null && (slide.rides() || slide.keepsHeight());
             page.setRiding(rides);
             riding |= rides;
         }
@@ -3975,6 +3978,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // A drop's slide is started by the drop, with its pill.
             if (slide.split() && slide.recording()) slide.start(null);
         }
+        syncRideClip();
     }
 
     private void armSlide(int level, long carried) {
@@ -4315,17 +4319,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * window of the page is bare ({@code bare}), over the bare room, the screen's sides
          * included. The strip keeps its origin at the room's corner however the viewport stands, so
          * every pane's place and every touch read the same. A bare window that splits comes in from
-         * the screen's edges, so the viewport narrows as its motion ends ({@link LandingSlide#holdBareRoom}).
+         * the screen's edges, and a full-screen pane goes back into its place from them, so the
+         * viewport narrows as that motion ends ({@link LandingSlide#holdRoom}).
          */
         void setViewport(boolean fullScreen, boolean bare) {
+            boolean narrows = !fullScreen && (mFullScreen || mRoomHeld || mBareRoom && !bare);
             mFullScreen = fullScreen;
+            LayoutParams params = (LayoutParams) mViewport.getLayoutParams();
             LandingSlide slide = slideOn(this);
             if (slide != null) {
-                if (mBareRoom && !bare && !fullScreen && slide.holdBareRoom()) return;
+                if (narrows && slide.holdRoom(bare)) {
+                    mRoomHeld = true;
+                    placeStrip(params.leftMargin, params.topMargin, mRoomPx.left - params.leftMargin,
+                        mRoomPx.top - params.topMargin);
+                    return;
+                }
                 slide.roomTaken();
             }
+            mRoomHeld = false;
             mBareRoom = bare && !fullScreen;
-            LayoutParams params = (LayoutParams) mViewport.getLayoutParams();
             Rect room = fullScreen ? mFullRoomPx : bare ? mBareRoomPx : mRoomPx;
             int left = room.left;
             int top = room.top;
@@ -4339,12 +4351,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int airBottom = fullScreen || bare ? 0 : mAirBottomPx;
             mViewportEnd = height + airBottom;
             clipViewport(-airTop, width);
-            LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
-            if (strip.leftMargin != stripLeft || strip.topMargin != stripTop) {
-                strip.leftMargin = stripLeft;
-                strip.topMargin = stripTop;
-                mStrip.setLayoutParams(strip);
-            }
+            placeStrip(left, top, stripLeft, stripTop);
             if (params.leftMargin == left && params.topMargin == top && params.width == width
                 && params.height == height) return;
             params.leftMargin = left;
@@ -4352,6 +4359,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             params.width = width;
             params.height = height;
             mViewport.setLayoutParams(params);
+        }
+
+        /** Whether the viewport keeps a room wider than the page's while a slide runs ({@link LandingSlide#holdRoom}). */
+        private boolean mRoomHeld;
+        /** How far the strip's corner has gone on the page since the panes were last placed, px. */
+        private int mCornerMovedX;
+        private int mCornerMovedY;
+
+        /** The strip's corner in the viewport, which stands at ({@code viewportLeft}, {@code viewportTop}). */
+        private void placeStrip(int viewportLeft, int viewportTop, int left, int top) {
+            LayoutParams viewport = (LayoutParams) mViewport.getLayoutParams();
+            LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
+            mCornerMovedX += viewportLeft + left - viewport.leftMargin - strip.leftMargin;
+            mCornerMovedY += viewportTop + top - viewport.topMargin - strip.topMargin;
+            if (strip.leftMargin == left && strip.topMargin == top) return;
+            strip.leftMargin = left;
+            strip.topMargin = top;
+            mStrip.setLayoutParams(strip);
         }
 
         /** The viewport's clip: the room, with the air over and under it ({@link #mAirTopPx}). */
@@ -4394,7 +4419,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // split's motion keeps its look until it lands.
                 long pane = e.getKey();
                 TopClear clear = clears.get(pane);
-                if (slide != null && frame.looksOtherwise(wears, clear)
+                if (slide != null && (slide.full() || frame.looksOtherwise(wears, clear))
                     && slide.holdBare(frame, new LandingSlide.EndLook() {
                         @Override public void wear() {
                             frame.setBare(wears, reachPx, below, history, line, clear);
@@ -4404,7 +4429,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
                         @Override public void textAt(int width, int height, @NonNull float[] out) {
                             frame.textAt(width, height, wears, wears ? Math.max(0, below) : 0,
-                                frame.textTopAs(wears, reachPx, line, clear), out);
+                                frame.textTopAs(frame.barStays(), wears, reachPx, line, clear), frame.barStays(), out);
                         }
 
                         @Override public boolean bare() {
@@ -4413,7 +4438,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
                         @Override public void roomIn(@NonNull float[] out) {
                             frame.roomIn(wears, below, wears && line != null && !line.atBottom,
-                                frame.textTopAs(wears, reachPx, line, clear), out);
+                                frame.textTopAs(frame.barStays(), wears, reachPx, line, clear), out);
+                        }
+
+                        @Override public boolean lined() {
+                            return wears && line != null;
                         }
 
                         @Override public boolean history() {
@@ -4470,6 +4499,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void setTabStrips(@NonNull List<ScrollingColumns.TabStrip> strips,
                           @NonNull Map<Long, TilingTabStrip.Tab> tabs, @NonNull Set<Long> maximised) {
             if (strips.isEmpty() && !mHasTabBars) return;
+            LandingSlide slide = slideOn(this);
+            boolean full = slide != null && slide.full();
             mTabBarScratch.clear();
             for (ScrollingColumns.TabStrip strip : strips) {
                 PaneFrame frame = mFrames.get(strip.shown);
@@ -4479,11 +4510,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     TilingTabStrip.Tab tab = tabs.get(id);
                     if (tab != null) line.add(tab);
                 }
+                if (full && slide.holds(frame) && !slide.opens(frame) && !line.isEmpty()) frame.turnBar(true);
                 frame.setTabBar(line, strip.shown, maximised.contains(strip.shown), mTabListener);
                 mTabBarScratch.add(strip.shown);
             }
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
-                if (!mTabBarScratch.contains(e.getKey())) e.getValue().setTabBar(null, 0L, false, mTabListener);
+                if (mTabBarScratch.contains(e.getKey())) continue;
+                if (full && slide.holds(e.getValue())) e.getValue().turnBar(false);
+                else e.getValue().setTabBar(null, 0L, false, mTabListener);
             }
             mHasTabBars = !mTabBarScratch.isEmpty();
         }
@@ -4708,12 +4742,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mPlaced++;
             mStripRest = -scroll;
             if (moved) layoutsChanged();
-            // Another layout of this page while its drop slides ends the slide where it was going.
+            // Another layout of this page while its drop slides ends the slide where it was going;
+            // the same one again (the view took the room the last render had counted on) lets it run,
+            // and so does the room full screen left or gave coming out another than counted on.
             LandingSlide slide = slideOn(this);
+            LandingSlide running = null;
             if (slide != null && !slide.recording()) {
-                slide.finish();
+                if (!slide.split() || moved && !slide.aimAgain(layout)) slide.finish();
+                else running = slide;
                 slide = null;
             }
+            if (slide != null && slide.full()) {
+                slide.startAt(mStrip.getTranslationX() + scroll - mCornerMovedX, -mCornerMovedY);
+            }
+            mCornerMovedX = 0;
+            mCornerMovedY = 0;
             Map<Long, PaneFrame> keep = new HashMap<>();
             for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
                 if (!live.contains(placement.paneId)) continue;
@@ -4724,12 +4767,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     frame = new PaneFrame(getContext(), placement.paneId, false);
                     mStrip.addView(frame, new LayoutParams(0, 0));
                 }
+                boolean onItsWay = running != null && running.holds(frame);
                 if (slide != null) slide.take(frame, placement.paneId, placement, created);
-                else frame.place(placement);
+                else if (!onItsWay) frame.place(placement);
                 frame.setFocusedRim(placement.paneId == focusedId);
                 // A frame made again while its pane is carried (#433) stays faded where it stood;
                 // one un-fading after a carry let go keeps its fade.
-                if (placement.paneId != mUnfading) frame.setAlpha(placement.paneId == mCarried ? carriedAlpha() : 1f);
+                if (placement.paneId != mUnfading && !onItsWay) frame.setAlpha(placement.paneId == mCarried ? carriedAlpha() : 1f);
                 keep.put(placement.paneId, frame);
             }
             List<PaneFrame> dropped = new ArrayList<>(mFrames.values());
@@ -5378,17 +5422,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** How far below this frame's top edge its text or its app starts, px. */
         int textTopPx() {
-            return textTopAs(mBare, mBareReachPx, mBareLine, mClear);
+            return textTopAs(barLaid(), mBare, mBareReachPx, mBareLine, mClear);
         }
 
         /**
-         * {@link #textTopPx} with what {@link #setBare} takes: under the frame's own top bar, or a
+         * {@link #textTopPx} with what {@link #setBare} takes: under the frame's own top bar ({@code barred}), or a
          * bare pane's reach, whose room holds only its ground and a terminal's old lines, or the
          * title line there.
          */
-        int textTopAs(boolean bare, int reachPx, @Nullable BareLine line, @Nullable TopClear clear) {
+        int textTopAs(boolean barred, boolean bare, int reachPx, @Nullable BareLine line, @Nullable TopClear clear) {
             int reach = Math.max(bare ? Math.max(0, reachPx) : 0, clear == null ? 0 : clear.reachPx);
-            if (!hasTabBar() || mTabBar.atBottom()) return reach;
+            if (!barred || mTabBar.atBottom()) return reach;
             int bar = Math.round(mTabBar.heightPx());
             if (bare && line != null && !line.atBottom) return Math.max(reach, line.top + bar);
             if (clear != null && clear.barTopPx >= 0) return Math.max(reach, clear.barTopPx + bar);
@@ -5402,14 +5446,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * grid the rows on screen go as the shell is sized to it, px (negative for up).
          */
         void textAt(int width, int height, @NonNull float[] out) {
-            textAt(width, height, mBare, mBareBelowPx, textTopPx(), out);
+            textAt(width, height, mBare, mBareBelowPx, textTopPx(), barLaid(), out);
         }
 
         /** {@link #textAt(int, int, float[])} for a pane bare or not, with {@code belowPx} and {@code topPx} kept clear. */
-        private void textAt(int width, int height, boolean bare, int belowPx, int topPx, @NonNull float[] out) {
+        private void textAt(int width, int height, boolean bare, int belowPx, int topPx, boolean barred,
+                            @NonNull float[] out) {
             com.termux.view.TerminalView terminal = mGround == GROUND_SHELL ? terminal() : null;
             View holder = terminal == null ? null : (View) terminal.getParent();
-            int below = belowPx + (hasTabBar() && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) : 0);
+            int below = belowPx + (barred && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) : 0);
             if (holder instanceof com.termux.app.terminal.PaneContentFrame
                 && ((com.termux.app.terminal.PaneContentFrame) holder).gridAt(width, height - topPx - below,
                     cornerRadiusPx(bare), out)) {
@@ -5433,7 +5478,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Whether a bare terminal reaches up under the top row itself: no top bar of its own over it. */
         private boolean terminalReachesUp() {
-            return reachPx() > 0 && mGround == GROUND_SHELL && !(hasTabBar() && !mTabBar.atBottom() && !inTopLine());
+            return reachPx() > 0 && mGround == GROUND_SHELL && !(barLaid() && !mTabBar.atBottom() && !inTopLine());
         }
 
         /** A bare terminal's grid starts below the top row (spec 2026-12-16: the row never resizes the shell). */
@@ -5443,7 +5488,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Whether a bare terminal reaches down under the fold's capsules itself: no bottom bar of its own there. */
         private boolean terminalReachesDown() {
-            return mBareBelowPx > 0 && mGround == GROUND_SHELL && !(hasTabBar() && mTabBar.atBottom());
+            return mBareBelowPx > 0 && mGround == GROUND_SHELL && !(barLaid() && mTabBar.atBottom());
         }
 
         /** A bare terminal folded alone keeps its grid above the capsules: they never resize the shell either. */
@@ -6021,16 +6066,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void setTabBar(@Nullable List<TilingTabStrip.Tab> tabs, long shown, boolean maximised,
                        @NonNull TilingTabStrip.Listener listener) {
             if (tabs == null || tabs.isEmpty()) {
-                if (!mTabBarOn) return;
-                mTabBarOn = false;
-                if (mTabBar != null) {
-                    mTabBar.release();
-                    mTabBar.setTopRow(0);
-                }
-                leaveTopRow();
-                mPendingBar = null;
-                if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
-                invalidate();
+                dropTabBar();
                 return;
             }
             if (mTabBar == null) {
@@ -6057,6 +6093,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
 
+        private void dropTabBar() {
+            if (!mTabBarOn) return;
+            mTabBarOn = false;
+            if (mTabBar != null) {
+                mTabBar.release();
+                mTabBar.setTopRow(0);
+            }
+            leaveTopRow();
+            mPendingBar = null;
+            if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
+            invalidate();
+        }
+
         @Override
         protected boolean dispatchHoverEvent(MotionEvent event) {
             if (mHeaderAccess != null && mNotReady == null && hasTabBar() && mHeaderAccess.dispatchHoverEvent(event)) return true;
@@ -6066,6 +6115,54 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether this frame wears a tab group's tabs as its top bar. */
         boolean hasTabBar() {
             return mTabBarOn && !mInFloat && mTabBar != null;
+        }
+
+        /** The bar goes as the slide to full screen lands. */
+        private boolean mBarGoes;
+        /** The bar came with a slide back from full screen: the frame is laid out without it until that lands. */
+        private boolean mBarComes;
+        /** How much of the bar shows, 0 to 1: it fades as the pane goes to full screen or comes back. */
+        private float mBarShown = 1f;
+
+        /** Whether the frame is laid out with its bar. */
+        private boolean barLaid() {
+            return hasTabBar() && !mBarComes;
+        }
+
+        /** Whether the frame has its bar once a slide has landed. */
+        boolean barStays() {
+            return hasTabBar() && !mBarGoes;
+        }
+
+        /** The render gives this frame its bar ({@code on}) or takes it, and a slide to full screen or back moves the frame. */
+        private void turnBar(boolean on) {
+            if (on && !hasTabBar()) {
+                mBarComes = true;
+                mBarShown = 0f;
+            }
+            mBarGoes = !on;
+        }
+
+        float barShown() {
+            return mBarShown;
+        }
+
+        void setBarShown(float shown) {
+            if (mBarShown == shown) return;
+            mBarShown = shown;
+            if (hasTabBar()) invalidate();
+        }
+
+        /** The slide landed: the bar is there whole and has its room, or it is gone. */
+        void landBar() {
+            boolean goes = mBarGoes;
+            if (!goes && !mBarComes) return;
+            mBarGoes = false;
+            mBarComes = false;
+            mBarShown = 1f;
+            if (goes) dropTabBar();
+            syncTerminalInset();
+            invalidate();
         }
 
         @Override
@@ -6219,7 +6316,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             BareLine line = mBarLine;
             float left = line == null ? 0f : mTabBar.lineNameIn(line.left, line.cornerPx) * mNearLine;
             float right = line == null ? 0f : mTabBar.linePillIn(line.right, line.cornerPx) * mNearLine;
-            int saved = canvas.save();
+            if (mBarShown <= 0f) return;
+            int saved = mBarShown >= 1f ? canvas.save()
+                : canvas.saveLayerAlpha(null, Math.round(255f * mBarShown));
             canvas.translate(0f, titleBarShiftPx() + barDownPx());
             if (lineInk == 0) mTabBar.draw(canvas, grown, left, right);
             else mTabBar.drawOnLine(canvas, grown, left, right, lineInk);
@@ -6303,7 +6402,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // A Float's bar is its frame's: the Float sets this content's inset itself.
             if (mInFloat) return;
             // A line on the Dock keeps its room along the bottom: text never runs under the Dock.
-            int below = hasTabBar() && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) : 0;
+            int below = barLaid() && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) : 0;
             int top = textTopPx() - textTopInsetPx();
             // Its reach under the capsules likewise: only a terminal's lines pass under them.
             if (mBareBelowPx > 0 && !terminalReachesDown()) below += mBareBelowPx;
@@ -6854,7 +6953,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * top bar, {@code topPx} down, or from the top where none stands or it is a title line there.
          */
         private void roomIn(boolean bare, int belowPx, boolean topLine, int topPx, @NonNull float[] out) {
-            boolean bar = hasTabBar();
+            boolean bar = barStays();
             out[0] = bar && !mTabBar.atBottom() && !topLine ? topPx : 0f;
             out[1] = bar && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) + (bare ? Math.max(0, belowPx) : 0) : 0f;
         }
@@ -6990,7 +7089,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             com.termux.app.terminal.PaneContentFrame shell = shellFrame();
             if (shell == null) return 0f;
             int kept = textTopPx() + mBareBelowPx
-                + (hasTabBar() && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) : 0);
+                + (barLaid() && mTabBar.atBottom() ? Math.round(mTabBar.heightPx()) : 0);
             return shell.rowsTravel(getWidth(), getHeight() - kept, height - kept, cornerRadiusPx(mBare));
         }
 

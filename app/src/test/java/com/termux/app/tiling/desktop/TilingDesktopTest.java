@@ -1161,13 +1161,6 @@ public class TilingDesktopTest {
         return frames;
     }
 
-    /** The view at {@code height}, kept by the passes after it. */
-    private static void keepTall(View view, int height) {
-        view.getLayoutParams().height = height;
-        view.requestLayout();
-        idle();
-    }
-
     /** One slide moves {@code count} frames, and all along it none is over another. */
     private static void assertNoneOver(TilingDesktop desktop, int count) {
         assertEquals("one motion", 1, slides(desktop).size());
@@ -2984,10 +2977,145 @@ public class TilingDesktopTest {
         assertTrue("on the second window", rest < 0f);
         host.motion = true;
         assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
         idle();
         assertTrue(desktop.setFrontFullScreen(false));
         assertEquals(rest, strip.getTranslationX(), 0f);
-        assertTrue("nor does the pane start from its full-screen place", slides(desktop).isEmpty());
+        landSlides();
+        idle();
+        assertEquals(rest, strip.getTranslationX(), 0f);
+    }
+
+    @Test public void aPaneGoesFullScreenFromItsPlaceAndBackIntoIt() {
+        toFullScreenAndBack(false);
+    }
+
+    @Test public void aBareWindowGoesFullScreenFromItsPlaceAndBackIntoIt() {
+        toFullScreenAndBack(true);
+    }
+
+    /** One motion each way, the Dock's room taken or given back in the same pass, and nothing jumps at either end. */
+    private void toFullScreenAndBack(boolean bare) {
+        host.motion = true;
+        TilingDesktop desktop = bare ? start() : twoRows();
+        if (bare) {
+            desktop.setPaneLook(bareLook());
+            desktop.run(TilingInput.Command.DOWN);
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+        }
+        landSlides();
+        idle();
+        View view = desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(() -> 300);
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertEquals("one motion", 1, slides(desktop).size());
+        holdAt(desktop, 0f);
+        keepTall(view, height + 300);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        assertNoneOver(desktop, bare ? 1 : 2);
+        holdAt(desktop, 1f);
+        float[] full = {0f, place[1], view.getWidth(), height + 300};
+        assertEquals("to the sides", full[0], shownBox(pane)[0], 1f);
+        assertEquals(full[2], shownBox(pane)[2], 1f);
+        assertEquals("and over the Dock's room", full[3], shownBox(pane)[3], 1f);
+        landSlides();
+        idle();
+        full = shownBox(pane);
+        assertEquals("laid out there", full[3], pane.getHeight() + full[1], 1f);
+        assertFalse("no title bar", pane.hasTabBar());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertEquals("one motion", 1, slides(desktop).size());
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        assertFalse("drawn past this view's own bottom", ((TilingDesktopView) view).getClipChildren());
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("laid out there", place, shownBox(pane), 1f);
+        assertTrue(((TilingDesktopView) view).getClipChildren());
+    }
+
+    /** The keyboard has a share in the room, so it comes out another than counted on: the slide goes on, to there. */
+    @Test public void aRoomThatComesOutAnotherIsWhereFullScreenLands() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        idle();
+        View view = desktop.view();
+        int height = view.getHeight();
+        TilingDesktopView.PaneFrame pane = frame(desktop, 2);
+        float[] place = shownBox(pane);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        keepTall(view, height + 200);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        assertNoneOver(desktop, 2);
+        assertEquals("over the room it has now", height + 200, shownBox(pane)[3], 1f);
+        landSlides();
+        idle();
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertNoneOver(desktop, 2);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+    }
+
+    /** A Dock at the side: the whole room moves on the screen, so nothing slides in it. */
+    @Test public void besideARailFullScreenIsThereAtOnce() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        idle();
+        desktop.setFullScreenGrowth(() -> -1);
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertTrue(slides(desktop).isEmpty());
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertTrue(slides(desktop).isEmpty());
+    }
+
+    @Test public void aFullScreenPaneThatClosesLetsTheOthersIn() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        assertNoneOver(desktop, 3);
+        landSlides();
+        idle();
+        assertEquals("the closed one has gone", 2, shownFrames(desktop).size());
+    }
+
+    /** {@link #layTall}, kept by the passes after it, and the render it asks for. */
+    private static void keepTall(@NonNull View view, int height) {
+        view.getLayoutParams().height = height;
+        layTall(view, height);
+        idle();
+    }
+
+    /** Where {@code frame} shows now, its slide's box included: left, top, right, bottom in the root. */
+    private static float[] shownBox(TilingDesktopView.PaneFrame frame) {
+        float x = 0f;
+        float y = 0f;
+        for (View v = frame; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            x += v.getX();
+            y += v.getY();
+        }
+        return new float[] {x, y, x + frame.shownWidth(), y + frame.shownHeight()};
     }
 
     /** {@link #twoRows} with Fit panes off: the gap between them pushes. */
