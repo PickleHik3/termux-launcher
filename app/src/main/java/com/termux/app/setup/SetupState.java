@@ -8,16 +8,16 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.settings.LowMemoryPreset;
+import com.termux.app.settings.EffectsPreset;
 import com.termux.app.settings.UseAsSetting;
 import com.termux.app.wall.UseAs;
 import com.termux.app.x11.GuiAppsSetupGuide;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
- * The choices the first launch holds until it ends, and what this phone starts with: someone new on
- * a weak phone ({@link DeviceTier}) starts with the Low memory preset on, which holds everything a
- * weak phone does without, so turning that one switch off gives all of it back.
+ * The choices the first launch holds until it ends, and what this phone starts with: someone new
+ * starts with every effect on a strong phone ({@link DeviceTier}), and on any other with the
+ * Balanced ones, which the last page offers to change.
  */
 final class SetupState {
 
@@ -132,6 +132,20 @@ final class SetupState {
         mPicks.useAs = useAs;
     }
 
+    /**
+     * Whether the last page asks which effects to start on: a strong phone starts on all of them, and
+     * someone who used the app before keeps what they have.
+     */
+    boolean asksEffects() {
+        return !mUpdater && mTier != DeviceTier.Tier.HIGH;
+    }
+
+    /** The effects picked, to start on when {@link #asksEffects}. */
+    @NonNull
+    EffectsPreset.Level effects() {
+        return mPicks.effects == null ? EffectsPreset.Level.BALANCED : mPicks.effects;
+    }
+
     /** Writes every choice, as the flow's end does. */
     void apply() {
         // Only a changed Use as is written: the same value would still refresh the wall.
@@ -143,9 +157,9 @@ final class SetupState {
         boolean weak = mTier == DeviceTier.Tier.LOW;
         // Someone who used the app before keeps what they have.
         if (!mUpdater) {
-            // The picked Look goes on after this and stays when the preset goes off.
-            if (weak)
-                LowMemoryPreset.turnOn(prefs, mPicks.lookId != null);
+            // The picked Look goes on after this, and stays when Low memory is left.
+            if (asksEffects())
+                EffectsPreset.of(mContext, prefs).pick(effects(), mPicks.lookId != null);
             if (!prefs.isCompatibilityModeEnabled())
                 prefs.setDwindleDefaultLayoutEnabled(true);
         }

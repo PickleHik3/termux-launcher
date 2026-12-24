@@ -51,8 +51,6 @@
     <string name="setting_launcher_vibration_line">Tickt leicht, wenn du über das Dock und den App-Index wischst.</string>
     <string name="setting_sound_line">Gibt den Ton vom Terminal und von Linux-Apps wieder.</string>
     <string name="setting_media_controls_line">Zeigt, was im Terminal oder in einer Linux-App läuft, und lässt es dich über die Benachrichtigungen steuern.</string>
-    <string name="setting_low_memory_name">Wenig Speicher</string>
-    <string name="setting_low_memory_line">Schaltet die aufwendigsten Effekte ab und nutzt schlichtes mattiertes Glas, damit der Launcher mit weniger auskommt.</string>
     <string name="setting_glass_refraction_line">Glasflächen brechen das Licht und glänzen wie echtes Glas.</string>
     <string name="setting_live_blur_line">Zeichnet unscharf, was sich hinter Glasflächen bewegt, nicht nur das Hintergrundbild, und lässt Video- und Shader-Hintergründe laufen.</string>
     <string name="setting_animation_speed_line">Wie schnell die Animationen des Launchers laufen, oder ob sie überhaupt laufen.</string>

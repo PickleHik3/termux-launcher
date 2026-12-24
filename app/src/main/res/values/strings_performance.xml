@@ -2,36 +2,32 @@
 <!-- Copy for Settings › System's battery, glass and motion rows: a switch says what you get on and what you give up off. -->
 <resources>
     <string name="settings_destination_performance">Battery &amp; performance</string>
-    <string name="settings_destination_performance_summary">Idle activity, low-memory preset and motion</string>
 
-    <string name="settings_performance_presets_header">Presets</string>
     <string name="settings_performance_glass_header">Glass</string>
     <string name="settings_performance_motion_header">Motion</string>
-    <string name="settings_performance_terminal_header">Terminal</string>
 
     <!-- Each switch: on says what you get, off says what you give up. -->
     <string name="settings_performance_glass_refraction_title">Glass refraction</string>
     <string name="settings_performance_glass_refraction_on">Glass edges bend and catch the light. Uses more battery while you swipe.</string>
+    <string name="settings_performance_glass_refraction_on_other_wallpaper">Glass stays frosted until you set a wallpaper in the launcher.</string>
     <string name="settings_performance_glass_refraction_off">Glass stays frosted, with flat edges.</string>
     <string name="settings_performance_live_blur_title">Live blur</string>
     <string name="settings_performance_live_blur_on">Glass blurs whatever is behind it, and Video and Shader wallpapers play. Uses more battery and memory.</string>
-    <string name="settings_performance_live_blur_on_low_memory">Video and Shader wallpapers play. Glass blurs only the wallpaper while Low memory preset is on.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Video and Shader wallpapers play. Choose Full above for glass that also blurs what moves.</string>
     <string name="settings_performance_live_blur_on_no_refraction">Video and Shader wallpapers play. Glass blurs only the wallpaper while Glass refraction is off.</string>
     <string name="settings_performance_live_blur_on_other_wallpaper">Video and Shader wallpapers play. Glass needs a wallpaper set in the launcher to blur what moves.</string>
     <string name="settings_performance_live_blur_off">Glass blurs only the wallpaper. Video and Shader wallpapers stay still.</string>
-    <string name="settings_performance_parallax_on">The wallpaper slides with your pages.</string>
-    <string name="settings_performance_parallax_off">The wallpaper stays put. Smoother swipes.</string>
-    <string name="settings_performance_cursor_trail_title">Cursor trail</string>
-    <string name="settings_performance_cursor_trail_on">The cursor leaves a short trail as it moves.</string>
-    <string name="settings_performance_cursor_trail_off">The cursor moves without a trail.</string>
-    <string name="settings_performance_terminal_effect_summary">None draws least. Other choices add a screen effect over the terminal.</string>
 
-    <!-- Why a row is greyed -->
-    <string name="settings_performance_set_by_preset">Set by Low-memory preset</string>
-    <!-- A list row shows its value only here: the choice the preset wrote, by name. -->
-    <string name="settings_performance_set_by_preset_value">Set by Low-memory preset · %1$s</string>
-    <string name="settings_performance_off_while_idle">Off while Reduce idle activity is on</string>
-    <string name="settings_performance_needs_android_13">Needs Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Needs a wallpaper set in the launcher</string>
-    <string name="settings_performance_needs_wallpaper">Needs a wallpaper</string>
+    <!-- The Effects presets: Settings › System and the first launch's last page. Three pills share a
+         row, so their names are short. -->
+    <string name="effects_title">Effects</string>
+    <string name="effects_line">Sets the glass, wallpaper and terminal effects together.</string>
+    <string name="effects_low_memory">Low memory</string>
+    <string name="effects_low_memory_line">Plain frosted glass, with the costliest effects switched off.</string>
+    <string name="effects_balanced">Balanced</string>
+    <string name="effects_balanced_line">Glass bends and catches the light. Video and Shader wallpapers stay still.</string>
+    <string name="effects_balanced_line_no_glass">Every effect this version of Android can draw.</string>
+    <string name="effects_full">Full</string>
+    <string name="effects_full_line">Glass blurs whatever moves behind it. Video and Shader wallpapers play.</string>
+    <string name="effects_own_mix_line">Your own mix of effects.</string>
 </resources>

@@ -3652,12 +3652,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     R.string.settings_section_home, HOME_GESTURES_SECTION, null);
                 break;
             case LINK_GLASS_REFRACTION:
-                // Lazy mode and the switch both live on Performance; land on the one to change.
-                openSettingsFromEditor(com.termux.app.fragments.settings.termux
-                        .PerformancePreferencesFragment.class,
-                    R.string.settings_destination_performance, null,
-                    refractionOff() == com.termux.app.chrome.FancierGlassPolicy.Off.LAZY
-                        ? "lazy_mode" : "fancier_glass");
+                // Its switch also turns off what keeps it out.
+                openSettingsFromEditor(com.termux.app.fragments.settings.trmx
+                        .TrmxSettingsGroupFragment.SystemGroup.class,
+                    R.string.trmx_settings_group_system, null,
+                    com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.id);
                 break;
             case LINK_LAYOUTS:
                 openSettingsPage(KeyboardLayoutsFragment.class, R.string.appearance_row_layouts);

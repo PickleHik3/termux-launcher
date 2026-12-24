@@ -38,8 +38,6 @@
     <string name="settings_general_home_app_header">Приложение «Главный экран»</string>
     <string name="settings_behavior_idle_title">Снижать активность в простое</string>
     <string name="settings_behavior_idle_summary">Экономит заряд, пока вы не пользуетесь телефоном. Анимация останавливается, показатели обновляются реже, стекло не преломляет.</string>
-    <string name="settings_behavior_low_memory_title">Мало памяти</string>
-    <string name="settings_behavior_low_memory_summary">Самый плавный и лёгкий режим. Простое матовое стекло и непрозрачный терминал, без следа, эффектов, параллакса и движения стекла. Выключите, чтобы вернуть свой вид.</string>
     <string name="settings_behavior_vibration_header">Вибрация</string>
     <string name="settings_behavior_vibration_title">Разрешить вибрацию</string>
     <string name="settings_behavior_vibration_summary">Общий переключатель. Отключает вибрацию лаунчера и клавиатуры</string>

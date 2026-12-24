@@ -45,15 +45,29 @@ Under **Settings → System**, in **Glass** and **Battery & performance**:
   the wallpaper, and swipes get smoother on a weaker phone.
 - **Live blur** blurs whatever moves behind glass, not just the wallpaper, and lets Video and
   Shader wallpapers play. It costs battery and memory.
-- **Low memory preset** switches off the costliest effects and wears plain frosted glass. A phone
-  with little memory or a weak processor starts with it on; turn it off to get every effect back.
 
-The two glass switches are there from Android 13. While one can do nothing, it is greyed and says
-why: **Reduce idle activity** is on (**Low memory preset** turns it on), or, for **Glass
-refraction**, the wallpaper was not set through the launcher. **Live blur** says when it only plays
-Video and Shader wallpapers and the glass cannot follow.
+The two glass switches are there from Android 13. **Reduce idle activity** turns both off, and
+turning either on again turns **Reduce idle activity** off. Each says so when the glass still waits
+for something, such as a wallpaper set through the launcher.
 
 Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
+
+## Effects
+<!-- asked: my phone feels slow | the launcher uses too much memory | how do I turn all the effects off | make it lighter for my old phone | low memory preset -->
+
+**Settings → System → Effects** sets the effects together:
+
+- **Low memory** switches off the costliest effects and wears plain frosted glass.
+- **Balanced** bends the glass and slides the wallpaper with your pages, but keeps **Live blur** off,
+  so Video and Shader wallpapers stay still.
+- **Full** adds **Live blur**. It is there from Android 13.
+
+A preset moves the switches on the page and locks none of them. Change any one yourself and
+**Effects** shows the preset that matches, or none for your own mix. Leaving **Low memory** brings
+back the look and effects it replaced, except what you changed in the meantime.
+
+A phone with 8 GB of memory or more and a strong graphics chip starts on **Full**. Any other starts
+on **Balanced**, and the last page of setup lets you pick another. An update never changes your choice.
 
 ## A surface's own look
 <!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->

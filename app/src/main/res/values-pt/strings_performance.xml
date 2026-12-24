@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_destination_performance">Bateria e desempenho</string>
-    <string name="settings_performance_presets_header">Predefinições</string>
     <string name="settings_performance_glass_header">Vidro</string>
     <string name="settings_performance_motion_header">Movimento</string>
-    <string name="settings_performance_terminal_header">Terminal</string>
     <string name="settings_performance_glass_refraction_title">Refração do vidro</string>
     <string name="settings_performance_glass_refraction_on">As bordas do vidro curvam e refletem a luz. Gasta mais bateria enquanto você desliza.</string>
+    <string name="settings_performance_glass_refraction_on_other_wallpaper">O vidro fica fosco até você definir um papel de parede no launcher.</string>
     <string name="settings_performance_glass_refraction_off">O vidro fica fosco, com bordas planas.</string>
     <string name="settings_performance_live_blur_title">Desfoque ao vivo</string>
     <string name="settings_performance_live_blur_on">O vidro desfoca o que estiver atrás, e papéis de parede de vídeo e shader se movem. Gasta mais bateria e memória.</string>
-    <string name="settings_performance_live_blur_on_low_memory">Os papéis de parede de vídeo e shader se movem. O vidro desfoca só o papel de parede enquanto Pouca memória está ligado.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Os papéis de parede de vídeo e shader se movem. Escolha Completo acima para o vidro desfocar também o que se move.</string>
     <string name="settings_performance_live_blur_on_no_refraction">Os papéis de parede de vídeo e shader se movem. O vidro desfoca só o papel de parede enquanto a Refração do vidro está desligada.</string>
     <string name="settings_performance_live_blur_on_other_wallpaper">Os papéis de parede de vídeo e shader se movem. Para desfocar o que se move, o vidro precisa de um papel de parede definido no launcher.</string>
     <string name="settings_performance_live_blur_off">O vidro desfoca só o papel de parede. Os de vídeo e shader ficam parados.</string>
-    <string name="settings_performance_parallax_on">O papel de parede desliza com as páginas.</string>
-    <string name="settings_performance_parallax_off">O papel de parede fica parado. Deslizes mais suaves.</string>
-    <string name="settings_performance_cursor_trail_title">Rastro do cursor</string>
-    <string name="settings_performance_cursor_trail_on">O cursor deixa um rastro curto ao se mover.</string>
-    <string name="settings_performance_cursor_trail_off">O cursor se move sem rastro.</string>
-    <string name="settings_performance_terminal_effect_summary">Nenhum gasta menos. As outras opções põem um efeito de tela sobre o terminal.</string>
-    <string name="settings_performance_set_by_preset">Definido por Pouca memória</string>
-    <string name="settings_performance_set_by_preset_value">Definido por Pouca memória · %1$s</string>
-    <string name="settings_performance_off_while_idle">Desligado enquanto Reduzir atividade ociosa está ligado</string>
-    <string name="settings_performance_needs_android_13">Precisa do Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Precisa de um papel de parede definido no launcher</string>
-    <string name="settings_performance_needs_wallpaper">Precisa de um papel de parede</string>
+
+    <!-- The Effects presets: Settings › System and the first launch's last page. Three pills share a
+         row, so their names are short. -->
+    <string name="effects_title">Efeitos</string>
+    <string name="effects_line">Ajusta de uma vez os efeitos do vidro, do papel de parede e do terminal.</string>
+    <string name="effects_low_memory">Pouca memória</string>
+    <string name="effects_low_memory_line">Vidro fosco simples, com os efeitos mais pesados desligados.</string>
+    <string name="effects_balanced">Equilibrado</string>
+    <string name="effects_balanced_line">O vidro curva e reflete a luz. Os papéis de parede de vídeo e shader ficam parados.</string>
+    <string name="effects_balanced_line_no_glass">Todos os efeitos que esta versão do Android consegue mostrar.</string>
+    <string name="effects_full">Completo</string>
+    <string name="effects_full_line">O vidro desfoca tudo o que se move atrás dele. Os papéis de parede de vídeo e shader se movem.</string>
+    <string name="effects_own_mix_line">Sua própria combinação de efeitos.</string>
 </resources>

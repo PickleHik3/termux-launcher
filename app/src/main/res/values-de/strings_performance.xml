@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_destination_performance">Akku &amp; Leistung</string>
-    <string name="settings_performance_presets_header">Voreinstellungen</string>
     <string name="settings_performance_glass_header">Glas</string>
     <string name="settings_performance_motion_header">Bewegung</string>
-    <string name="settings_performance_terminal_header">Terminal</string>
     <string name="settings_performance_glass_refraction_title">Lichtbrechung im Glas</string>
     <string name="settings_performance_glass_refraction_on">Glasränder brechen und fangen das Licht. Braucht beim Wischen mehr Akku.</string>
+    <string name="settings_performance_glass_refraction_on_other_wallpaper">Glas bleibt mattiert, bis du im Launcher ein Hintergrundbild festlegst.</string>
     <string name="settings_performance_glass_refraction_off">Glas bleibt mattiert, mit flachen Rändern.</string>
     <string name="settings_performance_live_blur_title">Live-Unschärfe</string>
     <string name="settings_performance_live_blur_on">Glas zeichnet alles dahinter unscharf, und Video- und Shader-Hintergründe laufen. Braucht mehr Akku und Speicher.</string>
-    <string name="settings_performance_live_blur_on_low_memory">Video- und Shader-Hintergründe laufen. Glas zeichnet nur das Hintergrundbild unscharf, solange „Wenig Speicher“ an ist.</string>
+    <string name="settings_performance_live_blur_on_low_memory">Video- und Shader-Hintergründe laufen. Wähle oben „Voll“, damit Glas auch Bewegtes unscharf zeichnet.</string>
     <string name="settings_performance_live_blur_on_no_refraction">Video- und Shader-Hintergründe laufen. Glas zeichnet nur das Hintergrundbild unscharf, solange „Lichtbrechung im Glas“ aus ist.</string>
     <string name="settings_performance_live_blur_on_other_wallpaper">Video- und Shader-Hintergründe laufen. Damit Glas Bewegtes unscharf zeichnet, braucht es ein im Launcher festgelegtes Hintergrundbild.</string>
     <string name="settings_performance_live_blur_off">Glas zeichnet nur das Hintergrundbild unscharf. Video- und Shader-Hintergründe stehen still.</string>
-    <string name="settings_performance_parallax_on">Das Hintergrundbild gleitet mit deinen Seiten.</string>
-    <string name="settings_performance_parallax_off">Das Hintergrundbild bleibt stehen. Wischen ist flüssiger.</string>
-    <string name="settings_performance_cursor_trail_title">Cursorspur</string>
-    <string name="settings_performance_cursor_trail_on">Der Cursor zieht beim Bewegen eine kurze Spur.</string>
-    <string name="settings_performance_cursor_trail_off">Der Cursor bewegt sich ohne Spur.</string>
-    <string name="settings_performance_terminal_effect_summary">„Keiner“ zeichnet am wenigsten. Die anderen legen einen Bildschirmeffekt über das Terminal.</string>
-    <string name="settings_performance_set_by_preset">Durch „Wenig Speicher“ festgelegt</string>
-    <string name="settings_performance_set_by_preset_value">Durch „Wenig Speicher“ festgelegt · %1$s</string>
-    <string name="settings_performance_off_while_idle">Aus, solange „Aktivität im Leerlauf verringern“ an ist</string>
-    <string name="settings_performance_needs_android_13">Braucht Android 13</string>
-    <string name="settings_performance_needs_picked_wallpaper">Braucht ein im Launcher festgelegtes Hintergrundbild</string>
-    <string name="settings_performance_needs_wallpaper">Braucht ein Hintergrundbild</string>
+
+    <!-- The Effects presets: Settings › System and the first launch's last page. Three pills share a
+         row, so their names are short. -->
+    <string name="effects_title">Effekte</string>
+    <string name="effects_line">Stellt die Effekte von Glas, Hintergrundbild und Terminal zusammen ein.</string>
+    <string name="effects_low_memory">Wenig Speicher</string>
+    <string name="effects_low_memory_line">Schlichtes mattiertes Glas, ohne die aufwendigsten Effekte.</string>
+    <string name="effects_balanced">Ausgewogen</string>
+    <string name="effects_balanced_line">Glas bricht und fängt das Licht. Video- und Shader-Hintergründe stehen still.</string>
+    <string name="effects_balanced_line_no_glass">Alle Effekte, die diese Android-Version darstellen kann.</string>
+    <string name="effects_full">Voll</string>
+    <string name="effects_full_line">Glas zeichnet alles unscharf, was sich dahinter bewegt. Video- und Shader-Hintergründe laufen.</string>
+    <string name="effects_own_mix_line">Deine eigene Mischung.</string>
 </resources>

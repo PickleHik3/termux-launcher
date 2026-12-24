@@ -108,6 +108,9 @@ public final class TrmxSettings {
     /** A choice's labels in its order: the row's own, else its names with a capital. */
     @NonNull
     static CharSequence[] labels(@NonNull Context context, @NonNull SettingDeclaration declaration) {
+        // Which presets there are depends on the phone.
+        if (declaration.id.equals(com.termux.app.settings.EffectsPresetAdapter.ID))
+            return com.termux.app.settings.EffectsWords.labels(context, declaration.choices);
         TrmxSettingsTree.Item item = TrmxSettingsTree.setting(declaration.id);
         if (item != null && item.labelsRes != 0) {
             CharSequence[] labels = context.getResources().getTextArray(item.labelsRes);

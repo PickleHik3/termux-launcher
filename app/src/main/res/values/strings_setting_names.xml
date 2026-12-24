@@ -53,8 +53,6 @@
     <string name="setting_launcher_vibration_line">Gives a light tick as you slide over the Dock and the app index.</string>
     <string name="setting_sound_line">Plays sound from the terminal and Linux apps.</string>
     <string name="setting_media_controls_line">Shows what is playing in the terminal or a Linux app and lets you control it from notifications.</string>
-    <string name="setting_low_memory_name">Low memory preset</string>
-    <string name="setting_low_memory_line">Switches off the costliest effects and wears plain frosted glass so the launcher runs on less.</string>
     <string name="setting_glass_refraction_line">Makes glass surfaces bend and shine the way real glass does.</string>
     <string name="setting_live_blur_line">Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play.</string>
     <string name="setting_animation_speed_line">How fast the launcher\'s own animations run, or whether they play at all.</string>
