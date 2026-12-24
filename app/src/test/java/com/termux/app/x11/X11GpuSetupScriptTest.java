@@ -205,6 +205,25 @@ public class X11GpuSetupScriptTest {
         assertEquals("software", winner(first));
     }
 
+    /** Not even software drew off-screen: an earlier pass stays, and a first run says so, which ends the offer. */
+    @Test public void aRunThatCouldNotStartKeepsWhatThisPhoneFoundBefore() throws Exception {
+        String s = script();
+        int start = s.indexOf("run_test software \"");
+        String step = s.substring(start, s.indexOf("\nfi\n", start) + 4);
+        String earlier = earlierRun("ok") + "phone\tacme/one/one:13/AB\t120\t1\n";
+        for (String before : new String[]{earlier, "battery\tvirgl\tproven\n"}) {
+            File file = File.createTempFile("results", ".tsv");
+            file.deleteOnExit();
+            Files.write(file.toPath(), before.getBytes(StandardCharsets.UTF_8));
+            String after = bash("declare -A ENV=([software]=x) SCORES=() STATUSES=() RENDERERS=(); CANDIDATES=(); GPU_NAME=test; LOG=log\n"
+                + "ROUTE=windows; BUILD=acme/one/one:14/CD; OUT_DIR=" + file.getParent() + "; RESULTS_FILE=" + file.getAbsolutePath() + "\n"
+                + "say() { :; }; way_versions() { :; }; run_test() { STATUS=timed-out; SCORE=0; RENDERER=; }\n"
+                + "trap 'cat \"$RESULTS_FILE\"' EXIT\n" + function("own_results") + function("write_results") + step);
+            if (before.equals(earlier)) assertEquals(earlier.trim(), after.trim());
+            else assertTrue(after, after.contains("software\ttimed-out\t0"));
+        }
+    }
+
     @Test public void aRunWithNoWindowRowsKeepsTheProofsTheSetupsCheckWrote() throws Exception {
         String kept = writeResults("battery\tturnip-zink\tproven\n", 1);
         assertTrue(kept, kept.contains("battery\tturnip-zink\tproven"));
