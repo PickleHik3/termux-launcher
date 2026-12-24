@@ -717,6 +717,11 @@ public class TerminalSession extends TerminalOutput {
         return (mEmulator == null) ? null : mEmulator.getReportedWorkingDirectory();
     }
 
+    /** The folder the shell starts in, whether or not it has started. */
+    public String getStartDirectory() {
+        return mCwd;
+    }
+
     /**
      * Returns the shell's working directory or null if it was unavailable.
      */

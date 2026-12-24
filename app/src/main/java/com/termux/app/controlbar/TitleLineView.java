@@ -134,9 +134,12 @@ final class TitleLineView extends View {
         setClipBounds(mClip);
     }
 
-    /** Fades the line in or out, as the bar it joins does; its glass goes with the last of it. */
-    void show(boolean shown) {
-        if (mShown.show(shown) && shown) dressGlass();
+    /**
+     * Fades the line in or out, as the bar it joins does, or {@code atOnce}; its glass goes with the
+     * last of it.
+     */
+    void show(boolean shown, boolean atOnce) {
+        if (mShown.show(shown, atOnce) && shown) dressGlass();
     }
 
     /** Whether the line only draws on, sent away: it stays where it stood. */
