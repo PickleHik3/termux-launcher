@@ -8,6 +8,12 @@
 //! buffer for when it is shown; its waiting buffers and callbacks are let go only on the slow
 //! keep-alive, so a client of a hidden window draws about once per keep-alive.
 //!
+//! A shm buffer goes back as soon as it is copied (`give_back`), before the frame callbacks: GTK
+//! draws its next frame into the buffer it gets back, and without one makes a new buffer and
+//! copies the old picture into it, for every frame. It stays the held buffer: a repaint (a new
+//! Surface, a popup over it) reads it again. The client may be drawing in it by then, so after such
+//! a read the next commit is copied whole.
+//!
 //! A commit whose acquire fence has already signalled (`in_flight` holds it until then) is final:
 //! its copy is posted as it is, with no settle reads.
 //!
@@ -70,6 +76,11 @@ pub struct Paced<B, F> {
     copied_final: bool,
     /// What changed in the held frame since the last copy.
     damage: Damage,
+    /// The held buffer was released already (`give_back`): it is not released again.
+    given_back: bool,
+    /// The held buffer was copied after it was given back: what the client had drawn in it by then
+    /// is on screen, whatever its next commit names as changed.
+    read_back: bool,
 }
 
 /// How long after its commit the held dmabuf is read again: the client's GPU may still be
@@ -124,6 +135,8 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
             held_final: false,
             copied_final: false,
             damage: Damage::Full,
+            given_back: false,
+            read_back: false,
         }
     }
 
@@ -298,13 +311,13 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
     }
 
     fn commit_at(&mut self, buffer: B, now: Instant, last: bool, damage: Option<Region>) {
-        self.damage = self.damage.add(damage);
+        let read_back = std::mem::take(&mut self.read_back);
+        self.damage = self.damage.add(damage.filter(|_| !read_back));
         self.retried = false;
         self.held_final = last;
         self.committed = Some(now);
-        if let Some(old) = self.held.attach(buffer) {
-            self.releases.push(old);
-        }
+        let owed = !std::mem::take(&mut self.given_back);
+        self.releases.extend(self.held.attach(buffer).filter(|_| owed));
         self.dirty = true;
         self.settle.active = false;
         self.held_back = false;
@@ -324,9 +337,8 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
 
     /// The client attached no buffer: the window is unmapped. The held buffer waits for the tick.
     pub fn remove_buffer(&mut self) {
-        if let Some(old) = self.held.remove() {
-            self.releases.push(old);
-        }
+        let owed = !std::mem::take(&mut self.given_back);
+        self.releases.extend(self.held.remove().filter(|_| owed));
         self.dirty = false;
         self.settle.active = false;
     }
@@ -358,9 +370,27 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         self.dirty
     }
 
-    /// The client destroyed `buffer`: it can no longer be read or released.
+    /// The held buffer's pixels are copied and it is a shm one: the client may have it back now.
+    /// True when the caller must release it (once per commit). It is still held for repaints.
+    pub fn give_back(&mut self) -> bool {
+        if self.dirty || self.given_back || self.held.current().is_none() {
+            return false;
+        }
+        self.given_back = true;
+        true
+    }
+
+    /// The held buffer was released already (`give_back`).
+    pub fn given_back(&self) -> bool {
+        self.given_back
+    }
+
+    /// The client destroyed `buffer`: it can no longer be read or released. One it was given back
+    /// first stays the window's picture (its memory is mapped for as long as it is held).
     pub fn forget(&mut self, buffer: &B) {
-        self.held.forget(buffer);
+        if !self.given_back {
+            self.held.forget(buffer);
+        }
         self.releases.retain(|b| b != buffer);
         self.posted.retain(|(b, _)| b != buffer);
         if self.held.current().is_none() {
@@ -376,6 +406,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         self.copied_final = false;
         let copy = if shown && self.dirty {
             self.dirty = false;
+            self.read_back |= self.given_back;
             self.copied_final = self.held_final;
             self.held.current().cloned()
         } else {
@@ -390,9 +421,8 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
 
     /// The window is going: everything it holds is let go.
     pub fn take_all(&mut self, releases: &mut Vec<B>, frames: &mut Vec<F>) {
-        if let Some(b) = self.held.remove() {
-            releases.push(b);
-        }
+        let owed = !std::mem::take(&mut self.given_back);
+        releases.extend(self.held.remove().filter(|_| owed));
         releases.append(&mut self.releases);
         frames.append(&mut self.frames);
         self.dirty = false;
@@ -409,6 +439,80 @@ impl<B: PartialEq + Clone, F> Default for Paced<B, F> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a tick of a shown window lets go.
+    fn released(p: &mut Paced<u32, ()>) -> Vec<u32> {
+        let (mut releases, mut frames) = (Vec::new(), Vec::new());
+        p.tick(true, false, &mut releases, &mut frames);
+        releases
+    }
+
+    #[test]
+    fn a_given_back_buffer_is_released_once_and_still_repaints() {
+        let mut p: Paced<u32, ()> = Paced::new();
+        p.commit_buffer(1);
+        assert!(!p.give_back(), "not copied yet");
+        assert_eq!(released(&mut p), vec![]);
+        assert!(p.give_back());
+        assert!(!p.give_back());
+        assert!(p.repaint());
+        assert_eq!(p.tick(true, false, &mut Vec::new(), &mut Vec::new()), Some(1));
+        assert!(!p.give_back(), "a repaint owes no second release");
+        // The next buffer takes its place without another release of it.
+        p.commit_buffer(2);
+        assert_eq!(released(&mut p), vec![]);
+        // The same buffer again is a new commit: it goes back again.
+        assert!(p.give_back());
+        p.commit_buffer(2);
+        assert_eq!(released(&mut p), vec![]);
+        assert!(p.give_back());
+        let mut rest = Vec::new();
+        p.take_all(&mut rest, &mut Vec::new());
+        assert_eq!(rest, vec![]);
+        // One that was never given back is released when it is replaced or removed.
+        p.commit_buffer(3);
+        p.commit_buffer(4);
+        p.remove_buffer();
+        assert_eq!(released(&mut p), vec![3, 4]);
+    }
+
+    #[test]
+    fn a_picture_read_after_it_went_back_makes_the_next_copy_whole() {
+        let part = || Some((0, 0, 4, 4).into());
+        let mut p: Paced<u32, ()> = Paced::new();
+        p.commit_buffer(1);
+        released(&mut p);
+        p.take_damage();
+        p.give_back();
+        p.commit_damaged(1, part());
+        released(&mut p);
+        assert_eq!(p.take_damage(), part(), "nothing read it: only what changed");
+        p.give_back();
+        p.part_changed();
+        released(&mut p);
+        p.take_damage();
+        p.commit_damaged(1, part());
+        assert_eq!(p.take_damage(), None);
+        // Once is enough.
+        released(&mut p);
+        p.commit_damaged(1, part());
+        assert_eq!(p.take_damage(), part());
+    }
+
+    #[test]
+    fn a_buffer_destroyed_after_it_went_back_stays_the_picture() {
+        let mut p: Paced<u32, ()> = Paced::new();
+        p.commit_buffer(1);
+        released(&mut p);
+        p.give_back();
+        p.forget(&1);
+        assert!(p.repaint());
+        assert_eq!(p.current(), Some(&1));
+        p.commit_buffer(2);
+        assert_eq!(released(&mut p), vec![]);
+        p.forget(&2);
+        assert_eq!(p.current(), None, "destroyed before it went back: gone");
+    }
 
     #[test]
     fn damage_adds_up_until_a_copy_takes_it() {
