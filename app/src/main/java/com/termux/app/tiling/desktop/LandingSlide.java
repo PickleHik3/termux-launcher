@@ -340,8 +340,12 @@ final class LandingSlide {
         for (int i = 0; i < mLeaving.size() && own != null; i++) {
             float[] gone = covered(mLeaving.get(i));
             float[] r = mLeavingRects.get(i);
-            float[] room = {r[0], r[1], r[0] + r[2], r[1] + r[3]};
-            if (gone != null) return pushedTo(sameEdge(openingFrom(own, gone), own, place), place, room);
+            if (gone == null) continue;
+            // From that one's edge, not the place's own: a bare window's lies further out, and a gap would open between them.
+            float[] line = openingFrom(own, gone);
+            boolean flat = line[1] == line[3];
+            return sameEdge(line, own, flat ? new float[] {place[0], r[1], place[2], r[1] + r[3]}
+                : new float[] {r[0], place[1], r[0] + r[2], place[3]});
         }
         return null;
     }
