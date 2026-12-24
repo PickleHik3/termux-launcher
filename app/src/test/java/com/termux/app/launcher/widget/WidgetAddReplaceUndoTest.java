@@ -374,8 +374,8 @@ public class WidgetAddReplaceUndoTest {
 
     /**
      * Pages added, removed and moved, widgets added and carried between them, Undo, Revert and a
-     * rebuilt window, in any order: Undo is Home before the step, Revert and leaving are Home as it
-     * opened, and Undo of that Revert is Home before it.
+     * rebuilt window, in any order: Undo is Home before the step, on past a Revert too, and Revert
+     * and leaving are Home as it opened.
      */
     @Test public void anyMixOfChangesGoesBackToHomeAsItWas() throws Exception {
         for (int seed = 0; seed < 60; seed++) new Mix(seed).run();
@@ -391,9 +391,11 @@ public class WidgetAddReplaceUndoTest {
          * Home having no other: no step knows them, so one that comes back has no name.
          */
         final java.util.Set<String> lost = new java.util.HashSet<>();
-        /** Home before each step Undo has, while no Revert is among them. */
-        final java.util.ArrayDeque<java.util.List<String[]>> before = new java.util.ArrayDeque<>();
-        boolean steps = true;
+        /**
+         * Home before each step Undo has, a Revert being one, by its entry in the journal. A Revert
+         * lets go of steps that cancel out: Home before the others is not told then.
+         */
+        final java.util.Map<Object, java.util.List<String[]>> before = new java.util.IdentityHashMap<>();
         java.util.List<String[]> opened;
         /** Home opened with nothing on it: an added page takes the blank one's place, and its step is spent. */
         boolean bare;
@@ -428,8 +430,10 @@ public class WidgetAddReplaceUndoTest {
             java.util.List<String[]> changed = home();
 
             tell("Revert");
+            java.util.List<Object> steps = steps();
             EditJournal.RevertResult result = f.journal.revertAsStep();
             same(opened);
+            reverted(steps, changed);
             if (result != EditJournal.RevertResult.NOTHING) {
                 assertEquals(told.toString(), EditJournal.RevertResult.DONE, result);
                 assertEquals(told.toString(), 0, f.journal.changes());
@@ -437,11 +441,39 @@ public class WidgetAddReplaceUndoTest {
                     tell("Undo of it");
                     assertTrue(told.toString(), f.journal.undo());
                     same(changed);
+                    // Half of them go on to the first step; the others leave with their changes standing.
+                    while (seed % 2 == 0 && f.journal.canUndo()) {
+                        undo();
+                        f.renderAndLayout();
+                    }
                 }
             }
             tell("leaving");
             assertTrue(told.toString(), f.journal.revert() != EditJournal.RevertResult.REFUSED);
             same(opened);
+        }
+
+        void undo() throws Exception {
+            tell("Undo");
+            java.util.List<Object> steps = steps();
+            assertTrue(told.toString(), f.journal.undo());
+            java.util.List<String[]> was = before.get(steps.get(steps.size() - 1));
+            if (was != null) same(was);
+        }
+
+        /** The journal's entries, the oldest first. */
+        java.util.List<Object> steps() throws Exception {
+            f.journal.size();
+            java.lang.reflect.Field entries = EditJournal.class.getDeclaredField("mEntries");
+            entries.setAccessible(true);
+            return new java.util.ArrayList<>((java.util.List<?>) entries.get(f.journal));
+        }
+
+        /** A Revert came on top of {@code steps}, with Home as {@code was}. */
+        void reverted(java.util.List<Object> steps, java.util.List<String[]> was) throws Exception {
+            java.util.List<Object> now = steps();
+            if (!now.containsAll(steps)) before.clear();
+            if (!now.isEmpty() && !steps.contains(now.get(now.size() - 1))) before.put(now.get(now.size() - 1), was);
         }
 
         void change() throws Exception {
@@ -482,16 +514,15 @@ public class WidgetAddReplaceUndoTest {
                     widgetsMoved = true;
                     break;
                 case 7: {
-                    if (f.journal.changes() == 0) return;
-                    if (random.nextInt(4) == 0) {
+                    if (!f.journal.canUndo()) return;
+                    if (f.journal.changes() > 0 && random.nextInt(4) == 0) {
                         tell("Revert");
+                        java.util.List<Object> steps = steps();
                         assertEquals(told.toString(), EditJournal.RevertResult.DONE, f.journal.revertAsStep());
-                        steps = false;
                         same(opened);
+                        reverted(steps, was);
                     } else {
-                        tell("Undo");
-                        assertTrue(told.toString(), f.journal.undo());
-                        if (steps) same(before.pop());
+                        undo();
                     }
                     f.renderAndLayout();
                     return;
@@ -528,7 +559,8 @@ public class WidgetAddReplaceUndoTest {
                 if (widgetsMoved && f.repository.indexOfPage(id) < 0) lost.add(String.valueOf(f.names.get(id)));
             }
             told.append(" -> ").append(text(home()));
-            before.push(was);
+            java.util.List<Object> steps = steps();
+            before.put(steps.get(steps.size() - 1), was);
             // Drawing trims a page left blank.
             java.util.List<Integer> drawn = f.repository.pageIds();
             f.renderAndLayout();
