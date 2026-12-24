@@ -4544,6 +4544,7 @@ public final class TerminalEmulator {
                 // its window's pill turning a progress ring for work that has finished.
                 mProgressState = PROGRESS_STATE_NONE;
                 mProgressValue = 0;
+                mSession.onCommandFinished(mLastCommandExitCode);
                 break;
             default:
                 if (LOG_ESCAPE_SEQUENCES)
@@ -5079,6 +5080,7 @@ public final class TerminalEmulator {
                 mLastCommandExitCode = exitCode == GhosttyNative.NO_EXIT_CODE ? COMMAND_EXIT_CODE_UNKNOWN : exitCode;
                 mProgressState = PROGRESS_STATE_NONE;
                 mProgressValue = 0;
+                mSession.onCommandFinished(mLastCommandExitCode);
                 break;
             default:
                 break;

@@ -752,6 +752,16 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         mSignals.terminalMessage(session, title, body);
     }
 
+    /** Posted: the screen is read once this turn's output, the next prompt included, is on it. */
+    @Override
+    public void onCommandFinished(@NonNull TerminalSession session, int exitCode) {
+        if (exitCode <= 0) return;
+        mMainHandler.postDelayed(() -> {
+            if (mResumed && session == mHost.shellInFront())
+                MadeForTermuxNotice.onCommandFinished(mContext, session, exitCode);
+        }, COMMAND_SETTLE_MS);
+    }
+
     /**
      * A program's own status moved. The window bar is asked to repaint (the host coalesces those
      * into one pass per refresh interval), and a record that needs the user, finished or failed
@@ -1187,6 +1197,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     /** How long after a resume the held notices wait for the return to settle. */
     private static final long KILLED_SHELL_NOTICE_DELAY_MS = 600L;
+    /** Between a command's end and its prompt being on screen. */
+    private static final long COMMAND_SETTLE_MS = 250L;
 
     private void showKilledShellNotice(@NonNull TerminalSession session) {
         // Ahead of the quiet window: the notice in Settings and the sheets is its own, and the

@@ -99,6 +99,10 @@ public interface TerminalSessionClient {
     default void onProgramStatusChanged(@NonNull TerminalSession session, @NonNull List<ProgramStatus> raised) {
     }
 
+    /** As {@link TerminalOutput#onCommandFinished}. */
+    default void onCommandFinished(@NonNull TerminalSession session, int exitCode) {
+    }
+
     /** The program asked for the notification it named earlier to be taken down. */
     default void onKittyNotificationClose(@NonNull TerminalSession session, @NonNull String id) {
     }
