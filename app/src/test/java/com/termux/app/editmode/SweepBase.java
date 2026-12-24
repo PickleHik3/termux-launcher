@@ -239,6 +239,8 @@ public abstract class SweepBase {
             keepOpen(this);
             activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
             layer = new FrameLayout(activity);
+            // As the launcher's own layers (activity_termux.xml): never mirrored, in any language.
+            layer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             activity.setContentView(layer);
             keyedOthers.put(EditSession.Keyed.MARGIN, 8);
             keyedOthers.put(EditSession.Keyed.TILE_GAP, 6);
@@ -874,7 +876,7 @@ public abstract class SweepBase {
 
     /**
      * (b): which keys a control may change, by card and label. The rules are the surfaces and settings
-     * the labels name; a card with no entry for a label reports "no expectation written".
+     * the labels name; a control with no entry fails.
      */
     @Nullable
     static String[] expect(@NonNull String card, @NonNull Ctl ctl) {
@@ -1119,7 +1121,7 @@ public abstract class SweepBase {
                                   @NonNull List<String> problems) {
         String[] allowed = expect(card, ctl);
         if (allowed == null) {
-            NOTES.add("no expectation written: " + card + " / " + label(ctl) + " changed " + describe(changes));
+            if (!changes.isEmpty()) problems.add("(b) no entry in CardExpectations; changed " + describe(changes));
             return;
         }
         for (String key : changes.keySet()) {

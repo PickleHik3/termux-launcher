@@ -115,34 +115,11 @@ public class EditCardsSweepTest extends SweepBase {
             for (int tab = 0; tab < (tabs == null ? 1 : tabs.count()); tab++) {
                 if (tabs != null) tabs.select(tab);
                 rig.idle();
-                rows += chipRows(overlayOf(rig), thing + " tab " + tab, short_);
+                rows += RowEnds.under(overlayOf(rig), thing + " tab " + tab, short_);
             }
         }
         org.junit.Assert.assertEquals(java.util.Collections.emptyList(), short_);
         org.junit.Assert.assertTrue("rows seen: " + rows, rows >= 8);
-    }
-
-    /** Counts the rows of chips shown under {@code view}; {@code short_} gets those that end before their row. */
-    private static int chipRows(@NonNull View view, @NonNull String where, @NonNull List<String> short_) {
-        if (!(view instanceof ViewGroup) || view.getVisibility() != View.VISIBLE) return 0;
-        ViewGroup group = (ViewGroup) view;
-        int rows = 0;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View controls = group.getChildAt(i);
-            rows += chipRows(controls, where, short_);
-            // A label, then its chips; a row that scrolls sideways or is folded into its menu has no end to line up.
-            if (i != 1 || !(group.getChildAt(0) instanceof TextView) || !(controls instanceof LinearLayout)
-                || controls.getWidth() == 0 || ((ViewGroup) controls).getChildCount() < 2) continue;
-            View last = ((ViewGroup) controls).getChildAt(((ViewGroup) controls).getChildCount() - 1);
-            if (!(last instanceof TextView) || !last.isClickable()) continue;
-            rows++;
-            // What is seen: a dot is drawn smaller than the touch target it stands in.
-            android.graphics.Rect inside = new android.graphics.Rect();
-            if (last.getBackground() != null) last.getBackground().getPadding(inside);
-            int air = group.getWidth() - group.getPaddingRight() - controls.getLeft() - last.getRight() + inside.right;
-            if (air != 0) short_.add(where + " / " + labelOf(group) + " / " + labelOf(last) + ": " + air + " px");
-        }
-        return rows;
     }
 
     // ------------------------------------------------------------------------------ Workspace taps and list

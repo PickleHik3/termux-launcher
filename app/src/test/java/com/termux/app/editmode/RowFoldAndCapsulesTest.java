@@ -36,24 +36,6 @@ public class RowFoldAndCapsulesTest {
             com.google.android.material.R.style.Theme_Material3_DayNight);
     }
 
-    /** The rows the Wallpaper card's pages and the widgets' cards make: a choice ends where a switch does. */
-    @Test public void aChoicesLastChipEndsWhereItsRowDoes() {
-        Context context = context();
-        LinearLayout group = new LinearLayout(context);
-        group.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout controls = new LinearLayout(context);
-        TextView last = null;
-        for (String rate : new String[] {"15 fps", "30 fps", "60 fps"}) {
-            last = EditRows.KIT.chip(context, controls, rate, v -> { });
-        }
-        LabelRow row = EditRows.KIT.choiceRow(context, group, "Frame rate", controls);
-        group.measure(View.MeasureSpec.makeMeasureSpec(4000, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        group.layout(0, 0, 4000, group.getMeasuredHeight());
-        assertTrue(row.oneRow());
-        assertEquals(4000, controls.getLeft() + last.getRight());
-    }
-
     /** A view of a fixed natural size that fills whatever exact width it is given. */
     private static View box(Context context, int width, int height) {
         return new View(context) {

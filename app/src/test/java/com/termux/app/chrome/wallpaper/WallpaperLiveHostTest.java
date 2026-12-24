@@ -211,6 +211,45 @@ public class WallpaperLiveHostTest {
         host.release();
     }
 
+    /** The card's Photo, Video and Shader pages end their rows where the card's own rows end. */
+    @Test
+    public void inTheCardARowOfChipsEndsWhereItsRowDoes() {
+        WallpaperLiveHost host = open(true);
+        host.picker().forCard();
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> {});
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        java.util.List<String> early = new java.util.ArrayList<>();
+        int rows = 0;
+        for (int page : new int[] {R.id.segmented_pill_default, R.id.segmented_pill_capsule, R.id.segmented_pill_third}) {
+            group.check(page);
+            View root = host.root();
+            root.measure(View.MeasureSpec.makeMeasureSpec(1100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(3000, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1100, 3000);
+            rows += com.termux.app.editmode.RowEnds.under(root, host.kind().name(), early);
+        }
+        assertEquals(java.util.Collections.emptyList(), early);
+        assertTrue("Frame rate is one", rows >= 1);
+        host.release();
+    }
+
+    @Test
+    public void inTheCardAFrameRateChipSetsTheRate() {
+        ShaderStore.writeVideoRate(mStore, 30);
+        WallpaperLiveHost host = open(true);
+        host.forCard(com.termux.app.editmode.EditRows.KIT, () -> {});
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_capsule);
+        View chip = shownWith(host.root(), mActivity.getString(R.string.live_rate_60));
+        assertNotNull(chip);
+
+        tap(chip);
+
+        assertEquals(60, mStore.getInt(ShaderStore.KEY_VIDEO_RATE, 0));
+        assertTrue("and shows as the one in force", chip.isSelected());
+        host.release();
+    }
+
     /** Live blur off stops every moving wallpaper: the card says so in a row that opens the setting, and the row goes once it is on. */
     @Test
     public void inTheCardLiveBlurOffIsARowThatOpensIt() {
