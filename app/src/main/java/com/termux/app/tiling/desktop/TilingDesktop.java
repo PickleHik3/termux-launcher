@@ -6012,6 +6012,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean bare = mBareFront != TilingStack.NO_PANE;
         long front = bare ? mBareFront : mWindowFront;
         BareGround ground = front == TilingStack.NO_PANE ? null : mView.bareGround(mBareFrontPage, front);
+        // A pane that just opened has no ground before its shell is dressed, and tells it then:
+        // until so the screen keeps the last window's, or it blinks and its fade is cut short.
+        if (ground != null && mBareGroundTold != null && !mView.groundWorn(mBareFrontPage, front)) {
+            ground = mBareGroundTold;
+        }
         if (ground == null) bare = false;
         if (!BareGround.same(ground, mBareGroundTold) || bare != mBareTold) {
             mBareGroundTold = ground;

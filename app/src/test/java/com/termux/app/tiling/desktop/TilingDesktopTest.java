@@ -1033,6 +1033,26 @@ public class TilingDesktopTest {
         return new float[] {x, y};
     }
 
+    /**
+     * What stands round the window fades as it splits, from the ground it wore: a pane that just
+     * opened has none before its shell is dressed, and telling that cut the fade off at its end.
+     */
+    @Test public void aSplitTellsNoGroundOfAPaneNotDressedYet() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        List<Integer> grounds = new ArrayList<>();
+        desktop.setBareGroundSink((ground, isBare) -> grounds.add(ground == null ? 0 : ground.ground));
+        idle();
+        int worn = grounds.get(grounds.size() - 1);
+        assertTrue("a shell's ground", worn != 0);
+        grounds.clear();
+        desktop.split();
+        idle();
+        assertEquals("told once, framed now", Collections.singletonList(worn), grounds);
+    }
+
     /** A short pane's corner is smaller, as its room below the title bar says: its grid still lands in place. */
     @Test public void aShortPanesGridLandsWhereItWillStand() {
         host.motion = true;

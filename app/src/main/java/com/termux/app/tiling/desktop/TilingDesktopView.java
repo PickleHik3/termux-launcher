@@ -725,6 +725,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return frame != null ? frame.bareGround() : null;
     }
 
+    /** Whether pane {@code paneId} wears its ground already: false for a shell's not dressed yet. */
+    boolean groundWorn(int level, long paneId) {
+        PaneFrame frame = hasPage(level) ? pageAt(level).frameOf(paneId) : null;
+        return frame == null || frame.groundWorn();
+    }
+
     /**
      * {@code listener} hears once each time the panes come to rest after a motion no layout
      * follows (a move between places, a column strip's slide or fade, a strip's jump): edit
@@ -5191,6 +5197,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private boolean mBare;
         /** {@link #woreGround}: the terminal's ground as worn, 0 before it is dressed. */
         private int mWornGround;
+        /** The terminal told its ground ({@link #woreGround}) at least once, clear or not. */
+        private boolean mShellDressed;
 
         /**
          * How far a pane's ground reaches above its content, px: a bare pane's under the Workspace's
@@ -7149,8 +7157,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * The front window's ground lies under the chrome, a bare one's to the screen's edges too:
          * the desktop hears when it moves.
          */
+        /** Whether {@link #bareGround} is this pane's own: a shell has none before it is dressed. */
+        boolean groundWorn() {
+            return mGround != GROUND_SHELL || mShellDressed;
+        }
+
         @Override public void woreGround(int argb) {
-            if (mWornGround == argb) return;
+            if (mShellDressed && mWornGround == argb) return;
+            mShellDressed = true;
             mWornGround = argb;
             if (mWornGroundListener != null) mWornGroundListener.run();
         }

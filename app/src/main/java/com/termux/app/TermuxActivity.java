@@ -6191,6 +6191,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             fadeBareGround(strip, nowBare != null);
             return;
         }
+        if (!turned && ground != null && mBareFade != null) {
+            // Another ground of the window in front as the fade runs: it goes on, and lands on this one.
+            dressBareGlass(strip);
+            if (strip.chromeSeesWindow()) strip.setChromeSeesWindow(true, ground.ground);
+            return;
+        }
         endBareFade();
         wearBareGroundOn(strip);
         syncGroundInk();
