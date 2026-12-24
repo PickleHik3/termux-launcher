@@ -91,7 +91,7 @@ public final class TipCardView extends FrameLayout {
         addView(mCard, new LayoutParams(Math.round(WIDTH_DP * mDensity),
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
         mCard.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) v.post(this::dress);
+            if (r - l != or - ol || b - t != ob - ot) com.termux.app.window.FirstLayout.beforeNextDraw(v, this::dress);
             else if (l != ol || t != ot) v.post(this::reink);
         });
         // The wrapper is no touch target: whatever is under it keeps its touches.

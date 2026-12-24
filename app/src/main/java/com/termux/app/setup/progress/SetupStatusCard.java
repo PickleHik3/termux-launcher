@@ -97,7 +97,7 @@ public final class SetupStatusCard extends FrameLayout {
         mCard.addView(mClose, new LinearLayout.LayoutParams(dp(HOME_HEIGHT_DP), ViewGroup.LayoutParams.MATCH_PARENT));
         addView(mCard, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
         mCard.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) v.post(this::dress);
+            if (r - l != or - ol || b - t != ob - ot) com.termux.app.window.FirstLayout.beforeNextDraw(v, this::dress);
             else if (l != ol || t != ot) v.post(this::ink);
         });
         // Only the pill takes a touch.
