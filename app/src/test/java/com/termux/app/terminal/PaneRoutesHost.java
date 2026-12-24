@@ -37,7 +37,8 @@ final class PaneRoutesHost extends FakeTerminalHost {
             @NonNull @Override public List<Pane> panes() {
                 List<Pane> now = new ArrayList<>();
                 for (Pane p : stack) {
-                    now.add(new Pane(p.id, p.place, p.name, p.kind, p.shell != null && p.shell == currentSession, p.shell));
+                    now.add(new Pane(p.id, p.place, p.name, p.kind, p.shell != null && p.shell == currentSession,
+                        p.floating, p.shell));
                 }
                 return now;
             }
@@ -65,7 +66,7 @@ final class PaneRoutesHost extends FakeTerminalHost {
         TerminalSession session = newShell();
         session.mSessionName = name;
         shells.put(session.mHandle, session);
-        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", name, "shell", false, session));
+        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", name, "shell", false, false, session));
         if (currentSession == null) {
             currentSession = session;
             setCurrent(session);
@@ -111,7 +112,7 @@ final class PaneRoutesHost extends FakeTerminalHost {
         TerminalSession session = newShell();
         session.mSessionName = title;
         shells.put(session.mHandle, session);
-        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", title, "shell", false, session));
+        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", title, "shell", false, false, session));
         if (focus) {
             currentSession = session;
             setCurrent(session);
@@ -125,7 +126,7 @@ final class PaneRoutesHost extends FakeTerminalHost {
             TrmxPanes.Pane pane = stack.get(i);
             boolean now = pane.shell == target;
             if (pane.current != now) {
-                stack.set(i, new TrmxPanes.Pane(pane.id, pane.place, pane.name, pane.kind, now, pane.shell));
+                stack.set(i, new TrmxPanes.Pane(pane.id, pane.place, pane.name, pane.kind, now, pane.floating, pane.shell));
             }
         }
     }

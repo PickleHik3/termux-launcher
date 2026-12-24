@@ -24565,12 +24565,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPaneController != null && mPaneController.setActivePaneFontSize(size);
     }
 
-    /** The current window's retained automatic layout, or null when manually managed. */
-    @Nullable
-    String activePaneLayoutPolicy() {
-        return null;
-    }
-
     /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
     @Nullable TerminalSession createShellForCwd(@Nullable String cwd) {
         return createShellForCwd(cwd, null);
@@ -28274,10 +28268,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPaneWallController != null && mPaneWallController.goTo(page);
         }
 
-        @Override @Nullable public String activePaneLayoutPolicy() {
-            return TermuxActivity.this.activePaneLayoutPolicy();
-        }
-
         @Override @Nullable public TerminalSession openCommandPane(
                 @NonNull java.util.List<String> command, @Nullable String cwd,
                 @Nullable String title, boolean focus) {
@@ -28408,10 +28398,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
 
-        // The window routes read the stack's windows under Trmx (window list, focus, open's ids).
-        @Override @Nullable public com.termux.app.terminal.TrmxPanes trmxPanes() {
+        // The window routes read the stack's windows (window list, focus, open's ids).
+        @Override @NonNull public com.termux.app.terminal.TrmxPanes trmxPanes() {
             final com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            if (desktop == null) return null;
+            if (desktop == null) return com.termux.app.terminal.TrmxPanes.NONE;
             return new com.termux.app.terminal.TrmxPanes() {
                 @NonNull @Override public List<Pane> panes() {
                     List<Pane> out = new ArrayList<>();
@@ -28422,7 +28412,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         out.add(new Pane(pane.id(), place == null ? "" : place.toString(),
                             desktop.paneName(pane.id()),
                             pane.kind().name().toLowerCase(java.util.Locale.ROOT),
-                            front.equals(place) && pane.id() == focused, desktop.paneShell(pane.id())));
+                            front.equals(place) && pane.id() == focused, pane.isFloat(),
+                            desktop.paneShell(pane.id())));
                     }
                     return out;
                 }
