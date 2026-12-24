@@ -823,6 +823,43 @@ public class TilingDesktopTest {
         }
     }
 
+    /** Opening a pane stopped playing its switch-on when the old pane tree went (12-15), and nothing said so. */
+    @Test @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aPaneOpenedBesideAnotherSwitchesOnAndTheOtherDoesNot() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        root.addView(org.robolectric.util.ReflectionHelpers.<FrameLayout>getField(host.panes, "mHostView"));
+        host.panes.setRetroEffectPreference("crt");
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        animatorScale(1f);
+        try {
+            assertEquals(Collections.emptyList(), screenEvents());
+            desktop.split();
+            idle();
+            assertEquals(Collections.singletonList(com.termux.app.terminal.PaneScreenEvent.Kind.POWER_ON),
+                screenEvents());
+        } finally {
+            animatorScale(0f);
+        }
+    }
+
+    /** The screen events playing now, over every pane. */
+    private List<Object> screenEvents() {
+        Map<?, ?> frames = org.robolectric.util.ReflectionHelpers.getField(host.panes, "mPaneFrames");
+        List<Object> playing = new ArrayList<>();
+        for (Object frame : frames.values()) {
+            Object effect = org.robolectric.util.ReflectionHelpers.getField(frame, "mRetroEffect");
+            Object slot = effect == null ? null : org.robolectric.util.ReflectionHelpers.getField(effect, "mEvent");
+            Object event = slot == null ? null : org.robolectric.util.ReflectionHelpers.callInstanceMethod(slot, "live",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class, android.os.SystemClock.uptimeMillis()));
+            if (event != null) playing.add(org.robolectric.util.ReflectionHelpers.getField(event, "kind"));
+        }
+        return playing;
+    }
+
     private static void landSlides() {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
     }
