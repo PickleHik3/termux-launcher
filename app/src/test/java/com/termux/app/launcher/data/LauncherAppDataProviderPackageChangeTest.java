@@ -124,6 +124,19 @@ public class LauncherAppDataProviderPackageChangeTest {
         assertNotNull(provider.findByRef(entry.appRef));
     }
 
+    /** Picking an icon pack in Edit redraws the pins at once, from the same list. */
+    @Test public void aNewIconPackKeepsTheAppListWhileTheIconsLoad() {
+        String held = "com.example.held";
+        installLauncherApp(held, held + ".Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        LauncherAppEntry entry = onlyEntryFor(held, provider.getAllAppsBlocking());
+
+        IconPackChoices.applyLive(context, com.termux.shared.termux.settings.preferences
+            .TermuxAppSharedPreferences.build(context, false), IconPackChoices.KEY_GLOBAL, "pack.beta");
+
+        assertNotNull(provider.findByRef(entry.appRef));
+    }
+
     private void installLauncherApp(String pkg, String activity) {
         PackageInfo packageInfo = new PackageInfo();
         packageInfo.packageName = pkg;

@@ -540,11 +540,16 @@ public final class LauncherAppDataProvider {
      * finds the parse waiting.
      */
     public void invalidateIconArtwork(boolean keepParsedPacks) {
-        dropArtwork();
         // The resolver and this provider share the process-wide repository, so this one call
         // drops the parsed packs and the pack resources, and keeping them means not calling it.
         if (!keepParsedPacks)
             iconResolver.clearCache();
+        if (hasLoadedApps()) {
+            reloadArtwork();
+            return;
+        }
+        // A first load under way resolves against the packs as they were: it is abandoned.
+        dropArtwork();
         invalidate();
         mainHandler.post(this::notifyIconArtworkInvalidated);
     }
