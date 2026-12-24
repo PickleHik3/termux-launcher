@@ -955,9 +955,37 @@ final class TilingTabStrip {
 
     /** Draws the bar along the frame's top (or bottom); the frame's outline cuts its outer corners. */
     void draw(@NonNull Canvas canvas) {
+        draw(canvas, 0f);
+    }
+
+    /**
+     * {@link #draw(Canvas)} on a pane shown {@code grownPx} wider than it is laid out, or narrower
+     * below 0: the bar runs to the edge shown and its pill stands there, a sole pane's name where it
+     * was and a group's tabs sharing the width between them.
+     */
+    void draw(@NonNull Canvas canvas, float grownPx) {
+        draw(canvas, grownPx, 0f, 0f);
+    }
+
+    /** How far in from its place here the name stands on a title line {@code inset} in from the frame's left. */
+    float lineNameIn(float inset, float lineCornerPx) {
+        if (!sole()) return inset;
+        float icon = ICON_DP * mDensity;
+        return inset + TitleBar.leadPx(barBox().height(), lineCornerPx, icon, mDensity)
+            - TitleBar.leadPx(barBox().height(), mCornerPx, icon, mDensity);
+    }
+
+    /** {@link #lineNameIn} for the pill, from the frame's right. */
+    float linePillIn(float inset, float lineCornerPx) {
+        return inset + TitleBar.pillPadPx(barBox().height(), lineCornerPx, mDensity)
+            - TitleBar.pillPadPx(barBox().height(), mCornerPx, mDensity);
+    }
+
+    /** {@link #draw(Canvas, float)} with the names {@code left} and the pill {@code right} in from their places. */
+    void draw(@NonNull Canvas canvas, float grownPx, float left, float right) {
         if (mTabs.isEmpty()) return;
         if (mLine) {
-            drawParts(canvas);
+            drawParts(canvas, 0f);
             return;
         }
         TitleBar.Box bar = mBar;
@@ -966,21 +994,32 @@ final class TilingTabStrip {
         TitleBar.Box fade = mSeamBox;
         mFill.setColor(mBarColour);
         if (mSeamFade == null || mSeamColour != mBarColour || mSeamGround != mGround) {
-            canvas.drawRect(bar.left, bar.top, bar.right, bar.bottom, mFill);
+            canvas.drawRect(bar.left, bar.top, bar.right + grownPx, bar.bottom, mFill);
         } else {
-            if (mAtBottom) canvas.drawRect(bar.left, fade.bottom, bar.right, bar.bottom, mFill);
-            else canvas.drawRect(bar.left, bar.top, bar.right, fade.top, mFill);
-            canvas.drawRect(fade.left, fade.top, fade.right, fade.bottom, mSeamPaint);
+            if (mAtBottom) canvas.drawRect(bar.left, fade.bottom, bar.right + grownPx, bar.bottom, mFill);
+            else canvas.drawRect(bar.left, bar.top, bar.right + grownPx, fade.top, mFill);
+            canvas.drawRect(fade.left, fade.top, fade.right + grownPx, fade.bottom, mSeamPaint);
         }
-        drawParts(canvas);
+        int saved = canvas.save();
+        canvas.translate(left, 0f);
+        drawParts(canvas, grownPx - left - right);
+        canvas.restoreToCount(saved);
     }
 
-    /** The bar's parts over its ground: the name or the tabs, and the pill. */
-    private void drawParts(@NonNull Canvas canvas) {
+    /** The bar's parts over its ground: the name or the tabs, and the pill, {@code pillDx} off its place. */
+    private void drawParts(@NonNull Canvas canvas, float pillDx) {
+        int saved = canvas.save();
+        // The pill comes in over the names as the pane narrows: they end before it.
+        if (pillDx < 0f) canvas.clipRect(mBar.left, mBar.top, Math.max(mBar.left, mPill.left + pillDx), mBar.bottom);
         if (mLandFit != null) drawLandingTabs(canvas);
         else if (sole()) drawName(canvas);
-        else drawTabs(canvas);
+        canvas.restoreToCount(saved);
+        // A group's tabs run on under the pill, in the last one's room for it.
+        if (mLandFit == null && !sole()) drawTabs(canvas, pillDx);
+        canvas.save();
+        canvas.translate(pillDx, 0f);
         drawPill(canvas);
+        canvas.restoreToCount(saved);
     }
 
     private void drawName(@NonNull Canvas canvas) {
@@ -1009,9 +1048,22 @@ final class TilingTabStrip {
         }
     }
 
-    private void drawTabs(@NonNull Canvas canvas) {
+    /**
+     * Whether the tabs share a width the row gains or loses alike, as {@link TabStripLayout#tabs}
+     * lays them: all named and all in the row, none carried.
+     */
+    private boolean tabsShareWidth(@NonNull TabStripLayout.Tabs fit) {
+        if (mSliding || mDropSlot >= 0 || mDropText != null || Math.abs(fit.content - mRoom) > 0.5f) return false;
+        for (boolean expanded : fit.expanded) if (!expanded) return false;
+        return true;
+    }
+
+    /** The group's tabs, in a row {@code grown} wider than it is laid out (narrower below 0). */
+    private void drawTabs(@NonNull Canvas canvas, float grown) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
+        float room = Math.max(0f, mRoom + grown);
+        float share = grown != 0f && tabsShareWidth(fit) ? grown / mTabs.size() : 0f;
         // The lit tab fills the bar's band and takes the pane's own corner, so at the row's ends
         // its corners are the frame's.
         float top = mBar.top;
@@ -1022,16 +1074,16 @@ final class TilingTabStrip {
         canvas.save();
         // A sliding tab may stand off the row's line by its stickiness: the clip leaves it room.
         float off = TitleBar.tearPx(mDensity) * TitleBar.STICK;
-        canvas.clipRect(left, mBar.top - off, left + mRoom, mBar.bottom + off);
+        canvas.clipRect(left, mBar.top - off, left + room, mBar.bottom + off);
         canvas.translate(left - from, 0f);
         int sliding = mSliding ? mDownIndex : -1;
         for (int i = 0; i < mTabs.size(); i++) {
             if (i == sliding) continue;
-            drawTab(canvas, fit, i, 0f, 0f, top, bottom, radius);
+            drawTab(canvas, fit, i, 0f, 0f, top, bottom, radius, share);
         }
         if (sliding >= 0 && sliding < mTabs.size()) {
             drawTab(canvas, fit, sliding, mSlideDx, TitleBar.held(mSlideDy, TitleBar.tearPx(mDensity)),
-                top, bottom, radius);
+                top, bottom, radius, 0f);
         }
         int slot = mSliding ? slideSlot() : mDropSlot;
         if (slot >= 0) {
@@ -1057,15 +1109,22 @@ final class TilingTabStrip {
         }
     }
 
-    /** Tab {@code i}, moved by ({@code dx}, {@code dy}): its lit ground when shown, its glyph and label. */
+    /**
+     * Tab {@code i}, moved by ({@code dx}, {@code dy}): its lit ground when shown, its glyph and
+     * label. It and each before it stand {@code share} wider than laid out.
+     */
     private void drawTab(@NonNull Canvas canvas, @NonNull TabStripLayout.Tabs fit, int i, float dx, float dy,
-                         float top, float bottom, float radius) {
-        float l = fit.lefts[i] + dx;
-        float r = l + fit.widths[i];
-        if (r < mScroll || l > mScroll + mRoom) return;
+                         float top, float bottom, float radius, float share) {
+        float l = fit.lefts[i] + share * i + dx;
+        float r = l + Math.max(0f, fit.widths[i] + share);
+        if (r < mScroll || l > mScroll + mRoom + Math.max(0f, share * mTabs.size())) return;
         boolean lit = i == mShownIndex;
+        // Narrower than its label was fitted to, a tab cuts it off at its own side.
+        int saved = share < 0f ? canvas.save() : -1;
+        if (saved >= 0) canvas.clipRect(l, top, r, bottom);
         drawTabAt(canvas, i, l, r, top, bottom, radius, dy, lit, lit || dx != 0f || dy != 0f, mTexts[i],
             mTextWidths[i], i == mTabs.size() - 1 ? mReserve : 0f, mLead - mScroll);
+        if (saved >= 0) canvas.restoreToCount(saved);
     }
 
     /**
@@ -1088,7 +1147,7 @@ final class TilingTabStrip {
             + (text == null ? 0f : textWidth + (icon == null ? 0f : gap));
         // The last tab's content is centred before the pill's room.
         clearSpan(l, r - reserve, rowAt);
-        float x = (mSpan[0] + mSpan[1]) / 2f - content / 2f;
+        float x = Math.max(mSpan[0], (mSpan[0] + mSpan[1]) / 2f - content / 2f);
         float cy = (top + bottom) / 2f + dy;
         if (icon != null) {
             int s = Math.round(size);

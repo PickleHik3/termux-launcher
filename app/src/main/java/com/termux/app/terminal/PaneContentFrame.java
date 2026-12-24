@@ -988,13 +988,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (mContent != null && mContent.getLayoutParams() instanceof MarginLayoutParams) {
             int width = MeasureSpec.getSize(widthMeasureSpec);
             int height = MeasureSpec.getSize(heightMeasureSpec);
-            float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, width, height);
-            float edgeFloor = mRimStrokePx > 0f
-                ? mRimStrokePx + EDGE_GAP_DP * getResources().getDisplayMetrics().density : 0f;
-            int floor = (int) Math.ceil(edgeFloor);
-            int bottom = PaneShape.verticalInsetPx(radius, floor);
-            int side = Math.max(PaneShape.sideInsetPx(radius, bottom), floor);
-            int top = PaneShape.topInsetPx(bottom, contentHeadroomPx());
+            clearance(mRequestedRadiusPx, width, height, mClearance);
+            int side = mClearance[0];
+            int top = mClearance[1];
+            int bottom = mClearance[2];
             MarginLayoutParams params = (MarginLayoutParams) mContent.getLayoutParams();
             if (params.leftMargin != side || params.topMargin != top
                 || params.rightMargin != side || params.bottomMargin != bottom) {
@@ -1005,6 +1002,36 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    /** {@link #clearance}'s answer for the measure pass: the sides, the top and the bottom, px. */
+    @NonNull private final int[] mClearance = new int[3];
+
+    /** The margins the terminal has at this size and corner, into {@code out}: the sides, the top, the bottom. */
+    private void clearance(float radiusPx, int width, int height, @NonNull int[] out) {
+        float radius = PaneShape.radiusForBounds(radiusPx, width, height);
+        float edgeFloor = mRimStrokePx > 0f
+            ? mRimStrokePx + EDGE_GAP_DP * getResources().getDisplayMetrics().density : 0f;
+        int floor = (int) Math.ceil(edgeFloor);
+        int bottom = PaneShape.verticalInsetPx(radius, floor);
+        out[0] = Math.max(PaneShape.sideInsetPx(radius, bottom), floor);
+        out[1] = PaneShape.topInsetPx(bottom, contentHeadroomPx());
+        out[2] = bottom;
+    }
+
+    /**
+     * Where the terminal's grid starts in this frame once it is laid out {@code width} by
+     * {@code height} with this corner, into {@code out} (x, y); false when it holds no terminal
+     * that can say.
+     */
+    public boolean gridAt(int width, int height, float radiusPx, @NonNull float[] out) {
+        if (!(mContent instanceof TerminalView)) return false;
+        int[] clear = new int[3];
+        clearance(radiusPx, width, height, clear);
+        if (!((TerminalView) mContent).gridAt(width - 2 * clear[0], height - clear[1] - clear[2], out)) return false;
+        out[0] += clear[0];
+        out[1] += clear[1];
+        return true;
     }
 
     /**

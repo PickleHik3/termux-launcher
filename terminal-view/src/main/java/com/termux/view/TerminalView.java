@@ -4489,6 +4489,24 @@ public final class TerminalView extends View {
     }
 
     /**
+     * Where the grid's top left corner stands in this view once it has {@code widthPx} by
+     * {@code heightPx} for its text (its insets taken off), into {@code out} (x, y): with the
+     * columns and rows {@link #updateSize} gives it there, centred as
+     * {@link #getHorizontalContentOffset} and {@link #getVerticalContentOffset} do. False without
+     * a renderer.
+     */
+    public boolean gridAt(int widthPx, int heightPx, @NonNull float[] out) {
+        if (mRenderer == null) return false;
+        int columns = Math.max(4, (int) (widthPx / mRenderer.mFontWidth));
+        out[0] = Math.max(0f, (widthPx - columns * mRenderer.mFontWidth) / 2f);
+        int height = Math.max(0, heightPx);
+        int rows = rowsFor(height, 0, mRenderer.mFontLineSpacingAndAscent, mRenderer.mFontLineSpacing);
+        out[1] = verticalContentOffsetPx(height, 0,
+            rows * mRenderer.mFontLineSpacing + mRenderer.mFontLineSpacingAndAscent);
+        return true;
+    }
+
+    /**
      * The first time a pending resize is held, keeps the slack the grid had above it in a view
      * {@code heightPx} tall, so the held grid stays where it was at the top from then on.
      */
