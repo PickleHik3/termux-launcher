@@ -228,9 +228,16 @@ public final class SetupStatusCard extends FrameLayout {
         mCard.requestLayout();
     }
 
+    /** The size the glass was last cut for. */
+    private int mDressedWidth, mDressedHeight;
+
     /** The glass is cut for the pill's size, never from inside the layout pass. */
     private void dress() {
         if (mCard.getWidth() <= 0 || mCard.getHeight() <= 0 || getParent() == null) return;
+        if (mCard.getBackground() != null && mDressedWidth == mCard.getWidth()
+            && mDressedHeight == mCard.getHeight()) return;
+        mDressedWidth = mCard.getWidth();
+        mDressedHeight = mCard.getHeight();
         float radius = mCard.getHeight() / 2f;
         Drawable glass = mStyle.glass(radius, mCard);
         if (glass == null) {
@@ -270,6 +277,7 @@ public final class SetupStatusCard extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        mCard.post(this::dress);
+        // Laid out and about to be drawn: the words never show a frame before their glass.
+        com.termux.app.window.FirstLayout.beforeNextDraw(mCard, this::dress);
     }
 }

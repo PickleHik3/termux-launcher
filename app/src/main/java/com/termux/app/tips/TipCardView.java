@@ -251,9 +251,16 @@ public final class TipCardView extends FrameLayout {
         }
     }
 
+    /** The size the glass was last cut for. */
+    private int mDressedWidth, mDressedHeight;
+
     /** The glass is cut for the card's size, never from inside the layout pass. */
     private void dress() {
         if (mCard.getWidth() <= 0 || mCard.getHeight() <= 0 || !isOpen()) return;
+        if (mCard.getBackground() != null && mDressedWidth == mCard.getWidth()
+            && mDressedHeight == mCard.getHeight()) return;
+        mDressedWidth = mCard.getWidth();
+        mDressedHeight = mCard.getHeight();
         float radius = mTip != null && mTip.situational() ? mCard.getHeight() / 2f : mStyle.cornerRadiusPx();
         Drawable glass = mStyle.glass(radius, mCard);
         if (glass == null) {
@@ -285,6 +292,7 @@ public final class TipCardView extends FrameLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        mCard.post(this::dress);
+        // Laid out and about to be drawn: the words never show a frame before their glass.
+        com.termux.app.window.FirstLayout.beforeNextDraw(mCard, this::dress);
     }
 }
