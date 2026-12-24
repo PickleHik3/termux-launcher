@@ -528,8 +528,7 @@ public final class TlstoreInstaller {
     }
 
     /** True when dotted version {@code a} is newer than {@code b}; false when either is unknown. */
-    @VisibleForTesting
-    static boolean isNewerVersion(@Nullable String a, @Nullable String b) {
+    public static boolean isNewerVersion(@Nullable String a, @Nullable String b) {
         if (a == null || b == null) return false;
         String[] x = a.split("\\."), y = b.split("\\.");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {
