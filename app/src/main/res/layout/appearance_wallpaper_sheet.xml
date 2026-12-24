@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The wallpaper picker over the Appearance editor (the Appearance card's Wallpaper row, Change):
-     back to the editor, the page's name, and Done, which keeps every change of the session and
-     closes the editor; the picker's own content under it. -->
+<!-- The first launch's wallpaper picker: back, the page's name, and Done, which sets the choice and
+     closes the picker; the picker's own content under it. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -18,7 +17,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="4dp"
-        android:paddingEnd="8dp">
+        android:paddingEnd="@dimen/settings_gutter">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/appearance_wallpaper_back"
