@@ -172,11 +172,10 @@ public class LinuxAppsNeedsTest {
             + "pulse-aaudio-sink\tarchive\t17.0+tl.1\tcom.termux\n";
         assertEquals("26.3.1+tl.2", LinuxAppsNeeds.catalogueVersion("mesa-wayland-egl", null, catalogue));
         assertNull(LinuxAppsNeeds.catalogueVersion("mesa", catalogue));
-        assertTrue(LinuxAppsNeeds.fits("26.3.1+tl.2", "26.3.1-0"));
         assertTrue(LinuxAppsNeeds.fits("17.0+tl.1", "17.0-4"));
-        assertFalse(LinuxAppsNeeds.fits("26.3.1+tl.2", "26.3.2-0"));
-        assertFalse(LinuxAppsNeeds.fits(null, "26.3.1"));
-        assertFalse(LinuxAppsNeeds.fits("26.3.1", null));
+        assertFalse(LinuxAppsNeeds.fits("17.0+tl.1", "18.0-0"));
+        assertFalse(LinuxAppsNeeds.fits(null, "17.0"));
+        assertFalse(LinuxAppsNeeds.fits("17.0", null));
     }
 
     @Test public void theSetupJobRunsTheGraphicsAfterTheSetupAndAFailingGraphicsStepFailsNothing() throws Exception {

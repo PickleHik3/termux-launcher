@@ -194,6 +194,10 @@ What was told and never installed, or a finished set-up lacks, is Settings' **Fi
 
 ## Buffers the host lends (ADR 0059)
 
+The add-on is an overlay over the installed `mesa` (`MesaWaylandOverlay`): `libEGL_mesa.so.0`, Turnip
+and, from 26.3.3, the `libgallium` they load, built without LLVM. From then on it works beside any
+`mesa`, and only that package's presence is checked; an older one needs the same Mesa release.
+
 A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.4) asks the
 host for its swapchain buffers over `tl_buffer_pool_v1` and draws into them; a window on its
 layer shows them without a copy. How to tell, in `logcat -s TLWayland`:

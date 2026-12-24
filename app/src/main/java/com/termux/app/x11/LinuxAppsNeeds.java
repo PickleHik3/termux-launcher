@@ -45,7 +45,7 @@ public final class LinuxAppsNeeds {
         /** The prefix holds a Turnip driver file ({@link X11GpuProbe#hasTurnip}). */
         final boolean turnip;
         @NonNull final MesaWaylandOverlay.State graphicsAddOn;
-        /** The store's graphics add-on fits the installed Mesa (or Mesa comes with this run). */
+        /** The store's graphics add-on works beside the installed Mesa ({@link MesaWaylandOverlay#listedFits}). */
         final boolean graphicsAddOnFits;
         final boolean soundAddOnUsable;
         /** The store's sound add-on fits the installed PulseAudio. */
@@ -196,8 +196,8 @@ public final class LinuxAppsNeeds {
     }
 
     /**
-     * Whether an add-on listed at {@code listed} (say {@code 26.3.1+tl.2}) fits the installed
-     * package at {@code installed} (say {@code 26.3.1-0}): the same upstream release.
+     * Whether an add-on listed at {@code listed} (say {@code 17.0+tl.1}) fits the installed
+     * package at {@code installed} (say {@code 17.0-4}): the same upstream release.
      */
     public static boolean fits(@Nullable String listed, @Nullable String installed) {
         if (listed == null || installed == null) return false;
