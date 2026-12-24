@@ -3797,6 +3797,7 @@ public final class TerminalView extends View {
             // Held (ADR 0019): the grid is what it was, so its recording stays good and this
             // redraw does not count as new content; the resize that ends the hold retires it.
             holdGridAtTop(oldh > 0 ? oldh : h);
+            if (mTravelLands) placeLanded(h);
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
         } else {
@@ -3831,6 +3832,7 @@ public final class TerminalView extends View {
         if (mTerminalSizeUpdatesPaused) {
             takeRunningGrid();
             holdGridAtTop(getHeight());
+            if (mTravelLands) placeLanded(getHeight());
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
             return;
@@ -3979,6 +3981,7 @@ public final class TerminalView extends View {
      * while a travel runs; {@link #setTravelDisplacement} begins one itself when none has.
      */
     public void beginTravelDisplacement() {
+        mTravelLands = false;
         if (mTravelActive) return;
         mTravelActive = true;
         mTravelAnchorOffsetPx = getVerticalContentOffset();
@@ -4016,6 +4019,41 @@ public final class TerminalView extends View {
         mTravelHeadroomChangePx = headroomChange;
         notifyCursorTrailSnap();
         invalidate();
+    }
+
+    /** The view is laid out where it stays, under a grid still held: see {@link #landHeldGrid}. */
+    private boolean mTravelLands;
+
+    /**
+     * This view gets the size it stays at while its grid is held: from that layout to the resize
+     * that ends the hold the rows are drawn where the resize puts them, not where the held grid
+     * stands. Nothing with no hold: the layout resizes the grid itself.
+     */
+    public void landHeldGrid() {
+        if (!mTerminalSizeUpdatesPaused) return;
+        endTravelDisplacement(false);
+        beginTravelDisplacement();
+        mTravelLands = true;
+    }
+
+    /** {@link #landHeldGrid}, laid out {@code heightPx} tall. */
+    private void placeLanded(int heightPx) {
+        if (!canPredictResize(heightPx, heightPx)) return;
+        int rows = rowsForHeight(heightPx);
+        int shift = mEmulator.predictRowsOnlyResizeShift(rows);
+        // From the held grid's own place, whatever inset and slack it kept.
+        mTravelAnchorOffsetPx = getVerticalContentOffset();
+        mTravelHeadroomChangePx = verticalContentOffsetPx(gridHeightPx(heightPx), mTextTopInsetPx,
+            rows * mRenderer.mFontLineSpacing + mRenderer.mFontLineSpacingAndAscent) - mTravelAnchorOffsetPx;
+        mTravelDisplacementPx = mTravelHeadroomChangePx + shift * (float) mRenderer.mFontLineSpacing;
+        mTravelRevealRows = Math.max(0, shift);
+        mTravelProgress = 1f;
+        notifyCursorTrailSnap();
+    }
+
+    /** Ends a travel that comes to nothing: the rows stand where the grid has them, held or not. */
+    public void dropTravelDisplacement() {
+        endTravelDisplacement(false);
     }
 
     /**
@@ -4081,6 +4119,7 @@ public final class TerminalView extends View {
     private void endTravelDisplacement(boolean reflowed) {
         if (!mTravelActive) return;
         mTravelActive = false;
+        mTravelLands = false;
         mTravelDisplacementPx = 0f;
         mTravelRevealRows = 0;
         mTravelHeadroomChangePx = 0f;
@@ -4312,6 +4351,9 @@ public final class TerminalView extends View {
             // Run after the final split layout pass so only the settled geometry reaches the PTY.
             new Handler(Looper.getMainLooper()).post(
                 () -> updateSize(allowZeroHeightOnResume, resumeCause));
+        } else if (!paused && mTravelLands) {
+            // Landed at the size it had: no resize comes to end it.
+            endTravelDisplacement(false);
         }
     }
 
@@ -5362,7 +5404,8 @@ public final class TerminalView extends View {
         if (mEmulator == null || mRenderer == null) {
             return 0f;
         }
-        float contentWidth = mEmulator.mColumns * mRenderer.mFontWidth;
+        // Landed (landHeldGrid), as wide as the resize it waits for makes it.
+        float contentWidth = (mTravelLands ? getColumnsForViewSize() : mEmulator.mColumns) * mRenderer.mFontWidth;
         return Math.max(0f, (getWidth() - contentWidth) / 2f);
     }
 

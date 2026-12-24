@@ -111,6 +111,29 @@ public class TerminalViewTravelFillTest {
         assertFalse("a spring-back thaws it too", mView.isTravelFrostHeld());
     }
 
+    /** Full screen from the palette landed while the keyboard still held the grid: the text stood at the top until it went. */
+    @Test
+    public void aHeldGridThatLandsStandsWhereItsResizePutsIt() {
+        printLines(60);
+        mView.setTerminalSizeUpdatesPaused(true);
+        mView.landHeldGrid();
+        mView.layout(0, 0, 1080, mView.getHeight() + 5 * line());
+        assertEquals("on the last row of the taller grid", 5 * line(), mView.getTravelDisplacementPx(), 1f);
+        assertEquals("with the lines above", 5, mView.currentTravelFillRows());
+        assertTrue("and at the left, as wide as the resize makes it: " + mView.getHorizontalContentOffset(),
+            mView.getHorizontalContentOffset() < mView.mRenderer.getFontWidth());
+        mView.layout(0, 0, 1080, mView.getHeight() - 2 * line());
+        assertEquals("wherever it is laid out next", 3 * line(), mView.getTravelDisplacementPx(), 1f);
+    }
+
+    @Test
+    public void aGridNobodyHoldsTravelsNowhereAsItLands() {
+        printLines(60);
+        mView.landHeldGrid();
+        assertEquals(0f, mView.getTravelDisplacementPx(), 0f);
+        assertEquals(0, mView.currentTravelFillRows());
+    }
+
     private int line() {
         return mView.mRenderer.mFontLineSpacing;
     }
