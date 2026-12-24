@@ -422,6 +422,8 @@ public class CalendarWidgetTest {
             for (android.widget.HorizontalScrollView strip : strips) {
                 assertTrue(strip.getChildAt(0).getWidth() + " in " + strip.getWidth(),
                     strip.getChildAt(0).getWidth() <= strip.getWidth());
+                assertEquals("no empty line under the names", strip.getChildAt(0).getHeight(),
+                    strip.getHeight());
             }
         } finally {
             services.destroy();
