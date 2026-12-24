@@ -1580,6 +1580,30 @@ public class TilingDesktopTest {
         }
     }
 
+    /** A Linux window growing to full screen: its app's own colour stands where the app has not drawn yet. */
+    @Test public void aGrowingLinuxWindowStandsOnItsAppsColour() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        desktop.linuxEdgeRows(70, 0xFF112233, 0xFF445566);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
+        int before = window.getHeight();
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 1f);
+        int shown = Math.round(window.shownHeight());
+        assertTrue("it grew: " + before + " to " + shown, shown > before + 20);
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            Math.round(window.shownWidth()), shown, android.graphics.Bitmap.Config.ARGB_8888);
+        window.draw(new android.graphics.Canvas(drawn));
+        View app = ((ViewGroup) window).getChildAt(0);
+        int drew = Math.round(app.getBottom() + app.getTranslationY());
+        assertEquals("under what it drew", 0xFF445566, drawn.getPixel(drawn.getWidth() / 2, (drew + shown) / 2));
+    }
+
     /** Fills the shell's screen as it is laid out, with a hundred lines above it. */
     private static void fill(com.termux.view.TerminalView terminal) {
         int columns = (int) (terminal.getWidth() / terminal.mRenderer.getFontWidth());

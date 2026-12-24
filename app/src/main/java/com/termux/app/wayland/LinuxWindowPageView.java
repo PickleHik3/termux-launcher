@@ -1,6 +1,8 @@
 package com.termux.app.wayland;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -101,6 +103,59 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Typin
         return m;
     }
 
+    /** How long the app has to draw at a new size before the room it left goes back to the glass, ms. */
+    private static final long DRAW_WAIT_MS = 1000L;
+    /** From the host's word that the app drew to its picture being on screen, ms. */
+    private static final long PICTURE_MS = 100L;
+
+    /** The solid colour of the app's last row, 0 for none. */
+    private int bottomRow;
+    /** The size the app has drawn at while the page is bigger, px; 0 when nothing waits. */
+    private int drawnWidth;
+    private int drawnHeight;
+    @NonNull private final Paint undrawn = new Paint();
+    @NonNull private final Runnable drawn = () -> {
+        drawnWidth = drawnHeight = 0;
+        invalidate();
+    };
+
+    /** The app's last row is one solid opaque {@code colour}, or not (0). */
+    void setBottomRow(int colour) {
+        bottomRow = colour;
+    }
+
+    /** The app drew at a new size: its picture is up in a moment. */
+    void appDrew() {
+        if (drawnWidth == 0) return;
+        removeCallbacks(drawn);
+        postDelayed(drawn, PICTURE_MS);
+    }
+
+    /** The app draws the room the page grew into a moment later: its own colour stands there until then. */
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (oldw <= 0 || oldh <= 0) return;
+        if (drawnWidth == 0) {
+            if (bottomRow == 0 || w <= oldw && h <= oldh) return;
+            undrawn.setColor(bottomRow);
+            drawnWidth = oldw;
+            drawnHeight = oldh;
+        }
+        removeCallbacks(drawn);
+        postDelayed(drawn, DRAW_WAIT_MS);
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (drawnWidth > 0) {
+            int covered = Math.min(drawnHeight, getHeight());
+            if (covered < getHeight()) canvas.drawRect(0f, covered, getWidth(), getHeight(), undrawn);
+            if (drawnWidth < getWidth()) canvas.drawRect(drawnWidth, 0f, getWidth(), covered, undrawn);
+        }
+        super.dispatchDraw(canvas);
+    }
+
     /** Where the controller puts the window's views. */
     @NonNull
     FrameLayout slot() {
@@ -176,6 +231,8 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Typin
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        removeCallbacks(drawn);
+        drawnWidth = drawnHeight = 0;
         rail.dismiss();
     }
 }

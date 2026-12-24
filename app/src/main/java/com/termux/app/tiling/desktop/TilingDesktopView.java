@@ -6851,7 +6851,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void prepareDragBox(int reachPx, boolean follows) {
             stopTextLanding();
             mPictureFollows = follows;
-            mDragGround.setColor(dragGroundColour());
+            mDragGround.setColor(grownGroundColour());
             mLiveReach = Math.max(0, reachPx);
             // The same rim as the laid-out frame (none where the glass is lit: its light follows
             // the glass's bounds); seeded from the laid-out size, so the live moves never build.
@@ -6875,6 +6875,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 com.google.android.material.color.MaterialColors.getColor(this,
                     com.google.android.material.R.attr.colorSurface, Color.BLACK),
                 PaneLook.glassAlpha(mLook.glassOpacity()));
+        }
+
+        /**
+         * {@link #dragGroundColour}, and for a Linux window the colour its app draws along the bottom,
+         * at the window's own opacity: the app draws the room it grew into only once it is told of it.
+         */
+        private int grownGroundColour() {
+            if (mGround != GROUND_LINUX || !TitleBarJoin.hasRow(mLinuxBottomRow)) return dragGroundColour();
+            return androidx.core.graphics.ColorUtils.setAlphaComponent(mLinuxBottomRow,
+                Math.round(Color.alpha(mLinuxBottomRow) * PaneLook.linuxAlpha(Math.max(0, mLinuxOpacity))));
         }
 
         /**

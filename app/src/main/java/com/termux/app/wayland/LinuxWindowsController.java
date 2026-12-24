@@ -180,6 +180,8 @@ public final class LinuxWindowsController implements WallLinux {
         /** Its tile's frame is on screen. */
         boolean paneShown;
         @Nullable LinuxWindowPageView paneFrame;
+        /** The solid colour of its app's last row, 0 for none or a window shown at its own size. */
+        int bottomRow;
         /** Its TextureView; while promoted a SurfaceView stands below it ({@link LinuxLayers}). */
         @Nullable View view;
         /** The TextureView's Surface, kept while its texture lives (the swap re-points the host at it). */
@@ -583,8 +585,13 @@ public final class LinuxWindowsController implements WallLinux {
         @Override
         public void onWindowEdgeRows(long id, int top, int bottom) {
             main.post(() -> {
+                Win w = windows.get(id);
+                if (w == null) return;
+                // A window shown at its own size leaves its glass round it.
+                w.bottomRow = w.isFixed() ? 0 : bottom;
+                if (w.paneFrame != null) w.paneFrame.setBottomRow(w.bottomRow);
                 EdgeRowListener listener = edgeRowListener;
-                if (listener != null && windows.get(id) != null) listener.edgeRowsChanged(id, top, bottom);
+                if (listener != null) listener.edgeRowsChanged(id, top, bottom);
             });
         }
 
@@ -1092,6 +1099,7 @@ public final class LinuxWindowsController implements WallLinux {
         w.drawnScale = w.sentScale;
         if (sized && (isDialogOfTile(w) || w.floating && w.overShown)) placeDialog(w);
         if (sized && w.isFixed()) placeFixed(w);
+        if (sized && w.paneFrame != null) w.paneFrame.appDrew();
         if (appChanged) {
             if (!w.appId.isEmpty()) pasteShortcuts.withShift(w.appId);
             windowsChanged();
@@ -1865,6 +1873,7 @@ public final class LinuxWindowsController implements WallLinux {
         LinuxWindowPageView frame = new LinuxWindowPageView(context, new PaneHost(w));
         frame.slot().addOnLayoutChangeListener(slotWatcher);
         frame.applyStyle(paneStyle);
+        frame.setBottomRow(w.bottomRow);
         w.paneFrame = frame;
         attachViews(w);
         setVisible(w, false);
