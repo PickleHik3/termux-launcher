@@ -3056,7 +3056,6 @@
         <item quantity="many">Клавиатура всегда открыта. Сдвинуто %1$d виджетов.</item>
         <item quantity="other">Клавиатура всегда открыта. Сдвинуто %1$d виджета.</item>
     </plurals>
-    <string name="notice_windows_restored">Окна, открытые до перезапуска, восстановлены</string>
     <string name="termux_ai_share_diagnostics_title">Отправить журнал диагностики</string>
     <string name="termux_ai_share_diagnostics_summary">Загрузки, выгрузки и ошибки, история среды и последний сбой одним текстовым файлом. Без запросов и ответов.</string>
     <string name="termux_ai_share_diagnostics_chooser">Отправить диагностику ИИ</string>

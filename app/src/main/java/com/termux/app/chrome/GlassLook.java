@@ -67,7 +67,7 @@ public final class GlassLook {
     public static final float FULL_BLEND = 1f;
     /**
      * The amount, percent, that draws the Material blend the Tint Look wears (0.35 toward the
-     * container, a 0.14 wash): {@link #MATERIAL_BLEND} over {@link #FULL_BLEND}. Below it the
+     * container, a 0.14 wash): 0.35 over {@link #FULL_BLEND}. Below it the
      * blend and the wash grow together, as the old Material strength did, so an old amount s is
      * this new one at s times 35 over 100 ({@link #amountForLegacyPercent}). Above it only the
      * blend grows: the wash pulls toward the accent role, which on dark glass is pale, and more

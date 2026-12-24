@@ -71,7 +71,6 @@ public final class TaiManager {
      */
     @Nullable private InProcessTaiRuntimeLink inProcessLink;
     @Nullable private MessengerTaiRuntimeLink messengerLink;
-    @Nullable private volatile TaiRuntimeLink linkForTesting;
     @Nullable private FeatureRequest featureRequest;
     private final RuntimeHost runtimeHost = new RuntimeHost();
     private final TaiModelManagement modelManagement = new TaiModelManagement(this);
@@ -186,8 +185,6 @@ public final class TaiManager {
      */
     @NonNull
     TaiRuntimeLink runtimeLink() {
-        TaiRuntimeLink testing = linkForTesting;
-        if (testing != null) return testing;
         synchronized (runtimeHost) {
             if (shouldDelegateRuntime()) {
                 if (messengerLink == null) {
@@ -233,7 +230,6 @@ public final class TaiManager {
         synchronized (runtimeHost) {
             this.runtime = runtime;
             this.runtimeProcess = asRuntimeProcess;
-            this.linkForTesting = null;
         }
     }
 

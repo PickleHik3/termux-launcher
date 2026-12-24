@@ -377,7 +377,6 @@ public final class TerminalRenderer {
     private int mRowsLostLastFrame;
     /** How many rows the last frame re-recorded image draws for; zero when they were drawn inline. */
     private int mImageRowsRecordedLastFrame;
-    private boolean mRowCacheBypassed;
 
     /** Colour of the curly underline under a detected URL; 0 leaves URLs unmarked. */
     private int mUrlUnderlineColor;
@@ -1288,8 +1287,7 @@ public final class TerminalRenderer {
                                          boolean boldWithBright, boolean reverseVideo,
                                          boolean transparentBackground, int transparentOverlayColor,
                                          float horizontalOffset, int extraRows) {
-        if (mRowCacheBypassed
-            || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
             || !canvas.isHardwareAccelerated()
             || !(canvas instanceof android.graphics.RecordingCanvas))
             return false;

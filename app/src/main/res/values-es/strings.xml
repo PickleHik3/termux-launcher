@@ -3021,7 +3021,6 @@
         <item quantity="many">Teclado siempre visible. Se movieron %1$d widgets.</item>
         <item quantity="other">Teclado siempre visible. Se movieron %1$d widgets.</item>
     </plurals>
-    <string name="notice_windows_restored">Ventanas restauradas tras el reinicio</string>
     <string name="termux_ai_share_diagnostics_title">Compartir registro de diagnóstico</string>
     <string name="termux_ai_share_diagnostics_summary">Cargas, descargas de memoria y fallos, el historial del motor y el último cierre, en un archivo de texto. Sin peticiones ni respuestas.</string>
     <string name="termux_ai_share_diagnostics_chooser">Compartir diagnóstico de IA</string>

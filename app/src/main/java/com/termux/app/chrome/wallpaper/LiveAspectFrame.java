@@ -12,13 +12,11 @@ import androidx.annotation.Nullable;
 
 /**
  * A phone-proportioned frame for a scene thumbnail: as wide as it is given, as tall as the
- * screen's portrait aspect makes it (or at most {@link #setMaxHeightPx}, then narrower), with
- * rounded corners that clip what it holds.
+ * screen's portrait aspect makes it, with rounded corners that clip what it holds.
  */
 public final class LiveAspectFrame extends FrameLayout {
 
     private float mRatio = 2f;
-    private int mMaxHeight = Integer.MAX_VALUE;
     private float mCorner;
 
     public LiveAspectFrame(@NonNull Context context) {
@@ -55,10 +53,6 @@ public final class LiveAspectFrame extends FrameLayout {
         int w = MeasureSpec.getSize(widthMeasureSpec);
         if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) w = 0;
         int h = Math.round(w * mRatio);
-        if (h > mMaxHeight) {
-            h = mMaxHeight;
-            w = Math.round(h / mRatio);
-        }
         super.onMeasure(MeasureSpec.makeMeasureSpec(Math.max(0, w), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(Math.max(0, h), MeasureSpec.EXACTLY));
     }

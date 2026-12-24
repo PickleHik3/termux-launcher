@@ -14,9 +14,8 @@ import java.io.File;
  * The faces app-owned chrome draws terminal text with: the regular face plus the configured
  * {@code symbol_map} ranges, as one value taken from the same font config the panes are given.
  *
- * <p>One holder rather than a load per surface. {@link #publish} lets the side that already resolved
- * the config hand the result over, and until it does {@link #current} resolves the very same config
- * itself — the window row must never end up on a face the terminal is not using, because that is
+ * <p>One holder rather than a load per surface. {@link #current} resolves the very same config
+ * the panes use — the window row must never end up on a face the terminal is not using, because that is
  * precisely how an icon code point becomes tofu.
  */
 public final class TerminalLabelFaces {
@@ -31,8 +30,6 @@ public final class TerminalLabelFaces {
     @NonNull public final TerminalRenderer.SymbolMap[] symbolMaps;
 
     @Nullable private static TerminalLabelFaces sCurrent;
-    /** Once the loading side has spoken, this holder stops resolving anything on its own. */
-    private static boolean sPublished;
     private static long sSignature;
     private static long sCheckedAtNanos;
 
@@ -49,7 +46,6 @@ public final class TerminalLabelFaces {
     @NonNull
     public static synchronized TerminalLabelFaces current() {
         TerminalLabelFaces current = sCurrent;
-        if (sPublished && current != null) return current;
         long now = System.nanoTime();
         if (current != null && now - sCheckedAtNanos < RECHECK_INTERVAL_NANOS) return current;
         sCheckedAtNanos = now;

@@ -24,8 +24,8 @@ import java.util.Arrays;
  *       the quiet ends of words spoken far from the mic still count; the segment keeps {@link #PAD_MS} of audio before that onset (a pre-roll ring)
  *       and {@link #PAD_MS} after the last voiced frame — tightly cut single words hallucinate;</li>
  *   <li>a pause of {@code pauseMs} without a voiced frame closes the segment;</li>
- *   <li>a segment with less than {@link #MIN_VOICED_MS} of voiced frames (the "Mic sensitivity"
- *       setting's, {@link VoiceMicSensitivity#minVoicedMs}) is dropped, never sent — a 0.1 s
+ *   <li>a segment with less than {@link VoiceMicSensitivity#minVoicedMs} of voiced frames (the
+ *       "Mic sensitivity" setting's) is dropped, never sent — a 0.1 s
  *       remainder produced invented text on both models;</li>
  *   <li>a segment that reaches the graph's window is cut at the quietest frame of its last second
  *       and the rest carries on as the next segment;</li>
@@ -94,7 +94,7 @@ public final class VoiceActivityDetector {
         void onLevel(float rms, boolean voiced, float noiseFloor);
 
         /**
-         * A closed segment, padding included, at least {@link #MIN_VOICED_MS} of it voiced;
+         * A closed segment, padding included, at least {@link VoiceMicSensitivity#minVoicedMs} of it voiced;
          * {@code voicedFrames} is how many of its frames counted as speech, for the per-phrase log.
          */
         void onSegment(@NonNull short[] pcm, int voicedFrames);

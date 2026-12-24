@@ -679,10 +679,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mCornerPx;
     /** The gap the top row's pills keep from the card's top and sides, px; 0 on the rail. */
     private float mPillGapPx;
-    /** A Workspace's capsules: the gap they keep from the card's edge, their height, their corner (-1: a pill). */
-    private float mCapsuleGapPx;
-    private float mCapsuleHeightPx;
-    private float mCapsuleRadiusPx = -1f;
     /** The badge's and the reading's corner (-1: a pill). */
     private float mPillRadiusPx = -1f;
     /** Standing flush with the screen's bottom (margin 0): the bottom corners are square. */
@@ -2594,12 +2590,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mStaged;
     }
 
-    /**
-     * Staged, the status blocks hold their cells but draw nothing: the row is drawn by another bar
-     * (its outline is that bar's, edit mode's) or hidden.
-     */
-    private boolean mStatusReserved;
-
     /** Who hears that {@link #stageGeometry} changed; null for none. */
     @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
     /** Where the staged layout stands, as last built after a placing or a layout pass. */
@@ -2783,7 +2773,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** {@link #drawnShape} for a block. */
     private float blockShape(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF out) {
         com.termux.app.controlbar.dock.DockBlock block = item.block();
-        if (block.isStatus() && mStatusReserved) return -1f;
         return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
     }
 
@@ -3100,12 +3089,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     room.from + airFrom, Math.max(room.from + airFrom, room.to - airTo));
                 float blockTop = linesGrid.from(item.line()) + air;
                 float blockBottom = Math.max(blockTop, linesGrid.to(item.line(), item.height()) - air);
-                if (staged && mStatusReserved && item.block().isStatus()) {
-                    // Held for the status row while another bar draws it: the cells keep their room
-                    // (the stage's rows and drops follow the layout), nothing is drawn in them.
-                    mStatusRun.drew(item.line(), item.first(), item.end(), Float.NaN);
-                    continue;
-                }
                 // The marks stand by their content, one gap apart, after what came before
                 // (StatusRun); the badge and the chip stand from their span's start.
                 boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
@@ -5652,8 +5635,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mMarksMore.setEmpty();
         mMarksHidden = 0;
         mMarksMoreState = WindowStateMark.NONE;
-        mCapsuleGapPx = 0f;
-        mCapsuleRadiusPx = -1f;
         mPillGapPx = 0f;
         mTools.setLitInset(0f);
         mButtonItems.clear();
@@ -5820,11 +5801,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float card = topCornerPx();
         float pill = mPillGapPx <= 0f ? -1f
             : pieceCornerPx(card, dp(BADGE_HEIGHT_DP));
-        float capsule = mCapsuleGapPx <= 0f ? -1f
-            : pieceCornerPx(card, mCapsuleHeightPx);
-        boolean changed = pill != mPillRadiusPx || capsule != mCapsuleRadiusPx;
+        boolean changed = pill != mPillRadiusPx;
         mPillRadiusPx = pill;
-        mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
         // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
         mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), mFlush);
@@ -6679,9 +6657,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void drawWorkspaceCapsule(@NonNull Canvas canvas, @NonNull RectF capsule) {
         if (capsule.isEmpty()) return;
-        float radius = mCapsuleRadiusPx < 0f ? capsule.height() / 2f
-            : Math.min(mCapsuleRadiusPx, capsule.height() / 2f);
-        mKit.capsule.draw(canvas, capsule, radius, mKit.capsuleBacking, mKit.ink,
+        mKit.capsule.draw(canvas, capsule, capsule.height() / 2f, mKit.capsuleBacking, mKit.ink,
             CapsuleLook.Role.TOOLS);
     }
 

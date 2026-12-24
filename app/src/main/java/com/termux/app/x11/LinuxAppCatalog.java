@@ -99,7 +99,7 @@ public final class LinuxAppCatalog {
          * {@code Terminal=true} (D5): a command-line program with a menu entry rather than a
          * window of its own — {@code htop}, {@code ranger}, a distro's package-manager front end.
          * Shown in the drawer like any other entry, but a tap opens it in a terminal pane instead
-         * of on the display; see {@link com.termux.app.x11.LinuxTerminalAppRunner}.
+         * of on the display.
          */
         public final boolean terminal;
         /**

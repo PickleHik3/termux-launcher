@@ -88,8 +88,6 @@ public final class WeatherPlaceSearchView extends LinearLayout {
     @Nullable private Future<?> mPending;
     /** Bumped by every keystroke and by detaching; an answer for an older one is dropped. */
     private int mGeneration;
-    /** Set while the text is changed from code, so that change does not go out as a search. */
-    private boolean mSettingText;
     /** Set when fresh results are in, so the first one is scrolled into view once laid out. */
     private boolean mRevealResults;
 
@@ -142,7 +140,6 @@ public final class WeatherPlaceSearchView extends LinearLayout {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) {
-                if (mSettingText) return;
                 mGeneration++;
                 mMainHandler.removeCallbacks(mSearch);
                 mMainHandler.postDelayed(mSearch, DEBOUNCE_MS);

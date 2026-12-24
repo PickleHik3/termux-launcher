@@ -37,14 +37,12 @@ final class ScrollRenderCache {
      * Whether this frame may draw the grid from a recording at all. Only a hardware canvas on API
      * 29 or later can replay one, only a smooth scroll or a held resize ({@code smoothScrolling}
      * covers both: the grid moves or its frame changes without the grid changing) leaves it
-     * reusable, and a travel's revealed rows, a selection or a frozen copy of the pane each need
-     * the live render.
+     * reusable, and a travel's revealed rows or a selection each need the live render.
      */
     static boolean applies(boolean hardwareCanvas, int sdkInt, boolean smoothScrolling,
-                           boolean travelling, int fillRows, boolean selecting,
-                           boolean frozenCopy) {
+                           boolean travelling, int fillRows, boolean selecting) {
         return hardwareCanvas && sdkInt >= Build.VERSION_CODES.Q && smoothScrolling
-            && !travelling && fillRows == 0 && !selecting && !frozenCopy;
+            && !travelling && fillRows == 0 && !selecting;
     }
 
     /** Whether the recording was made with exactly these inputs, so it can be drawn again. */

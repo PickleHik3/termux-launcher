@@ -3021,7 +3021,6 @@
         <item quantity="many">Teclado sempre visível. %1$d widgets mudaram de lugar.</item>
         <item quantity="other">Teclado sempre visível. %1$d widgets mudaram de lugar.</item>
     </plurals>
-    <string name="notice_windows_restored">Janelas de antes do reinício restauradas</string>
     <string name="termux_ai_share_diagnostics_title">Compartilhar registro de diagnóstico</string>
     <string name="termux_ai_share_diagnostics_summary">Carregamentos, descargas e falhas, o histórico da execução e a última falha grave, em um arquivo de texto. Sem prompts nem respostas.</string>
     <string name="termux_ai_share_diagnostics_chooser">Compartilhar diagnóstico da IA</string>

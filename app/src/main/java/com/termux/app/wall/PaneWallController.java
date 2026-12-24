@@ -26,7 +26,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     @NonNull private final PaneWallLayout mWall;
     @NonNull private WallLanding mLanding = WallLanding.NONE;
-    /** The wall's needs-only reads; {@link WallFacts#NONE} until the constructor or {@link #setFacts}. */
+    /** The wall's needs-only reads; {@link WallFacts#NONE} until the constructor sets them. */
     @NonNull private WallFacts mFacts = WallFacts.NONE;
     @NonNull private WallKeyboardSwipe mKeyboardSwipe = WallKeyboardSwipe.NONE;
     @Nullable private WidgetPaneFrame mWidgetsPage;

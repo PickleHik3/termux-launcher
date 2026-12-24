@@ -24,8 +24,6 @@ import java.util.List;
  * with its apps given time to close, killing it, tearing its window down, and following its
  * controller and the list of apps open on it. What the activity does about a display coming or
  * going (chrome, page, keyboard) goes through {@link Host}.
- *
- * <p>The page contract reads {@link #isRunning}, {@link #isStarting} and {@link #sendBack}.
  */
 public final class DisplayServer {
     private static final String LOG_TAG = "DisplayServer";

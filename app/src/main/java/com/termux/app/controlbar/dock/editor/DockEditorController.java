@@ -216,16 +216,8 @@ public final class DockEditorController {
     /** Done, Back past everything, or the activity stopping: the Dock gets its own layout back. */
     public void close() {
         mStage.setListener(null);
-        boolean wasOpen = isOpen();
-        try {
-            closeEditor();
-        } finally {
-            Runnable closed = mOnClosed;
-            if (wasOpen && closed != null) closed.run();
-        }
+        closeEditor();
     }
-
-    @Nullable private Runnable mOnClosed;
 
     private void closeEditor() {
         if (!isOpen()) {

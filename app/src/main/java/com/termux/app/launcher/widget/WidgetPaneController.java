@@ -227,10 +227,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private int currentPage;
     /** Settings › Home › Lock Home layout: nothing on the pages moves or changes by hand. */
     private boolean layoutLocked;
-    /** Settings › Home › Folders: how many apps a folder takes, and how its popup lays them out. */
-    private int folderCapacity = HomeFolderPolicy.MAX_APPS;
     /** Home's records as the one writer's items (spec step 3b); made on first use. */
     @Nullable private HomeItemBackend homeItems;
+    /** How a folder's popup lays its apps out. */
     @NonNull private HomeFolderDensity folderDensity = HomeFolderDensity.DEFAULT;
     private boolean editorFocusActive;
 
@@ -2058,7 +2057,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             moved = dropStackOnDock(held, dock);
         } else {
             if (overDock && dock != null) dock.leave();
-            if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, folderCapacity)) {
+            if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, HomeFolderPolicy.MAX_APPS)) {
                 moved = mergeStack(held, mergeTarget);
                 undoable = moved;
             } else if (!canceled && !overTarget && candidate != null) {
@@ -2470,7 +2469,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @NonNull
     private ItemWriter homeWriter() {
         ItemWriter writer = new ItemWriter(homeItems(),
-            ItemRules.Capacities.withHomeSetting(folderCapacity), ItemUndo.shared(),
+            ItemRules.Capacities.withHomeSetting(HomeFolderPolicy.MAX_APPS), ItemUndo.shared(),
             new ItemUndoNotices(pane.getContext()));
         writer.snapshot();
         return writer;
@@ -3868,7 +3867,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!canceled && record != null && edit.mergeTargetId != 0) {
             LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
             HomeFolderPolicy.Drop drop = HomeFolderPolicy.dropAction(record, target,
-                SystemClock.uptimeMillis() - edit.mergeSince, folderCapacity);
+                SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS);
             if (drop != HomeFolderPolicy.Drop.MOVE && finishMerge(record, target)) return;
         }
         clearMergeTarget();
@@ -3960,7 +3959,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         for (LauncherWidgetRecord other : widgets.repository().recordsOnPage(edit.turn.page)) {
             if (other.appWidgetId == dragged.appWidgetId) continue;
             if (!metrics.boundsFor(other.cell).contains(centerX, centerY)) continue;
-            return HomeFolderPolicy.canTarget(dragged, other, folderCapacity) ? other : null;
+            return HomeFolderPolicy.canTarget(dragged, other, HomeFolderPolicy.MAX_APPS) ? other : null;
         }
         return null;
     }
@@ -3971,7 +3970,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord dragged = widgets.repository().get(edit.appWidgetId);
         LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
         if (dragged == null || HomeFolderPolicy.dropAction(dragged, target,
-            SystemClock.uptimeMillis() - edit.mergeSince, folderCapacity)
+            SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS)
             == HomeFolderPolicy.Drop.MOVE) return;
         pane.widgetEditOverlay().setGhostBounds(paneBounds(target.cell), true);
         WidgetCellView cell = pane.grid().cellForId(target.appWidgetId);
@@ -4051,7 +4050,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Nullable
     private LauncherWidgetRecord mergeOnHome(@NonNull LauncherWidgetRecord record,
                                              @NonNull LauncherWidgetRecord target) {
-        if (!HomeFolderPolicy.canTarget(record, target, folderCapacity)) return null;
+        if (!HomeFolderPolicy.canTarget(record, target, HomeFolderPolicy.MAX_APPS)) return null;
         LauncherWidgetRecord.FolderApp dropped = HomeFolderPolicy.entryOf(record);
         if (dropped == null) return null;
         String title = target.isFolder() ? target.folderName()

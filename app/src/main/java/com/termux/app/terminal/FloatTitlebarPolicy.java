@@ -16,7 +16,7 @@ import com.termux.app.theme.SchemeTone;
  * <p>The titlebar is the one floating-pane design (Trmx glossary, "Titlebar"): a strip along
  * the float's top carrying the drag handle and the buttons. The host declares which buttons it
  * offers by whether it has somewhere for Minimise to go; Maximise and Close are always there. Dock
- * is not on the strip: it is in the menu a long press on the handle opens ({@link #handleMenu}),
+ * is not on the strip: it is in the menu a long press on the handle opens,
  * so no glyph on the strip reads as Split.
  */
 public final class FloatTitlebarPolicy {

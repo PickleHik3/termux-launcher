@@ -174,7 +174,7 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
 
     /**
      * A door: a row that opens something, its label and › after it. Returns the row, which takes
-     * the tap; a switch for the same thing may stand after it ({@link #doorWithSwitch}).
+     * the tap.
      */
     @NonNull
     @Override

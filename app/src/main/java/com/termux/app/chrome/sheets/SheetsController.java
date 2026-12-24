@@ -149,9 +149,6 @@ public final class SheetsController {
      * sees the result of the split on screen already, so the whole operation runs silent.
      */
     private int mNoticeSuppressionDepth;
-    /** A rebuild put the arrangement back and its notice waits for the window to be in front. */
-    private boolean mWindowsRestoredNoticeOwed;
-
     /**
      * Creates the notice pill up front, hands it the terminal it will be floating over, and joins
      * it to the column below, so the background-process stack moves down under it while a notice is
@@ -167,24 +164,6 @@ public final class SheetsController {
         host.setOccupancyListener(height -> {
             mAppNoticeOccupancyPx = height;
         });
-    }
-
-    /**
-     * Shows the "Windows restored" notice a rebuild owes, once the activity is in front
-     * ({@link com.termux.app.terminal.ArrangementRecovery#restoredNoticeDue}); called again when
-     * the window gains the focus. Posted, so it goes up after the frame the wall's start page and
-     * the rebuilt row are laid out in, on whichever half is in front, for its ordinary hold.
-     */
-    public void showWindowsRestoredNoticeIfDue() {
-        Activity activity = mHost.activity();
-        if (!com.termux.app.terminal.ArrangementRecovery.restoredNoticeDue(
-                mWindowsRestoredNoticeOwed, mHost.isActivityVisible(), activity.hasWindowFocus())) return;
-        mWindowsRestoredNoticeOwed = false;
-        View content = activity.findViewById(android.R.id.content);
-        Runnable show = () -> com.termux.app.notice.AppNotice.show(activity,
-            R.drawable.ic_rl_restore, activity.getString(R.string.notice_windows_restored), false);
-        if (content != null) content.post(show);
-        else show.run();
     }
 
     /** The one line always on says about the grid: what moved, or that nothing could. */

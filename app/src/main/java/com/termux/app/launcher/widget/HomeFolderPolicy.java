@@ -19,9 +19,9 @@ import java.util.List;
  *   <li>An app icon dropped on a folder joins it at the end ({@link #add}).</li>
  *   <li>A folder holds at most {@link #MAX_APPS} apps, never the same app twice.</li>
  *   <li>Taking an app out leaves a folder while two or more remain, the last app's own icon when
- *   one does, and nothing when none does ({@link #remove}).</li>
+ *   one does, and nothing when none does.</li>
  *   <li>An app held in an open folder moves to the slot under the finger, the others closing up
- *   behind it ({@link #slotAt}, {@link #move}); the order is the folder's own and is kept.</li>
+ *   behind it ({@link #slotAt}); the order is the folder's own and is kept.</li>
  *   <li>A name is trimmed and capped at the dock's {@link FolderRenameModel#MAX_CODE_POINTS}; a
  *   blank one falls back ({@link #name}).</li>
  *   <li>In edit mode the drop counts as a merge only after the dragged icon has rested over the
@@ -137,16 +137,6 @@ public final class HomeFolderPolicy {
             }
         }
         return best;
-    }
-
-    /** A stored cap, read leniently: unset or not a number is {@link #MAX_APPS}. */
-    public static int parseCapacity(@Nullable String stored) {
-        if (stored == null) return MAX_APPS;
-        try {
-            return clampCapacity(Integer.parseInt(stored.trim()));
-        } catch (NumberFormatException e) {
-            return MAX_APPS;
-        }
     }
 
     /**

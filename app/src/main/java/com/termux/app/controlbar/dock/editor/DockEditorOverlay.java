@@ -236,7 +236,6 @@ final class DockEditorOverlay extends View {
     private int mDownPageDot = -1;
     /** An unselected item pressed while others are selected: a hold that long adds it. */
     @Nullable private Target mLongPressTarget;
-    private boolean mLongPressed;
     private final Runnable mLongPress = this::onLongPress;
 
     /**
@@ -1487,17 +1486,16 @@ final class DockEditorOverlay extends View {
                 }
                 Target down = mDown;
                 boolean dragged = mDragging;
-                boolean pressed = mLongPressed;
                 boolean held = DockEditorGestures.releaseAdds(mHold);
                 float downX = mDownX;
                 float downY = mDownY;
                 if (down != null && dragged && mDrag != Drag.NONE) finishDrag(down);
                 resetTouch();
-                if (down != null && !dragged && !pressed && held && down.kind == DockEditorGestures.Kind.ITEM) {
+                if (down != null && !dragged && held && down.kind == DockEditorGestures.Kind.ITEM) {
                     // A hold released with no movement adds the item to the selection (selects it when nothing is).
                     if (mSelection.items.isEmpty()) mController.tap(down);
                     else mController.longPress(down);
-                } else if (down != null && !dragged && !pressed) {
+                } else if (down != null && !dragged) {
                     // A bar handle reaches into the next item: a tap there is a tap on what is under the finger.
                     if (down.kind == DockEditorGestures.Kind.HANDLE_LEFT || down.kind == DockEditorGestures.Kind.HANDLE_RIGHT
                         || down.kind == DockEditorGestures.Kind.HANDLE_CORNER) {
@@ -1734,7 +1732,6 @@ final class DockEditorOverlay extends View {
         mDownPageDot = -1;
         removeCallbacks(mLongPress);
         mLongPressTarget = null;
-        mLongPressed = false;
     }
 
     @Override

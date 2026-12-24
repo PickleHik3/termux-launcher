@@ -15,8 +15,8 @@ public final class HomeFloatPolicy {
     /**
      * How far a terminal widget may rise: what its cursor row asks ({@code wantedPx}), but never
      * past {@code roomTopPx}, so it stays below the status bar. {@code floatTopPx} is its laid-out
-     * top. Home floats are not lifted: they take their shape above the keyboard
-     * ({@link #keyboardRoom}).
+     * top. Home floats are not lifted: they take their shape above the
+     * keyboard.
      */
     public static int liftPx(int wantedPx, int floatTopPx, int roomTopPx) {
         return Math.max(0, Math.min(wantedPx, floatTopPx - roomTopPx));

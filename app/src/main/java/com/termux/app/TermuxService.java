@@ -995,9 +995,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Close a session whether or not its shell is still running, and drop it from the list now.
      *
      * <p>Closing a pane, window, or session from the UI has to work on live shells, and
-     * {@link #removeTermuxSession(TerminalSession)} cannot do that: {@code finish()} returns early
-     * while the process runs, leaving the shell alive and its entry in the list. Every such close
-     * then leaked one terminal against the {@code MAX_SESSIONS} budget until the app was killed.
+     * finishing the session alone cannot do that: {@code finish()} returns early while the
+     * process runs, leaving the shell alive and its entry in the list. Every such close then leaked one terminal against the {@code MAX_SESSIONS} budget until the app was killed.
      *
      * <p>Removal is synchronous rather than left to the {@link #onTermuxSessionExited} callback,
      * so the freed slot is visible to the very next create call. The later callback for the same

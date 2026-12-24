@@ -1022,7 +1022,7 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** As {@link #buildBody}, with {@code excerpts} (guide sections) after the last user text. */
+    /** The request body, with {@code excerpts} (guide sections) after the last user text. */
     @NonNull
     static JSONObject bodyObject(@NonNull ContextFitter.Result fit, @Nullable String system,
                                  @Nullable JSONArray tools, @Nullable String excerpts)

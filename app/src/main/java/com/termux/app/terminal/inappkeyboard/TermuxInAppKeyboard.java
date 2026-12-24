@@ -26,7 +26,6 @@ import com.termux.app.terminal.TerminalClipboard;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.shared.view.KeyboardUtils;
-import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
 import java.io.File;
@@ -172,7 +171,6 @@ public final class TermuxInAppKeyboard {
     private TerminalKeyEventHandler mKeyEventHandler;
     private Keyboard2View mKeyboardView;
     @Nullable private KeyPopupController mKeyPopup;
-    private TerminalSession mAttachedSession;
     private KeyboardData mMainKeyboardData;
     private KeyboardData mNumericKeyboardData;
     private KeyboardData mGreekMathKeyboardData;
@@ -530,7 +528,6 @@ public final class TermuxInAppKeyboard {
         mGreekMathKeyboardData = null;
         mTextLayoutCache.clear();
         mSystemImeFocusListener = null;
-        mAttachedSession = null;
         mLayoutLoader = null;
         mPreferences = null;
         mHost = null;
@@ -1863,7 +1860,7 @@ public final class TermuxInAppKeyboard {
         Objects.requireNonNull(mHost.getTerminalView(), "terminalView");
         // Supplier so the handler always targets the currently focused pane.
         mKeyEventHandler = new TerminalKeyEventHandler(mHost::getTerminalView,
-            () -> mAttachedSession != null ? mAttachedSession : mHost.getCurrentSession(),
+            mHost::getCurrentSession,
             mHost, new Handler(Looper.getMainLooper()));
         mKeyEventHandler.setKeyValueInterceptor(mKeyValueInterceptor);
         Config.Builder configBuilder = new Config.Builder(

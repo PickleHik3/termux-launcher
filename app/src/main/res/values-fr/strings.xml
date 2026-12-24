@@ -3021,7 +3021,6 @@
         <item quantity="many">Clavier toujours affiché. %1$d widgets déplacés.</item>
         <item quantity="other">Clavier toujours affiché. %1$d widgets déplacés.</item>
     </plurals>
-    <string name="notice_windows_restored">Fenêtres d’avant le redémarrage restaurées</string>
     <string name="termux_ai_share_diagnostics_title">Partager le journal de diagnostic</string>
     <string name="termux_ai_share_diagnostics_summary">Chargements, déchargements et échecs, historique de l’exécution et dernier plantage, dans un fichier texte. Aucun prompt ni réponse.</string>
     <string name="termux_ai_share_diagnostics_chooser">Partager le diagnostic de l’IA</string>

@@ -431,9 +431,6 @@ public final class TerminalView extends View {
     @Nullable
     private TerminalRenderer mScrollGridRenderer;
 
-    /** Mirrors {@link TerminalRenderer#setRowCacheBypassed}: a frozen copy is drawing this view. */
-    private boolean mRowCacheBypassed;
-
     private static final int SCROLL_SETTLE_DURATION_MS = 120;
 
     /**
@@ -4654,7 +4651,7 @@ public final class TerminalView extends View {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 && ScrollRenderCache.applies(canvas.isHardwareAccelerated(), Build.VERSION.SDK_INT,
                     isSmoothScrollMoving() || mHeldGridSlackPx >= 0, mTravelActive, fillRows,
-                    isSelectingText() || !selectorsAtRest(sel), mRowCacheBypassed)) {
+                    isSelectingText() || !selectorsAtRest(sel))) {
                 drawGridThroughScrollCache(canvas, drawTopRow, sel, extraRows);
             } else {
                 // This frame's recording no longer draws the cached grid, so it can go. A software
@@ -5293,7 +5290,7 @@ public final class TerminalView extends View {
         return Math.round((cy - mTopRow) * mRenderer.mFontLineSpacing + getVerticalContentOffset());
     }
 
-    /** As {@link #getColumnsForViewSize}, for rows. */
+    /** The rows this view's height holds at the current text size. */
     public int getRowsForViewSize() {
         if (mRenderer == null) return 0;
         return rowsFor(gridHeightPx(getHeight()), mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,

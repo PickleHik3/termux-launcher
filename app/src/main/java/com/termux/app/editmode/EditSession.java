@@ -136,7 +136,7 @@ public final class EditSession {
         /** The most rows Home can show in the orientation in hand; {@link #MAX_ROWS} when it has no limit. */
         default int maxRows() { return MAX_ROWS; }
 
-        /** The label size: {@link #LABEL_SMALL}, {@link #LABEL_DEFAULT} or {@link #LABEL_LARGE}. */
+        /** The label size: {@code small}, {@link #LABEL_DEFAULT} or {@link #LABEL_LARGE}. */
         @NonNull
         String labels();
 

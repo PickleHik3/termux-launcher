@@ -17,7 +17,7 @@ import java.util.Map;
  * picked photo, video or shader, and each Depth effects or clock change, is one step. Each step
  * carries its own way back ({@link Back}); a photo's goes through {@link PendingWallpaper#undo},
  * which the caller runs off the main thread: its Back declines at once and the step goes when the
- * worker confirms ({@link #undone}). Revert ({@link #setOpeningBack}) puts what the visit opened
+ * worker confirms. Revert ({@link #setOpeningBack}) puts what the visit opened
  * with back as steps of its own. Leaving without keeping takes every step back, newest first; with
  * a photo revert set ({@link #setPhotoRevert}) the photos go back through it, once, even when their
  * steps have left the bounded journal.

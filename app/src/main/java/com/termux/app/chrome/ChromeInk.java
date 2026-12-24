@@ -87,8 +87,8 @@ import java.util.Map;
  * <p>A band's rect is kept in the root container's own untransformed space, not on screen. The
  * editor shows the launcher scaled down inside a frame by scaling {@code terminal_root_container},
  * which carries the wallpaper backdrop with it, so a band drawn at three quarters size is still
- * over the wallpaper pixels it covers at full size. {@link #onGlass} and {@link #backdropUnder}
- * take the screen rects their callers have always passed and map them back through the root's
+ * over the wallpaper pixels it covers at full size. {@link #onGlass} takes the screen rects its
+ * callers have always passed and maps them back through the root's
  * scale and translation ({@link #mapIntoRoot}); the new bands pass laid-out rects, which already
  * ignore every transform. Either way the memo is keyed on the root-space rect, so a scale animation
  * does not re-sample every frame.</p>

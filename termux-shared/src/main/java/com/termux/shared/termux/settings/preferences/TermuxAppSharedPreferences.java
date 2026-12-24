@@ -1322,7 +1322,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CUES_SHOWN, shown, false);
     }
 
-    /** Remembers the reading the slot shows ({@link #getTrmxBarReadingKind}). */
+    /** Remembers the reading the slot shows. */
     public void setTrmxBarReadingKind(@NonNull String kind) {
         SharedPreferenceUtils.setString(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_KIND, kind, false);

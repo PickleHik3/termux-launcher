@@ -73,11 +73,8 @@ final class FitStack extends ViewGroup {
 
     private final boolean vertical;
     private final List<Slot> slots = new ArrayList<>();
-    private boolean crossCentered;
-    private boolean mainCentered;
     private int rows;
     // What the last measure decided, for the layout that follows it.
-    private int leadPx;
     private int stretchPx;
 
     private FitStack(@NonNull Context context, boolean vertical) {
@@ -233,13 +230,11 @@ final class FitStack extends ViewGroup {
             if (slot.elastic && !opening) elasticCount++;
             opening = false;
         }
-        leadPx = 0;
         stretchPx = 0;
         int flexShare = 0;
         if (spare > 0) {
             if (flexCount > 0) flexShare = spare / flexCount;
             else if (elasticCount > 0) stretchPx = spare / elasticCount;
-            else if (mainCentered) leadPx = spare / 2;
         }
 
         int used = 0;
@@ -256,7 +251,7 @@ final class FitStack extends ViewGroup {
             cross = Math.max(cross, crossSize(slot.view) + crossMargins(slot.view));
             first = false;
         }
-        int mainSize = resolveSize(leadPx + used + padMain, mainSpec);
+        int mainSize = resolveSize(used + padMain, mainSpec);
         int crossSize = resolveSize(cross + padCross, crossSpec);
         setMeasuredDimension(vertical ? crossSize : mainSize, vertical ? mainSize : crossSize);
     }
@@ -355,7 +350,7 @@ final class FitStack extends ViewGroup {
         boolean rtl = !vertical && getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         int crossRoom = vertical ? width - getPaddingLeft() - getPaddingRight()
             : height - getPaddingTop() - getPaddingBottom();
-        int offset = leadPx;
+        int offset = 0;
         boolean first = true;
         for (Slot slot : slots) {
             if (!slot.shown) continue;
@@ -365,10 +360,6 @@ final class FitStack extends ViewGroup {
             int w = view.getMeasuredWidth();
             int h = view.getMeasuredHeight();
             int crossStart = (vertical ? getPaddingLeft() : getPaddingTop()) + crossStartMargin(view);
-            if (crossCentered) {
-                int room = crossRoom - crossMargins(view);
-                crossStart += Math.max(0, (room - crossSize(view)) / 2);
-            }
             if (vertical) {
                 int top = getPaddingTop() + offset;
                 view.layout(crossStart, top, crossStart + w, top + h);

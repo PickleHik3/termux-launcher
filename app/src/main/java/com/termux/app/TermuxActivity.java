@@ -5010,7 +5010,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Nullable private com.termux.app.chrome.GroundStripView mGroundStrip;
     @Nullable private com.termux.app.wall.PaneWallLayout mGroundWall;
-    @Nullable private com.termux.app.look.PageLook mGroundLook;
     private final int[] mGroundScratch = new int[8];
     /** The Terminal page's canvas tint and whether its panes are glass, as last dressed. */
     private boolean mGroundGlassPane;
@@ -7717,22 +7716,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             MotionLog.log("kb-host", "now=" + (d == null ? "null" : d.getClass().getSimpleName())
                 + " crossing=" + mPageSlide.running() + " look=" + keyboardLookPage() + " by=" + by);
         }
-        if (!mKeyboardHostBackground.holds(background) && !keyboardBlendHoldsArrival(background))
+        if (!mKeyboardHostBackground.holds(background))
             mKeyboardHostBackground.release();
         mKeyboardHostInner = background;
         // Under an open drawer the host wears the sheet's glass over this (KeyboardSheetSkin).
         surfaceHost.setBackground(mKeyboardSheet.dress(keyboardBed().dress(background)));
-    }
-
-    /**
-     * Whether {@code background} is the Floating look blend whose arriving end is the held glass:
-     * that end stays held while the blend shows it, so the landing puts it up and the rest's own
-     * pass reuses it rather than building the same glass again.
-     */
-    private boolean keyboardBlendHoldsArrival(@Nullable Drawable background) {
-        com.termux.app.chrome.CrossfadeDrawable blend = mKeyboardLookBlend;
-        return mKeyboardLookBlendDressed && blend != null && background == blend
-            && mKeyboardHostBackground.holds(blend.there());
     }
 
     /**
@@ -11580,8 +11568,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Whether the keyboard look blend arrives at a keyboard (else the keyboard's material goes). */
     private boolean mKeyboardLookBlendArrives;
-    /** Whether its arriving end is Floating's own card, dressed by the ladder and held. */
-    private boolean mKeyboardLookBlendDressed;
 
     /**
      * The keyboard host's material across a look-apart crossing toward a page whose rest shows the
@@ -11594,7 +11580,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void beginKeyboardLookBlend(@NonNull com.termux.app.wall.PageRef there) {
         mKeyboardLookBlend = null;
-        mKeyboardLookBlendDressed = false;
         View surfaceHost = findViewById(R.id.inapp_keyboard_view_host);
         if (surfaceHost == null || mPreferences == null) return;
         mKeyboardLookBlendArrives = sideRestKeyboardUp(there.kind);
@@ -22396,8 +22381,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWallPagesListener = null;
         if (mPageLookPruner != null) mPageLookPruner.close();
         mPageLookPruner = null;
-        if (mGroundLook != null) mGroundLook.close();
-        mGroundLook = null;
     }
 
     /**
@@ -24807,8 +24790,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override @Nullable public Boolean isShellIdle(@NonNull TerminalSession shell) {
             int pid = shell.getPid();
-            return pid < 1 ? null
-                : new com.termux.app.x11.LinuxTerminalAppRunner.ProcfsForegroundState().isIdle(pid);
+            return pid < 1 ? null : com.termux.app.terminal.ShellForeground.isIdle(pid);
         }
 
         private boolean isTerminalWidget(
@@ -28691,7 +28673,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!hasFocus || mIsInvalidState || !mIsVisible) {
             return;
         }
-        mSheets.showWindowsRestoredNoticeIfDue();
         // The wallpaper picker covers them, and its own dialogs take and return focus.
         if (!mPicker.isOpen())
             mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);

@@ -2986,7 +2986,6 @@
         <item quantity="one">Tastatur immer an. %1$d Widget verschoben.</item>
         <item quantity="other">Tastatur immer an. %1$d Widgets verschoben.</item>
     </plurals>
-    <string name="notice_windows_restored">Fenster von vor dem Neustart wiederhergestellt</string>
     <string name="termux_ai_share_diagnostics_title">Diagnoseprotokoll teilen</string>
     <string name="termux_ai_share_diagnostics_summary">Ladevorgänge, Entladungen und Fehler, der Laufzeitverlauf und der letzte Absturz in einer Textdatei. Keine Prompts oder Antworten.</string>
     <string name="termux_ai_share_diagnostics_chooser">KI-Diagnose teilen</string>

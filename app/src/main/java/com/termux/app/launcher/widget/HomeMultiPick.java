@@ -30,7 +30,7 @@ import java.util.Set;
  *   next pages, then onto new pages after the last.</li>
  *   <li>A drop on an app or folder makes or joins that folder when every item is an app that can
  *   join it ({@link #canMergeInto}); otherwise it lays out from that cell.</li>
- *   <li>A drop on the dock pins the apps in pick order ({@link #dockInsertOrder}); folders and
+ *   <li>A drop on the dock pins the apps in pick order; folders and
  *   widgets fly back.</li>
  *   <li>A dock pin tapped by another finger joins too ({@link #addFromDock}): it lays out as a
  *   one-cell app; on the dock it stays where it is; a stack holding one never merges.</li>

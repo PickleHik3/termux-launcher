@@ -14,7 +14,7 @@ import com.termux.app.wall.PagePolicy;
  * "put it back", whichever way the transition is running.
  *
  * <p>The rule is the one page rule ({@link PagePolicy}), read with the whole travel as the page:
- * past {@link #COMMIT_PROGRESS} a plain release commits, a flick at the pager's speed commits from
+ * past {@link PagePolicy#COMMIT_FRACTION} a plain release commits, a flick at the pager's speed commits from
  * a barely started drag, and a finger turning back puts the drawer back however far it got. A
  * fling still needs {@link #FLING_MIN_PROGRESS} behind it, the drawer's own input to the rule:
  * 15% of travel thrown hard is an instruction, a stray flick off the dock is not.
