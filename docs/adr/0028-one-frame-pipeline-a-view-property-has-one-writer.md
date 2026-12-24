@@ -84,7 +84,7 @@ their layer's host inside the root; nothing is added to the window decor or besi
 | 0 ground | wallpaper, the live scene below the window, the X11 display surface, the keyboard's frost over it |
 | 1 pages | Home pages (widgets, glyph row, floats), windows (panes, the X11 frame, the Assistant) |
 | 2 chrome | top stack (status bar, window chips), bottom stack (slab, rows, keyboard), A-Z tab, Home pill, page switch panel, find bar, rename chip |
-| 3 sheets | drawer, palette, terminal sheet, Home and terminal action sheets, menus |
+| 3 sheets | drawer, palette, terminal sheet, terminal action sheet, menus |
 | 4 editor | the Appearance editor's frame, tap layer and card sheet |
 | 5 notices | notices, snackbars, help and tour |
 
