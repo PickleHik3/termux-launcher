@@ -3,7 +3,6 @@ package com.termux.app.terminal.inappkeyboard;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
-import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
@@ -58,10 +57,6 @@ public class KeyboardContainerLayout extends LinearLayout {
      */
     public static boolean ownsItsBox(int keyboardDownLaidOutPx) {
         return keyboardDownLaidOutPx <= 0;
-    }
-
-    public boolean isCoversBelow() {
-        return mCoversBelow;
     }
 
     public boolean isTouchRefused() {

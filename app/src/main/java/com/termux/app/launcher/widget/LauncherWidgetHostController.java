@@ -172,7 +172,6 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return applied;
     }
     @NonNull public LauncherWidgetRepository repository() { return repository; }
-    @NonNull public LauncherAppWidgetHost host() { return host; }
     public void setListener(@Nullable Listener value) { listener = value; }
 
     /** Where the grid's geometry for both orientations comes from; null while it is unknown. */
@@ -296,12 +295,6 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             listening = false;
             if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.O_MR1) hostViews.clear();
         }
-    }
-
-    @NonNull
-    public AddResult cancelPendingAdd() {
-        WidgetAddTransaction pending = repository.pending();
-        return pending == null ? AddResult.IGNORED : abandon(pending, AddResult.DECLINED);
     }
 
     @NonNull
@@ -687,36 +680,6 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             options);
         if (placed != null) notifyChanged(AddResult.IGNORED);
         return placed;
-    }
-
-    /**
-     * Takes an app out of a folder onto Home as an icon, the page in front first
-     * ({@link LauncherWidgetRepository#removeFromFolder}). The icon as placed, or null when
-     * nothing changed.
-     */
-    @Nullable
-    public LauncherWidgetRecord removeFromFolder(int folderId, @NonNull String stableId,
-                                                 int preferredPage) {
-        LauncherWidgetRecord placed = repository.removeFromFolder(folderId, stableId,
-            preferredPage);
-        if (placed != null) notifyChanged(AddResult.IGNORED);
-        return placed;
-    }
-
-    /** Puts a folder back as it was ({@link LauncherWidgetRepository#restoreFolder}). */
-    public boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
-                                 @NonNull String stableId) {
-        boolean restored = repository.restoreFolder(before, placedId, stableId);
-        if (restored) notifyChanged(AddResult.IGNORED);
-        return restored;
-    }
-
-    /** Moves an app inside a folder on Home ({@link LauncherWidgetRepository#moveInFolder}). */
-    public boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
-        LauncherWidgetRecord before = repository.get(folderId);
-        boolean moved = repository.moveInFolder(folderId, stableId, toIndex);
-        if (moved && before != repository.get(folderId)) notifyChanged(AddResult.IGNORED);
-        return moved;
     }
 
     /** Renames a folder on Home; false when there is no such folder or the write failed. */

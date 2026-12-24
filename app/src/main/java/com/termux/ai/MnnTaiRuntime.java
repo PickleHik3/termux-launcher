@@ -1487,11 +1487,6 @@ public final class MnnTaiRuntime implements TaiRuntime {
             && !"auto".equalsIgnoreCase(options.accelerator);
     }
 
-    private int threadCount(@NonNull TaiRuntimeOptions options) {
-        int fallback = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
-        return options.threadCount == null ? fallback : Math.max(1, options.threadCount);
-    }
-
     @NonNull
     private static String mnnMode(@Nullable String value, @NonNull String fallback) {
         if (value == null || value.trim().isEmpty() || "auto".equalsIgnoreCase(value)) return fallback;

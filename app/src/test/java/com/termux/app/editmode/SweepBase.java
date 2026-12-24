@@ -326,9 +326,6 @@ public abstract class SweepBase {
                 @Override public void setRailSide(@NonNull String side) { rail = side; }
                 @Override public int railSize() { return railSize; }
                 @Override public void setRailSize(int percent) { railSize = percent; }
-                @NonNull @Override public List<String> toolOptions(@NonNull String place) {
-                    return Collections.emptyList();
-                }
                 @NonNull @Override public String tools(@NonNull String place) {
                     String held = tools.get(place);
                     return held == null ? "" : held;
@@ -386,8 +383,6 @@ public abstract class SweepBase {
         // LooksHost
         @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
         @Override public void openSettings() { opened.add("openSettings"); }
-        // KeyboardHost
-        @Override public void openExtraKeys() { opened.add("openExtraKeys"); }
         @Override public void openKeyboardStyle() { opened.add("openKeyboardStyle"); }
         // PlaceHost
         @Override public int frontPlace() { return front; }

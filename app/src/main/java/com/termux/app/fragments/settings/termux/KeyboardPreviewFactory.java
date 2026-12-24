@@ -51,19 +51,6 @@ public final class KeyboardPreviewFactory {
         }, false);
     }
 
-    /**
-     * The same keyboard for a screen of its own to type with (the Linux windows screen): its keys
-     * go to {@code handler}, with the user's haptics and key sound.
-     */
-    @NonNull
-    public static Keyboard2View createTyping(@NonNull Context context,
-                                             @NonNull TermuxAppSharedPreferences preferences,
-                                             @NonNull InAppKeyboardColorScheme scheme,
-                                             @Nullable String layoutId,
-                                             @NonNull Config.IKeyEventHandler handler) {
-        return build(context, preferences, scheme, layoutId, handler, true);
-    }
-
     @NonNull
     private static Keyboard2View build(@NonNull Context context,
                                        @NonNull TermuxAppSharedPreferences preferences,

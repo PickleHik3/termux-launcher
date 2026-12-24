@@ -38,7 +38,6 @@
     <string name="first_setup_unavailable_edition">Not in this edition.</string>
     <string name="first_setup_unavailable_models">This phone cannot run models.</string>
     <string name="first_setup_unavailable_64bit">Needs a 64-bit phone.</string>
-    <string name="first_setup_unavailable_local">This phone is too slow for a local one.</string>
     <string name="first_setup_installed_note">Installed</string>
     <string name="first_setup_installed">Already set up.</string>
 

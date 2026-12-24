@@ -6,10 +6,7 @@ import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Rect;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.service.notification.StatusBarNotification;
@@ -17,7 +14,6 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -35,10 +31,6 @@ import androidx.annotation.Nullable;
 import androidx.core.text.BidiFormatter;
 
 import com.termux.R;
-import com.termux.app.launcher.popup.AnchoredMenuGeometry;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * The mirrored-notification stack: it turns live {@link StatusBarNotification}s into cards, runs

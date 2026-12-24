@@ -1,8 +1,8 @@
 package com.termux.app.fragments.settings;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -15,8 +15,12 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** F1's index: every screen of the tree and its rows, ranked with the searched-from section first. */
@@ -72,24 +76,12 @@ public class SettingsSearchIndexTest {
         assertFirst(index, "keyboard style", PAGES + "KeyboardColorSchemeFragment", null);
     }
 
-    @Test
-    public void theSearchedFromSectionRanksFirstAmongEqualHits() {
-        SettingsSearchIndex index = index();
-        // "Edit on screen" is a row on Home, Terminal and Keyboard (editor-redesign §5).
-        List<SettingsSearchIndex.Entry> fromTerminal = index.search("edit on screen", SettingsTree.Section.TERMINAL, 40);
-        List<SettingsSearchIndex.Entry> fromHome = index.search("edit on screen", SettingsTree.Section.HOME, 40);
-        assertEquals(SettingsTree.Section.TERMINAL, firstRow(fromTerminal, "Edit on screen").section);
-        assertEquals(SettingsTree.Section.HOME, firstRow(fromHome, "Edit on screen").section);
-        assertTrue(index.search("   ", null, 40).isEmpty());
-        assertFalse(index.search("vibration", null, 40).isEmpty());
-    }
-
     /** A switch that says what it gives on and gives up off is found by the words of either. */
     @Test
     public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {
         SettingsSearchIndex index = index();
-        assertNotNull("on words", firstRow(index.search("must send the bearer token", null, 40), "Require API token"));
-        assertNotNull("off words", firstRow(index.search("accepted without a token", null, 40), "Require API token"));
+        assertNotNull("on words", firstRow(search(index, "must send the bearer token"), "Require API token"));
+        assertNotNull("off words", firstRow(search(index, "accepted without a token"), "Require API token"));
     }
 
     /**
@@ -154,8 +146,24 @@ public class SettingsSearchIndexTest {
         }
     }
 
+    /** The rows {@code query} finds, best first, by the rule Settings' search ranks with. */
+    static List<SettingsSearchIndex.Entry> search(SettingsSearchIndex index, String query) {
+        String[] words = query.split(" ");
+        String singular = SettingsSearchRank.singularOf(query);
+        List<SettingsSearchIndex.Entry> hits = new ArrayList<>();
+        Map<SettingsSearchIndex.Entry, Integer> ranks = new HashMap<>();
+        for (SettingsSearchIndex.Entry entry : index.entries()) {
+            int rank = SettingsSearchRank.of(entry.titleLower, entry.summaryLower, query, singular, words);
+            if (rank < 0) continue;
+            ranks.put(entry, 2 * rank + (entry.key == null ? 0 : 1));
+            hits.add(entry);
+        }
+        hits.sort(Comparator.comparing(ranks::get));
+        return hits;
+    }
+
     private static void assertHit(SettingsSearchIndex index, String query, String page, String key) {
-        for (SettingsSearchIndex.Entry hit : index.search(query, null, 40)) {
+        for (SettingsSearchIndex.Entry hit : search(index, query)) {
             if (hit.screenClass.equals(page) && (key == null ? hit.key == null : key.equals(hit.key))) return;
         }
         throw new AssertionError(query + " finds no " + key + " on " + page);
@@ -167,7 +175,7 @@ public class SettingsSearchIndexTest {
     }
 
     private static void assertFirst(SettingsSearchIndex index, String query, String page, String key) {
-        List<SettingsSearchIndex.Entry> hits = index.search(query, null, 40);
+        List<SettingsSearchIndex.Entry> hits = search(index, query);
         assertFalse(query, hits.isEmpty());
         assertEquals(query, page, hits.get(0).screenClass);
         assertEquals(query, key, hits.get(0).key);

@@ -48,10 +48,6 @@ final class AccessibilityTextUpdates {
         if (!mActive) cancel();
     }
 
-    boolean isActive() {
-        return mActive;
-    }
-
     /** The screen changed: send one event once the burst this belongs to has had its window. */
     void onScreenUpdated() {
         if (!mActive || mPending) return;

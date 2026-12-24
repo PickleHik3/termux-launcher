@@ -406,29 +406,6 @@ public final class GlassBackdropCache {
         return resolution;
     }
 
-    /**
-     * The whole answer for {@code band} when the caller has already composed what the band stands
-     * on — the wallpaper, the dim and every layer of the band's own glass, in the order they are
-     * drawn.
-     *
-     * <p>{@link #resolve} builds the backdrop itself out of a dim and a single glass tint, which is
-     * the same arithmetic but not the same 8-bit rounding as a stack of layers composited one at a
-     * time. A caller that draws its glass as several layers composes it once, its own way, and
-     * hands the result here, so what was measured and what is drawn cannot drift apart by the unit
-     * of RGB that costs a promise. Memoised on the backdrop itself.</p>
-     *
-     * @param screenRect the band's rect on screen; a change re-samples the wallpaper
-     * @param backdrop the opaque colour the band's content stands on before any veil
-     */
-    @NonNull
-    public OnGlass.Resolution resolveOn(@NonNull Band band, @NonNull Rect screenRect,
-                                        @ColorInt int backdrop, @ColorInt int preferredInk,
-                                        @ColorInt int alternateInk, @ColorInt int veilColor,
-                                        double target, @Nullable Boolean paleSide) {
-        return resolveOn(band, screenRect, backdrop, preferredInk, alternateInk, veilColor, target,
-            paleSide, OnGlass.MAX_VEIL_ALPHA_255);
-    }
-
     /** {@link #resolveOn} with the veil held to {@code maxVeilAlpha255}; memoised with it. */
     @NonNull
     public OnGlass.Resolution resolveOn(@NonNull Band band, @NonNull Rect screenRect,
@@ -461,19 +438,6 @@ public final class GlassBackdropCache {
      * the two must never match each other by accident.
      */
     private static final int BACKDROP_GIVEN = 0x00BACD09;
-
-    /**
-     * {@link #resolve(Band, Rect, int, int, int, int, int, double)} with no alternate ink: the band
-     * keeps its mode's colour or a tone of it and never flips.
-     */
-    @NonNull
-    public OnGlass.Resolution resolve(@NonNull Band band, @NonNull Rect screenRect,
-                                      @ColorInt int dim, @ColorInt int glassTint,
-                                      @ColorInt int preferredInk, @ColorInt int veilColor,
-                                      double target) {
-        return resolve(band, screenRect, dim, glassTint, preferredInk, preferredInk, veilColor,
-            target);
-    }
 
     /**
      * The band's entry, sampling if its rect moved — or if it has never had a real sample, so a

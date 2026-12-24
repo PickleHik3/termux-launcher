@@ -48,14 +48,6 @@ public final class AssistantChatStore implements Conversation.Store {
         return sInstance;
     }
 
-    /** Closes the store and resets the singleton. Intended for unit tests. */
-    public static synchronized void resetForTesting() {
-        if (sInstance != null) {
-            sInstance.close();
-            sInstance = null;
-        }
-    }
-
     public synchronized void close() {
         if (db != null) {
             try {

@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.app.store.StoreCatalogue;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -82,54 +84,11 @@ public final class PrivilegedCatalog {
     /** Reads whichever of the two catalogs the engine would use; an empty catalog when neither is there. */
     @NonNull
     public static PrivilegedCatalog load(@NonNull File baseCatalog, @NonNull File userCatalog) throws IOException {
-        File chosen = pick(baseCatalog, userCatalog);
+        File chosen = StoreCatalogue.pick(baseCatalog, userCatalog);
         if (chosen == null) return new PrivilegedCatalog(Collections.emptyList());
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
             Files.newInputStream(chosen.toPath()), StandardCharsets.UTF_8))) {
             return parse(reader);
-        }
-    }
-
-    /**
-     * The engine's {@code pick_catalog}: the user's copy wins when it has a serial and either the
-     * base has none or the user's is greater; the base is the fallback; null when neither exists.
-     */
-    @Nullable
-    static File pick(@NonNull File baseCatalog, @NonNull File userCatalog) throws IOException {
-        Long userSerial = userCatalog.isFile() ? serialOf(userCatalog) : null;
-        Long baseSerial = baseCatalog.isFile() ? serialOf(baseCatalog) : null;
-        if (userSerial != null && (baseSerial == null || userSerial > baseSerial)) return userCatalog;
-        if (baseCatalog.isFile()) return baseCatalog;
-        return null;
-    }
-
-    /** The {@code serial=<n>} of the first comment line that carries one; null when there is none. */
-    @Nullable
-    static Long serialOf(@NonNull File catalog) throws IOException {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-            Files.newInputStream(catalog.toPath()), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (!line.startsWith("#")) continue;
-                Long serial = serialOfComment(line);
-                if (serial != null) return serial;
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    static Long serialOfComment(@NonNull String comment) {
-        int at = comment.indexOf("serial=");
-        if (at < 0) return null;
-        int end = at + "serial=".length();
-        int start = end;
-        while (end < comment.length() && Character.isDigit(comment.charAt(end))) end++;
-        if (end == start) return null;
-        try {
-            return Long.parseLong(comment.substring(start, end));
-        } catch (NumberFormatException e) {
-            return null;
         }
     }
 

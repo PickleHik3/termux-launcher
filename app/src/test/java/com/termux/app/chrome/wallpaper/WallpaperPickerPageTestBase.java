@@ -105,8 +105,6 @@ public abstract class WallpaperPickerPageTestBase {
         }
         @Nullable WallpaperPickerPage.ReturnState back;
 
-        @Override public void onOpenLook() { calls.add("look"); }
-        @Override public void onOpenIcons() { calls.add("icons"); }
     }
 
     private Activity mActivity;

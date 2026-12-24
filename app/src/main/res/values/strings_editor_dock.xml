@@ -1,28 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Dock card of the Appearance editor (editor-redesign §2 Dock). -->
 <resources>
-
-    <string name="editor_dock_bars_hint">Hold the handle to reorder</string>
-    <string name="editor_dock_bar_apps">Apps</string>
     <string name="editor_dock_bar_az">A–Z</string>
-    <string name="editor_dock_bar_handle">Reorder %1$s</string>
-    <string name="editor_dock_bar_settings">%1$s settings</string>
-    <string name="editor_dock_bar_show">Show %1$s</string>
-    <string name="editor_dock_bar_hide">Hide %1$s</string>
-    <string name="editor_dock_bar_move_up">Move up</string>
-    <string name="editor_dock_bar_move_down">Move down</string>
-
-    <string name="editor_dock_position">Position</string>
-    <string name="editor_dock_position_top">Top</string>
-    <string name="editor_dock_position_bottom">Bottom</string>
-    <string name="editor_dock_position_left">Left</string>
-    <string name="editor_dock_position_right">Right</string>
-    <string name="editor_dock_position_above_keyboard">Above the keyboard</string>
-    <string name="editor_dock_position_rides_apps_row">Rides the apps row</string>
-
-    <string name="editor_dock_app_icons">App icons</string>
-    <string name="editor_dock_icon_pack_hint">The icon pack here applies to the apps row only.</string>
-
-    <string name="editor_dock_az_hint">Faint keeps the letters scrubbable at low opacity. Pull tab frees the strip for widgets; scrubbing the tab brings the letters up over Home.</string>
-
 </resources>

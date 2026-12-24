@@ -282,17 +282,9 @@ public final class CursorTrailTorpedoShape {
         return mNoseX;
     }
 
-    public float noseY() {
-        return mNoseY;
-    }
-
     /** The point of the tail, on the path. */
     public float tailX() {
         return mTailX;
-    }
-
-    public float tailY() {
-        return mTailY;
     }
 
     /** The body's half-width at its nose, before it is squeezed short. */

@@ -45,7 +45,6 @@ public final class GroundUnderGlass extends Drawable {
     @Nullable private View mBoundHost;
     @NonNull private final String mTag;
     @Nullable private GroundStripView mStrip;
-    private boolean mCarried;
     /** {@link #belowOnly}. */
     private boolean mBelowOnly;
     /** Base chrome in the Floating style: it lays no Workspace tint ({@link #setChrome}). */
@@ -214,13 +213,13 @@ public final class GroundUnderGlass extends Drawable {
      */
     boolean hidesFrame() {
         View host = host();
-        return GlassGround.ON && !mCarried && mAlpha == 255 && mStrip != null && host != null
+        return GlassGround.ON && mAlpha == 255 && mStrip != null && host != null
             && mStrip.belowHides(host);
     }
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        if (!GlassGround.ON || mCarried || mAlpha == 0) return;
+        if (!GlassGround.ON || mAlpha == 0) return;
         if (mStrip == null) attach();
         GroundStripView strip = mStrip;
         View host = host();

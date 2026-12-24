@@ -1,6 +1,5 @@
 package com.termux.app.controlbar;
 
-import androidx.annotation.Nullable;
 
 /**
  * The top status bar (#492, board "Home · status on top"), pure: one card wearing Global's Corners

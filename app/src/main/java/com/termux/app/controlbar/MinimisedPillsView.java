@@ -103,12 +103,6 @@ public final class MinimisedPillsView extends View {
         return mIds.length > 0;
     }
 
-    /** The pills' ids, for tests. */
-    @NonNull
-    long[] ids() {
-        return mIds.clone();
-    }
-
     private int shownCount() {
         return MinimisedPills.fitting(mIds.length, getWidth(), mDensity);
     }

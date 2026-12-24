@@ -7,7 +7,6 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -67,11 +66,9 @@ public class AiCardPageProbeTest {
 
     private View show(AiCardPage page) {
         return page.createView(context, null, new SetupCardPage.Host() {
-            @NonNull @Override public Context context() { return context; }
             @Override public void back() {}
             @Override public void completeStep(@NonNull String cardId, int step) {}
             @Override public void completeCard(@NonNull String cardId) {}
-            @Override public void startSafely(@NonNull Intent intent) {}
         });
     }
 

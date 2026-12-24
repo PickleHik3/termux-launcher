@@ -9,7 +9,6 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -275,48 +274,6 @@ public final class CommandPaletteFilter {
     private CommandPaletteFilter() {
     }
 
-    /**
-     * Filters and ranks entries for a query.
-     *
-     * <p>An empty query returns every entry in the order supplied, so the caller's
-     * category grouping survives. A non-empty query returns only matches, best
-     * first; ties keep the supplied order, and enabled entries outrank disabled
-     * ones at equal score.
-     */
-    @NonNull
-    public static List<Entry> filterAndRank(@NonNull List<Entry> entries, @Nullable String query) {
-        String normalized = query == null ? "" : query.trim().toLowerCase(Locale.US);
-        if (normalized.isEmpty()) {
-            return Collections.unmodifiableList(new ArrayList<>(entries));
-        }
-
-        List<Scored> scored = new ArrayList<>();
-        for (int i = 0; i < entries.size(); i++) {
-            Entry entry = entries.get(i);
-            int score = score(entry, normalized);
-            if (score > SCORE_NONE) {
-                scored.add(new Scored(entry, score, i));
-            }
-        }
-
-        Collections.sort(scored, new Comparator<Scored>() {
-            @Override
-            public int compare(Scored a, Scored b) {
-                if (a.score != b.score) return b.score - a.score;
-                if (a.entry.enabled != b.entry.enabled) return a.entry.enabled ? -1 : 1;
-                int lengthDelta = a.entry.title.length() - b.entry.title.length();
-                if (lengthDelta != 0) return lengthDelta;
-                return a.index - b.index;
-            }
-        });
-
-        List<Entry> result = new ArrayList<>(scored.size());
-        for (Scored s : scored) {
-            result.add(s.entry);
-        }
-        return Collections.unmodifiableList(result);
-    }
-
     static int score(@NonNull Entry entry, @NonNull String query) {
         String title = entry.title.toLowerCase(Locale.US);
         if (title.equals(query)) return SCORE_EXACT_TITLE;
@@ -356,17 +313,5 @@ public final class CommandPaletteFilter {
             if (candidate.charAt(c) == query.charAt(q)) q++;
         }
         return q == query.length();
-    }
-
-    private static final class Scored {
-        final Entry entry;
-        final int score;
-        final int index;
-
-        Scored(Entry entry, int score, int index) {
-            this.entry = entry;
-            this.score = score;
-            this.index = index;
-        }
     }
 }

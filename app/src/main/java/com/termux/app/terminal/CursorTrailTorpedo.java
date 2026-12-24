@@ -27,7 +27,6 @@ public final class CursorTrailTorpedo implements CursorTrailEffect {
     private final Path mPath = new Path();
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    @Override
     public void reset() {
         mShape.reset();
     }

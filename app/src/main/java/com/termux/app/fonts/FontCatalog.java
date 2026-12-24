@@ -203,11 +203,6 @@ public final class FontCatalog {
             this.downloadBytes = downloadBytes;
         }
 
-        @Nullable
-        public Face face(@NonNull FaceSlot slot) {
-            return faces.get(slot);
-        }
-
         public boolean hasFace(@NonNull FaceSlot slot) {
             return faces.containsKey(slot);
         }

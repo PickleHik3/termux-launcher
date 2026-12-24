@@ -117,7 +117,6 @@ public final class ShaderListPage {
      * thumbnail each way, in its corner, so the picture's centre always applies the shader.
      */
     private static final int EDIT_DP = 48;
-    private static final int LABEL_GAP_DP = 8;
     /** The page's height before it is laid out: the picker's room under the kind row. */
     private static final int FALLBACK_ROOM_DP = 228;
 

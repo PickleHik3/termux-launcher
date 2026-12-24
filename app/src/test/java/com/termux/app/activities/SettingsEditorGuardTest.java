@@ -1,6 +1,5 @@
 package com.termux.app.activities;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -16,7 +15,6 @@ import android.provider.Settings;
 import androidx.fragment.app.Fragment;
 
 import com.termux.R;
-import com.termux.app.fragments.settings.DirtyEditorFragment;
 import com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment;
 import com.termux.app.fragments.settings.termux.TerminalPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TerminalTextPreferencesFragment;
@@ -63,18 +61,6 @@ public class SettingsEditorGuardTest {
 
     private static Fragment shown(SettingsActivity activity) {
         return activity.getSupportFragmentManager().findFragmentById(R.id.settings);
-    }
-
-    @Test
-    public void aJumpFromUnsavedEditsAsksTheEditorInstead() {
-        DirtyEditorFragment.sAsked = 0;
-        SettingsActivity activity = open(DirtyEditorFragment.class).get();
-        assertFalse("no search over unsaved edits", activity.showsSearchAction());
-        activity.openSearchResult("com.termux.app.fragments.settings.termux.StatusBarPreferencesFragment",
-            "status_widget_weather_location");
-        idle(activity);
-        assertTrue(shown(activity) instanceof DirtyEditorFragment);
-        assertEquals("its own Back handler asked about the edits", 1, DirtyEditorFragment.sAsked);
     }
 
     @Test

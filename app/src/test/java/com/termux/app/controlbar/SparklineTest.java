@@ -33,14 +33,4 @@ public class SparklineTest {
         assertEquals(10f, out[1], 1e-4);
         assertEquals(0f, out[3], 1e-4);
     }
-
-    @Test public void aFlatRangeIsWidenedAboutItsMiddle() {
-        float[] range = new float[2];
-        Sparkline.range(new float[] {20f, 21f}, 2, 4f, range);
-        assertEquals(18.5f, range[0], 1e-4);
-        assertEquals(22.5f, range[1], 1e-4);
-        Sparkline.range(new float[] {10f, 30f}, 2, 4f, range);
-        assertEquals(10f, range[0], 0f);
-        assertEquals(30f, range[1], 0f);
-    }
 }

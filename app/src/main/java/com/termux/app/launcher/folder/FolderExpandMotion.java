@@ -82,11 +82,6 @@ public final class FolderExpandMotion {
         }
     }
 
-    public boolean isRunning() {
-        ValueAnimator current = animator;
-        return current != null && current.isRunning();
-    }
-
     private void run(float from, float to, PathInterpolator curve, long duration,
                      @Nullable Runnable end) {
         onEnd = end;

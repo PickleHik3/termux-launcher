@@ -77,11 +77,6 @@
         <item>Pó mágico</item>
         <item>Cometa</item>
     </string-array>
-    <string-array name="appearance_editor_tint_hue_entries">
-        <item>Primária</item>
-        <item>Secundária</item>
-        <item>Terciária</item>
-    </string-array>
     <string-array name="settings_terminal_retro_effect_entries">
         <item>Nenhum</item>
         <item>CRT</item>

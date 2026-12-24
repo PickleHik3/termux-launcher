@@ -90,10 +90,4 @@ public final class LinuxWindowAppIds {
         }
         return known == null ? "" : known;
     }
-
-    /** Forgets every answer: the catalogue changed. */
-    public void invalidate() {
-        mAnswers.clear();
-        mEmptyAt.clear();
-    }
 }

@@ -10,7 +10,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
-import android.util.AttributeSet;
 import android.os.Bundle;
 import com.termux.R;
 import android.view.MotionEvent;
@@ -47,10 +46,6 @@ public final class AzScrubRowView extends AppCompatTextView {
             baselineRawY = 0f;
             centerRawX = 0f;
             letter = '\0';
-        }
-
-        public boolean isValid() {
-            return !glassBoundsRaw.isEmpty();
         }
     }
 
@@ -148,16 +143,6 @@ public final class AzScrubRowView extends AppCompatTextView {
         init();
     }
 
-    public AzScrubRowView(Context context, AttributeSet attrs) {
-        super(context, attrs);
-        init();
-    }
-
-    public AzScrubRowView(Context context, AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
-        init();
-    }
-
     private void init() {
         setText("");
         setSingleLine(true);
@@ -228,11 +213,6 @@ public final class AzScrubRowView extends AppCompatTextView {
 
     private float letterSizePx() {
         return getTextSize() * mLetterScale;
-    }
-
-    @NonNull
-    public Edge barEdge() {
-        return barEdge;
     }
 
     /** True while the letters are stacked down a column rather than laid along a row. */

@@ -160,16 +160,6 @@ final class AiModelRows {
 
     // -------------------------------------------------------------------------------------- rows
 
-    /** Whether the card has anything to offer: a phone with no local backend gets no card. */
-    static boolean hasRows(@NonNull TaiTierPolicy.Env env) {
-        return !TaiTierPolicy.welcomeRows(env).isEmpty();
-    }
-
-    /** Tier 1 has no assistant rows, so the card adds the line pointing at the Model Centre. */
-    static boolean showsModelCentreLine(@NonNull TaiTierPolicy.Env env) {
-        return env.tier == TaiDeviceTier.TIER_1 && env.localModelsSupported();
-    }
-
     /**
      * The card's rows for this phone, in display order. A removed row is absent (the policy drops
      * it); an installed row is shown as installed, unticked and not tickable.

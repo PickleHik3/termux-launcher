@@ -132,9 +132,4 @@ public final class IconSizeCap {
     public static IconSize published() {
         return sCap;
     }
-
-    /** The pinned count the published cap was measured for. */
-    public static int publishedCount() {
-        return sCount;
-    }
 }

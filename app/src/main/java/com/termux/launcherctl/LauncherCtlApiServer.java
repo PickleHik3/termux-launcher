@@ -75,7 +75,6 @@ import java.util.concurrent.TimeUnit;
  */
 public class LauncherCtlApiServer {
     private static final String LOG_TAG = "LauncherCtlApiServer";
-    private static final String API_VERSION = "v1";
     private static final String LAUNCHERCTL_DIR_PATH = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.launcherctl";
     private static final String TOKEN_FILE_PATH = LAUNCHERCTL_DIR_PATH + "/token";
     private static final String ENDPOINT_FILE_PATH = LAUNCHERCTL_DIR_PATH + "/endpoint";

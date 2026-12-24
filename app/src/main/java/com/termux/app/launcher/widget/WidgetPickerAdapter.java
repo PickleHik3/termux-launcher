@@ -121,8 +121,6 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
         rebuild();
     }
 
-    @NonNull public String query() { return query; }
-
     /** True while a query is in force and nothing in the catalog answers it. */
     public boolean searchFoundNothing() {
         return !WidgetPickerSearch.normalize(query).isEmpty() && rows.isEmpty();

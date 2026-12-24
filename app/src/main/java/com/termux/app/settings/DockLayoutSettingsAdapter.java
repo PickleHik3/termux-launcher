@@ -5,7 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutExport;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayoutText;
@@ -86,7 +85,8 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private static final String FOLLOW = "follow";
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String OWN = "own";
-    private static final int MAX_NUMBER_DIGITS = String.valueOf(DockLayoutExport.MOST_LINE_NUMBER).length();
+    /** The longest row or page number a line can name: 999. */
+    private static final int MAX_NUMBER_DIGITS = 3;
     private static final int MOST_ROWS = DockLimits.MOST_ROWS;
 
     /** An id, read: the layout, what of it, and the row and page numbers. */

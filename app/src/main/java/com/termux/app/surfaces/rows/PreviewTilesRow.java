@@ -207,10 +207,6 @@ public final class PreviewTilesRow {
             mFallbackWidth = fallbackWidthPx;
         }
 
-        int columns() {
-            return mColumns;
-        }
-
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             int width = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED

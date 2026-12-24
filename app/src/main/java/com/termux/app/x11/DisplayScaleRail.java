@@ -41,11 +41,6 @@ public final class DisplayScaleRail {
         mHost = host;
     }
 
-    @NonNull
-    public DisplayScaleRailView view() {
-        return mView;
-    }
-
     /** Out on the host's current stop. */
     public void show() {
         int step = mHost.currentScaleStep();
@@ -61,11 +56,6 @@ public final class DisplayScaleRail {
     /** Whether the rail is out (or coming out). */
     public boolean isShown() {
         return mView.isRailShown();
-    }
-
-    /** Whether a finger at {@code (x, y)} would take the thumb. */
-    public boolean hits(float x, float y) {
-        return mView.hits(x, y);
     }
 
     /** Whether the finger that is down is the rail's. */

@@ -10,7 +10,6 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
@@ -42,8 +41,6 @@ import com.termux.app.launcher.items.ItemTarget;
 import com.termux.app.launcher.items.ItemTargets;
 import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.items.carry.DockDropPolicy;
-import com.termux.app.launcher.model.AppRef;
-import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.tiling.PaneKind;
 
@@ -522,8 +519,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final float BADGE_HEIGHT_DP = 32f;
     static final float BADGE_ICON_DP = 17f;
     static final float MARK_GAP_DP = 2f;
-    /** How far a lit tool's disc stands in from its target in a Workspace's capsule, in dp. */
-    static final float WORKSPACE_LIT_INSET_DP = 4f;
     static final float TOOL_DP = 40f;
     /**
      * The least a rail cell takes down the rail while the rail is short (typing in landscape): a
@@ -684,10 +679,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mCornerPx;
     /** The gap the top row's pills keep from the card's top and sides, px; 0 on the rail. */
     private float mPillGapPx;
-    /** A Workspace's capsules: the gap they keep from the card's edge, their height, their corner (-1: a pill). */
-    private float mCapsuleGapPx;
-    private float mCapsuleHeightPx;
-    private float mCapsuleRadiusPx = -1f;
     /** The badge's and the reading's corner (-1: a pill). */
     private float mPillRadiusPx = -1f;
     /** Standing flush with the screen's bottom (margin 0): the bottom corners are square. */
@@ -2599,28 +2590,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mStaged;
     }
 
-    /**
-     * Staged, the status blocks hold their cells but draw nothing: the row is drawn by another bar
-     * (its outline is that bar's, edit mode's) or hidden.
-     */
-    private boolean mStatusReserved;
-
-    /**
-     * Whether the staged layout's status blocks hold their cells without drawing (their places kept, no
-     * outline, no live content) because the Dock does not hold the status row; read only while staged.
-     */
-    void setStatusReserved(boolean reserved) {
-        if (reserved == mStatusReserved) return;
-        mStatusReserved = reserved;
-        if (!mStaged) return;
-        place();
-        invalidate();
-        // The stage keeps its bounds and cells, so the geometry pass hears nothing: tell the
-        // listener here, or the editor's outlines keep the old status cells.
-        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
-        if (listener != null) listener.onGeometryChanged();
-    }
-
     /** Who hears that {@link #stageGeometry} changed; null for none. */
     @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
     /** Where the staged layout stands, as last built after a placing or a layout pass. */
@@ -2804,7 +2773,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** {@link #drawnShape} for a block. */
     private float blockShape(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF out) {
         com.termux.app.controlbar.dock.DockBlock block = item.block();
-        if (block.isStatus() && mStatusReserved) return -1f;
         return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
     }
 
@@ -3121,12 +3089,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     room.from + airFrom, Math.max(room.from + airFrom, room.to - airTo));
                 float blockTop = linesGrid.from(item.line()) + air;
                 float blockBottom = Math.max(blockTop, linesGrid.to(item.line(), item.height()) - air);
-                if (staged && mStatusReserved && item.block().isStatus()) {
-                    // Held for the status row while another bar draws it: the cells keep their room
-                    // (the stage's rows and drops follow the layout), nothing is drawn in them.
-                    mStatusRun.drew(item.line(), item.first(), item.end(), Float.NaN);
-                    continue;
-                }
                 // The marks stand by their content, one gap apart, after what came before
                 // (StatusRun); the badge and the chip stand from their span's start.
                 boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
@@ -5208,11 +5170,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (morphBoundsPx() != before) notifyMorphBounds();
     }
 
-    /** The fold as last ridden, for tests. */
-    float fold() {
-        return mFold;
-    }
-
     /** Whether {@code state} is one of the fold's two ends: Home's two rows or its keyboard row. */
     private boolean foldState(@Nullable ControlBarMorph.State state) {
         return (state == ControlBarMorph.State.HOME || state == ControlBarMorph.State.KEYBOARD_UP)
@@ -5678,8 +5635,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mMarksMore.setEmpty();
         mMarksHidden = 0;
         mMarksMoreState = WindowStateMark.NONE;
-        mCapsuleGapPx = 0f;
-        mCapsuleRadiusPx = -1f;
         mPillGapPx = 0f;
         mTools.setLitInset(0f);
         mButtonItems.clear();
@@ -5846,11 +5801,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float card = topCornerPx();
         float pill = mPillGapPx <= 0f ? -1f
             : pieceCornerPx(card, dp(BADGE_HEIGHT_DP));
-        float capsule = mCapsuleGapPx <= 0f ? -1f
-            : pieceCornerPx(card, mCapsuleHeightPx);
-        boolean changed = pill != mPillRadiusPx || capsule != mCapsuleRadiusPx;
+        boolean changed = pill != mPillRadiusPx;
         mPillRadiusPx = pill;
-        mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
         // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
         mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), mFlush);
@@ -5898,17 +5850,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 plate.matchApps(plate.appsTop(), plate.appsBottom(), radiusPx);
             }
         }
-    }
-
-    /** The card the plates stand in, as last placed (tests). */
-    @NonNull
-    DockCard dockCard() {
-        return mKit.card;
-    }
-
-    /** The Workspaces capsule's and its plate's corners, px (tests). */
-    float[] capsuleCornersPx() {
-        return new float[] {mCapsule.capsuleCornerPx(), mCapsule.plateCornerPx()};
     }
 
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
@@ -6716,9 +6657,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private void drawWorkspaceCapsule(@NonNull Canvas canvas, @NonNull RectF capsule) {
         if (capsule.isEmpty()) return;
-        float radius = mCapsuleRadiusPx < 0f ? capsule.height() / 2f
-            : Math.min(mCapsuleRadiusPx, capsule.height() / 2f);
-        mKit.capsule.draw(canvas, capsule, radius, mKit.capsuleBacking, mKit.ink,
+        mKit.capsule.draw(canvas, capsule, capsule.height() / 2f, mKit.capsuleBacking, mKit.ink,
             CapsuleLook.Role.TOOLS);
     }
 
@@ -7769,7 +7708,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return ItemTargets.Kind.DOCK;
         }
 
-        @Override public boolean accepts(@NonNull Payload p) {
+        private boolean accepts(@NonNull Payload p) {
             return deckTakes() && ItemTargets.takes(ItemTargets.Kind.DOCK, p);
         }
 
@@ -8313,11 +8252,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
     }
 
-    /** Pin {@code index}'s shift down to another row now, in px, for tests. */
-    float deckShiftDown(int index) {
-        return index >= 0 && 2 * index + 1 < mShift.length ? mShift[2 * index + 1] : 0f;
-    }
-
     /** Pin {@code index}'s shift around the gap now, in px, for tests. */
     float deckShift(int index) {
         return index >= 0 && 2 * index < mShift.length ? mShift[2 * index] : 0f;
@@ -8350,15 +8284,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mRunPage = page;
         place();
         invalidate();
-    }
-
-    /** The run's page in front and how many it has, for tests. */
-    int runPage() {
-        return mRunPage;
-    }
-
-    int runPageCount() {
-        return mRunPages;
     }
 
     /** The app page in front, for tests. */

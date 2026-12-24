@@ -397,14 +397,6 @@ public final class TerminalFontConfig {
         return load(new File(KITTY_FILE_PATH), new File(DROP_IN_DIR_PATH), new File(FILE_PATH));
     }
 
-    /** Loads the {@code fonts.d} directory sitting next to the given {@code fonts.conf}. */
-    @NonNull
-    static Result load(@NonNull File file) {
-        File parent = file.getAbsoluteFile().getParentFile();
-        return load(parent == null ? new File(DROP_IN_DIR_PATH)
-            : new File(parent, DROP_IN_DIR_NAME), file);
-    }
-
     @NonNull
     static Result load(@NonNull File dropInDir, @NonNull File file) {
         return load(null, dropInDir, file);

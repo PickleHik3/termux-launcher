@@ -895,10 +895,4 @@ public final class BuiltinWidgetConfigSheet {
         return field.fallback;
     }
 
-
-    /** True when {@code value} parses as a positive number. */
-    public static boolean isPositiveNumber(@Nullable String value) {
-        if (value == null) return false;
-        try { return Integer.parseInt(value.trim()) > 0; } catch (NumberFormatException e) { return false; }
-    }
 }

@@ -26,7 +26,6 @@ import com.termux.app.controlbar.dock.editor.DockEditorGestures.Target;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
 import com.termux.app.journal.EditJournal;
-import com.termux.app.launcher.widget.WidgetEditChrome;
 import com.termux.app.things.AddItem;
 import com.termux.app.things.AddTarget;
 import com.termux.app.things.Thing;
@@ -1373,7 +1372,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return controller != null && controller.isOpen() && controller.typing();
     }
 
-    @Override
     public void showTyping(boolean typing) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
@@ -1465,12 +1463,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @VisibleForTesting
     public void closeItemForTest() {
         closeItem();
-    }
-
-    /** Whether the board is drawn, for a test. */
-    @VisibleForTesting
-    boolean arranging() {
-        return mArranging;
     }
 
     // ------------------------------------------------------------------------------ cards
@@ -1948,24 +1940,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 }
             }
         }
-    }
-
-    /**
-     * An item's added width in units, its range from its least to the whole line, and its lines: a
-     * block's from {@link DockBlock#leastWidth}, a button's from {@link DockLayout#LEAST_WIDTH}.
-     */
-    @Override
-    public boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
-        DockPickerCatalogue.Entry entry = entryOf(item);
-        if (entry == null) return false;
-        DockBlock block = blockOf(item);
-        out[0] = block == null ? DockEdit.DEFAULT_BUTTON_WIDTH : block.addWidth();
-        out[1] = 1;
-        out[2] = com.termux.app.controlbar.dock.DockLayout.UNITS;
-        out[3] = block == null ? 1 : com.termux.app.controlbar.dock.DockLimits.mostLines(block);
-        out[4] = block == null ? com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH : block.leastWidth();
-        out[5] = 1;
-        return true;
     }
 
     @Override

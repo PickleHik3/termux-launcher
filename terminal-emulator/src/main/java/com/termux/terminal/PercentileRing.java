@@ -28,11 +28,6 @@ public final class PercentileRing {
         return mSize;
     }
 
-    public void clear() {
-        mNext = 0;
-        mSize = 0;
-    }
-
     /** Nearest-rank percentile, {@code p} in (0, 100]; 0 while empty. */
     public long percentile(int p) {
         if (mSize == 0) return 0L;

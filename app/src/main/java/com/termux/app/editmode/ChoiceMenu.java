@@ -184,12 +184,6 @@ public final class ChoiceMenu extends TextView {
         if (menu != null) menu.dismiss();
     }
 
-    @Nullable
-    @VisibleForTesting
-    PopupMenu menu() {
-        return mMenu;
-    }
-
     @Override
     protected void onDetachedFromWindow() {
         dismiss();

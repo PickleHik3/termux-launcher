@@ -206,10 +206,6 @@ public final class HelpActivity extends AppCompatActivity {
     }
 
     private final HelpPanelView.Listener listener = new HelpPanelView.Listener() {
-        @Override public void onBack() { goBack(); }
-
-        @Override public void onClose() { finish(); }
-
         @Override public void onHome() {
             navigation.home();
             render();

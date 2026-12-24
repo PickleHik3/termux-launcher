@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -569,7 +568,6 @@ public class ControlBarEditorStageTest {
 
     private static final class FakeReadings implements ReadingSlot.Host {
         @Override public boolean shown() { return true; }
-        @NonNull @Override public ReadingKind remembered() { return ReadingKind.CPU; }
         @Override public void remember(@NonNull ReadingKind kind) { }
         @Override public boolean fahrenheit() { return false; }
         @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card, boolean processes) { }

@@ -299,13 +299,6 @@ dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.2"
 }
 
-android.sourceSets.test.java {
-    // Pre-existing broken tests: com.sun.net.httpserver is hidden by the android.jar
-    // bootclasspath, and SuggestionBarView.setSearchTolerance no longer exists.
-    exclude 'com/termux/ai/TaiModelDownloaderStateTest.java'
-    exclude 'com/termux/app/SuggestionBarFuzzySearchTest.java'
-}
-
 tasks.withType(JavaCompile) {
     options.compilerArgs << "-Xlint:deprecation"
 }

@@ -47,8 +47,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LauncherCtlNotificationListener extends NotificationListenerService
         implements TopPaneFeed.Controls {
     private static final String LOG_TAG = "LauncherCtlNotifListener";
-    private static final String NOTIFICATION_LISTENER_SETTINGS_ACTION =
-        "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS";
     private static final String NOTIFICATION_LISTENER_HINT =
         "Enable notification access for Trmx Launcher so notification history can be recorded.";
 
@@ -355,10 +353,6 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         }
         if ((notification.flags & Notification.FLAG_AUTO_CANCEL) != 0) dismissNotification(key);
         return true;
-    }
-
-    public static String getListenerSettingsAction() {
-        return NOTIFICATION_LISTENER_SETTINGS_ACTION;
     }
 
     public static String getListenerHint() {

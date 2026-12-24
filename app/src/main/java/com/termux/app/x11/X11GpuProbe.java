@@ -1,6 +1,7 @@
 package com.termux.app.x11;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.FeatureInfo;
 import android.content.pm.PackageManager;
 
@@ -8,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.terminal.DebugSwitch;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -543,6 +545,13 @@ public final class X11GpuProbe {
 
     // ---- Gathering ----------------------------------------------------------------------------
 
+    /**
+     * {@code adb shell setprop debug.tl.gpu 'Mali-G57'}: a debuggable build ranks the drivers, and the
+     * pages speak, as on a phone whose GL renderer is that. What is installed, and whether there is a
+     * Vulkan driver, stay this device's; so do the drivers themselves, which still meet its real chip.
+     */
+    static final String PROP_GPU = "debug.tl.gpu";
+
     /** The one expensive input, gathered once: the GL context does not change under a running app. */
     @Nullable private static volatile String cachedRenderer;
 
@@ -572,7 +581,21 @@ public final class X11GpuProbe {
             || new File(prefix + "/lib/angle").isDirectory();
         in.icdFiles = icdFiles();
         in.mesaDri = new File(prefix + "/lib/dri").isDirectory();
+        if ((context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            pretend(in, DebugSwitch.SYSTEM_PROPERTIES.read(PROP_GPU));
+        }
         return evaluate(in);
+    }
+
+    /** Makes {@code in} the phone of {@code renderer}; null or empty leaves it as it is. */
+    static void pretend(@NonNull Inputs in, @Nullable String renderer) {
+        if (renderer == null || renderer.isEmpty()) return;
+        in.glRenderer = renderer;
+        in.eglVendor = "";
+        if (!in.vulkanVendor.isEmpty()) in.vulkanVendor = renderer;
+        in.kgsl = false;
+        in.kgslModel = "";
+        in.platform = "";
     }
 
     /** The system Vulkan version from the hardware feature, or 0 when the phone does not say. */

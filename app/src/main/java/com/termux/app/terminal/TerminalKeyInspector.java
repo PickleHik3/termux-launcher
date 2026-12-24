@@ -70,10 +70,6 @@ public final class TerminalKeyInspector implements TerminalView.KeyInputProbe {
         return sInstance;
     }
 
-    public static boolean isOpen() {
-        return sInstance != null;
-    }
-
     /** Open the inspector, or close it if it is already open. Must run on the main thread. */
     public static boolean toggle(@NonNull TermuxActivity activity) {
         if (sInstance != null) {

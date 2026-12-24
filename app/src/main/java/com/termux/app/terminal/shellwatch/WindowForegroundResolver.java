@@ -256,17 +256,6 @@ public final class WindowForegroundResolver implements ShellWatch.Foreground {
         });
     }
 
-    /**
-     * The program running in the foreground of shell {@code pid} right now, as argv, or an empty
-     * list when the pane is idle or its foreground cannot be read. Read from the system at the
-     * call, never from a resolver's cache: a saved session keeps what runs when it is saved, not
-     * what the pills last showed.
-     */
-    @NonNull
-    public static List<String> captureCommand(int pid) {
-        return captureCommand(pid, ProcSource.SYSTEM);
-    }
-
     @NonNull
     @VisibleForTesting
     public static List<String> captureCommand(int pid, @NonNull ProcSource fs) {
@@ -403,11 +392,6 @@ public final class WindowForegroundResolver implements ShellWatch.Foreground {
         if (close < 0) return null;
         String rest = stat.substring(close + 2).trim();
         return rest.isEmpty() ? null : rest.split("\\s+");
-    }
-
-    public void clear() {
-        mCache.clear();
-        mCpuSamples.clear();
     }
 
     @NonNull

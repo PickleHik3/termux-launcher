@@ -29,9 +29,6 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         /** Whether the slot stands ({@code bar.reading}). */
         boolean shown();
 
-        /** The reading remembered from the last tap ({@code bar.reading_kind}). */
-        @NonNull ReadingKind remembered();
-
         /** Remembers the reading a tap chose. */
         void remember(@NonNull ReadingKind kind);
 
@@ -371,12 +368,6 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     @NonNull
     public ReadingKind shownKind() {
         return mSet.effective(mChosen);
-    }
-
-    /** The kind a tap would go to. */
-    @NonNull
-    public ReadingKind nextKind() {
-        return mSet.next(mChosen);
     }
 
     /** Which kinds' sources are running for the slot: a stop forgets the value, which nothing updates now. */

@@ -142,11 +142,6 @@ public final class KeyboardGrip implements View.OnTouchListener {
         host.setClipBounds(mCut);
     }
 
-    /** The keyboard's glass top left undrawn now, px. */
-    public int glassCutPx() {
-        return mCutPx;
-    }
-
     /** The handle's bounds: the band across the host's top while shown, else none. */
     private void place() {
         View host = mHost;

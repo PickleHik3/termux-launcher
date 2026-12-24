@@ -152,7 +152,7 @@ final class VoiceReplayCore {
      * for; {@link VoiceActivityDetector#feed(short[], int, int)} takes the source array with an
      * offset directly, so unlike the live capture loop no scratch buffer needs copying into first.
      * Silence auto-stop has no effect here: {@code sessionSilenceMs} is always
-     * {@link VoiceSilenceTimeout#UNTIL_TAP}, so {@code onSilenceTimeout} never fires and is ignored
+     * {@link VoiceActivityDetector#UNTIL_TAP}, so {@code onSilenceTimeout} never fires and is ignored
      * if it did.
      */
     @NonNull
@@ -182,7 +182,7 @@ final class VoiceReplayCore {
             }
         };
         VoiceActivityDetector detector = new VoiceActivityDetector(listener, config.pauseMs, config.windowSeconds,
-            VoiceSilenceTimeout.UNTIL_TAP);
+            VoiceActivityDetector.UNTIL_TAP);
         int pos = 0;
         while (pos < pcm.length) {
             int take = Math.min(frameSamples, pcm.length - pos);

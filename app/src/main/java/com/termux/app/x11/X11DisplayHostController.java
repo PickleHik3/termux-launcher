@@ -507,12 +507,6 @@ public final class X11DisplayHostController {
             && (launcher == null || launcher.isX11KeyboardFollowsTextEnabled()));
     }
 
-    /** Hardware keys the page routes into X; true when X took the key. */
-    public boolean sendKeyEvent(@NonNull KeyEvent event) {
-        LorieView live = view;
-        return live != null && live.dispatchKeyEvent(event);
-    }
-
     /**
      * The key an X client reads as "go back": Linux {@code KEY_BACK}, evdev 158, which XKB's
      * evdev map publishes as {@code XF86Back} — the key a mouse's back button sends and the one

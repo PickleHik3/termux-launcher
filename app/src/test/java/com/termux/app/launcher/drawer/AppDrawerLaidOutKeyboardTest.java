@@ -123,7 +123,8 @@ public class AppDrawerLaidOutKeyboardTest {
         assertEquals("the close does not fade it back in", 0f, keyboard.getAlpha(), 0f);
         applyBands(0f);
         ReflectionHelpers.callInstanceMethod(controller, "onClosed",
-            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+            ReflectionHelpers.ClassParameter.from(boolean.class, true),
+            ReflectionHelpers.ClassParameter.from(boolean.class, false));
 
         Rect clip = new Rect();
         assertTrue("the writer's clip stands", keyboard.getClipBounds(clip));

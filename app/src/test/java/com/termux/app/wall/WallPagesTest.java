@@ -230,79 +230,6 @@ public class WallPagesTest {
     }
 
     @Test
-    public void indexOfAndNeighboursAtBothEnds() {
-        WallPages p = three();
-        assertEquals(0, p.indexOf(Stop.of(1), 2));
-        assertEquals(3, p.indexOf(Stop.window(3, 1), 2));
-        assertEquals(-1, p.indexOf(Stop.window(3, 5), 2));
-        WallPages.Neighbours first = p.neighbours(Stop.of(1), 2);
-        assertNull(first.previous);
-        assertEquals(Stop.of(2), first.next);
-        WallPages.Neighbours mid = p.neighbours(Stop.window(3, 0), 2);
-        assertEquals(Stop.of(2), mid.previous);
-        assertEquals(Stop.window(3, 1), mid.next);
-        WallPages.Neighbours last = p.neighbours(Stop.window(3, 1), 2);
-        assertEquals(Stop.window(3, 0), last.previous);
-        assertNull(last.next);
-        WallPages.Neighbours stranger = p.neighbours(Stop.of(9), 2);
-        assertNull(stranger.previous);
-        assertNull(stranger.next);
-    }
-
-    @Test
-    public void aShellStartStopMatchesItsWindowZero() {
-        WallPages p = three();
-        assertEquals(2, p.indexOf(Stop.window(3, 0), 0));
-        assertEquals(Stop.of(2), p.neighbours(new Stop(3, 0, true), 0).previous);
-    }
-
-    @Test
-    public void routeLinuxAppPrefersTheBoundPageThenTheFirstUnboundThenAddsAfterCurrent() {
-        // three(): Home 1, Home 2, Terminal 3; no Display page yet.
-        WallPages p = three();
-        assertEquals("add after 2", p.routeLinuxApp("gimp", 2).toString());
-        assertEquals(2, p.routeLinuxApp("gimp", 2).addAfterId);
-        assertEquals(WallPages.END, p.routeLinuxApp("gimp", 99).addAfterId);
-        Result added = p.routeLinuxApp("gimp", 3).addTo(p);
-        assertEquals(PageKind.DISPLAY, added.page.kind);
-        assertNull(added.page.binding);
-        assertEquals(3, ids(added.pages).get(2).intValue());
-        assertEquals(4, ids(added.pages).get(3).intValue());
-
-        WallPages withUnbound = added.pages;
-        WallPages.Route unbound = withUnbound.routeLinuxApp("gimp", 1);
-        assertEquals(4, unbound.pageId);
-        assertFalse(unbound.needsNewPage());
-        assertNull(unbound.addTo(withUnbound));
-
-        WallPages two = ok(withUnbound.add(PageKind.DISPLAY, 4, "gimp"));
-        assertEquals(5, two.routeLinuxApp("gimp", 1).pageId);
-        assertEquals(4, two.routeLinuxApp("blender", 1).pageId);
-        assertEquals(4, two.routeLinuxApp(null, 1).pageId);
-
-        // Every Display page bound: a new one, after the current page.
-        WallPages bound = ok(ok(three().add(PageKind.DISPLAY, WallPages.END, "krita"))
-            .add(PageKind.DISPLAY, 4, "gimp"));
-        assertEquals("add after 5", bound.routeLinuxApp("blender", 5).toString());
-        // A pending page does not count.
-        WallPages gone = ok(two.remove(5));
-        assertEquals(4, gone.routeLinuxApp("gimp", 1).pageId);
-    }
-
-    @Test
-    public void aLaunchThatGivesUpTakesOnlyItsOwnAddedPageBack() {
-        // #192: the page a launch added is removed and committed; an existing Display page stays.
-        WallPages p = three();
-        WallPages withExisting = ok(p.add(PageKind.DISPLAY, 3, "gimp"));
-        Result added = withExisting.routeLinuxApp("krita", 3).addTo(withExisting);
-        int addedId = added.page.id;
-        WallPages gone = ok(added.pages.remove(addedId));
-        WallPages committed = ok(gone.commitRemoval(addedId));
-        assertEquals(ids(withExisting), ids(committed));
-        assertTrue(ids(committed).contains(withExisting.routeLinuxApp("gimp", 1).pageId));
-    }
-
-    @Test
     public void startInIsDerivedFromWhereHomeIs() {
         assertEquals("home", three().startIn());
         assertEquals("workspace", ok(three().setHome(3)).startIn());
@@ -478,23 +405,6 @@ public class WallPagesTest {
         for (int i = 0; i < kinds.length; i++) list.add(new WallPages.Page(i + 1, kinds[i], null, null));
         return new WallPages(list, java.util.Collections.<Integer>emptyList(),
             java.util.Collections.<WallPages.Page>emptyList(), 1, kinds.length + 1, false);
-    }
-
-    @Test
-    public void aDisplayPageAddedBesideADisplayPageStaysWhereItWasAsked() {
-        // [H1][D4][H2][T3]: the drawer on D4 adds right after D4.
-        WallPages bound = ok(wall(PageKind.HOME, PageKind.HOME, PageKind.TERMINAL)
-            .add(PageKind.DISPLAY, 1, "gimp"));
-        WallPages.Route route = bound.routeLinuxApp("krita", 4);
-        assertEquals(4, route.addAfterId);
-        Result added = route.addTo(bound);
-        assertTrue(added.ok());
-        assertEquals(java.util.Arrays.asList(1, 4, 5, 2, 3), ids(added.pages));
-        assertEquals(2, added.toIndex);
-        assertTrue(adjacentDisplays(added.pages));
-        // At the end beside a last Display page: still last.
-        WallPages end = wall(PageKind.HOME, PageKind.TERMINAL, PageKind.DISPLAY);
-        assertEquals(java.util.Arrays.asList(1, 2, 3, 4), ids(ok(end.add(PageKind.DISPLAY, WallPages.END, null))));
     }
 
     @Test

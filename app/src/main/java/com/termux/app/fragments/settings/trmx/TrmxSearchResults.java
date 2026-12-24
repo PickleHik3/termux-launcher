@@ -4,7 +4,6 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
@@ -51,12 +50,6 @@ final class TrmxSearchResults {
         search.setOnQueryChangedListener(results::show);
         search.setOnQuerySubmitListener(query -> results.openFirst());
         return results;
-    }
-
-    @VisibleForTesting
-    @NonNull
-    List<TrmxSettingsSearch.Entry> results() {
-        return mResults;
     }
 
     boolean openFirst() {

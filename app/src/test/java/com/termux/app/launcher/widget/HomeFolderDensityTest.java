@@ -76,11 +76,7 @@ public class HomeFolderDensityTest {
     }
 
     @Test
-    public void theCapDefaultsToSixteenAndReadsLeniently() {
-        assertEquals(16, HomeFolderPolicy.parseCapacity(null));
-        assertEquals(16, HomeFolderPolicy.parseCapacity("lots"));
-        assertEquals(9, HomeFolderPolicy.parseCapacity("9"));
-        assertEquals(20, HomeFolderPolicy.parseCapacity("99"));
+    public void aCapIsHeldToTheSizesOffered() {
         assertEquals(12, HomeFolderPolicy.clampCapacity(11));
         assertEquals(HomeFolderPolicy.HARD_MAX_APPS,
             HomeFolderPolicy.CAPACITIES[HomeFolderPolicy.CAPACITIES.length - 1]);

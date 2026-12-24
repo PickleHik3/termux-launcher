@@ -15,9 +15,6 @@ import java.util.List;
  */
 public final class ScrollingLayoutPolicy {
 
-    /** The focused pane of a Workspace with no panes. */
-    public static final long NO_PANE = -1;
-
     private ScrollingLayoutPolicy() {}
 
     /** The room the panes stand in: its size, the gap between panes, and the screen's orientation. */

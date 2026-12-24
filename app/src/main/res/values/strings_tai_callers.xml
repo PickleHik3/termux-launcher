@@ -11,8 +11,4 @@
     <string name="tai_callers_category_remote_summary">%1$s · sent to your remote server</string>
     <!-- App-category dialog: the row that opens the model picker sheet. -->
     <string name="tai_callers_category_model_row">Model</string>
-    <!-- Keyboard, Cleanup model row summary when the pick is "off". -->
-    <string name="tai_callers_cleanup_raw_text">Raw text</string>
-    <!-- Speech model screen: the row that opens the model picker sheet. -->
-    <string name="tai_callers_speech_pick_title">Speech model</string>
 </resources>

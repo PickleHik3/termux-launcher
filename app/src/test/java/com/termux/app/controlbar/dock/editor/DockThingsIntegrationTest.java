@@ -1056,21 +1056,6 @@ public class DockThingsIntegrationTest {
         return null;
     }
 
-    /** The Status card's Position is where status stands: the Dock card has no Status row, and no keyboard glyph. */
-    @Test
-    public void theDockCardHasNoStatusRowAndNoKeyboardGlyph() {
-        open();
-        ThingCard section = things.dockSection();
-        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
-        View view = section.build(activity, dock);
-        section.shown(dock);
-        assertNull(labelled(view, activity.getString(R.string.edit_mode_status)));
-        assertNull(labelled(view, activity.getString(R.string.edit_mode_status_top)));
-        assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_typing)));
-        assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_down)));
-        assertNull("no Add glyph: the table adds", describedBy(view, activity.getString(R.string.dock_things_add)));
-    }
-
     @Nullable
     private static View describedBy(View view, String description) {
         if (description.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription())) return view;
@@ -1358,7 +1343,6 @@ public class DockThingsIntegrationTest {
         @Override public void setReading(boolean on) { }
         @NonNull @Override public String railSide() { return RAIL_RIGHT; }
         @Override public void setRailSide(@NonNull String side) { }
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) { return Collections.emptyList(); }
         @NonNull @Override public String tools(@NonNull String place) { return ""; }
         @Override public void setTools(@NonNull String place, @NonNull String tools) { }
     }

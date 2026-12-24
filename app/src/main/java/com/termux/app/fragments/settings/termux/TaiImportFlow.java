@@ -1463,17 +1463,6 @@ final class TaiImportFlow {
         return label;
     }
 
-    @NonNull
-    private static TextView hint(@NonNull Context context, int textRes) {
-        float density = context.getResources().getDisplayMetrics().density;
-        TextView hint = new TextView(context);
-        hint.setText(textRes);
-        appearance(hint, com.google.android.material.R.attr.textAppearanceBodySmall);
-        hint.setTextColor(resolveAttrColor(context, com.termux.shared.R.attr.termuxColorOnSurfaceVariant));
-        hint.setPadding(0, Math.round(10 * density), 0, 0);
-        return hint;
-    }
-
     /** Sets a text appearance from the theme's type scale (textAppearanceBodySmall, ...). */
     private static void appearance(@NonNull TextView view, int attr) {
         TypedValue value = new TypedValue();

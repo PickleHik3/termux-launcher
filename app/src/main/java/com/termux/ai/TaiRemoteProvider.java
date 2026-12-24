@@ -33,11 +33,6 @@ public final class TaiRemoteProvider {
         this.settings = new TaiRemoteSettings(this.context);
     }
 
-    @NonNull
-    public TaiRemoteSettings settings() {
-        return settings;
-    }
-
     public boolean isConfigured() {
         return settings.isConfigured();
     }
@@ -56,12 +51,6 @@ public final class TaiRemoteProvider {
         return settings.prefersRemote();
     }
 
-    /** {@code remote/<model id>}, or empty when the provider is not configured. */
-    @NonNull
-    public String requestModelName() {
-        return isConfigured() ? MODEL_PREFIX + modelId() : "";
-    }
-
     public static boolean isRemoteModelName(@Nullable String model) {
         return model != null && model.startsWith(MODEL_PREFIX) && model.length() > MODEL_PREFIX.length();
     }
@@ -72,28 +61,12 @@ public final class TaiRemoteProvider {
         return new TaiRemoteClient(context, settings.baseUrl(), settings.apiKey());
     }
 
-    /**
-     * One completion against the remote model; a missing {@code model} becomes the saved one,
-     * {@code remote/<id>} becomes {@code <id>}. Errors come back in
-     * {@link TaiManager#openAiError}'s shape. Blocking: call it off the main thread.
-     */
-    @NonNull
-    public JSONObject chatCompletions(@NonNull String body, long timeoutMs) throws JSONException {
-        return chatCompletions(body, timeoutMs, new TaiRemoteClient.Cancel());
-    }
-
     /** As above, stoppable through {@code cancel} (ADR 0027 section 5). */
     @NonNull
     public JSONObject chatCompletions(@NonNull String body, long timeoutMs, @NonNull TaiRemoteClient.Cancel cancel)
         throws JSONException {
         if (!isConfigured()) return TaiManager.openAiError(notConfigured());
         return client().chatCompletions(withModel(body), timeoutMs, cancel);
-    }
-
-    /** The streaming twin of {@link #chatCompletions}, feeding the same sink TaiManager uses. */
-    public void stream(@NonNull String body, long timeoutMs, @NonNull TaiManager.OpenAiStreamSink sink)
-        throws JSONException, IOException {
-        stream(body, timeoutMs, sink, new TaiRemoteClient.Cancel());
     }
 
     /** As above, stoppable through {@code cancel}. */

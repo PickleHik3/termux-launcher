@@ -2,7 +2,6 @@ package com.termux.app.tiling.desktop;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.tiling.TilingInput;
@@ -281,16 +280,6 @@ public class TrackpadPoliciesTest {
         assertEquals(1, CursorShape.BUSY.frameAt(100L));
         assertEquals(0, CursorShape.BUSY.frameAt(800L));
         assertEquals(0, CursorShape.TEXT.frameAt(500L));
-    }
-
-    @Test
-    public void clientCursorNamesMapToShapes() {
-        assertEquals(CursorShape.LINK, CursorShape.fromClientName("pointer"));
-        assertEquals(CursorShape.TEXT, CursorShape.fromClientName("xterm"));
-        assertEquals(CursorShape.RESIZE_NWSE, CursorShape.fromClientName("se-resize"));
-        assertEquals(CursorShape.BUSY, CursorShape.fromClientName("wait"));
-        assertNull(CursorShape.fromClientName("zoom-in"));
-        assertNull(CursorShape.fromClientName(null));
     }
 
     @Test

@@ -13,14 +13,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -79,11 +77,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     void setPalette(@NonNull AssistantUi.Palette palette) {
         this.palette = palette;
         notifyDataSetChanged();
-    }
-
-    @NonNull
-    List<AssistantRows.Row> rows() {
-        return Collections.unmodifiableList(rows);
     }
 
     /** Shows {@code next}; only the rows that differ are told. */

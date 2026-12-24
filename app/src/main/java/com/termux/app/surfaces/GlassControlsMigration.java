@@ -74,14 +74,6 @@ public final class GlassControlsMigration {
     private static final int FORMAT_TINT_SCALE = 2;
 
     /**
-     * The Looks' start-up work: this migration, then the saved Custom look in the grid's keys.
-     * The application calls this, not the two apart.
-     */
-    public static void runAtStartUp(@NonNull TermuxAppSharedPreferences prefs) {
-        runAtStartUp(prefs, false);
-    }
-
-    /**
      * As {@link #runAtStartUp(TermuxAppSharedPreferences)}, with freshness decided by the caller
      * before any start-up migration wrote a key ({@link TermuxAppSharedPreferences#isFreshInstall}).
      * A fresh install was just written whole in this build's format (Clear, every surface linked

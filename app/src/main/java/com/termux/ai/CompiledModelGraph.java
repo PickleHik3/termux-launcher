@@ -127,13 +127,6 @@ final class CompiledModelGraph implements LiteRtGraph {
         }
     }
 
-    /** {@code "cpu"}, {@code "gpu"} or {@code "gpu+cpu"}. */
-    @NonNull
-    String acceleratorName() {
-        if (withCpu) return "gpu+cpu";
-        return accelerator == Accelerator.GPU ? "gpu" : "cpu";
-    }
-
     /** Whether every float read so far went through the native slice read. */
     boolean sliceReads() {
         return !anyWholeReads && TaiTensorRead.available();

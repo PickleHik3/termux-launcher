@@ -197,21 +197,6 @@ public final class LauncherToolRegistry {
         }
 
         @NonNull
-        public static Binding of(@NonNull String stroke, @NonNull BindingCondition condition) {
-            return new Binding(stroke, condition);
-        }
-
-        /** Builds unconditional bindings for the common case. */
-        @NonNull
-        public static List<Binding> all(@NonNull String... strokes) {
-            List<Binding> bindings = new ArrayList<>(strokes.length);
-            for (String stroke : strokes) {
-                bindings.add(of(stroke));
-            }
-            return bindings;
-        }
-
-        @NonNull
         @Override
         public String toString() {
             return condition == BindingCondition.ALWAYS
@@ -375,32 +360,6 @@ public final class LauncherToolRegistry {
         @NonNull
         public Availability availabilityIn(@NonNull ActionContext context) {
             return availability == null ? Availability.available() : availability.evaluate(context);
-        }
-
-        /**
-         * UI-facing projection for the command palette, action sheet, and binding
-         * editor.
-         */
-        @NonNull
-        public JSONObject toUiJson() throws JSONException {
-            JSONObject json = new JSONObject();
-            json.put("name", name);
-            json.put("description", description);
-            json.put("risk", risk.label);
-            json.put("requiresConfirmation", requiresConfirmation);
-            json.put("executor", executor.label);
-            if (category != null) json.put("category", category);
-            if (titleRes != 0) json.put("titleRes", titleRes);
-            if (descriptionRes != 0) json.put("descriptionRes", descriptionRes);
-            JSONArray bindings = new JSONArray();
-            for (Binding binding : defaultBindings) {
-                JSONObject entry = new JSONObject();
-                entry.put("stroke", binding.stroke);
-                entry.put("condition", binding.condition.label);
-                bindings.put(entry);
-            }
-            json.put("defaultBindings", bindings);
-            return json;
         }
 
     }
@@ -1507,14 +1466,6 @@ public final class LauncherToolRegistry {
             return this;
         }
 
-        SchemaBuilder withInteger(@NonNull String name, @NonNull String description, boolean required) {
-            return withInteger(name, description, 0, Integer.MAX_VALUE, 0, required);
-        }
-
-        SchemaBuilder withInteger(@NonNull String name, int minimum, int maximum, int defaultValue, boolean required) {
-            return withInteger(name, "", minimum, maximum, defaultValue, required);
-        }
-
         SchemaBuilder withInteger(@NonNull String name, @NonNull String description, int minimum, int maximum, int defaultValue, boolean required) {
             try {
                 JSONObject prop = new JSONObject();
@@ -1559,20 +1510,6 @@ public final class LauncherToolRegistry {
                 prop.put("type", "boolean");
                 prop.put("description", description);
                 prop.put("default", defaultValue);
-                properties.put(name, prop);
-                if (required) {
-                    this.required.put(name);
-                }
-            } catch (JSONException ignored) {
-            }
-            return this;
-        }
-
-        SchemaBuilder withObject(@NonNull String name, @NonNull String description, boolean required) {
-            try {
-                JSONObject prop = new JSONObject();
-                prop.put("type", "object");
-                prop.put("description", description);
                 properties.put(name, prop);
                 if (required) {
                     this.required.put(name);

@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
-import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
@@ -38,7 +37,6 @@ import com.termux.shared.logger.Logger;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -143,11 +141,6 @@ public final class WallpaperPickerPage implements PickerPage {
         /** Apply succeeded for {@code slot}; the page stays open. Home refreshes the glass. */
         void onApplied(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice);
 
-        /** The Look shortcut: the surface shows the editor in its Look mode. */
-        void onOpenLook();
-
-        /** The Icon pack shortcut: the surface shows the Icons page. */
-        void onOpenIcons();
     }
 
     /** What the page comes back to after Photo…: the centred slot and both pending choices. */
@@ -290,10 +283,6 @@ public final class WallpaperPickerPage implements PickerPage {
         /** {@link Slots#trmx}. */
         @NonNull final Map<String, File> trmx;
 
-        Loaded(@NonNull WallpaperSlots.State state, @NonNull List<File> recents) {
-            this(state, recents, true, false, Collections.emptyMap());
-        }
-
         Loaded(@NonNull WallpaperSlots.State state, @NonNull List<File> recents, boolean homeApp,
                boolean alsoPhone, @NonNull Map<String, File> trmx) {
             this.state = state;
@@ -398,8 +387,6 @@ public final class WallpaperPickerPage implements PickerPage {
     private final boolean mLauncherOnly;
     /** "Also set as phone wallpaper": unticked, the launcher's card goes to the launcher alone. */
     private final CompoundButton mAlsoPhone;
-    @Nullable private Drawable mBackground;
-
     @NonNull private WallpaperSlots.State mStored;
     /** Pending choices by {@link WallpaperSlots.Slot#ordinal()}. */
     private final WallpaperSlots.Choice[] mPending = new WallpaperSlots.Choice[2];
@@ -618,20 +605,6 @@ public final class WallpaperPickerPage implements PickerPage {
     @NonNull
     public List<View> leavingViews() {
         return Collections.singletonList(mStripCard);
-    }
-
-    @NonNull
-    public List<View> fadingViews() {
-        return Arrays.asList(mProgress, mPager);
-    }
-
-    public void setBackgroundAlpha(float alpha) {
-        if (mBackground == null) {
-            Drawable background = mRoot.getBackground();
-            if (background == null) return;
-            mBackground = background.mutate();
-        }
-        mBackground.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, alpha))));
     }
 
     @NonNull
@@ -1581,12 +1554,6 @@ public final class WallpaperPickerPage implements PickerPage {
     WallpaperPreviewView card(@NonNull WallpaperSlots.Slot slot) {
         int pos = posOf(slot);
         return pos < 0 ? null : mCards[pos];
-    }
-
-    /** Back, as the arrow would close the surface. */
-    @VisibleForTesting
-    void close() {
-        mClose.run();
     }
 
     /** The small label over {@code slot}'s card, or null while it is not bound. */

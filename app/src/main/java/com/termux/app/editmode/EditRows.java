@@ -42,8 +42,6 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
     static final int SLIDER_TOP_DP = 10;
     /** A row label's size, sp. */
     static final int LABEL_SP = 15;
-    /** A card title's size, sp. */
-    public static final int TITLE_SP = 18;
     /** The chevron that ends a door, dp. */
     static final int CHEVRON_DP = 24;
 
@@ -176,7 +174,7 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
 
     /**
      * A door: a row that opens something, its label and › after it. Returns the row, which takes
-     * the tap; a switch for the same thing may stand after it ({@link #doorWithSwitch}).
+     * the tap.
      */
     @NonNull
     @Override
@@ -185,25 +183,6 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
         LinearLayout row = doorLine(context, labelRes);
         group.addView(row);
         return row;
-    }
-
-    /**
-     * A door whose thing also turns on and off: the label and › open it, the switch in the end
-     * column turns it. Returns the switch; the door is its row's first child.
-     */
-    @NonNull
-    @Override
-    public com.google.android.material.materialswitch.MaterialSwitch doorWithSwitch(@NonNull Context context, @NonNull LinearLayout group,
-                                                       @StringRes int labelRes,
-                                                       @NonNull View.OnClickListener open) {
-        LinearLayout row = line(context);
-        LinearLayout door = doorLine(context, labelRes);
-        door.setOnClickListener(open);
-        row.addView(door, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        com.google.android.material.materialswitch.MaterialSwitch toggle = toggle(context, labelRes);
-        row.addView(endColumn(context, toggle));
-        group.addView(row);
-        return toggle;
     }
 
     /** The door's own line: label, then ›, the whole line one touch. */
@@ -356,7 +335,6 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
 
     /** Edit mode's slider: the accent's track and thumb. */
     @NonNull
-    @Override
     public SeekBar slider(@NonNull Context context, @StringRes int nameRes) {
         SeekBar slider = new SeekBar(context);
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
@@ -364,23 +342,6 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
         slider.setThumbTintList(ColorStateList.valueOf(accent));
         slider.setContentDescription(context.getString(nameRes));
         return slider;
-    }
-
-    /** A text action in the accent, as edit mode's (Change, Cancel). */
-    @NonNull
-    public TextView action(@NonNull Context context, @NonNull View.OnClickListener click) {
-        TextView view = new TextView(context);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        view.setTextColor(MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8));
-        view.setSingleLine(true);
-        view.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        view.setGravity(Gravity.CENTER);
-        view.setMinHeight(dp(context, ROW_DP));
-        view.setMinWidth(0);
-        view.setPadding(dp(context, 12), 0, dp(context, 12), 0);
-        view.setBackgroundResource(EditModeController.selectableBorderless(context));
-        view.setOnClickListener(click);
-        return view;
     }
 
     /** One row's horizontal line, centred, at least a row tall. */

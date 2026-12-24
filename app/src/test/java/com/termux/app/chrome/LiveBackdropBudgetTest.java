@@ -118,6 +118,48 @@ public class LiveBackdropBudgetTest {
         assertTrue(2L * halfTile + floatArea + barArea < worst);
     }
 
+    /**
+     * Under a glass that does not blur (Prism) the bars' picture is held at a half, where a pane's
+     * text keeps its colour; at a quarter it showed as coloured specks. A glass that blurs keeps the
+     * quarter, and so does a clear one too large for its picture's share.
+     */
+    @Test
+    public void clearGlassHoldsItsPictureAtAHalfInsideItsShare() {
+        assertEquals("pong's top bar", 2, LivePicture.scaleFor(0f, 1084, 239, 1080));
+        assertEquals("the budget screen's Dock", 2, LivePicture.scaleFor(0f, 1444, 560, 1440));
+        assertEquals("a bar that blurs", 4, LivePicture.scaleFor(13f, 1106, 261, 1080));
+        assertEquals("a whole screen", 4, LivePicture.scaleFor(0f, 1444, 3204, 1440));
+        for (int width = 100; width <= 1440; width += 67) {
+            for (int height = 50; height <= 3200; height += 50) {
+                if (LivePicture.scaleFor(0f, width, height, 1440) == LivePicture.SCALE) continue;
+                assertTrue(width + "x" + height + " with a scene ground across the window",
+                    LiveBackdrop.layerBytes(width, height, LivePicture.CLEAR_SCALE)
+                        + LiveBackdrop.layerBytes(1440, height) <= LiveBackdrop.MAX_LAYER_BYTES);
+            }
+        }
+    }
+
+    /**
+     * A clear glass over a live scene keeps the ground it has while that covers it. One that shrank
+     * holds its own picture at a half from then on, and that beside the old, larger ground passed
+     * the share.
+     */
+    @Test
+    public void aClearGlassThatShrankOverASceneStaysInsideItsShare() {
+        LivePicture picture = new LivePicture(new View(ApplicationProvider.getApplicationContext()), 0f);
+        android.graphics.Bitmap frame =
+            android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Rect scene = new android.graphics.Rect(0, 0, 1080, 2400);
+        for (int height : new int[] {1400, 840}) {
+            picture.recordNode(1084, height + 4);
+            picture.groundScene(frame, 1, 0f, scene, new android.graphics.Rect(0, 200, 1080, 200 + height), 0);
+        }
+        assertFalse("the scene has a ground", picture.mSceneRegion.isEmpty());
+        long held = picture.blurLayerBytes(1084, 844)
+            + LiveBackdrop.layerBytes(picture.mSceneRegion.width(), picture.mSceneRegion.height());
+        assertTrue(held + " B held", held <= LiveBackdrop.MAX_LAYER_BYTES);
+    }
+
     @Test
     public void aLayerIsAQuarterOnEachSideRoundedUp() {
         assertEquals(1L * 1L * 4L, LiveBackdrop.layerBytes(1, 1));

@@ -334,10 +334,6 @@ public final class PendingWallpaper {
         return isBefore(shown) ? null : shown;
     }
 
-    public synchronized boolean canUndo() {
-        return mAt > 0;
-    }
-
     public synchronized boolean canRedo() {
         return mAt < mCandidates.size();
     }

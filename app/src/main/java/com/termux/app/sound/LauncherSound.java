@@ -7,7 +7,6 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.x11.DistroDisplayProfile;
 import com.termux.app.x11.ProotDistro;
@@ -1006,10 +1005,5 @@ public final class LauncherSound {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
         return preferences != null && preferences.isLauncherSoundEnabled()
             && preferences.isLauncherMediaControlsEnabled();
-    }
-
-    @VisibleForTesting
-    static synchronized void resetForTest() {
-        sShared = null;
     }
 }

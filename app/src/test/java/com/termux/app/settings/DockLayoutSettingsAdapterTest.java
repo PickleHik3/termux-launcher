@@ -288,51 +288,6 @@ public class DockLayoutSettingsAdapterTest {
     }
 
     @Test
-    public void copiedKeyboardDownAzRoundTrips() {
-        TrmxConf.Outcome out = sync("bar.terminal.row.2 = apps\nbar.terminal.row.2.show = keyboard down\n"
-            + "bar.terminal.row.3 = az\nbar.terminal.row.3.show = keyboard down\n");
-        assertEquals(out.errors.toString(), TrmxConf.Kind.APPLIED, out.kind);
-        com.termux.app.controlbar.dock.DockLayout source = store.current().of(DockLayoutKind.TERMINAL);
-        assertEquals(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, source.rows().get(1).show());
-        assertEquals(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, source.rows().get(2).show());
-
-        String copied = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
-        DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
-        out = fresh.sync(copied);
-        assertEquals(out.errors + "\n" + copied, TrmxConf.Kind.APPLIED, out.kind);
-        assertEquals(source, fresh.store.current().of(DockLayoutKind.TERMINAL));
-
-        String exported = SettingsFile.export(registry);
-        DockLayoutSettingsAdapterTest whole = new DockLayoutSettingsAdapterTest();
-        SettingsFile.Applied applied = SettingsFile.apply(exported, whole.registry);
-        assertTrue(applied.errors + "\n" + exported, applied.ok);
-        assertEquals(source, whole.store.current().of(DockLayoutKind.TERMINAL));
-    }
-
-    @Test
-    public void exportsReplaceSurplusPages() {
-        assertEquals(TrmxConf.Kind.APPLIED, sync("bar.terminal.row.2 = esc tab\n").kind);
-        com.termux.app.controlbar.dock.DockLayout source = store.current().of(DockLayoutKind.TERMINAL);
-        String copied = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
-        String exported = SettingsFile.export(registry);
-        String paged = "bar.terminal.row.1.page.2 = esc\nbar.terminal.row.2 = esc\n"
-            + "bar.terminal.row.2.page.2 = f1 f2\nbar.terminal.row.2.page.3 = f3\n";
-
-        DockLayoutSettingsAdapterTest byCopy = new DockLayoutSettingsAdapterTest();
-        assertEquals(TrmxConf.Kind.APPLIED, byCopy.sync(paged).kind);
-        assertEquals(3, byCopy.store.current().of(DockLayoutKind.TERMINAL).rows().get(1).pages().size());
-        TrmxConf.Outcome out = byCopy.sync(copied);
-        assertEquals(out.errors + "\n" + copied, TrmxConf.Kind.APPLIED, out.kind);
-        assertEquals(source, byCopy.store.current().of(DockLayoutKind.TERMINAL));
-
-        DockLayoutSettingsAdapterTest byExport = new DockLayoutSettingsAdapterTest();
-        assertEquals(TrmxConf.Kind.APPLIED, byExport.sync(paged).kind);
-        SettingsFile.Applied applied = SettingsFile.apply(exported, byExport.registry);
-        assertTrue(applied.errors + "\n" + exported, applied.ok);
-        assertEquals(source, byExport.store.current().of(DockLayoutKind.TERMINAL));
-    }
-
-    @Test
     public void fileRowEditAfterConcurrentFollow() {
         assertEquals(TrmxConf.Kind.APPLIED, sync("bar.linux_apps.row.1 = esc tab\n").kind);
         assertFalse(store.current().isLinked());
@@ -349,25 +304,6 @@ public class DockLayoutSettingsAdapterTest {
         // As the same row edit does on a linked layout: Linux apps gets a copy of Terminal, then the row.
         assertFalse(store.current().isLinked());
         assertEquals("esc tab", registry.get("bar.linux_apps.row.2"));
-    }
-
-    @Test
-    public void copiedMaximumPageRoundTrips() {
-        int most = com.termux.app.controlbar.dock.DockLayoutExport.MOST_LINE_NUMBER;
-        StringBuilder file = new StringBuilder("bar.terminal.row.2 = esc\n");
-        for (int page = 2; page <= most; page++) {
-            file.append("bar.terminal.row.2.page.").append(page).append(" = f").append(page % 12 + 1).append('\n');
-        }
-        TrmxConf.Outcome out = sync(file.toString());
-        assertEquals(out.errors.toString(), TrmxConf.Kind.APPLIED, out.kind);
-        com.termux.app.controlbar.dock.DockLayout source = store.current().of(DockLayoutKind.TERMINAL);
-        assertEquals(most, source.rows().get(1).pages().size());
-        String copied = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
-        assertFalse(copied.contains(".page." + (most + 1)));
-        DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
-        out = fresh.sync(copied);
-        assertEquals(out.errors.toString(), TrmxConf.Kind.APPLIED, out.kind);
-        assertEquals(source, fresh.store.current().of(DockLayoutKind.TERMINAL));
     }
 
     @Test
@@ -442,31 +378,6 @@ public class DockLayoutSettingsAdapterTest {
         assertEquals(lines, store.storedLines());
         assertEquals("keyboard down", registry.get("bar.terminal.row.2.show"));
         assertEquals("f1 f2 f3", registry.get("bar.terminal.row.2.page.2"));
-    }
-
-    @org.junit.Ignore("terl.conf is parked (developer, 2026-12-11)")
-    @Test
-    public void exportRoundTripsNarrowAndEmptyLayouts() {
-        assertEquals(TrmxConf.Kind.APPLIED, sync("bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
-            + "bar.terminal.row.2 = f1 f2 f3\nbar.terminal.row.2.show = typing\n").kind);
-        assertEquals(DockLayout.UNITS / 8, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 0));
-        String narrow = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
-        DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
-        TrmxConf.Outcome out = fresh.sync(narrow);
-        assertEquals(out.errors.toString() + "\n" + narrow, TrmxConf.Kind.APPLIED, out.kind);
-        assertEquals(store.current().of(DockLayoutKind.TERMINAL), fresh.store.current().of(DockLayoutKind.TERMINAL));
-
-        DockLayoutSettingsAdapterTest empty = new DockLayoutSettingsAdapterTest();
-        TrmxConf.Outcome cleared = empty.sync("bar.terminal.row.8 = default\nbar.terminal.row.7 = default\n"
-            + "bar.terminal.row.6 = default\nbar.terminal.row.5 = default\nbar.terminal.row.4 = default\n"
-            + "bar.terminal.row.3 = default\nbar.terminal.row.2 = default\nbar.terminal.row.1 = default\n");
-        assertEquals(cleared.errors.toString(), TrmxConf.Kind.APPLIED, cleared.kind);
-        assertTrue(dockRows(empty.store.current().of(DockLayoutKind.TERMINAL)).isEmpty());
-        String none = com.termux.app.controlbar.dock.DockLayoutExport.lines(empty.store.current(), DockLayoutKind.TERMINAL);
-        DockLayoutSettingsAdapterTest again = new DockLayoutSettingsAdapterTest();
-        TrmxConf.Outcome out2 = again.sync(none);
-        assertEquals(out2.errors.toString() + "\n" + none, TrmxConf.Kind.APPLIED, out2.kind);
-        assertEquals(empty.store.current().of(DockLayoutKind.TERMINAL), again.store.current().of(DockLayoutKind.TERMINAL));
     }
 
     @Test
@@ -545,23 +456,6 @@ public class DockLayoutSettingsAdapterTest {
         // A button is refused there, at that line; a Workspace has no such line.
         assertEquals(TrmxConf.Kind.FAILED, sync("bar.home.top = esc\n").kind);
         assertFalse(DockLayoutSettingsAdapter.claims("bar.terminal.top"));
-    }
-
-    @org.junit.Ignore("terl.conf is parked (developer, 2026-12-11)")
-    @Test
-    public void emptyHomeExportRemovesBothShippedRows() {
-        assertEquals(2, dockRows(store.current().of(DockLayoutKind.HOME)).size());
-        assertEquals(TrmxConf.Kind.APPLIED, sync("bar.home.row.2 = default\nbar.home.row.1 = default\n").kind);
-        assertTrue(dockRows(store.current().of(DockLayoutKind.HOME)).isEmpty());
-        String copied = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.HOME);
-        DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
-        TrmxConf.Outcome out = fresh.sync(copied);
-        assertEquals(out.errors + "\n" + copied, TrmxConf.Kind.APPLIED, out.kind);
-        assertTrue(dockRows(fresh.store.current().of(DockLayoutKind.HOME)).isEmpty());
-        // Taken in the other order the result is the same.
-        DockLayoutSettingsAdapterTest other = new DockLayoutSettingsAdapterTest();
-        assertEquals(TrmxConf.Kind.APPLIED, other.sync("bar.home.row.1 = default\nbar.home.row.2 = default\n").kind);
-        assertTrue(dockRows(other.store.current().of(DockLayoutKind.HOME)).isEmpty());
     }
 
     @Test

@@ -27,8 +27,6 @@ final class LookKeys {
 
     private LookKeys() { }
 
-    static final String PAGE_SEPARATOR = PageLookKeys.PAGE_SEPARATOR;
-
     /** The key a page's override of {@code key} lives under. */
     @NonNull
     static String pageKey(@NonNull String key, int pageId) {
@@ -188,11 +186,11 @@ final class LookKeys {
                 return store.getBoolean(key, defaultValue);
             }
             @Override public void putInt(@NonNull String key, int value) { store.putInt(key, value); }
-            @Override public void putString(@NonNull String key, @NonNull String value) {
-                store.putString(key, value);
-            }
             @Override public void putBoolean(@NonNull String key, boolean value) {
                 store.putBoolean(key, value);
+            }
+            @Override public void putString(@NonNull String key, @NonNull String value) {
+                store.putString(key, value);
             }
             @Override public void remove(@NonNull String key) { store.remove(key); }
             @NonNull @Override public Set<String> keys() { return new HashSet<>(store.keys()); }

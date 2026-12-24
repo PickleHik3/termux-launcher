@@ -1,7 +1,5 @@
 package com.termux.ai;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.junit.Test;
 
 import java.util.HashSet;
@@ -142,29 +140,6 @@ public class TaiModelCatalogTest {
             assertTrue(e[0], TaiModelSpec.isVisionTool(entry.endpointCapabilities));
             assertNull(e[0], TaiModelCatalog.entries().get(e[0]));
         }
-    }
-
-    @Test
-    public void downloadEntry_buildsCatalogRowForActiveCustomDownload() throws Exception {
-        JSONObject download = new JSONObject()
-            .put("modelId", "custom-embedding-model")
-            .put("displayName", "Custom Embedding Model")
-            .put("url", "https://huggingface.co/litert-community/embeddinggemma-300m/resolve/main/model.tflite")
-            .put("path", "/models/embeddinggemma-300m/model.tflite")
-            .put("status", TaiModelStore.STATE_DOWNLOADING)
-            .put("backend", TaiModelSpec.BACKEND_LITERT_LM)
-            .put("format", TaiModelSpec.FORMAT_LITERTLM)
-            .put("totalBytes", 123L)
-            .put("capabilities", new JSONArray().put(TaiModelSpec.CAPABILITY_TEXT_EMBEDDINGS));
-
-        TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.downloadEntry(download);
-
-        assertNotNull(entry);
-        assertEquals("custom-embedding-model", entry.modelId);
-        assertEquals("Custom Embedding Model", entry.displayName);
-        assertEquals("litert-community/embeddinggemma-300m", entry.repositoryId);
-        assertTrue(entry.sourceCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_EMBEDDINGS));
-        assertTrue(entry.displayCapabilityTags.contains("Embeddings"));
     }
 
     @Test

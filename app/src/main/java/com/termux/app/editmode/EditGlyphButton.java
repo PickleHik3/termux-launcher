@@ -87,19 +87,6 @@ final class EditGlyphButton extends FrameLayout {
     /** The share of the button's side a rounded square's corner takes (the preview buttons'). */
     static final float SQUARE_CORNER_SHARE = 11f / 34f;
 
-    /** Shows {@code glyph}, for a button whose glyph says its state; the same glyph again changes nothing. */
-    void glyph(@DrawableRes int glyph) {
-        if (glyph == mGlyphRes) return;
-        mGlyphRes = glyph;
-        mGlyph.setImageResource(glyph);
-    }
-
-    /** The glyph shown now, for tests. */
-    @DrawableRes
-    int glyphRes() {
-        return mGlyphRes;
-    }
-
     /** A rounded square instead of a circle: the preview buttons beside the miniature. */
     void square() {
         mDisc.setShape(GradientDrawable.RECTANGLE);
@@ -119,27 +106,6 @@ final class EditGlyphButton extends FrameLayout {
     /** The ink's faint fill the plain look wears. */
     int faceColor() {
         return mFace;
-    }
-
-    /** Whether the face is the rounded square, not the circle. */
-    boolean isSquare() {
-        return mDisc.getShape() == GradientDrawable.RECTANGLE;
-    }
-
-    /**
-     * Re-dresses the face: its colours and, {@code square} or not, its shape. The state it shows
-     * (dim, ring, fill) is the caller's to set again.
-     */
-    void dress(int ink, int accent, int onAccent, boolean square) {
-        mInk = ink;
-        mAccent = accent;
-        mOnAccent = onAccent;
-        mFace = (ink & 0x00FFFFFF) | (0x24 << 24);
-        if (square) {
-            square();
-        } else {
-            mDisc.setShape(GradientDrawable.OVAL);
-        }
     }
 
     /** The plain look: the ink's faint fill; {@code enabled} false dims it. */
@@ -193,12 +159,6 @@ final class EditGlyphButton extends FrameLayout {
         mGlyph.setPadding(px(8), px(8) - (shown > 0 ? Math.round(DOTS_GLYPH_LIFT_DP * mDensity) : 0),
             px(8), px(8) + (shown > 0 ? Math.round(DOTS_GLYPH_LIFT_DP * mDensity) : 0));
         invalidate();
-    }
-
-    /** How many dots there are, and which is lit, as "at/count"; "" for none. For tests. */
-    @NonNull
-    String dotsText() {
-        return mDots == 0 ? "" : (mDotAt + 1) + "/" + mDots;
     }
 
     @Override
