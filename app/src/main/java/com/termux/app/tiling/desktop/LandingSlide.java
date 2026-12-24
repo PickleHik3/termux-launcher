@@ -68,12 +68,13 @@ final class LandingSlide {
      * title bar is to a title line, from and to (13), and how much shows above its shell's grid of
      * the lines that scrolled away, from and to (16); then how far outside it the glass's edge stands,
      * from and to (18), the room its terminal has short of its top and bottom, from (20) and to (22),
-     * and how much of itself it was shown at last ({@link #solid}, less 1, at 24).
+     * how much of itself it was shown at last ({@link #solid}, less 1, at 24), and the size under which
+     * it is see-through (25), 0 for one that neither opens nor closes.
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** How many numbers {@link #mRects} holds for a frame. */
-    private static final int WAY = 25;
+    private static final int WAY = 26;
 
     /**
      * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
@@ -81,9 +82,14 @@ final class LandingSlide {
      */
     static final float SOLID_FROM_DP = 48f;
 
-    /** How much of itself a pane {@code width} by {@code height} px shows at on its way, 0..1. */
-    static float solid(float width, float height, float density) {
-        return Math.max(0f, Math.min(1f, Math.min(width, height) / (SOLID_FROM_DP * density)));
+    /** How much of itself a pane {@code width} by {@code height} px shows at on its way, whole from {@code from} px, 0..1. */
+    private static float solid(float width, float height, float from) {
+        return from <= 0f ? 1f : Math.max(0f, Math.min(1f, Math.min(width, height) / from));
+    }
+
+    /** The size a pane that stands {@code width} by {@code height} px is whole from: at rest it always is. */
+    private float solidFrom(float width, float height) {
+        return Math.min(SOLID_FROM_DP * page.getResources().getDisplayMetrics().density, Math.min(width, height));
     }
 
     /** The windows the page was given while the slide ran; applied when it ends. */
@@ -178,7 +184,7 @@ final class LandingSlide {
             frame.contentShift(shift);
             frame.roomNow(room);
             into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
-                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1]});
+                shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1], r[25]});
         }
         for (int i = 0; i < mLeaving.size(); i++) {
             float[] r = mLeavingRects.get(i);
@@ -186,7 +192,7 @@ final class LandingSlide {
             mLeaving.get(i).roomNow(room);
             into.put(mLeaving.get(i), new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
                 r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f, mLeaving.get(i).edgeOut(),
-                room[0], room[1]});
+                room[0], room[1], r[25]});
         }
     }
 
@@ -352,6 +358,8 @@ final class LandingSlide {
             r[1] = from == null ? lp.topMargin : from[1];
             r[2] = from == null ? lp.width : from[2];
             r[3] = from == null ? lp.height : from[3];
+            // One that was still opening, or closing already, goes on as see-through as it was.
+            r[25] = from == null || from[10] == 0f ? solidFrom(r[2], r[3]) : from[10];
             r[8] = lp.leftMargin;
             r[9] = lp.topMargin;
             int taker = mostOver(r[0], r[1], r[0] + r[2], r[1] + r[3], 4, -1);
@@ -601,7 +609,9 @@ final class LandingSlide {
             r[11] = from[5];
             r[13] = frame.nearLine();
             r[16] = from[6];
+            r[25] = from[10];
         }
+        if (opens && r[25] == 0f) r[25] = solidFrom(r[6], r[7]);
         r[18] = r[19] = from == null ? frame.edgeOut() : from[7];
         float[] room = new float[2];
         frame.roomNow(room);
@@ -858,7 +868,7 @@ final class LandingSlide {
         int right = Math.round(r[0] + r[2] + (r[4] + r[6] - r[0] - r[2]) * t);
         int bottom = Math.round(r[1] + r[3] + (r[5] + r[7] - r[1] - r[3]) * t);
         frame.setDragBox(left - r[8], top - r[9], right - left, bottom - top);
-        if (mSplit) showSolid(frame, r, solid(right - left, bottom - top, page.getResources().getDisplayMetrics().density));
+        if (r[25] > 0f) showSolid(frame, r, solid(right - left, bottom - top, r[25]));
     }
 
     private static void showSolid(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float share) {
