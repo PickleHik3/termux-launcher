@@ -145,7 +145,7 @@ public class CommandPaletteCardGlassTest {
         Fixture f = new Fixture();
         f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
         View stack = new View(f.host.context());
-        stack.setId(R.id.accessory_stack_container);
+        stack.setId(R.id.docked_keyboard_host);
         ((FrameLayout) f.host.viewRoot).addView(stack, new FrameLayout.LayoutParams(0, 0));
         f.trmx.bar.offset(0, -200);
         f.palette.toggle();

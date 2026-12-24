@@ -2,7 +2,7 @@ package com.termux.app.launcher.drawer;
 
 /**
  * The close of a drawer whose search raised the built-in keyboard, which goes down with the
- * drawer. The open laid the accessory stack out for that keyboard, so the dock rests above it;
+ * drawer. The open laid the keyboard's container out for that keyboard, so the dock rests above it;
  * the stack is laid out again with the keyboard down only once the close has finished. Until then
  * this policy owns where the dock, the extra keys and the keyboard are drawn, as translations from
  * where that layout put them, so the close lands on the keyboard-down rest with nothing left to
@@ -21,14 +21,6 @@ final class AppDrawerKeyboardLowering {
     static float loweredFraction(float progress) {
         return 1f - AppDrawerTransitionGeometry.ramp(progress, AppDrawerController.CLOSE_FADE_FROM,
             1f);
-    }
-
-    /**
-     * The translation that moves something laid out at {@code laidOutTopPx} toward where it rests
-     * once the keyboard is down, {@code restTopPx}: the dock, the extra keys and the plane's seed.
-     */
-    static float offsetPx(float laidOutTopPx, float restTopPx, float progress) {
-        return (restTopPx - laidOutTopPx) * loweredFraction(progress);
     }
 
     /** The keyboard's own way out: down past the host's bottom edge. */

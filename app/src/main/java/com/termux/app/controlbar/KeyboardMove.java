@@ -13,7 +13,7 @@ import androidx.annotation.NonNull;
  * <p>The one owner of the two-phase number "where the keyboard's top stands during the move": the
  * reveal (0 down, 1 up) at any time comes from {@link Run}, and every reader takes its own figure
  * from that reveal here: the stack's translation, which the dock rides
- * ({@link #keyboardOffsetPx}, the same arithmetic as {@code StackScene#keyboardTranslationPx}),
+ * ({@link #keyboardOffsetPx}, the same arithmetic as {@code KeyboardScene#keyboardTranslationPx}),
  * and the room's bottom the panes read ({@link #roomBottomPx}). At reveal 1 the room is the
  * keyboard-up rest's, at 0 the keyboard-down rest's, so the move lands where the rest stands.</p>
  *

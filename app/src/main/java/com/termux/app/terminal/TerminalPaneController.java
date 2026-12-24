@@ -21,7 +21,6 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
-import com.termux.app.DockPlankController;
 import com.termux.app.chrome.LiveChromeShape;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalEmulator;
@@ -1806,27 +1805,6 @@ public class TerminalPaneController {
     }
 
     /**
-     * Per-pane glass physics. Each pane frame gets its own spring rig, so touching one slab tips
-     * that slab — frost, text and rim together, since the transform sits on their common frame —
-     * and the others stay put. One shared rig would tilt the whole split as a sheet, which is the
-     * reading the separate slabs exist to break.
-     *
-     * <p>Tuned far gentler than the dock's: a pane is tall, and the dock's 3° on this surface reads
-     * as the screen keeling over.
-     */
-    private static final float PANE_TILT_DEG = 1.1f;
-    // The slide has to stay inside the pane gap: at the dock's 2dp a pressed slab crossed the
-    // default 1dp gap and rode over its neighbour's rim, which read as a detached border.
-    private static final float PANE_SHIFT_DP = 0.5f;
-    private static final float PANE_PRESS_DIP = 0.006f;
-    /**
-     * How far the press dip may pull a pane's edge in, whatever the pane's size. A pane is most of
-     * the screen, so the dock's proportional dip moved each edge more than a dozen pixels here: the
-     * slab shrank away from the terminal's own edge and its lit rim went with it, which read as the
-     * border detaching from the terminal rather than as the terminal being pressed.
-     */
-    private static final float PANE_DIP_TRAVEL_DP = 1f;
-    /**
      * Room a pressed pane needs outside its own bounds: the plank's slide plus the perspective
      * growth of whichever edge tilts toward the finger.
      *
@@ -1838,9 +1816,14 @@ public class TerminalPaneController {
      */
     public static final float PANE_PRESS_SLACK_DP = 4f;
 
-    private final Map<FrameLayout, DockPlankController> mPanePlanks = new HashMap<>();
+    /**
+     * Each pane frame gets its own press, so touching one slab tips that slab and the others stay
+     * put. One shared press would tilt the whole split as a sheet, which is the reading the
+     * separate slabs exist to break.
+     */
+    private final Map<FrameLayout, PanePlank> mPanePlanks = new HashMap<>();
     @NonNull private final android.graphics.Rect mPaneInSight = new android.graphics.Rect();
-    @Nullable private DockPlankController mPressedPlank;
+    @Nullable private PanePlank mPressedPlank;
     private float mPlankLeft;
     private float mPlankTop;
     private float mPlankWidth;
@@ -1867,19 +1850,14 @@ public class TerminalPaneController {
                 releasePressedPlank();
                 FrameLayout frame = paneFrameAt(ev.getRawX(), ev.getRawY());
                 if (frame == null) return;
-                DockPlankController plank = mPanePlanks.get(frame);
+                PanePlank plank = mPanePlanks.get(frame);
                 if (plank == null) {
-                    plank = new DockPlankController(frame, null, null,
-                        PANE_TILT_DEG, PANE_SHIFT_DP, PANE_PRESS_DIP);
-                    plank.setHingeMode(false);
-                    plank.setMotionEnabled(true);
-                    plank.setMaxDipTravelDp(PANE_DIP_TRAVEL_DP);
+                    plank = new PanePlank(frame);
                     mPanePlanks.put(frame, plank);
                 }
                 plank.setReducedMotion(reducedMotion);
-                plank.setEnabled(true);
                 mPressedPlank = plank;
-                plank.onPointerDown((ev.getRawX() - mPlankLeft) / mPlankWidth,
+                plank.press((ev.getRawX() - mPlankLeft) / mPlankWidth,
                     (ev.getRawY() - mPlankTop) / mPlankHeight);
                 mPressDownX = ev.getRawX();
                 mPressDownY = ev.getRawY();
@@ -1923,7 +1901,7 @@ public class TerminalPaneController {
     private void releasePressedPlank() {
         releasePressedGlass();
         if (mPressedPlank == null) return;
-        mPressedPlank.onPointerUp();
+        mPressedPlank.release();
         mPressedPlank = null;
     }
 
@@ -1966,10 +1944,9 @@ public class TerminalPaneController {
         if (frame == null) return;
         if (mPressedGlass != null && frame.findViewById(R.id.terminal_pane_glass) == mPressedGlass)
             releasePressedGlass();
-        DockPlankController plank = mPanePlanks.remove(frame);
+        PanePlank plank = mPanePlanks.remove(frame);
         if (plank == null) return;
         if (mPressedPlank == plank) mPressedPlank = null;
-        plank.setEnabled(false);
         plank.reset();
     }
 

@@ -18,12 +18,11 @@ import java.util.Objects;
  * surface wears the half it belongs to on every frame it can be seen:
  *
  * <ul>
- *   <li><b>The stack</b> (the dock's rows, the A-Z index and the keyboard) is
- *       dressed for the committed half all the way across and for the arriving half from the
- *       landing; it is never laid out or dressed again on the way. Where the halves dress it apart
- *       in look its glass blends with the wall ({@link StackDress#structureEquals}), and where
- *       they dress it apart in structure the slab and the keyboard blend their numbers
- *       ({@link StackScene}).</li>
+ *   <li><b>The keyboard</b> is dressed for the committed half all the way across and for the
+ *       arriving half from the landing; it is never laid out or dressed again on the way. Where
+ *       the halves dress it apart in look its glass blends with the wall
+ *       ({@link StackDress#structureEquals}), and where they dress it apart in structure it
+ *       blends its numbers ({@link KeyboardScene}).</li>
  *   <li><b>The frame</b> (the window's border, its panes and Home's floats, which share their
  *       pane style) stays with the committed half and switches at settle.</li>
  * </ul>

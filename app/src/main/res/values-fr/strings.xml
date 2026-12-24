@@ -2189,7 +2189,6 @@
     <string name="palette_home_open_terminal_hint">Un terminal flottant sur cette page</string>
     <string name="palette_home_go_to_terminal">Aller au terminal</string>
     <string name="palette_home_go_to_terminal_hint">Glisser vers vos fenêtres</string>
-    <string name="dock_prompt_line_hint">Rechercher applis, commandes, paramètres</string>
     <string name="dock_drawer_tile">Toutes les applis</string>
     <string name="dock_command_palette_tile">Palette de commandes</string>
     <string name="dock_float_terminal_tile">Nouveau terminal flottant</string>
@@ -2452,14 +2451,6 @@
     <string name="terminal_scrollback_search_hint">Rechercher du texte</string>
     <string name="terminal_find_yanked">Sélection copiée</string>
     <string name="keybind_hint_all_shortcuts">tous les raccourcis</string>
-    <string name="terminal_mode_hint_search_title">Rechercher dans l’historique</string>
-    <string name="terminal_mode_hint_search_body">Saisir pour chercher · ⏎ aller\n↑ ↓ parcourir · ⌫ modifier · esc fermer</string>
-    <string name="terminal_mode_hint_copy_title">Mode copie</string>
-    <string name="terminal_mode_hint_copy_body">h j k l ou flèches : déplacer · w b mots\nn N résultat · g G extrémités\nv caractère · V ligne · ⌃V bloc\ny copier · / nouvelle recherche · esc quitter</string>
-    <string name="terminal_mode_hint_copy_select_title">Mode copie · sélection</string>
-    <string name="terminal_mode_hint_copy_select_body">Déplacez-vous pour étendre la sélection\ny copie et quitte · esc l’abandonne</string>
-    <string name="terminal_mode_hint_selection_title">Texte sélectionné</string>
-    <string name="terminal_mode_hint_selection_body">Faites glisser les poignées pour ajuster\nCopier ou Plus… dans la barre\nesc ou un appui annule</string>
     <string name="terminal_scrollback_search_row">Ligne %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d résultat</item>

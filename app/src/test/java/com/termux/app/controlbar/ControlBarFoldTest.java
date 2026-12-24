@@ -2,7 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 
-import com.termux.app.place.StackScene;
+import com.termux.app.place.KeyboardScene;
 
 import org.junit.Test;
 
@@ -15,7 +15,7 @@ public class ControlBarFoldTest {
     @Test public void theFoldIsTheKeyboardsRevealOnEveryFrame() {
         for (int i = 0; i <= 20; i++) {
             float reveal = i / 20f;
-            float translation = StackScene.keyboardTranslationPx(reveal, KEYS);
+            float translation = KeyboardScene.keyboardTranslationPx(reveal, KEYS);
             // Going up (the launcher's keyboard asked up) and going down (laid out, but down).
             assertEquals("up at " + reveal, reveal,
                 ControlBarFold.fraction(true, false, 0, KEYS, translation), 1e-4f);
@@ -26,8 +26,8 @@ public class ControlBarFoldTest {
 
     /** Parity: at each rest the ride's fold is the form's settled end, so the layout never waits. */
     @Test public void eachRestFoldsToItsFormsEnd() {
-        float downRest = StackScene.keyboardTranslationPx(0f, KEYS);
-        float upRest = StackScene.keyboardTranslationPx(1f, KEYS);
+        float downRest = KeyboardScene.keyboardTranslationPx(0f, KEYS);
+        float upRest = KeyboardScene.keyboardTranslationPx(1f, KEYS);
         assertEquals(ControlBarFold.settled(false), ControlBarFold.fraction(false, false, KEYS, KEYS, downRest), 0f);
         assertEquals(ControlBarFold.settled(true), ControlBarFold.fraction(true, false, 0, KEYS, upRest), 0f);
         // The typing the form reads (ControlBarForm.of) is the fold's end.

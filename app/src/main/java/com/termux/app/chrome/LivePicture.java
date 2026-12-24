@@ -402,11 +402,6 @@ public final class LivePicture implements GlassPicture {
         return ((int) Math.ceil(3f * Math.max(0f, r)) + 1) * SCALE;
     }
 
-    /** Whether {@code drawable} is this picture's. */
-    boolean owns(@Nullable Drawable drawable) {
-        return drawable == mDrawable || drawable == mAimed;
-    }
-
     /** The node a recording goes into, sized to {@code width} x {@code height}, made on first use. */
     @RequiresApi(Build.VERSION_CODES.S)
     @NonNull

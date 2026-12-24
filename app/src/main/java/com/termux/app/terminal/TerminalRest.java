@@ -4,8 +4,6 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
-import com.termux.app.place.PageRoom;
-import com.termux.app.place.StackLayout;
 
 /** The Terminal page's rest (ADR 0030 section 1), computed from plain booleans. */
 public final class TerminalRest {
@@ -25,12 +23,4 @@ public final class TerminalRest {
             PageKind.TERMINAL);
     }
 
-    /**
-     * The room the page keeps at {@code rest}: {@code input} with its keyboard set to the rest's,
-     * read through {@link PageRoom}.
-     */
-    public static int roomPx(@NonNull Rest rest, @NonNull StackLayout.RestInput input) {
-        input.keyboardShown = rest.keyboardUp;
-        return PageRoom.bottomInsetPx(input);
-    }
 }

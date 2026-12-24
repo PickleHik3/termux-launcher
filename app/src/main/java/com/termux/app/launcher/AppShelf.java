@@ -145,11 +145,6 @@ import java.util.concurrent.TimeUnit;
  */
 public final class AppShelf {
 
-    public interface LaunchRippleListener {
-        void onLaunchRipple(@NonNull String packageName, @Nullable Drawable icon,
-                            @Nullable View sourceView);
-    }
-
     private static final String LOG_TAG = "AppShelf";
     private static final long APP_LAUNCH_TOUCH_DELAY_MS = 120L;
     private static final float MENU_SELECTION_ARM_SLOP_FACTOR = 0.8f;
@@ -161,7 +156,6 @@ public final class AppShelf {
     private boolean catalogueArrivedAway;
     /** The last list the provider held: what {@link #apps} answers while it reads another. */
     @NonNull private List<LauncherAppEntry> heldApps = new ArrayList<>();
-    @Nullable private LaunchRippleListener launchRippleListener;
     private boolean bandW = false;
     @Nullable private ColorFilter appIconColorFilter;
     /**
@@ -1097,7 +1091,7 @@ public final class AppShelf {
         if (entry == null) {
             return false;
         }
-        launchEntry(entry, null, true);
+        launchEntry(entry, null);
         return true;
     }
 
@@ -1252,12 +1246,10 @@ public final class AppShelf {
         return iconCache.budgetBytes();
     }
 
-    private void launchEntry(@NonNull LauncherAppEntry entry, @Nullable View launchSourceView,
-                             boolean playRipple) {
+    private void launchEntry(@NonNull LauncherAppEntry entry, @Nullable View launchSourceView) {
         if (entry.appRef.packageName.startsWith("injected.test")) {
             return;
         }
-        if (playRipple) dispatchLaunchRipple(entry, launchSourceView);
         Context context = getContext();
         if (com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)
                 || com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef)) {
@@ -1381,9 +1373,8 @@ public final class AppShelf {
     private void launchEntryFromTouch(@NonNull View sourceView, @NonNull LauncherAppEntry entry) {
         boolean touchAnimation = shouldUseTouchLaunchAnimation(sourceView);
         long launchDelay = touchAnimation ? APP_LAUNCH_TOUCH_DELAY_MS : 0L;
-        dispatchLaunchRipple(entry, sourceView);
         Runnable launch = () -> launchEntry(entry,
-            touchAnimation ? sourceView : null, false);
+            touchAnimation ? sourceView : null);
         if (launchDelay == 0L) {
             launch.run();
         } else {
@@ -1395,7 +1386,7 @@ public final class AppShelf {
      * Launches an entry on behalf of a surface the dock does not own (the app drawer grid).
      *
      * <p>Deliberately routed through {@link #launchEntryFromTouch} so the drawer inherits the whole
-     * ladder — clone/work-profile branch, activity fallbacks, launch transition, ripple, usage
+     * ladder — clone/work-profile branch, activity fallbacks, launch transition, usage
      * recording, popup dismissal — rather than a second, drifting copy of it.
      *
      * <p>It must <em>not</em> call {@code registerLaunchTarget}: those entries index the dock's
@@ -1408,19 +1399,8 @@ public final class AppShelf {
     public boolean launchEntryFromDrawer(@Nullable View sourceView, @Nullable LauncherAppEntry entry) {
         if (entry == null) return false;
         if (sourceView != null) launchEntryFromTouch(sourceView, entry);
-        else launchEntry(entry, null, true);
+        else launchEntry(entry, null);
         return true;
-    }
-
-    public void setLaunchRippleListener(@Nullable LaunchRippleListener listener) {
-        launchRippleListener = listener;
-    }
-
-    private void dispatchLaunchRipple(@NonNull LauncherAppEntry entry, @Nullable View sourceView) {
-        if (launchRippleListener == null) return;
-        Drawable icon = sourceView instanceof ImageView
-            ? ((ImageView) sourceView).getDrawable() : null;
-        launchRippleListener.onLaunchRipple(entry.appRef.packageName, icon, sourceView);
     }
 
     @Nullable

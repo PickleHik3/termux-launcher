@@ -14,7 +14,6 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.terminal.TerminalModeHintCard;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
@@ -351,7 +350,6 @@ public class TerminalFindCoordinatorTest {
         @Override public void showFallbackSearch() { }
         @Override public void copyToClipboard(@NonNull String text) { copied = text; }
         @Override public void onYanked(@NonNull String text) { }
-        @Override public void showModeHint(@Nullable TerminalModeHintCard.Mode mode) { }
         @Override public boolean isReducedMotionEnabled() { return true; }
     }
 }

@@ -25,8 +25,6 @@ public class WindowSlideChromeTravelTest {
 
     private static final float EPSILON = 1e-4f;
     private static final int WIDTH = 1000;
-    private static final int KEYBOARD_PX = 600;
-    private static final int DOCK_PX = 250;
 
     /** The row as it stands: Home on the left, the Terminal's windows on the right. */
     private static final List<PageKind> ROW =
@@ -55,8 +53,6 @@ public class WindowSlideChromeTravelTest {
         assertEquals(1f, frame.keyboardReveal, EPSILON);
         assertEquals(1f, frame.dockReveal, EPSILON);
         assertEquals(1f, frame.statusReveal, EPSILON);
-        assertEquals(0f, PlaceChromeTravel.stackTranslationPx(frame, KEYBOARD_PX, DOCK_PX),
-            EPSILON);
     }
 
     @Test

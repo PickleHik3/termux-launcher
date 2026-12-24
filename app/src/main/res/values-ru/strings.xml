@@ -2219,7 +2219,6 @@
     <string name="palette_home_open_terminal_hint">Терминал поверх этой страницы</string>
     <string name="palette_home_go_to_terminal">Перейти в терминал</string>
     <string name="palette_home_go_to_terminal_hint">Перейти к вашим окнам</string>
-    <string name="dock_prompt_line_hint">Поиск приложений, команд, настроек</string>
     <string name="dock_drawer_tile">Все приложения</string>
     <string name="dock_command_palette_tile">Палитра команд</string>
     <string name="dock_float_terminal_tile">Новый плавающий терминал</string>
@@ -2484,14 +2483,6 @@
     <string name="terminal_scrollback_search_hint">Поиск текста</string>
     <string name="terminal_find_yanked">Выделение скопировано</string>
     <string name="keybind_hint_all_shortcuts">все сочетания</string>
-    <string name="terminal_mode_hint_search_title">Поиск в истории терминала</string>
-    <string name="terminal_mode_hint_search_body">Введите текст · ⏎ перейти\n↑ ↓ листать · ⌫ править · esc закрыть</string>
-    <string name="terminal_mode_hint_copy_title">Режим копирования</string>
-    <string name="terminal_mode_hint_copy_body">h j k l или стрелки — ход · w b слова\nn N совпадение · g G края\nv символ · V строка · ⌃V блок\ny копировать · / искать снова · esc выйти</string>
-    <string name="terminal_mode_hint_copy_select_title">Режим копирования · выделение</string>
-    <string name="terminal_mode_hint_copy_select_body">Двигайтесь, чтобы расширить выделение\ny копирует и выходит · esc сбрасывает</string>
-    <string name="terminal_mode_hint_selection_title">Текст выделен</string>
-    <string name="terminal_mode_hint_selection_body">Перетащите маркеры, чтобы уточнить\n«Копировать» или «Ещё…» на панели\nesc или касание отменяет</string>
     <string name="terminal_scrollback_search_row">Строка %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d совпадение</item>

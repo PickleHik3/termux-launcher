@@ -21,7 +21,6 @@ import android.util.AttributeSet;
 import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
 import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -127,7 +126,7 @@ public class Keyboard2View extends View
   private float _hintBreathWave;
   private OnKeyPaintListener _keyPaintListener;
   private String _lastPaintedKeyId;
-  private float _launchWaveDensity;
+  private float _density;
   private final int[] _keyRectLocation = new int[2];
 
   /** Host-drawn pressed-key popup, or null. Local addition, see UPSTREAM.md. */
@@ -138,7 +137,6 @@ public class Keyboard2View extends View
   private final Paint _fxFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint _fxStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint _fxHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Paint _launchWavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final SparseArray<Trail> _trails = new SparseArray<Trail>();
   private final SparseArray<TouchFx> _touchFx = new SparseArray<TouchFx>();
   private final ArrayList<TouchFx> _releasedTouchFx = new ArrayList<TouchFx>();
@@ -224,15 +222,6 @@ public class Keyboard2View extends View
 
   private static final long PRESS_RAMP_MS = 60L;
   private static final long RELEASE_FADE_MS = 150L;
-  private static final long LAUNCH_WAVE_TRAVEL_MS = 250L;
-  private static final long LAUNCH_WAVE_TOTAL_MS = 400L;
-  private static final long LAUNCH_WAVE_FADE_MS = 80L;
-  private ValueAnimator _launchWaveAnimator;
-  private float _launchWaveProgress = -1f;
-  private float _launchWaveOriginX;
-  private float _launchWaveOriginY;
-  private float _launchWaveOpacity;
-  private int _launchWaveColor;
 
   private final RectF _tmpRect = new RectF();
 
@@ -285,7 +274,7 @@ public class Keyboard2View extends View
     _fxStrokePaint.setStrokeCap(Paint.Cap.ROUND);
     _fxHaloPaint.setStyle(Paint.Style.STROKE);
     _fxHaloPaint.setStrokeCap(Paint.Cap.ROUND);
-    _launchWaveDensity = getResources().getDisplayMetrics().density;
+    _density = getResources().getDisplayMetrics().density;
     applyTheme();
   }
 
@@ -298,61 +287,6 @@ public class Keyboard2View extends View
     _fxStrokePaint.setColor(_theme.pressedColor);
     _fxHaloPaint.setColor(_theme.pressedColor);
     setBackgroundColor(withOpacity(_theme.colorKeyboard, _theme.opacity));
-  }
-
-  /** Brief host-triggered wave that subtly modulates each key as the dock front reaches it. */
-  public void animateLaunchWave(int color, float originX, float originY)
-  {
-    requireMainThread();
-    cancelLaunchWaveAnimator();
-    _launchWaveColor = color;
-    // Keep the real dock icon centre, including its normally-negative local Y. All key chips then
-    // sample one wavefront from that same source instead of behaving like independent emitters.
-    _launchWaveOriginX = originX;
-    _launchWaveOriginY = originY;
-    _launchWaveOpacity = 1f;
-    ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-    _launchWaveAnimator = animator;
-    animator.setDuration(LAUNCH_WAVE_TOTAL_MS);
-    animator.setInterpolator(new LinearInterpolator());
-    animator.addUpdateListener(animation -> {
-      _launchWaveProgress = (Float) animation.getAnimatedValue();
-      invalidate();
-    });
-    animator.addListener(new AnimatorListenerAdapter() {
-      @Override public void onAnimationEnd(Animator animation)
-      {
-        if (_launchWaveAnimator == animation)
-          resetLaunchWave();
-      }
-    });
-    animator.start();
-  }
-
-  /** Gracefully hands the key-chip modulation to a keyboard/style transition. */
-  public void fadeOutLaunchWave()
-  {
-    requireMainThread();
-    if (_launchWaveProgress < 0f || _launchWaveOpacity <= 0f)
-      return;
-    float startOpacity = _launchWaveOpacity;
-    cancelLaunchWaveAnimator();
-    ValueAnimator animator = ValueAnimator.ofFloat(startOpacity, 0f);
-    _launchWaveAnimator = animator;
-    animator.setDuration(LAUNCH_WAVE_FADE_MS);
-    animator.setInterpolator(new LinearInterpolator());
-    animator.addUpdateListener(animation -> {
-      _launchWaveOpacity = (Float) animation.getAnimatedValue();
-      invalidate();
-    });
-    animator.addListener(new AnimatorListenerAdapter() {
-      @Override public void onAnimationEnd(Animator animation)
-      {
-        if (_launchWaveAnimator == animation)
-          resetLaunchWave();
-      }
-    });
-    animator.start();
   }
 
   /** Per-key colors supplied by a host-side color-scheme editor. Null fields inherit the theme. */
@@ -2343,7 +2277,7 @@ public class Keyboard2View extends View
     pruneReleasedTouchFx(now);
     boolean overlay = pressFxOverlayOn(now, canvas.isHardwareAccelerated());
     _pressFxEntries.clear();
-    _launchWaveDensity = getResources().getDisplayMetrics().density;
+    _density = getResources().getDisplayMetrics().density;
     boolean animateNextFrame = false;
     int hintTraceIndex = 0;
     float y = getPaddingTop() + _tc.margin_top;
@@ -2574,7 +2508,6 @@ public class Keyboard2View extends View
     boolean isKeyDown = _pointers.isKeyDown(k)
         || (_voiceTypingActive && isVoiceTypingKey(k));
     float fxStrength = touchFx == null ? 0f : touchFx.strength(now);
-    float launchStrength = launchWaveStrength(x + keyW / 2f, y + keyH / 2f);
     int keySave = canvas.save();
     if (touchFx != null && !touchFx.swiped && fxStrength > 0f)
     {
@@ -2618,16 +2551,6 @@ public class Keyboard2View extends View
       drawHintTrace(canvas, x, y, keyW, keyH, tc_key, hintTraceIndex);
       usedHintTrace = true;
     }
-    if (launchStrength > 0f)
-    {
-      _launchWavePaint.setColor(withAlpha(_launchWaveColor,
-          Math.round(30f * launchStrength)));
-      float chipInset = tc_key.border_width * 0.5f;
-      _tmpRect.set(x + chipInset, y + chipInset,
-          x + keyW - chipInset, y + keyH - chipInset);
-      float chipRadius = Math.max(0f, tc_key.border_radius - chipInset);
-      canvas.drawRoundRect(_tmpRect, chipRadius, chipRadius, _launchWavePaint);
-    }
     if (touchFx != null && fxStrength > 0f)
     {
       android.os.Trace.beginSection("Keyboard.pressFx");
@@ -2656,47 +2579,6 @@ public class Keyboard2View extends View
     drawIndication(canvas, k, x, y, keyW, keyH, _tc);
     canvas.restoreToCount(keySave);
     return usedHintTrace;
-  }
-
-  private float launchWaveStrength(float keyX, float keyY)
-  {
-    if (_launchWaveProgress < 0f || getWidth() <= 0 || getHeight() <= 0)
-      return 0f;
-    float farX = Math.max(Math.abs(_launchWaveOriginX),
-        Math.abs(getWidth() - _launchWaveOriginX));
-    float farY = Math.max(Math.abs(_launchWaveOriginY),
-        Math.abs(getHeight() - _launchWaveOriginY));
-    float maxRadius = Math.max(getWidth(), (float)Math.hypot(farX, farY));
-    float travel = Math.min(1f,
-        _launchWaveProgress * LAUNCH_WAVE_TOTAL_MS / LAUNCH_WAVE_TRAVEL_MS);
-    float easedTravel = travel * travel * (3f - 2f * travel);
-    float waveRadius = maxRadius * easedTravel;
-    float distance = (float)Math.hypot(keyX - _launchWaveOriginX,
-        keyY - _launchWaveOriginY);
-    float halfBand = _launchWaveDensity * 11f;
-    float delta = Math.abs(distance - waveRadius);
-    if (delta >= halfBand)
-      return 0f;
-    // A cosine shoulder keeps this a subtle brightness/tint pass over the existing chip geometry.
-    float strength = 0.5f + 0.5f
-        * (float)Math.cos(Math.PI * delta / Math.max(1f, halfBand));
-    return strength * _launchWaveOpacity;
-  }
-
-  private void cancelLaunchWaveAnimator()
-  {
-    ValueAnimator animator = _launchWaveAnimator;
-    _launchWaveAnimator = null;
-    if (animator != null)
-      animator.cancel();
-  }
-
-  private void resetLaunchWave()
-  {
-    _launchWaveAnimator = null;
-    _launchWaveProgress = -1f;
-    _launchWaveOpacity = 0f;
-    invalidate();
   }
 
   private void pruneReleasedTouchFx(long now)
@@ -2791,9 +2673,6 @@ public class Keyboard2View extends View
   @Override
   public void onDetachedFromWindow()
   {
-    cancelLaunchWaveAnimator();
-    _launchWaveProgress = -1f;
-    _launchWaveOpacity = 0f;
     if (_hintBreathAnimator != null)
     {
       _hintBreathAnimator.cancel();
@@ -2815,7 +2694,7 @@ public class Keyboard2View extends View
     float w = tc.border_width;
     // A colour-scheme border on a theme that draws none still shows: 1dp in the chosen colour.
     if (w <= 0.f && hasBorderOverride)
-      w = _launchWaveDensity;
+      w = _density;
     float padding = w / 2.f;
     _tmpRect.set(x + padding, y + padding, x + keyW - padding, y + keyH - padding);
     tc.positionGradient(y, keyH);

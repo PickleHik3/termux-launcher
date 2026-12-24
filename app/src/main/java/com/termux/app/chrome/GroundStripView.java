@@ -291,7 +291,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             int w = card.getWidth();
             int h = card.getHeight();
             if (!card.isShown() || card.getAlpha() <= 0f || w <= 0 || h <= 0) continue;
-            float bottom = com.termux.app.controlbar.StackDrawnTop.shownBottomPx(card, mChromeClip);
+            float bottom = com.termux.app.controlbar.KeyboardDrawn.shownBottomPx(card, mChromeClip);
             if (bottom <= 0f) continue;
             card.getLocationOnScreen(mChromeAt);
             int at = (from + n) * WorkspaceGround.HOLE_STRIDE;

@@ -654,15 +654,6 @@ public final class TrmxGlassWear {
     }
 
     /**
-     * A Live picture drawn through the physical glass program, as the dock's backdrop view is
-     * ({@code GlassEffects}): the picture is recorded into a node of its own whose effect is the
-     * program's runtime shader over it, so the rim, the bent edge and the light on it are the
-     * shader's. The node is recorded again on each draw (it holds the picture's blur node by
-     * reference, a handful of operations); the effect is built again only when the bounds move,
-     * since an effect copies the program's uniforms as they are. A software canvas draws the
-     * picture plain.
-     */
-    /**
      * How much smaller than the surface the refraction pass runs: half on each side. The picture
      * under it is the blur at a quarter (LivePicture.SCALE), so nothing of the picture is lost.
      * The pass's offscreen layer, a quarter of the surface's pixels, is counted with the surface's
@@ -679,8 +670,7 @@ public final class TrmxGlassWear {
     }
 
     /**
-     * A Live picture drawn through the physical glass program, as the dock's backdrop view is
-     * ({@code GlassEffects}): the picture is recorded into a node of its own, at
+     * A Live picture drawn through the physical glass program: the picture is recorded into a node of its own, at
      * {@link #REFRACTION_SCALE}, whose effect is the program's runtime shader over it, so the rim,
      * the bent edge and the light on it are the shader's; the node is drawn scaled back up. The
      * node is recorded again on each draw (it holds the picture's blur node by reference, a

@@ -28,7 +28,7 @@ import java.util.Locale;
  * flat face and never past {@code T sqrt(n² - 1)} at the outline, so it needs no cap. No colour
  * gain: the picture is moved, never brightened.</li>
  * <li><b>Size.</b> {@code W} is {@link #lensDp} on large surfaces and {@link #share} of the
- * short side on small ones (chips, pills, keys, beads), and the thickness shrinks with it, so a
+ * short side on small ones (chips, pills, keys), and the thickness shrinks with it, so a
  * small piece is the same slab scaled down and stays readable ({@link #thicknessPx}).</li>
  * <li><b>Light.</b> In linear light: the picture let through times {@code 1 - F}, plus
  * {@code F} of a faint sky tone ({@link #env}), Schlick's {@code F} from the slab's normal and

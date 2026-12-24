@@ -10,158 +10,16 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What stands on each edge of a place, in what order, how thick it is, and how much of the screen
- * the content beside it gives up. Pure and view-free — the relationship {@code DockLayoutPolicy}
- * has with the dock — so the real screen and the Layout page's miniature can read one answer
- * instead of each spelling the arrangement out again.
- *
- * <p>An edge is a stack: {@link #stack} lists what is on it outermost first, and an edge's content
- * inset is simply the sum of those bands' thicknesses. That replaced the hand-written {@code max()}
- * chain in {@code TermuxActivity.applyTerminalOverlayInsets}, where each column carried the whole
- * reach of every column outside it and the widest won. One {@link EdgeStackView} per edge is what
- * draws the answer.
- *
- * <p><b>One deliberate difference from the shipped chain.</b> A status bar standing in a column on
- * the same edge as the apps rail or the extra keys used not to stand <em>beside</em> them: the two
- * shared one column, the bar taking the top half of it, so the edge cost the wider of the two
- * rather than both. They stack like everything else now and the edge costs both. That merge is
- * what the Layout-freedom work replaced with an order the user can set; every other arrangement
- * the old model could express comes out byte-for-byte the same.
- *
- * <p>Two rules of the old model are gone. The status bar was never hidden, because the wall's
- * pager rode its swipe; paging is the border drag now, so the bar hides like every other element
- * and a place with no status bar simply starts where the next band does. And the alphabets index
- * no longer follows the pinned apps row about: the index rides that row only while the two of them
- * hold the same edge ({@link PlaceChromePolicy#azRidesAppsRow}), so every element here draws on
- * the edge its own slot names and a row moved on its own leaves the index where it stood.
+ * What stands on each edge of a place and in what order, and where a lifted bar may be dropped.
+ * Pure and view-free: an edge is a stack, and {@link #stack} lists what is on it outermost first.
+ * Every element draws on the edge its own slot names, so a row moved on its own leaves the letters
+ * where they stood.
  */
 public final class EdgeStackPolicy {
 
     private EdgeStackPolicy() {}
 
     // ---------------------------------------------------------------- values
-
-    /** What the content gives up on each edge, in pixels. */
-    public static final class Insets {
-        public final int left;
-        public final int top;
-        public final int right;
-        public final int bottom;
-
-        public Insets(int left, int top, int right, int bottom) {
-            this.left = Math.max(0, left);
-            this.top = Math.max(0, top);
-            this.right = Math.max(0, right);
-            this.bottom = Math.max(0, bottom);
-        }
-
-        public int of(@NonNull Edge edge) {
-            switch (edge) {
-                case TOP: return top;
-                case BOTTOM: return bottom;
-                case LEFT: return left;
-                default: return right;
-            }
-        }
-
-        @Override public boolean equals(@Nullable Object other) {
-            if (this == other) return true;
-            if (!(other instanceof Insets)) return false;
-            Insets that = (Insets) other;
-            return left == that.left && top == that.top && right == that.right
-                && bottom == that.bottom;
-        }
-
-        @Override public int hashCode() {
-            return ((left * 31 + top) * 31 + right) * 31 + bottom;
-        }
-
-        @NonNull @Override public String toString() {
-            return "Insets{" + left + "," + top + "," + right + "," + bottom + "}";
-        }
-    }
-
-    /**
-     * How thick each bar stands, in pixels, told to the policy by whoever measured it. A bar is a
-     * different thickness lying down than standing up, so each one is given twice, and each figure
-     * is <em>the band the bar itself claims</em> — its own margins included, but not the cutout or
-     * anything outside it, which the stack adds once.
-     *
-     * <p>Where the activity already knows each of them:
-     * <ul>
-     *   <li>apps row — {@code getDockLayout().appsBarHeightPx}; apps column —
-     *       {@code getDockLayout().railWidthPx} minus {@code railEdgeInsetPx}, which is the cutout
-     *       this class adds back itself. An empty rail claims nothing: pass 0.</li>
-     *   <li>A&#8211;Z row — {@code getDockLayout().azRowHeightPx} on the dock, or
-     *       {@code AzBarHostGeometry.rowHeightPx} for a host of its own; A&#8211;Z column —
-     *       {@code AzBarHostGeometry.thicknessPx} plus twice the rail's edge margin.</li>
-     * </ul>
-     *
-     * <p>{@code cutoutLeftPx} and {@code cutoutRightPx} are the display cutout the side stacks
-     * start past; there is no top or bottom equivalent here because the system bars are inset by
-     * the window, not by this.
-     */
-    public static final class Metrics {
-        public final int cutoutLeftPx;
-        public final int cutoutRightPx;
-        public final int appsRowPx;
-        public final int appsColumnPx;
-        public final int azRowPx;
-        public final int azColumnPx;
-
-        private Metrics(@NonNull Builder b) {
-            cutoutLeftPx = Math.max(0, b.cutoutLeftPx);
-            cutoutRightPx = Math.max(0, b.cutoutRightPx);
-            appsRowPx = Math.max(0, b.appsRowPx);
-            appsColumnPx = Math.max(0, b.appsColumnPx);
-            azRowPx = Math.max(0, b.azRowPx);
-            azColumnPx = Math.max(0, b.azColumnPx);
-        }
-
-        @NonNull
-        public static Builder builder() {
-            return new Builder();
-        }
-
-        /** The cutout a side stack starts past, on one side. */
-        public int cutoutPx(@NonNull Edge edge) {
-            if (edge == Edge.LEFT) return cutoutLeftPx;
-            if (edge == Edge.RIGHT) return cutoutRightPx;
-            return 0;
-        }
-
-        public static final class Builder {
-            private int cutoutLeftPx;
-            private int cutoutRightPx;
-            private int appsRowPx;
-            private int appsColumnPx;
-            private int azRowPx;
-            private int azColumnPx;
-
-            public Builder cutout(int leftPx, int rightPx) {
-                cutoutLeftPx = leftPx;
-                cutoutRightPx = rightPx;
-                return this;
-            }
-
-            public Builder apps(int rowPx, int columnPx) {
-                appsRowPx = rowPx;
-                appsColumnPx = columnPx;
-                return this;
-            }
-
-            public Builder az(int rowPx, int columnPx) {
-                azRowPx = rowPx;
-                azColumnPx = columnPx;
-                return this;
-            }
-
-            @NonNull
-            public Metrics build() {
-                return new Metrics(this);
-            }
-        }
-    }
 
     /**
      * One place a lifted element may be dropped: an edge, and the position in that edge's stack
@@ -297,59 +155,6 @@ public final class EdgeStackPolicy {
     }
 
     /**
-     * The hairlines a stack of bands sharing one sheet of glass draws: one in the gap between each
-     * pair of adjacent bands, and none at either end of the stack.
-     *
-     * <p>A separator separates two things. At a stack's outer edge there is nothing on the other
-     * side of it, so a hairline there is the sheet's own rim drawn twice — which is what the
-     * extra-keys divider became the moment the keys could be the outermost band, cutting across the
-     * dock's top edge. A stack holding one band draws none, for the same reason.
-     *
-     * <p>Only a stack that <em>is</em> one sheet asks for these: the dock's own rows, and the plank
-     * a lying-down row off the dock shares with the index riding it. Bands standing in a screen
-     * edge's stack each carry their own glass, and a hairline between two of those would be a line
-     * floating in the air between two sheets.
-     *
-     * @param bands the stack's bands, outermost first, the way {@link #stack} counts them
-     */
-    @NonNull
-    public static List<Separator> separatorsFor(@NonNull List<Element> bands) {
-        if (bands.size() < 2) return Collections.emptyList();
-        List<Separator> between = new ArrayList<>(bands.size() - 1);
-        for (int index = 0; index + 1 < bands.size(); index++)
-            between.add(new Separator(bands.get(index), bands.get(index + 1)));
-        return Collections.unmodifiableList(between);
-    }
-
-    /** One hairline, named by the pair of bands it sits between. */
-    public static final class Separator {
-        /** The band on the glass side of the line. */
-        @NonNull public final Element outer;
-        /** The band on the content side of it. */
-        @NonNull public final Element inner;
-
-        public Separator(@NonNull Element outer, @NonNull Element inner) {
-            this.outer = outer;
-            this.inner = inner;
-        }
-
-        @Override public boolean equals(@Nullable Object other) {
-            if (this == other) return true;
-            if (!(other instanceof Separator)) return false;
-            Separator that = (Separator) other;
-            return outer == that.outer && inner == that.inner;
-        }
-
-        @Override public int hashCode() {
-            return outer.hashCode() * 31 + inner.hashCode();
-        }
-
-        @Override public String toString() {
-            return outer + "|" + inner;
-        }
-    }
-
-    /**
      * Where an element sits in the stack of the edge it draws on: its own slot's number. Asked
      * about an edge the element does not hold, it answers with the band it would take there, which
      * is what a caller previewing a drop reads.
@@ -358,41 +163,6 @@ public final class EdgeStackPolicy {
                               @NonNull Edge edge) {
         Slot slot = layout.slot(element);
         return slot.edge == edge ? slot.order : element.defaultOrder(edge);
-    }
-
-    // ---------------------------------------------------------------- thickness and insets
-
-    /** The band one element claims on one edge: its width in a column, its height in a row. */
-    public static int thicknessPx(@NonNull Element element, @NonNull Edge edge,
-                                  @NonNull Metrics metrics) {
-        boolean column = edge.isOnSide();
-        switch (element) {
-            case APPS: return column ? metrics.appsColumnPx : metrics.appsRowPx;
-            case AZ: return column ? metrics.azColumnPx : metrics.azRowPx;
-            default: return 0;
-        }
-    }
-
-    /** How thick everything on one edge stands together, without the cutout under it. */
-    public static int stackThicknessPx(@NonNull PlaceLayout layout, @NonNull Edge edge,
-                                       @NonNull Metrics metrics) {
-        int total = 0;
-        for (Element element : stack(layout, edge)) total += thicknessPx(element, edge, metrics);
-        return total;
-    }
-
-    /**
-     * What the content gives up on each edge: the display cutout on the two sides, and everything
-     * standing on that edge on top of it. A hidden element is not in the stack and so costs
-     * nothing at all.
-     */
-    @NonNull
-    public static Insets contentInsets(@NonNull PlaceLayout layout, @NonNull Metrics metrics) {
-        return new Insets(
-            metrics.cutoutLeftPx + stackThicknessPx(layout, Edge.LEFT, metrics),
-            stackThicknessPx(layout, Edge.TOP, metrics),
-            metrics.cutoutRightPx + stackThicknessPx(layout, Edge.RIGHT, metrics),
-            stackThicknessPx(layout, Edge.BOTTOM, metrics));
     }
 
     /**

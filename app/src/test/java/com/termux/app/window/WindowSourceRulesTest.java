@@ -43,14 +43,11 @@ public class WindowSourceRulesTest {
         // page and element edge: cut as the page steps (5 to 7) land
         "ai <-> terminal",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
-        "chrome <-> dock",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> launcher",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> layouteditor",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> place",
-        // chrome holds glass and the pipeline: steps 2 and 4 move them out
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> surfaces",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
@@ -59,8 +56,6 @@ public class WindowSourceRulesTest {
         "chrome <-> theme",
         // chrome holds glass and the pipeline: steps 2 and 4 move them out
         "chrome <-> wall",
-        // page and element edge: cut as the page steps (5 to 7) land
-        "dock <-> launcher",
         // page and element edge: cut as the page steps (5 to 7) land
         "dock <-> place",
         // page and element edge: cut as the page steps (5 to 7) land
@@ -94,8 +89,6 @@ public class WindowSourceRulesTest {
         // element edge: cut when either side takes a Host
         "sound <-> x11",
         // page and element edge: cut as the page steps (5 to 7) land
-        // page and element edge: cut as the page steps (5 to 7) land
-        // page and element edge: cut as the page steps (5 to 7) land
         "terminal <-> theme",
         // page and element edge: cut as the page steps (5 to 7) land
         "terminal <-> wall",
@@ -106,16 +99,13 @@ public class WindowSourceRulesTest {
 
     /** Longer cycles that no pair explains. */
     static final List<String> LONGER_CYCLES = Arrays.asList(
-        // the terminal reads launcher.properties from settings; the Dock layouts' adapter
-        // (settings) reads the store in controlbar/dock, which reaches the terminal. Cut either way
-        // and the entry goes
-        "controlbar -> editmode -> surfaces -> dock -> terminal -> settings -> controlbar"
+        // the old bar editor (layouteditor) reads the settings miniature's drag policy, and the
+        // settings search opens Edit mode; goes with the old bar editor
+        "editmode -> surfaces -> layouteditor -> fragments -> editmode"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */
     static final List<String> ACTIVITY_USERS = Arrays.asList(
-        // names the activity: takes a Host or PageHost instead
-        "app/dock/PromptLineFieldView.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/fonts/FontInstallCoordinator.java:1",
         // names the activity: takes a Host or PageHost instead
@@ -126,7 +116,6 @@ public class WindowSourceRulesTest {
         "app/fragments/settings/termux/KeyboardPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/LauncherPreferencesFragment.java:1",
-        // names the activity: takes a Host or PageHost instead
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/ServicesPermissionsPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
@@ -152,7 +141,6 @@ public class WindowSourceRulesTest {
         // names the activity: takes a Host or PageHost instead
         "app/terminal/TermuxActivityRootView.java:1",
         // names the activity: takes a Host or PageHost instead
-        // names the activity: takes a Host or PageHost instead
         "app/terminal/io/TermuxTerminalExtraKeys.java:1",
         // names the activity: takes a Host or PageHost instead
         "launcherctl/DeviceControlRoutes.java:1"
@@ -162,10 +150,6 @@ public class WindowSourceRulesTest {
     static final List<String> FRAME_HOOKS = Arrays.asList(
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/AzPullTabLayer.java:2",
-        // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/DockPlankController.java:1",
-        // local first-layout wait: moves onto the first-layout helper
-        "app/DockShelfView.java:1",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/AzEngine.java:1",
         "app/TermuxActivity.java:1",
@@ -194,6 +178,8 @@ public class WindowSourceRulesTest {
         "app/terminal/CommandPaletteView.java:2",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/terminal/PaneMotionOverlayView.java:1",
+        // own frame tick or fling step: moves into the pipeline table or the helper
+        "app/terminal/PanePlank.java:1",
         // local first-layout wait: moves onto the first-layout helper
         "app/terminal/PreDrawHook.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -216,8 +202,6 @@ public class WindowSourceRulesTest {
 
     /** Files that write elevation or translationZ (shadow or order), with the count of writes. */
     static final List<String> Z_WRITES = Arrays.asList(
-        // Z doubles as draw order: the A-Z row is being rebuilt
-        "app/AzScrubRowView.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/fragments/settings/termux/GraphicsAccelerationFragment.java:1",
         // lift shadow of a widget carried off Edit Dock's list (it draws over the rest by child order)
@@ -250,7 +234,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/SetupCardSheet.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        // elevation for a shadow or lift: classify when its layer moves
         "app/surfaces/EditorBar.java:3",
         // elevation for a shadow or lift: classify when its layer moves
         "app/surfaces/EditorCardSheet.java:1",
@@ -261,7 +244,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalHintPanelView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/TerminalModeHintCard.java:1",
         // a recycled pane frame's lift is put back to flat
         "app/terminal/TerminalPaneController.java:1",
         // elevation for a shadow or lift: classify when its layer moves
@@ -269,9 +251,7 @@ public class WindowSourceRulesTest {
         // the lifted chip's shadow (it draws last by the strip's draw order)
         // the raised glass's lift shadow on the key's page bar (its child; the bar's layer orders it)
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/keybind/KeybindHintPresenter.java:1"
+        "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1"
     );
 
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
@@ -287,14 +267,11 @@ public class WindowSourceRulesTest {
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/chrome/sheets/SheetsController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/dock/DockController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/launcher/drawer/AppDrawerController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/launcher/widget/WidgetPaneController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/place/CrossingController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/surfaces/SurfaceEditorController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules

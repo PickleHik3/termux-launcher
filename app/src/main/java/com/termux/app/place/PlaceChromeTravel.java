@@ -18,7 +18,7 @@ import java.util.List;
  *
  * <p>Everything here is a transform over what is already laid out: the reveal fractions say how
  * much of each piece is showing, and {@link #stackTranslationPx} turns them into the one
- * {@code translationY} the accessory stack is drawn at. The real layout change — the stack's
+ * {@code translationY} the keyboard's container is drawn at. The real layout change — the stack's
  * height, the pane's rows — happens once, at settle, and only if the wall landed somewhere new.
  *
  * <p>Pure: no views, so the interpolation is read and tested as arithmetic.
@@ -104,13 +104,13 @@ public final class PlaceChromeTravel {
 
     /**
      * Where the chrome is when the wall is {@code fraction} of the way between two places: the
-     * curve the stack's look blends on ({@link StackScene#materialShare}), so the keyboard, the
+     * curve the stack's look blends on ({@link SeamFade#share}), so the keyboard, the
      * dock and the status bar cross with the glass. Exactly 0 at the near place's rest and 1 at the
      * far place's, one function of position: a drag held halfway holds the chrome halfway, and a
      * reversal reads it back down the same curve.
      */
     private static float curve(float fraction) {
-        return StackScene.materialShare(fraction);
+        return SeamFade.share(clamp01(fraction));
     }
 
     /** The chrome for one frame of the wall's motion. */
@@ -290,53 +290,6 @@ public final class PlaceChromeTravel {
     }
 
     /**
-     * How far down the accessory stack is drawn from where it is laid out, for one frame.
-     *
-     * <p>The stack is laid out for the most it will show during the slide — the keyboard is
-     * pre-rolled in before the first frame that needs it — so every frame only ever takes chrome away, by sliding it down past the screen's bottom
-     * edge. The keyboard sits under the dock: the part of it that is not revealed is slid out
-     * first, and the dock follows it down once the dock itself is going away.
-     *
-     * @param keyboardLaidOutPx the keyboard's height as the stack lays it out, 0 while it is not in
-     *                          the stack (down, or floating in a frame of its own)
-     * @param dockLaidOutPx     everything else the stack lays out above the keyboard, plus the
-     *                          margin under it, so a dock going away clears the screen entirely
-     */
-    public static float stackTranslationPx(@NonNull Frame frame, int keyboardLaidOutPx,
-                                           int dockLaidOutPx) {
-        return stackTranslationPx(frame.keyboardReveal, frame.dockReveal, keyboardLaidOutPx,
-            dockLaidOutPx);
-    }
-
-    /**
-     * The same, for reveals the caller has worked out: the dock's across the seam between the
-     * wall's halves is {@link SeamTravel#dockReveal}'s rather than the frame's.
-     */
-    public static float stackTranslationPx(float keyboardReveal, float dockReveal,
-                                           int keyboardLaidOutPx, int dockLaidOutPx) {
-        float keyboard = StackScene.keyboardTranslationPx(keyboardReveal, keyboardLaidOutPx);
-        float dock = Math.max(0, dockLaidOutPx) * (1f - clamp01(dockReveal));
-        return keyboard + dock;
-    }
-
-    /**
-     * The dock's rows as the stack lays them out above the keyboard: the stack's height less the
-     * keyboard in it ({@code keyboardLaidOutPx}, 0 while it is down or floating).
-     */
-    public static int dockRowsLaidOutPx(int stackHeightPx, int keyboardLaidOutPx) {
-        return Math.max(0, Math.max(0, stackHeightPx) - Math.max(0, keyboardLaidOutPx));
-    }
-
-    /**
-     * What has to slide down for the dock to leave the screen ({@link #stackTranslationPx}'s
-     * {@code dockLaidOutPx}): its rows as laid out ({@link #dockRowsLaidOutPx}) and the margin
-     * under the stack.
-     */
-    public static int dockLaidOutPx(int dockRowsLaidOutPx, int stackBottomMarginPx) {
-        return Math.max(0, dockRowsLaidOutPx) + Math.max(0, stackBottomMarginPx);
-    }
-
-    /**
      * Whether the in-app keyboard is laid out for a crossing to move: shown, or down but still laid
      * out below the screen, which is the keyboard's rest on a place that has it down. Its
      * show flag alone says nothing of that, so a crossing never pre-rolls a keyboard that is there.
@@ -347,7 +300,7 @@ public final class PlaceChromeTravel {
 
     /**
      * The keyboard's height a crossing moves: as laid out shown, or as laid out down. The one
-     * number the travel's reveal scales ({@link StackScene#keyboardTranslationPx}), so the rest's
+     * number the travel's reveal scales ({@link KeyboardScene#keyboardTranslationPx}), so the rest's
      * share is never added on top of it.
      */
     public static int keyboardLaidOutPx(boolean shown, int shownPx, int downLaidOutPx) {

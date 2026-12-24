@@ -46,7 +46,7 @@ public class GlassFaceTest {
 
     @Test
     public void theFaceStandsClearOfTheLensAndTheRimAtAnyCorner() {
-        float reach = GlassRefraction.slabReachPx(LOOK, DENSITY, 0f, 0f);
+        float reach = GlassRefraction.slabReachPx(LOOK, DENSITY);
         for (float radius : new float[] {0f, 20f, 80f, 200f}) {
             assertTrue(pane(radius).faceRect(mFace));
             String at = "corner " + radius + " face " + mFace;
@@ -58,16 +58,12 @@ public class GlassFaceTest {
     }
 
     @Test
-    public void aSlabTouchedPressedOrTurnedIsDrawnWhole() {
+    public void aSlabTouchedOrTurnedIsDrawnWhole() {
         GlassRefraction.Program touched = pane(20f);
         touched.setTouch(10f, 10f, 100f, 0.5f);
         assertFalse(touched.faceRect(mFace));
         touched.clearTouch();
         assertTrue(touched.faceRect(mFace));
-
-        GlassRefraction.Program pressed = pane(20f);
-        pressed.setLens(100f, 100f, 40f, 40f, 40f, 1f);
-        assertFalse(pressed.faceRect(mFace));
 
         GlassRefraction.Program turned = pane(20f);
         turned.setPose(0.2f, 0f, 1f);
@@ -128,8 +124,8 @@ public class GlassFaceTest {
     @Test
     public void theRestProgramLeavesNothingOfWhatIsOffToTheUniforms() {
         String rest = GlassRefraction.restAgsl(GlassRefraction.AGSL);
-        for (String off : new String[] {"uTouchActive", "uLensActive", "uBead", "uPose", "uPoseLight", "uConcave",
-            "uUnder", "uSoftRim", "uShelf", "uFaceClarity", "uDim", "uSizeLens"}) {
+        for (String off : new String[] {"uTouchActive", "uPose", "uPoseLight", "uConcave", "uUnder",
+            "uFaceClarity", "uDim", "uSizeLens"}) {
             assertTrue(off, Pattern.compile("const \\w+ " + off + " = ").matcher(rest).find());
             assertFalse(off, Pattern.compile("uniform \\w+ " + off + ";").matcher(rest).find());
         }
@@ -143,9 +139,6 @@ public class GlassFaceTest {
         lit.setUnderLight(1f, 0f, 0f, 0.5f);
         assertFalse(lit.atRest());
         assertTrue("its face takes no light", lit.faceRect(mFace));
-        GlassRefraction.Program dock = pane(20f);
-        dock.setDockSurface(12f, 1f);
-        assertFalse(dock.atRest());
         GlassRefraction.Program touched = pane(20f);
         touched.setTouch(10f, 10f, 100f, 0.5f);
         assertFalse(touched.atRest());

@@ -12,8 +12,6 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.chrome.Dress;
 import com.termux.app.chrome.DressResolver;
-import com.termux.app.dock.DockGeometry;
-import com.termux.app.dock.DockLayout;
 import com.termux.app.dock.DockLayoutPolicy;
 import com.termux.app.dock.DockStyle;
 import com.termux.app.page.PageKind;
@@ -33,7 +31,7 @@ import java.util.List;
 /**
  * A crossing (ADR 0012) driven the way the activity drives it: begun on the first frame that
  * reaches the other half, one frame per wall frame, turned mid-slide, landed and ended at the
- * settle. What is asserted is what the user sees as numbers (the dock's dress, the keyboard's
+ * settle. What is asserted is what the user sees as numbers (the keyboard's
  * reveal, the cover) and, at the landing, that nothing of the crossing is left behind.
  */
 public class CrossingTest {
@@ -42,7 +40,6 @@ public class CrossingTest {
     static final float STEP = 0.02f;
     /** The steepest the look's curve climbs per unit of the wall's way (a smoothstep over SeamFade's stretch). */
 
-    private static final float DENSITY = 2.625f;
     static final List<PageKind> ROW =
         Arrays.asList(PageKind.HOME, PageKind.TERMINAL);
     private static final WallShape SHAPE = WallShape.of(LayoutStyle.DOCKED, 12, 8);
@@ -62,24 +59,6 @@ public class CrossingTest {
     private static final ResolvedArrangement TERMINAL_ARRANGED = ResolvedArrangement.of(WINDOW,
         LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, false, false, PlaceOrientation.PORTRAIT,
         LayoutVariant.NORMAL, PageRef.TERMINAL);
-
-    // ---- The rests, from Dock geometry ----
-
-    private static DockGeometry.Snapshot snapshot() {
-        DockGeometry.Half home = DockGeometry.Half.builder(HOME_ARRANGED).build();
-        DockGeometry.Half terminal = DockGeometry.Half.builder(TERMINAL_ARRANGED).build();
-        return DockGeometry.Snapshot.builder(home, terminal)
-            .density(DENSITY)
-            .widthPx(Math.round(411 * DENSITY))
-            .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(DENSITY))
-            .pinnedSlotCount(7)
-            .build();
-    }
-
-    static final DockLayout HOME_REST =
-        DockGeometry.compute(snapshot().restOf(PageRef.HOME));
-    static final DockLayout TERMINAL_REST =
-        DockGeometry.compute(snapshot().restOf(PageRef.TERMINAL));
 
     // ---- Dresses ----
 
@@ -121,16 +100,17 @@ public class CrossingTest {
     // ---- The adapter, recorded ----
 
     private static final class Moves implements Crossing.Stack, Crossing.Cover, Crossing.Keyboard {
-        float dockPx = Float.NaN, keyboardPx = Float.NaN, sinkPx = Float.NaN;
+        float keyboardPx = Float.NaN;
+        boolean ends;
         int coverPx = -1;
         int covers;
         final List<PageKind> preRolls = new ArrayList<>();
 
-        @Override public void translate(float dock, float keyboard) {
-            dockPx = dock;
-            keyboardPx = keyboard;
+        @Override public void translate(float px) { keyboardPx = px; }
+        @Override public void sides(boolean fromHome, boolean toHome, float progress, int leaves) {
+            ends = true;
         }
-        @Override public void sink(float px) { sinkPx = px; }
+        @Override public void endSides() { ends = false; }
         @Override public void cover(int px) {
             coverPx = px;
             covers++;
@@ -172,40 +152,21 @@ public class CrossingTest {
             Frame frame = frameAt(fraction);
             PageKind other = SeamTravel.otherHalfPage(frame, committed);
             if (other != null && other != crossing.seam().other()) {
-                boolean fromHome = committed == PageKind.HOME;
-                crossing.begin(here, there, SeamCrossing.Stage.of(true),
-                    fromHome ? HOME_REST : TERMINAL_REST, fromHome ? TERMINAL_REST : HOME_REST,
-                    REVISION);
+                crossing.begin(here, there, SeamCrossing.Stage.of(true), REVISION);
             }
             SeamCrossing.Answers answers = crossing.frame(frame, true, false, false);
             if (answers.relayout()) crossing.seam().standLayout();
-            // The stack, once the frame's passes have run, as the activity applies it.
-            crossing.stack(answers, answers.dockReveal(), 0, 200, 150);
+            // The keyboard, once the frame's passes have run, as the activity applies it.
+            crossing.keyboard(answers, 150);
             return answers;
         }
 
     }
 
-    /** The dock rows' height a rest stands, less the extra keys row. */
-    private static int rowsPx(DockLayout l) {
-        return l.combinedHeight();
-    }
-
     static final PageKind[] BOTH = {PageKind.TERMINAL, PageKind.HOME};
-
-    static DockLayout restOf(PageKind page) {
-        return page == PageKind.HOME ? HOME_REST : TERMINAL_REST;
-    }
 
     static PageKind across(PageKind page) {
         return page == PageKind.HOME ? PageKind.TERMINAL : PageKind.HOME;
-    }
-
-    @Test
-    public void theTwoHalvesWearDifferentDresses() {
-        assertNotEquals(rowsPx(HOME_REST), rowsPx(TERMINAL_REST));
-        assertTrue(HOME_REST.promptFieldBandPx > 0);
-        assertEquals(0, TERMINAL_REST.promptFieldBandPx);
     }
 
     @Test
@@ -217,14 +178,14 @@ public class CrossingTest {
             float fraction = Math.min(1f, f);
             SeamCrossing.Answers answers = out.step(fraction);
             assertEquals("out at " + fraction,
-                1f - StackScene.materialShare(fraction),
+                1f - SeamFade.share(fraction),
                 answers.keyboardReveal(), 1e-4f);
         }
         Drive in = new Drive(PageKind.HOME, false, true);
         for (float f = STEP; f <= 1f + 1e-6f; f += STEP) {
             float fraction = Math.min(1f, f);
             SeamCrossing.Answers answers = in.step(fraction);
-            assertEquals("in at " + fraction, StackScene.materialShare(fraction),
+            assertEquals("in at " + fraction, SeamFade.share(fraction),
                 answers.keyboardReveal(), 1e-4f);
         }
     }
@@ -239,7 +200,6 @@ public class CrossingTest {
             PageRef.TERMINAL);
         ResolvedArrangement standing = drive.crossing.arrangement(changed);
         assertEquals(LayoutStyle.DOCKED, standing.layoutStyle());
-        assertEquals(DockStyle.GLASS_TRAY, standing.design());
         assertSame("one value for every reader of a frame", standing,
             drive.crossing.arrangement(changed));
         assertSame(HOME_ARRANGED, drive.crossing.heldArrangement(PageRef.HOME));
@@ -294,7 +254,7 @@ public class CrossingTest {
             assertEquals(260, moves.coverPx);
             assertTrue(crossing.holdsContent());
             assertEquals(520, crossing.heldReservationPx());
-            assertNotNull(crossing.heldRest(PageRef.HOME));
+            assertTrue(moves.ends);
             assertFalse(crossing.idle());
 
             Crossing.Landing landing = crossing.land(PageRef.of(across(from)), REVISION);
@@ -302,14 +262,10 @@ public class CrossingTest {
             assertTrue(landing.keyboardPreRolled());
             assertTrue(landing.contentPreRolled());
             assertFalse(landing.storeMoved());
-            // In the one step: the cover off the window in front, the stack and its rows back at
-            // rest.
+            // In the one step: the cover off the window in front, the keyboard back at rest.
             assertEquals(0, moves.coverPx);
-            assertEquals(0f, moves.dockPx, 0f);
             assertEquals(0f, moves.keyboardPx, 0f);
-            assertEquals(0f, moves.sinkPx, 0f);
-            assertNull(crossing.heldRest(PageRef.HOME));
-            assertNull(crossing.heldRest(PageRef.TERMINAL));
+            assertFalse(moves.ends);
             assertNull(crossing.heldArrangement(PageRef.HOME));
             assertFalse(crossing.holdsContent());
             assertFalse(crossing.keyboardPreRolled());
@@ -329,17 +285,15 @@ public class CrossingTest {
         Crossing crossing = new Crossing(moves, moves, moves);
         crossing.preRollKeyboard(PageKind.TERMINAL, 500);
         crossing.heldOverlap(200);
-        // The swipe's frame goes through the crossing: the stack, all of it the keyboard's, and
-        // the cover under it.
+        // The swipe's frame goes through the crossing: the keyboard, and the cover under it.
         crossing.keyboardSwipe(50f);
-        assertEquals(50f, moves.dockPx, 0f);
         assertEquals(50f, moves.keyboardPx, 0f);
         assertEquals(150, moves.coverPx);
         Crossing.Landing landing = crossing.releaseHold();
         assertTrue(landing.held());
         assertTrue(landing.keyboardPreRolled());
         assertEquals(0, moves.coverPx);
-        assertEquals(0f, moves.dockPx, 0f);
+        assertEquals(0f, moves.keyboardPx, 0f);
         assertTrue(crossing.idle());
     }
 
@@ -404,42 +358,13 @@ public class CrossingTest {
         PlaceOrientation.PORTRAIT, LayoutVariant.page(3,
             com.termux.app.page.PageKind.HOME), HOME_3);
 
-    /** One snapshot holding both Home pages' halves, the other in {@code otherHome}. */
-    private static DockGeometry.Snapshot twoHomes() {
-        return DockGeometry.Snapshot.builder(DockGeometry.Half.builder(HOME_2_ARRANGED).build(),
-                DockGeometry.Half.builder(TERMINAL_ARRANGED).build())
-            .otherHome(DockGeometry.Half.builder(HOME_3_ARRANGED).build())
-            .density(DENSITY)
-            .widthPx(Math.round(411 * DENSITY))
-            .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(DENSITY))
-            .pinnedSlotCount(7)
-            .build();
-    }
-
-    @Test
-    public void aSnapshotAnswersEachOfTwoHomePagesWithItsOwnHalf() {
-        DockGeometry.Snapshot rests = twoHomes();
-        assertSame(HOME_2_ARRANGED, rests.half(HOME_2).arrangement);
-        assertSame(HOME_3_ARRANGED, rests.half(HOME_3).arrangement);
-        assertSame("a Home page with no id said reads the one in front", HOME_2_ARRANGED,
-            rests.half(PageRef.HOME).arrangement);
-        assertSame(TERMINAL_ARRANGED, rests.half(PageRef.TERMINAL).arrangement);
-        // Without a second half, every Home page reads the one Home half, as before.
-        assertSame(HOME_ARRANGED, snapshot().half(HOME_3).arrangement);
-        assertNotEquals(rowsPx(DockGeometry.compute(rests.restOf(HOME_2))),
-            rowsPx(DockGeometry.compute(rests.restOf(HOME_3))));
-    }
-
     /**
      * A slide on Home's pager between page 2 and page 3, whose own layout adds the index: the
-     * crossing holds both pages' arrangements and rests, a reader asking for Home by kind reads
+     * crossing holds both pages' arrangements, a reader asking for Home by kind reads
      * the committed page, and the landing lets them go.
      */
     @Test
-    public void aSlideBetweenTwoHomePagesHoldsBothPagesRests() {
-        DockGeometry.Snapshot rests = twoHomes();
-        DockLayout rest2 = DockGeometry.compute(rests.restOf(HOME_2));
-        DockLayout rest3 = DockGeometry.compute(rests.restOf(HOME_3));
+    public void aSlideBetweenTwoHomePagesHoldsBothPagesArrangements() {
         Dress dress = new DressResolver(new Stored()).dressOf(PageKind.HOME);
         SeamDress.StackDress stack = SeamDress.StackDress.of(dress.shape(), 1f, 1f, 0);
         SeamCrossing.Endpoint here = SeamCrossing.Endpoint.of(HOME_2, dress, null,
@@ -455,24 +380,19 @@ public class CrossingTest {
         Moves moves = new Moves();
         Crossing crossing = new Crossing(moves, moves, moves);
         Rest home = new Rest(false, false, true);
-        crossing.begin(here, there, SeamCrossing.Stage.of(true), rest2,
-            rest3, REVISION);
+        crossing.begin(here, there, SeamCrossing.Stage.of(true), REVISION);
         for (float fraction = STEP; fraction < 1f; fraction += STEP) {
             Frame frame = PlaceChromeTravel.homePages(home, 2, 3, -fraction * WIDTH, WIDTH);
             SeamCrossing.Answers answers = crossing.frame(frame, true, false, false);
             assertFalse("the rows swap at the landing, not at " + fraction, answers.relayout());
             assertFalse(answers.restyle());
-            assertEquals("the rows stay whole at " + fraction, 1f, answers.dockReveal(), 1e-4f);
         }
         assertSame(HOME_2_ARRANGED, crossing.heldArrangement(HOME_2));
         assertSame(HOME_3_ARRANGED, crossing.heldArrangement(HOME_3));
         assertSame("Home asked by kind alone is the committed page", HOME_2_ARRANGED,
             crossing.heldArrangement(PageRef.HOME));
-        assertSame(rest3, crossing.heldRest(HOME_3));
-        assertSame(rest2, crossing.heldRest(PageRef.HOME));
         assertNull("a kind neither end has is the store's to answer",
             crossing.heldArrangement(PageRef.TERMINAL));
-        assertNull(crossing.heldRest(PageRef.TERMINAL));
         assertNull(crossing.heldArrangement(PageRef.of(PageKind.DISPLAY, 7)));
         assertEquals("a Home reader by kind is the committed page, whatever the pager committed to",
             HOME_2, crossing.heldCommittedPage(PageKind.HOME));

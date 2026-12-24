@@ -50,7 +50,7 @@ public final class GlassRim {
     static final float BASE = 0.18f;
     /**
      * The white a key light adds where the outline faces it squarely, linear: 0, no fixed light.
-     * It also lights the dock shelf's lip. A tuning key. {@code kRimSpec}.
+     * A tuning key. {@code kRimSpec}.
      */
     static final float SPEC = 0f;
     /** The dark line's darkening facing straight away from the key light. {@code kRimDark}. */

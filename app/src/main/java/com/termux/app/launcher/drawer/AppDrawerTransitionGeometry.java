@@ -152,17 +152,12 @@ public final class AppDrawerTransitionGeometry {
         return lerp(seedRadiusPx, openRadiusPx, clamp01(p));
     }
 
-    /** Horizontal inset between the dock's inset and the drawer's. */
-    public static float resolveInsetPx(float dockInsetPx, float drawerInsetPx, float p) {
-        return lerp(dockInsetPx, drawerInsetPx, clamp01(p));
-    }
-
     /**
      * The open plane's bottom edge while the search keyboard is revealed.
      *
      * <p>This is not part of the open transition: the drawer is already open and its rectangle
      * settled when a keystroke brings the keyboard up. Only the bottom edge moves, up to one
-     * captured gap above the keyboard's captured top — captured because the accessory stack's layout
+     * captured gap above the keyboard's captured top — captured because the keyboard container's layout
      * is frozen while the drawer is engaged, so both numbers are read once at reveal begin and never
      * re-measured per frame. The grid inside is translated to suit; nothing is laid out again.
      *

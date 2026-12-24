@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.place.LayoutFixtures;
-import com.termux.app.wall.PageRef;
+import com.termux.app.page.PageKind;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
 
@@ -24,7 +24,7 @@ import android.app.Application;
  * ({@link TerminalView#predictResizeDisplacementPx}) is where the settle's resize puts them, for
  * the height change a crossing from Home to the Terminal makes on every layout fixture (Home's
  * rest takes no room, the Terminal's rest with its keyboard up takes
- * {@code StackLayout.restReservationPx}).
+ * {@code KeyboardRoom.restReservationPx}).
  *
  * <p>The real resize is {@code updateSize}'s arithmetic without a session, which it needs to
  * reach the PTY: the rows {@link TerminalView#rowsFor} gives the new height, the buffer resized
@@ -107,8 +107,8 @@ public class TerminalResizeParityTest {
 
     /** The Terminal's height on Home's rest and on its own with the keyboard up. */
     private int[] crossingHeights(boolean dockFloating) {
-        int from = f.heightPx - f.restReservationPx(PageRef.HOME, false, dockFloating);
-        int to = f.heightPx - f.restReservationPx(PageRef.TERMINAL, true, dockFloating);
+        int from = f.heightPx - f.restReservationPx(PageKind.HOME, false, dockFloating);
+        int to = f.heightPx - f.restReservationPx(PageKind.TERMINAL, true, dockFloating);
         return new int[] {from, to};
     }
 
@@ -117,7 +117,9 @@ public class TerminalResizeParityTest {
             int[] heights = crossingHeights(dockFloating);
             String what = f + (dockFloating ? ", Floating" : ", Docked") + ", " + heights[0]
                 + " -> " + heights[1] + " px, text inset " + textTopInsetPx;
-            assertTrue(what + ": the crossing changes the height", heights[0] != heights[1]);
+            // A Floating keyboard stands over the page and may leave the height alone.
+            if (f != LayoutFixtures.FLOATING_KEYBOARD)
+                assertTrue(what + ": the crossing changes the height", heights[0] != heights[1]);
             float[] there = predictedAndReal(heights[0], heights[1], textTopInsetPx);
             assertEquals(what + " toward the Terminal", there[1], there[0], 0f);
             float[] back = predictedAndReal(heights[1], heights[0], textTopInsetPx);

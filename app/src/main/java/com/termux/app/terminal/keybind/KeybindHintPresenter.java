@@ -15,21 +15,17 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.termux.R;
 import com.termux.app.terminal.KeybindGroupPalette;
-import com.termux.app.terminal.Motion;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
 import com.termux.app.terminal.inappkeyboard.TerminalModifiers;
@@ -76,9 +72,6 @@ public final class KeybindHintPresenter {
     public interface Surface {
         /** Context for view construction, string lookup, density and theme attributes. */
         @NonNull Context context();
-
-        /** A view from the host's tree, or null when that part of the layout is not inflated. */
-        @Nullable View findView(@IdRes int viewId);
 
         /** The glass colour the lit caps and legend colours are contrasted against. */
         int accessoryGlassBaseColor();
@@ -167,21 +160,9 @@ public final class KeybindHintPresenter {
      * dismissing the instant the modifier lifts blinks the card away mid-read on every use.
      */
     public static final long LINGER_MS = 450L;
-    /** The dock-row swap's clock: outgoing text clears before incoming text lands on it. */
-    public static final long SWAP_OUT_MS = 50L;
-    public static final long SWAP_IN_MS = 70L;
-    public static final long SWAP_STAGGER_MS = 30L;
-    /** A consumed bind's hints leave fast but not as a one-frame vanish under the finger. */
-    public static final long CONSUMED_EXIT_MS = 60L;
     private static final long LEGEND_BASE_DELAY_MS = 60L;
     private static final long LEGEND_STAGGER_MS = 26L;
     private static final long LEGEND_ENTER_MS = 280L;
-    /**
-     * Long enough to read a combo at a glance, short enough that the letters are back before the
-     * next deliberate scrub; a fresh press just restarts it.
-     */
-    public static final long EXTRA_KEY_READOUT_HOLD_MS = 600L;
-
     // ---------------------------------------------------------------- state
 
     @NonNull private final Surface mSurface;
@@ -203,16 +184,7 @@ public final class KeybindHintPresenter {
     private boolean mFullMode;
     /** Signature of the shown content, to skip rebuilds on repeated modifier callbacks. */
     @Nullable private String mSignature;
-    /** True while the dock row's content is a readout rather than the leader's hint strip. */
-    private boolean mExtraKeyReadoutActive;
-
     private final Runnable mHideRunnable = () -> hideNow(true);
-
-    private final Runnable mExtraKeyReadoutHide = () -> {
-        if (!mExtraKeyReadoutActive) return;
-        mExtraKeyReadoutActive = false;
-        hideDockRow(true);
-    };
 
     public KeybindHintPresenter(@NonNull Surface surface, @NonNull Scheduler scheduler,
                                @NonNull Hints hints) {
@@ -328,12 +300,10 @@ public final class KeybindHintPresenter {
 
     /** Drops everything at once; {@code fade} is the read-time exit rather than a bind's exit. */
     public void hideNow(boolean fade) {
-        cancelExtraKeyReadout();
         mSurface.setKeyboardHintHighlights(null);
         mSurface.setKeyboardHintPulse(null);
         mSignature = null;
         mScheduler.remove(mHideRunnable);
-        hideDockRow(fade);
         if (!mSurface.isHintPanelShowing()) return;
         mSurface.dismissHintPanel(fade);
     }
@@ -431,7 +401,6 @@ public final class KeybindHintPresenter {
             // nothing is left inviting a press.
             mSurface.setKeyboardHintHighlights(litTokens);
             mSurface.setKeyboardHintPulse(null);
-            hideDockRow(true);
             content = wrapScrolling(legend);
         } else {
             // Only what the strip itself names. Lighting every bound key under a strip that lists
@@ -455,8 +424,6 @@ public final class KeybindHintPresenter {
             // answer to "what can I press" in a different part of the screen depending on whether
             // that row happened to be enabled — and buried it in a band of letters either way. It
             // hangs off the terminal now, where the copy-mode and search legends hang.
-            cancelExtraKeyReadout();
-            hideDockRow(true);
             content = compact;
         }
         // The sticky full table watches for a tap anywhere else and retires itself; the strip
@@ -572,39 +539,6 @@ public final class KeybindHintPresenter {
         text.append("  ").append(label);
         text.setSpan(new ForegroundColorSpan(withAlphaComponent(onSurface, 199)),
             labelStart, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    }
-
-    /**
-     * One strip chip: bold mono caps in the group colour, then a lower-case label (or none for the
-     * bare {@code ?}). Nerd-symbol labels render from the bundled symbol face.
-     */
-    private TextView addChip(@NonNull LinearLayout strip, @NonNull String caps,
-                             @NonNull String label, @Nullable Integer capColor, int onSurface,
-                             boolean spaced) {
-        TextView chip = new TextView(context());
-        SpannableStringBuilder text = new SpannableStringBuilder();
-        text.append(caps);
-        text.setSpan(new ForegroundColorSpan(capColor != null ? capColor : onSurface),
-            0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new StyleSpan(Typeface.BOLD),
-            0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new TypefaceSpan("monospace"),
-            0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (!label.isEmpty()) {
-            int labelStart = text.length();
-            text.append(' ').append(label);
-            text.setSpan(new ForegroundColorSpan(withAlphaComponent(onSurface, 199)),
-                labelStart, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        NerdFontSpans.applyTo(context(), text);
-        chip.setText(text);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
-        chip.setSingleLine(true);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (spaced) params.setMarginStart(Math.round(dpToPx(12)));
-        strip.addView(chip, params);
-        return chip;
     }
 
     /**
@@ -746,165 +680,6 @@ public final class KeybindHintPresenter {
             row.addView(filler, new LinearLayout.LayoutParams(0, 1, 1f));
         }
         return group;
-    }
-
-    // ---------------------------------------------------------------- the dock row's slot
-
-    private boolean isDockRowVisible() {
-        View row = mSurface.findView(R.id.keybind_hint_dock_row);
-        return row != null && row.getVisibility() == View.VISIBLE;
-    }
-
-    /** Whether the A-Z row's slot is on screen and able to host the strip. */
-    private boolean canUseDockRow() {
-        View az = mSurface.findView(R.id.apps_bar_az_row);
-        View row = mSurface.findView(R.id.keybind_hint_dock_row);
-        if (az == null || row == null) return false;
-        // While the strip holds the slot the letters are INVISIBLE by design; the slot is
-        // still ours. Without this, Shift joining mid-latch re-decided against the slot and
-        // opened the fallback card on top of the still-showing strip.
-        if (row.getVisibility() == View.VISIBLE) return true;
-        return az.isShown() && az.getHeight() > 0;
-    }
-
-    /**
-     * Swaps the strip into the A-Z row's slot: the letters sink away as the chips settle in, the
-     * exact reverse plays on the way out, and neither surface ever moves the dock's geometry
-     * because the hint row is pinned to the A-Z row's own bounds.
-     */
-    private void showDockRow(@NonNull View strip) {
-        View rowView = mSurface.findView(R.id.keybind_hint_dock_row);
-        View az = mSurface.findView(R.id.apps_bar_az_row);
-        if (!(rowView instanceof HorizontalScrollView) || az == null) return;
-        HorizontalScrollView row = (HorizontalScrollView) rowView;
-        row.setFillViewport(true);
-        row.setTranslationZ(dpToPx(4));
-        row.removeAllViews();
-        if (strip instanceof LinearLayout) ((LinearLayout) strip).setGravity(Gravity.CENTER);
-        row.addView(strip, new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        boolean alreadyUp = row.getVisibility() == View.VISIBLE;
-        // A hide may still be animating this row out (the consumed-bind fade); it must not win
-        // the race and GONE a row that has just been repopulated.
-        row.animate().cancel();
-        row.setVisibility(View.VISIBLE);
-        if (mSurface.isReducedMotionEnabled() || alreadyUp) {
-            row.setAlpha(1f);
-            row.setTranslationY(0f);
-            az.setAlpha(0f);
-            az.setTranslationY(0f);
-            az.setVisibility(View.INVISIBLE);
-            return;
-        }
-        // A staggered vertical swap, not a same-slot crossfade: both rows are dense text in the
-        // same band, and fading them over each other collides their glyphs into an illegible
-        // in-between. The letters clear out first (up and away), the chips follow from below.
-        Interpolator ease = Motion.settle();
-        az.animate().cancel();
-        // INVISIBLE at the end of the fade, not just alpha 0: a transparent scrub row still
-        // owns its touches, and a tap meant for a chip must never jump the app pages.
-        az.animate().alpha(0f).translationY(-dpToPx(4)).setDuration(SWAP_OUT_MS)
-            .setInterpolator(ease)
-            .withEndAction(() -> {
-                az.setVisibility(View.INVISIBLE);
-                az.setTranslationY(0f);
-            }).start();
-        row.setAlpha(0f);
-        row.setTranslationY(dpToPx(4));
-        row.animate().alpha(1f).translationY(0f).setDuration(SWAP_IN_MS)
-            .setStartDelay(SWAP_STAGGER_MS).setInterpolator(ease).start();
-    }
-
-    /** Returns the A-Z row's letters to their slot; the strip lifts away the way it came. */
-    private void hideDockRow(boolean fade) {
-        View rowView = mSurface.findView(R.id.keybind_hint_dock_row);
-        if (!(rowView instanceof HorizontalScrollView)
-            || rowView.getVisibility() != View.VISIBLE) return;
-        HorizontalScrollView row = (HorizontalScrollView) rowView;
-        View az = mSurface.findView(R.id.apps_bar_az_row);
-        row.animate().cancel();
-        if (az != null) az.animate().cancel();
-        if (mSurface.isReducedMotionEnabled()) {
-            row.setVisibility(View.GONE);
-            row.removeAllViews();
-            row.setAlpha(1f);
-            row.setTranslationY(0f);
-            if (az != null) {
-                az.setVisibility(View.VISIBLE);
-                az.setAlpha(1f);
-                az.setTranslationY(0f);
-            }
-            return;
-        }
-        Interpolator ease = Motion.settle();
-        if (!fade) {
-            // A bind just ran: the letters are wanted back now, but a one-frame vanish of the
-            // strip reads as a glitch, so it gets a short fade over the restored row.
-            if (az != null) {
-                az.setVisibility(View.VISIBLE);
-                az.setAlpha(1f);
-                az.setTranslationY(0f);
-            }
-            row.animate().alpha(0f).setDuration(CONSUMED_EXIT_MS)
-                .setInterpolator(ease)
-                .withEndAction(() -> {
-                    row.setVisibility(View.GONE);
-                    row.removeAllViews();
-                    row.setAlpha(1f);
-                    row.setTranslationY(0f);
-                })
-                .start();
-            return;
-        }
-        // The enter swap in reverse: the chips sink back below, the letters return from above.
-        if (az != null) {
-            az.setVisibility(View.VISIBLE);
-            az.setTranslationY(-dpToPx(4));
-            az.animate().alpha(1f).translationY(0f).setDuration(SWAP_IN_MS)
-                .setStartDelay(SWAP_STAGGER_MS).setInterpolator(ease).start();
-        }
-        row.animate().alpha(0f).translationY(dpToPx(4)).setDuration(SWAP_OUT_MS)
-            .setInterpolator(ease)
-            .withEndAction(() -> {
-                row.setVisibility(View.GONE);
-                row.removeAllViews();
-                row.setAlpha(1f);
-                row.setTranslationY(0f);
-            })
-            .start();
-    }
-
-    // ---------------------------------------------------------------- extra-key press readout
-
-    /**
-     * Names a pressed extra key in the A-Z row's slot — the same surface the leader's hint strip
-     * borrows — so the eye never has to leave the dock to confirm what a glyph key just sent.
-     * Repeated presses swap the label in place; the leader's strip outranks it and evicts it.
-     */
-    public void showExtraKeyPressReadout(@Nullable CharSequence label) {
-        if (label == null || label.length() == 0) return;
-        // While a latched prefix owns the slot (or its fallback card is up), the readout stays
-        // quiet: the strip is answering a question the user is still asking.
-        if (!mExtraKeyReadoutActive && (isDockRowVisible() || mSurface.isHintPanelShowing())) return;
-        if (!canUseDockRow()) return;
-        LinearLayout strip = new LinearLayout(context());
-        strip.setOrientation(LinearLayout.HORIZONTAL);
-        strip.setGravity(Gravity.CENTER);
-        int onSurface = themeColor(com.termux.shared.R.attr.termuxColorOnSurface,
-            R.color.termux_on_surface);
-        int primary = themeColor(com.termux.shared.R.attr.termuxColorPrimary,
-            R.color.termux_primary);
-        addChip(strip, label.toString(), "", primary, onSurface, false);
-        mExtraKeyReadoutActive = true;
-        showDockRow(strip);
-        mScheduler.remove(mExtraKeyReadoutHide);
-        mScheduler.postDelayed(mExtraKeyReadoutHide, EXTRA_KEY_READOUT_HOLD_MS);
-    }
-
-    /** Drops readout state without touching the row — for when the hint strip takes the slot. */
-    private void cancelExtraKeyReadout() {
-        mExtraKeyReadoutActive = false;
-        mScheduler.remove(mExtraKeyReadoutHide);
     }
 
     // ---------------------------------------------------------------- dress

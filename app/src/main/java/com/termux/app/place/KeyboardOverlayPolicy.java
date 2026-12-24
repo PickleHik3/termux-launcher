@@ -90,7 +90,7 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * How far the content root reaches past the top of the accessory stack: the keyboard's own
+     * How far the content root reaches past the top of the keyboard's container: the keyboard's own
      * height while it floats, and nothing at all otherwise.
      *
      * <p>Applied as a negative bottom margin on the content root, this hands back exactly the room
@@ -105,7 +105,7 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * How far the content root reaches past the top of the accessory stack once the dock is
+     * How far the content root reaches past the top of the keyboard's container once the dock is
      * counted too: on a Home page, where the dock floats over the grid, the whole stack and the
      * margin under it, so the widget grid keeps its full height and the dock and the keyboard draw
      * over it; everywhere else the keyboard's share alone, as {@link #contentOverlapPx} says.
@@ -145,34 +145,6 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * Where the dock's top stands on screen with no system keyboard under it, given the bottom of
-     * the accessory stack as the next layout leaves it ({@code stackBottomPx}) and how far a
-     * system keyboard has pushed the stack up ({@code imePushPx}). Home floats are laid out above
-     * this: the system keyboard, like the in-app one, is no resize of their room.
-     */
-    public static int homeDockRestTopPx(int stackBottomPx, int dockPx, int imePushPx) {
-        return stackBottomPx + Math.max(0, imePushPx) - Math.max(0, dockPx);
-    }
-
-    /**
-     * The band at the bottom of the widget pane the dock takes at rest (#104): on a Home page,
-     * where the content reaches under the whole stack ({@link #overlapPx}) and the dock floats over
-     * the grid, the dock's rows ({@code dockRestPx}, what the dock's layout reports for them, a
-     * bottom status band included) and the edge gap under them; the grid's rows end above it.
-     * Zero on the Terminal half, whose content already ends at the stack's top, and zero with no
-     * dock rows on screen.
-     *
-     * <p>The rest height, not the stack's: a keyboard, the system's or the in-app one, still floats
-     * over the grid with the dock riding on it, so it never re-cuts a widget on its way in or out.
-     * With the dock the same on both halves the last row stands in the same place either side of
-     * the seam.
-     */
-    public static int homeGridDockReservePx(boolean dockOverlays, int dockRestPx, int edgeGapPx) {
-        if (!dockOverlays || dockRestPx <= 0) return 0;
-        return dockRestPx + Math.max(0, edgeGapPx);
-    }
-
-    /**
      * The top of what covers Home from below while a keyboard is up, on screen, or -1 while none
      * is: the keyboard's true top, since the dock no longer rides it on Home
      * ({@link HomeKeyboardCover}). For the in-app keyboard ({@code inAppKeyboardShown}) it is the
@@ -204,14 +176,14 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * The room the chrome takes from the content: the accessory stack and the margin below it, less
+     * The room the chrome takes from the content: the keyboard's container and the margin below it, less
      * whatever the overlay hands back. This is what the content root is measured from, so a pass
      * that leaves it where it was is a pass the terminal and the display never have to hear about.
      */
-    public static int contentReservationPx(int accessoryStackHeightPx, int accessoryBottomMarginPx,
+    public static int contentReservationPx(int keyboardHostHeightPx, int keyboardHostMarginPx,
                                            int contentOverlapPx) {
-        return Math.max(0, Math.max(0, accessoryStackHeightPx)
-            + Math.max(0, accessoryBottomMarginPx)
+        return Math.max(0, Math.max(0, keyboardHostHeightPx)
+            + Math.max(0, keyboardHostMarginPx)
             - Math.max(0, contentOverlapPx));
     }
 

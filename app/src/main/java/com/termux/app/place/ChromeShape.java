@@ -205,12 +205,6 @@ public final class ChromeShape {
             mRuns = Collections.unmodifiableList(new ArrayList<>(runs));
         }
 
-        /** Every run of every edge, in edge order top, bottom, left, right. */
-        @NonNull
-        public List<EdgeRun> runs() {
-            return mRuns;
-        }
-
         /** The runs of one edge, in order along it. */
         @NonNull
         public List<EdgeRun> runs(@NonNull Edge edge) {
@@ -233,12 +227,6 @@ public final class ChromeShape {
             return best == null ? EdgeKind.JOIN : best;
         }
 
-        /** Whether any of an edge draws rim light or refraction. */
-        public boolean drawsRim(@NonNull Edge edge) {
-            for (EdgeRun run : mRuns) if (run.edge == edge && run.kind.drawsRim()) return true;
-            return false;
-        }
-
         private static int rank(@NonNull EdgeKind kind) {
             switch (kind) {
                 case RIM: return 3;
@@ -246,6 +234,12 @@ public final class ChromeShape {
                 case GUTTER: return 1;
                 default: return 0;
             }
+        }
+
+        /** Whether any of an edge draws rim light or refraction. */
+        public boolean drawsRim(@NonNull Edge edge) {
+            for (EdgeRun run : mRuns) if (run.edge == edge && run.kind.drawsRim()) return true;
+            return false;
         }
 
         @NonNull @Override public String toString() {

@@ -60,7 +60,7 @@ public final class PlankTilt {
     public static final float CENTRE_LEAN = 0.6f;
 
     /**
-     * The house camera distance ({@code DockPlankController}), in dp: far enough that a
+     * The house camera distance ({@code PanePlank}), in dp: far enough that a
      * {@link #MAX_TILT_DEG} tip reads as depth — the near edge grows by about two hundredths —
      * rather than as a keystone.
      */

@@ -16,7 +16,7 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.place.StackScene;
+import com.termux.app.place.KeyboardScene;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
@@ -74,7 +74,7 @@ public class ControlBarRideViewTest {
     private int kept;
     /** Android's mandatory bottom gesture inset. */
     private int gesture;
-    /** Room the stack keeps above what it draws (v1's lanes, standing down under the bar). */
+    /** Room the stack keeps above what it draws. */
     private int emptyTop;
     /** The keyboard's glass top inside the stack, or -1 where none is drawn. */
     private int glassTop = -1;
@@ -157,7 +157,7 @@ public class ControlBarRideViewTest {
      * posted runs after the frame and the next layout pass follows, with no ride of its own.
      */
     private float drawStack(float reveal) {
-        float ty = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+        float ty = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
         accessory.setTranslationY(ty);
         layout.ride(ty);
         runPosted();
@@ -182,7 +182,7 @@ public class ControlBarRideViewTest {
         float[] cover = {Float.NaN};
         over.setDockCoverListener(px -> cover[0] = px);
         for (float reveal : new float[] {1f, 0.5f, 0f}) {
-            over.ride(StackScene.keyboardTranslationPx(reveal, KEYBOARD));
+            over.ride(KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD));
             float top = H - over.drawnOutlineTopAbovePx();
             assertTrue("the Dock is round", bar.outlineCornerPx() > 0f);
             assertEquals("at " + reveal, top + bar.outlineCornerPx(), cover[0], 0.5f);
@@ -296,7 +296,7 @@ public class ControlBarRideViewTest {
         float[] cover = {Float.NaN};
         over.setDockCoverListener(px -> cover[0] = px);
         for (float reveal : new float[] {1f, 0.5f}) {
-            float down = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+            float down = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
             over.ride(down);
             assertEquals("at " + reveal, H - KEYBOARD + down + bar.cornerRadiusPx(), cover[0], 0.5f);
         }
@@ -346,7 +346,7 @@ public class ControlBarRideViewTest {
         runPosted();
         layout.sync();
         settle();
-        layout.ride(StackScene.keyboardTranslationPx(0f, KEYBOARD));
+        layout.ride(KEYBOARD);
     }
 
     private float barBottom() {
@@ -732,8 +732,8 @@ public class ControlBarRideViewTest {
 
     /**
      * Pong 11-28: with the keyboard up on a Workspace the bar stood a bar's height above the
-     * keyboard. The stack was laid out taller than what it drew (room for v1's rows, standing down
-     * under the bar), and the bar stood on the stack's top. It stands on what is drawn.
+     * keyboard. The stack was laid out taller than what it drew, and the bar stood on the stack's
+     * top. It stands on what is drawn.
      */
     @Test public void theBarStandsOnTheKeyboardNotOnRoomTheStackKeepsAboveIt() {
         int room = 104;
@@ -761,14 +761,6 @@ public class ControlBarRideViewTest {
             barDrawnBottom(), 0.5f);
     }
 
-    @Test public void theRoomAboveIsTheHighestShownContentsTop() {
-        assertEquals(0, ControlBarPlacement.emptyTopPx(400, -1, -1));
-        assertEquals(104, ControlBarPlacement.emptyTopPx(400, -1, 104));
-        assertEquals(60, ControlBarPlacement.emptyTopPx(400, 60, 104));
-        assertEquals(60, ControlBarPlacement.emptyTopPx(400, 104, 60));
-        assertEquals("held inside the stack", 400, ControlBarPlacement.emptyTopPx(400, -1, 900));
-    }
-
     @Test public void onEveryFrameOfTheRevealTheBarRidesTheKeyboardsTop() {
         keyboardUp = true;
         layout.sync();
@@ -789,7 +781,7 @@ public class ControlBarRideViewTest {
         drawStack(0f);
         keyboardUp = true;
         for (float reveal = 0.25f; reveal <= 1f; reveal += 0.25f) {
-            float ty = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+            float ty = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
             accessory.setTranslationY(ty);
             layout.ride(ty);
         }
@@ -810,7 +802,7 @@ public class ControlBarRideViewTest {
         drawStack(1f);
         keyboardUp = false;
         for (float reveal = 0.75f; reveal >= 0f; reveal -= 0.25f) {
-            float ty = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+            float ty = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
             accessory.setTranslationY(ty);
             layout.ride(ty);
         }

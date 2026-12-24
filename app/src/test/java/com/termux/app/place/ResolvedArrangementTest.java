@@ -72,19 +72,12 @@ public class ResolvedArrangementTest {
                             ResolvedArrangement.resolve(store, orientation, pageOf(home));
 
                         assertEquals(cell, home, a.home());
-                        assertEquals(cell, orientation, a.orientation());
-                        LayoutVariant variant = home ? KindFixtures.HOME_PAGE : LayoutVariant.NORMAL;
-                        assertEquals(cell, variant, a.variant());
-                        assertEquals(cell, style, a.layoutStyle());
+                                        LayoutVariant variant = home ? KindFixtures.HOME_PAGE : LayoutVariant.NORMAL;
+                                        assertEquals(cell, style, a.layoutStyle());
                         assertEquals(cell, style == LayoutStyle.FLOATING, a.floating());
-                        assertEquals(cell, design, a.design());
-
+                
                         // The pinned apps and the index stand on both halves.
-                        assertTrue(cell, a.appsShown());
                         assertTrue(cell, a.azIndexShown());
-                        // Portrait lies the apps down along the bottom; landscape stands a rail.
-                        boolean landscape = orientation == PlaceOrientation.LANDSCAPE;
-                        assertEquals(cell, !landscape, a.appsRowShown());
 
                         // The Docked frame runs down under the pill; Floating has no frame
                         // to run down at all.
@@ -111,7 +104,6 @@ public class ResolvedArrangementTest {
         ResolvedArrangement standing = terminal.standing(seam);
         assertSame(seam, standing.layout());
         assertEquals(terminal.layoutStyle(), standing.layoutStyle());
-        assertEquals(terminal.design(), standing.design());
         assertEquals(terminal.home(), standing.home());
         assertNotEquals(terminal, standing);
         assertPredicatesArePlaceChromePolicys("standing", standing);
@@ -124,22 +116,16 @@ public class ResolvedArrangementTest {
             store.slot(PlaceOrientation.PORTRAIT, Element.APPS).withEdge(Edge.RIGHT));
         ResolvedArrangement a =
             ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.TERMINAL);
-        assertTrue(a.appsShown());
-        assertFalse(a.appsRowShown());
         assertEquals(Edge.RIGHT, a.appsEdge());
         assertPredicatesArePlaceChromePolicys("column", a);
     }
 
     private static void assertPredicatesArePlaceChromePolicys(String cell, ResolvedArrangement a) {
         PlaceLayout l = a.layout();
-        assertEquals(cell, PlaceChromePolicy.appsShown(l), a.appsShown());
         assertEquals(cell, PlaceChromePolicy.appsEdge(l), a.appsEdge());
-        assertEquals(cell, PlaceChromePolicy.appsRowShown(l), a.appsRowShown());
         assertEquals(cell, PlaceChromePolicy.azRowShown(l), a.azRowShown());
         assertEquals(cell, PlaceChromePolicy.azIndexShown(l), a.azIndexShown());
         assertEquals(cell, PlaceChromePolicy.azBarEdge(l), a.azBarEdge());
-        assertEquals(cell, PlaceChromePolicy.azRowOnDock(l), a.azRowOnDock());
-        assertEquals(cell, PlaceChromePolicy.dockShown(l), a.dockShown());
     }
 
     private static PageRef pageOf(boolean home) {

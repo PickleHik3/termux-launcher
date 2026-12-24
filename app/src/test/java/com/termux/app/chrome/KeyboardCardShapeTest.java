@@ -77,8 +77,6 @@ public class KeyboardCardShapeTest {
         assertFalse(dockCard == card);
         assertEquals("a rim all round", ChromeEdgeRule.ALL,
             LiveChromeShape.rimEdges(shape, Collections.singletonList(PieceId.KEYBOARD)));
-        assertEquals(ChromeEdgeRule.NONE,
-            LiveChromeShape.seamEdges(shape, Collections.singletonList(PieceId.KEYBOARD)));
         LiveChromeShape.Clip clip = LiveChromeShape.outlineOf(shape,
             Collections.singletonList(PieceId.KEYBOARD));
         assertEquals("Corners", CORNERS, clip.radius, D);

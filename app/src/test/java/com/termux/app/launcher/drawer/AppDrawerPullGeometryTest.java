@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.launcher.drawer.AppDrawerGestureArbiter.Pull;
-import com.termux.app.launcher.drawer.AppDrawerPullGeometry.Seed;
 import com.termux.app.place.PlaceLayout.Edge;
 
 import org.junit.Test;
@@ -25,13 +24,6 @@ public class AppDrawerPullGeometryTest {
         // The one that runs off the edge rather than towards the middle, and stays that way: it is
         // the gesture every install already has.
         assertEquals(Pull.DOWN, AppDrawerPullGeometry.pullFor(Edge.BOTTOM));
-    }
-
-    @Test public void thePlaneGrowsOutOfTheRowTheFingerIsOn() {
-        assertEquals(Seed.RAIL, AppDrawerPullGeometry.seedFor(Edge.LEFT));
-        assertEquals(Seed.RAIL, AppDrawerPullGeometry.seedFor(Edge.RIGHT));
-        assertEquals(Seed.PLANK, AppDrawerPullGeometry.seedFor(Edge.TOP));
-        assertEquals(Seed.DOCK, AppDrawerPullGeometry.seedFor(Edge.BOTTOM));
     }
 
     @Test public void aRailsTravelIsTheScreensWidth_andARowsItsHeight() {
