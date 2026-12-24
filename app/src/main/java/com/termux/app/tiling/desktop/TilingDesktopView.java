@@ -2490,6 +2490,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mEdgeFrameQueued = false;
         if (mMotion != null) mMotion.cancel();
         finishSink();
+        mModeLook.set(mNavigating ? 1f : 0f);
         super.onDetachedFromWindow();
     }
 
@@ -2595,15 +2596,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mNavigating = on;
         applyTrackpad();
         mHandler.removeCallbacks(mLongPress);
-        // Every pane wears the mode's look (dimmed, a white rim): one redraw each, nothing per frame.
-        for (Page page : mPages.values()) {
-            for (PaneFrame frame : page.mFrames.values()) frame.setNavigationLook(on);
-            for (FloatFrame floating : page.mFloats.mFrames.values()) floating.mContent.setNavigationLook(on);
-        }
-        for (FloatFrame floating : mPinned.mFrames.values()) floating.mContent.setNavigationLook(on);
-        if (mHomeFloats != null) {
-            for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.mContent.setNavigationLook(on);
-        }
+        mModeLook.to(on ? 1f : 0f);
         if (!on) {
             mNav.cancel();
             endCarry();
@@ -2615,6 +2608,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     boolean isNavigating() {
         return mNavigating;
+    }
+
+    /** How much every pane wears of the mode's look (dimmed, a white rim). */
+    @NonNull private final Fade mModeLook = new Fade(this::redrawPanes);
+
+    private void redrawPanes() {
+        for (Page page : mPages.values()) {
+            for (PaneFrame frame : page.mFrames.values()) frame.invalidate();
+            for (FloatFrame floating : page.mFloats.mFrames.values()) floating.mContent.invalidate();
+        }
+        for (FloatFrame floating : mPinned.mFrames.values()) floating.mContent.invalidate();
+        if (mHomeFloats != null) {
+            for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.mContent.invalidate();
+        }
+    }
+
+    /** How far the carried pane's own frame has faded where it stood, 1 for {@link #CARRIED_ALPHA}. */
+    @NonNull private final Fade mCarryLook = new Fade(() -> {
+        PaneFrame frame = mCarried == NavigationDrop.NO_PANE ? null : frameOf(mCarried);
+        if (frame != null) frame.setAlpha(carriedAlpha());
+    });
+
+    private float carriedAlpha() {
+        return 1f - (1f - CARRIED_ALPHA) * mCarryLook.now();
     }
 
     /** The levels the view may slide between: {@code first} (Home 0, else 1) to {@code last}. */
@@ -3083,6 +3100,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     private void beginCarry(long paneId) {
         mCarried = paneId;
+        mCarryLook.set(0f);
         mCarryX = mNavDownX;
         mCarryY = mNavDownY;
         // A new pick-up ends a running slide at once, and a pane still un-fading is its own again.
@@ -3091,8 +3109,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         PaneFrame frame = frameOf(mCarried);
         if (frame != null) {
             frame.animate().cancel();
-            frame.setAlpha(CARRIED_ALPHA);
+            frame.setAlpha(1f);
         }
+        mCarryLook.to(1f);
         mLandingDrop = null;
         mLandingShown = false;
         mHeldSpot = null;
@@ -3135,7 +3154,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mDropIndex = null;
         mDropIndexLayout = null;
         // The end of a carry clears its frame; a later call (the mode's exit) leaves a flight home on.
-        if (carrying) mLanding.clear();
+        if (carrying) mLanding.leave();
         showLandingRow(null, LandingPlan.Landing.HOME);
         showDropHint(null, -1, null);
         mEdgePan.reset();
@@ -4055,7 +4074,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (frame != null) {
             // A render while it un-fades (the mode's exit) leaves the fade running.
             mUnfading = carried;
-            frame.setAlpha(CARRIED_ALPHA);
+            frame.setAlpha(carriedAlpha());
             frame.animate().alpha(1f).setDuration(duration).withEndAction(() -> {
                 if (mUnfading == carried) mUnfading = NavigationDrop.NO_PANE;
             }).start();
@@ -4671,7 +4690,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 boolean created = frame == null;
                 if (frame == null) {
                     frame = new PaneFrame(getContext(), placement.paneId, false);
-                    frame.setNavigationLook(mNavigating);
                     mStrip.addView(frame, new LayoutParams(0, 0));
                 }
                 if (slide != null) slide.take(frame, placement.paneId, placement, created);
@@ -4679,7 +4697,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 frame.setFocusedRim(placement.paneId == focusedId);
                 // A frame made again while its pane is carried (#433) stays faded where it stood;
                 // one un-fading after a carry let go keeps its fade.
-                if (placement.paneId != mUnfading) frame.setAlpha(placement.paneId == mCarried ? CARRIED_ALPHA : 1f);
+                if (placement.paneId != mUnfading) frame.setAlpha(placement.paneId == mCarried ? carriedAlpha() : 1f);
                 keep.put(placement.paneId, frame);
             }
             List<PaneFrame> dropped = new ArrayList<>(mFrames.values());
@@ -5883,19 +5901,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             super.onDetachedFromWindow();
         }
 
-        /** Navigation mode's look: every pane dimmed but the focused one, and a white rim on each. */
-        private boolean mNavigationLook;
-
-        void setNavigationLook(boolean on) {
-            if (mNavigationLook == on) return;
-            mNavigationLook = on;
-            invalidate();
-        }
-
-        boolean wearsNavigationLook() {
-            return mNavigationLook;
-        }
-
         /** Where the pane stood on screen when its glass was last drawn; MIN_VALUE until then. */
         private final int[] mAimedAt = {Integer.MIN_VALUE, Integer.MIN_VALUE};
         private final int[] mAimNow = new int[2];
@@ -5963,22 +5968,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mVeil.setColor(Color.argb(mSinkVeil, 0, 0, 0));
                 drawVeil(canvas, mVeil);
             }
+            float mode = mModeLook.now();
             int dim = PaneLook.veilAlpha(mInFloat ? mDimFocus : mFocused, mLook.unfocusedDimPercent(),
-                mNavigationLook);
+                mode);
             if (dim > 0) {
                 if (mVeil == null) mVeil = new Paint();
                 mVeil.setStyle(Paint.Style.FILL);
                 mVeil.setColor(Color.argb(dim, 0, 0, 0));
                 drawVeil(canvas, mVeil);
             }
-            if (mNavigationLook) {
+            if (mode > 0f) {
                 if (mVeil == null) mVeil = new Paint(Paint.ANTI_ALIAS_FLAG);
                 float stroke = PaneLook.NAVIGATION_RIM_DP * mDensity;
                 float radius = radiusPx();
                 mVeil.setAntiAlias(true);
                 mVeil.setStyle(Paint.Style.STROKE);
                 mVeil.setStrokeWidth(stroke);
-                mVeil.setColor(PaneLook.NAVIGATION_RIM_COLOUR);
+                mVeil.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(PaneLook.NAVIGATION_RIM_COLOUR,
+                    Math.round(Color.alpha(PaneLook.NAVIGATION_RIM_COLOUR) * mode)));
                 canvas.drawRoundRect(stroke / 2f, stroke / 2f, shownWidth() - stroke / 2f,
                     shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
@@ -7224,7 +7231,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // A screen reader finds the bar by the Float's name, with the moves its drags make as actions.
             androidx.core.view.ViewCompat.setAccessibilityDelegate(this, new FloatMoves());
             mContent = new PaneFrame(context, paneId, true);
-            mContent.setNavigationLook(mNavigating);
             LayoutParams content = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT);
             addView(mContent, content);

@@ -5300,16 +5300,40 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         idle();
-        long id = desktop.stack().workspace(1).panes().get(0).id();
-        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        Fade look = (Fade) fieldOf(view(desktop), "mModeLook");
 
         desktop.toggleNavigation();
-        idle();
-        assertTrue(view.frameOf(id).wearsNavigationLook());
+        idleFade();
+        assertEquals(1f, look.now(), 0f);
 
         desktop.toggleNavigation();
-        idle();
-        assertFalse(view.frameOf(id).wearsNavigationLook());
+        idleFade();
+        assertEquals(0f, look.now(), 0f);
+    }
+
+    private static void idleFade() {
+        Shadows.shadowOf(Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(StackMotion.FADE_MS + 40L));
+    }
+
+    /** Picked up, a pane goes faint and its landing frame comes in over a few frames, not in one. */
+    @Test public void aPickUpFadesInAndALetGoFadesOut() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        TilingDesktopView.PaneFrame held = frame(desktop, 2);
+        Fade seen = (Fade) fieldOf(landing(desktop), "mSeen");
+        assertTrue("still clear as it is picked up: " + held.getAlpha(), held.getAlpha() > 0.9f);
+        assertTrue("the landing frame is only coming in: " + seen.now(), seen.now() < 0.2f);
+        idleFade();
+        assertEquals(TilingDesktopView.CARRIED_ALPHA, held.getAlpha(), 0.01f);
+        assertEquals(1f, seen.now(), 0f);
+        long t0 = (long) at[2];
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 400, at[0] + 40f, at[1] + 200f);
+        assertTrue("the landing frame fades from where it stood: " + seen.now(), seen.now() > 0.8f);
+        assertTrue(landing(desktop).drawing());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(StackMotion.MOVE_MS * 2));
+        assertFalse(landing(desktop).drawing());
+        assertEquals(1f, held.getAlpha(), 0.01f);
     }
 
     /**
@@ -5978,7 +6002,8 @@ public class TilingDesktopTest {
         float[] at = new float[3];
         TilingDesktop desktop = tearTab(2, false, at);
         long t0 = (long) at[2];
-        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 48, at[0] + 40f, at[1] + 200f);
+        idleFade();
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 248, at[0] + 40f, at[1] + 200f);
         // Right after the cancel, before a frame: the mode is off, the flight and the fade run.
         assertFalse(desktop.isNavigating());
         assertTrue("the pill still flies home after the mode's exit", landing(desktop).drawing());
