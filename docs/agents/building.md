@@ -91,9 +91,11 @@ launcher is in front and the developer is not using the phone.
    Only that exercises the real signing key, the ABI splits and the bootstrap download.
 
 Staging is enough for development because it differs from release only in `debuggable` and the
-signing key. The user bugs that never showed on pong came from fresh installs, upgrades across
-migrations, other densities and font scales and other editions; those are checked on the emulator
-per drop (`releasing.md`).
+signing key. `debuggable` also means Android never compiles it: a staging build stalls on the first
+use of a screen and stays slower than what users run, so judge speed on a release build
+([performance](performance.md), rule 10). The user bugs that never showed on pong came from fresh
+installs, upgrades across migrations, other densities and font scales and other editions; those are
+checked on the emulator per drop (`releasing.md`).
 
 ## CI
 
