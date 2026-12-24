@@ -478,7 +478,13 @@ public final class ChromeRenderer {
         mBlurWorker = blurWorker;
         mFrames = frames;
         frames.bind(FrameStep.CHROME_COMMIT, this::runFrameStep);
-        mRenderSyncRunnable = () -> runRenderSync(mSurfaces.buildChromeSpec());
+        mRenderSyncRunnable = () -> {
+            // The frame's commit is booked and applies the same spec a moment later: the render
+            // stays owed, and that commit runs it. Both ran between a finger's lift and the first
+            // frame of what it opened, 5 ms each (pong, 12-24).
+            if (mCommitPending) return;
+            runRenderSync(mSurfaces.buildChromeSpec());
+        };
         mBlurHeartbeatRunnable = new Runnable() {
             @Override
             public void run() {
