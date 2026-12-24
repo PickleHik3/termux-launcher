@@ -1688,6 +1688,54 @@ public class TilingDesktopTest {
         }
     }
 
+    /** The room of a title that has faded away stood empty, a strip of wallpaper, until the window landed. */
+    @Test public void noGapStandsWhereALoneWindowsTitleFaded() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        host.linux.views.put(70L, new DrawnApp());
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        landSlides();
+        desktop.onHostedShellEnded(1L);
+        idle();
+        landSlides();
+        TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
+        assertTrue("its title is the line", window.inLine());
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 1f);
+        int[] in = columnOf(window);
+        int inTop = Math.round(window.getTop() + window.getTranslationY());
+        landSlides();
+        idle();
+        int room = window.getTop() + window.getPaddingTop();
+        for (int y = room + 2; y < room + 60; y++) {
+            assertEquals("row " + y + " as it goes", 0xFF445566, in[y - inTop]);
+        }
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0f);
+        int[] back = columnOf(window);
+        int backTop = Math.round(window.getTop() + window.getTranslationY());
+        for (int y = room + 2; y < room + 60; y++) {
+            assertEquals("row " + y + " as it comes back", 0xFF445566, back[y - backTop]);
+        }
+    }
+
+    /** The pixels down the middle of {@code frame} as it is drawn now. */
+    private static int[] columnOf(TilingDesktopView.PaneFrame frame) {
+        int width = Math.round(frame.shownWidth()), height = Math.round(frame.shownHeight());
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(width, height,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        frame.draw(new android.graphics.Canvas(drawn));
+        int[] column = new int[height];
+        drawn.getPixels(column, 0, 1, width / 2, 0, 1, height);
+        return column;
+    }
+
     /** Fills the shell's screen as it is laid out, with a hundred lines above it. */
     private static void fill(com.termux.view.TerminalView terminal) {
         int columns = (int) (terminal.getWidth() / terminal.mRenderer.getFontWidth());
@@ -1944,12 +1992,19 @@ public class TilingDesktopTest {
         desktop.setPaneLook(bareLook());
         desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
         desktop.run(TilingInput.Command.DOWN);
+        // The second in its row: full screen stands it where the first is, and it slides from its own place.
+        desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
+        landSlides();
         float[] share = {-1f};
+        float[] least = {1f};
         desktop.setBareGroundSink((ground, isBare) -> { });
         desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
-        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
-        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        desktop.setTitleLineShare((s, atOnce) -> {
+            share[0] = s;
+            least[0] = Math.min(least[0], s);
+        });
+        TilingDesktopView.PaneFrame window = frame(desktop, 2);
         assertEquals("whole at rest", 1f, share[0], 0f);
 
         assertTrue(desktop.setFrontFullScreen(true));
@@ -1964,8 +2019,10 @@ public class TilingDesktopTest {
         assertLineGoes(desktop, share, 0f, 1f);
         assertEquals("its title whole as it gets there", 1f, window.barShown(), 0.001f);
         float there = window.getTop() + window.getTranslationY() + window.mTabBar.barBox().top + window.barDownPx();
+        least[0] = 1f;
         landSlides();
         idle();
+        assertEquals("no blink as it lands", 1f, least[0], 0f);
         assertEquals("no jump as it lands", there, window.getTop() + window.mTabBar.barBox().top, 1f);
         assertTrue("on the line", window.inLine());
         assertEquals("whole again", 1f, share[0], 0f);

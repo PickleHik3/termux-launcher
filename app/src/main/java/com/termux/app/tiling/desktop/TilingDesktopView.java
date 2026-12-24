@@ -4942,17 +4942,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float lineShare() {
             float width = mViewport.getWidth();
             if (mFullScreen && !barOnItsWay() || width <= 0f) return 0f;
-            float x = mStrip.getLeft() + mStrip.getTranslationX();
+            // Where the strip is placed: full screen moves its corner, laid out only behind this.
+            float x = ((LayoutParams) mStrip.getLayoutParams()).leftMargin + mStrip.getTranslationX();
             float share = 0f;
             for (PaneFrame frame : mFrames.values()) {
                 float near = frame.lineShare();
                 if (near <= 0f) continue;
-                // One that just came (another tab, a pane dropped here) is not laid out yet: it
-                // counts where it is placed, or the line goes away and comes back.
+                // Where it is placed: one that just came (another tab, a pane dropped here) or just
+                // landed is laid out only behind this, or the line goes away and comes back. One that
+                // slides counts where it is shown.
                 LayoutParams placed = (LayoutParams) frame.getLayoutParams();
-                boolean laid = frame.getWidth() > 0;
-                float at = x + (laid ? frame.getLeft() : placed.leftMargin);
-                float wide = laid ? frame.getWidth() : placed.width;
+                boolean slides = frame.hasDragBox();
+                float at = x + (slides ? frame.getLeft() + frame.getTranslationX() : placed.leftMargin);
+                float wide = slides ? frame.shownWidth() : placed.width;
                 float left = Math.max(0f, at);
                 float right = Math.min(width, at + wide);
                 if (right > left) share += near * (right - left) / Math.min(width, wide);
@@ -5409,10 +5411,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mBarOffLinePx + (mBarLine.top - mBarOffLinePx) * mNearLine - mTabBar.topOffset());
         }
 
-        /** Where the content's room starts as the pane is shown: below a top bar, wherever that is on its way. */
+        /** Where the pane's own top bar is on its way to or from its title line, px below the frame's top. */
+        private float barTopNowPx() {
+            return mTabBar.topOffset() + barDownPx();
+        }
+
+        /**
+         * Where the content's room starts as the pane is shown: below a top bar, wherever that is on
+         * its way, and as far as it still shows where it fades.
+         */
         private float roomTopPx() {
             return !topBarOnItsWay() ? mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop()
-                : mTabBar.topOffset() + barDownPx() + Math.round(mTabBar.heightPx());
+                : barTopNowPx() + Math.round(mTabBar.heightPx() * mBarShown);
         }
 
         /** Whether this pane's bar is a title line: bare, a line standing on its bar's side. */
@@ -6294,7 +6304,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 boolean above = topBarLeaves() && terminalReachesUp();
                 canvas.clipRect(getPaddingLeft(), above ? 0f : roomTopPx(), shownWidth() - getPaddingRight(),
                     shownHeight() - (mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom()));
-                if (above) canvas.clipOutRect(0f, roomTopPx() - Math.round(mTabBar.heightPx()), shownWidth(), roomTopPx());
+                if (above) canvas.clipOutRect(0f, barTopNowPx(), shownWidth(), roomTopPx());
                 super.dispatchDraw(canvas);
                 canvas.restoreToCount(saved);
             } else {
@@ -6354,7 +6364,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             else canvas.clipRect(0f, down + mLineClip.bottom, shownWidth(), shownHeight());
         }
 
-        /** This frame's own title bar, where it stands now: on its own ground, or in a line's ink ({@code lineInk}). */
+        @Override public float lineFade() {
+            return mBarShown;
+        }
+
+        /**
+         * This frame's own title bar, where it stands now: on its own ground, or in a line's ink
+         * ({@code lineInk}), which fades whole ({@link #lineFade}).
+         */
         private void drawBar(@NonNull Canvas canvas, int lineInk) {
             float grown = shownWidth() - getWidth();
             // On its way to or from a title line its parts go to where that has them.
@@ -6362,7 +6379,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float left = line == null ? 0f : mTabBar.lineNameIn(line.left, line.cornerPx) * mNearLine;
             float right = line == null ? 0f : mTabBar.linePillIn(line.right, line.cornerPx) * mNearLine;
             if (mBarShown <= 0f) return;
-            int saved = mBarShown >= 1f ? canvas.save()
+            int saved = mBarShown >= 1f || lineInk != 0 ? canvas.save()
                 : canvas.saveLayerAlpha(null, Math.round(255f * mBarShown));
             canvas.translate(0f, titleBarShiftPx() + barDownPx());
             if (lineInk == 0) mTabBar.draw(canvas, grown, left, right);
@@ -7294,7 +7311,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float roomRight = mDragWidth - getPaddingRight();
             float roomBottom = mDragHeight - getPaddingBottom();
             // Over a bar on its way to or from its title line the pane reaches under the top row.
-            float over = topBarOnItsWay() ? mTabBar.topOffset() + barDownPx() : 0f;
+            float over = topBarOnItsWay() ? barTopNowPx() : 0f;
             if (over > 0f) {
                 // Its terminal's own ground lies there while the terminal still reaches up.
                 boolean above = topBarLeaves() && terminalReachesUp() && contentCovers(mCovered);
@@ -7610,7 +7627,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 canvas.clipOutRect(mCovered);
                 // Over a top bar that leaves, the terminal's own ground lies too.
                 if (topBarLeaves() && terminalReachesUp()) {
-                    canvas.clipOutRect(mCovered.left, 0f, mCovered.right, roomTopPx() - Math.round(mTabBar.heightPx()));
+                    canvas.clipOutRect(mCovered.left, 0f, mCovered.right, barTopNowPx());
                 }
             }
             canvas.drawColor(mTint, android.graphics.PorterDuff.Mode.MULTIPLY);
