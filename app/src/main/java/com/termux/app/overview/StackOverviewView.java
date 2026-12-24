@@ -1606,7 +1606,8 @@ final class StackOverviewView extends FrameLayout {
         // Lifted off the glass it is solid: the names it passes over would read through its own.
         ((GradientDrawable) ((ViewGroup) ghost).getChildAt(0).getBackground()).setColor(
             ColorUtils.compositeColors(OverviewLook.cardFace(mLook.onSurface),
-                com.termux.app.material.M3.surfaceContainer(getContext())));
+                com.termux.app.material.M3.color(getContext(), com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
+                    R.color.termux_surface_panel_high)));
         ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         int w = res(R.dimen.overview_stack_card_width);
         int h = res(R.dimen.overview_stack_picture_height);
@@ -1656,8 +1657,9 @@ final class StackOverviewView extends FrameLayout {
         StackOverviewModel.Row row = model.rows().get(place.row);
         int glyph = row.display ? R.drawable.ic_ms_desktop_windows
             : row.frontKind != null ? kindIcon(row.frontKind) : R.drawable.ic_ms_terminal;
-        // Its own name alone where it has one: the card is narrow, and its number is about to change.
-        return placeTile(glyph, row.name != null && !row.display ? row.name : rowLabel(context, row), row.front);
+        // As its row's strip names it, in one word: the card is narrow.
+        return placeTile(glyph, row.display ? rowLabel(context, row)
+            : row.name != null ? row.name : String.valueOf(row.shownNumber), row.front);
     }
 
     /**
@@ -1797,10 +1799,13 @@ final class StackOverviewView extends FrameLayout {
             line.setLayoutParams(params);
         }
         // A row or page half scrolled away has its far side out of sight: the line stays in the sheet.
+        // Clear of its round corners too: the rows' own room below them.
         View room = scrolls(ref) ? mScroll : mPinned;
+        int foot = room == mScroll ? mColumn.getPaddingBottom() : 0;
         room.getLocationOnScreen(mAt);
         tx = Math.max(mAt[0], Math.min(tx, mAt[0] + room.getWidth() - w));
-        ty = Math.max(mAt[1], Math.min(ty, mAt[1] + room.getHeight() - h));
+        // The gap above the first row is between the scrolling rows and Home's.
+        ty = Math.max(mAt[1] - half - thick / 2f, Math.min(ty, mAt[1] + room.getHeight() - foot - h));
         line.setTranslationX(tx - hereX);
         line.setTranslationY(ty - hereY);
         if (line.getVisibility() != VISIBLE) line.setVisibility(VISIBLE);
