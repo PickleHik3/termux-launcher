@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -494,9 +495,32 @@ public class ControlBarButtonTouchTest {
         assertFalse("its row is Edit Dock, not Keep it on", bar.hintForTest().locks);
     }
 
+    /** An asked card stays until it is closed, but never over a Dock that has moved on. */
+    @Test public void anAskedCardGoesWithTheNextActionAndWithAnotherFront() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 400));
+        bar.setHints(true);
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
+            button(DockButton.of(DockAct.key("left")), 1));
+        AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
+        int esc = ControlBarView.BUTTON_BASE;
+        int hold = AccessibilityNodeInfo.ACTION_LONG_CLICK;
+        assertTrue(provider.performAction(esc + 1, hold, null));
+        assertNotNull(bar.hintForTest());
+        assertTrue(provider.performAction(esc, AccessibilityNodeInfo.ACTION_CLICK, null));
+        assertNull(bar.hintForTest());
+        assertEquals(Collections.singletonList("key ESC"), sent);
+
+        assertTrue(provider.performAction(esc + 1, hold, null));
+        inFront = Place.workspace(1);
+        bar.onFrontChanged();
+        assertNull(bar.hintForTest());
+    }
+
+    private Place inFront = Place.home(0);
+
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
-        @NonNull @Override public Place front() { return Place.home(0); }
+        @NonNull @Override public Place front() { return inFront; }
         @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
         @Nullable @Override public TilingPane frontMainPane() { return null; }
         @Override public long frontFocusedPaneId() { return -1; }

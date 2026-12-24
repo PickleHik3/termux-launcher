@@ -38,7 +38,8 @@ Alt, Shift, Fn), `REPEATS` (arrows, Backspace, Delete, Page Up, Page Down), `EXP
 and `NONE` (the text field).
 A screen reader's long press goes by the same kinds: Lock on a modifier, with "See what it does" as an
 action beside it, and "See what it does" on every other button and tool, dimmed ones too. The card then
-takes the reader, stays until it is closed and hands it back to the button; its row is Keep it on for a
+takes the reader, stays until it is closed, or the Dock moves or something else on it is used, and hands
+the reader back to the button; its row is Keep it on for a
 modifier and Edit Dock for the rest, since there is no finger to slide.
 Code: `DockHold`, `DockHintCard`, `DockHintText`, `DockItemMove`.
 A button whose effect shows only later, or that is easily taken for another, has pictures under the words

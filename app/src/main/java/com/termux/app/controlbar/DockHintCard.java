@@ -48,6 +48,8 @@ final class DockHintCard {
     static final long STAY_MS = 4000L;
     private static final float WIDTH_DP = 264f;
     private static final float PAD_DP = 14f;
+    /** Room over and under the words inside a screen reader's outline. */
+    private static final float AIR_DP = 4f;
     private static final float ROW_DP = 44f;
     private static final float GAP_DP = 10f;
     private static final float EDGE_DP = 12f;
@@ -112,27 +114,34 @@ final class DockHintCard {
         int edge = Math.round(EDGE_DP * density);
         int gap = Math.round(GAP_DP * density);
         int pad = Math.round(PAD_DP * density);
+        int air = Math.round(AIR_DP * density);
 
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, pad, 0, pad / 2);
+        body.setPadding(0, pad - air, 0, pad / 2);
         DockPreviewView pictures = hint.preview == null ? null : new DockPreviewView(context, hint.preview);
+        // One node for the words, so that a screen reader's outline goes round all that it reads.
+        LinearLayout said = new LinearLayout(context);
+        said.setOrientation(LinearLayout.VERTICAL);
+        said.setPadding(0, air, 0, air);
+        said.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        body.addView(said);
         TextView title = words(context, hint.title, M3.onSurface(context), 15f, true, pad);
-        body.addView(title);
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        said.addView(title);
         StringBuilder spoken = new StringBuilder(hint.title);
         for (CharSequence line : new CharSequence[] {hint.line, hint.up}) {
             if (line == null || line.length() == 0) continue;
             TextView words = words(context, line, M3.onSurfaceVariant(context), 13f, false, pad);
-            // Read with the title, in one go.
             words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             spoken.append(". ").append(line);
-            body.addView(words);
+            said.addView(words);
         }
-        title.setContentDescription(spoken);
+        said.setContentDescription(spoken);
         if (pictures != null) {
             LinearLayout.LayoutParams picturesParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            picturesParams.setMargins(pad, pad, pad, 0);
+            picturesParams.setMargins(pad, pad - air, pad, 0);
             body.addView(pictures, picturesParams);
             pictures.setOnClickListener(v -> replay());
         }
@@ -145,7 +154,7 @@ final class DockHintCard {
         if (!hint.holds || hint.locks) row.setOnClickListener(v -> choose());
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Math.round(ROW_DP * density));
-        rowParams.setMargins(pad / 2, pad / 2, pad / 2, 0);
+        rowParams.setMargins(pad / 2, pad / 2 - (pictures == null ? air : 0), pad / 2, 0);
         body.addView(row, rowParams);
 
         Rect over = new Rect(cell);
@@ -167,6 +176,7 @@ final class DockHintCard {
             // A short screen with the keyboard up: the words alone, clear of the finger.
             body.removeView(pictures);
             title.setPaddingRelative(pad, 0, pad, 0);
+            rowParams.topMargin -= air;
             pictures = null;
             replay = null;
             measure(body, widest, false);
@@ -193,7 +203,7 @@ final class DockHintCard {
         // Not focusable under a finger: the keyboard and the terminal under it keep what they have.
         // Asked for, it takes Back, and gives the focus back as it goes.
         popup.setFocusable(gone != null);
-        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(slab, hint.title);
+        if (gone != null) androidx.core.view.ViewCompat.setAccessibilityPaneTitle(slab, hint.title);
         row.setFocusable(gone != null);
         popup.setOutsideTouchable(true);
         popup.setOnDismissListener(() -> {
@@ -211,7 +221,7 @@ final class DockHintCard {
         int[] at = place(width, height, over, viewport, edge, gap, rail);
         popup.showAtLocation(mOwner, Gravity.TOP | Gravity.LEFT, at[0], at[1]);
         if (gone == null) slab.announceForAccessibility(spoken);
-        else title.post(() -> title.performAccessibilityAction(
+        else said.post(() -> said.performAccessibilityAction(
             android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
         if (pictures != null) pictures.play();
         return true;
@@ -335,8 +345,8 @@ final class DockHintCard {
     private void choose() {
         DockHintText hint = mHint;
         // Edit Dock takes the screen reader with it.
-        if (hint != null && !hint.locks) mGone = null;
-        dismiss();
+        if (hint != null && !hint.locks) leave();
+        else dismiss();
         if (hint != null) mListener.onRow(hint);
     }
 
@@ -344,6 +354,12 @@ final class DockHintCard {
         PopupWindow popup = mPopup;
         forget();
         if (popup != null && popup.isShowing()) popup.dismiss();
+    }
+
+    /** Down, for something else the screen reader went on to: it is not taken back to the button. */
+    void leave() {
+        mGone = null;
+        dismiss();
     }
 
     private void forget() {

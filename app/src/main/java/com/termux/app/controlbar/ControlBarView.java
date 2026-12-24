@@ -309,6 +309,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         default void onHintGone() {
         }
 
+        /** The hint goes: the screen reader that asked for it went on to something else on the Dock. */
+        default void onHintLeft() {
+        }
+
         /**
          * A quick flick on the four-arrow button, whose centre is at ({@code centerRawX},
          * {@code centerRawY}): one step {@code dir} at once, no UI but a passing hint. False when
@@ -8593,24 +8597,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return id >= TOOL_BASE && id - TOOL_BASE < mToolCells.size() && id - TOOL_BASE < mToolOrder.size();
     }
 
+    /** The Dock button or tool that node {@code id} stands for; null for any other node. */
+    @Nullable
+    private com.termux.app.controlbar.dock.DockButton buttonOf(int id) {
+        if (isToolNode(id)) return toolButton(id - TOOL_BASE);
+        int index = id - BUTTON_BASE;
+        if (index < 0 || index >= mButtonItems.size() || mButtonItems.get(index).isBlock()) return null;
+        return mButtonItems.get(index).button();
+    }
+
     /** A screen reader asked what node {@code id} does: its hint, and the reader back on it afterwards. */
     private boolean askHint(int id) {
-        com.termux.app.controlbar.dock.DockButton button;
-        RectF cell;
-        boolean usable = true;
-        if (isToolNode(id)) {
-            button = toolButton(id - TOOL_BASE);
-            cell = mToolCells.get(id - TOOL_BASE);
-        } else {
-            int index = id - BUTTON_BASE;
-            if (index < 0 || index >= mButtonItems.size() || mButtonItems.get(index).isBlock()) return false;
-            button = mButtonItems.get(index).button();
-            if (DockHold.of(button) == DockHold.NONE) return false;
-            cell = mButtonCells.get(index);
-            usable = !DockButtonLook.dimmed(button, mKeyTarget);
-        }
+        com.termux.app.controlbar.dock.DockButton button = buttonOf(id);
+        if (button == null || DockHold.of(button) == DockHold.NONE) return false;
+        boolean tool = isToolNode(id);
+        RectF cell = tool ? mToolCells.get(id - TOOL_BASE) : mButtonCells.get(id - BUTTON_BASE);
+        boolean usable = tool || !DockButtonLook.dimmed(button, mKeyTarget);
         return mListener.onHintAsked(this, button, viewCell(cell), usable, () -> {
-            if (labelOf(id) == null) return;
+            // Another layout may have come meanwhile, with another button here.
+            com.termux.app.controlbar.dock.DockButton now = buttonOf(id);
+            if (now == null || !now.tap().equals(button.tap())) return;
             mAccess.getAccessibilityNodeProvider(this)
                 .performAction(id, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS, null);
         });
@@ -9016,6 +9022,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mEditTap.run();
                 return true;
             }
+            // The reader went on past an open card to something else on the Dock.
+            mListener.onHintLeft();
             if (asksHint(id, action)) {
                 boolean shown = askHint(id);
                 if (shown) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);

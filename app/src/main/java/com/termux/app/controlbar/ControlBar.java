@@ -1760,10 +1760,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private boolean mTyping;
 
+    /** The launcher's keyboard is on its way down. */
+    void onKeyboardLeaving() {
+        closeHint();
+    }
+
+    /** The Dock moves or changes: a hint's card would be left by no button. */
+    private void closeHint() {
+        if (mHintCard != null) mHintCard.dismiss();
+    }
+
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
-        // The Dock goes where the keyboard does: a hint's card would be left by no button.
-        if (typing != mTyping && mHintCard != null) mHintCard.dismiss();
+        if (typing != mTyping) closeHint();
         mTyping = typing;
         mView.setTyping(typing);
         mFeed.litTools.refresh();
@@ -2738,7 +2747,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
         DockLayoutKind kind = DockButtonRows.kindOf(front);
         // Another layout in front, or another pane taking the keys: a press under way ends.
-        if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) mView.cancelButtonPress();
+        if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) {
+            mView.cancelButtonPress();
+            // Its card says what the button does here, and the button may not be in the next layout.
+            closeHint();
+        }
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
         // Home shows no handle: it keeps what it wore.
@@ -5145,6 +5158,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onHintGone() {
         if (mHintCard != null) mHintCard.dismiss();
+        forgetHint();
+    }
+
+    @Override
+    public void onHintLeft() {
+        if (mHintCard != null) mHintCard.leave();
         forgetHint();
     }
 

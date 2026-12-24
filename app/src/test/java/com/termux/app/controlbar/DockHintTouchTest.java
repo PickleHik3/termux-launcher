@@ -215,6 +215,20 @@ public class DockHintTouchTest {
         assertEquals("nor was the button pressed", Collections.emptyList(), heard);
     }
 
+    @Test public void aClosedCardHandsTheScreenReaderBackUnlessItWentOn() {
+        List<String> back = new ArrayList<>();
+        DockHintCard card = new DockHintCard(view, hint -> { });
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false, () -> back.add("back"));
+        card.dismiss();
+        ShadowLooper.idleMainLooper();
+        assertEquals(Collections.singletonList("back"), back);
+        card.show(fitHint(), new Rect(20, 700, 60, 740), false, () -> back.add("again"));
+        card.leave();
+        ShadowLooper.idleMainLooper();
+        assertFalse(card.isShowing());
+        assertEquals(Collections.singletonList("back"), back);
+    }
+
     @Test public void theCardStandsClearOfItsButton() {
         Rect screen = new Rect(0, 0, 400, 800);
         assertArrayEquals("over a Dock at the foot, inside the edge", new int[] {12, 590},
