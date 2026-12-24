@@ -174,6 +174,11 @@ public final class ControlBarLayout {
             return 0;
         }
 
+        /** How round the launcher keyboard's top corners are drawn, px; 0 for square or not known. */
+        default float keyboardTopRadiusPx() {
+            return 0f;
+        }
+
         /** How far the keyboard's glass stands in from each side, in px: the peek card's sides. */
         default int keyboardSidePx() {
             return 0;
@@ -481,6 +486,8 @@ public final class ControlBarLayout {
         boolean owns = KeyboardHandle.peekOwnsStrip(true, rides, ty);
         int foot = KeyboardHandle.peekFootDrawnPx(rides, above, below, peekBottom);
         int from = KeyboardHandle.peekBandFromPx(owns, above, below, foot, peekBottom, peekTop);
+        float corner = stack.keyboardTopRadiusPx();
+        mBar.ridePeekCorners(KeyboardHandle.peekCornersTopPx(owns, above, below, corner, peekBottom), corner);
         mBar.ridePeek(owns, rides, ty, KeyboardHandle.glassCutPx(owns, above, peekBottom, band),
             foot, from);
     }

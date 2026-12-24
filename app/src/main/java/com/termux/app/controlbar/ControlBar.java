@@ -1138,6 +1138,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
+    /** The keyboard's top corners the peek card fills on this frame ({@link KeyboardHandle#peekCornersTopPx}), beside {@link #ridePeek}. */
+    void ridePeekCorners(int topPx, float cornerPx) {
+        mKeyboardPeek.setKeyboardCorners(topPx, cornerPx);
+    }
+
     /** The card stands on though no handle does: it goes with a Workspace's bar ({@link #glidePeek}). */
     private boolean mPeekLeaves;
     /** How far down from its place the card is drawn on its way, px. */

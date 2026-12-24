@@ -8724,6 +8724,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             clip == null ? 0f : clip.topLeft, clip == null ? 0f : clip.topRight);
     }
 
+    /**
+     * The radius the keyboard surface is clipped to (applyInAppKeyboardSurface), px; Docked's slice
+     * is cut round at its top corners only.
+     */
+    private float keyboardCardRadiusPx() {
+        if (!isInAppKeyboardCapsule()) return keyboardTopRadiusPx();
+        com.termux.app.chrome.LiveChromeShape.Clip clip = chromeClipOf(KEYBOARD_PIECES);
+        return clip != null ? clip.radius : resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE);
+    }
+
     private float keyboardTopRadiusPx() {
         com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
         return clip == null ? 0f : Math.max(0f, Math.max(clip.topLeft, clip.topRight));
@@ -18654,11 +18664,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public float inAppKeyboardCardRadiusPx() {
-            // The radius the keyboard surface is clipped to (applyInAppKeyboardSurface); Docked's
-            // slice is cut round at its top corners only.
-            if (!isInAppKeyboardCapsule()) return keyboardTopRadiusPx();
-            com.termux.app.chrome.LiveChromeShape.Clip clip = chromeClipOf(KEYBOARD_PIECES);
-            return clip != null ? clip.radius : resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE);
+            return keyboardCardRadiusPx();
         }
 
         @Override public float searchKeyboardMarginPx() {
@@ -30803,6 +30809,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int keyboardGapPx() {
             return keyboardEdgeGapPx(arrangement().floating());
+        }
+
+        @Override public float keyboardTopRadiusPx() {
+            return keyboardCardRadiusPx();
         }
 
         @Override public int keyboardSidePx() {
