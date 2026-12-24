@@ -414,6 +414,252 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertFalse(pane.isSelectingText());
     }
 
+    /** A program's clipboard question and its notifications go by the shell the user looks at. */
+    @Test
+    public void theShellInFrontIsTheFocusedPaneOfTheWorkspaceInFront() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop =
+            trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        ReflectionHelpers.setField(mActivity, "mIsVisible", true);
+        com.termux.app.terminal.TerminalHost host =
+            ReflectionHelpers.callInstanceMethod(mActivity, "terminalHost");
+        assertNull("Home, with nothing focused", host.shellInFront());
+
+        com.termux.terminal.TerminalSession shell = runningShell();
+        assertTrue(desktop.adoptShell(shell, true));
+
+        assertSame(shell, host.shellInFront());
+        ReflectionHelpers.setField(mActivity, "mIsVisible", false);
+        assertNull("the launcher is behind another app", host.shellInFront());
+    }
+
+    /** Mouse mode's touchpad, Back to the app and the display's return after a stop all ask this. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theDisplayIsInFrontWhileItsWindowIs() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertFalse(displayInFront());
+        desktop.openDisplay();
+        assertTrue(displayInFront());
+        assertTrue(desktop.adoptShell(runningShell(), true));
+        assertFalse("a terminal beside it has the keys", displayInFront());
+    }
+
+    /** Back over the display with Mouse mode on: the touchpad is no keyboard to put away. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backIsNotSpentOnTheTouchpadOverTheDisplay() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayFrameContentPolicy frame =
+            ReflectionHelpers.getField(mActivity, "mFrameContent");
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+        assertTrue("the pad stands in the keyboard", mController.isVisible());
+        assertFalse(backClosesKeyboard());
+
+        ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(mActivity, "mTouchpad"),
+            "applyDisplayFrameKeyboard", ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertTrue("keys in front of it go first", backClosesKeyboard());
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+    }
+
+    /** A keyboard or touchpad coming up over the display leaves a hardware key and Back with it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theDisplayKeepsTheKeysWhenTheKeyboardComesUp() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        com.termux.app.x11.DisplayKeys keys = ReflectionHelpers.getField(mActivity, "mDisplayKeys");
+        com.termux.x11.LorieView display = keys.displayView();
+        display.setVisibility(View.VISIBLE);
+        com.termux.app.x11.DisplayViewFocus.admit(display);
+        assertTrue(display.requestFocus());
+
+        mActivity.setMouseMode(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("the touchpad is up", mController.isVisible());
+        assertFalse("the terminal behind it takes none", mActivity.getTerminalView().isFocused());
+        assertTrue(display.isFocused());
+    }
+
+    /** Something of the launcher's typed into over the display has the keys, and the pad after it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadMakesWayForTheKeysWhileTheLauncherIsTypedInto() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "ensureInAppTypingKeyboard");
+        assertNull("the keys can be touched", seat.touchpad());
+        ReflectionHelpers.callInstanceMethod(mActivity, "restoreInAppKeyboardTypingClaim");
+        assertNotNull("the pad is back once nothing else types", seat.touchpad());
+
+        com.termux.app.terminal.CommandPaletteTrmxHost search = searchHost();
+        assertTrue("search has keys of its own to type on", search.raiseKeyboard());
+        assertNull(seat.touchpad());
+        search.lowerKeyboard();
+        assertNotNull("the pad is back with search closed", seat.touchpad());
+    }
+
+    /** A field of the display's that takes the focus under an open search keeps the keys after it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadStaysAwayFromADisplayFieldFocusedUnderAnOpenSearch() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        com.termux.app.x11.DisplayTouchpad touchpad = ReflectionHelpers.getField(mActivity, "mTouchpad");
+        com.termux.app.terminal.CommandPaletteTrmxHost search = searchHost();
+        assertTrue(search.raiseKeyboard());
+
+        touchpad.applyDisplayFrameTextFocus(false);
+        assertNull("search is still typed into", seat.touchpad());
+        touchpad.applyDisplayFrameTextFocus(true);
+        search.lowerKeyboard();
+        assertNull("the field has the keys", seat.touchpad());
+    }
+
+    /** With the phone's keyboard chosen for the display, Back still puts the launcher's keys down. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backPutsTheLaunchersKeysDownOverADisplayTypedIntoWithThePhonesKeyboard() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        ReflectionHelpers.<com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences>getField(
+            mActivity, "mPreferences").setX11AndroidKeyboardEnabled(true);
+        com.termux.app.x11.DisplayKeys keys = ReflectionHelpers.getField(mActivity, "mDisplayKeys");
+        assertTrue(keys.displayTakesSystemKeyboard());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "ensureInAppTypingKeyboard");
+        assertTrue("a sheet is typed into with the launcher's keys", mController.isHeadingUp());
+        assertTrue(backClosesKeyboard());
+        assertFalse(mController.isHeadingUp());
+
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+        ReflectionHelpers.callInstanceMethod(mActivity, "ensureInAppTypingKeyboard");
+        assertNull(seat.touchpad());
+        assertTrue(backClosesKeyboard());
+        assertNotNull("the pad is back in their place", seat.touchpad());
+        assertFalse("the next Back is the sheet's", backClosesKeyboard());
+    }
+
+    /** A display that stops while search is typed into over the touchpad leaves search its keys. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void searchKeepsItsKeysWhenTheDisplayUnderItStops() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        com.termux.app.x11.X11DisplayHostController running = runningDisplay();
+        mActivity.setMouseMode(true);
+        assertTrue(searchHost().raiseKeyboard());
+        ReflectionHelpers.setField(running, "running", false);
+        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertTrue(mController.isHeadingUp());
+    }
+
+    private com.termux.app.terminal.CommandPaletteTrmxHost searchHost() {
+        return ReflectionHelpers.callConstructor(paletteHostClass(),
+            ReflectionHelpers.ClassParameter.from(TermuxActivity.class, mActivity));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Class<com.termux.app.terminal.CommandPaletteTrmxHost> paletteHostClass() {
+        for (Class<?> inner : TermuxActivity.class.getDeclaredClasses()) {
+            if (com.termux.app.terminal.CommandPaletteTrmxHost.class.isAssignableFrom(inner))
+                return (Class<com.termux.app.terminal.CommandPaletteTrmxHost>) inner;
+        }
+        throw new AssertionError("no host for the search over the Dock");
+    }
+
+    /** A display stopped in Mouse mode takes the touchpad along, and the keyboard raised for it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadGoesWithTheDisplayThatStopped() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        com.termux.app.x11.X11DisplayHostController running = runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+        ReflectionHelpers.setField(running, "running", false);
+        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertNull(seat.touchpad());
+        assertFalse("the keyboard is on its way down", mController.isHeadingUp());
+    }
+
+    /** Back over a full-screen display gives the window its room back before the app hears it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backOverAFullScreenDisplayLeavesFullScreen() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        desktop.openDisplay();
+        runningDisplay();
+        com.termux.app.controlbar.ControlBar bar = ReflectionHelpers.getField(mActivity, "mControlBar");
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertTrue(bar.isFullScreen());
+        for (int action : new int[] {android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP}) {
+            boolean taken = ReflectionHelpers.callInstanceMethod(mActivity, "consumeDisplayWindowKey",
+                ReflectionHelpers.ClassParameter.from(android.view.KeyEvent.class,
+                    new android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BACK)));
+            assertTrue(taken);
+        }
+        assertFalse(bar.isFullScreen());
+    }
+
+    private boolean backClosesKeyboard() {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "closeKeyboardForBack");
+    }
+
+    @androidx.annotation.Nullable private com.termux.app.x11.X11DisplayHostController mFakeDisplay;
+
+    @org.junit.After
+    public void letTheFakeDisplayGo() {
+        if (mFakeDisplay != null) mFakeDisplay.destroy();
+    }
+
+    /** A display server up, as far as the launcher can tell. */
+    private com.termux.app.x11.X11DisplayHostController runningDisplay() {
+        com.termux.app.x11.X11DisplayHostController controller =
+            new com.termux.app.x11.X11DisplayHostController(mActivity, new com.termux.x11.LorieHost.Callbacks() { });
+        ReflectionHelpers.setField(controller, "running", true);
+        com.termux.app.x11.DisplayServer server = ReflectionHelpers.getField(mActivity, "mDisplayServer");
+        server.setController(controller);
+        assertTrue(server.isRunning());
+        mFakeDisplay = controller;
+        return controller;
+    }
+
+    private boolean displayInFront() {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "isDisplayWindowInFront");
+    }
+
+    /** A shell the service holds, with no process: a JVM test has no code for one. */
+    private com.termux.terminal.TerminalSession runningShell() {
+        com.termux.terminal.TerminalSession shell = new com.termux.terminal.TerminalSession("sh", "/",
+            new String[0], new String[0], 100, null);
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        com.termux.shared.termux.shell.TermuxShellManager shells =
+            com.termux.shared.termux.shell.TermuxShellManager.init(
+                org.robolectric.RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        shells.mTermuxSessions.add(ReflectionHelpers.callConstructor(
+            com.termux.shared.termux.shell.command.runner.terminal.TermuxSession.class,
+            ReflectionHelpers.ClassParameter.from(com.termux.terminal.TerminalSession.class, shell),
+            ReflectionHelpers.ClassParameter.from(com.termux.shared.shell.command.ExecutionCommand.class,
+                new com.termux.shared.shell.command.ExecutionCommand(1)),
+            ReflectionHelpers.ClassParameter.from(
+                com.termux.shared.termux.shell.command.runner.terminal.TermuxSession.TermuxSessionClient.class, null),
+            ReflectionHelpers.ClassParameter.from(boolean.class, false)));
+        ReflectionHelpers.setField(mActivity, "mTermuxService", service);
+        return shell;
+    }
+
     /** What the keyboard remembers across a restart, as the activity's store holds it. */
     private KeyboardOwnerPrefs ownerStore() {
         return new KeyboardOwnerPrefs(mActivity);

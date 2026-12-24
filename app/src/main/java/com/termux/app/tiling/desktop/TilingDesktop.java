@@ -792,7 +792,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     @Nullable
     public TerminalSession seenShell() {
-        if (!isWorkspaceInFront()) return null;
+        return isWorkspaceInFront() ? frontShell() : null;
+    }
+
+    /**
+     * The shell of the focused pane in the place in front, shown (not minimised): a Workspace's, or
+     * the Float focused on Home's page; null where another kind or nothing is focused.
+     */
+    @Nullable
+    public TerminalSession frontShell() {
         long id = mStack.focusedPaneId();
         TilingPane pane = id == TilingStack.NO_PANE ? null : mStack.pane(id);
         if (pane == null || pane.isMinimised()) return null;

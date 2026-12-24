@@ -1748,7 +1748,7 @@ public final class TermuxInAppKeyboard {
                 // A text field of the place that is typed into with this keyboard (the Assistant's)
                 // keeps the focus it has: taking it back would end the typing it was shown for.
                 Trace.beginSection("Keyboard.suppress.focus");
-                if (!mTextFieldHoldsFocus) terminalView.requestFocus();
+                if (!mTextFieldHoldsFocus && !mHost.keepKeysWithDisplay()) terminalView.requestFocus();
                 Trace.endSection();
             } finally {
                 Trace.endSection();
@@ -1807,7 +1807,7 @@ public final class TermuxInAppKeyboard {
             KeyboardLog.log("field-begin", "by=" + MotionLog.callers(3) + " keepInPlace=" + keepKeyboardInPlace
                 + " shown=" + mVisible);
         }
-        mHost.onExternalTextInputStarted();
+        mHost.onExternalTextInput(true);
         resetInputPipeline();
         if (!keepKeyboardInPlace) {
             setContainerVisible(false);
@@ -1841,7 +1841,7 @@ public final class TermuxInAppKeyboard {
         if (MotionLog.enabled) {
             KeyboardLog.log("field-end", "by=" + MotionLog.callers(3) + " shown=" + mVisible);
         }
-        mHost.onExternalTextInputEnded();
+        mHost.onExternalTextInput(false);
         if (mVisible)
             showInternal();
         suppressSystemIme();
