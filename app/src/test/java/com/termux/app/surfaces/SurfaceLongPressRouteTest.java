@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.place.Element;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Answer;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Box;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Target;
@@ -24,18 +23,14 @@ import java.util.List;
  */
 public class SurfaceLongPressRouteTest {
 
-    // A 1000 x 2000 phone: a keyboard over the dock at the bottom, the A–Z host standing on the right, the terminal in between.
+    // A 1000 x 2000 phone: a keyboard at the bottom, Home's letters standing on the right, the terminal in between.
     private static final Box AZ_HOST = new Box(940, 100, 1000, 1200);
     private static final Box KEYBOARD = new Box(0, 1200, 1000, 1700);
-    private static final Box APPS = new Box(0, 1780, 1000, 1920);
-    private static final Box DOCK_FRAME = new Box(0, 1700, 1000, 2000);
 
     private static List<Zone> zones() {
         return Arrays.asList(
-            new Zone(Target.KEYBOARD, null, KEYBOARD),
-            new Zone(Target.DOCK, Element.AZ, AZ_HOST),
-            new Zone(Target.DOCK, Element.APPS, APPS),
-            new Zone(Target.DOCK, null, DOCK_FRAME));
+            new Zone(Target.KEYBOARD, KEYBOARD),
+            new Zone(Target.LETTERS, AZ_HOST));
     }
 
     private static Answer press(float x, float y, Box... owners) {
@@ -43,18 +38,10 @@ public class SurfaceLongPressRouteTest {
     }
 
     @Test
-    public void bareDockAndKeyboardFrameOpenThePopupOnTheirOwnTarget() {
-        Answer apps = press(500, 1850);
-        assertTrue(apps.opensPopup());
-        assertEquals(Target.DOCK, apps.target());
-        assertEquals(Element.APPS, apps.bar());
-
-        Answer between = press(500, 1960);
-        assertEquals("the frame between bars is the dock's", Target.DOCK, between.target());
-        assertNull(between.bar());
-
-        assertNull("the frame over the apps row", press(10, 1740).bar());
-        assertEquals("the A–Z host's margin", Element.AZ, press(945, 600).bar());
+    public void theLettersMarginAndTheKeyboardFrameOpenThePopupOnTheirOwnTarget() {
+        Answer letters = press(945, 600);
+        assertTrue(letters.opensPopup());
+        assertEquals(Target.LETTERS, letters.target());
 
         Answer frame = press(4, 1205);
         assertTrue("the keyboard's top edge", frame.opensPopup());
@@ -62,9 +49,9 @@ public class SurfaceLongPressRouteTest {
     }
 
     @Test
-    public void theKeyboardWinsOverTheDockStackItStandsIn() {
-        List<Zone> nested = Arrays.asList(new Zone(Target.KEYBOARD, null, KEYBOARD),
-            new Zone(Target.DOCK, null, new Box(0, 1200, 1000, 2000)));
+    public void theKeyboardWinsOverTheLettersItIsDrawnOver() {
+        List<Zone> nested = Arrays.asList(new Zone(Target.KEYBOARD, KEYBOARD),
+            new Zone(Target.LETTERS, new Box(0, 1200, 1000, 2000)));
         assertEquals(Target.KEYBOARD,
             SurfaceLongPressRoute.route(500, 1300, nested, Collections.emptyList()).target());
     }
@@ -78,12 +65,12 @@ public class SurfaceLongPressRouteTest {
     }
 
     @Test
-    public void anAppIconKeepsItsAppMenu() {
-        Box icon = new Box(100, 1790, 200, 1910);
-        Answer answer = press(150, 1850, icon);
+    public void theLettersKeepTheirScrub() {
+        Box letters = new Box(960, 120, 990, 1180);
+        Answer answer = press(975, 600, letters);
         assertTrue(answer.childOwns);
         assertFalse(answer.opensPopup());
-        assertTrue("beside the icon is between items", press(260, 1850, icon).opensPopup());
+        assertTrue("beside them is their margin", press(945, 600, letters).opensPopup());
     }
 
     @Test
@@ -122,7 +109,7 @@ public class SurfaceLongPressRouteTest {
     @Test
     public void anOwnerOutsideTheZoneDoesNotShutIt() {
         Box elsewhere = new Box(0, 0, 10, 10);
-        assertTrue(press(500, 1850, elsewhere).opensPopup());
+        assertTrue(press(945, 600, elsewhere).opensPopup());
     }
 
     @Test
@@ -135,7 +122,7 @@ public class SurfaceLongPressRouteTest {
 
     @Test
     public void editOpensEachTargetsCardThroughItsDoor() {
-        assertEquals(EditorDoor.POPUP_DOCK, Target.DOCK.door);
+        assertEquals(EditorDoor.POPUP_DOCK, Target.LETTERS.door);
         assertEquals(EditorDoor.POPUP_KEYBOARD, Target.KEYBOARD.door);
         for (Target target : Target.values())
             assertEquals(target.card, target.door.cardFor(null, null));
@@ -150,31 +137,23 @@ public class SurfaceLongPressRouteTest {
     @Test
     public void onlyTheKeyboardOffersDockedAndFloating() {
         assertTrue(Target.KEYBOARD.offersForm());
-        assertFalse(Target.DOCK.offersForm());
-    }
-
-    @Test
-    public void hideTakesWhatTheCardsEyeTakes() {
-        assertEquals(Element.APPS, SurfaceLongPressRoute.hides(Target.DOCK, null));
-        assertEquals(Element.AZ, SurfaceLongPressRoute.hides(Target.DOCK, Element.AZ));
-        assertNull("the keyboard is switched off, not put away",
-            SurfaceLongPressRoute.hides(Target.KEYBOARD, null));
+        assertFalse(Target.LETTERS.offersForm());
     }
 
     @Test
     public void thePopupPointsAtThePressAcrossALyingBarAndAlongAStandingOne() {
-        Box across = SurfaceLongPressRoute.anchor(APPS, 300, 1850);
+        Box across = SurfaceLongPressRoute.anchor(KEYBOARD, 300, 1205);
         assertEquals(300f, across.left, 0f);
-        assertEquals(APPS.top, across.top, 0f);
-        assertEquals(APPS.bottom, across.bottom, 0f);
+        assertEquals(KEYBOARD.top, across.top, 0f);
+        assertEquals(KEYBOARD.bottom, across.bottom, 0f);
 
         Box along = SurfaceLongPressRoute.anchor(AZ_HOST, 950, 700);
         assertEquals(AZ_HOST.left, along.left, 0f);
         assertEquals(AZ_HOST.right, along.right, 0f);
         assertEquals(700f, along.top, 0f);
 
-        Box clamped = SurfaceLongPressRoute.anchor(APPS, -50, 1850);
-        assertEquals(APPS.left, clamped.left, 0f);
+        Box clamped = SurfaceLongPressRoute.anchor(KEYBOARD, -50, 1205);
+        assertEquals(KEYBOARD.left, clamped.left, 0f);
     }
 
     // Two keys side by side at density 1 (dp = px): drawn 0..40 and 42.4..82.4 across, 10..50

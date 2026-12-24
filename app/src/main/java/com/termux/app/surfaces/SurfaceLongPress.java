@@ -30,12 +30,7 @@ import com.termux.app.launcher.popup.AnchoredMenuTheme;
 import com.termux.app.launcher.popup.AppMenuCard;
 import com.termux.app.launcher.popup.MenuRowFactory;
 import com.termux.app.material.M3;
-import com.termux.app.page.PageKind;
-import com.termux.app.place.PageArrangement;
 import com.termux.app.place.PlaceLayout;
-import com.termux.app.place.Element;
-import com.termux.app.place.PlaceLayoutStore;
-import com.termux.app.place.PlaceOrientation;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Answer;
 import com.termux.app.surfaces.SurfaceLongPressRoute.Box;
@@ -48,12 +43,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The long-press popup on the dock, the status bar and the keyboard (editor-redesign §3): watches
+ * The long-press popup on the keyboard and on Home's side letters (editor-redesign §3): watches
  * every touch the window gets, and a hold that stays still for the long-press timeout on one of
- * the three targets — where no child keeps a long-press of its own
- * ({@link SurfaceLongPressRoute}) — opens a small card in the App menu's style beside it, with
+ * them, where no child keeps a long-press of its own
+ * ({@link SurfaceLongPressRoute}), opens a small card in the App menu's style beside it, with
  * the target outlined. Edit opens the target's card through its door, Hide puts the target away
- * the way the card's eye does, and the keyboard's card adds Docked and Floating.
+ * as its card does, and the keyboard's card adds Docked and Floating.
  *
  * <pre>
  *   // TermuxActivity.dispatchTouchEvent, before anything else sees the event:
@@ -85,21 +80,11 @@ public final class SurfaceLongPress {
         /** The window's views are sent {@code cancel}, as if the stream had been taken from them. */
         void cancelViewStream(@NonNull MotionEvent cancel);
 
-        /**
-         * Opens the editor through {@code door} (which logs its line), the Dock card on
-         * {@code bar}'s settings when the door is the dock's.
-         */
-        void openCard(@NonNull EditorDoor door, @Nullable Element bar);
+        /** Opens the editor through {@code door} (which logs its line). */
+        void openCard(@NonNull EditorDoor door);
 
-        @Nullable PlaceLayoutStore places();
-
-        /** The page on screen, whose layout a Hide writes. */
-        @NonNull PageKind page();
-
-        @NonNull PlaceOrientation orientation();
-
-        /** The chrome is arranged again from the store, as after an editor write. */
-        void applyArrangement();
+        /** Home's letters go off its Dock, as its card's own choice takes them. */
+        void hideLetters();
 
         /** The in-app keyboard as the popup meets it; null where there is none. */
         @Nullable Keyboard keyboard();
@@ -110,7 +95,7 @@ public final class SurfaceLongPress {
      * meet it: one place for what the keyboard on screen wears and where its handles stand.
      */
     public interface Keyboard {
-        /** The keyboard goes down, after its switch has been turned off. */
+        /** Turns the keyboard off on the page on screen, and it goes down. */
         void hide();
 
         /** The type of the layout the keyboard on screen wears, which the segment shows. */
@@ -126,10 +111,6 @@ public final class SurfaceLongPress {
          */
         void handleBoxes(@NonNull List<Box> out);
     }
-
-    /** The surfaces each target is made of, in the route's priority order. */
-    private static final int[] KEYBOARD_IDS = {R.id.inapp_keyboard_container};
-    private static final int[] AZ_IDS = {R.id.place_az_bar_host};
 
     private static final float OUTLINE_STROKE_DP = 2f;
     private static final float OUTLINE_RADIUS_DP = 12f;
@@ -194,9 +175,9 @@ public final class SurfaceLongPress {
         if (mMenu != null) mMenu.dismiss();
     }
 
-    /** The App menu's Edit dock: the Dock card, on the apps row the icon stands in. */
+    /** The App menu's Edit dock: the Dock card. */
     public void editDock() {
-        mHost.openCard(EditorDoor.APP_MENU_EDIT_DOCK, Element.APPS);
+        mHost.openCard(EditorDoor.APP_MENU_EDIT_DOCK);
     }
 
     private void arm(@NonNull MotionEvent ev) {
@@ -260,25 +241,22 @@ public final class SurfaceLongPress {
     private List<Zone> zones() {
         mZoneViews.clear();
         List<Zone> zones = new ArrayList<>(8);
-        addZones(zones, Target.KEYBOARD, null, KEYBOARD_IDS);
-        addZones(zones, Target.DOCK, Element.AZ, AZ_IDS);
+        addZone(zones, Target.KEYBOARD, R.id.inapp_keyboard_container);
+        addZone(zones, Target.LETTERS, R.id.place_az_bar_host);
         return zones;
     }
 
-    private void addZones(@NonNull List<Zone> out, @NonNull Target target, @Nullable Element bar,
-                          @NonNull int[] ids) {
-        for (int id : ids) {
-            View view = mHost.findView(id);
-            // A Floating keyboard's frame is its card: the handle row above the keys included.
-            if (target == Target.KEYBOARD && view != null
-                && view.getParent() instanceof FloatingKeyboardFrame)
-                view = (View) view.getParent();
-            Box box = boxOf(view);
-            if (box == null || box.isEmpty()) continue;
-            Zone zone = new Zone(target, bar, box);
-            mZoneViews.put(zone, view);
-            out.add(zone);
-        }
+    private void addZone(@NonNull List<Zone> out, @NonNull Target target, @IdRes int id) {
+        View view = mHost.findView(id);
+        // A Floating keyboard's frame is its card: the handle row above the keys included.
+        if (target == Target.KEYBOARD && view != null
+            && view.getParent() instanceof FloatingKeyboardFrame)
+            view = (View) view.getParent();
+        Box box = boxOf(view);
+        if (box == null || box.isEmpty()) return;
+        Zone zone = new Zone(target, box);
+        mZoneViews.put(zone, view);
+        out.add(zone);
     }
 
     @Nullable
@@ -298,10 +276,9 @@ public final class SurfaceLongPress {
 
     /**
      * The boxes of the children under ({@code x}, {@code y}) that keep a long-press of their own:
-     * anything long-clickable (app icons, window chips), the A–Z letters, the keyboard's keys (only
-     * on a key's core: its drawn rectangle, {@link juloo.keyboard2.Keyboard2View#drawnKeyRectAt},
-     * inset {@link SurfaceLongPressRoute#POPUP_KEY_CORE_INSET_DP} on each side), the pinned
-     * notifications, and each extra key.
+     * anything long-clickable, the A–Z letters, and the keyboard's keys (only on a key's core: its
+     * drawn rectangle, {@link juloo.keyboard2.Keyboard2View#drawnKeyRectAt}, inset
+     * {@link SurfaceLongPressRoute#POPUP_KEY_CORE_INSET_DP} on each side).
      */
     private void collectOwners(@Nullable View view, float x, float y, @NonNull List<Box> out) {
         if (view == null || view.getVisibility() != View.VISIBLE) return;
@@ -346,21 +323,21 @@ public final class SurfaceLongPress {
         Context context = mHost.context();
         View root = mHost.root();
         Target target = zone.target;
-        Element bar = zone.bar;
-        String title = titleOf(context, target, bar);
+        String title = context.getString(target == Target.LETTERS ? R.string.editor_dock_bar_az
+            : target.card.titleRes);
 
         List<List<AppMenuCard.Item>> groups = new ArrayList<>(2);
         groups.add(Arrays.asList(AppMenuCard.Item.header(title),
             new AppMenuCard.Item(context.getString(R.string.surface_popup_edit),
                 R.drawable.ic_rl_edit, () -> {
                     dismiss();
-                    mHost.openCard(target.door, bar);
+                    mHost.openCard(target.door);
                 })));
         List<AppMenuCard.Item> second = new ArrayList<>(2);
         second.add(new AppMenuCard.Item(context.getString(R.string.surface_popup_hide),
             R.drawable.ic_ms_visibility_off, () -> {
                 dismiss();
-                hide(target, bar);
+                hide(target);
             }));
         if (target.offersForm()) second.add(AppMenuCard.Item.custom(formChoice(context)));
         groups.add(second);
@@ -374,20 +351,6 @@ public final class SurfaceLongPress {
         outline(zone.box);
         mMenu.showAppMenu(card, anchorRect, this::removeOutline,
             context.getString(R.string.surface_popup_a11y_pane, title));
-    }
-
-    /** The card's caption: what was pressed, by the name its card or its bar goes by. */
-    @NonNull
-    private static String titleOf(@NonNull Context context, @NonNull Target target,
-                                  @Nullable Element bar) {
-        if (target == Target.DOCK && bar != null) {
-            switch (bar) {
-                case APPS: return context.getString(R.string.surface_popup_apps_row);
-                case AZ: return context.getString(R.string.editor_dock_bar_az);
-                default: break;
-            }
-        }
-        return context.getString(target.card.titleRes);
     }
 
     /** Docked and Floating, the keyboard's form as it stands marked; a pick applies at once. */
@@ -471,23 +434,14 @@ public final class SurfaceLongPress {
 
     // ------------------------------------------------------------------------ the actions
 
-    /**
-     * Puts the target away: the bar off its edge, or the keyboard's switch turned off. The card's
-     * eye is the way back.
-     */
-    private void hide(@NonNull Target target, @Nullable Element bar) {
-        PlaceLayoutStore places = mHost.places();
-        if (places == null) return;
-        PageArrangement page = new PageArrangement(places, mHost.page(), mHost.orientation());
-        Element element = SurfaceLongPressRoute.hides(target, bar);
-        if (element == null) {
-            page.hideKeyboard();
-            Keyboard keyboard = mHost.keyboard();
-            if (keyboard != null) keyboard.hide();
-        } else {
-            page.hide(element);
+    /** Puts the target away, as its card's own choice does, which is also the way back. */
+    private void hide(@NonNull Target target) {
+        if (target == Target.LETTERS) {
+            mHost.hideLetters();
+            return;
         }
-        mHost.applyArrangement();
+        Keyboard keyboard = mHost.keyboard();
+        if (keyboard != null) keyboard.hide();
     }
 
     @NonNull

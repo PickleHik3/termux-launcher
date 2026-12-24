@@ -249,7 +249,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:59",
+        "app/TermuxActivity.java:58",
         // decor and content view: moves into the layer hosts
         "app/chrome/sheets/SheetsController.java:1"
     );
@@ -299,10 +299,7 @@ public class WindowSourceRulesTest {
     }
 
     /** Files that write a negative bottom margin, with the count of writes. */
-    static final List<String> NEGATIVE_BOTTOM_MARGINS = Arrays.asList(
-        // the frame glass grows under the system bars: moves to a reaching container like the content column's
-        "app/TermuxActivity.java:1"
-    );
+    static final List<String> NEGATIVE_BOTTOM_MARGINS = java.util.Collections.emptyList();
 
     @Test
     public void noViewReachesThroughANegativeBottomMargin() throws IOException {

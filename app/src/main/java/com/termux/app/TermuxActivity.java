@@ -13622,15 +13622,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void setAzEdge(@NonNull String edge) {
-                // The letters are bare on Home under Trmx: nothing here gives them glass. The layout
-                // store tells the listener, which resolves Home's arrangement again.
-                String place = com.termux.app.controlbar.dock.AzEdgeMigration.valueOf(edge);
-                String refused = com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this)
-                    .placeAz(place);
-                if (refused != null) {
-                    Logger.logWarn(LOG_TAG, "The A-Z strip could not move: " + refused);
-                    return;
-                }
+                standHomeLettersAt(com.termux.app.controlbar.dock.AzEdgeMigration.valueOf(edge));
             }
 
             @Override public void change() {
@@ -13638,6 +13630,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.wall.UseAs.HOME);
             }
         };
+
+    /**
+     * Stands Home's letters at {@code place}, one of {@code AzEdgeMigration}'s four. The Docks'
+     * layout store tells its listener, which resolves Home's arrangement again.
+     */
+    private void standHomeLettersAt(@NonNull String place) {
+        String refused = com.termux.app.controlbar.dock.DockLayoutStore.shared(this).placeAz(place);
+        if (refused != null) Logger.logWarn(LOG_TAG, "The A-Z strip could not move: " + refused);
+    }
 
     /** The activity's half of the long-press popup's seam: its views, its doors, its place. */
     private final class SurfaceLongPressHost
@@ -13671,21 +13672,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             dispatchTouchToViews(cancel);
         }
 
-        @Override public void openCard(@NonNull com.termux.app.surfaces.EditorDoor door,
-                                       @Nullable Element bar) {
+        @Override public void openCard(@NonNull com.termux.app.surfaces.EditorDoor door) {
             openSurfaceEditor(door.route(editorDoorPlace(), null));
         }
 
-        @Nullable @Override public PlaceLayoutStore places() {
-            return placeLayoutStore();
-        }
-
-        @NonNull @Override public com.termux.app.page.PageKind page() {
-            return currentWallPlace();
-        }
-
-        @NonNull @Override public PlaceOrientation orientation() {
-            return currentPlaceOrientation();
+        @Override public void hideLetters() {
+            standHomeLettersAt(com.termux.app.controlbar.dock.AzEdgeMigration.OFF);
         }
 
         private final class SurfaceKeyboard implements com.termux.app.surfaces.SurfaceLongPress.Keyboard {
@@ -13732,19 +13724,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void hide() {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store != null)
+                    new com.termux.app.place.KeyboardOptions(store, currentWallPlace(),
+                        currentPlaceOrientation()).turnOff();
                 if (mInAppKeyboard != null)
                     mInAppKeyboard.hide(
                         com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+                syncPlaceLayout();
+                mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
             }
         }
 
         @Nullable @Override public com.termux.app.surfaces.SurfaceLongPress.Keyboard keyboard() {
             return mSurfaceKeyboard;
-        }
-
-        @Override public void applyArrangement() {
-            syncPlaceLayout();
-            mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         }
 
     }
@@ -20650,28 +20643,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * there are preferences.
      */
     @Nullable
-    private com.termux.app.place.PageArrangement keyboardArrangement() {
+    private com.termux.app.place.KeyboardOptions keyboardOptions() {
         PlaceLayoutStore store = placeLayoutStore();
-        return store == null ? null : new com.termux.app.place.PageArrangement(store,
+        return store == null ? null : new com.termux.app.place.KeyboardOptions(store,
             mLastWallPage, currentPlaceOrientation());
     }
 
-    /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardArrangement}). */
+    /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardOptions}). */
     @NonNull
     private PlaceLayout.KeyboardForm keyboardFormForCurrentPlace() {
-        com.termux.app.place.PageArrangement page = keyboardArrangement();
-        return page == null ? PlaceLayout.KeyboardForm.DOCKED : page.keyboardForm();
+        com.termux.app.place.KeyboardOptions page = keyboardOptions();
+        return page == null ? PlaceLayout.KeyboardForm.DOCKED : page.form();
     }
 
     /**
      * Writes a keyboard type into the layout the keyboard on screen wears
-     * ({@link #keyboardArrangement}) and re-runs the arrangement, which is what tells the keyboard the
+     * ({@link #keyboardOptions}) and re-runs the arrangement, which is what tells the keyboard the
      * type moved. False before there are preferences to write it to.
      */
     private boolean setKeyboardFormForCurrentPlace(@NonNull PlaceLayout.KeyboardForm form) {
-        com.termux.app.place.PageArrangement page = keyboardArrangement();
+        com.termux.app.place.KeyboardOptions page = keyboardOptions();
         if (page == null) return false;
-        page.setKeyboardForm(form);
+        page.setForm(form);
         syncPlaceLayout();
         mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         return true;

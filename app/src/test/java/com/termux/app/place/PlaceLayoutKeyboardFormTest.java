@@ -106,9 +106,9 @@ public class PlaceLayoutKeyboardFormTest {
             .preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP, on).commit();
     }
 
-    /** The Keyboard card's own path: the arrangement of the page edit mode was opened over. */
-    private static PageArrangement card(PlaceLayoutStore store, PageKind opened) {
-        return new PageArrangement(store, opened, P);
+    /** The Keyboard card's own path: the keyboard's options on the page edit mode was opened over. */
+    private static KeyboardOptions card(PlaceLayoutStore store, PageKind opened) {
+        return new KeyboardOptions(store, opened, P);
     }
 
     /** Every page resolves {@code form}, the card reads it, and the keyboard room agrees. */
@@ -120,7 +120,7 @@ public class PlaceLayoutKeyboardFormTest {
             assertEquals(why + " room on " + page, form != KeyboardForm.FLOATING,
                 com.termux.app.tiling.KeyboardRoom.takesRoom(true,
                     worn == KeyboardForm.FLOATING, false));
-            assertEquals(why + " card on " + page, form, card(store, page).keyboardForm());
+            assertEquals(why + " card on " + page, form, card(store, page).form());
         }
     }
 
@@ -134,9 +134,9 @@ public class PlaceLayoutKeyboardFormTest {
         setTrmx(true);
         PlaceLayoutStore store = store();
         for (PageKind opened : PAGES) {
-            card(store, opened).setKeyboardForm(KeyboardForm.FLOATING);
+            card(store, opened).setForm(KeyboardForm.FLOATING);
             assertEveryPageWears("Floating from " + opened, store, KeyboardForm.FLOATING);
-            card(store, opened).setKeyboardForm(KeyboardForm.DOCKED);
+            card(store, opened).setForm(KeyboardForm.DOCKED);
             assertEveryPageWears("Docked from " + opened, store, KeyboardForm.DOCKED);
         }
     }
@@ -146,7 +146,7 @@ public class PlaceLayoutKeyboardFormTest {
     public void underTrmxTheHomeLayoutSwitchKeepsTheForm() {
         setTrmx(true);
         PlaceLayoutStore store = store();
-        card(store, PageKind.TERMINAL).setKeyboardForm(KeyboardForm.FLOATING);
+        card(store, PageKind.TERMINAL).setForm(KeyboardForm.FLOATING);
         for (boolean on : new boolean[] {true, false, true}) {
             store.setHomeLayout(on);
             assertEquals(on, store.hasHomeLayout());
@@ -175,9 +175,9 @@ public class PlaceLayoutKeyboardFormTest {
     public void underTrmxAStoredSplitReadsAsDockedOnTheCard() {
         PlaceLayoutStore store = store();
         store.setPlaceKeyboardForm(P, KeyboardForm.SPLIT);
-        PageArrangement card = card(store, PageKind.HOME);
-        assertEquals(KeyboardForm.DOCKED, card.keyboardForm());
-        card.setKeyboardForm(KeyboardForm.DOCKED);
+        KeyboardOptions card = card(store, PageKind.HOME);
+        assertEquals(KeyboardForm.DOCKED, card.form());
+        card.setForm(KeyboardForm.DOCKED);
         assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P));
     }
 
@@ -191,12 +191,12 @@ public class PlaceLayoutKeyboardFormTest {
             new com.termux.app.editmode.EditSession.Keyed() {
                 @Override public Object get(String key) {
                     return KEYBOARD_FORM.equals(key)
-                        ? card(store, PageKind.TERMINAL).keyboardForm().storageValue() : null;
+                        ? card(store, PageKind.TERMINAL).form().storageValue() : null;
                 }
 
                 @Override public void set(String key, Object value) {
                     if (KEYBOARD_FORM.equals(key))
-                        card(store, PageKind.TERMINAL).setKeyboardForm(
+                        card(store, PageKind.TERMINAL).setForm(
                             KeyboardForm.parse((String) value, KeyboardForm.DOCKED));
                 }
             };
