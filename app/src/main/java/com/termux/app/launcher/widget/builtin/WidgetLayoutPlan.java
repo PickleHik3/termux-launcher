@@ -32,9 +32,10 @@ final class WidgetLayoutPlan {
 
     /**
      * The colour role a part is drawn in; the view maps it to the widget's style. FAINT is the
-     * soft ink at a share ({@code WidgetPlanView#FAINT_SHARE}): a credit, not content.
+     * soft ink at a share ({@code WidgetPlanView#FAINT_SHARE}): a credit, not content. ON_CHIP is
+     * what reads on a shape filled with the accent's container colour, on every theme.
      */
-    enum Ink { STRONG, SOFT, FAINT, SUN, MOON, CLOUD, RULE, CAUTION }
+    enum Ink { STRONG, SOFT, FAINT, SUN, MOON, CLOUD, RULE, CAUTION, ON_CHIP }
 
     /** A box in dp. */
     static final class Box {

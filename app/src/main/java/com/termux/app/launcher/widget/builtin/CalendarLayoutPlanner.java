@@ -492,7 +492,7 @@ final class CalendarLayoutPlanner {
                 parts.add(Part.face(NEXT_DISC, discBox));
                 float glyph = Math.min(DISC_GLYPH_DP, disc / 2f);
                 parts.add(Part.glyph(NEXT_ICON, new Box(discBox.centerX() - glyph / 2f,
-                    discBox.centerY() - glyph / 2f, glyph, glyph), GLYPH_CALENDAR, Ink.MOON));
+                    discBox.centerY() - glyph / 2f, glyph, glyph), GLYPH_CALENDAR, Ink.ON_CHIP));
                 textLeft = discBox.right() + GAP_L;
             }
             float textW = Math.max(0f, inner.right() - textLeft);
@@ -701,7 +701,7 @@ final class CalendarLayoutPlanner {
                 Box chipBox = new Box(left, top + (h - chipH) / 2f, chip, chipH);
                 parts.add(Part.face(id + "chip", chipBox));
                 text(id + "time", chipBox.left + GAP_M, chipBox.top + GAP_S, chip - 2f * GAP_M,
-                    event.time, Role.LABEL, true, Ink.MOON);
+                    event.time, Role.LABEL, true, Ink.ON_CHIP);
                 textLeft = chipBox.right() + GAP_M;
             }
             float textW = Math.max(0f, left + width - textLeft);
