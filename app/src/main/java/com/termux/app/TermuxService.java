@@ -168,9 +168,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * the runner fails soft, and this service lives in the main process only.
      */
     private void openWaylandSocket() {
-        if (!com.termux.BuildConfig.WAYLAND_DISPLAY) return;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             try {
+                if (!com.termux.app.wayland.WaylandSupport.available()) {
+                    com.termux.app.wayland.WaylandSupport.clearLeftovers(this);
+                    return;
+                }
                 com.termux.app.wayland.WaylandAppRunner.shared(this).setWaylandChosen(
                     com.termux.app.wayland.LinuxDisplayBackend.current(this)
                         == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND);

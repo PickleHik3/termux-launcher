@@ -130,7 +130,7 @@ public final class SettingsSearchIndex {
                 && !com.termux.app.terminal.PaneRetroEffect.available())
             || ("terminal_clipboard_read_reset".equals(key)
                 && !com.termux.terminal.TerminalEngine.isAvailable())
-            || ("linux_display_backend".equals(key) && !com.termux.BuildConfig.WAYLAND_DISPLAY);
+            || ("linux_display_backend".equals(key) && !com.termux.app.wayland.WaylandSupport.available());
     }
 
     /** Reads give the default; writes go nowhere. */

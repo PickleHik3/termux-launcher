@@ -595,7 +595,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 R.string.setup_display_password_error, GuiAppsSetup::isValidPassword,
                 text -> mPassword = text), fieldParams(context, 8));
         }
-        if (com.termux.BuildConfig.WAYLAND_DISPLAY) renderDisplay(context);
+        if (com.termux.app.wayland.WaylandSupport.available()) renderDisplay(context);
         // Install is the step's one action, under the heading and the account where it is in view.
         // Installed as picked, Next is the action and this one repeats it.
         MaterialButton install = mStage == GuiAppsSetupGuide.Stage.INSTALLED
@@ -760,7 +760,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(context, 12);
         mBody.addView(open, lp);
-        if (com.termux.app.wayland.GraphicsAddonRow.shows(com.termux.BuildConfig.WAYLAND_DISPLAY,
+        if (com.termux.app.wayland.GraphicsAddonRow.shows(com.termux.app.wayland.WaylandSupport.available(),
             com.termux.app.wayland.LinuxDisplayBackend.current(context), mEdition)) {
             renderAddon(context);
         }

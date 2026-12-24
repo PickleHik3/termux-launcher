@@ -26953,7 +26953,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Builds the Linux windows' controller and hands its view to the wall: Wayland builds only. */
     private void attachLinuxWindows() {
-        if (!com.termux.BuildConfig.WAYLAND_DISPLAY || mPaneWallController == null || mLinuxWindows != null) return;
+        if (!com.termux.app.wayland.WaylandSupport.available() || mPaneWallController == null || mLinuxWindows != null) return;
         // Linux windows stand in the session's row since #392: a page a launcher before it left goes.
         wallPagesStore().transform(com.termux.app.wall.WallPages::withoutLinuxWindows);
         mLinuxWindows = new com.termux.app.wayland.LinuxWindowsController(this,
@@ -29696,7 +29696,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         applyPaneLook();
         // With no Linux windows host running nothing will replay: saved Linux windows close.
-        if (!com.termux.BuildConfig.WAYLAND_DISPLAY || !isLinuxWindowsHostRunning()) {
+        if (!com.termux.app.wayland.WaylandSupport.available() || !isLinuxWindowsHostRunning()) {
             mTilingDesktop.linuxReplayEnded();
         }
         mSavedWorkspaces = new com.termux.app.tiling.desktop.SavedWorkspaces(this, mTilingDesktop,
@@ -32361,7 +32361,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Saved Workspaces' Linux apps (#431): launched again by the process's relauncher.
         @Override @Nullable public com.termux.app.tiling.desktop.TilingDesktop.SavedLinuxApps savedLinuxApps() {
-            if (!com.termux.BuildConfig.WAYLAND_DISPLAY) return null;
+            if (!com.termux.app.wayland.WaylandSupport.available()) return null;
             if (mSavedLinuxApps == null) mSavedLinuxApps = new SavedLinuxAppsHost();
             return mSavedLinuxApps;
         }

@@ -5,7 +5,6 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.BuildConfig;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -37,7 +36,7 @@ public enum LinuxDisplayBackend {
     /** The backend the user chose, in this build. */
     @NonNull
     public static LinuxDisplayBackend current(@NonNull Context context) {
-        if (!BuildConfig.WAYLAND_DISPLAY) return X11;
+        if (!WaylandSupport.available()) return X11;
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
         return resolve(preferences == null ? null : preferences.getLinuxDisplayBackend(), true);
     }

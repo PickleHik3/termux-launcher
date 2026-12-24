@@ -235,7 +235,7 @@ public final class LinuxAppCatalog {
      */
     @NonNull
     public static List<Root> rootsOf(@NonNull ProotDistro.Container container) {
-        return rootsOf(container, com.termux.BuildConfig.WAYLAND_DISPLAY);
+        return rootsOf(container, com.termux.app.wayland.WaylandSupport.available());
     }
 
     /**
