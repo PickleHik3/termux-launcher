@@ -489,6 +489,23 @@ public class PagesJournalTest {
         assertEquals(Arrays.asList("c"), pages.home);
     }
 
+    /** The added page goes again too in that Undo, so the blank one stays; it is still only standing in. */
+    @Test public void theBlankPageOfARevertsUndoGoesAsAPageComesBack() {
+        open();
+        pages.removeHomePage(2);
+        pages.removeHomePage(0, domain);
+        domain.addedHomePage(pages.addHomePage(0));
+        pages.removeHomePage(0, domain);
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(Arrays.asList("a", "b"), pages.home);
+        pages.removeHomePage(1);
+
+        assertTrue(journal.undo());
+        assertEquals("Home keeps a page", Arrays.asList("new"), pages.home);
+        while (journal.canUndo()) assertTrue(journal.undo());
+        assertEquals(Arrays.asList("a"), pages.home);
+    }
+
     @Test public void theBlankPageLeftAloneStillGoesAfterARebuild() {
         leaveTheAddedPageAlone();
         assertTrue(journal.undo());

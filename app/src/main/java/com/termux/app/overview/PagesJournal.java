@@ -500,10 +500,14 @@ public final class PagesJournal implements EditJournal.Domain {
         }
     }
 
-    /** The blank page the Undo of a Revert put in goes when a later part of it gave Home another page. */
+    /**
+     * The blank page the Undo of a Revert put in goes when a later part of it gave Home another page;
+     * still Home's only one, it is the stand-in, whatever that later part made of {@link #mStandIn}.
+     */
     private void dropPutIn() {
         int now = mPutIn < 0 ? -1 : mOps.homePageIndex(mPutIn);
-        if (now >= 0 && mOps.homePageCount() > 1 && mOps.removeEmptyHomePage(now) && mStandIn == mPutIn) mStandIn = -1;
+        if (now >= 0 && mOps.homePageCount() == 1) mStandIn = mPutIn;
+        else if (now >= 0 && mOps.removeEmptyHomePage(now) && mStandIn == mPutIn) mStandIn = -1;
         mPutIn = -1;
     }
 
