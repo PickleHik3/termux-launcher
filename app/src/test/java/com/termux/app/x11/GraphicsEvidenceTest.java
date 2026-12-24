@@ -30,9 +30,11 @@ public class GraphicsEvidenceTest {
     private enum Way {
         ABSENT(null, false, false, false),
         SKIPPED("skipped\t0\t", false, false, false),
+        UNAVAILABLE("unavailable\t0\t", false, false, false),
         CRASHED("crashed\t0\t", true, false, false),
         SLOW("ok\t20\tx\tok\t90\tx", true, false, true),
         OFF_SCREEN_ONLY("ok\t180\tx", true, true, false),
+        WINDOW_SKIPPED("ok\t180\tx\tskipped\t0\t", true, true, false),
         WINDOW_CRASHED("ok\t180\tx\tcrashed\t0\t", true, true, true),
         WINDOW_SLOW("ok\t180\tx\tok\t12\tx", true, true, true),
         WINDOW_WORKED("ok\t180\tx\tok\t90\tx", true, true, true),
@@ -102,17 +104,18 @@ public class GraphicsEvidenceTest {
         /** It was tried and compared, and did not work; not reached, or nothing to compare with, says nothing. */
         boolean failed(String driver, boolean windows) {
             Way way = of(driver);
-            if (!way.tried || baseline == Baseline.CRASHED || worked(driver, windows)) return false;
+            if (!way.tried || worked(driver, windows)) return false;
             return !way.fastOffScreen || (windows && way.triedInWindow && baseline.inWindow());
         }
     }
 
-    /** Every results file two drivers can leave. */
+    /** Every results file two drivers can leave. Where software itself fails, the script stops before any driver. */
     static List<Tested> everyResult() {
         List<Tested> all = new ArrayList<>();
         for (Baseline baseline : Baseline.values())
             for (Way turnip : Way.values())
-                for (Way virgl : Way.values()) all.add(new Tested(baseline, turnip, virgl));
+                for (Way virgl : Way.values())
+                    if (baseline != Baseline.CRASHED || !(turnip.tried || virgl.tried)) all.add(new Tested(baseline, turnip, virgl));
         return all;
     }
 
@@ -187,13 +190,31 @@ public class GraphicsEvidenceTest {
             for (String driver : installed) any |= !driver.equals(froze) && test.worked(driver, windows);
             if (any && !worked) broken = "a driver that worked was passed over";
             if (carried != null && test.failed(carried, windows) && drawn.equals(carried)) broken = "the driver used before failed and stayed";
-            if (!any && carriedUsable && test.baseline != Baseline.CRASHED && !test.failed(carried, windows) && !drawn.equals(carried))
+            if (!any && carriedUsable && !test.failed(carried, windows) && !drawn.equals(carried))
                 broken = "a test that says nothing about the driver used before took it away";
         }
         if (broken != null) {
             throw new AssertionError(broken + ": drew with " + drawn + "\ninstalled " + installed + ", in windows " + windows
                 + ", used before " + carried + " (noted at " + CARRIED_AT + "), froze " + froze + " (at " + FROZE_AT
                 + ")\ntested at " + at + ":\n" + (test == null ? "never" : test.text));
+        }
+    }
+
+    /** An update changes nothing: with no test yet, Automatic draws with what apps drew with, whatever the pick was. */
+    @Test public void whatAppsDrewWithBeforeStaysWhateverThePickWas() {
+        for (int mix = 0; mix < 8; mix++) {
+            List<String> installed = new ArrayList<>();
+            for (int i = 0; i < 3; i++) if ((mix & 1 << i) != 0) installed.add(new String[] {TURNIP, VIRGL, WRAPPER}[i]);
+            X11GpuProbe.Result gpu = adreno(installed);
+            for (String pick : new String[] {X11GpuProfileStore.AUTO, SOFTWARE, TURNIP, VIRGL, WRAPPER}) {
+                String drew = pick.equals(X11GpuProfileStore.AUTO) ? (installed.isEmpty() ? SOFTWARE : installed.get(0))
+                    : installed.contains(pick) ? pick : SOFTWARE;
+                String carried = GraphicsEvidence.usedBefore(gpu, pick);
+                assertEquals("picked " + pick + " with " + installed, drew, automatic(gpu, null, true, carried, null));
+                for (String froze : new String[] {TURNIP, VIRGL, WRAPPER})
+                    assertEquals("picked " + pick + " with " + installed + ", then " + froze + " froze the phone",
+                        drew.equals(froze) ? SOFTWARE : drew, automatic(gpu, null, true, carried, froze));
+            }
         }
     }
 
