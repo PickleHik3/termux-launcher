@@ -2055,7 +2055,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The drag is over: its frames are laid out next (or go back where they stand). */
     private void endGapPreview() {
         PaneFrame[] frames = mGapFrames;
-        if (frames != null) for (PaneFrame frame : frames) if (frame != null) frame.clearDragBox();
+        if (frames != null) for (PaneFrame frame : frames) {
+            if (frame == null) continue;
+            frame.clearDragBox();
+            frame.showLinesAbove(0, 0);
+        }
         Page page = mGapPage;
         mGapPlan = null;
         mGapPage = null;
@@ -7057,7 +7061,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         void clearDragBox() {
             setContentShift(0f, 0f);
-            showLinesAbove(0, 0);
             mOwnDy = 0f;
             if (getTranslationX() != 0f) setTranslationX(0f);
             if (getTranslationY() != 0f) setTranslationY(0f);
