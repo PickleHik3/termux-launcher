@@ -1,7 +1,6 @@
 package com.termux.app.chrome;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.app.dock.DockStyle;
 import com.termux.app.page.PageKind;
@@ -41,13 +40,6 @@ public final class DressResolver {
     public interface Source {
         /** Whether the launcher is in minimal mode. */
         boolean minimal();
-
-        /**
-         * The old Home layout switch. No longer read by the resolver: since version 16 a Home page
-         * wears a page layout of its own ({@link #pageLayout}) or the normal one.
-         */
-        @Deprecated
-        default boolean homeLayout() { return false; }
 
         /**
          * The id of the page {@code page} stands for on screen: the Home page in front for {@link

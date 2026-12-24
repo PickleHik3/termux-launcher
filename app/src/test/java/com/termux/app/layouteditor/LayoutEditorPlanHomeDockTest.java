@@ -1,8 +1,6 @@
 package com.termux.app.layouteditor;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -66,7 +64,7 @@ public class LayoutEditorPlanHomeDockTest {
         assertTrue(prefs.getBoolean("layout.home.search_field", false));
         assertTrue(prefs.getBoolean("layout.home.drawer_tile", false));
         assertFalse("no page layout of its own", prefs.contains("layout.page1.dock_design"));
-        assertTrue(dresses().dressOf(PageKind.HOME).searchField());
+        assertTrue(dresses().searchFieldOf(PageKind.HOME));
         assertTrue(dresses().dressOf(PageKind.HOME).drawerTile());
         assertTrue(dresses().searchFieldOf(PageKind.HOME));
         assertTrue(dresses().drawerTileOf(PageKind.HOME));

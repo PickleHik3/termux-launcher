@@ -35,10 +35,7 @@
     <string name="home_actions_locked_note">Anordnung gesperrt. Entsperre sie, um auf Home etwas hinzuzufügen oder zu ändern.</string>
     <string name="home_layout_locked_refusal">Home ist gesperrt. Halte eine leere Stelle, um es zu entsperren.</string>
     <string name="home_layout_locked_refusal_editing">Home ist gesperrt. Entsperre es unter Einstellungen › Home.</string>
-    <string name="settings_home_edit_pages_title">Übersicht</string>
-    <string name="settings_home_edit_pages_summary">Seiten und Workspaces ansehen, sortieren, hinzufügen oder entfernen</string>
     <string name="home_actions_edit_widgets">Widgets bearbeiten</string>
-    <string name="page_overview_assistant_removed">Assistent-Seite entfernt. Deine Chats bleiben erhalten.</string>
     <string name="assistant_page_added">Assistent-Seite hinzugefügt</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Alle Chats löschen</string>
@@ -53,7 +50,6 @@
         <item quantity="other">Alle %d Chats werden von diesem Handy entfernt. Das lässt sich nicht rückgängig machen.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Alle löschen</string>
-    <string name="page_overview_page_removed">Seite %1$d entfernt</string>
     <string name="page_overview_undo">Rückgängig</string>
     <string name="page_overview_menu_set_home">Als Hauptseite festlegen</string>
     <string name="page_overview_menu_rename">Umbenennen</string>
@@ -61,6 +57,5 @@
     <string name="page_overview_rename_title">Seite umbenennen</string>
     <string name="page_overview_rename_confirm">Umbenennen</string>
     <string name="home_pages_editor_remove_pending">Zu dieser Seite wird noch ein Widget hinzugefügt</string>
-    <string name="settings_home_edit_pages_locked">Entsperre die Home-Anordnung, um Seiten zu bearbeiten</string>
     <string name="settings_home_folder_density_title">Ordnerdichte</string>
 </resources>

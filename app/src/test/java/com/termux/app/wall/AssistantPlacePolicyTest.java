@@ -47,15 +47,9 @@ public class AssistantPlacePolicyTest {
     }
 
     @Test
-    public void aSlideBetweenTwoTerminalPagesCrossesNoSeam() {
-        assertFalse(com.termux.app.place.SeamTravel.crosses(PageKind.TERMINAL,
-            PageKind.ASSISTANT));
-        assertFalse(com.termux.app.place.SeamTravel.crosses(PageKind.DISPLAY,
-            PageKind.ASSISTANT));
-        assertTrue(com.termux.app.place.SeamTravel.crosses(PageKind.HOME,
-            PageKind.ASSISTANT));
+    public void theAssistantPageReadsTheWorkspacesLook() {
         assertSame(PageKind.TERMINAL,
-            com.termux.app.place.SeamDress.screenOf(PageKind.ASSISTANT));
+            com.termux.app.place.LookScreen.screenOf(PageKind.ASSISTANT));
     }
 
     @Test
@@ -69,40 +63,11 @@ public class AssistantPlacePolicyTest {
         float density = 2.625f;
         // The Margin and the widget cell's 2 dp gutter: the card's sides meet Home 1's widget cards'
         // whatever the Margin.
-        assertEquals(48 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, true, density));
-        assertEquals(21 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 21, 3, true, density));
-        assertEquals(21, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, false, density));
+        assertEquals(48 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, true, density));
+        assertEquals(21 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 21, true, density));
+        assertEquals(21, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, false, density));
         // The others keep their rule, whatever the side.
-        assertEquals(48, PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, 3, true, density));
-        assertEquals(0, PaneWallPolicy.pageInsetPx(PageKind.HOME, 48, 3, false, density));
-        assertEquals(45, PaneWallPolicy.pageInsetPx(PageKind.DISPLAY, 48, 3, true, density));
-    }
-
-    @Test
-    public void aSidewaysSwipeOnTheChatPagesTheWallUnlessAScrollerKeepsIt() {
-        assertTrue(PaneWallPolicy.bodySwipePages(PageKind.ASSISTANT, false, true, false));
-        assertFalse(PaneWallPolicy.bodySwipePages(PageKind.ASSISTANT, true, false, false));
-        assertTrue(PaneWallPolicy.bodySwipePages(PageKind.TERMINAL, true, false, false));
-        assertFalse(PaneWallPolicy.bodySwipePages(PageKind.TERMINAL, false, true, false));
-        assertFalse(PaneWallPolicy.bodySwipePages(PageKind.HOME, true, true, false));
-    }
-
-    @Test
-    public void aDisplayPagePagesByAPlainSwipeOnlyWhileNoDisplayRuns() {
-        // Off, the page is an empty state like any other page and a sideways swipe pages.
-        assertTrue(PaneWallPolicy.bodySwipePages(PageKind.DISPLAY, false, false, false));
-        // Running, the picture takes every touch and only the border pages; the others' answers
-        // do not leak in.
-        assertFalse(PaneWallPolicy.bodySwipePages(PageKind.DISPLAY, true, true, true));
-        // The running display rules only its own page.
-        assertTrue(PaneWallPolicy.bodySwipePages(PageKind.TERMINAL, true, false, true));
-    }
-
-    @Test
-    public void theAssistantCardIsAStillCard() {
-        assertFalse(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.ASSISTANT, 1));
-        assertFalse(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.DISPLAY, 1));
-        assertTrue(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.TERMINAL, 1));
-        assertTrue(PageOverviewPolicy.drawsLive(PageOverviewPolicy.Kind.HOME_PAGE, 1));
+        assertEquals(48, PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, true, density));
+        assertEquals(0, PaneWallPolicy.pageInsetPx(PageKind.HOME, 48, false, density));
     }
 }

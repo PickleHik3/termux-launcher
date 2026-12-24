@@ -1,9 +1,6 @@
 package com.termux.app.place;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -91,22 +88,6 @@ public class ResolvedArrangementTest {
                 }
             }
         }
-    }
-
-    @Test
-    public void standingAnotherLayoutKeepsTheDressAndAnswersForThatLayout() {
-        PlaceLayoutStore store = dressed(LayoutStyle.FLOATING, DockStyle.GLASS_TRAY);
-        ResolvedArrangement terminal =
-            ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.TERMINAL);
-        assertSame(terminal, terminal.standing(terminal.layout()));
-        PlaceLayout seam = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, PageRef.HOME)
-            .layout();
-        ResolvedArrangement standing = terminal.standing(seam);
-        assertSame(seam, standing.layout());
-        assertEquals(terminal.layoutStyle(), standing.layoutStyle());
-        assertEquals(terminal.home(), standing.home());
-        assertNotEquals(terminal, standing);
-        assertPredicatesArePlaceChromePolicys("standing", standing);
     }
 
     @Test

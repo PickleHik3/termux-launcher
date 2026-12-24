@@ -221,8 +221,6 @@ public final class X11LinuxAppRunner {
          */
         boolean raiseWindowFor(@NonNull LinuxAppCatalog.LinuxApp app);
         void showNotice(@NonNull String message);
-        /** The launch gave up before a display came up: drop what it set up (a Display page). */
-        default void launchGaveUp() {}
         /**
          * Ask the user {@code message} — one plain sentence, already built — before a second
          * desktop takes the display from the one running. {@code onYes} runs on the main thread,
@@ -340,7 +338,6 @@ public final class X11LinuxAppRunner {
     private void giveUp() {
         if (pending == null) return;
         pending = null;
-        if (host != null) host.launchGaveUp();
         notice(context.getString(com.termux.R.string.termux_x11_app_display_failed));
     }
 
@@ -684,10 +681,7 @@ public final class X11LinuxAppRunner {
                                  @Nullable String windowManagerRestart) {
         if (runningSession != app) return;
         setRunningSession(null);
-        if (waylandDesktopDisplay != WaylandDesktopServer.NO_DISPLAY) {
-            WaylandDesktopServer.forget(waylandDesktopDisplay);
-            waylandDesktopDisplay = WaylandDesktopServer.NO_DISPLAY;
-        }
+        waylandDesktopDisplay = WaylandDesktopServer.NO_DISPLAY;
         if (X11AppSettingsStore.sScaleListener == scaleListener) X11AppSettingsStore.sScaleListener = null;
         Logger.logInfo(LOG_TAG, "Desktop " + app.id + " ended with " + exitCode);
         // Killed by Android's process limit, most likely, unless a take-over's stop sent it.
@@ -1085,7 +1079,6 @@ public final class X11LinuxAppRunner {
                 }
                 waylandDesktopDisplay = number;
                 X11AppSettingsStore.sScaleListener = scaleListener;
-                WaylandDesktopServer.named(number, app.name);
                 runAndWatch(app, script, false, display, env, null,
                     pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
                     com.termux.app.wayland.LinuxAppTag.desktop(number, app.id));
@@ -1132,7 +1125,6 @@ public final class X11LinuxAppRunner {
         if (parsed.wayland) return;
         waylandDesktopDisplay = parsed.display;
         X11AppSettingsStore.sScaleListener = scaleListener;
-        WaylandDesktopServer.named(parsed.display, app.name);
     }
 
     /** Tokens of the survivors the host reports as running; main thread. */

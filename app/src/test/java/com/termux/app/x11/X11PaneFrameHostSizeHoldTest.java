@@ -13,7 +13,6 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import com.termux.R;
-import com.termux.app.wall.SurfaceStandIn;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -91,42 +90,6 @@ public class X11PaneFrameHostSizeHoldTest {
         assertFalse(page.isHostSizeHeld());
     }
 
-    @Test
-    public void aFoldThatBeginsUnderTheHoldTakesItOver() {
-        page.holdHostSizeOverNextLayout(600, 800);
-        // The status bar starts folding before the switch's layout lands.
-        page.beginHostResize(600, 800);
-
-        page.layout(0, 0, 600, 560);
-        idle(400);
-        assertTrue("the switch's release does not end the fold's hold", page.isHostSizeHeld());
-
-        page.finishHostResize();
-        assertFalse(page.isHostSizeHeld());
-    }
-
-    @Test
-    public void aHoldAfterAFinishedFoldIsItsOwnAgain() {
-        page.holdHostSizeOverNextLayout(600, 800);
-        page.beginHostResize(600, 800);
-        page.finishHostResize();
-
-        page.holdHostSizeOverNextLayout(600, 800);
-        assertTrue(page.isHostSizeHeld());
-        idle(200);
-        assertFalse(page.isHostSizeHeld());
-    }
-
-    @Test
-    public void aHoldAlreadyTakenByAFoldIsLeftToIt() {
-        page.beginHostResize(600, 800);
-        page.holdHostSizeOverNextLayout(600, 800);
-        idle(400);
-        assertTrue(page.isHostSizeHeld());
-        page.finishHostResize();
-        assertFalse(page.isHostSizeHeld());
-    }
-
     /**
      * The display announces every height it is measured at to the X server, so a hold that lets
      * the frame measure it at the frame's new height first, and only then at the held one, sends
@@ -157,58 +120,6 @@ public class X11PaneFrameHostSizeHoldTest {
             View.MeasureSpec.makeMeasureSpec(560, View.MeasureSpec.EXACTLY));
         page.layout(0, 0, 600, 560);
         assertEquals(560, display.getHeight());
-    }
-
-    /**
-     * The wall jumps with the keyboard up: the copy is asked for, and the keyboard leaving grows the
-     * frame before the surface is down. Resized then, the surface has no buffer until X draws one
-     * at the new size, and the wallpaper shows through for those frames (pong, DSPGAP run "j":
-     * surface-changed 1038x2117 between the copy landing and the stand-in's first frame). The
-     * display keeps its size from the copy's request until the surface is down, and then takes
-     * the frame's in one pass.
-     */
-    @Test
-    public void theLiveSurfaceKeepsItsSizeUntilTheStandInHasCoveredIt() {
-        HeightRecorder display = new HeightRecorder(page.getContext());
-        display.setId(R.id.x11_display_view);
-        page.addView(display, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        idle(0);
-        assertEquals(800, display.getHeight());
-
-        SurfaceStandIn still = page.still();
-        assertEquals(SurfaceStandIn.Begin.COPY, still.begin(true, true, 600, 800, 0L));
-        display.heights.clear();
-        relayout(1200);
-        assertFalse("measured at " + display.heights + " while the copy was on its way",
-            display.heights.contains(1200));
-        assertEquals(800, display.getHeight());
-
-        assertEquals(SurfaceStandIn.Copied.SHOW, still.copied(still.copyGeneration(),
-            still.copyEpoch(), true, 600, 800, 16L));
-        relayout(1200);
-        assertFalse("measured at " + display.heights + " while the stand-in covered it",
-            display.heights.contains(1200));
-        assertEquals(800, display.getHeight());
-
-        // The wall comes to rest before the surface went down: the hold goes, in one new pass.
-        page.releaseStill();
-        assertTrue("the display is laid out again at the frame's size", page.isLayoutRequested());
-        relayout(1200);
-        assertEquals(1200, display.getHeight());
-    }
-
-    @Test
-    public void aMotionWithNoLiveSurfaceHoldsNothing() {
-        HeightRecorder display = new HeightRecorder(page.getContext());
-        display.setId(R.id.x11_display_view);
-        page.addView(display, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        idle(0);
-
-        assertEquals(SurfaceStandIn.Begin.NOTHING, page.still().begin(true, false, 600, 800, 0L));
-        relayout(1200);
-        assertEquals(1200, display.getHeight());
     }
 
     private void relayout(int height) {

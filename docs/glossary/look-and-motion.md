@@ -63,6 +63,12 @@ _Avoid_: Prism for this control (the retired third step; since 2026-12-09 Prism 
 
 Shade, a dimmer layer under the tint, was retired on 2026-10-17; a stored value is dropped.
 
+**Effects preset**:
+Low memory, Balanced or Full: a name for where the effects' own switches stand (Reduce idle activity,
+Glass refraction, Live blur, parallax, cursor trail, terminal effect). Picking one moves the switches;
+flipping a switch moves the name, to none for the user's own mix (ADR 0071, `EffectsPreset`).
+_Avoid_: performance mode, low-memory mode, quality level
+
 **Element on glass**:
 A flat fill that stands on another glass and carries text: the rename chip, the scrollback find
 strip, the A–Z tab, the drawer's result veil, a popup's fill. Never glass on glass: a fill of at

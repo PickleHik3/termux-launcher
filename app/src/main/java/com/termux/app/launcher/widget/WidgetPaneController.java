@@ -142,7 +142,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         default void onHomeDoubleTap() { }
         /** A two-finger swipe up ({@code up}) or down on the page's free area. */
         default void onHomeTwoFingerSwipe(boolean up) { }
-        /** Two fingers pinched in on the page's free area: the page overview. */
+        /** Two fingers pinched in on the page's free area: Overview. */
         default void onHomePinchIn() { }
         /**
          * The Home page's content moved sideways under Home's own swipe, or as a page slides in
@@ -719,7 +719,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     // ---- a drag from outside the page (the Dock, its top row) ---------------------------------------
 
-    /** Whether a page of the run in front stands {@code step} away. */
+    /** Whether a Home page stands {@code step} away. */
     public boolean canDragPage(int step) {
         return pane.canDragPage(step);
     }
@@ -757,20 +757,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int before = currentPage;
         setCurrentPage(page);
         if (currentPage != before) pane.slideInFrom(currentPage > before ? 1 : -1);
-    }
-
-    /**
-     * The run of Home pages the one Home frame pages inside (ADR 0015, A2a), global indexes,
-     * both included; {@code last} below 0 for every page.
-     */
-    public void setHomeRun(int first, int last) {
-        pane.setRun(first, last);
-        // Re-bound to another run, the frame turns to that run's arrival page, the end nearest the
-        // page it showed: it never shows one run's page while bound to another (W5).
-        int lo = Math.max(0, first);
-        int hi = last < 0 ? Integer.MAX_VALUE : Math.max(lo, last);
-        if (currentPage < lo) setCurrentPage(lo);
-        else if (currentPage > hi) setCurrentPage(hi);
     }
 
     /**
@@ -918,7 +904,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * The Widgets page's edit pencil, and Home's long-press sheet's Edit pages: one entry,
+     * The Widgets page's edit pencil, and Home's long-press sheet's Edit widgets: one entry,
      * with the same gestures and the same ways out.
      */
     public boolean editWidgets() {
@@ -2386,7 +2372,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     void menuRemovePage() {
         // The sheet offers it only for an empty page, and asks nothing: a page that has gained
-        // something since is not taken away from here (Edit pages asks first).
+        // something since is not taken away from here (Overview asks first).
         if (itemsOnPage(currentPage) > 0) return;
         removePage(currentPage);
     }
@@ -2394,30 +2380,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** How many things page {@code page} holds: widgets, icons and folders. */
     public int itemsOnPage(int page) {
         return widgets.repository().recordsOnPage(page).size();
-    }
-
-    /**
-     * What Overview's card for Home page {@code pageId} is drawn from: the grid and each item's
-     * cells and kind, nothing of the items' own artwork. Null when the page is not there.
-     */
-    @Nullable
-    public com.termux.app.overview.CardFacts.Home overviewFacts(int pageId) {
-        LauncherWidgetRepository repository = widgets.repository();
-        int index = repository.indexOfPage(pageId);
-        if (index < 0) return null;
-        WidgetGridDefinition grid = repository.gridDefinition();
-        List<com.termux.app.overview.CardFacts.Cell> cells = new java.util.ArrayList<>();
-        for (LauncherWidgetRecord record : repository.recordsOnPage(index)) {
-            com.termux.app.overview.CardFacts.CellKind kind = record.isFolder()
-                ? com.termux.app.overview.CardFacts.CellKind.FOLDER
-                : record.kind == LauncherWidgetRecord.Kind.APP
-                    || record.kind == LauncherWidgetRecord.Kind.SHORTCUT
-                    ? com.termux.app.overview.CardFacts.CellKind.ICON
-                    : com.termux.app.overview.CardFacts.CellKind.WIDGET;
-            cells.add(new com.termux.app.overview.CardFacts.Cell(record.cell.left,
-                record.cell.top, record.cell.right, record.cell.bottom, kind));
-        }
-        return new com.termux.app.overview.CardFacts.Home(grid.rows, grid.columns, cells);
     }
 
     /** How many apps the folders on page {@code page} hold between them. */
@@ -2430,7 +2392,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * Edit pages: the page with id {@code pageId} moves to position {@code toIndex} with
+     * The Home page with id {@code pageId} moves to position {@code toIndex} with
      * everything on it. The page on screen follows its page; what else names a page (the floats)
      * follows the Home pages' order through the wall's page store.
      */
@@ -2451,7 +2413,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * Edit pages: the page with id {@code pageId} goes, and with it every widget, icon and folder
+     * The Home page with id {@code pageId} goes, and with it every widget, icon and folder
      * on it (the caller has asked first when it held any); a widget's allocation is given back as
      * its own removal does. Never the last page. False when the page could not be taken away.
      */
@@ -2589,7 +2551,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         render();
     }
 
-    /** Edit pages' Add page: an empty page after the last, kept until something lands on it. */
+    /** Adds an empty page after the last, kept until something lands on it. */
     public int addPage() {
         if (refusedWhileLocked(HomeLayoutLock.Edit.ADD_PAGE)) return -1;
         int appended = widgets.repository().addFreshPage();

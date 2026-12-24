@@ -189,7 +189,7 @@ public enum EditorDoor {
     /**
      * The page's own object, as the page-led doors have always opened it: Home's card on Home,
      * the terminal's over a terminal, the editor at rest over the display. Over the AI page the
-     * caller passes {@code SeamDress.editorLookScreenOf}: Home while Home is shown (Home's card),
+     * caller passes {@code LookScreen.editorLookScreenOf}: Home while Home is shown (Home's card),
      * else the page itself, whose look is the Global one.
      */
     @Nullable

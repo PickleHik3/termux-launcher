@@ -242,17 +242,6 @@ public final class PaneRim {
     }
 
     /**
-     * The Docked opening's line at {@code radiusPx}: the plain line, {@link #STOCK_STROKE_DP} in
-     * {@link #lineColour}, round the insert's own corners. What the lone pane's host draws when
-     * the pane itself wears no border; a pane's own frame gets it through {@link #apply}.
-     */
-    @NonNull
-    public static Drawable openingLine(@NonNull Context context, float radiusPx) {
-        return stroke(Math.max(0f, radiusPx), lineColour(context),
-            context.getResources().getDisplayMetrics().density);
-    }
-
-    /**
      * The plain line's colour: the theme's outline role (so light, dark, black and the scheme's
      * chrome each resolve their own) at the divider's strength. Also the Docked opening's line.
      */

@@ -8,7 +8,7 @@ import androidx.annotation.StringRes;
 import com.termux.R;
 import com.termux.app.settings.InputMethodAdapter;
 import com.termux.app.settings.LiveBlurSettingAdapter;
-import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.EffectsPresetAdapter;
 import com.termux.app.settings.SearchPrefixSettingAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
@@ -115,8 +115,7 @@ final class TrmxSettingWords {
             R.string.setting_media_controls_line);
         put(SettingDeclarations.REDUCE_IDLE.id, R.string.settings_behavior_idle_title,
             R.string.setting_reduce_idle_line);
-        put(LowMemoryPresetAdapter.ID, R.string.setting_low_memory_name,
-            R.string.setting_low_memory_line);
+        put(EffectsPresetAdapter.ID, R.string.effects_title, R.string.effects_line);
         put(SettingDeclarations.GLASS_REFRACTION.id, R.string.settings_performance_glass_refraction_title,
             R.string.setting_glass_refraction_line);
         put(LiveBlurSettingAdapter.ID, R.string.settings_performance_live_blur_title,

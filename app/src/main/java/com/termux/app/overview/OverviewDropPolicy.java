@@ -3,173 +3,19 @@ package com.termux.app.overview;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.page.PageKind;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 
-import java.util.List;
-
 /**
- * Where a held card of Overview may land and what a drop does (spec overview-2026-11-24, "Cards").
- * Pure: it reads the wall as a list of {@link Stop}s in wall order and a <em>gap</em>, a place
- * between two cards (gap 0 before the first, gap n after the last), which {@link #gridGap} finds
- * from the finger on the grid the cards wrap in.
- *
- * <p>On today's wall a Home page goes to any gap that is not inside a Workspace's panes, and a
- * Workspace window goes to any gap among its own row's windows; the other cards stand where they
- * are. A gap beside the held card, or a card with nowhere to go, lands nowhere: a drop there
- * changes nothing. Free ordering of every kind arrives with the three-kind wall.
- *
- * <p>Overview shows the stack ({@link StackOverviewModel}) and a held pane
- * card lands by {@link #stackDrop}: onto another card it joins it as a tab, onto another row it
- * moves there.
+ * Where a held card of Overview lands ({@link StackOverviewModel}), pure: onto another card it joins
+ * that pane as a tab, onto another row it moves there ({@link #stackDrop}); a whole window only moves
+ * ({@link #windowDrop}).
  */
 public final class OverviewDropPolicy {
 
     private OverviewDropPolicy() { }
 
-    /** No landing place. */
-    public static final int NONE = -1;
-
-    /** One card of the strip, as the policy needs it. */
-    public static final class Stop {
-        @NonNull public final PageKind kind;
-        /** The wall page the card stands for. */
-        public final int pageId;
-        /** A pane card's place in the Workspace's row; -1 for every other card. */
-        public final int window;
-
-        public Stop(@NonNull PageKind kind, int pageId, int window) {
-            this.kind = kind;
-            this.pageId = pageId;
-            this.window = window;
-        }
-
-        boolean isWindow() {
-            return window >= 0 && (kind == PageKind.TERMINAL || kind == PageKind.LINUX);
-        }
-    }
-
-    /** What a drop does. */
-    public enum Type {
-        /** Nothing changes. */
-        NONE,
-        /** A pane moves within its row: {@link Drop#from} to {@link Drop#to}, final places. */
-        WINDOW,
-        /** A wall page moves to stand just before or after {@link Drop#refPageId}. */
-        PAGE
-    }
-
-    /** The outcome of a drop. */
-    public static final class Drop {
-        @NonNull public final Type type;
-        public final int from;
-        public final int to;
-        public final int pageId;
-        public final int refPageId;
-        /** The page lands after {@link #refPageId}, not before it. */
-        public final boolean after;
-
-        Drop(@NonNull Type type, int from, int to, int pageId, int refPageId, boolean after) {
-            this.type = type;
-            this.from = from;
-            this.to = to;
-            this.pageId = pageId;
-            this.refPageId = refPageId;
-            this.after = after;
-        }
-
-        static final Drop NOTHING = new Drop(Type.NONE, -1, -1, -1, -1, false);
-    }
-
-    /** Whether the card at {@code from} can be dragged at all. */
-    public static boolean canDrag(@NonNull List<Stop> strip, int from) {
-        if (from < 0 || from >= strip.size()) return false;
-        Stop held = strip.get(from);
-        return held.kind == PageKind.HOME || held.isWindow();
-    }
-
-    /**
-     * The gap a card held from {@code from} would land in when the finger is at {@code gap}, or
-     * {@link #NONE}: a gap inside a Workspace's panes moves to the nearer end for a Home page,
-     * and is the only kind of gap a pane may take.
-     */
-    public static int landing(@NonNull List<Stop> strip, int from, int gap) {
-        int n = strip.size();
-        if (!canDrag(strip, from) || gap < 0 || gap > n) return NONE;
-        int landing = gap;
-        if (strip.get(from).isWindow()) {
-            if (gap < runStart(strip, from) || gap > runEnd(strip, from)) return NONE;
-        } else if (gap > 0 && gap < n && sameRow(strip, gap - 1, gap)) {
-            // Strictly inside a row of panes is not a place for a page: the nearer end.
-            int start = runStart(strip, gap);
-            int end = runEnd(strip, gap);
-            landing = gap - start <= end - gap ? start : end;
-        }
-        return landing == from || landing == from + 1 ? NONE : landing;
-    }
-
-    /** What dropping the card held from {@code from} at {@code gap} does. */
-    @NonNull
-    public static Drop drop(@NonNull List<Stop> strip, int from, int gap) {
-        int landing = landing(strip, from, gap);
-        if (landing == NONE) return Drop.NOTHING;
-        Stop held = strip.get(from);
-        int placed = landing > from ? landing - 1 : landing;
-        if (held.isWindow()) {
-            int start = runStart(strip, from);
-            return new Drop(Type.WINDOW, from - start, placed - start, held.pageId, -1, false);
-        }
-        int n = strip.size();
-        boolean after = landing >= n;
-        int ref = strip.get(after ? n - 1 : landing).pageId;
-        return new Drop(Type.PAGE, from, placed, held.pageId, ref, after);
-    }
-
-    /**
-     * The gap the finger at ({@code x}, {@code y}) points at in a grid of {@code count} cells that
-     * wraps at {@code columns}, cells {@code cellWidth} x {@code cellHeight} with {@code gap}
-     * between them across and down, its first cell's corner at (0, 0): the finger's grid row (the
-     * nearest), then how many of that row's cells have their middle before it. The gap at the end
-     * of a row and the start of the next is one gap.
-     */
-    public static int gridGap(float x, float y, int count, int columns, float cellWidth,
-                              float cellHeight, float gap) {
-        if (count <= 0 || columns <= 0) return 0;
-        int row = gridRow(y, count, columns, cellHeight, gap);
-        int first = row * columns;
-        int inRow = Math.min(columns, count - first);
-        float pitch = cellWidth + gap;
-        int before = 0;
-        for (int i = 0; i < inRow; i++) {
-            if (i * pitch + cellWidth / 2f < x) before = i + 1;
-        }
-        return first + before;
-    }
-
-    /** The grid row nearest {@code y}, clamped to the rows {@code count} cells take. */
-    public static int gridRow(float y, int count, int columns, float cellHeight, float gap) {
-        if (count <= 0 || columns <= 0) return 0;
-        int rows = (count + columns - 1) / columns;
-        float pitch = cellHeight + gap;
-        int row = pitch <= 0f ? 0 : (int) Math.floor((y + gap / 2f) / pitch);
-        return Math.max(0, Math.min(rows - 1, row));
-    }
-
-    /**
-     * Whether the landing mark for {@code landing} stands after the cell before it rather than
-     * before the cell at it: at the end of everything, or at a row's start when the finger is
-     * still on the row above.
-     */
-    public static boolean markAfter(int landing, int count, int columns, int fingerRow) {
-        if (landing <= 0) return false;
-        if (landing >= count) return true;
-        return columns > 0 && landing % columns == 0 && fingerRow == (landing - 1) / columns;
-    }
-
-    // ---- The stack's Overview (#430) -------------------------------------------------------------
-
-    /** What letting go of a held pane card on the stack's Overview does. */
+    /** What letting go of a held pane card does. */
     public static final class StackDrop {
         public enum Type {
             /** Nothing changes. */
@@ -264,24 +110,5 @@ public final class OverviewDropPolicy {
         if (finger < start + band) return -maxStep * Math.min(1f, (start + band - finger) / band);
         if (finger > end - band) return maxStep * Math.min(1f, (finger - (end - band)) / band);
         return 0f;
-    }
-
-    private static boolean sameRow(@NonNull List<Stop> strip, int a, int b) {
-        return strip.get(a).isWindow() && strip.get(b).isWindow()
-            && strip.get(a).pageId == strip.get(b).pageId;
-    }
-
-    /** The first card of the row of panes that card {@code at} is in. */
-    private static int runStart(@NonNull List<Stop> strip, int at) {
-        int i = at;
-        while (i > 0 && sameRow(strip, i - 1, at)) i--;
-        return i;
-    }
-
-    /** One past the last card of the row of panes that card {@code at} is in. */
-    private static int runEnd(@NonNull List<Stop> strip, int at) {
-        int i = at + 1;
-        while (i < strip.size() && sameRow(strip, i, at)) i++;
-        return i;
     }
 }

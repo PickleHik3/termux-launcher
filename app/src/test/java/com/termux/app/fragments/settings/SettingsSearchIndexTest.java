@@ -61,8 +61,6 @@ public class SettingsSearchIndexTest {
     @Test
     public void rowsAreFoundOnThePagesTheyMovedTo() {
         SettingsSearchIndex index = index();
-        assertFirst(index, "lazy mode", PAGES + "PerformancePreferencesFragment", "lazy_mode");
-        assertFirst(index, "low-memory preset", PAGES + "PerformancePreferencesFragment", "low_memory_preset");
         assertFirst(index, "keep clear of the camera", PAGES + "StatusBarPreferencesFragment",
             "status_bar_cutout_mode");
         assertFirst(index, "tools that follow", PAGES + "TuiAppThemesPreferencesFragment",
@@ -90,8 +88,8 @@ public class SettingsSearchIndexTest {
     @Test
     public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {
         SettingsSearchIndex index = index();
-        assertNotNull("on words", firstRow(index.search("slides with your pages", null, 40), "Wallpaper scrolls with pages"));
-        assertNotNull("off words", firstRow(index.search("wallpaper stays put", null, 40), "Wallpaper scrolls with pages"));
+        assertNotNull("on words", firstRow(index.search("must send the bearer token", null, 40), "Require API token"));
+        assertNotNull("off words", firstRow(index.search("accepted without a token", null, 40), "Require API token"));
     }
 
     /**

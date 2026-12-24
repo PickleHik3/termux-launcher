@@ -162,6 +162,17 @@ public final class SegmentedPillPreference extends Preference {
         notifyChanged();
     }
 
+    /**
+     * Lights {@code value}'s segment ({@link #VALUE_NONE} for none) without saving it: a row that
+     * names where other settings stand follows them.
+     */
+    public void showValue(@NonNull String value) {
+        String shown = normalize(value);
+        if (shown.equals(mValue)) return;
+        mValue = shown;
+        notifyChanged();
+    }
+
     /** How many segments the current set has — a test's way of confirming a portrait/landscape
      *  segment swap actually took, without reaching into the bound view. */
     @VisibleForTesting
@@ -178,6 +189,7 @@ public final class SegmentedPillPreference extends Preference {
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
+        SettingsLayoutUtils.keepTitleColor(holder);
         View trackView = holder.findViewById(R.id.segmented_pill_track);
         MaterialButton[] buttons = findButtons(holder);
         if (!(trackView instanceof MaterialButtonToggleGroup) || buttons == null) return;

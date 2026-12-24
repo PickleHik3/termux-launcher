@@ -1,9 +1,11 @@
 package com.termux.app.terminal;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
 import android.os.Looper;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
@@ -13,8 +15,10 @@ import com.termux.view.TerminalView;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -26,12 +30,12 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 /**
- * Output arriving at a terminal the wall is not showing must not repaint it.
+ * Output arriving at a pane nobody can see must not repaint it.
  *
- * <p>The place the user is on is not the activity's visibility: the launcher is fully in the
- * foreground on its Widgets place while a shell floods a terminal a whole page away. Everything but
- * the drawing keeps running — the activity is still told about the output — and the pane is drawn
- * exactly once when the terminal can be seen again, however many bursts it missed.
+ * <p>Where the user is is not the activity's visibility: the launcher is fully in the foreground on
+ * Home while a shell floods a pane on a Workspace. Everything but the drawing keeps running, the
+ * activity is still told about the output, and the pane knows it is owed one draw, which it makes
+ * as it comes into sight (TilingDesktopTest).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -48,7 +52,7 @@ public class TerminalScreenUpdateDeferralTest {
             super(context, host);
         }
 
-        /** When set, {@link #paneCanBeSeen} answers this instead of asking the view hierarchy. */
+        /** When set, {@link #paneCanBeSeen} answers this instead of asking the view. */
         Boolean paneVisibleOverride;
 
         @Override
@@ -93,7 +97,7 @@ public class TerminalScreenUpdateDeferralTest {
 
     @Test
     public void outputWhileAnotherPlaceIsShowingNeverRedrawsTheTerminal() {
-        host.terminalPlaceOnScreen = false;
+        client.paneVisibleOverride = false;
 
         for (int i = 0; i < 5; i++) client.onTextChanged(session);
         drainMainLooper();
@@ -119,37 +123,8 @@ public class TerminalScreenUpdateDeferralTest {
     }
 
     @Test
-    public void theTerminalComingBackDrawsEachDeferredPaneExactlyOnce() {
-        host.terminalPlaceOnScreen = false;
-        for (int i = 0; i < 5; i++) client.onTextChanged(session);
-        drainMainLooper();
-
-        host.terminalPlaceOnScreen = true;
-        client.onTerminalPlaceMayBeVisible();
-        drainMainLooper();
-
-        assertEquals(1, client.updatesFor(view));
-
-        // The wall keeps moving and keeps telling us so; nothing is owed, so nothing is drawn.
-        client.onTerminalPlaceMayBeVisible();
-        client.onTerminalPlaceMayBeVisible();
-        drainMainLooper();
-        assertEquals(1, client.updatesFor(view));
-    }
-
-    @Test
-    public void aReturnWithNothingDeferredDrawsNothing() {
-        host.terminalPlaceOnScreen = true;
-
-        client.onTerminalPlaceMayBeVisible();
-        drainMainLooper();
-
-        assertEquals(0, client.updatesFor(view));
-    }
-
-    @Test
     public void outputWhileTheTerminalIsShowingStillCoalescesToOneRedraw() {
-        host.terminalPlaceOnScreen = true;
+        client.paneVisibleOverride = true;
 
         for (int i = 0; i < 5; i++) client.onTextChanged(session);
         drainMainLooper();
@@ -163,29 +138,25 @@ public class TerminalScreenUpdateDeferralTest {
     }
 
     @Test
-    public void aPostedRedrawThatFindsTheWallGoneIsHeldUntilTheTerminalReturns() {
-        host.terminalPlaceOnScreen = true;
+    public void aPostedRedrawThatFindsThePaneGoneIsOwedToo() {
+        client.paneVisibleOverride = true;
         client.onTextChanged(session);
-        // The wall left between the post and the frame it was posted for.
-        host.terminalPlaceOnScreen = false;
+        // The pane left between the post and the frame it was posted for.
+        client.paneVisibleOverride = false;
         drainMainLooper();
 
         assertEquals(0, client.updatesFor(view));
-
-        host.terminalPlaceOnScreen = true;
-        client.onTerminalPlaceMayBeVisible();
-        drainMainLooper();
-        assertEquals(1, client.updatesFor(view));
+        assertTrue(view.isScreenMissed());
     }
 
     @Test
-    public void everySplitPaneIsDeferredAndReturnedOnItsOwn() {
+    public void everyPaneIsOwedItsOwnDraw() {
         Context context = FakeTerminalHost.testContext();
         TerminalSession second = session();
         TerminalView secondView = new TerminalView(context, null);
         host.sessionViews.put(session, view);
         host.sessionViews.put(second, secondView);
-        host.terminalPlaceOnScreen = false;
+        client.paneVisibleOverride = false;
 
         for (int i = 0; i < 4; i++) {
             client.onTextChanged(session);
@@ -194,65 +165,53 @@ public class TerminalScreenUpdateDeferralTest {
         drainMainLooper();
         assertEquals(0, client.updatesFor(view));
         assertEquals(0, client.updatesFor(secondView));
-
-        host.terminalPlaceOnScreen = true;
-        client.onTerminalPlaceMayBeVisible();
-        drainMainLooper();
-
-        assertEquals(1, client.updatesFor(view));
-        assertEquals(1, client.updatesFor(secondView));
-    }
-
-    @Test
-    public void aStoppedActivityDropsWhatWasDeferredRatherThanDrawingItLater() {
-        host.terminalPlaceOnScreen = false;
-        client.onTextChanged(session);
-        drainMainLooper();
-
-        client.onStop();
-        host.terminalPlaceOnScreen = true;
-        client.onTerminalPlaceMayBeVisible();
-        drainMainLooper();
-
-        // onStart draws the focused view itself, so a held redraw would be a second one.
-        assertEquals(0, client.updatesFor(view));
+        assertTrue(view.isScreenMissed());
+        assertTrue(secondView.isScreenMissed());
     }
 
     /**
-     * The wall's page is bookkeeping, and when it disagrees with what the user is looking at the
-     * pane must still be painted. Believing the wall alone is what strands the terminal: output is
-     * filed for a redraw only a later wall movement delivers, so the screen sits frozen until
-     * something jogs it — opening the keyboard is what people find.
+     * A split's new pane slides in from outside its frame. Its first prompt is drawn then: nothing
+     * tells the pane when the slide has brought it in, so a draw put off here was never made.
      */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    public void aPaneTheHierarchySaysIsShowingIsDrawnEvenWhenTheWallDisagrees() {
-        host.terminalPlaceOnScreen = false;
-        client.paneVisibleOverride = Boolean.TRUE;
+    public void aPaneStillSlidingInDrawsItsFirstOutput() {
+        FrameLayout page = showPane();
+        view.setTranslationY(page.getHeight());
 
         client.onTextChanged(session);
-        shadowOf(Looper.getMainLooper()).idle();
+        drainMainLooper();
 
-        assertEquals("a visible pane is painted whatever the wall's page says",
-            1, client.updatesFor(view));
+        assertEquals(1, client.updatesFor(view));
     }
 
-    /** With both in agreement that nothing is showing, the saved repaints are still saved. */
+    /** A column pulled partly into view and held there: its terminal is told at the next render. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
-    public void aPaneNeitherTheWallNorTheHierarchyShowsIsStillDeferred() {
-        host.terminalPlaceOnScreen = false;
-        client.paneVisibleOverride = Boolean.FALSE;
-
+    public void aPaneHeldPartlyInViewKeepsDrawing() {
+        FrameLayout page = showPane();
+        view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, true);
+        view.setTranslationX(page.getWidth());
         client.onTextChanged(session);
-        shadowOf(Looper.getMainLooper()).idle();
+        drainMainLooper();
+        assertEquals("off the screen", 0, client.updatesFor(view));
 
-        assertEquals("nothing is painted for a pane nobody can see", 0, client.updatesFor(view));
+        view.setTranslationX(page.getWidth() * 0.7f);
+        client.onTextChanged(session);
+        drainMainLooper();
+        assertEquals(1, client.updatesFor(view));
+    }
 
-        client.paneVisibleOverride = Boolean.TRUE;
-        host.terminalPlaceOnScreen = true;
-        client.onTerminalPlaceMayBeVisible();
-
-        assertEquals("and the pane owed a frame gets exactly one on return",
-            1, client.updatesFor(view));
+    /** The pane on a window that shows, filling its page. */
+    private FrameLayout showPane() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout page = new FrameLayout(activity);
+        activity.setContentView(page);
+        page.addView(view);
+        drainMainLooper();
+        page.layout(0, 0, 400, 800);
+        view.layout(0, 0, 400, 800);
+        return page;
     }
 
     /**
@@ -264,7 +223,7 @@ public class TerminalScreenUpdateDeferralTest {
     @Test
     public void lazyModeRedrawsAPaneThatIsOffTheWindowWhenItsOutputArrives() {
         host.preferences.setLazyModeEnabled(true);
-        host.terminalPlaceOnScreen = true;
+        client.paneVisibleOverride = true;
 
         client.onTextChanged(session);
         drainMainLooper();

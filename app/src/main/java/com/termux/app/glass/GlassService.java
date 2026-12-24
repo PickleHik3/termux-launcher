@@ -27,10 +27,9 @@ import java.util.Set;
  * ({@link GlassEntry}) and is told its kind; the service owns the grant, when it changes and the
  * commit. A surface decides nothing about timing.
  *
- * <p>Kinds change only on a policy event ({@link #setLiveOn}, {@link #setMemoryShort},
- * {@link #setCompositorOn}, a Live slot freeing), applied at once: the change books a frame, and
- * that frame's glass commit, the frame table's last step, re-dresses each surface whose kind moved,
- * back to front. The same commit then records the Live layers ({@link LiveCore}); while a Live
+ * <p>Kinds change only on a policy event ({@link #setLiveOn}, {@link #setMemoryShort}, a Live slot
+ * freeing), applied at once: the change books a frame, and that frame's glass commit, the frame
+ * table's last step, re-dresses each surface whose kind moved, back to front. The same commit then records the Live layers ({@link LiveCore}); while a Live
  * picture is held it is armed to run on every drawn frame, so at rest, with nothing drawing, it
  * costs nothing.</p>
  */
@@ -326,26 +325,12 @@ public final class GlassService {
         return join(view, seat, GlassKind.WALLPAPER, followerPriority(view, seat), frame, null);
     }
 
-    /**
-     * {@code view} joins at {@code seat}, asking for {@code wants}: the kind it is granted now is
-     * {@link GlassHandle#kind}, and {@code redress} hears each move after. {@code frame}, when
-     * given, is asked on every drawn frame. The service names and places it: in the layer the view
-     * stands in, else its seat's ({@link #layerOf}); a Compositor glass on the ground, under the
-     * window, where the system draws it.
-     */
-    @NonNull
-    public GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
-                            @NonNull GlassKind wants, @Nullable GlassEntry.Frame frame,
-                            @Nullable Redress redress) {
-        return join(view, seat, wants, seat.priority, frame, redress);
-    }
-
     @NonNull
     private GlassHandle join(@NonNull View view, @NonNull GlassSeat seat,
                              @NonNull GlassKind wants, int priority,
                              @Nullable GlassEntry.Frame frame, @Nullable Redress redress) {
         String element = name(seat);
-        WindowLayer layer = wants == GlassKind.COMPOSITOR ? WindowLayer.GROUND : layerOf(view, seat);
+        WindowLayer layer = layerOf(view, seat);
         register(new GlassEntry(element, view, wants, priority, layer, frame), redress);
         return new GlassHandle(this, element, view, seat, layer, priority, false, false);
     }
@@ -651,12 +636,6 @@ public final class GlassService {
     /** A memory trim let the blur frames go, or the window came back after one. */
     public void setMemoryShort(boolean memoryShort) {
         mRegistry.setMemoryShort(memoryShort);
-        afterGrants();
-    }
-
-    /** Whether the system can blur behind the window now. */
-    public void setCompositorOn(boolean on) {
-        mRegistry.setCompositorOn(on);
         afterGrants();
     }
 

@@ -36,14 +36,6 @@ public final class FirstDrawGate {
 
     private FirstDrawGate() { }
 
-    /** A gate that is open already: what is added to it runs at once. */
-    @NonNull
-    public static FirstDrawGate opened() {
-        FirstDrawGate gate = new FirstDrawGate();
-        gate.mOpen = true;
-        return gate;
-    }
-
     /** A gate that opens once the window {@code view} is in has drawn again. */
     @NonNull
     public static FirstDrawGate afterNextDraw(@NonNull View view) {

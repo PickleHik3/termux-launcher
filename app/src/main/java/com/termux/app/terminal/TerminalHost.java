@@ -269,18 +269,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     }
 
     /**
-     * Whether the terminal place's pixels can be on screen: the wall rests on the terminal, or it
-     * is moving and the terminal may be sliding into or out of the frame. False only while another
-     * place — Widgets, Display — is at rest in front of it.
-     *
-     * <p>Coarser than {@link #isVisible()}, which is the activity's own foreground state: the
-     * activity can be fully in the foreground with the terminal a whole page away.
-     */
-    default boolean isTerminalPlaceOnScreen() {
-        return true;
-    }
-
-    /**
      * The shell the user is looking at: the focused pane of the Workspace or Home page in front,
      * while the launcher is on screen. Null when that pane is no terminal, or there is none. The
      * default is the current session, for a host that does not model places.
@@ -414,12 +402,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         /** The primary shell of the visible tab, which is what the drawer keys off. */
         @Nullable TerminalSession currentTabPrimary();
 
-        /** The launcher's tmux-style number of the focused session, or 0 when there is none. */
-        int currentNumber();
-
-        /** The launcher's tmux-style number of {@code shell}'s session, or 0 when untracked. */
-        int numberOf(@Nullable TerminalSession shell);
-
         /** The name of {@code shell}'s session, or null when it is unnamed. */
         @Nullable String nameOf(@Nullable TerminalSession shell);
     }
@@ -438,15 +420,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** A shell a plug-in or script started opens as a tile without taking the focus ("keep current session"). */
     default void adoptShellQuietly(TerminalSession session) {}
-
-    /** Snapshots the outgoing terminal so an arrival has something to slide away. */
-    void captureTerminalDeparture();
-
-    /** The horizontal session-travel arrival, in the direction the list was walked. */
-    void animateSessionArrival(int direction);
-
-    /** The vertical arrival a created or closed session gets. */
-    void animateSessionLifecycleArrival(int direction);
 
     boolean resetCurrentSession();
 
@@ -477,18 +450,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * (shell named {@code sessionName}, null for unnamed); false leaves the launch to the caller.
      */
     default boolean openNewTerminalOnHome(@Nullable String sessionName) { return false; }
-
-    /** How many windows the current row has, the display window's included. */
-    int currentWindowCount();
-
-    /** The row place of the window in front, as the window strip counts it, or -1. */
-    int currentWindowIndex();
-
-    /**
-     * Whether the window in front of the current row is the display window, which has no panes:
-     * the pane and window-content actions answer that plainly rather than acting behind it.
-     */
-    default boolean isDisplayWindowInFront() { return false; }
 
     /** Opens the rename editor for {@code target}. */
     boolean beginTerminalRename(@NonNull TerminalRenameTarget target);
@@ -629,14 +590,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * is listening now.
      */
     default boolean toggleVoiceDictation() {
-        return false;
-    }
-
-    /**
-     * Turns minimal mode on or off, as the corner tab's minimal button does, from any page.
-     * Answers whether minimal mode is on now.
-     */
-    default boolean toggleMinimalMode() {
         return false;
     }
 

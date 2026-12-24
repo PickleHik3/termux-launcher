@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.os.Build;
 
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -30,30 +29,6 @@ public class LinuxWindowRowTest {
         assertFalse(LinuxWindowRow.ownsPage(4L, true));
         assertTrue(LinuxWindowRow.ownsPage(4L, false));
         assertTrue(LinuxWindowRow.ownsPage(0L, false));
-    }
-
-    @Test
-    public void onlyTheBoundWindowOnOrNextToTheScreenHoldsASurface() {
-        assertTrue(LinuxWindowRow.holdsSurface(true, 4, 4));
-        assertTrue(LinuxWindowRow.holdsSurface(true, 4, 3));
-        assertTrue(LinuxWindowRow.holdsSurface(true, 4, 5));
-        // Off the neighbours: no buffers.
-        assertFalse(LinuxWindowRow.holdsSurface(true, 4, 2));
-        assertFalse(LinuxWindowRow.holdsSurface(true, 4, 0));
-        // Not bound to the view: never.
-        assertFalse(LinuxWindowRow.holdsSurface(false, 4, 4));
-        assertFalse(LinuxWindowRow.holdsSurface(true, -1, 4));
-    }
-
-    @Test
-    public void goToTerminalFromALinuxPageFindsTheNearestTerminalWindow() {
-        // [t1] [gtk] [t2]: the earlier one wins the tie.
-        assertEquals(0, LinuxWindowRow.nearestTerminalPlace(1, new boolean[] {false, true, false}));
-        // [gtk] [gtk] [t1]
-        assertEquals(2, LinuxWindowRow.nearestTerminalPlace(0, new boolean[] {true, true, false}));
-        // Only Linux windows: nothing to go to.
-        assertEquals(-1, LinuxWindowRow.nearestTerminalPlace(0, new boolean[] {true, true}));
-        assertEquals(-1, LinuxWindowRow.nearestTerminalPlace(0, new boolean[0]));
     }
 
     @Test
@@ -158,24 +133,6 @@ public class LinuxWindowRowTest {
         assertEquals(1036, LinuxWindowRow.scaleWidth(false, 1036, 1036));
         assertEquals(954, LinuxWindowRow.scaleWidth(false, 954, 1036));
         assertEquals(954, LinuxWindowRow.scaleWidth(true, 954, 0));
-    }
-
-    /** About Xfce on pong: a 1552x1294 minimum in a 1231x1558 slot is cut off unless shown whole. */
-    @Test
-    public void aWindowOverItsSlotOnEitherAxisIsShownWholeAndOneThatFitsFillsIt() {
-        assertTrue(LinuxWindowRow.overflowsSlot(1231, 1558, 1552, 1294));
-        assertTrue(LinuxWindowRow.overflowsSlot(1231, 1558, 1000, 1600));
-        assertFalse(LinuxWindowRow.overflowsSlot(1231, 1558, 1231, 1558));
-        assertFalse(LinuxWindowRow.overflowsSlot(1231, 1558, 800, 600));
-        // Not drawn yet, or the slot not laid out: it fills the slot.
-        assertFalse(LinuxWindowRow.overflowsSlot(1231, 1558, 0, 0));
-        assertFalse(LinuxWindowRow.overflowsSlot(0, 0, 1552, 1294));
-        // The frame it is shown in is the Fixed one: uniformly scaled, centred.
-        int[] out = new int[4];
-        float scale = LinuxWindowRow.fixedFrame(1231, 1558, 1552, 1294, out);
-        assertEquals(1231f / 1552f, scale, 1e-6f);
-        assertEquals(1231, out[2]);
-        assertTrue(out[3] <= 1558);
     }
 
     /**

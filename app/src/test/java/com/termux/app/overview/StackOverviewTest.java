@@ -31,8 +31,6 @@ import com.termux.app.launcher.popup.AppMenuCard;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.PaneSpec;
-import com.termux.app.wall.pageswitch.PageBarModel;
-import com.termux.app.wall.pageswitch.PageSwitchTargets;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -48,7 +46,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Overview under the Trmx switch (#430) through Overview's own doors: a row per place, a tap goes
+ * Overview (#430) through Overview's own doors: a row per place, a tap goes
  * to a pane or a place, a drag moves a pane or makes tabs, and Back closes it.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -58,7 +56,7 @@ public class StackOverviewTest {
     private FrameLayout mPages, mChrome, mSheets;
     private View mDesktop, mBar;
     private static final int BAR_PX = 140;
-    private OverviewController mController;
+    private StackOverview mController;
     private TilingStack mStack;
     private final List<String> mAsked = new ArrayList<>();
     private com.termux.app.tiling.StackAxis mAxis = com.termux.app.tiling.StackAxis.BELOW;
@@ -102,8 +100,8 @@ public class StackOverviewTest {
         mThird = mStack.openIn(Place.workspace(2), PaneSpec.shell("/home"), false);
         mStack.focusPane(mSecond);
 
-        mController = new OverviewController(activity, new V1Host());
-        StackOverview overview = new StackOverview(activity, new StackOverview.Host() {
+        StackOverview overview = new StackOverview(activity);
+        overview.attach(new StackOverview.Host() {
             @NonNull @Override public TilingStack stack() { return mStack; }
             @Nullable @Override public String titleOf(long paneId) { return mTitles.get(paneId); }
             @Override public boolean wakeLockHeld() { return mAwake; }
@@ -229,8 +227,7 @@ public class StackOverviewTest {
                 mAsked.add("ai page " + on);
             }
         });
-        mController.setStack(overview);
-        mStackOverview = overview;
+        mController = overview;
         // The control bar and its handle stand in the pages layer, at the bottom, beside the desktop.
         mDesktop = new View(activity);
         mPages.addView(mDesktop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -282,19 +279,19 @@ public class StackOverviewTest {
 
         mAwake = true;
         mAwakePane = mThird;
-        mStackOverview.onWakeLockChanged();
+        mController.onWakeLockChanged();
         assertEquals(1, described("Terminal in Workspace 2, Keeps the phone awake").size());
         assertEquals(View.GONE, described("Keeps the phone awake").get(0).getVisibility());
 
         mStack.close(mThird);
         mAwakePane = TilingStack.NO_PANE;
-        mStackOverview.onWakeLockChanged();
+        mController.onWakeLockChanged();
         assertEquals(0, described("Terminal in Workspace 2, Keeps the phone awake").size());
         assertEquals("held on with its pane gone", View.VISIBLE,
             described("Keeps the phone awake").get(0).getVisibility());
 
         mAwake = false;
-        mStackOverview.onWakeLockChanged();
+        mController.onWakeLockChanged();
         assertEquals(View.GONE, described("Keeps the phone awake").get(0).getVisibility());
     }
 
@@ -357,7 +354,7 @@ public class StackOverviewTest {
         assertTrue(sheetBottom() <= bar[1] - 200);
 
         mBarRestTop = bar[1];
-        mStackOverview.barMoved();
+        mController.barMoved();
         idle();
 
         assertTrue("the sheet came down with the bar", sheetBottom() > bar[1] - 200);
@@ -384,7 +381,7 @@ public class StackOverviewTest {
         int roomBefore = rows.getHeight();
         // The bar rises by most of the room, leaving it room for one row and a little.
         mBarRestTop = bar[1] - Math.max(0, roomBefore - 180);
-        mStackOverview.barMoved();
+        mController.barMoved();
         idle();
         assertTrue("the room shrank: " + rows.getHeight() + " from " + roomBefore,
             rows.getHeight() < roomBefore && rows.getHeight() > 0);
@@ -469,7 +466,7 @@ public class StackOverviewTest {
         idle();
 
         mBarRestTop = bar[1] - Math.max(0, rows.getHeight() - 180);
-        mStackOverview.barMoved();
+        mController.barMoved();
         idle();
 
         assertEquals("the scroll stays where the user put it", 0, rows.getScrollY());
@@ -503,7 +500,7 @@ public class StackOverviewTest {
             row = (View) row.getParent();
         }
         mBarRestTop = barTop - Math.max(0, rows.getHeight() - row.getHeight() * 2 / 3);
-        mStackOverview.barMoved();
+        mController.barMoved();
         idle();
 
         assertTrue("shorter than a row", rows.getHeight() > 0 && rows.getHeight() < row.getHeight());
@@ -529,7 +526,7 @@ public class StackOverviewTest {
         rows.scrollTo(0, 0);
         idle();
         mBarRestTop = bar[1] - Math.max(0, rows.getHeight() - 180);
-        mStackOverview.barMoved();
+        mController.barMoved();
         idle();
         return rows.getScrollY();
     }
@@ -829,10 +826,6 @@ public class StackOverviewTest {
         assertTrue(views.get(0) instanceof StackOverviewView);
     }
 
-    @Test public void theWallsPullBringsNothingInUnderTheSwitch() {
-        assertFalse(mController.wallEdge().available());
-    }
-
     @Test public void aTapOnASavedWorkspaceOpensIt() {
         mSaved.add(SavedCard.of("dev", savedOneShell()));
         mController.open();
@@ -886,7 +879,7 @@ public class StackOverviewTest {
 
     @Test public void escapeClosesOverviewAndHandsTheKeyboardClaimBack() {
         final int[] claims = {0};
-        StackOverview stack = stackOf(mController);
+        StackOverview stack = mController;
         stack.setOnClaimChanged(() -> claims[0]++);
         mController.open();
         idle();
@@ -1135,10 +1128,10 @@ public class StackOverviewTest {
         long t = SystemClock.uptimeMillis();
         v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
         assertTrue("held, it opens its menu", v.performLongClick());
-        assertNotNull(mStackOverview.menuShown());
+        assertNotNull(mController.menuShown());
         v.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, (downX + x) / 2f, (downY + y) / 2f, 0));
         v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y, 0));
-        assertNull("the menu goes as the finger moves on", mStackOverview.menuShown());
+        assertNull("the menu goes as the finger moves on", mController.menuShown());
         v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, lastAction, x, y, 0));
         idle();
         assertEquals("nothing of the carry is left", 1, ((ViewGroup) mSheets.getChildAt(0)).getChildCount());
@@ -1390,7 +1383,7 @@ public class StackOverviewTest {
 
     /** The Display place is added and taken away on the test's stack. */
     private void useDisplayEdit() {
-        mStackOverview.setDisplayPlaceEdit(new com.termux.app.tiling.DisplayPlaceEdit() {
+        mController.setDisplayPlaceEdit(new com.termux.app.tiling.DisplayPlaceEdit() {
             @Override public int addDisplayPlace(int number) { return mStack.addDisplayPlace(number); }
             @Override public boolean removeDisplayPlace() { return mStack.removeDisplayPlace(); }
         });
@@ -1642,7 +1635,7 @@ public class StackOverviewTest {
     @NonNull
     private AppMenuCard shownMenu() {
         idle();
-        AppMenuCard menu = mStackOverview.menuShown();
+        AppMenuCard menu = mController.menuShown();
         assertNotNull("a hold menu shows", menu);
         assertTrue("it opens below what was held, clear of the header", menu.opensBelow);
         return menu;
@@ -1870,27 +1863,27 @@ public class StackOverviewTest {
         assertNotNull(text("htop"));
     }
 
-    @Test public void theHomePageDoorsKeepTheWallsEditor() {
-        mController.openWall();
+    @Test public void nothingOpensBeforeTheDesktopIsThere() {
+        StackOverview early = new StackOverview((Activity) mSheets.getContext());
+        early.prepareOpen();
         idle();
+        early.open();
+        early.toggle();
 
-        assertTrue(mController.isOpen());
-        assertTrue("v1's Overview with its page controls", mSheets.getChildAt(0) instanceof OverviewView);
-        mController.toggle();
+        assertFalse(early.isOpen());
+        assertFalse(early.onBack());
         assertAtRest();
     }
 
-    @Test public void aTapOnACardSpendsASettingsReturn() {
-        int[] returned = {0};
-        mController.setBackReturn(() -> returned[0]++);
+    @Test public void theHomeExitShowsTheBarBeforeTheScreenGoes() {
         mController.open();
         idle();
-        card(mThird).performClick();
-
-        mController.open();
-        assertTrue(mController.onBack());
-
-        assertEquals("Back from the bar's Overview stays here", 0, returned[0]);
+        assertEquals(0f, mChrome.getAlpha(), 0f);
+        mController.exitStarted(300L);
+        assertTrue(mController.isOpen());
+        assertEquals("the page is revealed whole", 1f, mChrome.getAlpha(), 0f);
+        mController.closeImmediately(com.termux.app.chrome.OverlayRegistry.CloseReason.HOME);
+        assertAtRest();
     }
 
     // ---- helpers ---------------------------------------------------------------------------------
@@ -1995,12 +1988,6 @@ public class StackOverviewTest {
         idle();
     }
 
-    private StackOverview mStackOverview;
-
-    private StackOverview stackOf(@NonNull OverviewController controller) {
-        return mStackOverview;
-    }
-
     private TextView text(@NonNull String text) {
         TextView view = textOrNull(text);
         assertNotNull(text, view);
@@ -2064,37 +2051,4 @@ public class StackOverviewTest {
 
     /** The glass the look hands out: the sheet wears it once it has a size. */
     private static final ColorDrawable SHEET_GLASS = new ColorDrawable(0x55FFFFFF);
-
-    /** v1's side, which the stack's Overview never asks. */
-    private static final class V1Host implements OverviewController.Host {
-        @Override @NonNull public PageBarModel wall() {
-            PageBarModel.Input in = new PageBarModel.Input();
-            in.pages = java.util.Arrays.asList(new PageBarModel.Page(1, com.termux.app.page.PageKind.HOME, null));
-            in.windowNames = Collections.emptyList();
-            in.currentWindow = -1;
-            in.currentPageId = 1;
-            return PageBarModel.build(in);
-        }
-        @Override @NonNull public PageSwitchTargets.Navigator navigator() {
-            return new PageSwitchTargets.Navigator() {
-                @Override public void goToPage(int pageId) { }
-                @Override public void showTerminalWindow(int index) { }
-                @Override public void goToTerminal() { }
-            };
-        }
-        @Override public CardFacts facts(@NonNull OverviewModel.Card card, @NonNull TextBudget budget) {
-            return null;
-        }
-        @Override public void assistantFacts(@NonNull Consumer<CardFacts> onFacts) { }
-        @Override public int homePageId() { return -1; }
-        @Override public int homePageCount() { return 1; }
-        @Override public int contentsOf(@NonNull OverviewModel.Card card) { return 0; }
-        @Override public void setHome(@NonNull OverviewModel.Card card) { }
-        @Override public void rename(@NonNull OverviewModel.Card card, @NonNull Runnable renamed) { }
-        @Override public void remove(@NonNull OverviewModel.Card card) { }
-        @Override public void moveWallPage(int pageId, int refPageId, boolean after) { }
-        @Override public void movePane(int from, int to) { }
-        @Override @Nullable public String commandOf(@NonNull OverviewModel.Card card) { return null; }
-        @Override @NonNull public OverviewLook look() { return look_(); }
-    }
 }

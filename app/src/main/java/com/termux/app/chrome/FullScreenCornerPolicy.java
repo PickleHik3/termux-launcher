@@ -27,18 +27,6 @@ public final class FullScreenCornerPolicy {
         return Math.max(own, screenBottomRadiusPx);
     }
 
-    /**
-     * The radius a frame's top corners wear: the screen's top radius when Full screen puts the
-     * frame's top edge inside that corner's band, else its own.
-     */
-    public static float topCornerRadiusPx(boolean fullScreen, float ownRadiusPx, int frameTopPx,
-                                          float screenTopRadiusPx) {
-        float own = Math.max(0f, ownRadiusPx);
-        if (!fullScreen || screenTopRadiusPx <= 0f) return own;
-        if (frameTopPx >= screenTopRadiusPx) return own;
-        return Math.max(own, screenTopRadiusPx);
-    }
-
     /** Steps along a card's corner arc when {@link #cornerClearGapPx} checks it against the screen's. */
     private static final int ARC_STEPS = 32;
 

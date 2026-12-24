@@ -7,7 +7,7 @@ import com.termux.app.leader.LeaderChordSettingAdapter;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.settings.DockLayoutSettingsAdapter;
 import com.termux.app.settings.LayoutSettingsAdapter;
-import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.EffectsPresetAdapter;
 import com.termux.app.settings.StartInAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.app.surfaces.AppearanceReset;
@@ -120,7 +120,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.MEDIA_CONTROLS.id, Fate.CARRY);
         m.put(SettingDeclarations.GLASS_REFRACTION.id, Fate.CARRY);
         m.put(com.termux.app.settings.LiveBlurSettingAdapter.ID, Fate.CARRY);
-        m.put(LowMemoryPresetAdapter.ID, Fate.CARRY);
+        m.put(EffectsPresetAdapter.ID, Fate.CARRY);
         // Home, the drawer and notifications.
         m.put(SettingDeclarations.NOTIFICATION_DOTS.id, Fate.CARRY);
         m.put(SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id, Fate.CARRY);

@@ -67,11 +67,7 @@ final class SettingsReference {
             }
             @Override public void setScale(float scale) { }
         }));
-        adapters.add(new LowMemoryPresetAdapter(new LowMemoryPresetAdapter.Preset() {
-            @Override public boolean isOn() { return false; }
-            @Override public void turnOn() { }
-            @Override public void turnOff() { }
-        }));
+        adapters.add(new EffectsPresetAdapter(new MemoryPresets()));
         adapters.add(new LiveBlurSettingAdapter(new LiveBlurSettingAdapter.Memory(false)));
         adapters.add(new LayoutSettingsAdapter(layouts, new LayoutSettingsAdapter.Main() {
             @Override public <T> T call(@NonNull Callable<T> work) throws Exception {

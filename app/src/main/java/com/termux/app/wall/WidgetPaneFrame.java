@@ -234,10 +234,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         @Nullable default com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return null; }
         /** The sliders: open the Appearance editor on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
-        /** Whether the launcher is in minimal mode, which the tab's glyph shows. */
-        default boolean isMinimalMode() { return false; }
-        /** The minimal-mode glyph: turn minimal mode on or off, as every corner tab does. */
-        default void toggleMinimalMode() {}
         /** The columns the grid is showing now. */
         int widgetGridColumns();
         /** The rows the grid is showing now. */
@@ -582,7 +578,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
     }
 
     /**
-     * The pencil, asked for from outside the tab (Home's long-press sheet's Edit pages): edit the
+     * The pencil, asked for from outside the tab (Home's long-press sheet's Edit widgets): edit the
      * widgets, or on a page with none, the grid's wheels hanging off {@code anchor}, a rectangle in
      * this page's own coordinates.
      */

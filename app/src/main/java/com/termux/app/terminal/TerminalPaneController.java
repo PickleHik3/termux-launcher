@@ -2,7 +2,6 @@ package com.termux.app.terminal;
 
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
-import android.graphics.drawable.Drawable;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -74,14 +73,6 @@ public class TerminalPaneController {
          * follows no target until they settle.
          */
         default boolean pagesAreMoving() { return false; }
-        /**
-         * The window to keep live on {@code side} (-1 before, +1 after) of the window in front
-         * ({@link com.termux.app.wall.LiveNeighbourPolicy}), or null: none there, or Live windows
-         * while swiping is off.
-         */
-        @Nullable default Window liveNeighbourWindow(int side) { return null; }
-        /** Spawn a new shell rooted at {@code cwd} (or default cwd if null); null on failure. */
-        @Nullable TerminalSession createShell(@Nullable String cwd);
         /** Wire client + font + text size + keep-screen-on onto a freshly created pane view. */
         void configurePaneView(TerminalView view);
         /**
@@ -92,8 +83,6 @@ public class TerminalPaneController {
          */
         default void configureAttachedPaneView(TerminalView view, TerminalSession session,
                                                int pinnedFontSize) {}
-        /** Kill/remove a shell session from the service. */
-        void removeShell(TerminalSession session);
         /** The active pane changed; activity should refresh anything keyed off the current view. */
         void onActivePaneChanged();
         /**
@@ -101,62 +90,7 @@ public class TerminalPaneController {
          * PaneFocusNotice.Kind#PANE}): what is keyed off the active view.
          */
         default void onActivePaneMoved() { onActivePaneChanged(); }
-        /** The set of windows/panes changed; activity should rebuild the drawer. */
-        void onTreesChanged();
-        /**
-         * Only pane sizes or split weights changed: no window, pane or session came or went. The
-         * arrangement still has to be saved; the drawer, wall and overview rebuild is not needed.
-         */
-        default void onTreeGeometryChanged() { onTreesChanged(); }
-        /**
-         * The pane tree was just laid into the host view. Fires for every structural change —
-         * split, close, maximize, layout change, window switch — so anything keyed off how many
-         * panes are on screen can refresh from one place.
-         */
-        default void onPanesRendered() {}
-        /** A pane's corner controls — move, maximize, close — are now on screen. */
-        default void onPaneControlsShown() {}
-        default void showHelpOverlay() {}
-        /** Those controls are going away again, however the user asked for that. */
-        default void onPaneControlsDismissed() {}
-        /** The lone pane's corner asked for "Appearance": the editor on the terminal's card. */
-        default void openSurfaceEditor() {}
-        /** The launcher's settings, asked for from the pane corner's tab. */
-        default void openSettings() {}
-        /** The pane corner's "More": the sheet a long press on the Terminal opens, for the active pane. */
-        default void showMoreSheet() {}
 
-        /**
-         * Closes a pane's shell through {@code close}, asking first when the shell runs a
-         * foreground program other than itself; with no way to tell, it closes at once.
-         */
-        default void confirmClosePane(@NonNull TerminalSession session, @NonNull Runnable close) {
-            close.run();
-        }
-        /** The corner tab turned automatic tiling (and focus growth with it) on or off; the host keeps both settings. */
-        default void onAutoTilingChanged(boolean enabled) {}
-        /**
-         * A split's divider moved and only that split was laid out again, so no window-wide
-         * layout pass followed; whatever follows pane bounds through one should re-read now.
-         */
-        default void onSplitMoved() {}
-        /** Whether the terminal place is in minimal mode, which the corner tab's glyph shows. */
-        default boolean isMinimalMode() { return false; }
-        /** Whether the terminal place's pixels can be on screen (false while Widgets or Display rests in front). */
-        default boolean isTerminalPlaceOnScreen() { return true; }
-        /** The corner tab asked to turn the terminal place's minimal mode on or off. */
-        default void toggleMinimalMode() {}
-        /** Default working directory when a cwd can't be derived. */
-        String defaultCwd();
-        /** Spawn a new shell carrying a session name; defaults to an unnamed shell. */
-        @Nullable default TerminalSession createNamedShell(@NonNull String name,
-                                                           @Nullable String cwd) {
-            return createShell(cwd);
-        }
-        /** An existing, not-currently-displayed shell with this session name, or null. */
-        @Nullable default TerminalSession findIdleShellByName(@NonNull String name) {
-            return null;
-        }
         /**
          * Whether a render/focus pass may move keyboard focus onto the terminal view. False while
          * a launcher-owned text field owns the system IME: stealing its focus mid-lifecycle is what
@@ -165,11 +99,6 @@ public class TerminalPaneController {
         default boolean shouldTerminalTakeFocus() {
             return true;
         }
-        /**
-         * Home floats came or went, were minimised or restored: the status bar on Home, its chips
-         * and the drawer follow.
-         */
-        default void onHomeFloatsChanged() {}
         /**
          * The focused terminal gave focus up ({@link TerminalFocus.Change#cause} says why; only the
          * causes that {@link TerminalFocus.Cause#tellsHost tell the host} arrive here). The keyboard
@@ -229,70 +158,12 @@ public class TerminalPaneController {
         int compactReturn = FontCompactPolicy.NOT_COMPACT;
         /** This float's size and spot in each orientation, while the process lives. */
         @Nullable HomeFloatPolicy.ShapeMemory shapeMemory;
-        /**
-         * The Linux window this leaf holds (#387), 0 for a terminal leaf: such a leaf has no
-         * {@link #session}; its frame is the window's own page ({@link LinuxPanes}). Floats are
-         * leaves too, so a Linux float (#388) is this leaf in {@link Window#floating}.
-         */
-        long linuxWindowId;
         Leaf(TerminalSession session) { this.session = session; }
-
-        /** A leaf holding Linux window {@code id}. */
-        static Leaf linux(long id) {
-            Leaf leaf = new Leaf(null);
-            leaf.linuxWindowId = id;
-            return leaf;
-        }
-
-        boolean isLinux() { return linuxWindowId != 0L; }
-    }
-
-    /**
-     * The Linux windows' side of a split (#387): the frame a Linux leaf shows, and what the split
-     * tells the app. Implemented by the Linux windows' controller; none where Wayland is off.
-     */
-    public interface LinuxPanes {
-        /** The page window {@code id}'s pane shows, or null when the window is gone. */
-        @Nullable PaneContentFrame frameOf(long windowId);
-        /** The split's focus is on Linux window {@code id}'s pane, or on a terminal (0). */
-        void focused(long windowId);
-        /** Window {@code id} has no split left to stand in: it stands in the row again. */
-        void orphaned(long windowId);
-        /** Close window {@code id}'s app. */
-        void close(long windowId);
-        /** Whether window {@code id}'s app asks for the user (its pane wears the attention glow). */
-        default boolean asking(long windowId) { return false; }
-        /** Whether window {@code id} takes a scale of its own, so its pane's tab offers Scale. */
-        default boolean scales(long windowId) { return false; }
-        /** Minimise window {@code id}'s pane: it leaves the split and waits as a chip. */
-        default void minimise(long windowId) {}
-        /** Window {@code id}'s Scale control: its scale rail comes out on the pane. */
-        default void showScale(long windowId) {}
-        /**
-         * Whether window {@code id} is a desktop's (spec #394): its pane tab's Maximise takes the
-         * whole screen ({@link #fullScreen}) instead of maximising the pane in the split.
-         */
-        default boolean isDesktop(long windowId) { return false; }
-        /** A desktop window {@code id}'s Maximise: it takes the whole screen. */
-        default void fullScreen(long windowId) {}
-    }
-
-    @Nullable private LinuxPanes mLinuxPanes;
-
-    public void setLinuxPanes(@Nullable LinuxPanes panes) {
-        mLinuxPanes = panes;
-    }
-
-    /** The frame {@code leaf} shows: a terminal's pane frame, or the Linux window's page. */
-    @Nullable
-    private PaneContentFrame frameOf(@NonNull Leaf leaf) {
-        if (!leaf.isLinux()) return mPaneFrames.get(leaf.session);
-        return mLinuxPanes == null ? null : mLinuxPanes.frameOf(leaf.linuxWindowId);
     }
 
     @Nullable
     private static TerminalSession activeSessionOf(@Nullable Window w) {
-        return w == null || w.active == null || w.active.isLinux() ? null : w.active.session;
+        return w == null || w.active == null ? null : w.active.session;
     }
 
     /** A hosted float: its one pane. Stable identity (object). */
@@ -309,12 +180,6 @@ public class TerminalPaneController {
          * throw that shaping away.
          */
         @Nullable String layoutPolicy;
-        /**
-         * User-given tab name, or null while the tab derives its label from the window's foreground
-         * process. Held per window rather than per shell so the label survives every pane change
-         * inside it — splitting, closing and refocusing panes all leave the name alone.
-         */
-        @Nullable String name;
         /**
          * Panes detached from the tiled tree into freely positioned floats. List order is z-order
          * (last on top). A float always coexists with a non-empty tiled tree: the last tiled pane
@@ -365,14 +230,8 @@ public class TerminalPaneController {
      */
     private final Map<TerminalSession, PaneGlassBackdropView> mPaneGlassViews = new HashMap<>();
     private final Map<TerminalSession, TerminalView> mPaneViews = new HashMap<>();
-    /** Live border drawable + focus state per pane, so a focus flip can crossfade and a
-     *  redundant re-render can leave a mid-flight crossfade untouched instead of snapping it. */
-    private final Map<Object, PaneRim> mBorderStates = new HashMap<>();
-    /** Which panes are asking for the user; the border reads it (updateActiveBorders). */
+    /** Which panes are asking for the user. */
     private final PaneAttention mPaneAttention = new PaneAttention();
-    private boolean mUpdatingBorders;
-    /** How much of every rim the wall's slide leaves showing; 1 at rest (setRimTravelAlpha). */
-    private float mRimTravelAlpha = 1f;
     /**
      * Home floats a terminal widget hosts, in the order they were opened. Each is also in
      * {@link #mWindows}, so a shell finds it as a window and no adoption makes a second one, but
@@ -384,8 +243,6 @@ public class TerminalPaneController {
     private final Map<Window, HostedFloatContainer> mHostedContainers = new HashMap<>();
     /** Where Home floats are drawn, over the Home pages; null until the host gives one. */
     @Nullable private HomeFloatLayer mHomeFloatLayer;
-    @Nullable private FloatGlass mHomeFloatGlass;
-    @Nullable private FloatGlass mWindowFloatGlass;
     /**
      * The one record of which Home terminal holds focus, whose pane takes the keyboard; none while
      * Home or a window has it. Written only through {@link #mFocus}, with a cause.
@@ -436,8 +293,6 @@ public class TerminalPaneController {
     private boolean mRoomHoldInSpan;
     private final Runnable mRoomHoldBackstop = this::releaseGridForRoom;
     private final Handler mRoomHoldHandler = new Handler(Looper.getMainLooper());
-
-    @Nullable private Runnable mOnActiveWindowChanged;
 
     /** Fallback gap between tiled panes when no surface style is attached. */
     private static final int DIVIDER_DP = 1;
@@ -750,13 +605,6 @@ public class TerminalPaneController {
         focusHomeFloat(w, TerminalFocus.Cause.TAP);
     }
 
-    // --- Live neighbour windows (LiveNeighbourPolicy) ---
-
-    /** Told after the active window changed (a window step, one opened or closed). */
-    public void setOnActiveWindowChanged(@Nullable Runnable listener) {
-        mOnActiveWindowChanged = listener;
-    }
-
     /** The window whose tree or floats contain {@code shell}, or null. */
     @Nullable public Window windowOf(@Nullable TerminalSession shell) {
         if (shell == null) return null;
@@ -769,7 +617,7 @@ public class TerminalPaneController {
     /** All shells of {@code w}: tiled leaves first, then floating panes. */
     public List<TerminalSession> shellsOf(Window w) {
         List<TerminalSession> out = new ArrayList<>();
-        if (w != null) for (Leaf leaf : allLeavesOf(w)) if (!leaf.isLinux()) out.add(leaf.session);
+        if (w != null) for (Leaf leaf : allLeavesOf(w)) out.add(leaf.session);
         return out;
     }
 
@@ -783,10 +631,6 @@ public class TerminalPaneController {
         List<TerminalSession> sessions = new ArrayList<>();
         if (w == null) return sessions;
         for (Leaf leaf : allLeavesOf(w)) {
-            if (leaf.isLinux()) {
-                if (mLinuxPanes != null) mLinuxPanes.orphaned(leaf.linuxWindowId);
-                continue;
-            }
             sessions.add(leaf.session);
             detachPaneView(leaf.session);
         }
@@ -898,7 +742,7 @@ public class TerminalPaneController {
         GeometryScheduler geometry = mGeometry;
         if (geometry == null || mRoomHold != null) return;
         mRoomHoldInSpan = true;
-        mRoomHold = geometry.begin(GeometryScheduler.Reason.LAYOUT, false, false);
+        mRoomHold = geometry.begin(GeometryScheduler.Reason.LAYOUT);
         mRoomHoldHandler.postDelayed(mRoomHoldBackstop, ROOM_HOLD_BACKSTOP_MS);
     }
 
@@ -925,7 +769,7 @@ public class TerminalPaneController {
         mPanesRide = true;
         GeometryScheduler geometry = mGeometry;
         if (geometry != null && mRideHold == null)
-            mRideHold = geometry.begin(GeometryScheduler.Reason.LAYOUT, false, false);
+            mRideHold = geometry.begin(GeometryScheduler.Reason.LAYOUT);
     }
 
     /** The ride ended: the grid takes its one size after the layout that lands the panes. */
@@ -1121,7 +965,6 @@ public class TerminalPaneController {
         if (notice == PaneFocusNotice.Kind.NONE) return;
         snapTrailOnPlaceChange();
         refreshPaneDims();
-        if (mLinuxPanes != null) mLinuxPanes.focused(0L);
         if (notice == PaneFocusNotice.Kind.PANE) mHost.onActivePaneMoved();
         else mHost.onActivePaneChanged();
     }
@@ -1165,21 +1008,6 @@ public class TerminalPaneController {
         return FINISHED_PANE;
     }
 
-    /** A window's user-given tab name, or null while its tab labels itself from its panes. */
-    @Nullable
-    public String windowName(@Nullable Window window) {
-        return window == null ? null : window.name;
-    }
-
-    /**
-     * Set or clear a window's tab name. An empty or blank name clears it, which puts the tab back on
-     * the derived process/directory label rather than leaving it blank.
-     */
-    public void setWindowName(@Nullable Window window, @Nullable CharSequence name) {
-        if (window == null) return;
-        window.name = TerminalNamePolicy.normalizeWindow(name);
-    }
-
     // --- Columns: consume and expel ---
 
     // --- Floating panes ---
@@ -1193,30 +1021,6 @@ public class TerminalPaneController {
     }
 
     // ------------------------------------------------------------------ Home floats
-
-    /**
-     * Where Home floats are drawn: a layer the host pins to the Home pages, so a float is carried
-     * with its page and slides with Home across the seam. Floats opened before it existed are put
-     * in it now.
-     */
-    /** Where a float's glass is worn and given back; the glass of the page the float is on. */
-    public interface FloatGlass {
-        /** The slab's live picture; null while another kind is granted. */
-        @Nullable
-        com.termux.app.chrome.LivePicture wear(@NonNull View slab, @Nullable Runnable redress);
-
-        /** The slab gave its glass back. */
-        void drop(@NonNull View slab);
-    }
-
-    public void setHomeFloatGlass(@Nullable FloatGlass glass) {
-        mHomeFloatGlass = glass;
-    }
-
-    /** Where a window float's glass is worn and given back; the Terminal page's glass. */
-    public void setWindowFloatGlass(@Nullable FloatGlass glass) {
-        mWindowFloatGlass = glass;
-    }
 
     /** The style a Home float is dressed with: Trmx's Windows look under Trmx, else the terminal's. */
     @Nullable
@@ -1286,14 +1090,14 @@ public class TerminalPaneController {
     private void onTerminalFocusChanged(@NonNull TerminalFocus.Change change) {
         TerminalFocus.Cause cause = change.cause;
         if (!change.isRelease()) {
-            updateActiveBorders();
+            updateActivePane();
             focusActiveView();
             applyHomeFloatLift();
             activePaneChanged();
             return;
         }
         applyHomeFloatLift();
-        updateActiveBorders();
+        updateActivePane();
         activePaneChanged();
         if (cause.tellsHost()) mHost.onTerminalFocusGivenUp(change);
     }
@@ -1308,7 +1112,7 @@ public class TerminalPaneController {
         // A move of focus dresses the rims, lifts the float and tells the host
         // ({@link #onTerminalFocusChanged}); asking for what it already has only refreshes them.
         if (!mFocus.focus(targetOf(w), cause)) {
-            updateActiveBorders();
+            updateActivePane();
             focusActiveView();
             applyHomeFloatLift();
         }
@@ -1563,8 +1367,6 @@ public class TerminalPaneController {
                 frame.setBareRoom(slot.bareRoom());
                 frame.setTiled(slot.tiled());
                 frame.setRimStrokePx(0f);
-                PaneRim rim = mBorderStates.remove(session);
-                if (rim != null) rim.clear(frame);
                 PaneRetroStyle own = slot.ownScreenEffect();
                 frame.setRetroStyle(own != null ? own : PaneRetroStyle.fromId(mRetroEffectId));
                 frame.setGlassListener((bend, rect, tint, groundTint) -> {
@@ -1986,10 +1788,7 @@ public class TerminalPaneController {
     }
 
     /** What the last {@link #applyPaneGlass()} shaped the panes for; a repeat re-shapes nothing. */
-    private boolean mDressedGlassActive;
-    private float mDressedGlassRadiusPx = Float.NaN;
     private int mDressedGlassPaneCount = -1;
-    private boolean mDressedOpeningLine;
 
     /**
      * The frames of {@code keys} in their order, skipping keys with none: the departure card
@@ -2006,8 +1805,6 @@ public class TerminalPaneController {
 
     public void applyPaneGlass() {
         float radiusPx = paneRadiusPx();
-        boolean active = paneGlassActive();
-        // NaN and -1: the first pass always shapes the panes, whatever the style turns out to be.
         for (Map.Entry<TerminalSession, PaneContentFrame> entry : mPaneFrames.entrySet()) {
             PaneContentFrame frame = entry.getValue();
             PaneGlassBackdropView backdrop = frame.findViewById(R.id.terminal_pane_glass);
@@ -2021,24 +1818,11 @@ public class TerminalPaneController {
             if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
                 releasePanePlank(frame);
         }
-        // The clip that keeps the terminal's rectangular cell backgrounds from poking past the
-        // slab's corners is part of the pane's shape, which updateActiveBorders owns for every
-        // pane, glass or not — it runs on every render, and this does not.
-        //
-        // Only when the shape moved, though: this pass runs twice a frame behind every chrome
-        // apply, and a new wallpaper frame (the usual reason it runs) re-paints the slabs without
-        // moving one corner. Everything else that pass reads — focus, the float set, a maximized
-        // pane — reaches it from render() and the focus paths, which call it themselves.
-        // A Style flip at the same Corners moves no corner but changes which line the panes wear.
-        boolean openingLine = mSurfaceStyle != null && mSurfaceStyle.paneOpeningLine();
-        boolean shapeMoved = active != mDressedGlassActive || radiusPx != mDressedGlassRadiusPx
-            || mPaneFrames.size() != mDressedGlassPaneCount
-            || openingLine != mDressedOpeningLine;
-        mDressedOpeningLine = openingLine;
-        mDressedGlassActive = active;
-        mDressedGlassRadiusPx = radiusPx;
-        mDressedGlassPaneCount = mPaneFrames.size();
-        if (shapeMoved) updateActiveBorders();
+        // A pane that came or went since the last pass changes who owns the cursor.
+        if (mPaneFrames.size() != mDressedGlassPaneCount) {
+            mDressedGlassPaneCount = mPaneFrames.size();
+            updateActivePane();
+        }
     }
 
     private FrameLayout paneFrameFor(TerminalSession session) {
@@ -2164,7 +1948,6 @@ public class TerminalPaneController {
     }
 
     private void detachPaneView(TerminalSession session) {
-        PaneRim rim = mBorderStates.remove(session);
         FrameLayout frame = mPaneFrames.remove(session);
         PaneGlassBackdropView glass = mPaneGlassViews.remove(session);
         // The pane is closed or rebuilt: its slab and frame keys are never asked again.
@@ -2172,31 +1955,17 @@ public class TerminalPaneController {
             if (glass != null) mSurfaceStyle.paneGlassForget(glass);
             if (frame != null) mSurfaceStyle.paneGlassForget(frame);
         }
-        if (rim != null && frame != null) rim.clear(frame);
-        else if (rim != null) rim.cancel();
         releasePanePlank(frame);
         mPaneViews.remove(session);
         if (frame != null && frame.getParent() instanceof ViewGroup)
             ((ViewGroup) frame.getParent()).removeView(frame);
     }
 
-    private void updateActiveBorders() {
-        mUpdatingBorders = true;
-        try {
-            updateActiveBordersLocked();
-        } finally {
-            mUpdatingBorders = false;
-        }
-    }
-
-    private void updateActiveBordersLocked() {
+    /** Focusing a pane acknowledges whatever it was asking for; the cursors follow the focus. */
+    private void updateActivePane() {
         TerminalSession activeSession = getActiveSession();
-        // Focusing a pane on screen acknowledges whatever it was asking for.
-        if (activeSession != null && mHost.isTerminalPlaceOnScreen())
-            mPaneAttention.clear(activeSession.getPid());
+        if (activeSession != null) mPaneAttention.clear(activeSession.getPid());
         applyCursorOwnership();
-        // A glow made while the page is parked off screen starts held, not pulsing unseen.
-        applyAttentionHold();
     }
 
     /**
@@ -2208,7 +1977,7 @@ public class TerminalPaneController {
         int id = pane.getPid();
         if (id < 1) return;
         if (mShellMarks != null && mShellMarks.programReported(id, on)) return;
-        if (on && pane == getActiveSession() && mHost.isTerminalPlaceOnScreen()) return;
+        if (on && pane == getActiveSession()) return;
         mPaneAttention.setFinished(id, on);
     }
 
@@ -2244,92 +2013,6 @@ public class TerminalPaneController {
 
     public void setPaneMarkListener(@Nullable Runnable listener) {
         mPaneMarkListener = listener;
-    }
-
-    /** Whether the terminal's page is parked off screen; see {@link #setTerminalOffScreen}. */
-    private boolean mTerminalOffScreen;
-    /** Whether the wall has told {@link #onWallPose} where the page is; until then nobody knows. */
-    private boolean mWallPoseTold;
-
-    /**
-     * The wall parked the terminal's page off screen, or brought it back. The page stays VISIBLE at
-     * alpha 0 while parked, so an attention glow's pulse would keep running unseen: it is held
-     * until the page is back.
-     */
-    public void setTerminalOffScreen(boolean offScreen) {
-        if (mTerminalOffScreen == offScreen) return;
-        mTerminalOffScreen = offScreen;
-        applyAttentionHold();
-    }
-
-    /**
-     * The wall's pose moved ({@link com.termux.app.wall.WallPose.Reader}): the terminal's rims
-     * fade with the slide, or with their own page while the transition fades it; and when the page
-     * parks off screen or returns, every pane it holds, tiled and floating alike, is told by hand
-     * (none go INVISIBLE with their page any more) to pause what INVISIBLE used to pause for free.
-     */
-    public void onWallPose(@NonNull com.termux.app.wall.WallPose pose, int changed) {
-        if ((changed & com.termux.app.wall.WallPose.RIMS) != 0) {
-            setRimTravelAlpha(pose.terminalRimAlpha());
-        }
-        if ((changed & com.termux.app.wall.WallPose.OFF_SCREEN) != 0) {
-            boolean offScreen = pose.terminalOffScreen();
-            mWallPoseTold = true;
-            // The attention glow's endless pulse is held while away.
-            setTerminalOffScreen(offScreen);
-            // The one frame of a slide the borders are re-dressed in: the page's first frame
-            // back on screen.
-            if (!offScreen) onTerminalPlaceShown();
-        }
-        if ((changed & com.termux.app.wall.WallPose.COVERED) != 0) {
-            // A Linux window over the Terminal page: its panes cannot be seen, the same boolean
-            // that pauses their kitty animation (TerminalView#setPaneHiddenBy).
-        }
-    }
-
-    /**
-     * Overview is fully open over the pages (they are alpha 0 under it), or starts closing or is
-     * part way in. Every pane the launcher holds is told, a Trmx window's too.
-     */
-    public void setOverviewCoversPages(boolean covers) {
-        for (TerminalView view : mPaneViews.values()) {
-            view.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, covers);
-        }
-    }
-
-    private void applyAttentionHold() {
-        for (PaneContentFrame frame : mPaneFrames.values()) {
-            android.graphics.drawable.Drawable foreground = frame.getForeground();
-            if (foreground instanceof PaneAttentionGlow)
-                ((PaneAttentionGlow) foreground).setHeld(mTerminalOffScreen);
-        }
-    }
-
-    /** The terminal place came back into view: a pane that asked while it was away is now focused. */
-    public void onTerminalPlaceShown() {
-        updateActiveBorders();
-    }
-
-    /**
-     * The per-frame half of {@link #onTerminalPlaceShown}, for a wall in motion: the focused pane's
-     * request is acknowledged under the same rule {@link #updateActiveBorders} applies, and the
-     * attention listener re-dresses the borders when that drops one. Nothing is allocated and no
-     * border is touched while nothing was asked.
-     */
-    public void acknowledgeActivePaneAttention() {
-        TerminalSession activeSession = getActiveSession();
-        if (activeSession != null && mHost.isTerminalPlaceOnScreen())
-            mPaneAttention.clear(activeSession.getPid());
-    }
-
-    /**
-     * How much of every pane's rim the wall's slide leaves showing (PaneWallPolicy#outlineAlpha):
-     * the terminal page's outline is its panes' rims, and they fade with the other pages' so one
-     * edge shows while the wall moves. A rim applied after this call takes the same share.
-     */
-    public void setRimTravelAlpha(float alpha) {
-        mRimTravelAlpha = alpha;
-        for (PaneRim rim : mBorderStates.values()) rim.setTravelAlpha(alpha);
     }
 
     private void focusActiveView() {

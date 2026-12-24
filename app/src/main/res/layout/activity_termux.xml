@@ -54,15 +54,6 @@
             android:importantForAccessibility="no"
             android:visibility="invisible" />
 
-        <!-- The frosted wallpaper under a turning window switch's gap (#316): the glass's own
-             frame, under the strip's dim. Gone at rest; shown only while a switch turns. -->
-        <com.termux.app.chrome.GroundFrostView
-            android:id="@+id/ground_frost"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
-
         <!-- The ground strip: each wall page's own ground (wallpaper dim; on the Terminal page the
              canvas tint when it is not glass), with a soft seam that travels with the page edge.
              Painted over the window's rect, above the wallpaper and below every page. Shown only
@@ -160,10 +151,8 @@
                     android:visibility="gone"
                     android:background="?attr/termuxColorSurfaceBase" />
 
-                <!-- The pane wall: fixed full-size places side by side, of which one is on
-                     screen at rest. The terminal is the middle one and its host below is
-                     untouched, so the terminal never resizes for the wall. The Widgets and
-                     Display pages are added by their controllers when the install has them. -->
+                <!-- Home's wall: its pages in one frame, the AI page beside them. Their controllers
+                     add them. -->
                 <com.termux.app.wall.PaneWallLayout
                     android:id="@+id/terminal_pane_wall"
                     android:layout_width="match_parent"
@@ -171,9 +160,7 @@
                     android:clipChildren="false"
                     android:clipToPadding="false">
 
-                    <!-- Split-pane host: TerminalPaneController inflates the recursive pane
-                         tree (view_terminal_pane.xml per leaf) into this frame. A single
-                         unsplit shell is just one pane filling the host. -->
+                    <!-- The terminals' own host, parked out of sight: the Workspaces hold them. -->
                     <com.termux.app.chrome.LiveBackdropFrameLayout
                         android:id="@+id/terminal_pane_host"
                         android:layout_width="match_parent"
@@ -181,15 +168,6 @@
                         android:clipChildren="false"
                         android:clipToPadding="false" />
                 </com.termux.app.wall.PaneWallLayout>
-
-                <!-- Optional thin outline framing the terminal area; background/shape/margins
-                     are set programmatically in applyTerminalBorderAppearance(). Hidden while
-                     the glass pane is on: the glass draws its own edge. -->
-                <com.termux.app.TerminalGlassFrameView
-                    android:id="@+id/terminal_border_overlay"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone" />
             </com.termux.app.chrome.LiveBackdropFrameLayout>
 
             <LinearLayout

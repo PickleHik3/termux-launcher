@@ -109,6 +109,17 @@ public final class SettingsRegistry {
         return adapter == null ? read(declaration) : adapter.get(declaration);
     }
 
+    /**
+     * Whether {@code id} holds a value of its own: false for one that follows a default the phone
+     * decides or only names other settings ({@link SettingAdapter#overrides}), and for an unknown id.
+     */
+    public boolean holdsOwn(@Nullable String id) {
+        SettingDeclaration declaration = declaration(id);
+        if (declaration == null) return false;
+        SettingAdapter adapter = adapterOf(declaration);
+        return adapter == null || adapter.overrides(declaration);
+    }
+
     /** The current value of {@code id} as text, or null for an unknown id. */
     @Nullable
     public String get(@Nullable String id) {

@@ -59,7 +59,6 @@ public class UseAsTest {
         assertEquals(UseAs.HOME.rowPages(), mode.rowPages());
         assertSame(UseAs.HOME.homePage(), mode.homePage());
         for (EditorCard card : EditorCard.values()) assertTrue(card.name(), UseAsCards.reaches(mode, card));
-        assertFalse(mode.leaves(PageKind.HOME));
     }
 
     @Test public void terminalOnlyTakesHomeAway() {
@@ -120,12 +119,5 @@ public class UseAsTest {
         List<EditorRows.Spec> terminal = EditorRows.rows(EditorCard.TERMINAL,
             new EditorRows.Offers(true, true, false));
         assertEquals(home.size(), terminal.size());
-    }
-
-    @Test public void choosingTerminalOnlyOnHomeMovesTheWall() {
-        assertTrue(UseAs.TERMINAL.leaves(PageKind.HOME));
-        assertFalse(UseAs.TERMINAL.leaves(PageKind.TERMINAL));
-        assertFalse(UseAs.HOME.leaves(PageKind.HOME));
-        assertFalse(UseAs.TERMINAL.leaves(null));
     }
 }

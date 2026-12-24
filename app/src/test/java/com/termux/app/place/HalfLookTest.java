@@ -5,9 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
-import com.termux.app.page.PageKind;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceProperty;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 
@@ -19,14 +17,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
-/**
- * The look each half dresses its chrome in (ADR 0013), and which half a surface wears on a frame:
- * a stack look that differs is a dress that differs, so the crossing changes it where none of the
- * stack shows.
- */
+/** The look the chrome wears on Home and on a Workspace. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class HalfLookTest {
@@ -43,8 +35,6 @@ public class HalfLookTest {
         com.termux.app.look.TerminalPageIdFixture.give(preferences);
     }
 
-    private static final WallShape SHAPE = WallShape.of(LayoutStyle.DOCKED, -1, 8);
-
     /** The chrome wears one look on every page (ADR 0031): a page names no look of its own. */
     @Test
     public void bothHalvesWearOneLook() {
@@ -56,44 +46,6 @@ public class HalfLookTest {
         HalfLook home = HalfLook.read(preferences, TermuxAppSharedPreferences.PAGE_WALL);
         HalfLook terminal = HalfLook.read(preferences, TermuxAppSharedPreferences.terminalPageId());
 
-        assertTrue(home.stackEquals(terminal));
-        assertEquals(SeamDress.StackDress.of(SHAPE, 1f, 1f, 0, home),
-            SeamDress.StackDress.of(SHAPE, 1f, 1f, 0, terminal));
-    }
-
-    /**
-     * A stack look apart is a dress apart, but not a structure apart: the crossing blends its
-     * glass instead of dipping the stack (amendment 2026-11-04). A shape or a size apart is.
-     */
-    @Test
-    public void stackLookAlone_keepsTheStacksStructure() {
-        preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.OPACITY,
-            TermuxAppSharedPreferences.terminalPageId(), 5);
-        HalfLook home = HalfLook.read(preferences, TermuxAppSharedPreferences.PAGE_WALL);
-        HalfLook terminal = HalfLook.read(preferences, TermuxAppSharedPreferences.terminalPageId());
-        SeamDress.StackDress a = SeamDress.StackDress.of(SHAPE, 1f, 1f, 0, home);
-        assertTrue(a.structureEquals(SeamDress.StackDress.of(SHAPE, 1f, 1f, 0, terminal)));
-        assertFalse(a.structureEquals(SeamDress.StackDress.of(
-            WallShape.of(LayoutStyle.DOCKED, -1, 16), 1f, 1f, 0, home)));
-        assertFalse(a.structureEquals(SeamDress.StackDress.of(SHAPE, 0.8f, 1f, 0, home)));
-    }
-
-    @Test
-    public void lookHalf_followsTheDressEachSurfaceWears() {
-        PageKind home = PageKind.HOME;
-        PageKind window = PageKind.TERMINAL;
-        // At rest, every surface wears its committed half's look.
-        for (SeamDress.Surface surface : SeamDress.Surface.values()) {
-            assertEquals(PageKind.HOME, SeamDress.lookPage(surface, home, home));
-            assertEquals(PageKind.TERMINAL, SeamDress.lookPage(surface, window, window));
-        }
-        // Mid-slide from Home: the stack wears the half whose rows it stands, the frame the
-        // committed half's.
-        assertEquals(PageKind.TERMINAL,
-            SeamDress.lookPage(SeamDress.Surface.STACK, home, window));
-        assertEquals(PageKind.HOME,
-            SeamDress.lookPage(SeamDress.Surface.STACK, home, home));
-        assertEquals(PageKind.HOME,
-            SeamDress.lookPage(SeamDress.Surface.FRAME, home, window));
+        assertEquals(home, terminal);
     }
 }

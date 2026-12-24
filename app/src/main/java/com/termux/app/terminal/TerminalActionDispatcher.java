@@ -2,7 +2,6 @@ package com.termux.app.terminal;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.view.KeyEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -1183,7 +1182,7 @@ public final class TerminalActionDispatcher {
                     }
                     int index = arguments.optInt("index", -1);
                     return error(400, "bad_request", "No window at index " + index
-                        + "; the current session has " + host.currentWindowCount());
+                        + "; a Workspace has no windows");
                 }
 
                 case TOOL_WINDOW_RENAME: {
@@ -1426,8 +1425,8 @@ public final class TerminalActionDispatcher {
             state.put("visiblePanes", 0);
             state.put("floatingPanes", 0);
             state.put("focusedPaneFloating", false);
-            state.put("windows", host.currentWindowCount());
-            state.put("currentWindow", host.currentWindowIndex());
+            state.put("windows", 0);
+            state.put("currentWindow", -1);
             // The retained automatic layout, absent when the window is manually managed. Without
             // this the policy is invisible to agents and to any device check.
             String paneLayout = host.activePaneLayoutPolicy();

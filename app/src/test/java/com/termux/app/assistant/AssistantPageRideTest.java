@@ -76,7 +76,7 @@ public class AssistantPageRideTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
         AssistantPageView view = new AssistantPageView(activity, new PageHost() {
-            @Override public void fieldFocusChanged(@NonNull com.termux.app.page.Page page, boolean focused) { }
+            @Override public void fieldFocusChanged(boolean focused) { }
             @Override public boolean keyboardUp() { return keyboard[0]; }
         });
         activity.setContentView(view, new ViewGroup.LayoutParams(WIDTH, 1800));

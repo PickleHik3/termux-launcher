@@ -101,12 +101,6 @@ public final class PageCardView extends View {
         return mPicture;
     }
 
-    /** What the still shows: its picture, or its card while it has none. */
-    @NonNull
-    public PageStillPolicy.Shows shows() {
-        return hasPicture() ? PageStillPolicy.Shows.PICTURE : PageStillPolicy.Shows.CARD;
-    }
-
     private boolean hasPicture() {
         return mPicture != null && !mPicture.isRecycled();
     }

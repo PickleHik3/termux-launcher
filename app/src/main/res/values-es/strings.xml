@@ -123,12 +123,7 @@
     <string name="settings_terminal_engine_standard">Estándar (Termux)</string>
     <string name="settings_terminal_engine_ghostty">Rápido (LibGhostty)</string>
     <string name="settings_terminal_screen_events_title">Eventos de pantalla</string>
-    <string name="settings_terminal_screen_events_summary">Salto con la campana, encendido y apagado, temblor al enfocar y nieve al cerrarse en los paneles CRT</string>
     <string name="settings_terminal_retro_composite_title">Señal compuesta</string>
-    <string name="settings_terminal_retro_composite_summary">Mezcla los píxeles vecinos en horizontal como un cable de vídeo, para que el tramado y el pixel art se vean como tonos. El texto queda un poco más suave.</string>
-    <string name="settings_idle_animations_title">Animaciones en reposo</string>
-    <string name="settings_idle_animations_summary">Fallos y parpadeos de ambiente en los paneles CRT mientras no pasa nada. Gasta batería.</string>
-    <string name="settings_idle_tear_rate_title">Frecuencia de los fallos en reposo</string>
     <string name="linux_clipboard_label">App de Linux</string>
     <string name="settings_clipboard_header">Portapapeles</string>
     <string name="settings_osc52_clipboard_read_title">Permitir que los programas lean el portapapeles</string>
@@ -477,9 +472,6 @@
     <string name="launcher_media_play">Reproducir</string>
     <string name="launcher_media_pause">Pausar</string>
     <string name="page_switch_home">Inicio</string>
-    <string name="page_switch_terminal">Terminal</string>
-    <string name="page_switch_assistant">Asistente</string>
-    <string name="page_switch_display">Display</string>
     <string name="launcher_media_next">Siguiente</string>
     <string name="launcher_media_previous">Anterior</string>
     <string name="termux_x11_app_display_failed">La pantalla no se inició, así que la app no se pudo abrir.</string>

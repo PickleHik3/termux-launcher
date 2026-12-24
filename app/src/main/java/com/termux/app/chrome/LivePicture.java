@@ -299,10 +299,6 @@ public final class LivePicture implements GlassPicture {
         return mDrawable;
     }
 
-    /** A live picture has no stored frame; the recording is its frame. */
-    @Override
-    public void setFrame(@NonNull Bitmap frame, @NonNull Rect frameRect, boolean crossfade) {}
-
     /**
      * The wall's dim the recording carries, which the stored frame does not
      * ({@link LiveStoredParity}), to be taken back out; the recorder reads it from what it

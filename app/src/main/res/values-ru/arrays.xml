@@ -91,9 +91,4 @@
         <item>Сетка TFT</item>
         <item>Звёздное поле</item>
     </string-array>
-    <string-array name="settings_idle_tear_rate_entries">
-        <item>Редко (раз в 2–5 минут)</item>
-        <item>Иногда (раз в 30–90 секунд)</item>
-        <item>Часто (раз в 10–30 секунд)</item>
-    </string-array>
 </resources>

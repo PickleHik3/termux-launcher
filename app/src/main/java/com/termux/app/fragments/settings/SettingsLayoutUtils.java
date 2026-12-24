@@ -1,5 +1,7 @@
 package com.termux.app.fragments.settings;
 
+import android.widget.TextView;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 import androidx.preference.Preference;
@@ -7,10 +9,12 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.PreferenceViewHolder;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.preference.TwoStatePreference;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.fragments.settings.termux.CategorySortProgressPreference;
 import com.termux.app.fragments.settings.termux.TaiCatalogFilterPreference;
@@ -55,6 +59,16 @@ public final class SettingsLayoutUtils {
         category.setLayoutResource(first
             ? R.layout.preference_settings_category_first
             : R.layout.preference_settings_category);
+    }
+
+    /**
+     * Gives the title of a row whose controls are tapped, not the row itself, the colour every other
+     * title has: Android writes it in the summary's, which beside its neighbours reads as greyed.
+     */
+    static void keepTitleColor(@NonNull PreferenceViewHolder holder) {
+        TextView title = (TextView) holder.findViewById(android.R.id.title);
+        if (title != null) title.setTextColor(MaterialColors.getColor(title,
+            com.google.android.material.R.attr.colorOnSurface));
     }
 
     private static void applyLayouts(@NonNull PreferenceGroup screen, boolean rootRows) {

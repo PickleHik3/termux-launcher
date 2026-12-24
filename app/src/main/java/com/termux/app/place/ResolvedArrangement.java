@@ -130,12 +130,10 @@ public final class ResolvedArrangement {
     }
 
     /**
-     * This page's dress standing {@code layout}: mid-slide across the seam the chrome stands the
-     * layout the crossing composes from both halves' arrangements ({@link SeamCrossing#layout}),
-     * in the committed half's Style and design. Reads no store.
+     * This page's dress standing {@code layout}, in its own Style and design. Reads no store.
      */
     @NonNull
-    public ResolvedArrangement standing(@NonNull PlaceLayout layout) {
+    private ResolvedArrangement standing(@NonNull PlaceLayout layout) {
         if (layout == mLayout) return this;
         ResolvedArrangement out = new ResolvedArrangement(layout, mStyle, mDesign, mSearchField,
             mDrawerTile, mOrientation, mVariant, mPage);

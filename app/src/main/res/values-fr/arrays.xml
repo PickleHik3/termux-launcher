@@ -91,9 +91,4 @@
         <item>Grille TFT</item>
         <item>Champ d’étoiles</item>
     </string-array>
-    <string-array name="settings_idle_tear_rate_entries">
-        <item>Rarement (toutes les 2 à 5 minutes)</item>
-        <item>Parfois (toutes les 30 à 90 secondes)</item>
-        <item>Souvent (toutes les 10 à 30 secondes)</item>
-    </string-array>
 </resources>

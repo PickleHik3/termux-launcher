@@ -16,7 +16,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -6992,7 +6991,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          *
          * <p>The one owner of a sideways swipe on a tile's terminal: the desktop stands over the
          * v1 wall as a sibling, so a gesture whose DOWN the terminal here took never reaches the
-         * wall's {@code BorderDrag} body swipe or {@code SeamSwipe}, and the tile's terminal is a
+         * wall's {@code BorderDrag} body swipe, and the tile's terminal is a
          * hosted float in this frame, never the wall's pane or a {@code HomeFloatLayer} child,
          * which those paths ask about.
          */

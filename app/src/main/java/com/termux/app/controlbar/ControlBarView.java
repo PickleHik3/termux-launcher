@@ -1093,6 +1093,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
+        // The helper makes the bar focusable: Android's own highlight would grey the whole of it.
+        setDefaultFocusHighlightEnabled(false);
         setClipToOutline(true);
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
@@ -1278,18 +1280,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean samePill = before != null && before.home && after.home
             && before.marks.size() == after.marks.size()
             && before.homePageMarks() == after.homePageMarks();
+        // The page in front changed: a row of numbers a finger scrolled goes back to it.
+        boolean moved = lit != mPillThumb.lit();
         if (!samePill || mThumbLandsAtOnce || !isAttachedToWindow() || getHeight() <= 0) {
             mPillThumb.snap(lit);
+            if (moved || !samePill) mPageScroll.follow();
             return;
         }
         Context context = getContext();
         boolean fade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
             ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
         long duration = PillThumb.durationMs(fade, com.termux.app.AnimationSpeed.multiplier(context));
-        if (mPillThumb.retarget(lit, android.view.animation.AnimationUtils.currentAnimationTimeMillis(),
-                fade, duration)) {
-            postInvalidateOnAnimation();
-        }
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (moved) mPageScroll.follow(stripScrollPx(now), now, fade ? 0L : duration);
+        if (mPillThumb.retarget(lit, now, fade, duration)) postInvalidateOnAnimation();
     }
 
     /** The accent among a Workspace's window marks: on the focused one, and off it only under a finger or on its way from there. */
@@ -1334,8 +1338,163 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             invalidateReel();
             return;
         }
+        if (rows.home) {
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+            mPageScroll.follow(stripScrollPx(now), now, thumbFades() ? 0L : thumbMs(false));
+        }
         (rows.home ? mPillThumb : mWindowThumb).lean(slots);
         invalidateMarks(false);
+    }
+
+    // ---- Home's page numbers, when they are longer than their room (PageRowScroll) ----------------
+
+    @NonNull private final PageRowScroll mPageScroll = new PageRowScroll();
+    /** Whether the finger on the numbers scrolls them, so its lift taps none; where it last was along them. */
+    private boolean mPagesDragged;
+    private float mPagesDragAt;
+    /** The finger that has the numbers: another on the Dock does not move them. */
+    private int mPagesPointer;
+    private boolean mPagesRail;
+    @Nullable private android.view.VelocityTracker mPagesVelocity;
+
+    /**
+     * Home's {@code count} page numbers, each {@code cell} long. Where they do not fit they are never
+     * pressed under {@code least}: as many as fit share the room and the row scrolls to the others.
+     */
+    @NonNull
+    private MarkStrip pagesStrip(int count, float cell, float least, float gap) {
+        // Turned on its side, the row starts from the page in front again.
+        if (mPagesRail != mStripRail) mPageScroll.follow();
+        mPagesRail = mStripRail;
+        int shown = count;
+        if (WindowPips.packedPx(count, cell, gap) > mStripRoom) {
+            shown = PageRowScroll.fits(count, least, gap, mStripRoom);
+            cell = PageRowScroll.cellPx(shown, gap, mStripRoom);
+        }
+        mPageScroll.fit(count, shown, cell + gap);
+        return new MarkStrip(count, cell, gap, Math.max(mStripRoom, WindowPips.packedPx(count, cell, gap)));
+    }
+
+    /** How much of the strip shows, from {@link #mStripStart}: all of it, or its room where Home's numbers scroll. */
+    private float stripShownPx() {
+        return mPageScroll.scrolls() ? Math.min(mStrip.packedLength(), mStripRoom) : mStrip.packedLength();
+    }
+
+    /** How far the strip is scrolled at {@code now}, px; 0 for window marks and for page numbers that fit. */
+    private float stripScrollPx(long now) {
+        if (!mPageScroll.scrolls() || mStrip.count() == 0) return 0f;
+        return mPageScroll.at(mPillThumb.slotAt(now), now);
+    }
+
+    private float stripScrollPx() {
+        return stripScrollPx(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+    }
+
+    /** A finger landed on numbers that scroll: one that catches them gliding stops them and is no tap. */
+    private void beginPagesDrag(@NonNull MotionEvent event) {
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        mPagesDragged = mPageScroll.glidingAt(now);
+        if (mPagesDragged) mPageScroll.hold(stripScrollPx(now));
+        mPagesPointer = event.getPointerId(0);
+        mPagesDragAt = mStripRail ? event.getY() : event.getX();
+        if (mPagesVelocity == null) mPagesVelocity = android.view.VelocityTracker.obtain();
+        else mPagesVelocity.clear();
+        mPagesVelocity.addMovement(event);
+    }
+
+    /** It moved: past the slop the numbers go along with it. */
+    private void dragPages(@NonNull MotionEvent event) {
+        if (mPagesVelocity != null) mPagesVelocity.addMovement(event);
+        int finger = event.findPointerIndex(mPagesPointer);
+        if (finger < 0) return;
+        float at = mStripRail ? event.getY(finger) : event.getX(finger);
+        float moved = at - mPagesDragAt;
+        if (!mPagesDragged) {
+            if (Math.abs(moved) <= mTouchSlop) return;
+            mPagesDragged = true;
+            mSlide.cancel();
+            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+            mPageScroll.hold(stripScrollPx());
+            // The slop is not made up for, so the numbers do not jump under the finger.
+            moved -= Math.signum(moved) * mTouchSlop;
+        }
+        mPagesDragAt = at;
+        mPageScroll.dragBy(-moved);
+        invalidateMarks(true);
+    }
+
+    /** The finger that scrolled them lifted: a flick carries them on. */
+    private void releasePages(@NonNull MotionEvent event) {
+        float speed = 0f;
+        if (mPagesVelocity != null) {
+            ViewConfiguration touch = ViewConfiguration.get(getContext());
+            mPagesVelocity.addMovement(event);
+            mPagesVelocity.computeCurrentVelocity(1000, touch.getScaledMaximumFlingVelocity());
+            speed = mStripRail ? mPagesVelocity.getYVelocity(mPagesPointer) : mPagesVelocity.getXVelocity(mPagesPointer);
+            if (Math.abs(speed) < touch.getScaledMinimumFlingVelocity()) speed = 0f;
+        }
+        endPagesDrag(speed);
+    }
+
+    /** The finger is off the numbers at {@code speed}, px a second along them; those it scrolled come to rest. */
+    private void endPagesDrag(float speed) {
+        if (mPagesDragged) {
+            mPageScroll.release(-speed, android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+            invalidateMarks(true);
+            returnPagesLater();
+        }
+        mPagesDragged = false;
+        if (mPagesVelocity == null) return;
+        mPagesVelocity.recycle();
+        mPagesVelocity = null;
+    }
+
+    /** How long numbers a finger scrolled stay there untouched: the page in front may be out of view, ms. */
+    static final long PAGES_RETURN_MS = 5000L;
+
+    @NonNull private final Runnable mPagesReturn = this::returnPages;
+
+    private void returnPagesLater() {
+        removeCallbacks(mPagesReturn);
+        postDelayed(mPagesReturn, PAGES_RETURN_MS);
+    }
+
+    /** Brings the numbers back to the page in front, but not from under a finger or a screen reader. */
+    private void returnPages() {
+        if (mTouch == TOUCH_MARKS || scrollingPageNumber(mAccess.getAccessibilityFocusedVirtualViewId())) {
+            returnPagesLater();
+            return;
+        }
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        mPageScroll.follow(stripScrollPx(now), now, thumbFades() ? 0L : thumbMs(false));
+        invalidateMarks(true);
+    }
+
+    /** Whether node {@code id} is one of Home's page numbers while they scroll. */
+    private boolean scrollingPageNumber(int id) {
+        return mPageScroll.scrolls() && id >= 0 && id < mStrip.count();
+    }
+
+    /** A screen reader came to page number {@code id}, which comes into view, or left it. */
+    private void onPageNumberRead(int id, boolean reached) {
+        if (!scrollingPageNumber(id)) return;
+        if (reached) {
+            mPageScroll.show(id, stripScrollPx());
+            invalidateMarks(true);
+        }
+        // From reaching it too: a reader switched off there does not say that it left.
+        returnPagesLater();
+    }
+
+    /** Where the numbers stood when a screen reader was last told their places, px. */
+    private int mPagesTold;
+
+    /** Numbers that came to rest somewhere else have new places for a screen reader. */
+    private void tellPagesMoved(float scrollPx) {
+        int at = Math.round(scrollPx);
+        if (at == mPagesTold) return;
+        mPagesTold = at;
+        post(mAccess::invalidateRoot);
     }
 
     /** The finger let go: the new place or window takes the highlight on; where none came, it goes back. */
@@ -1362,7 +1521,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Repaints the strip of marks and nothing else. */
     private void invalidateMarks(boolean onAnimation) {
         if (mStrip.count() == 0) return;
-        float to = mStripStart + mStrip.packedLength();
+        float to = mStripStart + stripShownPx();
         if (mStripRail) mMarksPart.set(mStripBandFrom, mStripStart, mStripBandTo, to);
         else mMarksPart.set(mStripStart, mStripBandFrom, to, mStripBandTo);
         invalidatePart(mMarksPart, onAnimation);
@@ -1730,7 +1889,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (!mBadge.isEmpty()) any = grow(out, mBadge, any);
         // The marks (pips, page segments) are status too: a Marks-only status is only these.
         if (mStrip.count() > 0 && mStripBandTo > mStripBandFrom) {
-            float end = mStripStart + mStrip.packedLength();
+            float end = mStripStart + stripShownPx();
             if (mStripRail) mStatusMarks.set(mStripBandFrom, mStripStart, mStripBandTo, end);
             else mStatusMarks.set(mStripStart, mStripBandFrom, end, mStripBandTo);
             any = grow(out, mStatusMarks, any);
@@ -2667,8 +2826,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // Home's pages track, as PagePill draws it.
                     float height = PageSegments.heightPx(mStripBandTo - mStripBandFrom, mKit.density);
                     float top = PageSegments.top((mStripBandFrom + mStripBandTo) / 2f, height);
-                    PageSegments.track(mStripStart + mStrip.cellStart(0), mStripStart + mStrip.cellEnd(mStrip.count() - 1),
-                        top, height, mStageEdges);
+                    PageSegments.track(mStripStart, mStripStart + stripShownPx(), top, height, mStageEdges);
                     out.set(mStageEdges[0], mStageEdges[1], mStageEdges[2], mStageEdges[3]);
                     corner = height / 2f;
                 } else if (!home && mCapsule.shown()) {
@@ -3138,7 +3296,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 // Beside a Workspace's capsule the pips stand in it: the marks' span draws nothing.
                 if (capsule || mStrip.count() <= 0) return Float.NaN;
                 // A folded item ends at its "+n".
-                return mMarksMore.isEmpty() ? mStripStart + mStrip.packedLength() : mMarksMore.right;
+                return mMarksMore.isEmpty() ? mStripStart + stripShownPx() : mMarksMore.right;
             default:
                 return Float.NaN;
         }
@@ -3218,6 +3376,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (rows.home) {
                     // Home's pages spread over the item: each segment takes its share, up to a tab's width.
                     if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
+                    mStrip = pagesStrip(shown, cell, cell, markGap);
                 } else {
                     // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
                     WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
@@ -3256,9 +3415,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         mMarksMore.set(at, top, Math.min(to, at + pipCell()), bottom);
                         mStripRoom = Math.max(0f, at - markGap - from);
                     }
-                    break;
                 }
-                mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
                 break;
             }
             case PINNED_APPS:
@@ -5253,7 +5410,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         ControlBarRows rows = mRows;
         if (rows == null || mStripRail) return false;
         if (rows.home) {
-            return PlaceMorph.pagesPill(mStrip, mStripStart, mStripBandFrom, mStripBandTo,
+            return PlaceMorph.pagesPill(mStrip, mStripStart, mStripRoom, stripScrollPx(now), mStripBandFrom, mStripBandTo,
                 mPillThumb.slotAt(now), mKit.density, track, thumb, mPillAlong);
         }
         return PlaceMorph.windowPill(mStrip, rows.pipCount, mStripStart, mStripBandFrom, mStripBandTo,
@@ -5491,6 +5648,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mStatusItems.clear();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
+        mPageScroll.fit(0, 0, 0f);
         mStripStart = 0f;
         mStripBandFrom = 0f;
         mStripBandTo = 0f;
@@ -5930,8 +6088,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
-                    float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
+                    // Down the rail a Home page's cell is as long as a pip's: its number's width runs across.
+                    float cell = rows.home && !vertical ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+                    mStrip = rows.home ? pagesStrip(shown, cell, Math.min(cell, dp(PageSegments.MIN_WIDTH_DP)), dp(MARK_GAP_DP))
+                        : new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
                     break;
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
@@ -6415,10 +6575,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             drawEmptyMarksNote(canvas);
         }
         if (rows.home) {
-            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
-                mPillChrome, mPillLitInk);
-            // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
-            if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
+            float scroll = stripScrollPx(now);
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripRoom, scroll, mStripBandFrom,
+                mStripBandTo, mStripRail, now, mPillChrome, mPillLitInk);
+            // Home's thumb or its row is travelling: the next frame draws it further; at rest nothing is asked.
+            if (mPillThumb.movingAt(now) || mPageScroll.movingAt(now)) postInvalidateOnAnimation();
+            else if (!mPagesDragged && !mPillThumb.leaning()) tellPagesMoved(scroll);
         } else {
             mPips.draw(canvas, rows, mStrip, mPipFirst, mStripStart, mStripBandFrom, mStripBandTo, mStripRail,
                 mCarried, mPillChrome, mPillLitInk, mWindowThumb.slotAt(now));
@@ -6719,8 +6881,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mDownTime = event.getEventTime();
                 mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
                     && y >= mDeck.deckTop && y <= mDeck.deckBottom;
-                if (mStrip.count() > 0 && inStripBand(x, y)
+                if (mStrip.count() > 0 && onStrip(x, y)
                         && mSlide.down(mStrip, alongStrip(x, y))) {
+                    if (mPageScroll.scrolls()) beginPagesDrag(event);
                     mTouch = TOUCH_MARKS;
                     mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
                     // A Workspace's mark holds for its pane's menu; Home's dots have no hold.
@@ -6905,7 +7068,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     if (Math.abs(along) >= Math.abs(across)) stepMark(along > 0f ? 1 : -1);
                     return true;
                 }
-                if (mTouch == TOUCH_MARKS) {
+                if (mTouch == TOUCH_MARKS && mPageScroll.scrolls()) {
+                    // Page numbers with more past an end: a slide brings those in, it does not turn pages.
+                    dragPages(event);
+                } else if (mTouch == TOUCH_MARKS) {
                     int index = markOfStrip(mSlide.move(alongStrip(x, y)));
                     // A slide along the marks is no hold.
                     if (mSlide.sliding()) removeCallbacks(mHold);
@@ -6980,6 +7146,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (touch == TOUCH_MARKS && mMarkHeld) {
                     mMarkHeld = false;
                     endCarry();
+                } else if (touch == TOUCH_MARKS && mPagesDragged) {
+                    releasePages(event);
                 } else if (touch == TOUCH_MARKS) {
                     // A swipe that reached no other mark (from the row's last one outward, say)
                     // still goes one pane along its way.
@@ -6987,6 +7155,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     int tap = markOfStrip(mSlide.up());
                     if (tap >= 0) mListener.onMark(tap);
                     else if (swipe != 0) stepMark(swipe);
+                    endPagesDrag(0f);
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onTool(this, mToolOrder.get(index));
@@ -7199,6 +7368,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         mPinCarry.ended();
         mSlide.cancel();
+        endPagesDrag(0f);
         mTouch = TOUCH_NONE;
         reelCancel();
         pressOut();
@@ -7493,6 +7663,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         endArrival();
         landMorph();
         removeCallbacks(mHold);
+        removeCallbacks(mPagesReturn);
+        mPageScroll.follow();
         removeCallbacks(mMediaTick);
         removeCallbacks(mNavSettle);
         mScreenFinger.release();
@@ -8426,7 +8598,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** How far along the strip ({@code x}, {@code y}) is from its start: x along a row, y down the rail. */
     private float alongStrip(float x, float y) {
-        return (mStripRail ? y : x) - mStripStart;
+        return (mStripRail ? y : x) - mStripStart + stripScrollPx();
+    }
+
+    /** Whether ({@code x}, {@code y}) is on what shows of the strip: its band, and its room where it scrolls. */
+    private boolean onStrip(float x, float y) {
+        float along = (mStripRail ? y : x) - mStripStart;
+        return inStripBand(x, y) && along >= 0f && along <= stripShownPx();
     }
 
     /** Whether ({@code x}, {@code y}) is in the strip's band across its line. */
@@ -8437,8 +8615,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Mark {@code index}'s cell in view coordinates: its span along the strip, the band across it. */
     private void stripCell(int index, @NonNull RectF out) {
-        float a = mStripStart + mStrip.cellStart(index);
-        float b = mStripStart + mStrip.cellEnd(index);
+        float from = mStripStart - stripScrollPx();
+        float a = from + mStrip.cellStart(index);
+        float b = from + mStrip.cellEnd(index);
         if (mStripRail) out.set(mStripBandFrom, a, mStripBandTo, b);
         else out.set(a, mStripBandFrom, b, mStripBandTo);
     }
@@ -8449,7 +8628,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         for (int i = 0; i < mCapsule.cells.size(); i++) {
             if (mCapsule.cells.get(i).contains(x, y)) return WORKSPACE_BASE + i;
         }
-        if (mStrip.count() > 0 && inStripBand(x, y)) {
+        if (mStrip.count() > 0 && onStrip(x, y)) {
             int mark = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
             if (mark >= 0) return mark;
         }
@@ -8789,6 +8968,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (!pipShown(id)) return null;
         RectF cell = new RectF();
         stripCell(id - mPipFirst, cell);
+        if (!mPageScroll.scrolls()) return cell;
+        // A number scrolled out of view answers at the end it is past; reaching it brings it in.
+        float least = dp(PageSegments.TRACK_PAD_DP);
+        float end = mStripStart + stripShownPx();
+        if (mStripRail) {
+            cell.top = Math.max(mStripStart, Math.min(end - least, cell.top));
+            cell.bottom = Math.min(end, Math.max(mStripStart + least, cell.bottom));
+        } else {
+            cell.left = Math.max(mStripStart, Math.min(end - least, cell.left));
+            cell.right = Math.min(end, Math.max(mStripStart + least, cell.right));
+        }
         return cell;
     }
 
@@ -8854,6 +9044,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
             if ((badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);
+        }
+
+        @Override
+        protected void onPopulateEventForVirtualView(int id, @NonNull AccessibilityEvent event) {
+            int type = event.getEventType();
+            if (type == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) onPageNumberRead(id, true);
+            else if (type == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED) onPageNumberRead(id, false);
         }
 
         @Override

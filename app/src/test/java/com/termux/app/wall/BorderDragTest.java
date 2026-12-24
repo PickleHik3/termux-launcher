@@ -36,7 +36,7 @@ public class BorderDragTest {
 
     private static final float PILL_WIDTH = 360f;   // PILL_SWIPE_WIDTH_DP at 3x
     private static final float PILL_REACH = 48f;    // PILL_SWIPE_REACH_DP at 3x
-    /** The pills' box on the default page, centred on its middle: x in [370, 730). */
+    /** The pill's box on the default page, centred on its middle: x in [370, 730). */
     private static final float PILL_LEFT = MID_X - PILL_WIDTH / 2f;
     private static final float PILL_RIGHT = MID_X + PILL_WIDTH / 2f;
 
@@ -59,13 +59,13 @@ public class BorderDragTest {
 
     /** A press on the default page, with every gesture on and a place to page to. */
     private static BorderDrag armed(float x, float y) {
-        return armed(x, y, zone(GAP), true, true, true, NO_LIMIT);
+        return armed(x, y, zone(GAP), true, true, NO_LIMIT);
     }
 
     private static BorderDrag armed(float x, float y, BorderDrag.Zone zone, boolean canPage,
-                                    boolean keyboard, boolean status, float topLimit) {
+                                    boolean keyboard, float topLimit) {
         BorderDrag drag = new BorderDrag();
-        drag.down(x, y, zone, SLOP, canPage, keyboard, status, topLimit);
+        drag.down(x, y, zone, SLOP, canPage, keyboard, topLimit, false);
         return drag;
     }
 
@@ -196,9 +196,9 @@ public class BorderDragTest {
             assertEquals(MIN_BAND, flush.inside(SIDES[i]), 0.01f);
         }
         // The keyboard swipe and the hold never vanish at Margin 0.
-        BorderDrag swipe = armed(MID_X, BOTTOM - 1f, flush, true, true, true, NO_LIMIT);
+        BorderDrag swipe = armed(MID_X, BOTTOM - 1f, flush, true, true, NO_LIMIT);
         assertEquals(BorderDrag.Claim.KEYBOARD, swipe.move(MID_X, BOTTOM - 200f));
-        assertTrue(armed(MID_X, TOP + 1f, flush, true, true, true, NO_LIMIT).holdElapsed());
+        assertTrue(armed(MID_X, TOP + 1f, flush, true, true, NO_LIMIT).holdElapsed());
     }
 
     @Test
@@ -276,11 +276,11 @@ public class BorderDragTest {
     public void onlyAPressOnABorderOfAWallThatCanPageHasAHoldThatPages() {
         assertTrue(armed(LEFT - 1f, MID_Y).holdPages());
         assertTrue(armed(MID_X, BOTTOM).holdPages());
-        BorderDrag onePlace = armed(MID_X, BOTTOM, zone(GAP), false, true, true, NO_LIMIT);
+        BorderDrag onePlace = armed(MID_X, BOTTOM, zone(GAP), false, true, NO_LIMIT);
         assertTrue("armed for the keyboard's swipe", onePlace.isArmed());
         assertFalse(onePlace.holdPages());
-        BorderDrag.Zone pills = zone(GAP).pills(MID_X, PILL_WIDTH, PILL_REACH);
-        BorderDrag byPill = armed(MID_X, BOTTOM - 1f, pills, true, true, true, NO_LIMIT);
+        BorderDrag.Zone pills = zone(GAP).pill(MID_X, PILL_WIDTH, PILL_REACH);
+        BorderDrag byPill = armed(MID_X, BOTTOM - 1f, pills, true, true, NO_LIMIT);
         assertTrue("armed for the keyboard's swipe", byPill.isArmed());
         assertFalse("never pages from the pill's box", byPill.holdPages());
         BorderDrag lifted = armed(LEFT - 1f, MID_Y);
@@ -390,16 +390,16 @@ public class BorderDragTest {
         BorderDrag.Zone flush = zone(0f);
         float[] inText = {LEFT + SIDE_REACH, RIGHT - SIDE_REACH - 1f};
         for (float x : inText) {
-            BorderDrag band = armed(x, MID_Y, flush, true, true, true, NO_LIMIT);
+            BorderDrag band = armed(x, MID_Y, flush, true, true, NO_LIMIT);
             assertTrue("the band is armed", band.isArmed());
             assertFalse("but its sideways drag is the content's", band.slidePages());
             assertEquals(BorderDrag.Claim.ABANDONED, band.move(x + 100f, MID_Y));
             assertFalse(band.holdElapsed());
         }
-        BorderDrag inClearance = armed(LEFT + 1f, MID_Y, flush, true, true, true, NO_LIMIT);
+        BorderDrag inClearance = armed(LEFT + 1f, MID_Y, flush, true, true, NO_LIMIT);
         assertTrue("the clearance of a flush page still slides", inClearance.slidePages());
         // Without the status swipe, a vertical start from the top is given up as well.
-        BorderDrag downward = armed(MID_X, TOP - 10f, zone(GAP), true, true, false, NO_LIMIT);
+        BorderDrag downward = armed(MID_X, TOP - 10f, zone(GAP), true, true, NO_LIMIT);
         assertEquals(BorderDrag.Claim.ABANDONED, downward.move(MID_X, TOP - 10f + SLOP + 1f));
         assertFalse(downward.holdElapsed());
     }
@@ -471,16 +471,16 @@ public class BorderDragTest {
     public void aWallThatCannotPageArmsOnlyItsSwipes() {
         // No place to go and no swipes: nothing arms anywhere.
         for (float[] p : IN_THE_GAP) {
-            assertFalse(armed(p[0], p[1], zone(GAP), false, false, false, NO_LIMIT).isArmed());
+            assertFalse(armed(p[0], p[1], zone(GAP), false, false, NO_LIMIT).isArmed());
         }
         // With the swipes on, the bottom and top arm for them, the sides arm nothing.
-        assertFalse(armed(LEFT - 1f, MID_Y, zone(GAP), false, true, true, NO_LIMIT).isArmed());
-        assertFalse(armed(RIGHT, MID_Y, zone(GAP), false, true, true, NO_LIMIT).isArmed());
-        BorderDrag swipe = armed(MID_X, BOTTOM + 4f, zone(GAP), false, true, true, NO_LIMIT);
+        assertFalse(armed(LEFT - 1f, MID_Y, zone(GAP), false, true, NO_LIMIT).isArmed());
+        assertFalse(armed(RIGHT, MID_Y, zone(GAP), false, true, NO_LIMIT).isArmed());
+        BorderDrag swipe = armed(MID_X, BOTTOM + 4f, zone(GAP), false, true, NO_LIMIT);
         assertTrue(swipe.isArmed());
         assertEquals(BorderDrag.Claim.KEYBOARD, swipe.move(MID_X, BOTTOM - 200f));
         // A still finger there pages nothing and is given up.
-        BorderDrag held = armed(MID_X, BOTTOM + 4f, zone(GAP), false, true, true, NO_LIMIT);
+        BorderDrag held = armed(MID_X, BOTTOM + 4f, zone(GAP), false, true, NO_LIMIT);
         assertFalse(held.holdElapsed());
         assertEquals(BorderDrag.Claim.ABANDONED, held.claim());
         assertEquals("and a move after the hold is still not a swipe",
@@ -517,7 +517,7 @@ public class BorderDragTest {
         assertEquals(BorderDrag.Border.NONE, drag.border());
         assertFalse(drag.holdElapsed());
         // And the next press arms afresh.
-        assertTrue(drag.down(LEFT - 5f, MID_Y, zone(GAP), SLOP, true, true, true, NO_LIMIT));
+        assertTrue(drag.down(LEFT - 5f, MID_Y, zone(GAP), SLOP, true, true, NO_LIMIT, false));
         assertEquals(BorderDrag.Border.LEFT, drag.border());
     }
 
@@ -528,7 +528,6 @@ public class BorderDragTest {
         float downY = BOTTOM + 10f;
         BorderDrag drag = armed(MID_X, downY);
         assertTrue(drag.isKeyboardEligible());
-        assertFalse(drag.isStatusEligible());
         assertEquals(BorderDrag.Claim.PENDING, drag.claim());
         // Inside the slop it is still undecided.
         assertEquals(BorderDrag.Claim.PENDING, drag.move(MID_X, downY - SLOP));
@@ -612,35 +611,34 @@ public class BorderDragTest {
         BorderDrag.Zone flush = zone(0f);
         float[][] band = {{MID_X, TOP + 1f}, {MID_X, BOTTOM - 1f}};
         for (float[] p : band) {
-            BorderDrag drag = armed(p[0], p[1], flush, true, true, true, NO_LIMIT);
+            BorderDrag drag = armed(p[0], p[1], flush, true, true, NO_LIMIT);
             assertTrue("the band is armed", drag.isArmed());
             assertFalse("but its sideways drag is the content's", drag.slidePages());
             assertEquals(BorderDrag.Claim.ABANDONED, drag.move(p[0] + 100f, p[1]));
         }
         BorderDrag.Zone thin = zone(GAP, 6f, GAP, 6f);
-        assertTrue("its air still slides", armed(MID_X, TOP - 3f, thin, true, true, true,
+        assertTrue("its air still slides", armed(MID_X, TOP - 3f, thin, true, true,
             NO_LIMIT).slidePages());
         assertFalse("the shortfall inside does not", armed(MID_X, TOP + 3f, thin, true, true,
-            true, NO_LIMIT).slidePages());
-        // The boxes by the pills, inside the page.
+            NO_LIMIT).slidePages());
+        // The box by the pill, inside the page.
         assertFalse(pressed(MID_X, BOTTOM - 20f).slidePages());
-        assertFalse(pressed(MID_X, TOP + 20f).slidePages());
-        // A wall of one place: the bottom and top swipes arm, sideways goes to the content.
-        BorderDrag onePlace = armed(MID_X, BOTTOM + 10f, zone(GAP), false, true, true, NO_LIMIT);
+        // A wall of one place: the bottom's swipe arms, sideways goes to the content.
+        BorderDrag onePlace = armed(MID_X, BOTTOM + 10f, zone(GAP), false, true, NO_LIMIT);
         assertTrue(onePlace.isArmed());
         assertFalse(onePlace.slidePages());
         assertEquals(BorderDrag.Claim.ABANDONED, onePlace.move(MID_X + 100f, BOTTOM + 10f));
         // The phone's own strip at the top: its hold pages as before, its slide is never taken.
         float limit = TOP - 20f;
-        BorderDrag inStrip = armed(MID_X, TOP - 30f, zone(GAP), true, true, true, limit);
+        BorderDrag inStrip = armed(MID_X, TOP - 30f, zone(GAP), true, true, limit);
         assertFalse(inStrip.slidePages());
         assertEquals(BorderDrag.Claim.ABANDONED, inStrip.move(MID_X + 100f, TOP - 30f));
-        assertTrue("just below it slides", armed(MID_X, TOP - 10f, zone(GAP), true, true, true,
+        assertTrue("just below it slides", armed(MID_X, TOP - 10f, zone(GAP), true, true,
             limit).slidePages());
         // With both swipes off, the slide is still there, and the strip still never slides.
-        assertTrue(armed(MID_X, BOTTOM + 10f, zone(GAP), true, false, false, NO_LIMIT)
+        assertTrue(armed(MID_X, BOTTOM + 10f, zone(GAP), true, false, NO_LIMIT)
             .slidePages());
-        assertFalse(armed(MID_X, TOP - 30f, zone(GAP), true, false, false, limit).slidePages());
+        assertFalse(armed(MID_X, TOP - 30f, zone(GAP), true, false, limit).slidePages());
     }
 
     @Test
@@ -650,7 +648,8 @@ public class BorderDragTest {
         assertEquals(BorderDrag.Claim.KEYBOARD, up.move(MID_X + 5f, BOTTOM - 200f));
         BorderDrag down = armed(MID_X, TOP - 10f);
         assertTrue(down.slidePages());
-        assertEquals(BorderDrag.Claim.STATUS, down.move(MID_X - 5f, TOP + 200f));
+        assertEquals("nothing swipes down off the top", BorderDrag.Claim.ABANDONED,
+            down.move(MID_X - 5f, TOP + 200f));
         // Held still: the hold pages exactly as before, measured from the DOWN.
         BorderDrag held = armed(MID_X, BOTTOM + 10f);
         assertEquals(BorderDrag.Claim.PENDING, held.move(MID_X + SLOP, BOTTOM + 10f));
@@ -679,7 +678,7 @@ public class BorderDragTest {
     public void onlyTheBottomBorderCarriesTheKeyboard() {
         float[][] presses = {{MID_X, TOP - 10f}, {LEFT - 10f, MID_Y}, {RIGHT + 10f, MID_Y}};
         for (float[] press : presses) {
-            BorderDrag drag = armed(press[0], press[1], zone(GAP), true, true, false, NO_LIMIT);
+            BorderDrag drag = armed(press[0], press[1], zone(GAP), true, true, NO_LIMIT);
             assertFalse(drag.isKeyboardEligible());
             assertEquals(BorderDrag.Claim.ABANDONED, drag.move(press[0], press[1] - 200f));
         }
@@ -700,7 +699,7 @@ public class BorderDragTest {
 
     @Test
     public void withoutTheKeyboardSwipeTheBottomBorderOnlyPages() {
-        BorderDrag drag = armed(MID_X, BOTTOM + 10f, zone(GAP), true, false, true, NO_LIMIT);
+        BorderDrag drag = armed(MID_X, BOTTOM + 10f, zone(GAP), true, false, NO_LIMIT);
         assertFalse(drag.isKeyboardEligible());
         assertEquals(BorderDrag.Claim.ABANDONED, drag.move(MID_X, BOTTOM - 300f));
     }
@@ -723,126 +722,47 @@ public class BorderDragTest {
     // ---- The status bar's swipe off the top border -------------------------------------------
 
     @Test
-    public void aDownSwipeFromTheTopGapIsTheStatusBarsAndExpandsIt() {
-        float downY = TOP - 10f;
-        BorderDrag drag = armed(MID_X, downY);
-        assertTrue(drag.isStatusEligible());
-        assertFalse(drag.isKeyboardEligible());
-        assertEquals(BorderDrag.Claim.PENDING, drag.move(MID_X, downY + SLOP));
-        assertEquals(BorderDrag.Claim.STATUS, drag.move(MID_X + 5f, downY + SLOP + 1f));
-        assertTrue(drag.isStatusSwipe());
-        assertFalse(drag.isKeyboardSwipe());
-        assertFalse("claimed before the hold, the hold claims nothing", drag.holdElapsed());
-        assertEquals(COMMIT, drag.verticalTravel(downY + COMMIT), 0.01f);
-        assertEquals(BorderDrag.StatusSwipe.EXPAND,
-            drag.statusRelease(downY + COMMIT, 0f, COMMIT, FLING));
-        assertEquals("the keyboard's release asks nothing of it", BorderDrag.KeyboardSwipe.NONE,
-            drag.keyboardRelease(downY - COMMIT, 0f, COMMIT, FLING));
-    }
-
-    @Test
-    public void anUpSwipeFromTheTopGapCollapsesIt() {
-        BorderDrag drag = armed(MID_X, TOP - GAP);
-        assertEquals(BorderDrag.Border.TOP, drag.border());
-        assertEquals(BorderDrag.Claim.STATUS, drag.move(MID_X, TOP - GAP - 40f));
-        assertEquals(BorderDrag.StatusSwipe.COLLAPSE,
-            drag.statusRelease(TOP - GAP - COMMIT, 0f, COMMIT, FLING));
-    }
-
-    @Test
-    public void theStatusSwipeKeepsTheKeyboardsCommitRule() {
-        float downY = TOP - 10f;
-        float shortDown = downY + COMMIT / 2f;
-        BorderDrag drag = armed(MID_X, downY);
-        assertEquals(BorderDrag.Claim.STATUS, drag.move(MID_X, shortDown));
-        assertEquals("short and slow is nothing", BorderDrag.StatusSwipe.NONE,
-            drag.statusRelease(shortDown, FLING / 2f, COMMIT, FLING));
-        assertEquals("short and flicked on down expands", BorderDrag.StatusSwipe.EXPAND,
-            drag.statusRelease(shortDown, FLING + 1f, COMMIT, FLING));
-        assertEquals("far but flicked back up is a change of mind", BorderDrag.StatusSwipe.NONE,
-            drag.statusRelease(downY + COMMIT * 2f, -FLING - 1f, COMMIT, FLING));
-    }
-
-    @Test
     public void thePhonesOwnStripAtTheTopIsNeverTaken() {
         // The shade's pull reaches down to TOP - 20 here: a press above that is the phone's.
         float limit = TOP - 20f;
-        BorderDrag inStrip = armed(MID_X, TOP - 30f, zone(GAP), true, true, true, limit);
+        BorderDrag inStrip = armed(MID_X, TOP - 30f, zone(GAP), true, true, limit);
         assertEquals(BorderDrag.Border.TOP, inStrip.border());
-        assertFalse(inStrip.isStatusEligible());
         assertEquals(BorderDrag.Claim.ABANDONED, inStrip.move(MID_X, TOP + 200f));
         assertTrue("a hold there still pages",
-            armed(MID_X, TOP - 30f, zone(GAP), true, true, true, limit).holdElapsed());
-        BorderDrag belowStrip = armed(MID_X, TOP - 10f, zone(GAP), true, true, true, limit);
-        assertEquals(BorderDrag.Claim.STATUS, belowStrip.move(MID_X, TOP + 200f));
-        // And a wall that cannot page arms nothing in the strip at all.
-        assertFalse(armed(MID_X, TOP - 30f, zone(GAP), false, true, true, limit).isArmed());
-        // Nor, at Margin 0, does the band inside the page reach above the strip's foot.
-        BorderDrag.Zone flush = zone(0f);
-        assertFalse(armed(MID_X, TOP + 1f, flush, false, true, true, TOP + 5f).isArmed());
-        assertTrue(armed(MID_X, TOP + 6f, flush, false, true, true, TOP + 5f).isStatusEligible());
+            armed(MID_X, TOP - 30f, zone(GAP), true, true, limit).holdElapsed());
     }
 
     @Test
     public void aSidewaysStartOnTheTopBorderPagesAndAHoldStaysAsItWas() {
         BorderDrag sideways = armed(MID_X, TOP - 10f);
         assertEquals(BorderDrag.Claim.PAGING, sideways.move(MID_X + SLOP + 5f, TOP - 6f));
-        assertFalse(sideways.isStatusSwipe());
 
         BorderDrag held = armed(MID_X, TOP - 10f);
         assertTrue("the hold still pages", held.holdElapsed());
         assertEquals(BorderDrag.Claim.PAGING, held.move(MID_X, TOP + 300f));
-        assertEquals(BorderDrag.StatusSwipe.NONE,
-            held.statusRelease(TOP + 300f, 0f, COMMIT, FLING));
         assertEquals(-300f, held.travel(250f), 0.01f);
-
-        BorderDrag onePlace = armed(MID_X, TOP - 10f, zone(GAP), false, true, true, NO_LIMIT);
-        assertTrue("the status swipe arms a wall of one place", onePlace.isArmed());
-        assertFalse("where the hold cannot page it is given up", onePlace.holdElapsed());
     }
 
     @Test
-    public void theTopAndBottomSwipesNeverCross() {
-        // Up off the top border is the status bar's fold, never the keyboard's open.
-        BorderDrag top = armed(MID_X, TOP - 10f);
-        assertEquals(BorderDrag.Claim.STATUS, top.move(MID_X, TOP - 200f));
-        assertEquals(BorderDrag.KeyboardSwipe.NONE,
-            top.keyboardRelease(TOP - 200f, 0f, COMMIT, FLING));
-        // Down off the bottom border is the keyboard's close, never the bar's unfold.
+    public void onlyTheBottomBorderCarriesTheKeyboardsSwipe() {
         BorderDrag bottom = armed(MID_X, BOTTOM + 10f);
-        assertFalse(bottom.isStatusEligible());
         assertEquals(BorderDrag.Claim.KEYBOARD, bottom.move(MID_X, BOTTOM + 200f));
-        assertEquals(BorderDrag.StatusSwipe.NONE,
-            bottom.statusRelease(BOTTOM + 200f, 0f, COMMIT, FLING));
-        // The side borders carry neither.
+        BorderDrag top = armed(MID_X, TOP - 10f);
+        assertEquals(BorderDrag.Claim.ABANDONED, top.move(MID_X, TOP - 200f));
         BorderDrag side = armed(LEFT - 10f, MID_Y);
         assertEquals(BorderDrag.Claim.ABANDONED, side.move(LEFT - 10f, 1200f));
     }
 
-    @Test
-    public void aSecondFingerOrAnAbandonEndsTheStatusSwipe() {
-        BorderDrag pinch = armed(MID_X, TOP - 10f);
-        assertEquals(BorderDrag.Claim.ABANDONED, pinch.secondPointer());
-        BorderDrag claimed = armed(MID_X, TOP - 10f);
-        assertEquals(BorderDrag.Claim.STATUS, claimed.move(MID_X, TOP + 300f));
-        assertEquals(BorderDrag.Claim.STATUS, claimed.secondPointer());
-        assertEquals(BorderDrag.Claim.ABANDONED, claimed.abandon());
-        assertEquals(BorderDrag.StatusSwipe.NONE,
-            claimed.statusRelease(TOP + 300f, 0f, COMMIT, FLING));
-        claimed.reset();
-        assertFalse(claimed.isStatusEligible());
-    }
+    // ---- The box by the grabber pill, a row inside the page ----------------------------------
 
-    // ---- The boxes by the grabber pills, a row inside the page -------------------------------
-
-    /** The default page with the pills' boxes, centred on {@code centreX}. */
+    /** The default page with the pill's box, centred on {@code centreX}. */
     private static BorderDrag.Zone pillZone(float centreX) {
-        return zone(GAP).pills(centreX, PILL_WIDTH, PILL_REACH);
+        return zone(GAP).pill(centreX, PILL_WIDTH, PILL_REACH);
     }
 
-    /** A press on the default page with its pills' boxes, every gesture on, a place to page to. */
+    /** A press on the default page with its pill's box, every gesture on, a place to page to. */
     private static BorderDrag pressed(float x, float y) {
-        return armed(x, y, pillZone(MID_X), true, true, true, NO_LIMIT);
+        return armed(x, y, pillZone(MID_X), true, true, NO_LIMIT);
     }
 
     @Test
@@ -850,11 +770,10 @@ public class BorderDragTest {
         float y = BOTTOM - 20f;
         assertEquals("the box is not the border", BorderDrag.Border.NONE,
             BorderDrag.borderAt(MID_X, y, pillZone(MID_X)));
-        assertEquals(BorderDrag.Border.BOTTOM, BorderDrag.pillAt(MID_X, y, pillZone(MID_X)));
+        assertTrue(pillZone(MID_X).inPill(MID_X, y));
         BorderDrag up = pressed(MID_X, y);
         assertTrue(up.isArmed());
         assertTrue(up.isKeyboardEligible());
-        assertFalse(up.isStatusEligible());
         assertEquals(BorderDrag.Border.BOTTOM, up.border());
         assertEquals(BorderDrag.Claim.PENDING, up.move(MID_X, y - SLOP));
         assertEquals(BorderDrag.Claim.KEYBOARD, up.move(MID_X + 5f, y - 200f));
@@ -868,77 +787,47 @@ public class BorderDragTest {
     }
 
     @Test
-    public void aVerticalSwipeFromTheTopPillsBoxIsTheStatusBars() {
-        float y = TOP + 20f;
-        assertEquals(BorderDrag.Border.TOP, BorderDrag.pillAt(MID_X, y, pillZone(MID_X)));
-        BorderDrag down = pressed(MID_X, y);
-        assertTrue(down.isStatusEligible());
-        assertFalse(down.isKeyboardEligible());
-        assertEquals(BorderDrag.Border.TOP, down.border());
-        assertEquals(BorderDrag.Claim.STATUS, down.move(MID_X, y + 200f));
-        assertEquals(BorderDrag.StatusSwipe.EXPAND,
-            down.statusRelease(y + 200f, 0f, COMMIT, FLING));
-
-        BorderDrag up = pressed(MID_X, y);
-        assertEquals(BorderDrag.Claim.STATUS, up.move(MID_X, y - 200f));
-        assertEquals(BorderDrag.StatusSwipe.COLLAPSE,
-            up.statusRelease(y - 200f, 0f, COMMIT, FLING));
+    public void aStillFingerInThePillsBoxIsTheContentsAtTheHoldAndNeverPages() {
+        float y = BOTTOM - 20f;
+        BorderDrag drag = pressed(MID_X, y);
+        assertTrue(drag.isArmed());
+        assertFalse("the hold never pages from inside the page", drag.holdElapsed());
+        assertFalse(drag.isPaging());
+        assertEquals(BorderDrag.Claim.ABANDONED, drag.claim());
+        // Its long press goes on to a selection drag, never the swipe.
+        assertEquals(BorderDrag.Claim.ABANDONED, drag.move(MID_X, y - 300f));
+        assertEquals(BorderDrag.KeyboardSwipe.NONE,
+            drag.keyboardRelease(y - 300f, 0f, COMMIT, FLING));
     }
 
     @Test
-    public void aStillFingerInAPillsBoxIsTheContentsAtTheHoldAndNeverPages() {
-        float[][] presses = {{MID_X, BOTTOM - 20f}, {MID_X, TOP + 20f}};
-        for (float[] p : presses) {
-            BorderDrag drag = pressed(p[0], p[1]);
-            assertTrue(drag.isArmed());
-            assertFalse("the hold never pages from inside the page", drag.holdElapsed());
-            assertFalse(drag.isPaging());
-            assertEquals(BorderDrag.Claim.ABANDONED, drag.claim());
-            // Its long press goes on to a selection drag, never the swipe.
-            assertEquals(BorderDrag.Claim.ABANDONED, drag.move(p[0], p[1] - 300f));
-            assertEquals(BorderDrag.KeyboardSwipe.NONE,
-                drag.keyboardRelease(p[1] - 300f, 0f, COMMIT, FLING));
-        }
-    }
-
-    @Test
-    public void aSidewaysStartOrASecondFingerInAPillsBoxIsGivenUp() {
-        float[][] presses = {{MID_X, BOTTOM - 20f}, {MID_X, TOP + 20f}};
-        for (float[] p : presses) {
-            BorderDrag sideways = pressed(p[0], p[1]);
-            assertEquals(BorderDrag.Claim.ABANDONED, sideways.move(p[0] + SLOP + 5f, p[1] - 6f));
-            assertEquals(BorderDrag.Claim.ABANDONED, sideways.move(p[0] + 50f, p[1] - 300f));
-            assertFalse(sideways.holdElapsed());
-            assertEquals(BorderDrag.Claim.ABANDONED, pressed(p[0], p[1]).secondPointer());
-        }
+    public void aSidewaysStartOrASecondFingerInThePillsBoxIsGivenUp() {
+        float y = BOTTOM - 20f;
+        BorderDrag sideways = pressed(MID_X, y);
+        assertEquals(BorderDrag.Claim.ABANDONED, sideways.move(MID_X + SLOP + 5f, y - 6f));
+        assertEquals(BorderDrag.Claim.ABANDONED, sideways.move(MID_X + 50f, y - 300f));
+        assertFalse(sideways.holdElapsed());
+        assertEquals(BorderDrag.Claim.ABANDONED, pressed(MID_X, y).secondPointer());
     }
 
     @Test
     public void theBoxIsAsWideAndAsDeepAsItSaysAndNoMore() {
-        BorderDrag.Zone zone = pillZone(MID_X);
-        // Sideways: from its left edge up to just short of its right one, at either pill.
-        for (float y : new float[] {BOTTOM - 1f, TOP}) {
-            assertTrue(pressed(PILL_LEFT, y).isArmed());
-            assertTrue(pressed(PILL_RIGHT - 1f, y).isArmed());
-            assertFalse("just left of the box", pressed(PILL_LEFT - 1f, y).isArmed());
-            assertFalse("just right of the box", pressed(PILL_RIGHT, y).isArmed());
-            assertEquals(BorderDrag.Border.NONE, BorderDrag.pillAt(PILL_LEFT - 1f, y, zone));
-        }
+        // Sideways: from its left edge up to just short of its right one.
+        float y = BOTTOM - 1f;
+        assertTrue(pressed(PILL_LEFT, y).isArmed());
+        assertTrue(pressed(PILL_RIGHT - 1f, y).isArmed());
+        assertFalse("just left of the box", pressed(PILL_LEFT - 1f, y).isArmed());
+        assertFalse("just right of the box", pressed(PILL_RIGHT, y).isArmed());
         // Into the page: the reach, and not a pixel past it.
         assertTrue(pressed(MID_X, BOTTOM - PILL_REACH).isArmed());
         assertFalse(pressed(MID_X, BOTTOM - PILL_REACH - 1f).isArmed());
-        assertTrue(pressed(MID_X, TOP + PILL_REACH - 1f).isArmed());
-        assertFalse(pressed(MID_X, TOP + PILL_REACH).isArmed());
-        assertFalse("the page's middle", pressed(MID_X, MID_Y).isArmed());
+        assertFalse("nothing by the page's top", pressed(MID_X, TOP).isArmed());
 
         float[] box = new float[4];
-        assertTrue(zone.pillBounds(BorderDrag.Border.BOTTOM, box));
+        assertTrue(pillZone(MID_X).pillBounds(box));
         assertArrayEquals(new float[] {PILL_LEFT, BOTTOM - PILL_REACH, PILL_RIGHT, BOTTOM}, box,
             0.01f);
-        assertTrue(zone.pillBounds(BorderDrag.Border.TOP, box));
-        assertArrayEquals(new float[] {PILL_LEFT, TOP, PILL_RIGHT, TOP + PILL_REACH}, box, 0.01f);
-        assertFalse("the sides have no pill", zone.pillBounds(BorderDrag.Border.LEFT, box));
-        assertFalse("no pills set, no box", zone(GAP).pillBounds(BorderDrag.Border.BOTTOM, box));
+        assertFalse("no pill set, no box", zone(GAP).pillBounds(box));
     }
 
     @Test
@@ -946,71 +835,48 @@ public class BorderDragTest {
         // A pill drawn 100 right of the page's middle, as on a page caught mid-slide.
         float centre = MID_X + 100f;
         BorderDrag.Zone moved = pillZone(centre);
-        assertEquals(BorderDrag.Border.BOTTOM,
-            BorderDrag.pillAt(centre + PILL_WIDTH / 2f - 1f, BOTTOM - 1f, moved));
-        assertEquals(BorderDrag.Border.NONE,
-            BorderDrag.pillAt(centre - PILL_WIDTH / 2f - 1f, BOTTOM - 1f, moved));
+        assertTrue(moved.inPill(centre + PILL_WIDTH / 2f - 1f, BOTTOM - 1f));
+        assertFalse(moved.inPill(centre - PILL_WIDTH / 2f - 1f, BOTTOM - 1f));
         // A pill near the page's left end: the box stops at the corner square.
         BorderDrag.Zone nearCorner = pillZone(LEFT + 60f);
-        assertEquals(BorderDrag.Border.NONE,
-            BorderDrag.pillAt(LEFT + CORNER - 1f, BOTTOM - 1f, nearCorner));
-        assertEquals(BorderDrag.Border.BOTTOM,
-            BorderDrag.pillAt(LEFT + CORNER, BOTTOM - 1f, nearCorner));
+        assertFalse(nearCorner.inPill(LEFT + CORNER - 1f, BOTTOM - 1f));
+        assertTrue(nearCorner.inPill(LEFT + CORNER, BOTTOM - 1f));
         float[] box = new float[4];
-        assertTrue(nearCorner.pillBounds(BorderDrag.Border.BOTTOM, box));
+        assertTrue(nearCorner.pillBounds(box));
         assertEquals(LEFT + CORNER, box[0], 0.01f);
         assertEquals(LEFT + 60f + PILL_WIDTH / 2f, box[2], 0.01f);
         // A page no wider than its two corner squares has no room for a box at all.
         BorderDrag.Zone narrow = new BorderDrag.Zone().page(LEFT, TOP, LEFT + 2f * CORNER, BOTTOM)
             .gaps(GAP, GAP, GAP, GAP).minBand(MIN_BAND).corner(CORNER)
-            .pills(LEFT + CORNER, PILL_WIDTH, PILL_REACH);
-        assertFalse(narrow.pillBounds(BorderDrag.Border.BOTTOM, box));
+            .pill(LEFT + CORNER, PILL_WIDTH, PILL_REACH);
+        assertFalse(narrow.pillBounds(box));
     }
 
     @Test
     public void theBoxNeverReachesPastTheMiddleOfAShortPage() {
         BorderDrag.Zone shortPage = new BorderDrag.Zone().page(LEFT, TOP, RIGHT, TOP + 60f)
             .gaps(GAP, GAP, GAP, GAP).minBand(MIN_BAND).corner(0f)
-            .pills(MID_X, PILL_WIDTH, PILL_REACH);
-        assertEquals(BorderDrag.Border.BOTTOM, BorderDrag.pillAt(MID_X, TOP + 30f, shortPage));
-        assertEquals(BorderDrag.Border.TOP, BorderDrag.pillAt(MID_X, TOP + 29f, shortPage));
+            .pill(MID_X, PILL_WIDTH, PILL_REACH);
+        assertTrue(shortPage.inPill(MID_X, TOP + 30f));
+        assertFalse(shortPage.inPill(MID_X, TOP + 29f));
     }
 
     @Test
     public void aSwipeThatIsOffHasNoBox() {
-        float bottom = BOTTOM - 20f;
-        float top = TOP + 20f;
         // The keyboard's off: its box arms nothing, even on a wall that can page.
-        assertFalse(armed(MID_X, bottom, pillZone(MID_X), true, false, true, NO_LIMIT).isArmed());
-        assertTrue(armed(MID_X, top, pillZone(MID_X), true, false, true, NO_LIMIT).isArmed());
-        // The status bar's off: likewise for its box.
-        assertFalse(armed(MID_X, top, pillZone(MID_X), true, true, false, NO_LIMIT).isArmed());
-        assertTrue(armed(MID_X, bottom, pillZone(MID_X), true, true, false, NO_LIMIT).isArmed());
-        // Both off: nothing in either box.
-        assertFalse(armed(MID_X, bottom, pillZone(MID_X), true, false, false, NO_LIMIT)
-            .isArmed());
-        assertFalse(armed(MID_X, top, pillZone(MID_X), true, false, false, NO_LIMIT).isArmed());
-    }
-
-    @Test
-    public void theTopPillsBoxStillStaysBelowThePhonesStrip() {
-        // The phone's own strip reaches down to TOP + 30, into the box.
-        float limit = TOP + 30f;
-        BorderDrag inStrip = armed(MID_X, TOP + 20f, pillZone(MID_X), true, true, true, limit);
-        assertFalse("never taken for the bar", inStrip.isArmed());
-        BorderDrag below = armed(MID_X, TOP + 35f, pillZone(MID_X), true, true, true, limit);
-        assertTrue(below.isStatusEligible());
-        assertEquals(BorderDrag.Claim.STATUS, below.move(MID_X, TOP + 235f));
+        float y = BOTTOM - 20f;
+        assertFalse(armed(MID_X, y, pillZone(MID_X), true, false, NO_LIMIT).isArmed());
+        assertTrue(armed(MID_X, y, pillZone(MID_X), true, true, NO_LIMIT).isArmed());
     }
 
     @Test
     public void theMinimumBandStillPagesWhereItOverlapsTheBox() {
         // Margin 0: the band reaches MIN_BAND into the page, the box PILL_REACH.
-        BorderDrag.Zone flush = zone(0f).pills(MID_X, PILL_WIDTH, PILL_REACH);
-        BorderDrag inBand = armed(MID_X, BOTTOM - MIN_BAND + 1f, flush, true, true, true,
+        BorderDrag.Zone flush = zone(0f).pill(MID_X, PILL_WIDTH, PILL_REACH);
+        BorderDrag inBand = armed(MID_X, BOTTOM - MIN_BAND + 1f, flush, true, true,
             NO_LIMIT);
         assertTrue("the band's hold pages as before", inBand.holdElapsed());
-        BorderDrag pastBand = armed(MID_X, BOTTOM - MIN_BAND - 1f, flush, true, true, true,
+        BorderDrag pastBand = armed(MID_X, BOTTOM - MIN_BAND - 1f, flush, true, true,
             NO_LIMIT);
         assertTrue(pastBand.isKeyboardEligible());
         assertFalse("past the band only the swipe is taken", pastBand.holdElapsed());
@@ -1075,20 +941,18 @@ public class BorderDragTest {
         BorderDrag.Zone zone = pillZone(MID_X).bottomPill(MID_X - 100f, 1200f, MID_X + 100f,
             1344f);
         float[] box = new float[4];
-        assertTrue(zone.pillBounds(BorderDrag.Border.BOTTOM, box));
+        assertTrue(zone.pillBounds(box));
         assertArrayEquals(new float[] {MID_X - 100f, 1200f, MID_X + 100f, 1344f}, box, 0.01f);
-        assertEquals(BorderDrag.Border.BOTTOM, BorderDrag.pillAt(MID_X, 1300f, zone));
-        assertEquals("the edge's own box is gone", BorderDrag.Border.NONE,
-            BorderDrag.pillAt(MID_X, BOTTOM - 10f, zone));
+        assertTrue(zone.inPill(MID_X, 1300f));
+        assertFalse("the edge's own box is gone", zone.inPill(MID_X, BOTTOM - 10f));
         BorderDrag drag = new BorderDrag();
-        drag.down(MID_X, 1300f, zone, SLOP, false, true, false, NO_LIMIT);
+        drag.down(MID_X, 1300f, zone, SLOP, false, true, NO_LIMIT, false);
         assertTrue(drag.isKeyboardEligible());
         assertEquals(BorderDrag.Claim.KEYBOARD, drag.move(MID_X, 1300f - SLOP - 10f));
-        // The top box is untouched, and clearing puts the bottom one back by the edge.
-        assertEquals(BorderDrag.Border.TOP, BorderDrag.pillAt(MID_X, TOP + 10f, zone));
+        // Clearing puts the box back by the edge.
         zone.clearBottomPill();
-        assertEquals(BorderDrag.Border.BOTTOM, BorderDrag.pillAt(MID_X, BOTTOM - 10f, zone));
-        assertEquals(BorderDrag.Border.NONE, BorderDrag.pillAt(MID_X, 1300f, zone));
+        assertTrue(zone.inPill(MID_X, BOTTOM - 10f));
+        assertFalse(zone.inPill(MID_X, 1300f));
     }
 
     // ---- A sideways swipe on the page's text (TerminalBodySwipe) -----------------------------
@@ -1096,7 +960,7 @@ public class BorderDragTest {
     /** A press on the page's text whose terminal gives the swipe away, on a wall that can page. */
     private static BorderDrag onText(float x, float y, BorderDrag.Zone zone, float topLimit) {
         BorderDrag drag = new BorderDrag();
-        drag.down(x, y, zone, SLOP, true, true, true, topLimit, true);
+        drag.down(x, y, zone, SLOP, true, true, topLimit, true);
         return drag;
     }
 
@@ -1138,10 +1002,10 @@ public class BorderDragTest {
     public void theTextPagesOnlyWhereTheTerminalGivesTheSwipeAndTheWallCanPage() {
         BorderDrag kept = new BorderDrag();
         assertFalse("a terminal that keeps the swipe leaves the press unarmed",
-            kept.down(MID_X, MID_Y, zone(GAP), SLOP, true, true, true, NO_LIMIT, false));
+            kept.down(MID_X, MID_Y, zone(GAP), SLOP, true, true, NO_LIMIT, false));
         BorderDrag alone = new BorderDrag();
         assertFalse("a wall of one place",
-            alone.down(MID_X, MID_Y, zone(GAP), SLOP, false, true, true, NO_LIMIT, true));
+            alone.down(MID_X, MID_Y, zone(GAP), SLOP, false, true, NO_LIMIT, true));
         BorderDrag high = onText(MID_X, TOP + 300f, zone(GAP), TOP + 400f);
         assertFalse("not in the phone's own strip", high.bodySlides());
         BorderDrag beside = onText(RIGHT + 10f, MID_Y, zone(GAP), NO_LIMIT);
@@ -1152,10 +1016,10 @@ public class BorderDragTest {
     @Test
     public void thePillsBoxOnTheTextKeepsItsVerticalSwipeAndPagesSideways() {
         BorderDrag up = new BorderDrag();
-        up.down(MID_X, BOTTOM - 10f, pillZone(MID_X), SLOP, true, true, true, NO_LIMIT, true);
+        up.down(MID_X, BOTTOM - 10f, pillZone(MID_X), SLOP, true, true, NO_LIMIT, true);
         assertEquals(BorderDrag.Claim.KEYBOARD, up.move(MID_X, BOTTOM - 10f - SLOP - 10f));
         BorderDrag across = new BorderDrag();
-        across.down(MID_X, BOTTOM - 10f, pillZone(MID_X), SLOP, true, true, true, NO_LIMIT, true);
+        across.down(MID_X, BOTTOM - 10f, pillZone(MID_X), SLOP, true, true, NO_LIMIT, true);
         assertEquals(BorderDrag.Claim.PAGING, across.move(MID_X - SLOP - 10f, BOTTOM - 10f));
     }
 

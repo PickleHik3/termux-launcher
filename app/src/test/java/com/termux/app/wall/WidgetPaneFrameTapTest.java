@@ -68,8 +68,6 @@ public class WidgetPaneFrameTapTest {
         @Override public void showHelpOverlay() { log.add("help"); }
         @Override public void openSurfaceEditor() { log.add("appearance"); }
         boolean minimal;
-        @Override public boolean isMinimalMode() { return minimal; }
-        @Override public void toggleMinimalMode() { minimal = !minimal; log.add("minimal"); }
         @Override public int widgetGridColumns() { return columns; }
         @Override public int widgetGridRows() { return rows; }
         @Override public void setWidgetGrid(int newColumns, int newRows) {

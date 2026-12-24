@@ -43,7 +43,6 @@ import com.termux.app.fragments.settings.termux.TaiModelCentreFragment;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1087,7 +1086,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * takes the keys, or the claim is recomputed without it. The phone's keyboard never opens here.
      */
     private void typingFocusChanged(boolean focused) {
-        host.fieldFocusChanged(self, focused);
+        host.fieldFocusChanged(focused);
     }
 
     @Nullable

@@ -415,11 +415,7 @@ public class TerminalWidgetCoordinatorTest {
     }
 
     private static final class SilentPaneHost implements TerminalPaneController.Host {
-        @Override public TerminalSession createShell(String cwd) { return shell(); }
         @Override public void configurePaneView(TerminalView view) { }
-        @Override public void removeShell(TerminalSession session) { }
         @Override public void onActivePaneChanged() { }
-        @Override public void onTreesChanged() { }
-        @Override public String defaultCwd() { return "/"; }
     }
 }

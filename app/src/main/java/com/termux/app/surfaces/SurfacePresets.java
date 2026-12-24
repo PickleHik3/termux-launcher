@@ -9,7 +9,7 @@ import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.app.page.PageKind;
-import com.termux.app.place.SeamDress;
+import com.termux.app.place.LookScreen;
 import com.termux.shared.termux.settings.preferences.FrostStops;
 import com.termux.shared.termux.settings.preferences.GlassMaterial;
 import com.termux.shared.termux.settings.preferences.LookGrid;
@@ -484,7 +484,7 @@ public final class SurfacePresets {
      */
     static int pageOf(@Nullable PageKind screen) {
         return screen == null ? TermuxAppSharedPreferences.PAGE_ALL
-            : SeamDress.lookPageId(screen, TermuxAppSharedPreferences.terminalPageId());
+            : LookScreen.idOf(screen, TermuxAppSharedPreferences.terminalPageId());
     }
 
     /**

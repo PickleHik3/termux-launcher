@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.TermuxActivity;
 import com.termux.app.page.PageKind;
-import com.termux.app.place.SeamDress;
 
 /**
  * Every door into the Appearance editor from outside the launcher's window (appearance-and-
