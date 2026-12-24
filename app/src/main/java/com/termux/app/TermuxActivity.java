@@ -29652,9 +29652,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.x11.LinuxAppCatalog.LinuxApp resolveLinuxApp(
             @NonNull com.termux.app.launcher.model.AppRef ref) {
-        java.util.List<com.termux.app.x11.LinuxAppCatalog.LinuxApp> apps =
-            com.termux.app.x11.LinuxAppCatalog.scan(com.termux.app.x11.LinuxAppCatalog.roots());
-        return com.termux.app.x11.LinuxAppCatalog.find(apps, com.termux.app.x11.X11Apps.desktopId(ref));
+        return com.termux.app.x11.LinuxAppCatalog.lookUp(com.termux.app.x11.LinuxAppCatalog.roots(),
+            com.termux.app.x11.X11Apps.desktopId(ref));
     }
 
     /**
