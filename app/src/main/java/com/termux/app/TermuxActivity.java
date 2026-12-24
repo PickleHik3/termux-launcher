@@ -30532,8 +30532,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean busy() {
                     // A sheet of the bar (quick reply, a window's menu, a card) holds it too, and
                     // so do the letters: a held one's app is named where the card stands.
+                    // A page on its way in too: a hint comes to Home once Home stands.
                     return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen()
-                        || azEngine().gestureActive();
+                        || azEngine().gestureActive()
+                        || mTilingDesktop != null && mTilingDesktop.pagesAreMoving();
                 }
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;
