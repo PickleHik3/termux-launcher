@@ -514,7 +514,7 @@ public final class DockButtonRows {
             boolean gives = item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.FREQUENT_APPS
                 || item.block() == DockBlock.MARKS;
             if (gives && room != RailRoom.SCROLLED) continue;
-            // The place chip stays whole (the marks give way first); any other block keeps a glyph's room too.
+            // The place chip stays whole (the marks give way first); any other block keeps a cell too.
             boolean letters = item.block() == DockBlock.AZ && room == RailRoom.SCROLLED;
             boolean whole = gives || letters || item.block() == DockBlock.PLACE;
             float asks = full * (whole ? DockCellLayouts.cellsOf(item.width()) : 1);

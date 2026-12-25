@@ -524,7 +524,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * See {@link DockButtonRows#railGrid}.
      */
     static final float RAIL_CELL_MIN_DP = 28f;
-    /** The least a button takes down a short rail: any less and a thumb hits its neighbour. */
+    /**
+     * The least a button takes down a short rail, whatever size the Dock is drawn at: any less and a
+     * thumb hits its neighbour. A bigger Dock's icon may need more.
+     */
     private static final float RAIL_BUTTON_LEAST_DP = 24f;
     /** How far in from an end with more past it a rail that scrolls fades: half a cell. */
     private static final float RAIL_FADE_DP = RAIL_CELL_MIN_DP / 2f;
@@ -3228,8 +3231,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         // Too short for its buttons even closed up, the rail keeps them at their size and scrolls.
         float room = bottom - top;
-        DockButtonRows.RailFit fit = new DockButtonRows.RailFit(room, dp(RAIL_CELL_MIN_DP),
-            dp(RAIL_BUTTON_LEAST_DP), dp(DockButtonLook.APP_ICON_DP));
+        float thumb = RAIL_BUTTON_LEAST_DP * mKit.screenDensity;
+        DockButtonRows.RailFit fit = new DockButtonRows.RailFit(room, Math.max(thumb, dp(RAIL_CELL_MIN_DP)),
+            Math.max(thumb, dp(ToolDrawer.TOOL_ICON_DP)), Math.max(thumb, dp(DockButtonLook.APP_ICON_DP)));
         float length = mButtonRows.railLength(typing, mDockPage, givesWay, fit);
         mRail.fit(length - room, fit.scrolled, dp(RAIL_FADE_DP));
         bottom = top + length;
@@ -3247,7 +3251,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             int placed = mButtonItems.size();
             int page = DockPages.rowPage(row, mDockPage);
-            // A short rail (typing in landscape) keeps each glyph its room; the deck shows fewer.
+            // A short rail (typing in landscape) keeps each button its room; the deck shows fewer.
             com.termux.app.controlbar.dock.DockGrid along =
                 mButtonRows.railGrid(row, page, top, bottom, gap, fit);
             mButtonRows.placeDown(row, page, x, right, along, gap, dp(DockButtonRows.ITEM_AIR_DP),

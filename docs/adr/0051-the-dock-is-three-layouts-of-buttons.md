@@ -135,10 +135,10 @@ terminal and others only on Home), and each answer was wrong for someone.
   key's own and nothing lifts. On a rail and in the top bar buttons are moved in Edit Dock alone.
 - **A side Dock too short for its buttons scrolls (2026-12-25).** With the phone sideways and Android's
   keyboard up, eight buttons were drawn over each other. They close up a little first, to
-  24 dp each; below that they stay full size and the Dock scrolls. (Until their icons touched, 20 dp each,
-  was too small for a thumb: the developer, the same day.) Icons never shrink or overlap. What that costs:
-  while it scrolls, up and down no longer change Workspace, and the last buttons are out of sight until it
-  is scrolled.
+  24 dp each at any Dock size; below that they stay full size and the Dock scrolls. (Until their icons
+  touched, 20 dp each, was too small for a thumb: the developer, the same day.) Icons never shrink or
+  overlap. What that costs: while it scrolls, up and down no longer change Workspace, and the last buttons
+  are out of sight until it is scrolled.
 - **A mode's button shows what it changed (2026-12-24, #551).** Fit panes and Auto tile are lit while on,
   as the tools are, and have an icon of their own while off. What a mode changes shows only at the next
   gesture, so the first time it changes the button plays it once as a small scene, then never again. The
