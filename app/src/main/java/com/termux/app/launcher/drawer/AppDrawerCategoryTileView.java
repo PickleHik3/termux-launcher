@@ -222,7 +222,6 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
             } else {
                 shelf.bindRenderedIcon(icon, entry, iconPx);
             }
-            if (shelf != null) shelf.applyIconColorFilter(icon);
             icon.setVisibility(VISIBLE);
             if (i < LAUNCH_ICON_COUNT && shelf != null) {
                 // The three large slots are shortcuts: a tap launches that app instead of opening

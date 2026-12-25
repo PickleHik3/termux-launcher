@@ -176,6 +176,36 @@ public class UpdatedAppIconTest {
         assertHue("after", Color.BLUE, shelf.getRenderedIcon(shelf.resolveFolderMemberForDrawer(member), SIZE));
     }
 
+    /** Monochrome icons reaches the Dock as it does the drawer, and a folder's app the catalogue lacks. */
+    @Test public void monochromeIconsGreysTheDockAndTheDrawerAndGivesTheColoursBack() throws Exception {
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
+        DeckArtFeed feed = new DeckArtFeed(context, 2f, () -> { });
+        LauncherAppDataProvider.IconArtworkListener told = () -> show(feed);
+        provider.addIconArtworkListener(told);
+        AppShelf shelf = new AppShelf(new android.view.View(context));
+        shelf.setAppDataProvider(provider);
+        shelf.attach();
+        String unlisted = "com.example.unlisted";
+        PackageInfo info = new PackageInfo();
+        info.packageName = unlisted;
+        info.applicationInfo = new ApplicationInfo();
+        info.applicationInfo.packageName = unlisted;
+        packages.installPackage(info);
+        packages.setApplicationIcon(unlisted, new ColorDrawable(Color.RED));
+        PinnedAppItem member = new PinnedAppItem(new AppRef(unlisted, ""));
+        show(feed);
+
+        for (boolean on : new boolean[] {true, false}) {
+            preferences.setAppLauncherBwIconsEnabled(on);
+            land();
+            int expected = on ? Color.GRAY : Color.RED;
+            assertHue("the Dock", expected, art(feed));
+            assertHue("the drawer", expected, shelf.getRenderedIcon(entry(PKG), SIZE));
+            assertHue("the folder's", expected,
+                shelf.getRenderedIcon(shelf.resolveFolderMemberForDrawer(member), SIZE));
+        }
+    }
+
     /** The status card is kept between openings; the app playing may be updated while it is shut. */
     @Test public void theMediaCardDrawsTheNewIconWhenOpenedAgain() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
