@@ -44,10 +44,14 @@ allprojects {
             : layout.buildDirectory.dir("tmp/test-$name").get().asFile
         doFirst {
             if (inRam) {
-                testTmp.deleteDir()
+                def remove = { File dir -> ['rm', '-rf', dir.path].execute().waitFor() } // rm follows no links
+                remove(testTmp)
                 def still = System.currentTimeMillis() - 30 * 60 * 1000
                 new File(ram, 'tl-tests').listFiles()?.each { checkout ->
-                    if (!checkout.listFiles()?.any { it.lastModified() > still }) checkout.deleteDir()
+                    if (checkout == testTmp.parentFile || checkout.listFiles()?.any { it.lastModified() > still }) return
+                    // Moved aside first: its own build may be starting, and would lose the folder it has just made.
+                    def aside = new File(ram, "tl-tests-old-${checkout.name}-${System.nanoTime()}")
+                    if (checkout.renameTo(aside)) remove(aside)
                 }
             }
             testTmp.mkdirs()

@@ -20,10 +20,11 @@ too_early() { # prints why this head should wait; nothing when it may run, or on
     local stamps=${CX_STATE:-$HOME/.local/state/cx}/stamps main head branch
     [ -z "${EARLY:-}${CI:-}" ] && [ -d "$stamps" ] || return 0
     main=$(git -C "$ROOT" config --get claude.mainBranch) && head=$(git -C "$ROOT" rev-parse HEAD) || return 0
-    if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]; then echo "there are uncommitted changes"; return 0; fi
-    git -C "$ROOT" merge-base --is-ancestor "$head" "$main" 2> /dev/null && return 0  # merged: a base, or a release
     branch=$(git -C "$ROOT" symbolic-ref --quiet --short HEAD)
+    case "$branch" in main | pre | pre-nix | pre-vaj | nix-edition | io-vaj-package | trmx-edition) return 0 ;; esac  # never reviewed
     git -C "$ROOT" config --get-all claude.noReviewBranch | grep -qxF "${branch:-HEAD}" && return 0
+    git -C "$ROOT" merge-base --is-ancestor "$head" "$main" 2> /dev/null && return 0  # merged: a base, or a release
+    if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]; then echo "there are uncommitted changes"; return 0; fi
     if [ ! -f "$stamps/$head" ]; then echo "${head:0:10} has no review stamp yet"
     elif ! grep -Eq '"kind": "(small|skip|asset)"|"verdict": "merge"' "$stamps/$head"; then echo "the review sent ${head:0:10} back"
     fi
