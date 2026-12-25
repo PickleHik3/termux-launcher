@@ -45,6 +45,10 @@ Confirmed by the developer 2026-12-16 after a four-round grill (board session
   review, 2026-12-16): a folded Workspace keeps the capsules' room whatever is in front, Home
   included; a one-pane Workspace never reserves it. Its panes resize only when its own fold
   changes (first split, back to one pane). Code: `KeyboardFold.Reserve`, `FoldTabRow.reserve`.
+- Resting behind them (the developer, 2026-12-25): a shell opens with its last line above the
+  capsules. Scrolled back by no more lines than their room holds, it stays there while typing and
+  output go on (`TerminalView.followsOutput`), until a swipe up. From further back typing returns
+  it above them. The lines below show under the capsules on Docked and Floating, Live blur on or off.
 - Motion: first split, capsules fade in and rise from the Dock ~180 ms, once; back to one pane,
   they leave the same way.
 - Gestures: tap focuses; sideways swipe on the terminal moves one window as always; Dock swipes move

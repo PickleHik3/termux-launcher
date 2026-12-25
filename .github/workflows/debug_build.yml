@@ -129,6 +129,7 @@ jobs:
           case "$APPLICATION_ID" in
             com.termux.launcher.nix) EDITION="nix" ;;
             io.vaj.tl) EDITION="vaj" ;;
+            io.trmx.tl) EDITION="trmx" ;;
             *) EDITION="termux" ;;
           esac
 

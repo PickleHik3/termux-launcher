@@ -5,9 +5,11 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.AnimationSpeed;
+
 /**
- * How much of something shows, 0 to 1: it goes to where it is sent in {@link StackMotion#fadeMs}
- * from where it stands, and runs nothing at rest. Main thread.
+ * How much of something shows, 0 to 1: it goes to where it is sent, in {@link StackMotion#fadeMs} or
+ * a time of its own, from where it stands, and runs nothing at rest. Main thread.
  */
 public final class Fade {
 
@@ -29,8 +31,16 @@ public final class Fade {
 
     /** Goes to {@code target} from where it stands; nothing when it is there or on its way. */
     public void to(float target) {
+        go(target, StackMotion.fadeMs(mContext));
+    }
+
+    /** {@link #to(float)} in {@code durationMs} at the chosen Animation speed, for a fade with a pace of its own. */
+    public void to(float target, long durationMs) {
+        go(target, AnimationSpeed.scale(mContext, durationMs));
+    }
+
+    private void go(float target, long ms) {
         if (mTo == target) return;
-        long ms = StackMotion.fadeMs(mContext);
         if (ms <= 0L) {
             set(target);
             return;

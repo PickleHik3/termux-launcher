@@ -88,13 +88,15 @@ public class AndroidUtils {
 
     /**
      * The edition a package name belongs to: Termux ({@code com.termux}), Nix
-     * ({@code com.termux.launcher.nix}) or VAJ ({@code io.vaj.tl}); anything else is the package name.
+     * ({@code com.termux.launcher.nix}), VAJ ({@code io.vaj.tl}) or Trmx ({@code io.trmx.tl}); anything
+     * else is the package name.
      */
     public static String getEditionForPackageName(@NonNull final String packageName) {
         switch (packageName) {
             case "com.termux": return "Termux";
             case "com.termux.launcher.nix": return "Nix";
             case "io.vaj.tl": return "VAJ";
+            case "io.trmx.tl": return "Trmx";
             default: return packageName;
         }
     }

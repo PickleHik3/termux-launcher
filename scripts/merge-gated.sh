@@ -208,7 +208,7 @@ stop_for_a_cut
 # and an issue opened again since stays open. Read before the push, which moves origin/$here.
 closed_by_merge() {
     local ref skip=()
-    for ref in main dev v2-redesign nix-edition io-vaj-package; do
+    for ref in main dev v2-redesign nix-edition io-vaj-package trmx-edition; do
         [ "$ref" != "$here" ] && git rev-parse -q --verify "origin/$ref" > /dev/null && skip+=("^origin/$ref")
     done
     git log --format=%B "$base..$after" "${skip[@]}" --not --remotes=upstream \

@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Which of the three shipped editions is running, as far as the closing card has to care.
+ * Which of the shipped editions is running, as far as its packages differ.
  *
  * <p>The applicationId is the only thing that differs between the edition branches at runtime —
  * they carry no build flag of their own, and a {@code BuildConfig} field added here would have to
@@ -13,7 +13,10 @@ import androidx.annotation.Nullable;
  */
 public enum AppEdition {
 
-    /** {@code com.termux}: the Termux repositories and {@code pkg}. */
+    /**
+     * {@code com.termux}: the Termux repositories and {@code pkg}. The Trmx edition is one of these:
+     * it runs the same packages under its own name.
+     */
     TERMUX,
     /** {@code com.termux.launcher.nix}: nixpkgs and the nix profile. */
     NIX,
@@ -22,6 +25,7 @@ public enum AppEdition {
 
     public static final String NIX_PACKAGE_NAME = "com.termux.launcher.nix";
     public static final String VAJ_PACKAGE_NAME = "io.vaj.tl";
+    public static final String TRMX_PACKAGE_NAME = "io.trmx.tl";
 
     /** The edition that ships under {@code packageName}; anything unknown is treated as Termux. */
     @NonNull
@@ -29,5 +33,16 @@ public enum AppEdition {
         if (NIX_PACKAGE_NAME.equals(packageName)) return NIX;
         if (VAJ_PACKAGE_NAME.equals(packageName)) return VAJ;
         return TERMUX;
+    }
+
+    /** What the release tags of the edition that ships under {@code packageName} begin with, before the {@code v}. */
+    @NonNull
+    public static String tagPrefix(@Nullable String packageName) {
+        if (TRMX_PACKAGE_NAME.equals(packageName)) return "trmx-";
+        switch (of(packageName)) {
+            case NIX: return "nix-";
+            case VAJ: return "vaj-";
+            default: return "";
+        }
     }
 }
