@@ -388,6 +388,32 @@ public class HostedFloatTest {
         assertEquals("unfocused: back where the grid put it", 0f, mCell.getTranslationY(), 0f);
     }
 
+    /** Android's keyboard shortened a Workspace's pane, and for a frame it jumped up over the one above. */
+    @Test
+    public void aTerminalMadeToEndOverTheKeyboardIsNotLiftedForItsOldRows() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        TerminalView view = mController.getViewForSession(shell);
+        mController.beginHostSurfaceResize();
+        view.setTextSize(20);
+        int rows = Math.max(2, (int) (view.getHeight() / view.getTerminalCellHeightPixels()));
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, rows, 10,
+            (int) view.getTerminalCellHeightPixels(), 100, null);
+        byte[] toLastRow = ("\033[" + rows + ";1H").getBytes();
+        view.mEmulator.append(toLastRow, toLastRow.length);
+        mController.focusSession(shell);
+
+        mCell.getLayoutParams().height = mCell.getHeight() / 2;
+        mCell.requestLayout();
+        idle();
+        int cellBottom = onScreen(mCell) + mCell.getHeight();
+        int page = onScreen(mGrid);
+        mController.setHomeFloatObstructions(page + 80, page + 880, cellBottom);
+        assertEquals("it ends on the keyboard already", 0f, mCell.getTranslationY(), 0f);
+    }
+
     @Test
     public void aWidgetsTerminalResizedWhileTheGridIsHeldIsSizedWhenTheHoldEnds() {
         // The system keyboard holds the grid while the window resizes; the widget's cell is laid

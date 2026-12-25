@@ -2262,6 +2262,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             WindowInsetsCompat insetsCompat = WindowInsetsCompat.toWindowInsetsCompat(insets, v);
             mNavBarHeight = insetsCompat.getInsets(Type.systemBars()).bottom;
             noteNavigationSides(insetsCompat.getInsets(Type.navigationBars()));
+            int workspacesFootPx = workspacesFootPx();
             noteRootFitBottom(insetsCompat);
             applyBottomKept(insetsCompat);
             applyAppDrawerEdgeBleed(insetsCompat);
@@ -2304,7 +2305,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (imeBottomPx != mLastDispatchedImeBottomPx) {
                 mLastDispatchedImeBottomPx = imeBottomPx;
                 // Written now, ahead of this traversal's layout: the AI page is laid out for the ride.
-                if (imeAnimation.laidOut()) mKeyboardRenderer.apply();
+                if (imeAnimation.laidOut()) {
+                    mKeyboardRenderer.apply();
+                    // The windows take their new room in this layout too, not a pass or two later.
+                    if (mControlBarLayout != null) mControlBarLayout.sync();
+                    if (mTilingDesktop != null)
+                        mTilingDesktop.roomGrowsInNextPass(workspacesFootPx - workspacesFootPx());
+                }
                 // The popups in the layer stand above the keyboard; placed after this dispatch.
                 com.termux.app.launcher.popup.LayerPopups popups =
                     com.termux.app.launcher.popup.LayerPopups.of(v);
@@ -8930,6 +8937,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A side Dock and the windows beside it do not ride the keyboard, so they take the band in
         // this layout: a pass later, they stood a band short, or long, for a frame.
         if (changed && mControlBarLayout != null && mControlBarLayout.isRail()) mControlBarLayout.sync();
+    }
+
+    /**
+     * Where the Workspaces end as last asked for, Android's keyboard counted; only its change says
+     * anything. The host gives up the kept band with the keyboard's take: the root's padding holds it then.
+     */
+    private int workspacesFootPx() {
+        return systemImeTakePx() - mBottomKeptPx
+            + (mControlBarLayout == null ? 0 : mControlBarLayout.workspacesFootPx());
     }
 
     /** How much shorter the system keyboard leaves the root ({@link KeyboardOverlayPolicy#systemImeTakePx}). */

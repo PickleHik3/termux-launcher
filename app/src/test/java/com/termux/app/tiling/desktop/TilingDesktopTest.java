@@ -3393,6 +3393,23 @@ public class TilingDesktopTest {
         }
     }
 
+    /** Android's keyboard shortened the room, and for a frame the lower window lay over the upper one. */
+    @Test public void theRoomAndroidsKeyboardTakesIsLeftInThePassThatTakesIt() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        for (int growth : new int[] {-300, 300}) {
+            desktop.roomGrowsInNextPass(growth);
+            layTall(view, view.getHeight() + growth);
+            int[] upper = inRoot(frame(desktop, 1));
+            int[] lower = inRoot(frame(desktop, 2));
+            assertEquals(bottom + view.getHeight() - height, lower[1] + frame(desktop, 2).getHeight());
+            assertTrue("the lower window starts under the upper one",
+                upper[1] + frame(desktop, 1).getHeight() <= lower[1]);
+        }
+    }
+
     /** Until the Dock was back the panes stood as tall as the whole screen, cut off behind it. */
     @Test public void leavingFullScreenThePanesFitAboveTheDockInTheSamePass() {
         TilingDesktop desktop = twoRows();

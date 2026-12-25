@@ -6425,6 +6425,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
+     * The layout pass that follows makes the Workspaces {@code px} taller, or shorter below 0 (Android's
+     * keyboard): the panes are placed for it ahead, as in {@link #setSearchGrowthPx}.
+     */
+    public void roomGrowsInNextPass(int px) {
+        if (mDestroyed || px == 0 || mView.getHeight() <= 0) return;
+        renderForRoomAhead(mRoomAheadPx + px);
+        mView.post(this::onRoomChanged);
+    }
+
+    /**
      * Lays the panes out now for the view {@code aheadPx} taller, as a coming pass will make it.
      * The view's change of size ends it; the caller does where none may come.
      */

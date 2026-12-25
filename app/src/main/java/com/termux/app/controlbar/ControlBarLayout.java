@@ -362,6 +362,18 @@ public final class ControlBarLayout {
         rideAgain();
     }
 
+    /** How far above the host's bottom the Workspaces end once laid out as last asked for, px. */
+    public int workspacesFootPx() {
+        if (mWorkspaces == null
+            || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return 0;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
+        View room = roomAnchor();
+        if (params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0 || room == null)
+            return params.bottomMargin;
+        ViewGroup.MarginLayoutParams stand = (ViewGroup.MarginLayoutParams) room.getLayoutParams();
+        return stand.bottomMargin + stand.height + params.bottomMargin;
+    }
+
     /** How much taller the Workspaces will be once a pane is full screen, px; -1 beside a rail, which gives width too. */
     public int fullScreenGrowthPx() {
         if (mBar.form().isRail()) return -1;

@@ -1386,7 +1386,10 @@ public class TerminalPaneController {
             TerminalEmulator emulator = view == null ? null : view.mEmulator;
             if (emulator == null || emulator.mRows <= 0) return 0;
             int row = Math.max(0, Math.min(emulator.mRows - 1, emulator.getCursorRow()));
-            float rowBottom = view.getRowTopPixels(row) + view.getTerminalCellHeightPixels();
+            // Made shorter, the view has its rows a frame or two later: until then the cursor's old
+            // row lies past its end, and a Workspace's pane jumped up over its neighbour for it.
+            float rowBottom = Math.min(view.getHeight(),
+                view.getRowTopPixels(row) + view.getTerminalCellHeightPixels());
             int[] at = new int[2];
             int[] root = new int[2];
             com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(view, at, root);
