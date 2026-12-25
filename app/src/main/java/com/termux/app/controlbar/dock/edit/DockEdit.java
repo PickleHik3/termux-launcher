@@ -1508,8 +1508,8 @@ public final class DockEdit {
     /**
      * {@code step} without the rows it left empty: those empty now that were not waiting empty in
      * {@code before}, except the top row and the last row the Dock has. Rows are told by their lines:
-     * a step joins and parts rows, so their numbers change, but it keeps every line in its order, and
-     * a row it adds goes on top.
+     * a step joins and parts rows, so their numbers change, but it keeps every line in its order. A row
+     * it adds goes on top; one made anywhere else is in {@code before} too.
      */
     @NonNull
     public static Result withoutEmptied(@NonNull Result step, @NonNull DockLayouts before, @NonNull DockLayoutKind kind) {

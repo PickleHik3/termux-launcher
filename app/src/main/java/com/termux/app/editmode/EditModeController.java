@@ -3593,12 +3593,14 @@ public final class EditModeController {
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        shelfScroll.setVerticalFadingEdgeEnabled(true);
+        shelfScroll.setFadingEdgeLength(gap);
         // The table, then what ends the page: the offer of the extra keys, and Reset this Dock.
         LinearLayout table = new LinearLayout(context);
         table.setOrientation(LinearLayout.VERTICAL);
         View shelf = mAddSheet == null ? null : mAddSheet.shelf(context);
         if (shelf != null) {
-            shelf.setPadding(gap, gap / 2, gap, gap);
+            shelf.setPadding(gap, gap / 2, gap, 0);
             table.addView(shelf, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }

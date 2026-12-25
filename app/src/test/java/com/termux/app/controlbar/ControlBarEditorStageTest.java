@@ -745,6 +745,29 @@ public class ControlBarEditorStageTest {
         assertTrue("the miniature keeps none", stage.geometry().newRows.isEmpty());
     }
 
+    /** Pages to turn: "Page 1 of 2" has its line in the card, under the last place for a new row. */
+    @Test
+    public void theBoardKeepsRoomForThePageLineUnderTheLastPlace() {
+        DockRow turning = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+            DockItem.button(DockButton.of(DockAct.key("tab")), 0, C)));
+        front(Place.workspace(1), DockLayouts.linked(shipped.of(DockLayoutKind.HOME),
+            DockLayoutDefaults.terminal().withRows(Collections.singletonList(turning))));
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.TERMINAL, false, 0);
+        lay();
+        float onePage = bar.layoutDp(false);
+        front(Place.workspace(1), DockLayouts.linked(shipped.of(DockLayoutKind.HOME),
+            DockLayoutDefaults.terminal().withRows(Collections.singletonList(turning.withPage(1,
+                Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("f1")), 0, C)))))));
+        stage.show(DockLayoutKind.TERMINAL, false, 0);
+        lay();
+        assertEquals(onePage + DockButtonRows.STAGE_LINE_DP, bar.layoutDp(false), 0.01f);
+        DockEditorStage.Geometry geometry = stage.geometry();
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertTrue(geometry.card.bottom - geometry.newRows.get(geometry.newRows.size() - 1).bounds.bottom
+            >= DockButtonRows.STAGE_LINE_DP * density - 1f);
+    }
+
     @Test
     public void anEmptyLayoutShowsAnEmptyCardWithOnePlaceForARow() {
         DockLayout empty = DockLayoutDefaults.terminal().withRows(Collections.<DockRow>emptyList());

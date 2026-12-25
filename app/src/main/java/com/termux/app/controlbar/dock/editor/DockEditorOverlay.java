@@ -799,6 +799,8 @@ final class DockEditorOverlay extends View {
         if (pageLine) {
             Row last = geometry.rows.isEmpty() ? null : geometry.rows.get(geometry.rows.size() - 1);
             float top = last == null ? geometry.card.top : last.bounds.bottom;
+            // The place for a new row under the last row comes first: the line has its room under that.
+            if (!geometry.newRows.isEmpty()) top = geometry.newRows.get(geometry.newRows.size() - 1).bounds.bottom;
             float line = PAGE_LINE_DP * mDensity;
             mPageLineY = Math.min(geometry.card.bottom - line / 2f, top + line / 2f);
             // One page has nothing to count or turn to.

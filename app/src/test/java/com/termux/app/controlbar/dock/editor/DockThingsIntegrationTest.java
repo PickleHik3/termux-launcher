@@ -1478,14 +1478,16 @@ public class DockThingsIntegrationTest {
                     row.pageCount(), items));
                 top += ROW;
             }
-            Box dock = new Box(0, TOP, LEFT + WIDTH_PX, top + 28);
+            // The page line's room, on the board under the last place for a new row.
+            int foot = top + 28 + (mTopApart ? 5 : 0);
+            Box dock = new Box(0, TOP, LEFT + WIDTH_PX, foot);
             List<NewRow> places = new ArrayList<>();
             for (Row row : rows) {
                 if (!mTopApart || row.bounds.top < TOP) continue;
                 if (places.isEmpty()) places.add(newRow(row.index, row.bounds.top));
                 places.add(newRow(row.index + 1, row.bounds.bottom));
             }
-            mGeometry = new Geometry(mTopApart ? new Box(0, TOP - GAP - ROW, LEFT + WIDTH_PX, top + 28) : dock, dock,
+            mGeometry = new Geometry(mTopApart ? new Box(0, TOP - GAP - ROW, LEFT + WIDTH_PX, foot) : dock, dock,
                 rows, places);
             if (mListener != null) mListener.onGeometryChanged();
         }
@@ -1509,13 +1511,17 @@ public class DockThingsIntegrationTest {
 
     /** Terminal on Edit Dock: a, b over a row of z alone, the top bar empty above them. */
     private DockLayoutKind openOnTheBoard(@NonNull com.termux.app.editmode.DockBoard.Bin bin) {
+        return openOnTheBoard(bin, DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+            DockItem.button(DockButton.of(DockAct.key("z")), 0, C))));
+    }
+
+    private DockLayoutKind openOnTheBoard(@NonNull com.termux.app.editmode.DockBoard.Bin bin, @NonNull DockRow second) {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockLayout layout = DockLayout.of(Arrays.asList(
             DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
                 DockItem.button(DockButton.of(DockAct.key("a")), 0, C),
                 DockItem.button(DockButton.of(DockAct.key("b")), C, C))),
-            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
-                DockItem.button(DockButton.of(DockAct.key("z")), 0, C))),
+            second,
             DockRow.of(DockRow.Show.TOP, false, new ArrayList<>())));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
         stage.mTopApart = true;
@@ -1575,12 +1581,29 @@ public class DockThingsIntegrationTest {
         assertEquals("[ab][z][]", stored());
     }
 
+    /** With pages to turn, a tap on the last place makes a row there; it does not turn the page. */
+    @Test
+    public void aTapUnderTheLastRowOfADockWithPagesMakesARow() {
+        openOnTheBoard(new TopBin(), DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+            DockItem.button(DockButton.of(DockAct.key("z")), 0, C)))
+            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("y")), 0, C))));
+        editMode.select(id(0, 0, 0));
+        // Where the first page's dot stands across, on the card's middle.
+        tapNewRow(things.overlay(), 2, stage.geometry().card.centerX() - 5f);
+        assertEquals("[b][z][a][]", stored());
+        assertEquals(0, controller().page());
+    }
+
     /** A finger down and up on the place that makes row {@code before}. */
     private void tapNewRow(DockEditorOverlay overlay, int before) {
+        tapNewRow(overlay, before, LEFT + WIDTH_PX / 2f);
+    }
+
+    private void tapNewRow(DockEditorOverlay overlay, int before, float x) {
         for (DockEditorStage.NewRow place : overlay.newRowPlaces()) {
             if (place.before != before) continue;
             for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
-                MotionEvent event = MotionEvent.obtain(0, 0, action, place.bounds.centerX(), place.bounds.centerY(), 0);
+                MotionEvent event = MotionEvent.obtain(0, 0, action, x, place.bounds.centerY(), 0);
                 assertTrue(overlay.onTouchEvent(event));
                 event.recycle();
             }
