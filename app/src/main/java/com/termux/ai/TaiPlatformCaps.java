@@ -49,7 +49,7 @@ public final class TaiPlatformCaps {
     public enum GpuPath {
         /** Known to work (Adreno): preselect the GPU. */
         YES,
-        /** Not confirmed on this GPU yet: preselect the GPU with a note. */
+        /** Not confirmed on this GPU yet: preselect the CPU, the GPU stays selectable with a note. */
         UNKNOWN,
         /** Often fails: preselect the CPU, the GPU stays selectable. */
         CPU_FIRST,
