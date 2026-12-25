@@ -63,6 +63,12 @@ public class ControlBarFullScreenTest {
         });
     }
 
+    /** A move takes its time: without this the clock runs a whole one in its first frame. */
+    private static void frameByFrame() {
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+    }
+
     private void enterFullScreen() {
         fullScreen = true;
         bar.onFrontChanged();
@@ -290,6 +296,238 @@ public class ControlBarFullScreenTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS + 100));
         assertFalse(barShown());
         assertTrue(handleShown());
+    }
+
+    /** The bar goes down as its pane goes full screen, no further than the keyboard under it, and nothing of it shows there. */
+    @Test public void theBarGoesDownUnderTheKeyboardAndComesBackFromThere() {
+        android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
+        activity.setContentView(host);
+        host.addView(bar.view(), new android.widget.FrameLayout.LayoutParams(-1, 100));
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) {}
+            @Override public boolean reducedMotion() { return false; }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public int keyboardGapPx() { return 8; }
+        });
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        main.idle();
+        View dock = bar.view();
+        assertEquals(100, dock.getHeight());
+        frameByFrame();
+        boolean[] aside = new boolean[1];
+        bar.setOnShownChanged(() -> aside[0] = bar.steppedAside());
+
+        for (boolean goes : new boolean[] {true, false}) {
+            fullScreen = goes;
+            bar.onFrontChanged();
+            assertTrue("drawn all the way", barShown());
+            assertTrue("on its way its glass is no sheet behind the keys", aside[0] && bar.steppedAside());
+            float last = dock.getTranslationY();
+            assertEquals(goes ? 0f : 108f, last, 1f);
+            for (int i = 0; i < 12; i++) {
+                main.idleFor(java.time.Duration.ofMillis(16));
+                float ty = dock.getTranslationY();
+                assertTrue(ty + " after " + last, goes ? ty >= last : ty <= last);
+                assertTrue("under the keyboard's top, 108 below the bar's place", ty == 0f
+                    || dock.getClipBounds().bottom + ty <= 109f);
+                last = ty;
+                if (i == 6) assertTrue("half way: " + ty, ty > 4f && ty < 104f);
+            }
+            main.idleFor(java.time.Duration.ofSeconds(1));
+            assertEquals(!goes, barShown());
+            assertEquals("the pill stands in for it", goes, handleShown());
+            assertEquals(0f, dock.getTranslationY(), 0f);
+            assertNull(dock.getClipBounds());
+            assertFalse(aside[0] || bar.steppedAside());
+        }
+    }
+
+    /** The A-Z letters are a view over the bar, not in it: they went down over the keys. */
+    @Test public void theLettersGoUnderTheKeyboardWithTheBar() {
+        android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
+        activity.setContentView(host);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(
+            com.termux.app.wall.UseAs.TERMINAL_HOME, StatusPlacement.TOP, false, true));
+        bar.onFrontChanged();
+        float density = activity.getResources().getDisplayMetrics().density;
+        host.addView(bar.view(), new android.widget.FrameLayout.LayoutParams(-1, Math.round(bar.layoutDp(true) * density)));
+        View letters = new View(activity);
+        host.addView(letters, new android.widget.FrameLayout.LayoutParams(-1, 10));
+        bar.setAzRow(letters);
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) {}
+            @Override public boolean reducedMotion() { return false; }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public int keyboardGapPx() { return 8; }
+        });
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        main.idle();
+        assertEquals("the Dock has its letters", View.VISIBLE, letters.getVisibility());
+        frameByFrame();
+        int keys = bar.view().getHeight() + 8;
+
+        for (boolean goes : new boolean[] {true, false}) {
+            fullScreen = goes;
+            bar.onFrontChanged();
+            boolean cut = false;
+            for (int i = 0; i < 12; i++) {
+                android.graphics.Rect clip = letters.getClipBounds();
+                float top = letters.getTop() + letters.getTranslationY();
+                assertTrue("above the keys: " + top + " " + clip,
+                    top + (clip == null ? letters.getHeight() : clip.bottom) <= keys + 1f || clip != null && clip.isEmpty());
+                cut |= clip != null && clip.bottom < letters.getHeight();
+                main.idleFor(java.time.Duration.ofMillis(16));
+            }
+            assertTrue("they reach the keys on the way", cut);
+            for (int i = 0; i < 25; i++) main.idleFor(java.time.Duration.ofMillis(16));
+            assertNull("whole at rest", letters.getClipBounds());
+        }
+    }
+
+    @Test public void theBarTurnsRoundWhereItIs() {
+        android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
+        activity.setContentView(host);
+        host.addView(bar.view(), new android.widget.FrameLayout.LayoutParams(-1, 100));
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) {}
+            @Override public boolean reducedMotion() { return false; }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public int keyboardGapPx() { return 8; }
+        });
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        main.idle();
+        frameByFrame();
+        View dock = bar.view();
+
+        for (boolean back : new boolean[] {true, false}) {
+            fullScreen = back;
+            bar.onFrontChanged();
+            for (int i = 0; i < 7; i++) main.idleFor(java.time.Duration.ofMillis(16));
+            float there = dock.getTranslationY();
+            assertTrue("half way: " + there, there > 4f && there < 104f);
+            fullScreen = !back;
+            bar.onFrontChanged();
+            assertEquals("from there", there, dock.getTranslationY(), 1f);
+            for (int i = 0; i < 25; i++) main.idleFor(java.time.Duration.ofMillis(16));
+            assertEquals("in its place, or gone", back, barShown());
+            assertEquals(!back, handleShown());
+            assertEquals(0f, dock.getTranslationY(), 0f);
+            assertNull(dock.getClipBounds());
+            assertFalse(bar.steppedAside());
+            fullScreen = true;
+            bar.onFrontChanged();
+            for (int i = 0; i < 25; i++) main.idleFor(java.time.Duration.ofMillis(16));
+        }
+    }
+
+    /** Home has no top row: the Workspace's flashed over its clock as the Dock came back, and faded out. */
+    @Test public void homeFromFullScreenDoesNotShowTheWorkspacesTopRow() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        root.addView(bar.view());
+        bar.attachTopBar(layer);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        main.idleFor(java.time.Duration.ofSeconds(1));
+        assertEquals("a Workspace has one", View.VISIBLE, bar.topBarView().getVisibility());
+        enterFullScreen();
+        main.idleFor(java.time.Duration.ofSeconds(1));
+        assertFalse("not in full screen", bar.topBarView().getVisibility() == View.VISIBLE);
+
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        assertFalse("nor on Home", bar.topBarView().getVisibility() == View.VISIBLE);
+
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        assertEquals("back on the Workspace", View.VISIBLE, bar.topBarView().getVisibility());
+    }
+
+    /** The numbers went blank in the first frame of the row's fade, for all of its way out. */
+    @Test public void theReadingsStayUntilTheirRowHasGone() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        root.addView(bar.view());
+        boolean[] sampled = new boolean[1];
+        bar.attachReadings(new ReadingSlot.Host() {
+            @Override public boolean shown() { return true; }
+            @Override public boolean fahrenheit() { return false; }
+            @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card, boolean processes) {
+                sampled[0] = wanted;
+            }
+            @Override public void weatherWanted() { }
+        });
+        bar.attachTopBar(layer);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        main.idleFor(java.time.Duration.ofSeconds(1));
+        assertTrue("a Workspace's row reads them", sampled[0]);
+
+        fullScreen = true;
+        bar.onFrontChanged();
+        assertTrue("still on its way out", bar.topBarLeaving());
+        assertTrue("with its numbers", sampled[0]);
+        main.idleFor(java.time.Duration.ofSeconds(1));
+        assertFalse(bar.topBarLeaving());
+        assertFalse("nothing is read with no row", sampled[0]);
+    }
+
+    /** The strip under the bar was gone in the first frame, and the bar with it stood its height lower. */
+    @Test public void theBarAndItsKeyboardStripStartFromWhereTheyStand() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 0);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        host.addView(bar.keyboardPeekView(), layout.keyboardPeekParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public boolean reducedMotion() { return false; }
+        });
+        bar.onFrontChanged();
+        org.robolectric.shadows.ShadowLooper main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        for (int i = 0; i < 2; i++) { layout.sync(); main.idle(); }
+        layout.ride(0f);
+        View strip = bar.keyboardPeekView();
+        assertEquals("the strip stands", View.VISIBLE, strip.getVisibility());
+        frameByFrame();
+        float barAbove = host.getHeight() - bar.view().getBottom() - bar.view().getTranslationY();
+        float stripAbove = host.getHeight() - strip.getTop() - strip.getTranslationY();
+
+        enterFullScreen();
+        lay(host, host.getWidth(), host.getHeight());
+        layout.ride(0f);
+        assertEquals("the strip is still there", View.VISIBLE, strip.getVisibility());
+        assertEquals("the bar", barAbove,
+            host.getHeight() - bar.view().getBottom() - bar.view().getTranslationY(), 1f);
+        assertEquals("the strip", stripAbove,
+            host.getHeight() - strip.getTop() - strip.getTranslationY(), 1f);
+        for (int i = 0; i < 8; i++) main.idleFor(java.time.Duration.ofMillis(16));
+        float gone = barAbove - (host.getHeight() - bar.view().getBottom() - bar.view().getTranslationY());
+        assertTrue("on its way: " + gone, gone > 5f);
+        assertEquals("together", gone,
+            stripAbove - (host.getHeight() - strip.getTop() - strip.getTranslationY()), 1f);
+        main.idleFor(java.time.Duration.ofSeconds(1));
+        assertFalse(strip.getVisibility() == View.VISIBLE);
+        assertFalse(barShown());
     }
 
     /** They came back a keyboard handle too tall, their last row under the Dock, until the pass after. */
@@ -729,6 +967,56 @@ public class ControlBarFullScreenTest {
         lay(decor);
         decor.getViewTreeObserver().dispatchOnGlobalLayout();
         for (android.graphics.Rect band : told) assertEquals("the first visit finds it there", ahead, band);
+    }
+
+    /** Full screen sends the top row away: the title line under it hopped to the row's place, and was laid out against there. */
+    @Test public void aTitleLineLeavesForFullScreenWhereItStands() {
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(layer);
+        bar.attachTopBar(layer);
+        bar.setTitleLineHeightPx(40);
+        View decor = activity.getWindow().getDecorView();
+        TitleLine.Content title = new TitleLine.Content() {
+            @Override public void drawLine(@androidx.annotation.NonNull android.graphics.Canvas canvas,
+                                           @androidx.annotation.NonNull View on, int bandTopPx, int ink) { }
+            @Override public boolean wantsAttention() { return false; }
+            @Override public void watchLine(@androidx.annotation.Nullable View on) { }
+        };
+        bar.setTitleLine(java.util.Collections.singletonList(title), false, true);
+        bar.followTitleLine(1f, true);
+        bar.onFrontChanged();
+        for (int i = 0; i < 3; i++) {
+            lay(decor);
+            decor.getViewTreeObserver().dispatchOnGlobalLayout();
+            shadowOf(Looper.getMainLooper()).idle();
+        }
+        TitleLineView line = find(decor, TitleLineView.class);
+        assertTrue("under the row", line.place().joined);
+        float stood = line.getTranslationY();
+        final java.util.List<android.graphics.Rect> told = new java.util.ArrayList<>();
+        bar.setTitleLineListener((band, corner, atBottom) -> { if (!atBottom) told.add(band); });
+        told.clear();
+
+        for (float share : new float[] {1f, 0.5f, 0f}) {
+            fullScreen = true;
+            bar.onFrontChanged();
+            bar.followTitleLine(share, true);
+            lay(decor);
+            decor.getViewTreeObserver().dispatchOnGlobalLayout();
+            assertEquals("where it stood, at " + share, stood, line.getTranslationY(), 0f);
+        }
+        assertTrue("no window is laid out for another place: " + told, told.isEmpty());
+        fullScreen = false;
+        bar.onFrontChanged();
+        bar.followTitleLine(0.5f, true);
+        lay(decor);
+        decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("and comes back there", stood, line.getTranslationY(), 0f);
     }
 
     /**

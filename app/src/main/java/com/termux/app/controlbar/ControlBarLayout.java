@@ -359,11 +359,17 @@ public final class ControlBarLayout {
         rideAgain();
     }
 
-    /** How much taller the Workspaces will be once a pane is full screen, px; 0 beside a rail, which gives width too. */
+    /** How much taller the Workspaces will be once a pane is full screen, px; -1 beside a rail, which gives width too. */
     public int fullScreenGrowthPx() {
-        if (mFullScreen || mWorkspaces == null || mWorkspaces.getHeight() <= 0 || mBar.form().isRail()) return 0;
+        if (mBar.form().isRail()) return -1;
+        if (mFullScreen || mWorkspaces == null || mWorkspaces.getHeight() <= 0) return 0;
         return Math.max(0, hostBottom() - ControlBarPlacement.workspacesBottomPx(true, stoodOnPx(), 0)
             - mWorkspaces.getBottom());
+    }
+
+    /** The gap between the bar's place and the launcher's keyboard, px; -1 where no keyboard as tall as the bar is up. */
+    public int keyboardGapPx() {
+        return mLauncher.launcherKeyboardShown() && stackDrawnPx() >= mBar.view().getHeight() ? marginPx() : -1;
     }
 
     /**
@@ -462,7 +468,7 @@ public final class ControlBarLayout {
         int bandHeight = peekTopPx() - mLauncher.keptBottomPx();
         boolean leaves = glides && !peekUnder() && !mLauncher.launcherKeyboardShown();
         mBar.glidePeek(leaves, shortPx, bandHeight <= 0 ? 1f : 1f - Math.min(1f, shortPx / (float) bandHeight));
-        boolean rides = KeyboardHandle.peekShown(mBar.keyboardHandleShown() || leaves,
+        boolean rides = KeyboardHandle.peekShown(mBar.keyboardStripStands() || leaves,
             mLauncher.launcherKeyboardShown(), translationPx);
         float ty = 0f;
         float above = -1f;
@@ -1672,10 +1678,10 @@ public final class ControlBarLayout {
 
     /**
      * Whether the keyboard's peek card stands under the bar: a Workspace's row with the handle
-     * shown. Home counts as soon as the desktop has it in front ({@link #homeAnywhere}).
+     * shown, or on its way down with the bar. Home counts as soon as the desktop has it in front ({@link #homeAnywhere}).
      */
     private boolean peekUnder() {
-        return !homeAnywhere() && !mBar.form().isRail() && mBar.keyboardHandleShown();
+        return !homeAnywhere() && !mBar.form().isRail() && mBar.keyboardStripStands();
     }
 
     /** The bar's drawn bottom and the stack drawn under it the foot was last told, above the host's bottom. */

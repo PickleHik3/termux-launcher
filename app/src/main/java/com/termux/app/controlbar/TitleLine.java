@@ -21,6 +21,11 @@ public final class TitleLine {
         void drawLine(@NonNull android.graphics.Canvas canvas, @NonNull android.view.View line, int bandTopPx,
                       int ink);
 
+        /** How much of the line shows, 0 to 1: it fades with its window's bar on the way to full screen and back. */
+        default float lineFade() {
+            return 1f;
+        }
+
         /** Whether the window wants the user: the line glows amber. */
         boolean wantsAttention();
 

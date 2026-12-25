@@ -1948,6 +1948,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (id == TilingStack.NO_PANE || !mStack.setFullScreen(id, fullScreen)) return false;
         if (mView.isResizingGap()) endDragOnChange();
         if (fullScreen) {
+            // A Dock at the side gives its room beside the panes: everything moves on the screen with it.
+            boolean atBottom = mFullScreenGrowth == null || mFullScreenGrowth.getAsInt() >= 0;
+            mFullScreenSlideWidth = atBottom ? mView.getWidth() : -1;
             mFullScreenFromWidth = plainRoom() ? mView.getWidth() : 0;
             mFullScreenFromHeight = mView.getHeight();
             // The Dock goes in the pass this asks for, and gives the pane its height.
@@ -1978,7 +1981,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         });
     }
 
-    /** How much taller the view is once the Dock has gone for full screen, px; null or 0: not known. */
+    /** How much taller the view is once the Dock has gone for full screen, px; null or 0: not known; -1: it stands at the side. */
     @Nullable private java.util.function.IntSupplier mFullScreenGrowth;
 
     public void setFullScreenGrowth(@Nullable java.util.function.IntSupplier growth) {
@@ -1988,6 +1991,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The view's size when a pane last went full screen; the width is 0 where it says nothing. */
     private int mFullScreenFromWidth;
     private int mFullScreenFromHeight;
+    /** The view's width as a pane last went full screen, where it slides there and back; -1 where it does not. */
+    private int mFullScreenSlideWidth = -1;
 
     /** Whether only the Dock decides the room's height: no keyboard and no search takes a share. */
     private boolean plainRoom() {
@@ -4752,14 +4757,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             PageShown now = new PageShown(panesNow, bareNow, state.first,
-                KeyboardFold.shortened(layout, viewport.height, room.visibleBottom), maxed, viewport);
+                fullScreen != null ? fullScreen.id() : TilingStack.NO_PANE,
+                KeyboardFold.shortened(arranged.layout(), viewport.height, room.visibleBottom), maxed, viewport);
             PageShown before = mPageShown.put(number, now);
-            if (number == current && fullScreen == null && !leftFullScreen && Float.isNaN(slid)
-                && !mView.isResizingGap() && !mGapLetGo && before != null
+            if (number == current && Float.isNaN(slid) && !mView.isResizingGap() && !mGapLetGo
+                && before != null && !workspace.isDisplayPlace()
                 && now.movesFrom(before, mBareFrontPage == current)) {
-                boolean split = now.front.size() > 1 && !bareNow.contains(state.focused);
-                mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused),
-                    now.uncovers(before) ? before.row : null);
+                // To full screen a pane grows over the others and the bars' room, and back into its place.
+                boolean full = now.turnsFull(before);
+                boolean split = !full && now.front.size() > 1 && !bareNow.contains(state.focused);
+                if (!full || mView.getWidth() == mFullScreenSlideWidth) {
+                    mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused), full,
+                        now.uncovers(before) ? before.row : null);
+                }
             }
             page.setViewport(fullScreen != null, anyBare);
             page.setPanes(shown, fullScreen != null ? 0f : scroll,

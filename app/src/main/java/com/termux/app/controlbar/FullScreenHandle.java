@@ -78,13 +78,4 @@ public final class FullScreenHandle {
     public static boolean bandContains(float x, float y, float width, float height) {
         return x >= 0f && x <= width && y >= 0f && y <= height;
     }
-
-    /**
-     * How far below its place the raising bar stands: its whole height at the start ({@code progress}
-     * 0) to 0 at the end (1); with reduced motion it is in place at once.
-     */
-    public static float raiseOffsetPx(float barHeightPx, float progress, boolean reducedMotion) {
-        if (reducedMotion) return 0f;
-        return Math.max(0f, barHeightPx) * (1f - Math.max(0f, Math.min(1f, progress)));
-    }
 }

@@ -3,6 +3,7 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 
 import com.termux.app.tiling.ScrollingLayoutPolicy;
+import com.termux.app.tiling.TilingStack;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -20,22 +21,27 @@ final class PageShown {
     @NonNull final Set<Long> bare;
     /** The window in front, by its place in the row. */
     final int first;
+    /** The full-screen pane, {@link TilingStack#NO_PANE} for none. */
+    final long full;
     /** The panes of that window and where each is laid out. */
     @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> front;
-    /** Every pane of the row and its place there, in the room as it shows, those behind a maximised one too. */
+    /** Every pane of the row and its place there, in the room as it shows, those behind a maximised or full-screen one too. */
     @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> row;
     /** The room they are laid out in. */
     @NonNull private final ScrollingLayoutPolicy.Viewport mRoom;
 
     /** {@code row} stands in the room a keyboard leaves ({@link com.termux.app.tiling.KeyboardFold#shortened}). */
-    PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first,
+    PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first, long full,
               @NonNull ScrollingLayoutPolicy.Layout row, @NonNull ScrollingLayoutPolicy.Layout layout,
               @NonNull ScrollingLayoutPolicy.Viewport room) {
         this.panes = panes;
+        this.full = full;
         this.bare = bare;
         this.first = first;
         this.front = new HashMap<>();
-        for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.column == first) front.put(p.paneId, p);
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.column == first || p.paneId == full) front.put(p.paneId, p);
+        }
         this.row = new HashMap<>();
         for (ScrollingLayoutPolicy.Placement p : row.placements) this.row.put(p.paneId, p);
         mRoom = room;
@@ -49,7 +55,16 @@ final class PageShown {
      */
     boolean movesFrom(@NonNull PageShown before, boolean stayed) {
         if (before.first != first) return false;
+        if (full != before.full) return stayed && turnsFull(before);
+        if (full != TilingStack.NO_PANE) return false;
         return turned(before) || (stayed && rearranged(before));
+    }
+
+    /** A pane in sight went full screen, or the one that was is in sight in its place again, or closed. */
+    boolean turnsFull(@NonNull PageShown before) {
+        if (full == before.full) return false;
+        if (full == TilingStack.NO_PANE) return panes.contains(before.full) || uncovers(before);
+        return before.full == TilingStack.NO_PANE && before.panes.contains(full);
     }
 
     /**
@@ -81,7 +96,7 @@ final class PageShown {
     }
 
     /**
-     * The maximised pane that stood alone at {@code before} went, and the panes it hid, or one of
+     * The maximised or full-screen pane that stood alone at {@code before} went, and the panes it hid, or one of
      * them maximised in its turn, stand in its room. So does the window that comes into the place of
      * a window of one pane that closed.
      */

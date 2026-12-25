@@ -25288,6 +25288,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean reducedMotion() {
                 return mTilingDesktop != null && mTilingDesktop.reducedMotionNow();
             }
+            @Override public int keyboardGapPx() {
+                return mControlBarLayout == null ? -1 : mControlBarLayout.keyboardGapPx();
+            }
+            @Override public void onKeyboardPassed() {
+                // From Android 13 the Dock's sheet behind the keys does it as it comes or goes.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) redressKeysBesideDock();
+            }
         });
         // The stack's height and Android's navigation move the bar; asked after each layout and
         // set only when it changed, never from inside the pass.
@@ -25722,12 +25729,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public boolean topRoom(@NonNull Rect out) {
                         return bar.topBarRoom(out, mSetupCard == null ? null : mSetupCard::placeSoon);
                     }
+                    @Override public float topAlpha() { return bar.topBarAlpha(); }
+                    @Override public boolean topLeaving() { return bar.topBarLeaving(); }
                 },
                 opened -> {
                     if (opened.about == com.termux.app.setup.progress.SetupStatus.About.TERMINAL) explainFailedSetup();
                     else com.termux.app.setup.progress.SetupProgress.open(this, opened);
                 },
                 progress::dismiss);
+            bar.setTopBarFadeListener(mSetupCard::topBarFades);
         }
         mSetupCard.show(status);
         // A hint waits while the status stands in its place.

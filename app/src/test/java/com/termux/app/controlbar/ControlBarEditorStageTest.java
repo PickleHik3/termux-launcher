@@ -493,6 +493,8 @@ public class ControlBarEditorStageTest {
     @Test public void hiddenDockIsVisibleOnlyWhileStaged() {
         fullScreen = true;
         bar.onFrontChanged();
+        // It slides out of sight first.
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         assertEquals(View.GONE, view.getVisibility());
         assertFalse(bar.isStaged());
         stage.show(DockLayoutKind.HOME, false, 0);
