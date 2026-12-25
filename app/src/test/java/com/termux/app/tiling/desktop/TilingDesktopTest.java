@@ -1290,6 +1290,220 @@ public class TilingDesktopTest {
         motion.setCurrentFraction(share);
     }
 
+    /** What moves a window's panes: each slides, and each can come while another is still on its way. */
+    private enum Move {
+        SPLIT { @Override void run(TilingDesktop desktop) { desktop.split(); } },
+        SPLIT_OTHER { @Override void run(TilingDesktop desktop) { desktop.run(TilingInput.Command.SPLIT_OTHER); } },
+        CLOSE { @Override void run(TilingDesktop desktop) { desktop.run(TilingInput.Command.CLOSE); } },
+        SWAP { @Override void run(TilingDesktop desktop) {
+            long pane = desktop.frontFocusedPaneId();
+            for (PaneMove move : desktop.paneMoves(pane)) {
+                if (PaneMoves.swapDirection(move.kind) < 0) continue;
+                desktop.runPaneMove(pane, move);
+                return;
+            }
+        } },
+        MAXIMISE { @Override void run(TilingDesktop desktop) { desktop.run(TilingInput.Command.MAXIMISE); } },
+        FULL_SCREEN { @Override void run(TilingDesktop desktop) { desktop.setFrontFullScreen(!desktop.frontFullScreen()); } };
+
+        abstract void run(TilingDesktop desktop);
+    }
+
+    /** What changes how the panes stand, and with it what a slide has to carry along. */
+    private enum State { BAR_AT_BOTTOM, LONE_WINDOW_BARE, KEYBOARD_UP }
+
+    @Test public void noSlideJumps() {
+        everySlideIsSmooth();
+    }
+
+    @Test public void noSlideJumpsWithBarsAtTheBottom() {
+        everySlideIsSmooth(State.BAR_AT_BOTTOM);
+    }
+
+    @Test public void noSlideJumpsToOrFromABareWindow() {
+        everySlideIsSmooth(State.LONE_WINDOW_BARE);
+    }
+
+    @Test public void noSlideJumpsToOrFromABareWindowWithBarsAtTheBottom() {
+        everySlideIsSmooth(State.LONE_WINDOW_BARE, State.BAR_AT_BOTTOM);
+    }
+
+    @Test public void noSlideJumpsOverTheKeyboard() {
+        everySlideIsSmooth(State.KEYBOARD_UP);
+    }
+
+    @Test public void noSlideJumpsToOrFromABareWindowOverTheKeyboard() {
+        everySlideIsSmooth(State.KEYBOARD_UP, State.LONE_WINDOW_BARE, State.BAR_AT_BOTTOM);
+    }
+
+    /**
+     * Each {@link Move}, alone and with each other one begun part of the way: what a pane shows (its box, its text,
+     * its title bar, how solid it is) goes on from where it stood, moves evenly, and lands where it stays, which is
+     * where the same moves lead without motion.
+     */
+    private void everySlideIsSmooth(State... states) {
+        java.util.Set<State> in = new java.util.HashSet<>(Arrays.asList(states));
+        List<String> jumps = new ArrayList<>();
+        for (Move move : Move.values()) {
+            host.motion = true;
+            TilingDesktop desktop = rows(3, in);
+            move.run(desktop);
+            assertEquals(move + " slides", 1, slides(desktop).size());
+        }
+        for (int panes = 1; panes <= 3; panes++) {
+            for (Move first : Move.values()) {
+                smooth(in, panes, jumps, first);
+                for (Move second : Move.values()) smooth(in, panes, jumps, first, second);
+            }
+        }
+        assertTrue(jumps.size() + " jumps:\n" + String.join("\n", jumps), jumps.isEmpty());
+    }
+
+    private void smooth(java.util.Set<State> in, int panes, List<String> jumps, Move... moves) {
+        // A window that closes whole leaves no panes to slide.
+        if (Collections.frequency(Arrays.asList(moves), Move.CLOSE) >= panes) return;
+        String name = panes + " panes, " + Arrays.toString(moves);
+        host.motion = false;
+        TilingDesktop still = rows(panes, in);
+        for (Move move : moves) movePanes(still, move);
+        Map<Long, float[]> end = shownNow(still);
+
+        host.motion = true;
+        TilingDesktop desktop = rows(panes, in);
+        Map<Long, float[]> stood = shownNow(desktop);
+        for (int i = 0; i < moves.length; i++) {
+            movePanes(desktop, moves[i]);
+            String at = name + " " + moves[i];
+            sameLook(at + " begins", stood, shownNow(desktop), jumps);
+            stood = walk(desktop, i < moves.length - 1 ? BEGUN : 1f, at, jumps);
+        }
+        landSlides();
+        idle();
+        sameLook(name + " lands", stood, shownNow(desktop), jumps);
+        sameLook(name + " ends elsewhere than without motion", end, shownNow(desktop), jumps);
+    }
+
+    /** {@code panes} rows with the last in focus, at rest, on a desktop with nothing kept from the one before. */
+    private TilingDesktop rows(int panes, java.util.Set<State> in) {
+        for (TilingDesktop before : started) before.onDestroy();
+        started.clear();
+        root.removeAllViews();
+        TilingDesktop.forgetProcessCopy();
+        store = new TilingDesktopStore(new File(folder.getRoot(), "tiling-" + java.util.UUID.randomUUID() + ".json"));
+        TilingDesktop desktop = start();
+        PaneLook.Source look = titleBarLook(in.contains(State.BAR_AT_BOTTOM));
+        desktop.setPaneLook(in.contains(State.LONE_WINDOW_BARE) ? bareLook(look) : look);
+        desktop.setFullScreenGrowth(() -> 300);
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 1; i < panes; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        if (in.contains(State.KEYBOARD_UP)) {
+            desktop.setKeyboardUp(() -> true);
+            keepTall(desktop.view(), 1200);
+            desktop.onRoomChanged();
+        }
+        landSlides();
+        idle();
+        assertEquals(panes, shownFrames(desktop).size());
+        return desktop;
+    }
+
+    /** Runs {@code move}, held at its start where it slides; full screen takes the Dock's room and gives it back. */
+    private static void movePanes(TilingDesktop desktop, Move move) {
+        List<LandingSlide> before = new ArrayList<>(slides(desktop));
+        boolean full = desktop.frontFullScreen();
+        move.run(desktop);
+        // One that moves nothing leaves the slide on its way where it is.
+        if (!slides(desktop).isEmpty() && !slides(desktop).equals(before)) holdAt(desktop, 0f);
+        int dock = desktop.frontFullScreen() == full ? 0 : full ? -300 : 300;
+        keepTall(desktop.view(), desktop.view().getHeight() + dock);
+    }
+
+    /** Takes the slide {@code to} its share of the way: no pane moves faster at one step than the whole way asks. */
+    private static Map<Long, float[]> walk(TilingDesktop desktop, float to, String name, List<String> jumps) {
+        if (slides(desktop).isEmpty()) return shownNow(desktop);
+        android.animation.ValueAnimator motion =
+            (android.animation.ValueAnimator) fieldOf(slides(desktop).get(0), "mAnimator");
+        float from = motion.getAnimatedFraction() == 0f ? 0f : BEGUN;
+        int steps = 10;
+        List<Map<Long, float[]>> seen = new ArrayList<>();
+        float[] gone = new float[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            holdAt(desktop, from + (to - from) * i / steps);
+            gone[i] = (float) fieldOf(slides(desktop).get(0), "mT");
+            seen.add(shownNow(desktop));
+        }
+        Map<Long, float[]> last = seen.get(steps);
+        for (int i = 1; i <= steps; i++) {
+            float share = (gone[i] - gone[i - 1]) / (gone[steps] - gone[0]);
+            for (Map.Entry<Long, float[]> now : seen.get(i).entrySet()) {
+                float[] before = seen.get(i - 1).get(now.getKey());
+                float[] start = seen.get(0).get(now.getKey());
+                float[] end = last.get(now.getKey());
+                if (before == null || start == null || end == null) {
+                    jumps.add(name + " step " + i + ": pane " + now.getKey() + " comes or goes on the way");
+                    continue;
+                }
+                for (int part = 0; part < PARTS.length; part++) {
+                    if (part == SOLID) continue;
+                    float most = Math.abs(end[part] - start[part]) * share + 3f;
+                    float moved = now.getValue()[part] - before[part];
+                    if (Math.abs(moved) > most) jumps.add(name + " step " + i + ": pane " + now.getKey() + "'s "
+                        + PARTS[part] + " by " + moved + ", at most " + most);
+                }
+            }
+        }
+        return last;
+    }
+
+    /** How far along a slide is as another move begins. */
+    private static final float BEGUN = 0.3f;
+
+    /** What {@link #shownNow} says of a pane, in px on the screen but for how solid the pane and its bar are, 0 to 100. */
+    private static final String[] PARTS = {"left", "top", "right", "bottom", "solidity", "text", "title bar", "bar's solidity"};
+    private static final int SOLID = 4;
+
+    /** Every pane on the page in front, those on their way out too, as it shows now ({@link #PARTS}); NaN: not there. */
+    private static Map<Long, float[]> shownNow(TilingDesktop desktop) {
+        Map<Long, float[]> shown = new java.util.TreeMap<>();
+        for (TilingDesktopView.PaneFrame frame : shownFrames(desktop)) {
+            if (frame.getVisibility() != View.VISIBLE) continue;
+            float[] box = shownBox(frame);
+            float[] shift = new float[2];
+            frame.contentShift(shift);
+            boolean bar = frame.hasTabBar() && frame.barShown() > 0.02f;
+            float barTop = !bar ? Float.NaN : box[1] + frame.barDownPx() + frame.titleBarShiftPx()
+                + (frame.mTabBar.atBottom() ? frame.getHeight() - frame.mTabBar.heightPx() : frame.mTabBar.topOffset());
+            shown.put(frame.mPaneId, new float[] {box[0], box[1], box[2], box[3], 100f * frame.getAlpha(),
+                // A closed pane gave its shell back: only its ground goes.
+                frame.terminal() == null ? Float.NaN : box[1] + textTop(frame) + shift[1], barTop, bar ? 100f * frame.barShown() : 0f});
+        }
+        return shown;
+    }
+
+    /** Adds to {@code jumps} what shows in one and not, or not there, in the other; a pane with no size shows nothing. */
+    private static void sameLook(String name, Map<Long, float[]> before, Map<Long, float[]> after, List<String> jumps) {
+        java.util.Set<Long> panes = new java.util.TreeSet<>(before.keySet());
+        panes.addAll(after.keySet());
+        for (long pane : panes) {
+            float[] was = before.get(pane);
+            float[] is = after.get(pane);
+            boolean wasSeen = was != null && seen(was);
+            boolean isSeen = is != null && seen(is);
+            if (wasSeen != isSeen) jumps.add(name + ": pane " + pane + (isSeen ? " is there at once, " + Arrays.toString(is)
+                : " is gone at once, " + Arrays.toString(was)));
+            if (!wasSeen || !isSeen) continue;
+            for (int part = 0; part < PARTS.length; part++) {
+                if (Math.abs(is[part] - was[part]) > 2f) {
+                    jumps.add(name + ": pane " + pane + "'s " + PARTS[part] + " " + was[part] + " -> " + is[part]);
+                }
+            }
+        }
+    }
+
+    private static boolean seen(float[] pane) {
+        return pane[2] - pane[0] > 1f && pane[3] - pane[1] > 1f && pane[SOLID] > 2f;
+    }
+
     /** A gap the finger let go of stands where it was dragged to: no pane goes back to slide there. */
     @Test public void aGapLetGoStaysWhereTheFingerPutIt() {
         host.motion = true;
