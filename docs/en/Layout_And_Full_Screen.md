@@ -43,6 +43,10 @@ In landscape the Dock is a rail down one side of the screen. Edit mode's Dock ca
 - **Dock size in landscape**: how big the Dock and its icons are. Smaller makes the Dock thinner
   too, and your windows take the room. The Dock keeps its own size upright.
 
+When a keyboard leaves the Dock too short for its buttons, they move closer together. If they still
+don't fit, the Dock scrolls: slide up or down on it to reach the rest. While it scrolls, sliding up or
+down no longer changes Workspace.
+
 On a screen wide enough for two windows side by side, only Home's Dock moves to the side; the
 Workspaces keep theirs along the bottom.
 

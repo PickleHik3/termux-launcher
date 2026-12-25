@@ -63,6 +63,27 @@ public class AzScrubRowViewTest {
         assertTrue(lastSelection[0] >= 1);
     }
 
+    /** Review, 12-25: letters scrolled out of a side Dock lay unseen over the keyboard and took its taps. */
+    @Test
+    public void lettersCutAwayTakeNoTouch() {
+        AzScrubRowView view = layoutRow(48, 0);
+        int[] scrubs = {0};
+        view.setScrubCallback(new AzScrubRowView.ScrubCallback() {
+            @Override
+            public void onScrub(char letter, int selectionIndex, float touchX, float touchY, float rawX, float rawY, long eventTimeMs, AzScrubRowView.GesturePhase phase) {
+                scrubs[0]++;
+            }
+
+            @Override
+            public void onCancel() {}
+        });
+        view.setClipBounds(new android.graphics.Rect(0, 0, view.getWidth(), 20));
+        assertFalse(view.dispatchTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_DOWN, 40f, 30f, 0)));
+        assertEquals(0, scrubs[0]);
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_DOWN, 40f, 10f, 0)));
+        assertEquals(1, scrubs[0]);
+    }
+
     /**
      * The Dock stands its letters row over the A-Z item's cells by the row's translation; a finger
      * on the letters used to zero it, dropping them onto the row below until the Dock placed again.
