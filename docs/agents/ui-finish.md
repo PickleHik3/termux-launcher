@@ -29,11 +29,16 @@ sibling. Go through every line; each miss is a fix and a new picture.
 - **Every setting.** Light and dark, large text, turned on its side, three-button navigation,
   keyboard up.
 - **Motion.** It starts and ends exactly where the still screen stands (`ad frames`).
+- **As approved.** When the developer said yes to a picture or mock-up, put it beside the build in
+  one picture (`magick approved.png built.png -resize x1200 +append sheet.png`; screenshot a mock-up
+  page first). Fix each difference, or list it: a control gone, added, moved or renamed, an order, a
+  look, what a tap does.
 
 Done when you have looked at a picture of each line that applies and can name nothing the developer
 would circle.
 
 ## 3. Show it
 
-Give the pictures' paths to the reviewer, and in chat say what you saw and corrected. Raise a
-weakness you left in before the developer finds it.
+When the review starts, give the pictures' paths to the reviewer and show the developer one of them
+in chat (the sheet, if there is one), with what you corrected and each difference or weakness you
+left in. Don't wait for an answer; a correction that comes before the merge goes into the branch.

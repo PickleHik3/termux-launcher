@@ -53,6 +53,9 @@ feels, frame times and memory, the microphone, a phone's own graphics driver.
 
 1. Ask the developer for it: the check, why an emulator cannot show it, and how long it takes. They
    decide. When a plan names phone checks, ask before its first step, not at the end.
+   `ad -s pong word` prints what they last said: a `free` there counts for every session until they take it
+   back, so a check needs no second question (an install still does). When they give pong or want it back,
+   record it at once: `ad -s pong word free|busy "their words"`.
 2. No answer yet, a no, or pong in use: do the check on `office` or `omen`, go on with the work, and
    say in the report what was not seen. That is a statement, not a check kept for later: one still to
    do goes through [Owed checks](#owed-checks).
