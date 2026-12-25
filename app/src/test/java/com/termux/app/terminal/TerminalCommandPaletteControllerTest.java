@@ -395,7 +395,9 @@ public class TerminalCommandPaletteControllerTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         float roomTop = ReflectionHelpers.<Float>getField(palette, "mBarRoomTop");
         float anchor = anchorY(palette);
-        assertTrue("the room is shorter than the glass was", anchor - roomTop < tall);
+        // Fails now and then in a wide run (#552): the values say whether the bar was read again.
+        assertTrue("the room is shorter than the glass was: anchor " + anchor + ", room top "
+            + roomTop + ", glass " + tall, anchor - roomTop < tall);
         assertTrue("and than the old least height", anchor - roomTop
             < 120f * host.context().getResources().getDisplayMetrics().density);
         for (int i = 0; i < 120; i++) {
