@@ -562,7 +562,7 @@ final class LandingSlide {
             r[7] = p.bottom - p.top;
             if (mTargets.get(i) != null) {
                 mTargets.set(i, p);
-                continue;
+                if (r[31] != 1f) continue;
             }
             // One that opens is laid out as it will stand.
             frame.place(p);
@@ -815,7 +815,7 @@ final class LandingSlide {
             r[6] = target.right - target.left;
             r[7] = target.bottom - target.top;
             if (mTargets.get(at) != null) mTargets.set(at, target);
-            else frame.place(target);
+            if (mTargets.get(at) == null || r[31] == 1f) frame.place(target);
             return;
         }
         boolean carried = id == mCarried;
@@ -885,7 +885,7 @@ final class LandingSlide {
         mFrames.add(frame);
         if (carried) mCarriedFrame = frame;
         if (opens) mOpening.add(frame);
-        mTargets.add(created || ahead ? null : target);
+        mTargets.add(created ? null : target);
         mRects.add(r);
         prepare(frame, r);
         frame.setWindowBox(null, null);
@@ -1061,9 +1061,21 @@ final class LandingSlide {
         else frame.roomLaid(room);
         r[22] = room[0];
         r[23] = room[1];
+        if (r[31] == 1f) placeAhead(frame, r);
         // Full screen has no title bar. One that does not go along to its title line comes with that as it lands.
         r[27] = frame.barShown();
         r[28] = frame.barStays() && !(mFull && look != null && look.lined() && frame.lineShare() < 0f) ? 1f : 0f;
+    }
+
+    /**
+     * The Display, laid out ahead of its box (r[31]): with the room its title gives back as well, which its
+     * picture moves up into on the way, or a strip as tall as the title stands empty under it until it lands.
+     */
+    private static void placeAhead(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r) {
+        float[] room = new float[2];
+        frame.roomLaid(room);
+        float gives = Math.max(0f, room[0] + room[1] - r[22] - r[23]);
+        TilingDesktopView.placeAt(frame, r[4], r[5], r[4] + r[6], r[5] + r[7] + gives);
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */

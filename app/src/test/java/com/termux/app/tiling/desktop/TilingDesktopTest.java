@@ -3849,6 +3849,54 @@ public class TilingDesktopTest {
         }
     }
 
+    /** Its title goes and its picture moves up into that room: a strip as tall stood empty under it until it landed. */
+    @Test public void aTitledDisplaysPictureReachesTheEndOfItsBoxAllTheWay() {
+        for (boolean below : new boolean[] {false, true}) {
+            host.motion = true;
+            TilingDesktop desktop = twoRows();
+            desktop.setPaneLook(titleBarLook(below));
+            desktop.openDisplay();
+            landSlides();
+            idle();
+            assertEquals(PaneKind.DISPLAY, desktop.frontKind());
+            TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+            int title = pane.getPaddingTop() + pane.getPaddingBottom();
+            assertTrue("it has a title", title > 0);
+            assertTrue(desktop.setFrontFullScreen(true));
+            holdAt(desktop, 0f);
+            idle();
+            View picture = pane.getChildAt(0);
+            int height = picture.getHeight();
+            holdAt(desktop, 1f);
+            assertTrue("a title " + (below ? "below" : "above") + ": to the end of its box",
+                picture.getBottom() + picture.getTranslationY() >= pane.shownHeight() - 1f);
+            landSlides();
+            idle();
+            assertEquals("the size it lands with", picture.getHeight(), height);
+            assertEquals("no title there", 0, pane.getPaddingTop() + pane.getPaddingBottom());
+        }
+    }
+
+    /** The mask that rounds a picture of its own was round for a frame as it left full screen, then square again. */
+    @Test public void aPaneLeavesFullScreenWithTheSquareCornersItHasThere() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        View corners = new View(pane.getContext());
+        pane.setLayerCornerMask(corners);
+        assertEquals("round in its place", View.VISIBLE, corners.getVisibility());
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertEquals("square there", View.INVISIBLE, corners.getVisibility());
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertTrue("on its way", pane.hasDragBox());
+        assertEquals("as it leaves", View.INVISIBLE, corners.getVisibility());
+        landSlides();
+        idle();
+        assertEquals("round again", View.VISIBLE, corners.getVisibility());
+    }
+
     /** Asked again half way it turns back from there, both ways. */
     @Test public void aFloatTurnsBackOnItsWayToFullScreen() {
         host.motion = true;

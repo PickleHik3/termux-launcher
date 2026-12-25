@@ -6082,7 +6082,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mDragWidth < 0f) return radiusPx();
             float corner = PaneLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(mDragWidth), Math.round(mDragHeight));
             // A bare window's corners are square: they round, or square off, as its edge comes or goes.
-            return mEdgeOut < 0f ? corner : corner * (1f - mEdgeOut);
+            return corner * (1f - edgeOut());
         }
 
         float haloWidth() {
