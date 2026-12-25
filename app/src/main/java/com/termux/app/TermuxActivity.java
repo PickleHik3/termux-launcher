@@ -26363,6 +26363,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .homeTopInsetPx(homeBar ? band : 0, pageTop));
         // A Workspace's panes start under its own bar, keyboard up or down.
         if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBand);
+        if (mControlBarLayout != null) mControlBarLayout.setWorkspaceTopPx(workspaceBand);
         syncTopRowShowsHistory();
     }
 

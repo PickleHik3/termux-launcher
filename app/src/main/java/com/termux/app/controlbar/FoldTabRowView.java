@@ -377,6 +377,9 @@ final class FoldTabRowView extends FrameLayout {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        // As the phone turns, the pills are placed anew only after the pass that turned the row into
+        // a column: until then they are the old shape's, and reached across the rail.
+        if (mPlacedWidth >= 0 && mPlacedWidth != getWidth()) return;
         super.dispatchDraw(canvas);
         if (!mTabs.isEmpty()) mDrawer.draw(canvas);
     }

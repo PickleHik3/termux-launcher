@@ -4967,7 +4967,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Folded, a bare pane reaches down under the capsules too.
             page.setBare(bareIds, fullScreen != null ? 0 : mBareReachPx,
                 Math.round(shownNow.bareBelow), mTopRowShowsHistory,
-                fullScreen != null ? null : bareLine,
+                fullScreen != null || bareLine == null ? null
+                    // A folded pane already ends short of the capsules' column, as the line does.
+                    : folded ? bareLine.over(mFoldReserve.left, mFoldReserve.right) : bareLine,
                 topClears(shown, fullScreen != null, arranged.windows, folded ? scroll : Float.NaN, bareIds,
                     bareLine));
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
@@ -6481,7 +6483,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * Where the title line stands over a bare pane, in the pane's coordinates (a bare pane stands
-     * at the bare room's top and spans its width): under the top row, or on the Dock with the bar
+     * at the bare room's top and spans its width; a folded one less, {@link TilingDesktopView.BareLine#over}): under the top row, or on the Dock with the bar
      * at the bottom; null with no line there or the bar off.
      */
     @Nullable
