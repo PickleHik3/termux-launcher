@@ -373,12 +373,10 @@ public class HostedFloatTest {
         assertEquals("the keyboard down: back where the grid put it", 0f,
             mCell.getTranslationY(), 0f);
 
-        // A Workspace's tiled pane rides the keyboard up by itself: a lift would throw it too high.
+        // A Workspace's tiled pane has its room above the keyboard: a lift would throw it too high.
         mSlot.tiled = true;
-        mController.holdGridForRide();
         mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
-        assertEquals("riding: not lifted too", 0f, mCell.getTranslationY(), 0f);
-        mController.releaseGridForRide();
+        assertEquals("a tile: not lifted too", 0f, mCell.getTranslationY(), 0f);
         mController.setHomeFloatObstructions(page + 80, page + 880, -1);
         mSlot.tiled = false;
 
