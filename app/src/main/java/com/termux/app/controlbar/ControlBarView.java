@@ -1736,6 +1736,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mFoldRow != null) mFoldRow.setTranslationY(translationY);
     }
 
+    /** So does their column, with a rail that leaves through its side. */
+    @Override
+    public void setTranslationX(float translationX) {
+        super.setTranslationX(translationX);
+        if (mFoldRow != null) mFoldRow.setTranslationX(translationX);
+    }
+
     /** The form the bar is laid out in (its room), as the layout set it. */
     @NonNull
     ControlBarForm form() {

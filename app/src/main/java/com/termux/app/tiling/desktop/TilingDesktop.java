@@ -1947,52 +1947,53 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long id = fullScreen ? mStack.focusedPaneId() : current == null ? TilingStack.NO_PANE : current.id();
         if (id == TilingStack.NO_PANE || !mStack.setFullScreen(id, fullScreen)) return false;
         if (mView.isResizingGap()) endDragOnChange();
+        // The Dock goes, or comes back, in the pass this asks for: the panes are laid out for its room now.
+        mDockRoom.setEmpty();
+        if (mFullScreenGrowth != null) mFullScreenGrowth.accept(mDockRoom);
+        int wider = mView.getWidth() > 0 ? mDockRoom.left + mDockRoom.right : 0;
+        int taller = 0;
         if (fullScreen) {
-            // A Dock at the side gives its room beside the panes: everything moves on the screen with it.
-            boolean atBottom = mFullScreenGrowth == null || mFullScreenGrowth.getAsInt() >= 0;
-            mFullScreenSlideWidth = atBottom ? mView.getWidth() : -1;
             mFullScreenFromWidth = plainRoom() ? mView.getWidth() : 0;
             mFullScreenFromHeight = mView.getHeight();
-            // The Dock goes in the pass this asks for, and gives the pane its height.
-            int growth = plainRoom() && mFullScreenGrowth != null ? mFullScreenGrowth.getAsInt() : 0;
-            if (growth > 0) {
-                followRoomAhead(growth);
-                return true;
+            if (plainRoom()) taller = mDockRoom.bottom;
+        } else {
+            wider = -wider;
+            if (plainRoom() && mView.getWidth() == mFullScreenFromWidth) {
+                taller = Math.min(0, mFullScreenFromHeight - mView.getHeight());
             }
-        } else if (plainRoom() && mView.getWidth() == mFullScreenFromWidth
-            && mFullScreenFromHeight < mView.getHeight()) {
-            // The Dock comes back in the pass this asks for, and takes the height it gave up.
-            followRoomAhead(mFullScreenFromHeight - mView.getHeight());
-            return true;
         }
-        focusChanged();
+        if (wider != 0 || taller != 0) followRoomAhead(wider, taller);
+        else focusChanged();
         return true;
     }
 
-    /** The change of focus, laid out for the view {@code aheadPx} taller, as the Dock's pass makes it. */
-    private void followRoomAhead(int aheadPx) {
+    /** The change of focus, laid out for the view {@code widerPx} wider and {@code tallerPx} taller, as the Dock's pass makes it. */
+    private void followRoomAhead(int widerPx, int tallerPx) {
         onRoomChanging();
-        mRoomAheadPx = aheadPx;
+        mRoomAheadWidthPx = widerPx;
+        mRoomAheadPx = tallerPx;
         focusChanged();
         // Behind that pass, which ends this itself where the view's size changed; a Dock that did
-        // not come or go after all gives the height back.
+        // not come or go after all gives its room back.
         mView.post(() -> {
-            if (mRoomAheadPx != 0) onRoomChanged();
+            if (mRoomAheadPx != 0 || mRoomAheadWidthPx != 0) onRoomChanged();
         });
     }
 
-    /** How much taller the view is once the Dock has gone for full screen, px; null or 0: not known; -1: it stands at the side. */
-    @Nullable private java.util.function.IntSupplier mFullScreenGrowth;
+    /**
+     * Says what the Dock gives the view at each side as a pane goes full screen, px, and for one at the side
+     * what it takes again after; null or nothing: not known.
+     */
+    @Nullable private java.util.function.Consumer<android.graphics.Rect> mFullScreenGrowth;
+    @NonNull private final android.graphics.Rect mDockRoom = new android.graphics.Rect();
 
-    public void setFullScreenGrowth(@Nullable java.util.function.IntSupplier growth) {
+    public void setFullScreenGrowth(@Nullable java.util.function.Consumer<android.graphics.Rect> growth) {
         mFullScreenGrowth = growth;
     }
 
     /** The view's size when a pane last went full screen; the width is 0 where it says nothing. */
     private int mFullScreenFromWidth;
     private int mFullScreenFromHeight;
-    /** The view's width as a pane last went full screen, where it slides there and back; -1 where it does not. */
-    private int mFullScreenSlideWidth = -1;
 
     /** Whether only the Dock decides the room's height: no keyboard and no search takes a share. */
     private boolean plainRoom() {
@@ -3747,6 +3748,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Override
     public void onRoomChanging() {
         mRoomAheadPx = 0;
+        mRoomAheadWidthPx = 0;
         // The pass resizing the desktop lays the panes out at the last render's size, and the
         // render it posts at the new one: the shells hear only the second (full screen, 12-16).
         TerminalPaneController panes = mHost.panes();
@@ -3756,6 +3758,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Override
     public void onRoomChanged() {
         mRoomAheadPx = 0;
+        mRoomAheadWidthPx = 0;
         try {
             render();
         } finally {
@@ -4667,6 +4670,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         syncHomePage();
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         int current = currentLevel();
+        if (!mView.fullOnItsWay(current)) mFloatLands = TilingStack.NO_PANE;
         int count = mStack.workspaceCount();
         int liveCentre = liveCentre();
         // The view slides between the Workspaces with panes: the empty one waiting at the end is out of reach.
@@ -4757,24 +4761,31 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             PageShown now = new PageShown(panesNow, bareNow, state.first,
-                fullScreen != null ? fullScreen.id() : TilingStack.NO_PANE,
+                fullScreen != null ? fullScreen.id() : TilingStack.NO_PANE, fullScreen != null && fullScreen.isFloat(),
                 KeyboardFold.shortened(arranged.layout(), viewport.height, room.visibleBottom), maxed, viewport);
             PageShown before = mPageShown.put(number, now);
             if (number == current && Float.isNaN(slid) && !mView.isResizingGap() && !mGapLetGo
-                && before != null && !workspace.isDisplayPlace()
+                && before != null && (!workspace.isDisplayPlace() || now.turnsFull(before))
                 && now.movesFrom(before, mBareFrontPage == current)) {
                 // To full screen a pane grows over the others and the bars' room, and back into its place.
                 boolean full = now.turnsFull(before);
                 // A split may be what ended full screen.
                 boolean split = now.front.size() > 1 && !bareNow.contains(state.focused);
-                if (!full || mView.getWidth() == mFullScreenSlideWidth) {
+                long floats = !full ? TilingStack.NO_PANE : floatBetween(now, before);
+                // One that was out of sight (minimised, on another page) is there at once.
+                if (floats == TilingStack.NO_PANE || fullScreen == null || mView.showsFloat(number, floats)) {
                     mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused), full,
-                        now.uncovers(before) ? before.row : null);
+                        floats == TilingStack.NO_PANE && now.uncovers(before) ? before.row : null, floats);
+                    if (fullScreen == null && mView.fullOnItsWay(number)) mFloatLands = floats;
                 }
             }
+            // Back from full screen a Float goes to its box as a pane of the page, and floats from there.
+            boolean lands = number == current && mFloatLands != TilingStack.NO_PANE && fullScreen == null;
+            if (lands) live.add(mFloatLands);
             page.setViewport(fullScreen != null, anyBare);
-            page.setPanes(shown, fullScreen != null ? 0f : scroll,
-                fullScreen != null ? fullScreen.id() : state.focused, live,
+            page.setPanes(lands ? withLandingFloat(shown, scroll) : shown, fullScreen != null ? 0f : scroll,
+                fullScreen != null ? fullScreen.id() : lands && mStack.focusedPaneId() == mFloatLands ? mFloatLands
+                    : state.focused, live,
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
             // A swipe holds the strip under the finger: what shows follows its offset, not the rest's.
@@ -4819,7 +4830,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             } else if (number == current && !fills) {
                 frontWindow = state.focused;
                 Long last = mLastFocusedTile.get(number);
-                if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)) frontWindow = last;
+                // A Float landing from full screen is held as a pane till it floats: it is not the one behind it.
+                if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)
+                    && !(lands && last == mFloatLands)) frontWindow = last;
                 if (frontWindow == TilingStack.NO_PANE) {
                     // The windows beside the one on screen are held too: the nearest is it.
                     float nearest = Float.MAX_VALUE;
@@ -4865,7 +4878,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
         android.os.Trace.beginSection("Render.titleLine");
-        tellTitleLine(current, frontLined, mView.panesSliding());
+        // Behind a Float the tile's line comes and goes with it: no bar of the pane's own stands in for it.
+        tellTitleLine(current, frontLined, mView.panesSliding() && !mView.floatOnItsWay(current));
         android.os.Trace.endSection();
         mBareFront = frontLined;
         mBareFrontPage = current;
@@ -4939,6 +4953,29 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.endSection();
     }
 
+    /** The Float on its way back from full screen, drawn as a pane of the page in front; {@link TilingStack#NO_PANE} for none. */
+    private long mFloatLands = TilingStack.NO_PANE;
+
+    /** The Float that goes full screen or comes back between the two; {@link TilingStack#NO_PANE} for a tile, or one that has gone. */
+    private long floatBetween(@NonNull PageShown now, @NonNull PageShown before) {
+        if (now.full != TilingStack.NO_PANE) return now.fullFloats ? now.full : TilingStack.NO_PANE;
+        TilingPane pane = before.fullFloats ? mStack.pane(before.full) : null;
+        return pane != null && pane.isFloat() && !pane.isMinimised() ? pane.id() : TilingStack.NO_PANE;
+    }
+
+    /** {@code layout} and {@link #mFloatLands} where it will float, on a strip scrolled {@code scroll}. */
+    @NonNull
+    private ScrollingLayoutPolicy.Layout withLandingFloat(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll) {
+        TilingPane pane = mStack.pane(mFloatLands);
+        FloatGeometry.Room room = floatRoom();
+        if (pane == null || !pane.isFloat() || pane.isMinimised() || room.width <= 0f || room.height <= 0f) return layout;
+        FloatGeometry.Box box = FloatGeometry.clamp(boxOf(pane, room), room);
+        float left = Math.round((room.left + box.left) * mDensity) - Math.round(mRoom.left) + scroll;
+        float top = Math.round((room.top + box.top) * mDensity) - Math.round(mRoom.top);
+        return layout.with(pane.id(), left, top, left + Math.round(box.width * mDensity),
+            top + Math.round(box.height * mDensity));
+    }
+
     /** The live shell panes the next {@link #mSizeShownTerminals} pass looks at. */
     @NonNull private final Set<Long> mLivePanes = new HashSet<>();
 
@@ -4962,7 +4999,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The panes a maximised one pushes out show what they show until they are gone: a closed one has nothing left. */
     private void keepLeaving(@NonNull Map<Long, TilingDesktopView.PaneFrame> liveFrames) {
-        mLeavingKept = false;
+        // Landed, it floats: that takes a render too.
+        mLeavingKept = mFloatLands != TilingStack.NO_PANE;
         List<TilingDesktopView.PaneFrame> leaving = new ArrayList<>();
         mView.leavingFrames(leaving);
         for (TilingDesktopView.PaneFrame frame : leaving) {
@@ -5038,13 +5076,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (workspace == null) continue;
             List<TilingPane> own = new ArrayList<>();
             if (laidOut) for (TilingPane pane : workspace.floats())
-                if (!pane.isPinned() && !pane.isMinimised() && !pane.isFullScreen()) own.add(pane);
+                if (!pane.isPinned() && !pane.isMinimised() && !pane.isFullScreen() && pane.id() != mFloatLands) own.add(pane);
             long pageFocus = workspaceFront && level == currentLevel() ? focused : TilingStack.NO_PANE;
             mView.pageAt(level).setFloats(floatSpecs(own, room, pageFocus, shown, level), room);
         }
         List<TilingPane> pinned = new ArrayList<>();
         if (pinnedOver && laidOut) for (TilingPane pane : mStack.pinnedFloats())
-            if (!pane.isMinimised() && !pane.isFullScreen()) pinned.add(pane);
+            if (!pane.isMinimised() && !pane.isFullScreen() && pane.id() != mFloatLands) pinned.add(pane);
         mView.setPinnedFloats(floatSpecs(pinned, room, focused, shown, PINNED_LEVEL), room);
         ViewGroup layer = mHasHome ? mHost.homeFloatLayer() : null;
         if (layer != null) {
@@ -6447,6 +6485,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** How much taller the view will be after the pass under way than it is laid out now, px. */
     private int mRoomAheadPx;
+    /** How much wider: a Dock at the side, gone or back with full screen. */
+    private int mRoomAheadWidthPx;
 
     /**
      * The air round the room, in whole px as the room is laid out: at half a px the room rounds one
@@ -6463,7 +6503,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     @NonNull
     private ScrollingLayoutPolicy.Viewport viewport() {
-        int width = mView.getWidth();
+        int width = Math.max(0, mView.getWidth() + mRoomAheadWidthPx);
         int height = Math.max(0, mView.getHeight() + mRoomAheadPx);
         int top = 0;
         int bottom = 0;

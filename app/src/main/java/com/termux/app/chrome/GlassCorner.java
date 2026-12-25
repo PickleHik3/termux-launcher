@@ -2,6 +2,7 @@ package com.termux.app.chrome;
 
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.DrawableWrapper;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 
 import androidx.annotation.Nullable;
@@ -21,11 +22,16 @@ public final class GlassCorner {
         void setCornerRadiusPx(float radiusPx);
     }
 
-    /** Sets the corner on every {@link Rounded} part of {@code glass}. Run at a size change, never per frame draw. */
+    /**
+     * Sets the corner on every {@link Rounded} part of {@code glass}, and on the tints laid over it. Run at a
+     * size change, never per frame draw.
+     */
     public static void apply(@Nullable Drawable glass, float radiusPx) {
         if (glass == null) return;
         if (glass instanceof Rounded) {
             ((Rounded) glass).setCornerRadiusPx(radiusPx);
+        } else if (glass instanceof GradientDrawable) {
+            ((GradientDrawable) glass).setCornerRadius(radiusPx);
         } else if (glass instanceof LayerDrawable) {
             LayerDrawable layers = (LayerDrawable) glass;
             for (int i = 0; i < layers.getNumberOfLayers(); i++) apply(layers.getDrawable(i), radiusPx);

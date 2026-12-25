@@ -23,6 +23,8 @@ final class PageShown {
     final int first;
     /** The full-screen pane, {@link TilingStack#NO_PANE} for none. */
     final long full;
+    /** Whether that pane is a Float: it stands over the panes, and they stay where they are. */
+    final boolean fullFloats;
     /** The panes of that window and where each is laid out. */
     @NonNull final Map<Long, ScrollingLayoutPolicy.Placement> front;
     /** Every pane of the row and its place there, in the room as it shows, those behind a maximised or full-screen one too. */
@@ -31,11 +33,12 @@ final class PageShown {
     @NonNull private final ScrollingLayoutPolicy.Viewport mRoom;
 
     /** {@code row} stands in the room a keyboard leaves ({@link com.termux.app.tiling.KeyboardFold#shortened}). */
-    PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first, long full,
+    PageShown(@NonNull Set<Long> panes, @NonNull Set<Long> bare, int first, long full, boolean fullFloats,
               @NonNull ScrollingLayoutPolicy.Layout row, @NonNull ScrollingLayoutPolicy.Layout layout,
               @NonNull ScrollingLayoutPolicy.Viewport room) {
         this.panes = panes;
         this.full = full;
+        this.fullFloats = fullFloats;
         this.bare = bare;
         this.first = first;
         this.front = new HashMap<>();
@@ -63,8 +66,8 @@ final class PageShown {
     /** A pane in sight went full screen, or the one that was is in sight in its place again, or closed. */
     boolean turnsFull(@NonNull PageShown before) {
         if (full == before.full) return false;
-        if (full == TilingStack.NO_PANE) return panes.contains(before.full) || uncovers(before);
-        return before.full == TilingStack.NO_PANE && before.panes.contains(full);
+        if (full == TilingStack.NO_PANE) return before.fullFloats || panes.contains(before.full) || uncovers(before);
+        return before.full == TilingStack.NO_PANE && (fullFloats || before.panes.contains(full));
     }
 
     /**
