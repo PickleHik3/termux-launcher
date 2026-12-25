@@ -190,6 +190,31 @@ public class AssistantRideAdapterTest {
         assertFalse(s.inLayout);
     }
 
+    /** Swiped away while Android's keyboard was still coming up: the message box kept its layout, below the wall. */
+    @Test public void aCrossingBegunMidRideKeepsThePageOnTheBarUntilItLands() {
+        Scene s = new Scene();
+        AssistantRideAdapter adapter = new AssistantRideAdapter(s, s);
+        s.floor = 284 - 820;
+        s.rest = 336;
+        s.top = 399 - 820;
+        s.riding = true;
+        adapter.apply();
+        s.layout();
+        s.crossing = true;
+        for (s.top = -200; s.top <= 336; s.top += 67) {
+            adapter.apply();
+            check(s, "the bar's top at " + s.top);
+        }
+        s.crossing = false;
+        s.riding = false;
+        s.top = 336;
+        s.setRoomPx(adapter.wallInsetPx(s.rest));
+        s.layout();
+        adapter.apply();
+        assertEquals(336, s.laidOut);
+        assertEquals(0, s.cut);
+    }
+
     @Test public void aRoomFlippedInsideALayoutIsPostedNotWritten() {
         Scene s = new Scene();
         s.floor = 250;

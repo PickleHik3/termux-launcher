@@ -67,7 +67,7 @@ public final class AssistantRideAdapter {
         boolean crossing = bar.crossing();
         boolean rides = stands && !crossing;
         ride.step(stands, crossing, rides && bar.ridingKeyboard(), seat.laidOutInsetPx(),
-            rides ? bar.drawnOutlineTopAbovePx() : Float.NaN);
+            stands ? bar.drawnOutlineTopAbovePx() : Float.NaN);
         if (ride.writeRoom()) {
             // Never a layout asked for from inside one (a landing's listener runs in its pass).
             if (seat.inLayout()) seat.post(roomWrite);

@@ -15072,7 +15072,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         new com.termux.app.assistant.AssistantRideAdapter(new AssistantRideBar(),
             new com.termux.app.assistant.AssistantRideSeat(
                 () -> mPaneWallController == null ? null : mPaneWallController.wall(),
-                () -> findViewById(R.id.terminal_canvas_band)));
+                () -> (ViewGroup) hotView(R.id.terminal_canvas_band)));
 
     /** What the AI page's ride reads of the bar and the window. */
     private final class AssistantRideBar implements com.termux.app.assistant.AssistantRideAdapter.Bar {

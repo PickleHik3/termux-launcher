@@ -64,10 +64,12 @@ public final class AssistantRideSeat implements AssistantRideAdapter.Seat {
     @Override public void setCutPx(int px) {
         AssistantPageView view = page();
         if (view != null) view.setKeyboardRidePx(px);
-        // Laid out past the wall's bottom, the page shows there too.
+        // Laid out past the wall's bottom, the page shows there too; one off screen keeps its layout.
         ViewGroup cuts = band.get();
+        if (cuts == null) return;
         int inset = laidOutInsetPx();
-        if (cuts != null) cuts.setClipChildren(inset >= 0 || inset == PageKeyboardRide.NOT_LAID_OUT);
+        cuts.setClipChildren(inset >= 0 || inset == PageKeyboardRide.NOT_LAID_OUT
+            || view == null || view.getVisibility() != View.VISIBLE);
     }
 
     @Override public void watchLayout(@NonNull Runnable onRelaid) {
