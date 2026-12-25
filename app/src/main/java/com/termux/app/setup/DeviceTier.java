@@ -40,8 +40,11 @@ final class DeviceTier {
     /** At or above this, and not LOW, is HIGH. */
     static final long HIGH_RAM_BYTES = 8L * GIB;
 
-    /** The low list: these Helio names, matched on the SoC and board strings. */
-    private static final String[] LOW_SOCS = {"mt6765", "mt6768", "mt6762"};
+    /**
+     * The low list, matched on the SoC and board strings: these Helio names, and the part numbers of
+     * the Exynos 850, 1080 and 1280, which a phone may give in place of the name {@link #EXYNOS} reads.
+     */
+    private static final String[] LOW_SOCS = {"mt6765", "mt6768", "mt6762", "s5e3830", "s5e9815", "s5e8825"};
     /** Snapdragon SM4xxx and below: SM4350 and under. */
     private static final int LOW_SM_MAX = 4350;
     private static final Pattern SM = Pattern.compile("sm(\\d{4})");

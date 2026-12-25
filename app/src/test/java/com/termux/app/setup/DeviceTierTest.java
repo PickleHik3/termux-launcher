@@ -41,6 +41,8 @@ public class DeviceTierTest {
         assertEquals(DeviceTier.Tier.LOW, DeviceTier.decide(6 * GIB, "SM4350", "", null));
         assertEquals(DeviceTier.Tier.LOW, DeviceTier.decide(6 * GIB, "Exynos 850", "", null));
         assertEquals(DeviceTier.Tier.LOW, DeviceTier.decide(6 * GIB, "exynos1280", "", null));
+        assertEquals(DeviceTier.Tier.LOW, DeviceTier.decide(8 * GIB, "S5E8825", "s5e8825", "Mali-G68"));
+        assertEquals(DeviceTier.Tier.MID, DeviceTier.decide(6 * GIB, "S5E8835", "s5e8835", "Mali-G68"));
         assertEquals(DeviceTier.Tier.MID, DeviceTier.decide(6 * GIB, "SM4450", "", null));
         assertEquals(DeviceTier.Tier.MID, DeviceTier.decide(6 * GIB, "Exynos 990", "", null));
         assertEquals(DeviceTier.Tier.MID, DeviceTier.decide(6 * GIB, "Exynos 2200", "", null));
