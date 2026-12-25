@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
@@ -40,6 +41,19 @@ public class AssistantFootFitTest {
     @Test
     public void aGoneStripCountsAsShownAndTakesNothing() {
         assertArrayEquals(new boolean[] {true, true, true}, fit(FIXED, 0, 0, 0));
+    }
+
+    /** A ride's end agrees with the measure: what fits is whole on the way, what does not is gone by then. */
+    @Test
+    public void aStripFadesAsItsRoomGoesAndOneThatFitsNever() {
+        int[] strips = {200, 0, 40};
+        int whole = FIXED + 240;
+        assertEquals(1f, AssistantFootFit.shown(whole + 500, FIXED, strips, 0, 100f), 0f);
+        assertEquals(1f, AssistantFootFit.shown(whole, FIXED, strips, 0, 100f), 0f);
+        assertEquals(0.5f, AssistantFootFit.shown(whole - 50, FIXED, strips, 0, 100f), 0.001f);
+        assertEquals(0f, AssistantFootFit.shown(whole - 100, FIXED, strips, 0, 100f), 0f);
+        assertEquals("the last strip needs no room for the first", 1f,
+            AssistantFootFit.shown(whole - 100, FIXED, strips, 2, 100f), 0f);
     }
 
 }
