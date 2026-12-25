@@ -73,7 +73,9 @@ The Dock is how you get around. It is in the same place on Home and on every Wor
 the same whatever is on screen: a terminal, a Linux app or a Home page.
 
 **Swipe on the Dock.** The whole Dock is a handle: put a finger on it, its apps and buttons included,
-and the screen moves with you. Only the four-arrow button has a flick of its own, below.
+and the screen moves with you. A few things on it keep a swipe of their own, such as the four-arrow
+button below and your apps when they fill more than one page; see
+[Moving with the Dock](Dock.md#moving-with-the-dock).
 
 | Swipe on the Dock | You go to |
 |---|---|
