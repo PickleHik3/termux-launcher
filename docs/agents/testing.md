@@ -48,12 +48,16 @@ What the emulator cannot tell you:
 ## When a check needs pong
 
 A check goes on an emulator: `office` or `omen`, which have a real GPU, or a local one. Pong is the
-developer's own phone and is often in use, so it is for what only a phone shows (the list above).
+developer's own phone and is often in use, so it is for what an emulator cannot show: how motion
+feels, the microphone, a phone's own graphics driver.
 
 1. Ask the developer for it: the check, why an emulator cannot show it, and how long it takes. They
    decide. When a plan names phone checks, ask before its first step, not at the end.
 2. No answer yet, a no, or pong in use: do the check on `office` or `omen`, go on with the work, and
-   say in the report what that leaves unseen.
+   say in the report what was not seen. That is a statement, not a check kept for later: one still to
+   do goes through [Owed checks](#owed-checks).
+
+A step before a cut that names pong ([building](building.md), [releasing](releasing.md)) waits for it.
 
 ## Pong rounds
 
