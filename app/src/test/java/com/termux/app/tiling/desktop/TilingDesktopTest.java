@@ -8360,29 +8360,7 @@ public class TilingDesktopTest {
     @Test public void aPanesGlassAtNoBlurIsAimedAgainAfterItMoves() {
         TilingDesktop desktop = start();
         final Map<View, int[]> aimedAt = new HashMap<>();
-        desktop.setPaneLook(new PaneLook.Source() {
-            @Override public int gapDp() { return 8; }
-            @Override public int cornerDp() { return 14; }
-            @Override public int glassOpacity() { return 0; }
-            @Override public int glassBlurDp() { return 0; }
-            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
-                    @NonNull View anchor, int tintPercent, long paneId, boolean floating) {
-                // The unblurred wallpaper, as SharedFrameDrawable draws it: aimed as it draws.
-                return new android.graphics.drawable.ColorDrawable(0x40FFFFFF) {
-                    @Override public void draw(@NonNull android.graphics.Canvas canvas) {
-                        int[] at = new int[2];
-                        anchor.getLocationOnScreen(at);
-                        aimedAt.put(anchor, at);
-                        super.draw(canvas);
-                    }
-                };
-            }
-            @Override public boolean rimOn() { return true; }
-            @NonNull @Override public String rimColour() { return "accent"; }
-            @Override public int unfocusedDimPercent() { return 0; }
-            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
-            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
-        });
+        desktop.setPaneLook(unblurredGlass(aimedAt));
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
@@ -8412,6 +8390,68 @@ public class TilingDesktopTest {
         strip.setTranslationX(at - 40f);
         commitAndDraw(view, frames, canvas);
         assertAimedWhereItIs(frames, aimedAt);
+        bitmap.recycle();
+    }
+
+    /** The unblurred wallpaper glass, as SharedFrameDrawable draws it: {@code aimedAt} is where each pane's was aimed as it drew. */
+    @NonNull
+    private static PaneLook.Source unblurredGlass(@NonNull Map<View, int[]> aimedAt) {
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 0; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long paneId, boolean floating) {
+                // The unblurred wallpaper, as SharedFrameDrawable draws it: aimed as it draws.
+                return new android.graphics.drawable.ColorDrawable(0x40FFFFFF) {
+                    @Override public void draw(@NonNull android.graphics.Canvas canvas) {
+                        int[] at = new int[2];
+                        anchor.getLocationOnScreen(at);
+                        aimedAt.put(anchor, at);
+                        super.draw(canvas);
+                    }
+                };
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
+    /**
+     * A Float dragged about on Home at rest, on the wallpaper glass: its drag is a transform alone,
+     * and the Workspaces' view is hidden there. Its glass is aimed where the Float is, not kept from
+     * where the drag took it up.
+     */
+    @Test public void aHomeFloatsGlassIsAimedAsItIsDragged() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22));
+        TilingDesktop desktop = start();
+        final Map<View, int[]> aimedAt = new HashMap<>();
+        desktop.setPaneLook(unblurredGlass(aimedAt));
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, id);
+        List<TilingDesktopView.PaneFrame> frames = Collections.singletonList(floating.mContent);
+        assertTrue(floating.mContent.wearsGlassPicture());
+        assertNotEquals("Home at rest hides the Workspaces", View.VISIBLE, view.getVisibility());
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1000, 2000,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        root.draw(canvas);
+
+        for (float y : new float[] {-60f, 90f}) {
+            floating.setTranslationY(y);
+            commitAndDraw(view, frames, canvas);
+            assertAimedWhereItIs(frames, aimedAt);
+        }
+        assertEquals("aimed: nothing is drawn again", 0, view.aimGlass());
         bitmap.recycle();
     }
 

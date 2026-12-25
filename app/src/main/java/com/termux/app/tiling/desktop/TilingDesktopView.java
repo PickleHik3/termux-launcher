@@ -1303,15 +1303,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * nothing draws. Returns how many panes were drawn again.
      */
     int aimGlass() {
-        if (getVisibility() != VISIBLE) return 0;
-        int drawn = 0;
+        // Home's Floats stand in Home's own layer: they move while this view, the Workspaces', is hidden.
+        int drawn = mHomeFloats == null ? 0 : mHomeFloats.aimIfMoved();
+        if (getVisibility() != VISIBLE) return drawn;
         for (Page page : mPages.values()) {
             if (page.getVisibility() != VISIBLE) continue;
             for (PaneFrame frame : page.mFrames.values()) if (frame.aimIfMoved()) drawn++;
             drawn += page.mFloats.aimIfMoved();
         }
         drawn += mPinned.aimIfMoved();
-        if (mHomeFloats != null) drawn += mHomeFloats.aimIfMoved();
         return drawn;
     }
 
