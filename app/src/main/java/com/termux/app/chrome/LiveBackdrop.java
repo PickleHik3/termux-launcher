@@ -2356,8 +2356,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             mStripShown = strip == null || scene != null ? null
                 : strip.shownTo(surface, picture.radiusPx());
             boolean displaced = !mMatrix.equals(picture.mLocalMatrix);
-            // A page carries its surfaces and what lies beneath them alike, but a Home float is moved
-            // about on its page, and a terminal widget lifted over the keyboard rises over its neighbours.
+            // The wall carries a page's surfaces and what lies beneath them alike, but a Home float is
+            // moved about on its page, a terminal widget lifted over the keyboard rises over its
+            // neighbours, and Home's pager slides the widgets beside the floats, each by its own
+            // translation: those are recorded again as they go.
             pathMatrix(pageLevel, mOnPage);
             boolean movedOver = onPage ? !mOnPage.equals(picture.mLocalOnPage)
                 : !mLocal.isEmpty() && displaced;

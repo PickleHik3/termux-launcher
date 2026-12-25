@@ -27,8 +27,8 @@ import org.robolectric.annotation.Config;
 
 /**
  * Live glass on a page of the wall shows what it stands over now: a Home float dragged about its
- * page takes a new picture of the widgets beneath it as it goes, while a page that slides with
- * the float and the widgets on it takes none.
+ * page takes a new picture of the widgets beneath it as it goes, while a page the wall
+ * slides, the float and the widgets on it together, takes none.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
@@ -102,7 +102,7 @@ public class LiveBackdropMovedOnPageTest {
     }
 
     @Test
-    public void aPageThatSlidesWithItsFloatRecordsNothing() {
+    public void aPageTheWallSlidesWithItsFloatRecordsNothing() {
         Matrix before = recordedAt();
         for (float slide : new float[] {-90f, -260f, 0f}) {
             mPage.setTranslationX(slide);

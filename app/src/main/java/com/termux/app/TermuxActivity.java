@@ -6609,7 +6609,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int innerPadding = floating ? Math.round(dpToPx(3)) : capsule ? Math.round(dpToPx(6)) : 0;
         // Under Trmx's bar a docked keyboard keeps a band above its keys for its grab handle,
         // inside its glass (KeyboardGrip): the same room on Home and on a Workspace, so the
-        // keyboard's height never changes with the place in front; only a Workspace draws it.
+        // keyboard's height never changes with the place in front, nor with whether it is drawn.
         int innerTopPadding = keyboardHandleTopPaddingPx(floating ? 0 : innerPadding, floating);
         mDressedKeyboardSidePx = floating ? 0 : horizontalMargin;
         // The user's own chin allowance, from Settings, and it lands in a different place per shape:
@@ -20148,7 +20148,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 palette.collapse();
                 return true;
             }
-            return isHomeKeyboardAlwaysOn();
+            if (isHomeKeyboardAlwaysOn()) return true;
+            onHomeKeyboardPutAway();
+            return false;
         }
         if (palette.isOpen() || !mSheets.isHomePaletteGestureEnabled()) return true;
         palette.open();
@@ -20754,6 +20756,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             MotionLog.log("kbd-drag-end", "src=handle reveal=" + reveal + " vy=" + vyPxPerSec
                 + " open=" + open + " from=" + fromOpen);
         }
+        if (!open) onHomeKeyboardPutAway();
         mKeyboardMove.set(reveal);
         settleKeyboardMove(open);
     }
@@ -20927,9 +20930,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // engaged drawer.
             @Override public boolean isEnabled() {
                 if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return true;
+                boolean handle = mKeyboardGrip != null && mKeyboardGrip.shown();
+                // On its way up it has its handle already.
+                boolean up = committedKeyboardVisible() || (handle && mKeyboardMoving);
                 return com.termux.app.wall.WallKeyboardSwipe.armedOnHome(
-                    mSheets.isHomePaletteGestureEnabled(), committedKeyboardVisible(),
-                    mKeyboardGrip != null && mKeyboardGrip.shown(), mSheets.isAppDrawerEngaged());
+                    mSheets.isHomePaletteGestureEnabled(), up, handle, mSheets.isAppDrawerEngaged());
             }
             // The keyboard swipe tied to the finger: the reveal the wall's slide already
             // draws the keyboard through, driven by the finger instead of the wall.
@@ -21566,6 +21571,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.terminal.TerminalCommandPaletteController paletteOnHome() {
         return homePageInFront() ? openPalette() : null;
+    }
+
+    /**
+     * You put the keyboard away on one of Home's pages: the page is left with it down, so a
+     * Workspace's keyboard does not stay up over it later (the crossing rule's Q1).
+     */
+    private void onHomeKeyboardPutAway() {
+        if (homePageInFront()) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
     }
 
     /** Whether one of Home's own pages is in front: no Workspace over it, and not the AI page. */
@@ -27173,6 +27186,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     void putKeyboardAwayByUser() {
         if (mInAppKeyboard == null) return;
+        onHomeKeyboardPutAway();
         mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.PUT_AWAY,
             com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
             com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
