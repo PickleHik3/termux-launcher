@@ -3917,20 +3917,32 @@ public class TilingDesktopTest {
         }
     }
 
-    /** The tint over its glass kept the round corners it was made with: the bare wallpaper stood in the square ones. */
-    @Test public void aPanesTintSquaresOffWithIt() {
+    /** Its glass was cut at the round corners it was made with: the bare wallpaper stood in the square ones. */
+    @Test public void aPanesGlassSquaresOffWithIt() {
         host.motion = true;
         TilingDesktop desktop = twoRows();
         TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
         android.graphics.drawable.GradientDrawable tint = new android.graphics.drawable.GradientDrawable();
         tint.setCornerRadius(pane.haloCornerPx());
-        assertTrue("round in its place", tint.getCornerRadius() > 0f);
-        pane.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {tint}));
+        com.termux.app.chrome.OutlinedGlass glass = new com.termux.app.chrome.OutlinedGlass(
+            new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {tint}),
+            pane.haloCornerPx());
+        pane.setBackground(glass);
+        glass.setBounds(0, 0, pane.getWidth(), pane.getHeight());
+        assertTrue("round in its place", cutPx(glass) > 0f);
         assertTrue(desktop.setFrontFullScreen(true));
-        holdAt(desktop, 0.5f);
-        assertEquals("on the way", pane.haloCornerPx(), tint.getCornerRadius(), 0.01f);
-        holdAt(desktop, 1f);
-        assertEquals("square there", 0f, tint.getCornerRadius(), 0.01f);
+        for (float share : new float[] {0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertEquals("its cut", pane.haloCornerPx(), cutPx(glass), 0.01f);
+            assertEquals("its tint", pane.haloCornerPx(), tint.getCornerRadius(), 0.01f);
+        }
+        assertEquals("square there", 0f, cutPx(glass), 0.01f);
+    }
+
+    private static float cutPx(android.graphics.drawable.Drawable glass) {
+        android.graphics.Outline cut = new android.graphics.Outline();
+        glass.getOutline(cut);
+        return cut.getRadius();
     }
 
     /** What a Display that is not running shows: a card in the middle. */
