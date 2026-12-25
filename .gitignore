@@ -16,6 +16,8 @@ release/
 !app/src/main/jniLibs/x86_64/
 !app/src/main/jniLibs/arm64-v8a/libXlorie.so
 !app/src/main/jniLibs/x86_64/libXlorie.so
+# as-termux's shell hook, built by repath/build.sh.
+!app/src/main/assets/repath/*/libtl-as-termux.so
 .externalNativeBuild
 .cxx
 *.zip
