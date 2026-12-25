@@ -1,7 +1,9 @@
 package com.termux.app.setup;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -12,6 +14,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+
+import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -35,6 +39,8 @@ public class SetupRunTest {
 
     private TermuxAppSharedPreferences mPrefs;
     private boolean mPickerOpen;
+    /** What the flow last asked of Android's navigation buttons: dark, light, or null for the launcher's own. */
+    @Nullable private Boolean mNavigationIcons;
 
     @Before
     public void finishedBefore() {
@@ -193,6 +199,24 @@ public class SetupRunTest {
         assertTrue(shows(activity, "3 / 5"));
     }
 
+    /** White buttons on the pages' light ground could not be told from it. */
+    @Test
+    @Config(qualifiers = "notnight")
+    public void theNavigationButtonsReadOnTheLightPagesAndGoBackAfter() {
+        SetupWizardController run = controller(activity());
+        run.open(true);
+        assertEquals(Boolean.TRUE, mNavigationIcons);
+        run.handleBack();
+        assertNull(mNavigationIcons);
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    public void theNavigationButtonsStayLightOnTheDarkPages() {
+        controller(activity()).open(true);
+        assertEquals(Boolean.FALSE, mNavigationIcons);
+    }
+
     // ---- the window ---------------------------------------------------------------------------
 
     private static Activity activity() {
@@ -231,6 +255,9 @@ public class SetupRunTest {
                     case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
                     case "isWallpaperPickerOpen": return mPickerOpen;
+                    case "navigationIcons":
+                        mNavigationIcons = (Boolean) args[0];
+                        return null;
                     default: return method.getReturnType() == boolean.class ? false : null;
                 }
             }));

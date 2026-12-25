@@ -90,6 +90,12 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
         @NonNull WallpaperScreen wallpaper();
 
+        /**
+         * Whether Android's navigation buttons are drawn dark, for the ground the flow lays under
+         * them; null hands them back to the launcher.
+         */
+        void navigationIcons(@Nullable Boolean dark);
+
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
 
@@ -753,12 +759,13 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         for (HiddenLayer layer : mHidden) layer.hide();
         if (mFlow != null)
             mFlow.requestFocus();
-        // The flow's ground is the theme's surface, so its icons have to read on that.
+        // The flow's ground is the theme's surface, so the system's icons have to read on that.
+        boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(SetupUi.surface(content)) > 0.5;
+        mHost.navigationIcons(dark);
         WindowInsetsControllerCompat bars = bars();
         if (bars != null) {
             mIconsWereDark = FlowResume.launcherIcons(bars.isAppearanceLightStatusBars());
-            bars.setAppearanceLightStatusBars(androidx.core.graphics.ColorUtils.calculateLuminance(
-                SetupUi.surface(content)) > 0.5);
+            bars.setAppearanceLightStatusBars(dark);
         }
     }
 
@@ -781,6 +788,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (bars != null && mIconsWereDark != null)
             bars.setAppearanceLightStatusBars(mIconsWereDark);
         mIconsWereDark = null;
+        mHost.navigationIcons(null);
     }
 
     @Nullable

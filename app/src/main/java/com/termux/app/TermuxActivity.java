@@ -3079,6 +3079,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void openWallpaperPicker() {
                         openWallpaperPickerForSetup();
                     }
+                    @Override public void navigationIcons(@Nullable Boolean dark) {
+                        mSetupNavigationIcons = dark;
+                        syncNavigationIcons();
+                    }
                     @Override public void requestNotificationPermission() {
                         androidx.core.app.ActivityCompat.requestPermissions(TermuxActivity.this,
                             new String[] {android.Manifest.permission.POST_NOTIFICATIONS},
@@ -5195,19 +5199,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncNavigationIcons();
     }
 
+    /** Whether the first launch, over the whole screen, wants the navigation buttons dark; null while it is away. */
+    @Nullable private Boolean mSetupNavigationIcons;
+
     /**
-     * Android's navigation buttons read on a light keyboard's screen: dark while the colour they
-     * stand on is a light Linux window's, the one under a lone window or, in Docked, the
-     * keyboard's own sheet, which runs to the screen's edge. Else white as ever.
+     * Android's navigation buttons read on what they stand on: as setup's pages ask while those are
+     * up; on a light keyboard's screen dark while the colour under them is a light Linux window's, the
+     * one under a lone window or, in Docked, the keyboard's own sheet, which runs to the screen's
+     * edge. Else white as ever.
      */
     private void syncNavigationIcons() {
         int on = mGroundStrip == null || mNavigationAtSide ? 0 : mGroundStrip.below();
         if (on == 0 && !mNavigationAtSide && !isFloatingStyle() && mKeyboardColours.under() >= 0.5f)
             on = mKeyboardColours.underInk();
-        boolean dark = on != 0 && androidx.core.graphics.ColorUtils.calculateLuminance(on) > 0.5d;
-        if (dark == mNavigationIconsDark || mGroundStrip == null) return;
+        boolean dark = mSetupNavigationIcons != null ? mSetupNavigationIcons
+            : on != 0 && androidx.core.graphics.ColorUtils.calculateLuminance(on) > 0.5d;
+        View root = mTermuxActivityRootView;
+        if (dark == mNavigationIconsDark || root == null) return;
         mNavigationIconsDark = dark;
-        WindowCompat.getInsetsController(getWindow(), mGroundStrip).setAppearanceLightNavigationBars(dark);
+        WindowCompat.getInsetsController(getWindow(), root)
+            .setAppearanceLightNavigationBars(dark);
     }
 
     @NonNull private final Rect mBelowBarRect = new Rect();
