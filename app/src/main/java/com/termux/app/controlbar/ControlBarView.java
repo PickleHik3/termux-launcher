@@ -8412,6 +8412,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** Pin {@code index}'s icon centre as drawn now, across then down, for tests. */
+    @androidx.annotation.VisibleForTesting
     @NonNull
     float[] pinDrawnAt(int index) {
         float[] at = pinPlaces();
