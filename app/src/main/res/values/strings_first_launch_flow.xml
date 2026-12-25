@@ -41,8 +41,8 @@
 
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">No pinned apps</string>
-    <string name="flow_dock_clock">Clock and date</string>
-    <string name="flow_dock_clock_line">On your first Home page. You can move or remove it there.</string>
+    <string name="flow_dock_home">Cards and a terminal</string>
+    <string name="flow_dock_home_line">The date, the weather or a clock, and a floating terminal on your first Home page. You can move or remove them there.</string>
     <string name="flow_dock_pinned">Pinned apps</string>
     <string name="flow_dock_add">Add an app</string>
     <string name="flow_dock_earlier">Move %1$s earlier</string>

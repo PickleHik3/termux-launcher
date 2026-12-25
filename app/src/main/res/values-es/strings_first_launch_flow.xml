@@ -32,8 +32,8 @@
 
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">Ninguna app fijada</string>
-    <string name="flow_dock_clock">Reloj y fecha</string>
-    <string name="flow_dock_clock_line">En tu primera página de Inicio. Allí puedes moverlo o quitarlo.</string>
+    <string name="flow_dock_home">Tarjetas y una terminal</string>
+    <string name="flow_dock_home_line">La fecha, el tiempo o un reloj y una terminal flotante en tu primera página de Inicio. Allí puedes moverlos o quitarlos.</string>
     <string name="flow_dock_pinned">Apps fijadas</string>
     <string name="flow_dock_add">Añadir una app</string>
     <string name="flow_dock_earlier">Mover %1$s hacia delante</string>

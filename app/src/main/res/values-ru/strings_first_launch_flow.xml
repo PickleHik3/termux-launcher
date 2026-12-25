@@ -32,8 +32,8 @@
 
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">Нет закреплённых</string>
-    <string name="flow_dock_clock">Часы и дата</string>
-    <string name="flow_dock_clock_line">На первой странице главного экрана. Там их можно переместить или убрать.</string>
+    <string name="flow_dock_home">Карточки и терминал</string>
+    <string name="flow_dock_home_line">Дата, погода или часы и плавающий терминал на первой странице главного экрана. Там их можно переместить или убрать.</string>
     <string name="flow_dock_pinned">Закреплённые приложения</string>
     <string name="flow_dock_add">Добавить приложение</string>
     <string name="flow_dock_earlier">Переместить %1$s ближе к началу</string>

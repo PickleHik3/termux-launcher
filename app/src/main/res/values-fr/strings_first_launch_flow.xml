@@ -32,8 +32,8 @@
 
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">Aucune appli épinglée</string>
-    <string name="flow_dock_clock">Horloge et date</string>
-    <string name="flow_dock_clock_line">Sur votre première page d’accueil. Vous pourrez la déplacer ou la retirer.</string>
+    <string name="flow_dock_home">Des cartes et un terminal</string>
+    <string name="flow_dock_home_line">La date, la météo ou une horloge, et un terminal flottant sur votre première page d’accueil. Vous pourrez les déplacer ou les retirer.</string>
     <string name="flow_dock_pinned">Applis épinglées</string>
     <string name="flow_dock_add">Ajouter une appli</string>
     <string name="flow_dock_earlier">Avancer %1$s</string>

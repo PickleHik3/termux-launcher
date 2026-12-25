@@ -32,8 +32,8 @@
 
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">Nenhum app fixado</string>
-    <string name="flow_dock_clock">Relógio e data</string>
-    <string name="flow_dock_clock_line">Na sua primeira página do Início. Você pode mover ou remover ali.</string>
+    <string name="flow_dock_home">Cartões e um terminal</string>
+    <string name="flow_dock_home_line">A data, o clima ou um relógio e um terminal flutuante na sua primeira página do Início. Você pode mover ou remover ali.</string>
     <string name="flow_dock_pinned">Apps fixados</string>
     <string name="flow_dock_add">Adicionar um app</string>
     <string name="flow_dock_earlier">Mover %1$s para antes</string>

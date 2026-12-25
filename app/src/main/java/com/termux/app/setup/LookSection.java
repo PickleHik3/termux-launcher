@@ -106,6 +106,7 @@ final class LookSection implements SetupSection {
         LinearLayout page = FlowRows.page(context);
         SetupUi.headline(page, R.string.first_launch_look_name, 32f);
         FlowPreview preview = new FlowPreview(context, state, FlowPreview.Place.WORKSPACE);
+        preview.showFont();
         mPreview = preview;
         page.addView(preview, WelcomeSection.preview(context));
 

@@ -80,6 +80,18 @@ public class FloatGeometryTest {
         assertEquals(new FloatGeometry.Box(0f, 0f, 100f, 90f), box);
     }
 
+    @Test
+    public void aFloatUnderCardsStandsOverTheirFootAtTheEndSide() {
+        FloatGeometry.Box box = FloatGeometry.under(PHONE, 0.4f);
+
+        assertEquals("at the end side", PHONE.width, box.right(), EPS);
+        assertTrue("over the cards' foot", box.top < PHONE.height * 0.4f);
+        assertTrue("most of the cards stay clear", box.top > PHONE.height * 0.25f);
+        assertInside(box, PHONE);
+        assertInside(FloatGeometry.under(FloatGeometry.Room.of(700f, 200f, 0f, 0f, 0f, 0f), 0.4f),
+            FloatGeometry.Room.of(700f, 200f, 0f, 0f, 0f, 0f));
+    }
+
     // ---- clamping --------------------------------------------------------------------------------
 
     @Test

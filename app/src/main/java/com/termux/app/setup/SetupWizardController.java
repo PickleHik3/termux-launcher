@@ -117,8 +117,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
          */
         void applyLook(@Nullable String lookId, int textPx);
 
-        /** Puts the clock with its date on Home, where there is room. */
-        void addHomeClock();
+        /** Puts a new Home's cards on it ({@link FirstHome}), and a floating terminal when {@code terminal} can run. */
+        void startHome(boolean terminal);
 
         /**
          * The flow is over: the launcher opens on Home or on Workspace 1, behind the last page, and
@@ -263,7 +263,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (carried != null)
             mState.setPicks(carried);
         else if (!guideOnly) {
-            mState.picks().homeClock = mState.newHome();
+            mState.picks().homeStart = mState.newHome();
             FlowResume.begin(updater, mState.picks());
         }
         if (!guideOnly)
@@ -951,8 +951,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         state.apply();
         FlowPins.save(context, picks);
         HomeSleep.save(context, picks);
-        if (picks.homeClock && state.useAs().showsHomePage())
-            mHost.addHomeClock();
+        if (picks.homeStart && state.useAs().showsHomePage())
+            mHost.startHome(state.terminal() == TerminalState.READY);
         FirstLaunchJobs.start(context, picks, state.terminal());
         FlowResume.clear();
         markDone(true);

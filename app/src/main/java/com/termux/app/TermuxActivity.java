@@ -3065,8 +3065,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         // steps aside or ends, as edit mode does.
                         if (mChrome != null) mChrome.blurCache().holdLevels("setup-flow", held);
                     }
-                    @Override public void addHomeClock() {
-                        addFirstLaunchClock();
+                    @Override public void startHome(boolean terminal) {
+                        startFirstHome(terminal);
                     }
                     @Override public void land(boolean home, @NonNull Runnable landed) {
                         landFromFirstLaunch(home, landed);
@@ -3158,18 +3158,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences.isWallpaperReadPermissionPrompted());
     }
 
-    /** The first launch put its clock on Home: across the top of the first page, where there is room. */
-    private void addFirstLaunchClock() {
+    /** A new Home's first page: its cards, where it is still empty, and a terminal floating over it. */
+    private void startFirstHome(boolean terminal) {
         if (mWidgetHostController == null || mPreferences == null) return;
         com.termux.app.launcher.widget.LauncherWidgetRepository home = mWidgetHostController.repository();
-        for (com.termux.app.launcher.widget.LauncherWidgetRecord record : home.recordsOnPage(0))
-            if (com.termux.app.launcher.widget.builtin.BuiltinWidgetKind.CLOCK.id.equals(record.builtinKind)) return;
-        int columns = home.gridDefinition().columns;
-        int rows = Math.max(1, home.gridDefinition().rows / 3);
-        mWidgetHostController.addBuiltin(com.termux.app.launcher.widget.builtin.BuiltinWidgetKind.CLOCK.id,
-            new com.termux.app.launcher.widget.WidgetCellRect(0, 0, columns, rows), 0, home.revision(),
-            com.termux.app.launcher.widget.builtin.ClockWidgetSettings.initialBundle(
-                mPreferences.getTopPaneClockStyle(), mPreferences.isTopPaneClockAmPmEnabled()));
+        if (!home.recordsOnPage(0).isEmpty()) return;
+        for (com.termux.app.setup.FirstHome.Card card : com.termux.app.setup.FirstHome.cards(
+                home.gridDefinition().columns, home.gridDefinition().rows,
+                com.termux.app.setup.FirstHome.knowsPlace(this), mPreferences))
+            mWidgetHostController.addBuiltin(card.kind.id, card.cell, 0, home.revision(), card.settings);
+        if (terminal && mTilingDesktop != null) mTilingDesktop.floatOnHome(0,
+            com.termux.app.setup.FirstHome.share(home.gridDefinition().rows));
     }
 
     /** The first launch is over: Home or Workspace 1 comes up; {@code landed} runs once it stands. */

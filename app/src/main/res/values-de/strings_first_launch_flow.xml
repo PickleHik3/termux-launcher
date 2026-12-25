@@ -32,8 +32,8 @@
 
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">Keine angehefteten Apps</string>
-    <string name="flow_dock_clock">Uhr und Datum</string>
-    <string name="flow_dock_clock_line">Auf deiner ersten Home-Seite. Dort kannst du sie verschieben oder entfernen.</string>
+    <string name="flow_dock_home">Karten und ein Terminal</string>
+    <string name="flow_dock_home_line">Das Datum, das Wetter oder eine Uhr und ein schwebendes Terminal auf deiner ersten Home-Seite. Dort kannst du sie verschieben oder entfernen.</string>
     <string name="flow_dock_pinned">Angeheftete Apps</string>
     <string name="flow_dock_add">App hinzufügen</string>
     <string name="flow_dock_earlier">%1$s nach vorn verschieben</string>

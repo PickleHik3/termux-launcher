@@ -2659,6 +2659,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         focusChanged();
     }
 
+    /** The Floats not yet placed that open under cards, with the share of the room the cards fill. */
+    @NonNull private final Map<Long, Float> mOpensUnder = new HashMap<>();
+
+    /**
+     * A new terminal as a Float of Home's {@code page}, under cards that fill the upper
+     * {@code share} of it. It takes no focus: nothing in front changes.
+     */
+    public void floatOnHome(int page, float share) {
+        if (mDestroyed || mFailedSetup.get() != null) return;
+        mOpensUnder.put(switchedOn(mStack.openIn(Place.home(page), PaneSpec.shell(null), true)), share);
+        render();
+        scheduleSave();
+    }
+
     /** Every pane of the stack (each Workspace's, then each Home page's Floats), for the local API. */
     @NonNull
     public List<TilingPane> panes() {
@@ -5257,7 +5271,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         for (TilingPane other : neighbours) {
             if (other != pane && other.floatBox() != null) others.add(FloatGeometry.clamp(other.floatBox(), room));
         }
-        box = FloatGeometry.newFloat(room, others);
+        Float under = mOpensUnder.remove(pane.id());
+        box = under == null ? FloatGeometry.newFloat(room, others) : FloatGeometry.under(room, under);
         mStack.setFloatBox(pane.id(), box);
         scheduleSave();
         return box;

@@ -142,11 +142,6 @@ public class ClockWidgetView extends BuiltinWidgetView {
         return face;
     }
 
-    /** The date as the Clock writes it under the time. */
-    @NonNull public static CharSequence stillDate() {
-        return ClockWidgetSupport.date("EEEdMMM", ZonedDateTime.now());
-    }
-
     // ----- layouts --------------------------------------------------------------------------
 
     /** The plan is laid out at the card's own size, so the card is never zoomed to fill. */
