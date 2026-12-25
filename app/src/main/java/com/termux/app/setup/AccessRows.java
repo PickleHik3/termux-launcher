@@ -75,7 +75,7 @@ final class AccessRows {
         FlowRows.Row row = FlowRows.row(section, titleOf(id), lineOf(id));
         row.withTick(granted(context, id));
         if (id == PermissionRows.Id.PRIVILEGED) addBackendPick(context, row);
-        else row.onTap(() -> ask(id));
+        else row.opens(() -> ask(id));
         mRows.put(id, row);
     }
 

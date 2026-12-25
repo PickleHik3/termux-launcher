@@ -33,6 +33,8 @@ final class FlowPicks {
     boolean fastEngine = true;
     /** Linux apps; which ones is the Linux guide's own pick ({@code GuiAppsSetupGuide}). */
     boolean guiApps;
+    /** The guide's ticks as they were before the flow moved them, by their key; null for one never set. */
+    @NonNull final java.util.Map<String, Boolean> linuxTicksBefore = new java.util.HashMap<>();
     boolean androidIntegration;
     /** Voice Dictate; the Permissions card shows Microphone when this is on. */
     boolean voiceDictate;

@@ -72,6 +72,15 @@ public final class CardFacts {
             this.root = root;
             this.floats = floats == null ? Collections.emptyList() : floats;
         }
+
+        /** The tiles and floats drawn. */
+        int paneCount() {
+            return floats.size() + (root == null ? 0 : count(root));
+        }
+
+        private static int count(@NonNull Node node) {
+            return node instanceof Split ? count(((Split) node).a) + count(((Split) node).b) : 1;
+        }
     }
 
     /** Whether {@code a} and {@code b} draw the same Workspace. */

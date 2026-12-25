@@ -1344,8 +1344,7 @@ public class TilingDesktopTest {
     /**
      * Each {@link Move}, alone and with each other one begun part of the way: what a pane shows (its box, its text,
      * its title bar, how solid it is) goes on from where it stood, moves evenly, and lands where it stays, which is
-     * where the same moves lead without motion. Not among them: a drag, a Float, and the keyboard setting off, which
-     * ends a slide where it was going.
+     * where the same moves lead without motion. Not among them: a drag and a Float.
      */
     private void everySlideIsSmooth(State... states) {
         java.util.Set<State> in = new java.util.HashSet<>(Arrays.asList(states));
@@ -1387,6 +1386,93 @@ public class TilingDesktopTest {
         idle();
         sameLook(name + " lands", stood, shownNow(desktop), jumps);
         sameLook(name + " ends elsewhere than without motion", shownNow(desktop), end, jumps);
+    }
+
+    /**
+     * The keyboard sets off while panes slide: they go on from where they stand, closing ones too, to their places
+     * over it. They stood at the slide's end in one frame, #552.
+     */
+    @Test public void theKeyboardTakesASlideOnFromWhereItStands() {
+        List<String> jumps = new ArrayList<>();
+        for (int panes = 1; panes <= 3; panes++) {
+            for (Move move : Move.values()) {
+                if (move == Move.FULL_SCREEN || move == Move.CLOSE && panes == 1) continue;
+                String name = panes + " panes, " + move + ", keyboard";
+                host.motion = false;
+                boolean[] up = {false};
+                TilingDesktop still = overKeyboard(panes, up);
+                movePanes(still, move);
+                keyboardUp(still, up);
+                Map<Long, float[]> end = shownNow(still);
+
+                host.motion = true;
+                up[0] = false;
+                TilingDesktop desktop = overKeyboard(panes, up);
+                movePanes(desktop, move);
+                if (slides(desktop).isEmpty()) continue;
+                Map<Long, float[]> stood = walk(desktop, BEGUN, name, jumps);
+                up[0] = true;
+                desktop.beginKeyboardMove(true, 800, -800);
+                desktop.keyboardMoveFrame(800f);
+                layTall(desktop.view(), 2000);
+                sameLook(name + " begins", stood, shownNow(desktop), jumps);
+                desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+                idle();
+                sameLook(name + " is laid out", stood, shownNow(desktop), jumps);
+                for (float left = 760f; left >= 0f; left -= 40f) {
+                    desktop.keyboardMoveFrame(left);
+                    Map<Long, float[]> now = shownNow(desktop);
+                    for (long pane : now.keySet()) {
+                        float[] was = stood.get(pane);
+                        if (was == null) jumps.add(name + ": pane " + pane + " comes on the way");
+                        for (int edge = 0; was != null && edge < SOLID; edge++) {
+                            if (Math.abs(now.get(pane)[edge] - was[edge]) > 105f) jumps.add(name + " " + left + " from its rest: pane "
+                                + pane + "'s " + PARTS[edge] + " " + was[edge] + " -> " + now.get(pane)[edge]);
+                        }
+                    }
+                    stood = now;
+                }
+                desktop.endKeyboardMove(true);
+                idle();
+                sameLook(name + " lands", stood, shownNow(desktop), jumps);
+                sameLook(name + " ends elsewhere than without motion", shownNow(desktop), end, jumps);
+            }
+        }
+        assertTrue(jumps.size() + " jumps:\n" + String.join("\n", jumps), jumps.isEmpty());
+    }
+
+    /** The keyboard goes back down before it has landed: the panes stand where the slide was going. */
+    @Test public void aKeyboardThatTurnsBackLeavesTheSlidesEnd() {
+        host.motion = true;
+        boolean[] up = {false};
+        TilingDesktop desktop = overKeyboard(2, up);
+        desktop.split();
+        holdAt(desktop, BEGUN);
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(500f);
+        up[0] = false;
+        desktop.keyboardMoveFrame(800f);
+        desktop.endKeyboardMove(false);
+        idle();
+        Map<Long, float[]> after = shownNow(desktop);
+
+        host.motion = false;
+        TilingDesktop still = overKeyboard(2, up);
+        still.split();
+        idle();
+        List<String> jumps = new ArrayList<>();
+        sameLook("turned back", after, shownNow(still), jumps);
+        assertTrue(String.join("\n", jumps), jumps.isEmpty());
+    }
+
+    /** {@link #rows}, over a keyboard that takes the panes' room as it is {@code up}. */
+    private TilingDesktop overKeyboard(int panes, boolean[] up) {
+        TilingDesktop desktop = rows(panes, Collections.emptySet());
+        desktop.setPaneLook(shorteningLook());
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        return desktop;
     }
 
     /** {@code panes} rows with the last in focus, at rest, on a desktop with nothing kept from the one before. */
@@ -3448,6 +3534,30 @@ public class TilingDesktopTest {
         desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height));
         idle();
         assertEquals("and closes", tall, hidden.getHeight());
+    }
+
+    /**
+     * Emulator, 2026-12-25: a Dock at the side drops its column of apps as the keyboard opens, so the room
+     * turns wider on the way. The panes still end on the keyboard's top, not at once where they will land.
+     */
+    @Test public void aRoomThatTurnsWiderOnTheWayKeepsThePanesOnTheKeyboard() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(800f);
+        assertEquals("from where it stood", 2000f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1100, 1200));
+        idle();
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("half way", 1600f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("landed", 1200f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
     }
 
     /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
@@ -10899,6 +11009,29 @@ public class TilingDesktopTest {
         assertFalse("nothing was focused to switch from", desktop.touchMovedFocus(100L));
     }
 
+    /** The AI page in front slides Home's page aside: what holds the float layer moves, not the layer. */
+    @Test public void aHomeFloatStaysWhereItStandsWhileAnotherPageIsInFront() {
+        FrameLayout homePage = new FrameLayout(activity);
+        root.addView(homePage, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeLayer = new FrameLayout(activity);
+        homePage.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        assertEquals(1, host.homeLayer.getChildCount());
+        ViewGroup.LayoutParams before = host.homeLayer.getChildAt(0).getLayoutParams();
+        int width = before.width;
+
+        homePage.setTranslationX(1000f);
+        desktop.onRoomChanged();
+        idle();
+
+        assertEquals("the Float is still Home's to show on the way back", 1, host.homeLayer.getChildCount());
+        assertEquals(width, host.homeLayer.getChildAt(0).getLayoutParams().width);
+    }
+
     @Test public void withoutHomeNoFrameStaysInHomesFloatLayer() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
@@ -11354,6 +11487,16 @@ public class TilingDesktopTest {
             live.put(shell.mHandle, shell);
             return shell;
         }
+        /** The failsafe shells started; ready as after a setup that failed. */
+        final List<TerminalSession> failsafe = new ArrayList<>();
+        final TilingDesktop.FailsafeShells failsafeShells = new TilingDesktop.FailsafeShells() {
+            @Override public boolean ready() { return ready || setupFailed; }
+            @Override @Nullable public TerminalSession create(@Nullable String cwd) {
+                TerminalSession shell = createShell(cwd);
+                if (shell != null) failsafe.add(shell);
+                return shell;
+            }
+        };
         /** Command shells asked for, with whether each stays behind its command; refused while {@link #refuseCommands}. */
         final List<Boolean> commandStays = new ArrayList<>();
         boolean refuseCommands;
@@ -12457,7 +12600,53 @@ public class TilingDesktopTest {
         assertEquals(0, host.created.size());
     }
 
-    /** One failsafe shell asked for beside a pane that waits: it is the new pane's, the old one keeps its notice. */
+    /** The failsafe terminal opens after a setup that failed; the pane that waits for it keeps its notice. */
+    @Test
+    public void aFailsafeTerminalNeedsNoSetup() {
+        host.setupFailed = true;
+        paneHost = new SilentPaneHost();
+        host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
+            LayoutInflater.from(activity));
+        TilingDesktop desktop = new TilingDesktop(activity, host, store, true, Runnable::run);
+        desktop.setFailedSetup(() -> host.setupFailed ? () -> host.explained++ : null);
+        started.add(desktop);
+        root.addView(desktop.view(), new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.showTerminal();
+        idle();
+
+        desktop.newFailsafeTerminalHere(host.failsafeShells);
+        idle();
+        assertEquals(1, host.created.size());
+        assertEquals(host.created, host.failsafe);
+        assertSame(host.failsafe.get(0), desktop.paneShell(desktop.stack().focusedPaneId()));
+        assertNotNull(notReady(desktop.view()));
+        assertEquals(0, host.explained);
+    }
+
+    /** A failsafe shell that could not start is its pane's when it can, whatever starts before it. */
+    @Test
+    public void onlyThePaneAskedForGetsTheFailsafeShell() {
+        TilingDesktop desktop = start();
+        host.refuseShells = true;
+        desktop.newFailsafeTerminalHere(host.failsafeShells);
+        idle();
+        long asked = desktop.stack().focusedPaneId();
+        assertNull(desktop.paneShell(asked));
+
+        host.shellsLeft = 1;
+        desktop.newTerminalHere();
+        idle();
+        assertTrue(host.failsafe.isEmpty());
+
+        host.refuseShells = false;
+        desktop.onShellsReady();
+        idle();
+        assertEquals(1, host.failsafe.size());
+        assertSame(host.failsafe.get(0), desktop.paneShell(asked));
+    }
+
+    /** With room for one more shell, it is the new pane's; the one that waited keeps waiting. */
     @Test
     public void theOneShellAllowedGoesToThePaneJustOpened() {
         host.setupFailed = true;

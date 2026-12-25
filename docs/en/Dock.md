@@ -163,8 +163,8 @@ pane at a time, and every pane has a pill in a row above the Dock; a tap brings 
 ## Arrange the Dock
 <!-- asked: how do I edit the dock layout | I cannot resize items in the dock | edit dock layout -->
 
-In [edit mode](Edit_Mode.md), tap the Dock, then **Edit Dock** on its card. **Settings → Keyboard &
-input → Dock layout** opens the same page. Your Dock stands at the bottom, and everything it can hold
+In [edit mode](Edit_Mode.md), tap the Dock, then **Edit Dock** on its card, or tap an item on the
+small Dock to open it straight away. **Settings → Keyboard & input → Dock layout** opens the same page. Your Dock stands at the bottom, and everything it can hold
 is in the list above it. **Home**, **Terminal** and **Display** at the top choose which Dock you
 edit.
 
@@ -173,8 +173,10 @@ edit.
   where it is. A button can go in more than once, unless it is on the top bar. The chips and
   the search bar find the rest: Suggested, Widgets, Launcher, Windows, Terminal, Keys and Macros.
   **App…**, first in Launcher, adds any app as its own button.
-- **Move.** Drag an item. The others make room, and letting go on **New row**, just above the Dock,
-  gives it a row of its own. A row left empty goes away.
+- **Move.** Drag an item. The others make room.
+- **New row.** The dashed lines with a **+** over, between and under the rows each make one. Drag an
+  item there, or tap the item and then the line. A row left empty goes away, and a Dock that holds all
+  the rows it can shows no lines.
 - **Remove.** Drag an item up onto the list. The notice that follows brings it back with a tap.
 - **Resize.** Tap an item, then drag the bars at its sides, or pull the one at its top edge up to make
   it taller.

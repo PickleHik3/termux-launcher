@@ -181,7 +181,9 @@
     <string name="dock_editor_add_row">Добавить ряд</string>
     <string name="dock_editor_remove_row">Убрать пустой ряд</string>
     <string name="dock_board_drop_bin">Отпустите здесь, чтобы убрать</string>
-    <string name="dock_board_new_row">Новый ряд</string>
+    <string name="dock_editor_pick_first">Коснитесь элемента в Dock, затем здесь, чтобы переместить его в новый ряд.</string>
+    <string name="dock_editor_new_row_above">Переместить в новый ряд выше</string>
+    <string name="dock_editor_new_row_below">Переместить в новый ряд ниже</string>
     <string name="dock_board_home">Главный экран</string>
     <string name="dock_board_terminal">Терминал</string>
     <string name="dock_board_display">Дисплей</string>

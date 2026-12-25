@@ -13,7 +13,8 @@ import java.io.File;
 
 /**
  * Whether the user is still to be told that new terminals open in Fish: from the moment the first
- * launch asks for the Trmx setup until they have read it, through restarts and a retried install.
+ * launch asks for the Trmx setup until they have read it or opened one, through restarts and a
+ * retried install.
  */
 public final class ShellNews {
 
@@ -30,6 +31,13 @@ public final class ShellNews {
     public static void told(@NonNull Context context) {
         SharedPreferences prefs = prefs(context);
         if (prefs != null) prefs.edit().remove(KEY).apply();
+    }
+
+    /** A terminal opened: once the setup is in, it is the news itself. */
+    public static void terminalOpened(@NonNull Context context) {
+        if (!ready(context)) return;
+        told(context);
+        com.termux.app.setup.progress.SetupProgress.checkSoon(context);
     }
 
     /** Asked for, and there now. */

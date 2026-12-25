@@ -129,10 +129,94 @@ final class LandingSlide {
     /** What a ride's gaps between panes were shortened by as it began. */
     private final float mEdgeScaleFrom;
 
-    /** A ride on the keyboard's move over {@code page}; see {@link #mRide}. */
+    /**
+     * A ride on the keyboard's move over {@code page}; see {@link #mRide}. {@code from}: where the slide it
+     * takes over had the frames ({@link #giveTo}); null for none.
+     */
     @NonNull
-    static LandingSlide ride(@NonNull TilingDesktopView.Page page, @NonNull Host host) {
-        return new LandingSlide(page, com.termux.app.tiling.TilingStack.NO_PANE, host, false, null, true);
+    static LandingSlide ride(@NonNull TilingDesktopView.Page page, @NonNull Host host,
+                             @Nullable Map<TilingDesktopView.PaneFrame, float[]> from) {
+        return new LandingSlide(page, com.termux.app.tiling.TilingStack.NO_PANE, host, false, from, true);
+    }
+
+    /** Whether the keyboard's move may take the frames over on their way: full screen's go further than the keyboard. */
+    boolean givesToRide() {
+        return mStarted && !mEnded && !mRide && !mFull && !overTiles();
+    }
+
+    /**
+     * The keyboard sets off while this slide runs, which ends where it was going: where each frame stands now
+     * ({@link #boxesNow}, but for its text, which is what that has left to go), into {@code from}, for the ride
+     * to go on from. The frames of closed panes, which go on with it, are the answer.
+     */
+    @NonNull
+    List<TilingDesktopView.PaneFrame> giveTo(@NonNull Map<TilingDesktopView.PaneFrame, float[]> from) {
+        boxesNow(from);
+        for (int i = 0; i < mFrames.size(); i++) {
+            float[] now = from.get(mFrames.get(i));
+            float[] r = mRects.get(i);
+            boolean opens = mOpening.contains(mFrames.get(i));
+            now[4] = opens ? 0f : now[4] - r[15];
+            now[5] = opens ? 0f : now[5] - r[12];
+        }
+        List<TilingDesktopView.PaneFrame> leaving = new ArrayList<>(mLeaving);
+        mLeaving.clear();
+        mLeavingRects.clear();
+        return leaving;
+    }
+
+    /**
+     * This ride takes over from {@code before}, which has ended: its frames, laid out where they were going, show
+     * where they stood ({@link #mFrom}) and go on from there; those {@code leaving} close on the way.
+     */
+    void goOnFrom(@NonNull LandingSlide before, @NonNull List<TilingDesktopView.PaneFrame> leaving) {
+        if (mFrom == null) return;
+        for (Map.Entry<TilingDesktopView.PaneFrame, float[]> stood : mFrom.entrySet()) {
+            TilingDesktopView.PaneFrame frame = stood.getKey();
+            if (!(frame.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams)) continue;
+            android.widget.FrameLayout.LayoutParams lp =
+                (android.widget.FrameLayout.LayoutParams) frame.getLayoutParams();
+            if (!leaving.contains(frame)) {
+                int at = beginRiding(frame, lp);
+                prepare(frame, mRects.get(at));
+                frame.setWindowBox(null, null);
+                rideStep(at);
+                continue;
+            }
+            float[] from = stood.getValue();
+            float[] r = new float[WAY];
+            System.arraycopy(from, 0, r, 0, 4);
+            System.arraycopy(from, 0, r, 4, 4);
+            r[8] = lp.leftMargin;
+            r[9] = lp.topMargin;
+            r[25] = r[26] = from[10];
+            r[29] = r[30] = from[11];
+            mLeaving.add(frame);
+            mLeavingRects.add(r);
+        }
+        if (before.mBoxes != null && before.mClips != null && before.mEdges != null)
+            holdWindows(before.mBoxes, before.mClips, before.mEdges, before.mEdgeScaleY);
+        mAimLeaving = true;
+    }
+
+    /** The frames that ride have other places to go to since those of closed panes were aimed beside them. */
+    private boolean mAimLeaving;
+
+    /** The closed panes' frames as far along as the ride, each to the edge of the one that takes its room. */
+    private void rideLeaving() {
+        for (int i = mLeaving.size() - 1; i >= 0; i--) {
+            TilingDesktopView.PaneFrame frame = mLeaving.get(i);
+            float[] r = mLeavingRects.get(i);
+            if (mAimLeaving && aimLeaving(frame, r, true) < 0) {
+                mLeaving.remove(i);
+                mLeavingRects.remove(i);
+                page.letGo(frame);
+                continue;
+            }
+            frame.fadeOffLine(mT);
+            box(frame, r, mT);
+        }
+        mAimLeaving = false;
     }
 
     LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host) {
@@ -662,6 +746,7 @@ final class LandingSlide {
         if (mEnded || share == mT) return;
         mT = share;
         for (int i = 0; i < mFrames.size(); i++) rideStep(i);
+        rideLeaving();
         if (!mFrames.isEmpty()) page.showEdgesAt(edgeScaleNow());
     }
 
@@ -679,9 +764,12 @@ final class LandingSlide {
     private void rideStep(int at) {
         float[] r = mRects.get(at);
         step(mFrames.get(at), r, mT);
+        // What a slide taken over had left of its text's way.
+        if (r[10] != 0f || r[11] != 0f)
+            mFrames.get(at).setContentShift(Math.round(r[10] * (1f - mT)), Math.round(r[11] * (1f - mT)));
         com.termux.view.TerminalView text = mTexts.get(at);
         if (text == null) return;
-        int change = Math.round(r[7] - r[3]);
+        int change = Math.round(r[7] - r[23]);
         boolean grows = change > 0;
         com.termux.app.terminal.PaneContentFrame carried = textFrame(text);
         text.setTravelDisplacement(change, carried == null ? mT : grows ? 1f : 0f);
@@ -693,7 +781,7 @@ final class LandingSlide {
         com.termux.view.TerminalView text = mTexts.get(at);
         if (text == null) return;
         float[] r = mRects.get(at);
-        text.setTravelDisplacement(Math.round(r[7] - r[3]), t);
+        text.setTravelDisplacement(Math.round(r[7] - r[23]), t);
         com.termux.app.terminal.PaneContentFrame carried = textFrame(text);
         if (carried != null) carried.endCarry();
     }
@@ -713,9 +801,11 @@ final class LandingSlide {
         for (int i = 0; i < mFrames.size(); i++) {
             float[] r = mRects.get(i);
             mFrames.get(i).clearDragBox();
-            TilingDesktopView.placeAt(mFrames.get(i), r[0], r[1], r[0] + r[2], r[1] + r[3]);
+            showSolid(mFrames.get(i), r, 1f);
+            TilingDesktopView.placeAt(mFrames.get(i), r[20], r[21], r[20] + r[22], r[21] + r[23]);
             landText(i, 0f);
         }
+        letLeavingGo();
         settleTexts();
         page.showEdgesAt(mEdgeScaleFrom);
         mHost.slideEnded(this);
@@ -745,36 +835,26 @@ final class LandingSlide {
             return;
         }
         android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
-        float[] r;
-        if (at >= 0) {
-            r = mRects.get(at);
-        } else {
-            r = new float[WAY];
-            r[0] = params.leftMargin;
-            r[1] = params.topMargin;
-            r[2] = params.width;
-            r[3] = params.height;
-        }
         // Whole pixels, as the layout takes them.
-        r[4] = Math.round(target.left);
-        r[5] = Math.round(target.top);
-        r[6] = Math.round(target.right) - r[4];
-        r[7] = Math.round(target.bottom) - r[5];
+        int left = Math.round(target.left);
+        int top = Math.round(target.top);
+        int width = Math.round(target.right) - left;
+        int height = Math.round(target.bottom) - top;
         if (at < 0) {
-            if (r[0] == r[4] && r[1] == r[5] && r[2] == r[6] && r[3] == r[7]) {
+            if (params.leftMargin == left && params.topMargin == top && params.width == width
+                && params.height == height) {
                 frame.place(target);
                 return;
             }
-            at = mFrames.size();
-            mFrames.add(frame);
-            mRects.add(r);
-            mTargets.add(target);
-            com.termux.view.TerminalView text = frame.terminal();
-            mTexts.add(text);
-            // Where the rows stand now, ahead of the layout below.
-            if (text != null) text.beginTravelDisplacement();
+            at = beginRiding(frame, params);
         }
-        boolean grows = r[7] > r[3];
+        float[] r = mRects.get(at);
+        r[4] = left;
+        r[5] = top;
+        r[6] = width;
+        r[7] = height;
+        mAimLeaving = true;
+        boolean grows = r[7] > r[23];
         if (grows) frame.place(target);
         mTargets.set(at, grows ? null : target);
         r[8] = params.leftMargin;
@@ -782,6 +862,38 @@ final class LandingSlide {
         prepare(frame, r);
         frame.setWindowBox(null, null);
         rideStep(at);
+    }
+
+    /**
+     * {@code frame}, laid out as {@code laid} says, rides from here on, so far to that same place: from it, or
+     * from where the slide this ride took over had it ({@link #mFrom}). Its number among {@link #mFrames}. In a
+     * ride {@link #mRects} holds that layout at 20, and at 10 what the slide's text had left to go.
+     */
+    private int beginRiding(@NonNull TilingDesktopView.PaneFrame frame,
+                            @NonNull android.widget.FrameLayout.LayoutParams laid) {
+        float[] r = new float[WAY];
+        r[8] = r[20] = laid.leftMargin;
+        r[9] = r[21] = laid.topMargin;
+        r[22] = laid.width;
+        r[23] = laid.height;
+        System.arraycopy(r, 20, r, 0, 4);
+        System.arraycopy(r, 20, r, 4, 4);
+        float[] from = mFrom == null ? null : mFrom.get(frame);
+        if (from != null) {
+            System.arraycopy(from, 0, r, 0, 4);
+            r[10] = from[4];
+            r[11] = from[5];
+            r[25] = from[10];
+            r[26] = Math.min(from[10], solidFrom(r[22], r[23]));
+        }
+        mFrames.add(frame);
+        mRects.add(r);
+        mTargets.add(null);
+        com.termux.view.TerminalView text = frame.terminal();
+        mTexts.add(text);
+        // Where the rows stand now, ahead of the layout that follows.
+        if (text != null) text.beginTravelDisplacement();
+        return mFrames.size() - 1;
     }
 
     boolean ended() {

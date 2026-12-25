@@ -146,6 +146,9 @@ final class SetupFlowView extends FrameLayout {
         mScroll = new ScrollView(context);
         mScroll.setFillViewport(true);
         mScroll.setVerticalScrollBarEnabled(false);
+        // What scrolls away goes softly, into the wallpaper too; nothing fades on a page that fits.
+        mScroll.setVerticalFadingEdgeEnabled(true);
+        mScroll.setFadingEdgeLength(dp(24));
         mColumn.addView(mScroll, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout footer = new LinearLayout(context);

@@ -285,6 +285,8 @@
     <string name="install_summary_space">Занято места</string>
     <string name="install_fail_network_title">Нет подключения к интернету</string>
     <string name="install_fail_network">Подключитесь и повторите. Всё завершённое останется установленным.</string>
+    <string name="install_fail_server_title">Сервер отклонил загрузку</string>
+    <string name="install_fail_server">Подождите несколько минут и повторите. Всё завершённое останется установленным.</string>
     <string name="install_fail_space_title">Недостаточно места</string>
     <string name="install_fail_space">Освободите место на телефоне и повторите.</string>
     <string name="install_fail_locked_title">Идёт другая установка</string>

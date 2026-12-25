@@ -25,7 +25,7 @@ import com.termux.app.tiling.PaneKind;
  * both build their cards here. A face of the ink, then the pane's picture when the store has one
  * ({@link CardView#setPicture}), else the schematic card: its icon and name, with its place in the
  * layout marked in the corner. A compact card (the Switcher's) shows only the icon or the picture.
- * Its border is the face's rim: the accent when lit (the focused pane, or the one under the
+ * Its border runs all round, over the picture: the accent when lit (the focused pane, or the one under the
  * finger), otherwise a hairline.
  */
 public final class WindowCard extends FrameLayout {
@@ -36,6 +36,8 @@ public final class WindowCard extends FrameLayout {
     private static final int TITLE_BAR_ALPHA = 0x1F;
 
     @NonNull private final GradientDrawable mFace = new GradientDrawable();
+    /** The border, drawn over the picture and the title bar: under them only its top edge showed. */
+    @NonNull private final GradientDrawable mBorder = new GradientDrawable();
     @NonNull private final CardView mPicture;
     @Nullable private final CardView mMark;
     @Nullable private final LinearLayout mBody;
@@ -66,6 +68,7 @@ public final class WindowCard extends FrameLayout {
         mTitleHeight = Math.round(TITLE_BAR_DP * r.getDisplayMetrics().density);
         mFace.setCornerRadius(r.getDimension(compact ? R.dimen.overview_pane_corner : R.dimen.overview_card_corner));
         mFace.setColor(OverviewLook.cardFace(ink));
+        mBorder.setCornerRadius(mFace.getCornerRadius());
         setBackground(mFace);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
@@ -89,6 +92,8 @@ public final class WindowCard extends FrameLayout {
         // The tile: the pane's icon and its name, its place in the layout marked in the corner.
         mMark = new CardView(context, ink, accent);
         mMark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // Its outlines stand half outside their boxes.
+        mMark.setPad(r.getDimension(R.dimen.overview_pane_stroke) / 2f);
         LayoutParams markParams = new LayoutParams(
             r.getDimensionPixelSize(R.dimen.overview_stack_mark_width),
             r.getDimensionPixelSize(R.dimen.overview_stack_mark_height), Gravity.TOP | Gravity.END);
@@ -128,7 +133,8 @@ public final class WindowCard extends FrameLayout {
         if (ownIcon != null) mIcon.setImageDrawable(ownIcon);
         else mIcon.setImageResource(kindIcon(kind));
         if (mLabel != null) mLabel.setText(name);
-        if (mMark != null) mMark.setFacts(facts);
+        // Alone in its layout it has no place to tell.
+        if (mMark != null) mMark.setFacts(facts != null && facts.paneCount() > 1 ? facts : null);
         // A terminal's picture shows its top, where its text starts (#515: a new one's centre is
         // empty, so its card read as a blank tile).
         mPicture.setPictureFromTop(kind == PaneKind.SHELL);
@@ -140,7 +146,15 @@ public final class WindowCard extends FrameLayout {
         float radius = Math.max(0f, radiusPx);
         if (mFace.getCornerRadius() == radius) return;
         mFace.setCornerRadius(radius);
+        mBorder.setCornerRadius(radius);
         mPicture.setCornerRadius(radius);
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        mBorder.setBounds(0, 0, getWidth(), getHeight());
+        mBorder.draw(canvas);
     }
 
     /** The title bar's height: thin, like a pane's titlebar. */
@@ -290,8 +304,9 @@ public final class WindowCard extends FrameLayout {
     /** Lights the border in the accent ({@code lit}), else leaves the hairline. */
     public void setLit(boolean lit) {
         mLit = lit;
-        if (lit) mFace.setStroke(mRing, mAccent);
-        else mFace.setStroke(mHairline, (mInk & 0x00FFFFFF) | (HAIRLINE_ALPHA << 24));
+        if (lit) mBorder.setStroke(mRing, mAccent);
+        else mBorder.setStroke(mHairline, (mInk & 0x00FFFFFF) | (HAIRLINE_ALPHA << 24));
+        invalidate();
         int tint = lit ? mAccent : mInk;
         mIcon.setColorFilter(tint);
         if (mLabel != null) mLabel.setTextColor(tint);

@@ -13,14 +13,14 @@ public final class LinuxWindowRow {
     private LinuxWindowRow() {}
 
     /**
-     * A Linux window's chip name: its app's name from the desktop entry, else its app id, else
+     * A Linux window's chip name: its app's name from the desktop entry, else what its app id says, else
      * {@code fallback}. Never the window's title, which the app changes as it likes.
      */
     @NonNull
     public static String chipLabel(@Nullable String appName, @Nullable String appId,
                                    @NonNull String fallback) {
         if (appName != null && !appName.trim().isEmpty()) return appName.trim();
-        if (appId != null && !appId.trim().isEmpty()) return appId.trim();
+        if (appId != null && !appId.trim().isEmpty()) return com.termux.app.x11.DisplayWindowName.fromId(appId);
         return fallback;
     }
 

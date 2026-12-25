@@ -40,6 +40,22 @@ public class SetupStatusTest {
         assertNull(shown());
     }
 
+    /** Linux apps ran after the tools had failed: Try again starts with the tools. */
+    @Test public void whatStoppedIsOfferedInTheOrderItWasStarted() {
+        InstallJob tools = InstallJob.of(InstallJob.Kind.FIRST_SETUP, "tools");
+        InstallJob linux = InstallJob.of(InstallJob.Kind.LINUX_APPS, "linux");
+        parts.job = linux;
+        install(InstallRun.State.INTERRUPTED, 2L);
+        parts.unfinished.add(new InstallRun.Unfinished(tools, 1L, InstallRun.State.FAILED));
+        assertEquals(tools, shown().job);
+
+        parts.job = tools;
+        install(InstallRun.State.INTERRUPTED, 1L);
+        parts.unfinished.clear();
+        parts.unfinished.add(new InstallRun.Unfinished(linux, 2L, InstallRun.State.INTERRUPTED));
+        assertEquals(tools, shown().job);
+    }
+
     @Test public void workSentAwayStaysAwayThroughTheNextJobButAFailureComesUp() {
         install(InstallRun.State.RUNNING, 1L);
         dismissed.add(shown());

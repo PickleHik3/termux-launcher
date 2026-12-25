@@ -192,12 +192,15 @@ public final class SetupStatusCard extends FrameLayout {
         int hostTop = mAt[1];
         int gap = dp(GAP_DP);
         mText.setTextSize(home ? 15f : 13f);
-        String text = home ? SetupProgress.text(getContext(), mStatus) : SetupProgress.shortText(getContext(), mStatus);
-        if (!TextUtils.equals(mText.getText(), text)) mText.setText(text);
         int close = dp(home ? HOME_HEIGHT_DP : TOP_BAR_HEIGHT_DP);
         int bare = dp(PAD_DP) + dp(GLYPH_DP) + close;
-        int full = Math.min(dp(MAX_WIDTH_DP),
-            bare + mText.getPaddingLeft() + (int) Math.ceil(mText.getPaint().measureText(text)) + 1);
+        boolean inRoom = !home && mPlace.topRoom(mRoom);
+        // What it is about, wherever that fits; the top bar's short words where it does not.
+        String text = SetupProgress.text(getContext(), mStatus);
+        if (!home && (!inRoom || widthOf(text, bare) > mRoom.width() - 2 * gap))
+            text = SetupProgress.shortText(getContext(), mStatus);
+        if (!TextUtils.equals(mText.getText(), text)) mText.setText(text);
+        int full = widthOf(text, bare);
         int width;
         int height;
         int left;
@@ -218,8 +221,10 @@ public final class SetupStatusCard extends FrameLayout {
                 left = Math.max(gap, Math.min(host.getWidth() - width - gap, barLeft + (bar.getWidth() - width) / 2));
                 top = barTop - gap - height;
             }
-        } else if (mPlace.topRoom(mRoom) && mRoom.width() - 2 * gap >= bare) {
-            // In the top bar's free room: the words where they fit, the sign alone where not.
+        } else if (inRoom && mRoom.width() - 2 * gap
+                >= (mStatus.kind == SetupStatus.Kind.READY ? full : bare)) {
+            // In the top bar's free room: the words where they fit, the sign alone where not. Good
+            // news is its words: a tick on its own says nothing, so it waits for Home.
             mInTopBar = true;
             mCard.setAlpha(mPlace.topAlpha());
             width = full <= mRoom.width() - 2 * gap ? full : bare;
@@ -245,6 +250,12 @@ public final class SetupStatusCard extends FrameLayout {
         at.leftMargin = left;
         at.topMargin = top;
         mCard.requestLayout();
+    }
+
+    /** The pill's width with {@code text} beside its {@code bare} sign and ×. */
+    private int widthOf(@NonNull String text, int bare) {
+        return Math.min(dp(MAX_WIDTH_DP),
+            bare + mText.getPaddingLeft() + (int) Math.ceil(mText.getPaint().measureText(text)) + 1);
     }
 
     /** The size the glass was last cut for. */

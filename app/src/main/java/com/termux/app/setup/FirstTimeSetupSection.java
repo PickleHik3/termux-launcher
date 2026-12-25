@@ -172,7 +172,7 @@ final class FirstTimeSetupSection implements SetupSection {
                 box.setChecked(choices.starters.contains(app));
                 box.setAlpha(picks.guiApps ? 1f : BOX_OFF_ALPHA);
                 box.setOnCheckedChangeListener((button, on) -> {
-                    guide.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on).apply();
+                    tick(guide, picks, GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on);
                     // Ticking an app is asking for it.
                     if (on && row.toggle != null) row.toggle.setChecked(true);
                     showSize();
@@ -601,5 +601,24 @@ final class FirstTimeSetupSection implements SetupSection {
         chip.setBackground(shape);
         chip.setText(picked ? "✓ " + label : label);
         chip.setTextColor(picked ? accent : SetupUi.onSurface(chip));
+    }
+
+    /** Ticks {@code key} in the guide, keeping what it was for a flow that is left. */
+    static void tick(@NonNull SharedPreferences guide, @NonNull FlowPicks picks, @NonNull String key, boolean on) {
+        if (!picks.linuxTicksBefore.containsKey(key))
+            picks.linuxTicksBefore.put(key, guide.contains(key) ? (Boolean) guide.getBoolean(key, false) : null);
+        guide.edit().putBoolean(key, on).apply();
+    }
+
+    /** The flow was left: the guide's ticks go back to what they were before it. */
+    static void untick(@NonNull SharedPreferences guide, @NonNull FlowPicks picks) {
+        if (picks.linuxTicksBefore.isEmpty()) return;
+        SharedPreferences.Editor edit = guide.edit();
+        for (java.util.Map.Entry<String, Boolean> before : picks.linuxTicksBefore.entrySet()) {
+            if (before.getValue() == null) edit.remove(before.getKey());
+            else edit.putBoolean(before.getKey(), before.getValue());
+        }
+        edit.apply();
+        picks.linuxTicksBefore.clear();
     }
 }

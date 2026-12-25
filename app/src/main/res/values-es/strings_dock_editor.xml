@@ -179,7 +179,9 @@
     <string name="dock_editor_add_row">Añadir una fila</string>
     <string name="dock_editor_remove_row">Quitar la fila vacía</string>
     <string name="dock_board_drop_bin">Suelta aquí para quitar</string>
-    <string name="dock_board_new_row">Fila nueva</string>
+    <string name="dock_editor_pick_first">Toca algo del Dock y luego aquí para moverlo a una fila nueva.</string>
+    <string name="dock_editor_new_row_above">Mover a una fila nueva encima</string>
+    <string name="dock_editor_new_row_below">Mover a una fila nueva debajo</string>
     <string name="dock_board_home">Inicio</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>

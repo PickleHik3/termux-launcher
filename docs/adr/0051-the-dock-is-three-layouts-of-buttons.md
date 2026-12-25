@@ -166,3 +166,11 @@ terminal and others only on Home), and each answer was wrong for someone.
   is still free. The cells are a landing aid, not a saved grid: the layout keeps units. A tap adds to the
   first free place and makes a row when there is none. Icon size is a slider. In landscape the page only
   says to turn the phone.
+- **A new row goes where you point (2026-12-25, #549).** Edit Dock shows a dashed place with a plus over,
+  between and under the Dock's rows, the whole time and at one height, so nothing shifts when one lights. Let
+  a thing go on it, or pick a thing and tap it, and that thing gets a row there: one step for Undo, the row it
+  left empty gone with it. The new row shows and turns as the old one did; before, a drop above the Dock made
+  a row that was always shown. A thing alone in its row takes the row along. A Dock with every row in use
+  shows no places. They replace the New row slot, which showed above the Dock during a drag only. The board's
+  page line stands only while there are pages. In edit mode's miniature a tap on a Dock item opens it here;
+  anywhere else on the Dock it opens the Dock's card, as before.

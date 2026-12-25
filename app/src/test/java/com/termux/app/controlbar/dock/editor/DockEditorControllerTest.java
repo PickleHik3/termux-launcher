@@ -1511,14 +1511,15 @@ public class DockEditorControllerTest {
         assertNotNull(terminalItem(0, 0, "esc"));
         assertTrue("on every page, as before", made.everyPage());
 
-        // The top bar, then the slot, then the Dock.
+        // The top bar, then the Dock with a place for a new row over its own.
         stage.geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 0, 440, 160),
             new DockEditorStage.Box(0, 100, 440, 160), Arrays.asList(DockEditorGesturesTest.row(0, 0, 40),
-                DockEditorGesturesTest.row(1, 110, 160)));
+                DockEditorGesturesTest.row(1, 110, 160)),
+            Collections.singletonList(new DockEditorStage.NewRow(0, new DockEditorStage.Box(0, 102, 440, 108))));
         controller.openSheet();
         assertTrue(controller.beginHold(null, com.termux.app.controlbar.dock.DockBlock.CLOCK));
-        DockEditorStage.Box slot = DockEditorGestures.newRowBox(stage.geometry);
-        float x = (slot.left + slot.right) / 2f, y = (slot.top + slot.bottom) / 2f;
+        // The first place takes a carry from anywhere under the top bar.
+        float x = 220f, y = 70f;
         assertEquals(DockEditorGestures.Drop.NEW_ROW, controller.holdAt(x, y).drop.row);
         assertTrue(controller.holdRelease(x, y));
         assertEquals(com.termux.app.controlbar.dock.DockBlock.CLOCK,

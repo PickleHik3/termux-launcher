@@ -35,7 +35,7 @@ public final class DockPlaces {
         DockRow.Show free = freeState(layout, block);
         if (free == null) return false;
         for (DockRow row : layout.rows()) if (row.show() == free && layout.standsOnBoard(row)) return true;
-        return DockEdit.addTopRow(layouts, kind, free, 1, 0).isOk();
+        return DockEdit.addRowBefore(layouts, kind, 0, free, 1, 0).isOk();
     }
 
     /** Whether {@code button} may go into the layout of {@code kind}: as often as wanted, unless it stands on the top row. */

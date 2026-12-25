@@ -6,7 +6,7 @@
 
     <style name="TextAppearance.Termux.Settings.ToolbarTitle" parent="@style/TextAppearance.Material3.HeadlineMedium">
         <item name="android:textColor">?attr/termuxColorOnSurface</item>
-        <item name="android:textSize">28sp</item>
+        <item name="android:textSize">@dimen/settings_heading_text</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textStyle">normal</item>
         <item name="android:letterSpacing">-0.02</item>

@@ -2527,6 +2527,31 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!mDestroyed) openTerminal();
     }
 
+    /** Starts Android's own shell, for a terminal whose setup or login shell is broken. */
+    public interface FailsafeShells {
+        /** Whether one may start now: it needs no setup, so also after one that failed. */
+        boolean ready();
+
+        /** One in {@code cwd} (null: the home directory), or null when none could start. */
+        @Nullable TerminalSession create(@Nullable String cwd);
+    }
+
+    /** The panes opened for a failsafe shell that has not started yet, with what starts it: only theirs is one. */
+    @NonNull private final Map<Long, FailsafeShells> mFailsafePanes = new HashMap<>();
+
+    /**
+     * {@link #newTerminalHere} with a shell of {@code shells}, also while the terminal's setup has
+     * failed: that shell does not need it.
+     */
+    public void newFailsafeTerminalHere(@NonNull FailsafeShells shells) {
+        if (mDestroyed) return;
+        Place before = mStack.current();
+        // Marked before the page that starts its shell is drawn.
+        mFailsafePanes.put(openTiled(shellSpec(null)), shells);
+        if (!before.equals(mStack.current())) placeChanged();
+        else focusChanged();
+    }
+
     /**
      * A new terminal running {@code command} in {@code cwd} (null: the focused terminal's
      * directory), titled {@code title} ({@code launcherctl window open} under Trmx). Its shell is
@@ -4467,6 +4492,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mShells.remove(id);
         mShellFolders.remove(id);
         mToSwitchOn.remove(id);
+        mFailsafePanes.remove(id);
         mSwitchingOff.remove(id);
         mPictures.drop(id);
         TilingPane pane = mStack.pane(id);
@@ -5377,6 +5403,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
+     * Where {@code view} is laid out in the window, across and down: not where a swipe, or another page
+     * in front, has slid it or what holds it.
+     */
+    @NonNull
+    private static int[] laidOutAt(@NonNull View view) {
+        int[] at = {view.getLeft(), view.getTop()};
+        for (android.view.ViewParent up = view.getParent(); up instanceof View; up = up.getParent()) {
+            at[0] += ((View) up).getLeft();
+            at[1] += ((View) up).getTop();
+        }
+        return at;
+    }
+
+    /**
      * {@code room} (the Workspaces') as it stands in Home's float layer {@code layer}: the same
      * place on screen in the layer's own coordinates, as Home rests.
      */
@@ -5386,14 +5426,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         int height = layer.getHeight();
         if (width <= 0 || height <= 0 || room.width <= 0f || room.height <= 0f)
             return FloatGeometry.Room.of(0f, 0f, 0f, 0f, 0f, 0f);
-        int[] view = new int[2];
-        mView.getLocationInWindow(view);
-        int[] at = new int[2];
-        layer.getLocationInWindow(at);
+        int[] view = laidOutAt(mView);
+        int[] at = laidOutAt(layer);
         float d = mDensity;
-        // The layer rides with Home's swipe; its resting place is where its Floats are measured from.
-        float left = (view[0] - (at[0] - layer.getTranslationX())) / d + room.left;
-        float top = (view[1] - (at[1] - layer.getTranslationY())) / d + room.top;
+        float left = (view[0] - at[0]) / d + room.left;
+        float top = (view[1] - at[1]) / d + room.top;
         return FloatGeometry.Room.of(width / d, height / d, left, top,
             width / d - left - room.width, height / d - top - room.height);
     }
@@ -5618,7 +5655,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float bottom = opening ? keyboardUpRoomBottom() : keyboardDownRoomBottom();
         int ahead = width == mRoom.width() ? Math.round(bottom - mRoom.bottom) : roomChangePx;
         mKeyboardMoveRoomPx = ahead != 0 ? Math.abs(ahead) : mKeyboardMoveTravelPx;
-        mKeyboardMoveDownWidth = (opening ? ahead < 0 : ahead > 0) ? mRoom.width() : -1f;
+        mKeyboardMoveKnowsDown = opening ? ahead < 0 : ahead > 0;
+        mKeyboardMoveLandscape = screenLandscape();
         mKeyboardMoveDownBottom = opening ? mRoom.bottom : mRoom.bottom + ahead;
         // Until the view has that room, a pass or more from now, or the move ends without it.
         if (opening ? ahead < 0 : ahead > 0) renderForRoomAhead(ahead);
@@ -5631,12 +5669,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private float mKeyboardMoveRoomPx;
 
     /**
-     * The room's bottom with the keyboard down as it was counted before the running move, and the
-     * room's width then, px; the width is -1 where it was not known. Read while no keyboard-down
-     * room of this width has been seen.
+     * The room's bottom with the keyboard down as it was counted before the running move, whether it was
+     * known, and which way the screen stood. It holds for the whole move, over a room that turns wider or
+     * narrower on the way: a Dock at the side may lose a column to the keyboard. Read while no keyboard-down
+     * room of the width there is now has been seen.
      */
     private float mKeyboardMoveDownBottom;
-    private float mKeyboardMoveDownWidth = -1f;
+    private boolean mKeyboardMoveKnowsDown;
+    private boolean mKeyboardMoveLandscape;
 
     /** The keyboard's height the running move travels over, px; 0 at rest. */
     private int mKeyboardMoveTravelPx;
@@ -5653,11 +5693,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // (KeyboardMove#roomBottomPx), and the panes with it, with the air under them a bare window's
         // ground fills.
         // With no keyboard-down room for this width (started with the keyboard up, a width change
-        // while typing) it goes by what the Dock said as the move began; the view, not laid out for
+        // while typing or on the way) it goes by what the Dock said as the move began; the view, not laid out for
         // the taller room yet, else ended short of the Dock over bare wallpaper. Not told either, the
         // Dock's top is not known: the floor stays at the view's bottom, which never cuts a pane.
         boolean seenDown = mKeyboardDownRoomWidth == mRoom.width();
-        boolean knowsDown = seenDown || mKeyboardMoveDownWidth == mRoom.width();
+        boolean knowsDown = seenDown || mKeyboardMoveKnowsDown && mKeyboardMoveLandscape == screenLandscape();
         float down = seenDown ? keyboardDownRoomBottom() : mKeyboardMoveDownBottom;
         float roomTravel = mKeyboardMoveRoomPx;
         if (seenDown && mKeyboardUpRoomWidth == mRoom.width() && keyboardUpRoomBottom() < down) {
@@ -5794,7 +5834,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (panes == null) return;
         boolean changed = false;
         mOpensOwed = false;
-        // The focused pane first: a shell asked for once (a failsafe one) is the pane's just opened.
+        // The focused pane first: with room for one more shell, it is the pane's just opened.
         List<TilingPane> all = new ArrayList<>(allPanes());
         TilingPane focused = mStack.pane(mStack.focusedPaneId());
         if (focused != null && all.remove(focused)) all.add(0, focused);
@@ -5818,7 +5858,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 if (shell == null) {
                     // A new window, or one whose shell is gone: a shell in its directory once
                     // the start has settled (before then the bootstrap may not be in place).
-                    if (!mHost.shellsReady()) {
+                    FailsafeShells failsafe = mFailsafePanes.get(id);
+                    if (!(failsafe != null ? failsafe.ready() : mHost.shellsReady())) {
                         frame.setNotReady(mFailedSetup.get());
                         continue;
                     }
@@ -5837,11 +5878,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                             mHandler.postDelayed(() -> programStartOver(id), PROGRAM_START_MS);
                         }
                     }
-                    if (shell == null) shell = mHost.createShell(pane.workingDirectory());
+                    if (shell == null) {
+                        shell = failsafe != null ? failsafe.create(pane.workingDirectory())
+                            : mHost.createShell(pane.workingDirectory());
+                    }
                     if (shell == null) {
                         frame.setNotReady(mFailedSetup.get());
                         continue;
                     }
+                    mFailsafePanes.remove(id);
                     mShells.put(id, shell.mHandle);
                     changed = true;
                 }

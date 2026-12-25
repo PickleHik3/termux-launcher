@@ -1312,6 +1312,24 @@ public final class ChromeInk {
         return OnGlass.backdrop(read, windowDimUnder(rootRect), Color.TRANSPARENT);
     }
 
+    /**
+     * The colour the screen shows at {@code screenRect} where no surface stands (under Android's
+     * status icons), opaque: the wallpaper at that very place, whatever Adaptive legibility says,
+     * under the ground drawn there. The system's description of a wallpaper that cannot be read;
+     * {@link Color#TRANSPARENT} without one, and while a crossing holds measuring.
+     */
+    @ColorInt
+    public int bareGround(@NonNull Rect screenRect) {
+        if (measuringStopped() || screenRect.isEmpty()) return Color.TRANSPARENT;
+        readMode();
+        Rect root = new Rect();
+        toRootSpace(screenRect, root);
+        int read = sampleWallpaper(root, DEFAULT_FRAME);
+        if (Color.alpha(read) == 0) read = mHintColor;
+        return Color.alpha(read) == 0 ? Color.TRANSPARENT
+            : OnGlass.backdrop(OnGlass.opaque(read), mSurfaces.groundUnder(root), Color.TRANSPARENT);
+    }
+
     /** What {@link #wallpaperSample} stands for while it reads nothing: the fallback, under the dim. */
     @ColorInt
     public int wallpaperFallback() {

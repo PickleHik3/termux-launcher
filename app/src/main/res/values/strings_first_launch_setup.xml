@@ -24,16 +24,16 @@
     <string name="first_setup_agent_opencode">OpenCode</string>
     <string name="first_setup_agents_hint">Pick the ones to install. You sign in from the shell.</string>
     <string name="first_setup_assistant_title">Assistant</string>
-    <string name="first_setup_assistant_line">Local, or an external API</string>
-    <string name="first_setup_assistant_local">Local</string>
-    <string name="first_setup_assistant_external">External API</string>
+    <string name="first_setup_assistant_line">Runs on this phone or through an online service</string>
+    <string name="first_setup_assistant_local">On this phone</string>
+    <string name="first_setup_assistant_external">Online service</string>
     <string name="first_setup_assistant_local_hint">Runs on this phone, with no key.</string>
     <string name="first_setup_key_hint">Copy your key, then tap here to paste it</string>
     <string name="first_setup_key_pasted">Key pasted, ending %1$s. Tap to paste another.</string>
     <string name="first_setup_key_page">Where to get a free key</string>
 
     <string name="first_setup_fastfetch_title">fastfetch</string>
-    <string name="first_setup_fastfetch_line">fastfetch with .gif support</string>
+    <string name="first_setup_fastfetch_line">Shows your phone’s details beside a picture</string>
 
     <string name="first_setup_unavailable_edition">Not in this edition.</string>
     <string name="first_setup_unavailable_models">This phone cannot run models.</string>

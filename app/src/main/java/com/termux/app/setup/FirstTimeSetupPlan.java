@@ -290,6 +290,19 @@ final class FirstTimeSetupPlan {
             ? Arrays.asList(key.substring(JOB_KEY.length() + 1).split(" ")) : Collections.emptyList();
     }
 
+    /**
+     * The packages store item {@code item} brings, which are nearly all of its download (its own
+     * files are text); empty for scripts alone, null where the size is not in packages.
+     */
+    @Nullable
+    static List<String> packagesOf(@NonNull String item) {
+        switch (item) {
+            case ITEM_FISH: return Arrays.asList("fish", "eza", "zoxide", "git");
+            case ITEM_ANDROID: return Collections.emptyList();
+            default: return null;
+        }
+    }
+
     /** The shell script that installs {@code items}, one after another; a failed one does not stop the rest. */
     @NonNull
     static String storeCommand(@NonNull List<String> items) {

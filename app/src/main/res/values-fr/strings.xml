@@ -283,6 +283,8 @@
     <string name="install_summary_space">Espace utilisé</string>
     <string name="install_fail_network_title">Pas de connexion Internet</string>
     <string name="install_fail_network">Connectez-vous et réessayez. Ce qui est terminé reste installé.</string>
+    <string name="install_fail_server_title">Le serveur a refusé un téléchargement</string>
+    <string name="install_fail_server">Patientez quelques minutes et réessayez. Ce qui est terminé reste installé.</string>
     <string name="install_fail_space_title">Espace insuffisant</string>
     <string name="install_fail_space">Libérez de l’espace sur le téléphone et réessayez.</string>
     <string name="install_fail_locked_title">Une autre installation est en cours</string>

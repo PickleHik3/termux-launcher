@@ -70,4 +70,45 @@ public class EdgeFillWholeRowTest {
         view.removeEdgeRowListener(second);
         org.junit.Assert.assertFalse(view.hasEdgeRowListener());
     }
+
+    /** nano's shortcut row is coloured at its left end only: its colour stood under the row as a tab. */
+    @Test
+    public void theCornerIsFilledOnlyUnderARowThatIsColouredRightAcross() {
+        org.junit.Assert.assertFalse(cornerFilled("\u001b[44m^X\u001b[0m Exit"));
+        org.junit.Assert.assertTrue(cornerFilled("\u001b[44m^X Exit\u001b[K"));
+    }
+
+    /** Whether {@code lastRow}'s colour at the left runs down to the view's bottom edge. */
+    private static boolean cornerFilled(String lastRow) {
+        TerminalView view = new TerminalView(RuntimeEnvironment.getApplication(), null);
+        view.setTextSize(24);
+        view.setPaddingFillEnabled(true);
+        view.setTerminalSizeUpdatesPaused(true);
+        int width = Math.round(10 * view.mRenderer.getFontWidth()) + 20;
+        int height = Math.round(view.mRenderer.getFontLineSpacingAndAscent()) + 4 * view.mRenderer.getFontLineSpacing() + 15;
+        view.layout(0, 0, width, height);
+        com.termux.terminal.TerminalEmulator emulator = new com.termux.terminal.TerminalEmulator(
+            new com.termux.terminal.TerminalOutput() {
+                @Override public void write(byte[] data, int offset, int count) { }
+                @Override public void titleChanged(String oldTitle, String newTitle) { }
+                @Override public void onCopyTextToClipboard(String text) { }
+                @Override public void onPasteTextFromClipboard() { }
+                @Override public void onBell() { }
+                @Override public void onColorsChanged() { }
+            }, false, 10, 4, 10, 20, 100, null);
+        view.setEmulatorForTest(emulator);
+        byte[] bytes = ("\r\n\r\n\r\n" + lastRow).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        emulator.append(bytes, bytes.length);
+        boolean[] filled = new boolean[2];
+        view.onDraw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, height,
+            android.graphics.Bitmap.Config.ARGB_8888)) {
+            @Override public void drawRect(float left, float top, float right, float bottom, android.graphics.Paint paint) {
+                if (left != 0f || right <= 0f || right >= width) return;
+                filled[0] = true;
+                filled[1] |= bottom >= height;
+            }
+        });
+        org.junit.Assert.assertTrue("the row's colour runs out to the side", filled[0]);
+        return filled[1];
+    }
 }

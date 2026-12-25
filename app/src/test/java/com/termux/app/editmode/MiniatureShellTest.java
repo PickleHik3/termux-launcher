@@ -740,6 +740,7 @@ public class MiniatureShellTest {
             out[3] = Math.round(box.bottom);
             return true;
         }
+        @Nullable @Override public Thing itemAt(float x, float y) { return hitTest(x, y); }
         @Nullable DockBoard.Bin bin;
         @Override public void arrange(boolean on, @Nullable DockBoard.Bin bin) {
             arranging = on;
@@ -753,6 +754,27 @@ public class MiniatureShellTest {
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
         @Override public int totalRoom() { return 30 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
+    }
+
+    /** A tap on a key of the miniature's Dock opens Edit Dock with it picked; a slide off it opens nothing. */
+    @Test public void aTapOnADockItemOpensItInEditDock() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        MiniatureGeometry.Pose pose = controller.pose();
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        float x = at[0] + pose.pivotX + (90 - at[0] - pose.pivotX) * pose.scale + pose.translationX;
+        float y = at[1] + pose.pivotY + (board.shellBottom() - 100 - at[1] - pose.pivotY) * pose.scale + pose.translationY;
+        com.termux.app.things.TouchDispatch.Target target = controller.touchTarget();
+        com.termux.app.things.ThingRegistry.Hit hit = target.hit(x, y);
+        assertEquals("dock:0.0.0", hit.thing.id);
+        assertTrue("only a tap opens it", target.carriesOnHold(hit) && !target.beginMove(hit, x, y));
+        target.select(hit);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        assertEquals("dock:0.0.0", controller.selection().primary());
+        controller.leave();
     }
 
     /** On its side the Dock cannot be arranged: a sentence says so in place of a list that would add nothing. */

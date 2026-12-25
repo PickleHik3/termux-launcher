@@ -261,14 +261,25 @@ final class ReviewSection implements SetupSection {
                                     @NonNull SetupState state, @NonNull FirstTimeSetupPlan.Facts facts,
                                     @NonNull FirstTimeSetupPlan.Jobs jobs) {
         LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_installs);
-        for (String item : jobs.storeItems)
-            change(state, FlowRows.row(rows, itemTitle(item),
-                FirstTimeSetupPlan.ITEM_FISH.equals(item) ? R.string.first_launch_review_shell_installs : 0),
-                FirstTimeSetupPlan.ITEM_FISH.equals(item) ? TerminalSection.class
-                    : FirstTimeSetupSection.class);
-        boolean unsized = !jobs.storeItems.isEmpty();
+        boolean unsized = false;
         int sized = 0;
         long bytes = 0;
+        for (String item : jobs.storeItems) {
+            boolean shell = FirstTimeSetupPlan.ITEM_FISH.equals(item);
+            FlowRows.Row row = FlowRows.row(rows, itemTitle(item),
+                shell ? R.string.first_launch_review_shell_installs : 0);
+            change(state, row, shell ? TerminalSection.class : FirstTimeSetupSection.class);
+            List<String> packages = FirstTimeSetupPlan.packagesOf(item);
+            if (packages != null && packages.isEmpty()) continue;
+            PackageEstimate size = packages == null ? null : PackageEstimates.get().of(context, packages);
+            if (size != null && size.state == PackageEstimate.State.SIZED) {
+                sized++;
+                bytes += size.downloadBytes;
+                row.withNote(AiModelRows.formatSize(size.downloadBytes));
+            } else if (size == null || size.state != PackageEstimate.State.INSTALLED) {
+                unsized = true;
+            }
+        }
         if (jobs.linuxApps) {
             List<String> packages = GuiAppsSetupGuide.packages(context);
             PackageEstimate size = packages == null ? null : PackageEstimates.get().of(context, packages);

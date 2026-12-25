@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -354,6 +355,49 @@ public class ControlBarDeckCarryTest {
         view.deckTarget().leave();
         assertEquals(3, deck().cells);
         assertEquals(spread, deck().targetPx, 1e-3f);
+    }
+
+    private void pins(int count) {
+        List<ControlBarView.PinnedApp> some = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            some.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "app" + i));
+        }
+        view.setPinnedApps(some);
+    }
+
+    /** The cell opening and closing moves every pin's place: the pins slide there and never jump. */
+    @Test public void aCellOpenedForACarriedAppMovesNoPinAtOnce() {
+        pins(3);
+        float[] before = view.pinDrawnAt(0);
+        assertTrue(hoverApp(rawX(slotX(1, 0.6f)), rawY(deck().iconCentreY)));
+        assertArrayEquals(before, view.pinDrawnAt(0), 1e-2f);
+        idle(com.termux.app.launcher.items.carry.DockReorderPolicy.SLIDE_MS + 50L);
+        float[] open = view.pinDrawnAt(0);
+        assertTrue("it stands in its narrower slot", open[0] < before[0] - 1f);
+        view.deckTarget().leave();
+        assertArrayEquals(open, view.pinDrawnAt(0), 1e-2f);
+        idle(com.termux.app.launcher.items.carry.DockReorderPolicy.SLIDE_MS + 50L);
+        assertArrayEquals(before, view.pinDrawnAt(0), 1e-2f);
+    }
+
+    /** A pinned item two lines tall with one row full: a carried app opens the second, and the first slides up to its line. */
+    @Test public void aSecondRowOpenedForACarriedAppMovesNoPinAtOnce() {
+        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(Arrays.asList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true,
+                Arrays.asList(com.termux.app.controlbar.dock.DockItem.block(
+                    com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0,
+                    com.termux.app.controlbar.dock.DockLayout.UNITS).withHeight(2))).withLines(2))),
+            ControlBarPlacement.Place.HOME));
+        int full = 1;
+        for (pins(full); deck().rowsShown == 1 && full < 12; pins(full)) full++;
+        pins(full - 1);
+        assertEquals(1, deck().rowsShown);
+        float[] before = view.pinDrawnAt(0);
+        assertTrue(hoverApp(rawX(slotX(0, 0.9f)), rawY(before[1])));
+        assertEquals(2, deck().rowsShown);
+        assertArrayEquals(before, view.pinDrawnAt(0), 1e-2f);
+        idle(com.termux.app.launcher.items.carry.DockReorderPolicy.SLIDE_MS + 50L);
+        assertTrue("it stands in the upper row", view.pinDrawnAt(0)[1] < before[1] - 1f);
     }
 
     @Test public void whileHomeCarriesAnIconEachPinOffersToJoinIt() {
