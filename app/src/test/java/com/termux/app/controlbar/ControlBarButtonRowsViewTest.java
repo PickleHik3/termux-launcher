@@ -316,6 +316,22 @@ public class ControlBarButtonRowsViewTest {
         assertTrue("scrolled", view.contentTopPx() < -20f);
     }
 
+    /** A held mark's card and the pane's menu open at the mark, where it is drawn now. */
+    @Test
+    public void aMarkIsWhereItIsDrawnOnAScrolledRail() {
+        List<com.termux.app.controlbar.dock.DockItem> items = new ArrayList<>(
+            DockButtonRowsTest.eightButtons().rows().get(0).itemsOf(0));
+        com.termux.app.controlbar.dock.DockItem last = items.remove(items.size() - 1);
+        items.add(com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS,
+            last.first(), last.width()));
+        ControlBarView view = shortRail(com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
+        for (int i = 0; i < 5; i++) drag(view, 80f, 10f);
+        assertTrue("scrolled", view.contentTopPx() < -60f);
+        android.graphics.Rect mark = view.markCell(0);
+        assertTrue("in view, " + mark, mark.top >= 0 && mark.bottom <= 90 && mark.height() > 0);
+    }
+
     /** The finger lifts moving: the Dock glides on past it, and a finger that stops the glide presses nothing. */
     @Test
     public void aFlickCarriesTheRailOnAndAFingerStopsIt() {

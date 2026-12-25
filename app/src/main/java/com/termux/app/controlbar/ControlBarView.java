@@ -7606,7 +7606,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     Rect markCell(int index) {
         RectF cell = new RectF();
         stripCell(index - mPipFirst, cell);
-        return new Rect(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right), Math.round(cell.bottom));
+        return viewCell(cell);
     }
 
     /** Tool {@code tool}'s cell in view coordinates, whole pixels; null when the bar does not show it. */
@@ -7614,8 +7614,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     Rect toolCell(@NonNull ControlBarTool tool) {
         int index = mToolOrder.indexOf(tool);
         if (index < 0) return null;
-        RectF cell = mToolCells.get(index);
-        return new Rect(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right), Math.round(cell.bottom));
+        return viewCell(mToolCells.get(index));
     }
 
     /**
@@ -7721,7 +7720,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         removeCallbacks(mHold);
         removeCallbacks(mPagesReturn);
         mPageScroll.follow();
-        mRail.stop();
+        mRail.rest();
         removeCallbacks(mMediaTick);
         removeCallbacks(mNavSettle);
         mScreenFinger.release();

@@ -93,6 +93,13 @@ final class RailScroll {
         return mMost - mAt >= 1f;
     }
 
+    /** The view goes away: it is found at a rest. */
+    void rest() {
+        stop();
+        mHeld = false;
+        mAt = restNear(mAt);
+    }
+
     /** Other content stands there: it shows its start. */
     void toStart() {
         stop();
@@ -187,7 +194,8 @@ final class RailScroll {
             }
             mGlide = null;
             moveTo(rest);
-            mRested.run();
+            // The room may have changed on the way, and its cells with it.
+            glideTo(restNear(mAt));
         });
         mGlide = glide;
         glide.start();
@@ -201,7 +209,7 @@ final class RailScroll {
     }
 
     /** Ends the glide where it stands. */
-    void stop() {
+    private void stop() {
         ValueAnimator glide = mGlide;
         mGlide = null;
         if (glide != null) glide.cancel();
