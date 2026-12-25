@@ -12358,6 +12358,35 @@ public class TilingDesktopTest {
         assertEdgesReach("bare, last", last);
     }
 
+    /** A mouse's wheel over the first bare window's left edge, outside the strip's bounds, scrolls that window. */
+    @Test public void theWheelReachesABareWindowsEdge() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        View content = find(frame(desktop, 1), com.termux.view.TerminalView.class);
+        List<Float> wheel = new ArrayList<>();
+        content.setOnGenericMotionListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_SCROLL) wheel.add(e.getX());
+            return true;
+        });
+        int[] at = inRoot(content);
+        android.view.MotionEvent.PointerProperties finger = new android.view.MotionEvent.PointerProperties();
+        finger.toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE;
+        android.view.MotionEvent.PointerCoords coords = new android.view.MotionEvent.PointerCoords();
+        coords.x = at[0] + 1f;
+        coords.y = at[1] + content.getHeight() / 2f;
+        coords.setAxisValue(android.view.MotionEvent.AXIS_VSCROLL, 1f);
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent scroll = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_SCROLL, 1, new android.view.MotionEvent.PointerProperties[] {finger},
+            new android.view.MotionEvent.PointerCoords[] {coords}, 0, 0, 1f, 1f, 0, 0,
+            android.view.InputDevice.SOURCE_MOUSE, 0);
+        root.dispatchGenericMotionEvent(scroll);
+        scroll.recycle();
+        assertEquals(java.util.Collections.singletonList(1f), wheel);
+    }
+
     /** Presses the sides, the middle and the last row of {@code content}, through the window's own dispatch. */
     private void assertEdgesReach(@NonNull String which, @NonNull View content) {
         final int[] downs = {0};

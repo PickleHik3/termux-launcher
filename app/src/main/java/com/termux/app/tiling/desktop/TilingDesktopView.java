@@ -3962,18 +3962,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // a child no touch outside its own: what lands there is handed to the strip.
                 @Override
                 public boolean onTouchEvent(MotionEvent ev) {
-                    ev.offsetLocation(-mStrip.getX(), -mStrip.getY());
+                    // Read once: a swipe moves the strip inside the call.
+                    float x = mStrip.getX();
+                    float y = mStrip.getY();
+                    ev.offsetLocation(-x, -y);
                     boolean taken = mStrip.dispatchTouchEvent(ev);
-                    ev.offsetLocation(mStrip.getX(), mStrip.getY());
+                    ev.offsetLocation(x, y);
                     return taken;
                 }
 
                 @Override
                 public boolean onGenericMotionEvent(MotionEvent ev) {
                     if (ev.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(ev);
-                    ev.offsetLocation(-mStrip.getX(), -mStrip.getY());
+                    float x = mStrip.getX();
+                    float y = mStrip.getY();
+                    ev.offsetLocation(-x, -y);
                     boolean taken = mStrip.dispatchGenericMotionEvent(ev);
-                    ev.offsetLocation(mStrip.getX(), mStrip.getY());
+                    ev.offsetLocation(x, y);
                     return taken;
                 }
             };
