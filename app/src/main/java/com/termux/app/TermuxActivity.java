@@ -2748,6 +2748,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         getWindow().getDecorView().post(() -> LauncherCtlApiServer.getInstance().ensureStartedAsync(getApplicationContext()));
     }
 
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        if (mPractice != null) mPractice.touched();
+    }
+
     /**
      * Traced as {@code Touch.dispatch}: with the frame timeline this is the touch-to-frame latency
      * of every gesture, which nothing else in a trace attributes to this app.

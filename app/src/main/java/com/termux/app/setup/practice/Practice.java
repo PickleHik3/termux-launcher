@@ -128,8 +128,8 @@ public final class Practice {
     }
 
     /**
-     * Whether practice ends by itself, {@code stillMs} after its card last changed: at its end once that
-     * is read, before it when nobody is practising any more.
+     * Whether practice ends by itself after {@code stillMs} with no touch, key or new card: at its end
+     * once that is read, before it when nobody is practising any more.
      */
     public boolean endsAfter(long stillMs) {
         return stillMs >= (mSay == Say.DONE ? DONE_MS : LEFT_MS);

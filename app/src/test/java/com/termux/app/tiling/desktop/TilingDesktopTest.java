@@ -11182,31 +11182,94 @@ public class TilingDesktopTest {
         idle();
         assertEquals(Arrays.asList(2, 1, 0), panesIn(desktop));
 
-        // A plug-in's shell, quietly and gone to: neither joins what is about to close.
+        // A plug-in's shell, quietly and gone to, and a script's split: none joins what is about to close.
         assertTrue(desktop.adoptShell(newShell(), false));
         assertTrue(desktop.adoptShell(newShell(), true));
+        desktop.focusPane(opened.panes[1]);
+        assertNotNull(desktop.splitCommandTerminal(Arrays.asList("make"), null, null, true));
         idle();
         assertEquals(2, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
         desktop.focusPane(opened.panes[1]);
-        host.next = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null) {
-            @Override public int getForegroundProcessGroup() { return 4321; }
-        };
-        host.next.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
-        desktop.run(TilingInput.Command.NEW_PANE);
-        idle();
+        openShell(desktop, 4321, 60_000L);
         desktop.onPause();
         TilingDesktopStore.Saved saved = store.load();
         assertNotNull(saved);
         assertEquals("a process that ends now finds the user's own", 1, saved.stack.workspace(1).panes().size());
         assertEquals(2, saved.stack.workspaceCount());
 
-        desktop.closeMadeUp(opened);
+        desktop.closeMadeUp(opened, true);
         desktop.holdSavedForm(false);
         idle();
         assertEquals("the job goes on, alone", 1, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
         assertFalse(host.killed.contains(host.created.get(host.created.size() - 1)));
         assertEquals(2, host.killed.size());
         assertEquals("and is the user's from now on", panesIn(desktop).size(), store.load().stack.workspaceCount());
+    }
+
+    /** Practice's own end asked nobody: it closed a terminal somebody had worked in, and one brought from elsewhere. */
+    @Test public void whatIsMadeUpEndsByItselfWithoutTheTerminalsThatWereUsed() throws Exception {
+        TilingDesktop desktop = start();
+        long own = desktop.workspacePanes(1).get(0).id();
+        TilingDesktop.Opened opened = desktop.openMadeUp(Arrays.asList(
+            new TilingDesktop.MadeUp(Arrays.asList("sh", "-c", "rain"), "Rain", TilingDesktop.MadeUp.Stands.NEW_WINDOW),
+            new TilingDesktop.MadeUp(Collections.<String>emptyList(), null, TilingDesktop.MadeUp.Stands.NEW_WINDOW)));
+        assertNotNull(opened);
+        desktop.focusPane(opened.panes[1]);
+        long used = openShell(desktop, 0, 60_000L);
+        long fishFromBashrc = openShell(desktop, 4321, 500L);
+        assertTrue(desktop.movePane(own, com.termux.app.tiling.Place.workspace(desktop.numberOf(opened.workspace))));
+        idle();
+
+        assertFalse("closing is what the card's button says", desktop.outlives(opened, used, true));
+        desktop.closeMadeUp(opened, false);
+        idle();
+
+        assertNotNull("typed in", desktop.stack().pane(used));
+        assertNotNull("the user's from before", desktop.stack().pane(own));
+        assertNull("never typed in", desktop.stack().pane(fishFromBashrc));
+        for (long made : opened.panes) assertNull(desktop.stack().pane(made));
+    }
+
+    /** Opens a terminal, last written to at {@code typedMs}, with {@code program} in front of its shell. */
+    private long openShell(@NonNull TilingDesktop desktop, int program, long typedMs) {
+        host.next = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null) {
+            @Override public int getForegroundProcessGroup() { return program; }
+            @Override public long getLastWriteUptimeMs() { return typedMs; }
+        };
+        host.next.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        return desktop.stack().focusedPaneId();
+    }
+
+    /** Practice left alone ends, but not under someone busy elsewhere on the launcher, nor from under their hands. */
+    @Test public void practiceEndsByItselfOnlyWhenLeftAloneAndLeavesTheUserWhereTheyAre() throws Exception {
+        TilingDesktop desktop = start();
+        FrameLayout notices = new FrameLayout(activity);
+        notices.setId(com.termux.R.id.window_layer_notices);
+        root.addView(notices);
+        com.termux.app.setup.practice.PracticeCoach coach = coach(desktop);
+        assertTrue(coach.begin(true));
+        coach.show();
+        idle();
+        long own = desktop.workspacePanes(2).get(0).id();
+        desktop.focusPane(own);
+        for (int i = 0; i < 3; i++) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(6));
+            assertTrue("still at it", com.termux.app.setup.practice.PracticeCoach.isOn());
+            coach.touched();
+        }
+        coach.setInFront(false);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(30));
+        coach.setInFront(true);
+        idle();
+        assertTrue("back from another app", com.termux.app.setup.practice.PracticeCoach.isOn());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(11));
+
+        assertFalse(com.termux.app.setup.practice.PracticeCoach.isOn());
+        assertEquals("not taken Home from it", own, desktop.frontFocusedPaneId());
+        assertEquals(Arrays.asList(1, 0), panesIn(desktop));
     }
 
     /** The screen was built again while practice was being left: its card stayed, and nothing on it worked. */

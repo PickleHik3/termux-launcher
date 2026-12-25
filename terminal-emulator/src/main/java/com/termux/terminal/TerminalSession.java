@@ -107,6 +107,9 @@ public class TerminalSession extends TerminalOutput {
      */
     private volatile long mLastWriteUptimeMs;
 
+    /** When its process started, on the same clock, or 0 while it has none. */
+    private volatile long mStartedUptimeMs;
+
     /**
      * Whether to show bold text with bright colors.
      */
@@ -228,6 +231,7 @@ public class TerminalSession extends TerminalOutput {
         int[] processId = new int[1];
         mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);
         mShellPid = processId[0];
+        mStartedUptimeMs = android.os.SystemClock.uptimeMillis();
         mClient.setTerminalShellPid(this, mShellPid);
         final FileDescriptor terminalFileDescriptorWrapped = wrapFileDescriptor(mTerminalFileDescriptor, mClient);
         new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
@@ -308,6 +312,11 @@ public class TerminalSession extends TerminalOutput {
      */
     public long getLastWriteUptimeMs() {
         return mLastWriteUptimeMs;
+    }
+
+    /** When its process started, on the {@code SystemClock.uptimeMillis()} clock, or 0 while it has none. */
+    public long getStartedUptimeMs() {
+        return mStartedUptimeMs;
     }
 
     /**

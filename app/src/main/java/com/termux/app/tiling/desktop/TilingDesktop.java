@@ -2656,7 +2656,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long focused = workspace == null ? TilingStack.NO_PANE : mStack.focusedPaneId();
         TilingPane pane = focused == TilingStack.NO_PANE ? null : mStack.pane(focused);
         if (workspace == null || pane == null || pane.isFloat() || pane.isMinimised()
-            || workspace.isDisplayPlace()) {
+            || workspace.isDisplayPlace() || isApartInFront()) {
             return openCommandTerminal(command, cwd, title, focus, true);
         }
         if (mView.isResizingGap()) endDragOnChange();
@@ -2762,16 +2762,42 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return opened;
     }
 
+    /** What a shell is sent this soon after its start is its own questions answered, not the user's typing. */
+    private static final long SHELL_SETTLES_MS = 3000L;
+
     /**
-     * Closes what {@link #openMadeUp} opened, where it stands, with the terminals beside it that stand
-     * idle. A program started there by hand is the user's, and an app too: it stays, its Workspace with it.
+     * Closes what {@link #openMadeUp} opened, where it stands, with the terminals opened beside it since,
+     * but for what {@link #outlives} says is the user's: that stays, its Workspace with it.
+     *
+     * @param asked the user asked for it, knowing that they close
      */
-    public void closeMadeUp(@NonNull Opened opened) {
+    public void closeMadeUp(@NonNull Opened opened, boolean asked) {
         TilingWorkspace workspace = mDestroyed ? null : mStack.workspace(numberOf(opened.workspace));
         if (workspace == null) return;
         for (TilingPane pane : new ArrayList<>(workspace.panes()))
-            if (pane.kind() == PaneKind.SHELL && (opened.mCommands.contains(pane.id()) || !runsProgram(shellOf(pane.id()))))
-                closeShellPaneNow(pane.id());
+            if (!outlives(opened, pane.id(), asked)) closeShellPaneNow(pane.id());
+    }
+
+    /**
+     * Whether pane {@code id} of {@code opened}'s Workspace stays when that closes: an app, whatever was
+     * brought there from elsewhere, and a terminal the user typed in that runs a program or, when nobody
+     * {@code asked}, stands idle.
+     */
+    public boolean outlives(@NonNull Opened opened, long id, boolean asked) {
+        TilingPane pane = mStack.pane(id);
+        if (pane == null || opened.mCommands.contains(id)) return false;
+        long first = Long.MAX_VALUE;
+        for (long made : opened.panes) first = Math.min(first, made);
+        if (pane.kind() != PaneKind.SHELL || id < first) return true;
+        TerminalSession shell = shellOf(id);
+        return shell != null && shell.getLastWriteUptimeMs() > shell.getStartedUptimeMs() + SHELL_SETTLES_MS
+            && (!asked || runsProgram(shell));
+    }
+
+    /** When the focused terminal was last typed in, on the {@code uptimeMillis} clock, or 0. */
+    public long lastTypedMs() {
+        TerminalSession shell = shellOf(mStack.focusedPaneId());
+        return shell == null ? 0L : shell.getLastWriteUptimeMs();
     }
 
     /** Whether something other than the shell itself has {@code shell}'s terminal now. */

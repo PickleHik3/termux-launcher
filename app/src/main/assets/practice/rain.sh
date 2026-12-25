@@ -4,9 +4,9 @@ stty -echo 2>/dev/null
 L='abcdefghijkTRMX0123456789$#*+=<>'
 was=
 q=0
-# Asleep for $1 seconds, or until the pane changes size.
+# Asleep for $1 seconds, or until the pane has another size than the one drawn.
 trap : WINCH
-rest() { sleep $1 & wait $!; kill $! 2>/dev/null; }
+rest() { [ "$COLUMNS $LINES" = "$was" ] || return; sleep $1 & wait $!; kill $! 2>/dev/null; }
 while :; do
   if [ "$COLUMNS $LINES" != "$was" ]; then was="$COLUMNS $LINES"; printf '\033[2J'; fi
   o= x=1

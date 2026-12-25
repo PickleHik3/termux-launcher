@@ -4,6 +4,7 @@ stty -echo 2>/dev/null
 # Five rows a digit, three dots a row, as octal: 7 is all three.
 D=75557111117174771717557117471774757711117575775717
 draw() {
+  was="$COLUMNS $LINES"
   s=$(date +%H%M)
   c=$COLUMNS r=$LINES w=1 p=
   [ $c -ge 42 ] && w=2
@@ -32,9 +33,9 @@ draw() {
   n=$(((c - ${#1}) / 2)); [ $n -lt 0 ] && n=0
   printf '\033[%d;%dH\033[0;36m%s' $((t + 7)) $((n + 1)) "$1"
 }
-# Asleep for $1 seconds, or until the pane changes size.
+# Asleep for $1 seconds, or until the pane has another size than the one drawn.
 trap : WINCH
-rest() { sleep $1 & wait $!; kill $! 2>/dev/null; }
+rest() { [ "$COLUMNS $LINES" = "$was" ] || return; sleep $1 & wait $!; kill $! 2>/dev/null; }
 while :; do
   draw "$1"
   s=$(date +%S)

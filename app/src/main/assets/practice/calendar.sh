@@ -5,6 +5,7 @@ today=$(printf '\033[1;30;46m')
 off=$(printf '\033[0m')
 put() { printf '\033[%d;%dH%s' $1 $2 "$3"; }
 draw() {
+  was="$COLUMNS $LINES"
   x=$(((COLUMNS - 21) / 2 + 1)); [ $x -lt 1 ] && x=1
   y=$(((LINES - 9) / 2 + 1)); [ $y -lt 1 ] && y=1
   n=$(((22 - ${#1}) / 2)); [ $n -lt 0 ] && n=0
@@ -22,9 +23,9 @@ draw() {
     y=$((y + 1))
   done
 }
-# Asleep for $1 seconds, or until the pane changes size.
+# Asleep for $1 seconds, or until the pane has another size than the one drawn.
 trap : WINCH
-rest() { sleep $1 & wait $!; kill $! 2>/dev/null; }
+rest() { [ "$COLUMNS $LINES" = "$was" ] || return; sleep $1 & wait $!; kill $! 2>/dev/null; }
 while :; do
   draw "$1" "$2" "$3"
   rest 86400

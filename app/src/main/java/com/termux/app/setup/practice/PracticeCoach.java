@@ -93,10 +93,14 @@ public final class PracticeCoach {
         /** Where the user goes after it: Home, else the pane that was in front, else a terminal of theirs. */
         boolean toHome;
         long toPane;
-        /** When the card last said something new. */
-        long saidAtMs;
+        /** Since when nothing happened: no touch, no key, no new card and no coming back to it. */
+        long stillSinceMs;
+        /** Whether the user did something of their own since the card last said something new. */
+        boolean moved;
         /** Being left: an activity built again in the middle of that leaves too, with no card. */
         boolean ending;
+        /** Left with the card's own button, which says that the practice windows close. */
+        boolean asked;
     }
 
     @Nullable private static Run sRun;
@@ -200,12 +204,12 @@ public final class PracticeCoach {
         mLanding = false;
         if (sRun == null || mView != null) return;
         PracticeView view = new PracticeView(mLauncher.activity(), new PracticeView.Listener() {
-            @Override public void onLeave() { end(); }
+            @Override public void onLeave() { end(true); }
             @Override public void onShowMe() { showMe(); }
         });
         if (!WindowLayers.add(mLauncher.activity(), WindowLayer.NOTICES, view, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))) {
-            end();
+            end(false);
             return;
         }
         mView = view;
@@ -221,12 +225,26 @@ public final class PracticeCoach {
     public void setInFront(boolean inFront) {
         mInFront = inFront;
         mHandler.removeCallbacksAndMessages(null);
+        // Time away is not time left alone.
+        if (inFront && sRun != null) sRun.stillSinceMs = SystemClock.uptimeMillis();
         if (mView == null) {
             if (!inFront || mLanding || mEnding || sRun == null) return;
-            if (sRun.ending) end();
+            if (sRun.ending) end(false);
             else show();
         } else if (inFront) look();
         else mView.stop();
+    }
+
+    /** A touch or a key, anywhere on the launcher. */
+    public void touched() {
+        touchedAt(SystemClock.uptimeMillis());
+    }
+
+    private static void touchedAt(long ms) {
+        Run run = sRun;
+        if (run == null || ms <= run.stillSinceMs) return;
+        run.stillSinceMs = ms;
+        run.moved = true;
     }
 
     /** The activity goes; the run stays for the next one. */
@@ -245,14 +263,19 @@ public final class PracticeCoach {
             return;
         }
         mLeft = then;
-        end();
+        end(false);
     }
 
-    /** Practice is over: the user's own place comes up and the practice windows close behind it. */
-    private void end() {
+    /**
+     * Practice is over: the user's own place comes up and the practice windows close behind it. Unless
+     * it was {@code asked} for on the card, whoever is busy with something of their own stays there, and
+     * so does a terminal they used.
+     */
+    private void end(boolean asked) {
         Run run = sRun;
         if (run == null || mEnding) return;
         run.ending = true;
+        run.asked |= asked;
         mHandler.removeCallbacksAndMessages(null);
         PracticeView view = mView;
         mView = null;
@@ -262,16 +285,26 @@ public final class PracticeCoach {
         // With no launcher to end it on, the next one to come to the front does.
         if (desktop == null || root == null) return;
         mEnding = true;
-        if (mLauncher.overview().isOpen()) mLauncher.overview().close();
-        if (run.toHome) desktop.home();
-        else if (!desktop.focusPane(run.toPane)) ownTerminal(desktop, numberOf(desktop, run));
+        if (!staysHere(desktop, run)) {
+            if (mLauncher.overview().isOpen()) mLauncher.overview().close();
+            if (run.toHome) desktop.home();
+            else if (!desktop.focusPane(run.toPane)) ownTerminal(desktop, numberOf(desktop, run));
+        }
         LandingWatch.await(root, desktop::pagesAreMoving, () -> {
             if (mReleased) return;
-            if (run.windows != null) desktop.closeMadeUp(run.windows);
+            if (run.windows != null) desktop.closeMadeUp(run.windows, run.asked);
             desktop.holdSavedForm(false);
             ended();
             mLauncher.landed();
         });
+    }
+
+    /** Whether the user is at something of their own, which practice ending by itself must not take them from. */
+    private static boolean staysHere(@NonNull TilingDesktop desktop, @NonNull Run run) {
+        if (run.asked || !run.moved) return false;
+        Place front = desktop.front();
+        return front.isHome() || run.windows == null || front.workspaceNumber() != numberOf(desktop, run)
+            || desktop.outlives(run.windows, desktop.frontFocusedPaneId(), false);
     }
 
     private void ended() {
@@ -312,22 +345,23 @@ public final class PracticeCoach {
             TerminalState terminal = mLauncher.terminal();
             if (terminal == TerminalState.FAILED || terminal == TerminalState.UNSUPPORTED
                 || terminal == TerminalState.READY && !open(desktop, false)) {
-                end();
+                end(false);
                 return;
             }
         } else if (numberOf(desktop, run) == 0) {
             // Every practice window was closed by hand: enough was learnt.
-            end();
+            end(false);
             return;
         }
         Practice practice = run.practice;
         if (practice != null) {
+            touchedAt(desktop.lastTypedMs());
             int at = practice.at();
             if (practice.see(read(desktop, numberOf(desktop, run)))) {
                 if (practice.at() != at) mView.praise();
                 say();
-            } else if (practice.endsAfter(SystemClock.elapsedRealtime() - run.saidAtMs)) {
-                end();
+            } else if (practice.endsAfter(SystemClock.uptimeMillis() - run.stillSinceMs)) {
+                end(false);
                 return;
             } else if (mView.isShowing() && where(practice.say(), mAim)) mView.aim(mAim);
         }
@@ -366,7 +400,8 @@ public final class PracticeCoach {
         Context context = mLauncher.activity();
         Practice practice = run.practice;
         Practice.Say say = practice == null ? Practice.Say.WAIT : practice.say();
-        run.saidAtMs = SystemClock.elapsedRealtime();
+        run.stillSinceMs = SystemClock.uptimeMillis();
+        run.moved = false;
         view.stop();
         mHandler.removeCallbacks(mHint);
         boolean done = say == Practice.Say.DONE;

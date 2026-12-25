@@ -92,8 +92,9 @@ while you read; a line at the top says when it is ready.
 
 **Practice** then starts by itself, on the launcher as it is: a few made-up windows, and a card that
 says the next move. **Show me** makes the move for you and **Skip** ends the practice. When it is over
-those windows close and your own layout opens; a program you started among them stays. It starts
-again from **Settings → System → About & help → Getting around**.
+those windows close and your own layout opens; a program you started among them stays. Left alone it
+ends by itself, and then a terminal you typed in stays too. It starts again from
+**Settings → System → About & help → Getting around**.
 
 A new install starts with this:
 
