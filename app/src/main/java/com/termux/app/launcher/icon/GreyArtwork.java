@@ -3,9 +3,11 @@ package com.termux.app.launcher.icon;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -47,6 +49,12 @@ final class GreyArtwork {
         }
     }
 
+    /** {@code colour} as the grey it is drawn in, its alpha kept. */
+    static int of(int colour) {
+        int grey = Math.round(THIRD * (Color.red(colour) + Color.green(colour) + Color.blue(colour)));
+        return Color.argb(Color.alpha(colour), grey, grey, grey);
+    }
+
     /** {@code source} drawn grey; its own copy, since a layer belongs to the icon it came in. */
     @Nullable
     private static Drawable layer(@NonNull Resources resources, @Nullable Drawable source) {
@@ -70,6 +78,7 @@ final class GreyArtwork {
     /** Draws what it wraps in grey, holding no pixels of its own. */
     private static final class Grey extends DrawableWrapper {
         private final Paint grey = greyPaint();
+        private final RectF box = new RectF();
         /** A tint asked of this drawable goes over the grey, not under it. */
         @Nullable private Paint tint;
 
@@ -78,8 +87,10 @@ final class GreyArtwork {
         }
 
         @Override public void draw(@NonNull Canvas canvas) {
-            int outer = tint == null ? canvas.save() : canvas.saveLayer(null, tint);
-            canvas.saveLayer(null, grey);
+            // Bounded: a layer without bounds is as large as the canvas it is drawn on.
+            box.set(getBounds());
+            int outer = tint == null ? canvas.save() : canvas.saveLayer(box, tint);
+            canvas.saveLayer(box, grey);
             super.draw(canvas);
             canvas.restoreToCount(outer);
         }

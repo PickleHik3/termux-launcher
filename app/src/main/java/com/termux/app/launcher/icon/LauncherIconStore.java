@@ -186,6 +186,11 @@ public final class LauncherIconStore {
         this.monochrome = monochrome;
     }
 
+    /** Whether the artwork handed out is grey, for what is drawn onto it. */
+    public boolean isMonochrome() {
+        return monochrome;
+    }
+
     /**
      * {@code artwork} as every surface shows it: in grey under Monochrome icons. For an icon an
      * entry is to carry itself; what the store loads is dressed already.

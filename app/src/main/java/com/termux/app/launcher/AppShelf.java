@@ -411,6 +411,11 @@ public final class AppShelf {
                         @NonNull LauncherAppEntry entry) {
                     return LauncherAppDataProvider.getInstance(getContext()).icons().artworkDetailed(entry);
                 }
+
+                @Override
+                public boolean monochrome() {
+                    return LauncherAppDataProvider.getInstance(getContext()).icons().isMonochrome();
+                }
             });
         // Binds icons without rendering on the main thread: an icon the cache holds binds at once, a
         // missing one is rendered on the icon thread — into the same budgeted caches — and fades in
