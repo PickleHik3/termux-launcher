@@ -45,6 +45,13 @@ public class TaiModelCatalogTest {
     }
 
     @Test
+    public void everyModelIsCheckedAgainstAChecksumOnceDownloaded() {
+        for (TaiModelCatalog.CatalogEntry entry : TaiModelCatalog.entries().values()) {
+            assertTrue(entry.modelId, entry.sha256 != null && entry.sha256.matches("[0-9a-f]{64}"));
+        }
+    }
+
+    @Test
     public void builtInCatalog_usesCanonicalYamlIdsAndUiMetadata() {
         TaiModelCatalog.CatalogEntry recommended = TaiModelCatalog.get("gemma-4-e2b-it-litert-lm");
 

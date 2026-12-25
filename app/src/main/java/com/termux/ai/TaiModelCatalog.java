@@ -175,12 +175,14 @@ public final class TaiModelCatalog {
         entries.put(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT, liteRtAvailable(
             TaiModelRegistry.MODEL_GEMMA_4_E2B_IT, "Gemma 4 E2B IT", "general_multimodal", "recommended_default", true,
             "Fast assistant", "litert-community/gemma-4-E2B-it-litert-lm", "6e5c4f1e395deb959c494953478fa5cec4b8008f",
-            "gemma-4-E2B-it.litertlm", "Apache-2.0", 2_588_147_712L, "2.4 GB", "8GB+", false,
+            "gemma-4-E2B-it.litertlm", "Apache-2.0", 2_588_147_712L,
+            "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", "2.4 GB", "8GB+", false,
             tags("Text", "Vision", "Audio", "Tools"), setOf("text_chat", "image_input", "audio_input", "tool_use", "llm_thinking", "speculative_decoding")));
         entries.put(TaiModelRegistry.MODEL_GEMMA_4_E4B_IT, liteRtAvailable(
             TaiModelRegistry.MODEL_GEMMA_4_E4B_IT, "Gemma 4 E4B IT", "general_multimodal", "premium_default", false,
             "Coding and reasoning", "litert-community/gemma-4-E4B-it-litert-lm", "28299f30ee4d43294517a4ac93abd6163412f07f",
-            "gemma-4-E4B-it.litertlm", "Apache-2.0", 3_659_530_240L, "3.7 GB", "12GB+", false,
+            "gemma-4-E4B-it.litertlm", "Apache-2.0", 3_659_530_240L,
+            "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0", "3.7 GB", "12GB+", false,
             tags("Text", "Vision", "Audio", "Code", "Reasoning", "Tools"),
             setOf("text_chat", "image_input", "audio_input", "tool_use", "code", "reasoning", "llm_thinking", "speculative_decoding")));
         // The built-in catalogue is deliberately short: the two Gemma 4 chat models above, the
@@ -418,12 +420,12 @@ public final class TaiModelCatalog {
 
     private static CatalogEntry liteRtAvailable(String id, String name, String jobGroup, String priority, boolean recommended,
                                                  String role, String repo, String revision, String file, String license, long size,
-                                                 String sizeEstimate, String ramTier, boolean gated, LinkedHashSet<String> displayTags,
+                                                 String sha256, String sizeEstimate, String ramTier, boolean gated, LinkedHashSet<String> displayTags,
                                                  LinkedHashSet<String> capabilities) {
         return entry(id, name, role, repo, revision, file, license, size, gated, TaiModelSpec.BACKEND_LITERT_LM,
             TaiModelSpec.FORMAT_LITERTLM, "gemma", null,
             TaiModelSpec.defaultEndpointContextWindowFor(id, TaiModelSpec.BACKEND_LITERT_LM),
-            ramGb(ramTier), null, capabilities,
+            ramGb(ramTier), sha256, capabilities,
             jobGroup, priority, displayTags, sizeEstimate, ramTier, recommended, true, "");
     }
 
