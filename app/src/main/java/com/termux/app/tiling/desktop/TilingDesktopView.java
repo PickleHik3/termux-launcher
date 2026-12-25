@@ -5475,6 +5475,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             this.atBottom = atBottom;
         }
 
+        /** This line over a pane that ends {@code leftPx} and {@code rightPx} short of the room's sides. */
+        @NonNull BareLine over(float leftPx, float rightPx) {
+            return new BareLine(top, Math.round(left - leftPx), Math.round(right - rightPx), cornerPx, atBottom);
+        }
+
         @Override public boolean equals(Object o) {
             if (!(o instanceof BareLine)) return false;
             BareLine b = (BareLine) o;

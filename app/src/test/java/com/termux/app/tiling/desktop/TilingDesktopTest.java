@@ -649,6 +649,38 @@ public class TilingDesktopTest {
         assertTrue("its turn came", terminal.isPaneOnScreen());
     }
 
+    /** Beside a rail the title line lost the capsules' column twice: its menu pill stood a column's width short of its end. */
+    @Test public void aFoldedPanesTitleLineReachesTheCapsulesColumn() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        idle();
+        float[] pads = lineEnds(desktop, 0, 1000);
+        for (boolean onLeft : new boolean[] {false, true}) {
+            desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(onLeft ? 100f : 0f, onLeft ? 0f : 100f, 0f));
+            int left = onLeft ? 110 : 0;
+            int right = onLeft ? 1000 : 890;
+            desktop.setTitleLineBand(new android.graphics.Rect(left, 60, right, 100), 0f, false);
+            idle();
+            assertArrayEquals("rail left " + onLeft, pads, lineEnds(desktop, left, right), 1f);
+        }
+    }
+
+    /** How far in from a title line's ends the front pane's name starts and its menu pill ends. */
+    private float[] lineEnds(TilingDesktop desktop, int left, int right) {
+        TilingDesktopView.PaneFrame front = frame(desktop, desktop.stack().focusedPaneId());
+        assertTrue("wears the line", front.inLine());
+        int[] at = new int[2];
+        front.getLocationInWindow(at);
+        android.graphics.Rect name = new android.graphics.Rect();
+        front.mTabBar.tabBounds(0, name);
+        return new float[] {at[0] + name.left - left, right - at[0] - front.mTabBar.pillBox().right};
+    }
+
     /**
      * The developer, 12-26: folded, every pane is its own full-width pane. New terminal still splits
      * the window behind the capsules, and each of its panes stood framed, short of them.

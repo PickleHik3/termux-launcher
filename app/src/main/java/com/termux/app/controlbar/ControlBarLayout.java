@@ -1409,8 +1409,8 @@ public final class ControlBarLayout {
         boolean rail = form.isRail();
         boolean onLeft = rail && railLeft();
         int side = marginPx();
-        // The column's room, and the air a window keeps from it.
-        int column = rail && mFoldRowPx > 0 ? mFoldRowPx + side : 0;
+        // The column's room, and the air a window keeps from it; Docked, what the capsules keep from each other.
+        int column = rail && mFoldRowPx > 0 ? mFoldRowPx + Math.max(side, mBar.foldGapPx()) : 0;
         int lineRoom = rail && !mFullScreen
             ? topLayerGapPx(onLeft) + railEdgeMarginPx(onLeft, side) + thicknessPx(form) + column : 0;
         int lineAhead = !mBar.homeInFront() ? lineRoom : !workspaceForm().isRail() ? 0
