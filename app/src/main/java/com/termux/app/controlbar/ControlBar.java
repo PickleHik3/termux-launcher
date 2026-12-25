@@ -3795,7 +3795,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mTopBarDocked && b - t != ob - ot && mAzRowListener != null) mAzRowListener.run();
         });
         // Wherever the bar stands after a layout pass, the line stands under it, or in its place.
-        chromeLayer.getViewTreeObserver().addOnGlobalLayoutListener(this::placeTitleLine);
+        com.termux.app.window.LayoutWatch.follow(chromeLayer, this::placeTitleLine);
         bar.setPinnedApps(pinnedCopies());
         bar.setFrequentTiles(this::frequentTile);
         bar.setFrequentApps(frequentApps(true), false);

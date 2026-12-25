@@ -1204,6 +1204,35 @@ public class ControlBarFullScreenTest {
         assertEquals("not one resize on the trip", 0, resized[0]);
     }
 
+    /** After a reload the last activity's pass dressed the next one's keyboard, which then held that activity. */
+    @Test
+    public void aPassStillPostedAsTheActivityGoesTouchesNothing() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        lay(host);
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+
+        keyboard.headingUp = false;
+        layout.post();
+        layout.release();
+        keyboard.runPosted();
+        lay(host);
+        assertEquals(height, workspaces.getHeight());
+    }
+
     /**
      * Pong 12-16: Full screen from the palette reached the shell as two sizes (69, 60, 85 rows).
      * The palette puts away the keyboard it raised as the action runs, and the keyboard is still

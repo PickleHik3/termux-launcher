@@ -338,7 +338,10 @@ public class LorieView extends SurfaceView implements InputStub {
 
     {
         getHolder().addCallback(mSurfaceCallback);
-        clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        // The application's: Android keeps hold of a manager listened to after the listener is gone,
+        // and an activity's own manager keeps the activity.
+        clipboard = (ClipboardManager) getContext().getApplicationContext()
+            .getSystemService(Context.CLIPBOARD_SERVICE);
 
         setFocusable(true);
         setFocusableInTouchMode(true);

@@ -2662,8 +2662,10 @@ public final class TermuxInAppKeyboard {
         if (mWatchedClipboard != null || mStopped || mHost == null)
             return;
         View container = requireContainer();
-        ClipboardManager clipboard =
-            (ClipboardManager) container.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        // The application's: Android keeps hold of a manager listened to after the listener is gone,
+        // and an activity's own manager keeps the activity.
+        ClipboardManager clipboard = (ClipboardManager) container.getContext().getApplicationContext()
+            .getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null)
             return;
         clipboard.addPrimaryClipChangedListener(mClipChangedListener);

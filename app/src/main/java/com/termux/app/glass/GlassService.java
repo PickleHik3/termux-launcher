@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.view.View;
+import android.view.ViewTreeObserver;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -197,12 +198,21 @@ public final class GlassService {
             : mInk.face(screenRect, opacity, tintRgb);
     }
 
-    /** Makes {@code service} the glass service of every surface in {@code decor}'s window. */
+    /**
+     * Makes {@code service} the glass service of every surface in {@code decor}'s window. A recreated
+     * activity gets the window of the one before, whose service the layouts stop telling here.
+     */
     public static void install(@NonNull View decor, @Nullable GlassService service) {
+        ViewTreeObserver layouts = decor.getViewTreeObserver();
+        Object before = decor.getTag(R.id.glass_service);
+        if (before instanceof GlassService)
+            layouts.removeOnGlobalLayoutListener(((GlassService) before).mOnLayout);
         decor.setTag(R.id.glass_service, service);
-        // A layout may put glass beneath glass, or take it away: looked at once the window rests.
-        if (service != null) decor.getViewTreeObserver().addOnGlobalLayoutListener(service::beneathMayMove);
+        if (service != null) layouts.addOnGlobalLayoutListener(service.mOnLayout);
     }
+
+    /** A layout may put glass beneath glass, or take it away: looked at once the window rests. */
+    private final ViewTreeObserver.OnGlobalLayoutListener mOnLayout = this::beneathMayMove;
 
     /** The glass service of the window {@code view} is in; null before one is installed or off a window. */
     @Nullable
