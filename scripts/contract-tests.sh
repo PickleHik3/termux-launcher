@@ -7,7 +7,7 @@
 #   scripts/contract-tests.sh [--regenerate] [--build] [PATTERN...]
 #
 #   --regenerate  rewrite the settings corpus and reference first (after adding or changing a
-#                 declaration), then check
+#                 declaration), and take out of unused-code.txt what is gone or in use, then check
 #   --build       also run :app:assembleDebug
 #   PATTERN       extra :app test filters, e.g. 'com.termux.app.tiling.*'
 #
@@ -27,6 +27,7 @@ APP_CONTRACTS=(
     com.termux.app.chrome.OverlayExitStatedTest
     com.termux.app.chrome.TrmxBackOrderSourceTest
     com.termux.app.TermuxActivityOnlyShrinksTest
+    com.termux.app.UnusedCodeTest
     com.termux.app.look.OneLookSourceTest
     com.termux.app.activities.SettingsDoorSourceTest
     com.termux.app.wall.WallDisplaySeamSourceTest
@@ -66,10 +67,11 @@ shared_args=()
 for t in "${SHARED_CONTRACTS[@]}"; do shared_args+=(--tests "$t"); done
 
 if [ "$regenerate" = 1 ]; then
-    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 gw -q :app:testDebugUnitTest \
+    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 REGENERATE_UNUSED_CODE=1 gw -q :app:testDebugUnitTest \
+        --tests com.termux.app.UnusedCodeTest \
         --tests com.termux.app.settings.SettingsCorpusTest \
         --tests com.termux.app.settings.SettingsReferenceTest > /dev/null 2>&1
-    echo "regenerated the settings corpus and reference (commit them)"
+    echo "regenerated the settings corpus and reference, and unused-code.txt (commit them)"
 fi
 
 tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testDebugUnitTest "${app_args[@]}")
@@ -77,20 +79,27 @@ tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testDebugUnitTe
 
 LOG=$ROOT/build/contract-tests.log
 mkdir -p "$ROOT/build"
+started=$(date +%s)
 gw --continue "${tasks[@]}" > "$LOG" 2>&1
 code=$?
 
-python3 -I - "$ROOT" <<'PY'
-import glob, sys, xml.etree.ElementTree as E
-root = sys.argv[1]
+python3 -I - "$ROOT" "$started" <<'PY'
+import glob, os, sys, xml.etree.ElementTree as E
+root, started = sys.argv[1], int(sys.argv[2])
 bad = []
+unused = []
 for m in ('app', 'termux-shared'):
     for p in glob.glob(f'{root}/{m}/build/test-results/testDebugUnitTest/*.xml'):
+        if os.path.getmtime(p) < started:  # an earlier run's: this one did not get to its tests
+            continue
         r = E.parse(p).getroot()
         if int(r.get('failures')) + int(r.get('errors')):
             bad.append(r.get('name'))
+            if r.get('name').endswith('.UnusedCodeTest'):  # its message names the code and what to do
+                unused = [f.get('message') or '' for f in r.iter('failure')]
 for name in sorted(bad):
     print('FAILED', name)
+print('\n'.join(unused), end='\n' if unused else '')
 if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
