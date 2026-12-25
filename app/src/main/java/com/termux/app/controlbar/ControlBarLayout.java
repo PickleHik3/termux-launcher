@@ -1092,11 +1092,12 @@ public final class ControlBarLayout {
     /**
      * The lowest the bar's drawn top goes while it rides the keyboard, above the host's bottom:
      * standing on Android's navigation (or the pill's band) at its gap, at its thinnest rows (the
-     * one row the fold ends on). A page laid out this low never ends above the bar mid-ride.
+     * one row the fold ends on). A page laid out this low never ends above the bar mid-ride. With
+     * Android's keyboard on its way up the host is shorter already, and the bar starts below it.
      */
     public int rideFloorAbovePx() {
         ControlBarForm form = mBar.form();
-        return floorPx() + marginPx()
+        return floorPx() + marginPx() - (mImeLiftPx < 0f ? mImeTakePx : 0)
             + Math.min(thicknessPx(form), thicknessPx(ControlBarForm.ONE_ROW, true));
     }
 

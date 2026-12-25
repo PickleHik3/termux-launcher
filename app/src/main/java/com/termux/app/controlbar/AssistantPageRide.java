@@ -34,7 +34,7 @@ public final class AssistantPageRide {
      * @param standsOnRowBar the page is in front on a row-form bar (false: uncut)
      * @param crossing a page crossing runs: never a ride
      * @param barRides the bar is off its rest on the keyboard's travel
-     * @param laidOutInsetPx the page's inset as last laid out, -1 before its first layout
+     * @param laidOutInsetPx the page's inset as last laid out ({@link PageKeyboardRide#NOT_LAID_OUT} before)
      * @param barTopAbovePx the bar outline's drawn top above the wall's bottom
      */
     public void step(boolean standsOnRowBar, boolean crossing, boolean barRides,

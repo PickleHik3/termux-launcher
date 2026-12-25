@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.controlbar.PageKeyboardRide;
+
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -28,8 +30,8 @@ public class AssistantRideAdapterTest {
         int floor;
         float top;
         int rest;
-        int laidOut = -1;
-        int written = -1;
+        int laidOut = PageKeyboardRide.NOT_LAID_OUT;
+        int written = PageKeyboardRide.NOT_LAID_OUT;
         int writes;
         int cut;
         boolean inLayout;
@@ -60,7 +62,7 @@ public class AssistantRideAdapterTest {
 
         /** The wall's layout pass, when a room is waiting: lays it out, then the page's listener. */
         void layout() {
-            if (written < 0 || written == laidOut) return;
+            if (written == laidOut) return;
             inLayout = true;
             laidOut = written;
             if (relaid != null) relaid.run();
@@ -126,6 +128,31 @@ public class AssistantRideAdapterTest {
         for (int gap : new int[] {0, 18}) {
             ride(250 + gap, 1100 + gap, 300 + gap, false);
         }
+    }
+
+    /** The wall is laid out for all of Android's keyboard from the first frame, the bar still below its bottom. */
+    @Test public void androidsKeyboardShortensTheWallAndThePageStillEndsOnTheBar() {
+        Scene s = new Scene();
+        AssistantRideAdapter adapter = new AssistantRideAdapter(s, s);
+        s.floor = 284;
+        s.rest = 399;
+        s.top = 399;
+        s.setRoomPx(adapter.wallInsetPx(s.rest));
+        s.layout();
+        s.floor -= 820;
+        s.rest = 336;
+        s.riding = true;
+        for (s.top = 399 - 820; s.top < 336; s.top += 37) {
+            adapter.apply();
+            s.layout();
+            check(s, "the bar's top at " + s.top);
+        }
+        s.top = 336;
+        s.riding = false;
+        adapter.apply();
+        s.layout();
+        assertEquals(336, s.laidOut);
+        assertEquals(0, s.cut);
     }
 
     @Test public void railNeverRides() {

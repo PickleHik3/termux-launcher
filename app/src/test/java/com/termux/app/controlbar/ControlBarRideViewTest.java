@@ -187,6 +187,8 @@ public class ControlBarRideViewTest {
             float below = drawnBottom() - up;
             assertEquals("on the keyboard, or the band while that is higher, at " + shown,
                 keyboard - Math.max(shown, pill), below, 0.5f);
+            assertTrue("a page laid out for the ride reaches the Dock at " + shown,
+                layout.rideFloorAbovePx() <= layout.drawnTopAbovePx());
             settle();
             assertEquals("a layout on the way moves nothing", below, drawnBottom() - up, 0.5f);
         }

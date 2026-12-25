@@ -2434,14 +2434,13 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * How far each page of {@code kind} ends above the wall's bottom (PageRoom: the room that
-     * page's own rest leaves its content). Compared before it is set, so a pass that finds the
-     * rest unchanged asks for no layout.
+     * page's own rest leaves its content); below 0 it reaches past it, on a ride. Compared before
+     * it is set, so a pass that finds the rest unchanged asks for no layout.
      */
     public void setPageBottomInsetPx(@NonNull PageKind kind, int px) {
         kind = kind.roomKind();
-        int inset = Math.max(0, px);
-        if (inset == mPageBottomInsetPx[kind.ordinal()]) return;
-        mPageBottomInsetPx[kind.ordinal()] = inset;
+        if (px == mPageBottomInsetPx[kind.ordinal()]) return;
+        mPageBottomInsetPx[kind.ordinal()] = px;
         requestLayout();
     }
 
@@ -2473,17 +2472,17 @@ public final class PaneWallLayout extends ViewGroup
     /**
      * The bottom inset each kind's page was last laid out at ({@link #pageBottomInsetPx} as the
      * last layout pass read it): a set inset lands a pass later, and what draws against the page
-     * on the frames between reads where it stands, not where it is going. -1 before its first.
+     * on the frames between reads where it stands, not where it is going.
      */
     private final int[] mLaidOutBottomInsetPx = laidOutInsetsNone();
 
     private static int[] laidOutInsetsNone() {
         int[] insets = new int[PageKind.values().length];
-        java.util.Arrays.fill(insets, -1);
+        java.util.Arrays.fill(insets, com.termux.app.controlbar.PageKeyboardRide.NOT_LAID_OUT);
         return insets;
     }
 
-    /** {@code kind}'s page's bottom inset as last laid out; -1 before its first layout. */
+    /** {@code kind}'s page's bottom inset as last laid out ({@code PageKeyboardRide.NOT_LAID_OUT} before). */
     public int laidOutPageBottomInsetPx(@NonNull PageKind kind) {
         return mLaidOutBottomInsetPx[kind.roomKind().ordinal()];
     }

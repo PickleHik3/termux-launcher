@@ -1,10 +1,12 @@
 package com.termux.app.assistant;
 
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.PageKeyboardRide;
 import com.termux.app.page.PageKind;
 import com.termux.app.wall.PaneWallLayout;
 
@@ -14,14 +16,19 @@ public final class AssistantRideSeat implements AssistantRideAdapter.Seat {
     /** The wall, null before it is built. */
     public interface Wall { @Nullable PaneWallLayout get(); }
 
+    /** What cuts the wall at its own bounds, null before it is built. */
+    public interface Band { @Nullable ViewGroup get(); }
+
     private final Wall source;
+    private final Band band;
     @Nullable private View watched;
     @Nullable private Runnable relaid;
     private final View.OnLayoutChangeListener listener =
         (v, l, t, r, b, ol, ot, or, ob) -> { if (relaid != null) relaid.run(); };
 
-    public AssistantRideSeat(@NonNull Wall source) {
+    public AssistantRideSeat(@NonNull Wall source, @NonNull Band band) {
         this.source = source;
+        this.band = band;
     }
 
     @Nullable
@@ -35,7 +42,8 @@ public final class AssistantRideSeat implements AssistantRideAdapter.Seat {
 
     @Override public int laidOutInsetPx() {
         PaneWallLayout wall = source.get();
-        return wall == null ? -1 : wall.laidOutPageBottomInsetPx(PageKind.ASSISTANT);
+        return wall == null ? PageKeyboardRide.NOT_LAID_OUT
+            : wall.laidOutPageBottomInsetPx(PageKind.ASSISTANT);
     }
 
     @Override public void setRoomPx(int px) {
@@ -56,6 +64,10 @@ public final class AssistantRideSeat implements AssistantRideAdapter.Seat {
     @Override public void setCutPx(int px) {
         AssistantPageView view = page();
         if (view != null) view.setKeyboardRidePx(px);
+        // Laid out past the wall's bottom, the page shows there too.
+        ViewGroup cuts = band.get();
+        int inset = laidOutInsetPx();
+        if (cuts != null) cuts.setClipChildren(inset >= 0 || inset == PageKeyboardRide.NOT_LAID_OUT);
     }
 
     @Override public void watchLayout(@NonNull Runnable onRelaid) {

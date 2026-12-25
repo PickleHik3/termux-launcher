@@ -58,9 +58,11 @@ public final class SystemImeAnimation {
     /**
      * The layout answers for another keyboard height ({@link Host#laidForImePx}): with an animation
      * about to begin, the stack is held where the keyboard starts from this frame on.
+     *
+     * @return whether it is held
      */
-    public void laidOut() {
-        if (!mPrepared) return;
+    public boolean laidOut() {
+        if (!mPrepared) return false;
         hold();
         // An animation given up before its start reports no end: nothing may hold the stack then.
         mContent.post(() -> {
@@ -69,6 +71,7 @@ public final class SystemImeAnimation {
             mRide.onAnimationEnd();
             mHost.writeRide(0);
         });
+        return true;
     }
 
     /** Holds the stack where the IME starts, not where the layout stands for its end. */

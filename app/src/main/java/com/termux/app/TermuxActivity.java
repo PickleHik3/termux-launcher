@@ -2303,7 +2303,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mImeRide.owns(), imeBottomPx));
             if (imeBottomPx != mLastDispatchedImeBottomPx) {
                 mLastDispatchedImeBottomPx = imeBottomPx;
-                imeAnimation.laidOut();
+                // Written now, ahead of this traversal's layout: the AI page is laid out for the ride.
+                if (imeAnimation.laidOut()) mKeyboardRenderer.apply();
                 // The popups in the layer stand above the keyboard; placed after this dispatch.
                 com.termux.app.launcher.popup.LayerPopups popups =
                     com.termux.app.launcher.popup.LayerPopups.of(v);
@@ -15030,7 +15031,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // landing lays it out no more.
         int laidOutRoomPx = Integer.MAX_VALUE;
         for (com.termux.app.page.PageKind kind : ROOM_KINDS)
-            laidOutRoomPx = Math.min(laidOutRoomPx, wall.pageBottomInsetPx(kind));
+            laidOutRoomPx = Math.min(laidOutRoomPx, Math.max(0, wall.pageBottomInsetPx(kind)));
         mKeyboardRenderer.setRooms(wall.pageBottomInsetPx(com.termux.app.page.PageKind.HOME),
             home ? wall.pageBottomInsetPx(com.termux.app.page.PageKind.TERMINAL)
                 : frontRoomPx);
@@ -15070,7 +15071,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.assistant.AssistantRideAdapter mAssistantRide =
         new com.termux.app.assistant.AssistantRideAdapter(new AssistantRideBar(),
             new com.termux.app.assistant.AssistantRideSeat(
-                () -> mPaneWallController == null ? null : mPaneWallController.wall()));
+                () -> mPaneWallController == null ? null : mPaneWallController.wall(),
+                () -> findViewById(R.id.terminal_canvas_band)));
 
     /** What the AI page's ride reads of the bar and the window. */
     private final class AssistantRideBar implements com.termux.app.assistant.AssistantRideAdapter.Bar {
