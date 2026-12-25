@@ -419,6 +419,61 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertNull("the launcher is behind another app", host.shellInFront());
     }
 
+    /** The wall says Home under every Workspace, so dictation goes by the pane in front, not by it. */
+    @Test
+    public void dictatedTextIsTypedIntoTheTerminalInFrontOfAWorkspace() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertFalse("Home has no terminal to type into", typeDictated("ls"));
+
+        assertTrue(desktop.adoptShell(runningShell(), true));
+
+        assertEquals(PageKind.HOME, ReflectionHelpers.callInstanceMethod(mActivity, "currentWallPage"));
+        assertTrue(typeDictated("ls"));
+    }
+
+    /**
+     * A Float on Home keeps the desktop's focus while the AI page is in front, and after a Home
+     * press took the keys from it: dictated text goes to it only while it has them.
+     */
+    @Test
+    public void dictatedTextGoesToAHomeFloatOnlyWhileItHasTheKeys() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        com.termux.terminal.TerminalSession shell = runningShell();
+        com.termux.app.terminal.TerminalPaneController panes = new com.termux.app.terminal.TerminalPaneController(
+            ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+            mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
+        ReflectionHelpers.setField(mActivity, "mPaneController", panes);
+        com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
+        long id = stack.openIn(com.termux.app.tiling.Place.home(0),
+            com.termux.app.tiling.PaneSpec.shell(null), true);
+        java.util.Map<Long, String> shells = ReflectionHelpers.getField(desktop, "mShells");
+        shells.put(id, shell.mHandle);
+        commitPage(PageKind.HOME);
+        assertSame("the desktop names the Float", shell, desktop.frontShell());
+        assertFalse("without the keys", typeDictated("ls"));
+
+        com.termux.app.terminal.HostedOwner owner = com.termux.app.terminal.HostedOwner.workspacePane(id);
+        panes.openHostedFloat(shell, owner);
+        // focusHomeFloat() itself wants the Float laid out on screen.
+        com.termux.app.terminal.TerminalFocus focus = ReflectionHelpers.getField(panes, "mFocus");
+        focus.focus(com.termux.app.terminal.TerminalFocus.Target.hosted(owner),
+            com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        assertTrue("with them", typeDictated("ls"));
+
+        commitPage(PageKind.ASSISTANT);
+        assertFalse("the AI page is in front of it", typeDictated("ls"));
+    }
+
+    private boolean typeDictated(String text) {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "typeVoiceText",
+            ReflectionHelpers.ClassParameter.from(String.class, text));
+    }
+
+    private void commitPage(PageKind kind) {
+        com.termux.app.page.Pages pages = ReflectionHelpers.getField(mActivity, "mPages");
+        pages.recordCommit(1, kind);
+    }
+
     /** Mouse mode's touchpad, Back to the app and the display's return after a stop all ask this. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test

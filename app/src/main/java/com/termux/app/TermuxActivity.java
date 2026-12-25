@@ -264,7 +264,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPaneWallController.displayWindow() != null) mPaneWallController.displayWindow().dismissControls();
         }
         ensureHelpController(content);
-        mHelpController.show(currentWallPlace());
+        mHelpController.show(placeInFront());
     }
 
     /**
@@ -275,7 +275,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void openHelpScreen(@Nullable com.termux.app.page.PageKind place,
                                 @Nullable String topicId) {
         android.content.Intent intent = com.termux.app.help.HelpActivity.intent(this,
-            place == null ? currentWallPlace() : place, topicId,
+            place == null ? placeInFront() : place, topicId,
             topicId == null ? mHelpScreenNavigation : null);
         mHelpScreenNavigation = null;
         if (mHelpScreenLauncher != null) mHelpScreenLauncher.launch(intent);
@@ -317,7 +317,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ViewGroup content = findViewById(android.R.id.content);
         if (content == null) return;
         ensureHelpController(content);
-        com.termux.app.page.PageKind place = currentWallPlace();
+        com.termux.app.page.PageKind place = placeInFront();
         switch (action) {
             case com.termux.app.help.HelpActivity.ACTION_EXPLORE:
                 mHelpController.exploreFromHelpScreen(place, null, false);
@@ -3238,7 +3238,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences)) return;
         if (setupWizardComesFirst()) return;
         if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
-        if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
+        if (!homePageInFront()) return;
         com.termux.app.setup.GlassResetNudgeCard.showIfDue(this, mPreferences, () -> {
             // Mode back to System, then the window restyled for the new glass and colours.
             String mode = com.termux.app.surfaces.GlassReset.NIGHT_MODE_DEFAULT;
@@ -3259,7 +3259,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!com.termux.app.setup.AppearanceResetCard.isDue(mPreferences)) return;
         if (setupWizardComesFirst()) return;
         if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
-        if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
+        if (!homePageInFront()) return;
         com.termux.app.setup.AppearanceResetCard.showIfDue(this, mPreferences, () -> {
             // The notice waits until the editor this opens has closed: its scrim never covers it.
             mNoticeSequence.resetCardOpened();
@@ -3269,16 +3269,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Home came to the front: the Appearance reset card first when it is due (settling it asks for
-     * the extra-keys notice), else the extra-keys notice, so neither waits for another resume.
+     * the extra-keys notice), else the glass nudge, else the extra-keys notice.
      */
     private void showNoticesOnHomeArrival() {
         View bar = mControlBar == null ? null : mControlBar.view();
         if (bar == null || mPreferences == null) return;
         switch (com.termux.app.setup.NoticeSequence.onHomeArrival(
             com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
+            com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences),
             com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences))) {
             case RESET_CARD:
                 bar.post(this::showAppearanceResetCardIfDue);
+                break;
+            case GLASS_NUDGE:
+                bar.post(this::showGlassResetNudgeIfDue);
                 break;
             case EXTRA_KEYS_NOTICE:
                 bar.post(this::showExtraKeysMovedNoticeIfDue);
@@ -3310,7 +3314,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mNoticeSequence.extraKeysBlocked(mPicker.isOpen() || mEditMode.isOpen())) return;
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
-                currentWallPage() == com.termux.app.page.PageKind.HOME,
+                homePageInFront(),
                 com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
                 setupWizardComesFirst(),
                 mSetupWizard != null && mSetupWizard.isCardSheetShowing())) return;
@@ -13464,7 +13468,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void hide() {
                 PlaceLayoutStore store = placeLayoutStore();
                 if (store != null)
-                    new com.termux.app.place.KeyboardOptions(store, currentWallPlace(),
+                    new com.termux.app.place.KeyboardOptions(store, currentWallPage(),
                         currentPlaceOrientation()).turnOff();
                 if (mInAppKeyboard != null)
                     mInAppKeyboard.hide(
@@ -14314,20 +14318,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable
     private com.termux.app.page.PageKind editorDoorPlace() {
-        com.termux.app.page.PageKind place = currentWallPlace();
+        com.termux.app.page.PageKind place = currentWallPage();
         return place == null ? null : com.termux.app.place.LookScreen.editorLookScreenOf(
             place, useAs().showsHomePage());
-    }
-
-    /**
-     * The place on screen: the wall's page, or the display's place while the Terminal shows the
-     * display window. Before the wall is built the terminal is what a cold start
-     * shows.
-     */
-    @NonNull
-    private com.termux.app.page.PageKind currentWallPlace() {
-        return mPaneWallController == null
-            ? com.termux.app.page.PageKind.TERMINAL : mPaneWallController.currentPage();
     }
 
     /**
@@ -15086,9 +15079,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** {@code kind}'s wall inset at its own rest, under the bar where it stands under one. */
-    private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind kind) {
-        com.termux.app.page.PageKind place = roomPlaceOf(kind);
+    /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
+    private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
+        this::controlBarTopInsetPx;
+
+    /** {@code place}'s wall inset at its own rest, under the bar where it stands under one. */
+    private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind place) {
         // The room and the bar's form on it read the same keyboard: the rest's own.
         boolean keyboardUp = sideRestKeyboardUp(place);
         int room = mRestRoom.px(place, keyboardUp);
@@ -15098,19 +15094,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
         return com.termux.app.controlbar.ControlBarPlacement.wallPageInsetPx(room, mBottomKeptPx,
             keyboardUp, mControlBarTopOfStack);
-    }
-
-    /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
-    private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
-        this::controlBarTopInsetPx;
-
-    /** The place whose rest {@code kind}'s room is read from: a display window is the Terminal's. */
-    @NonNull
-    private com.termux.app.page.PageKind roomPlaceOf(
-            @NonNull com.termux.app.page.PageKind kind) {
-        return kind == com.termux.app.page.PageKind.TERMINAL
-            && mLastWallPage == com.termux.app.page.PageKind.DISPLAY
-            ? com.termux.app.page.PageKind.DISPLAY : kind;
     }
 
     /**
@@ -15608,7 +15591,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case CONTEXT_MENU_APPEARANCE_ID:
                 // The Terminal's card: the terminal is the thing held.
                 openSurfaceEditor(com.termux.app.surfaces.EditorDoor.TERMINAL_SHEET_APPEARANCE
-                    .route(currentWallPlace(), null));
+                    .route(currentWallPage(), null));
                 return true;
             case CONTEXT_MENU_REMOVE_WALLPAPER_ID:
                 setWallpaperModeEnabled(this, !shouldUseWallpaperPassthroughMode());
@@ -17437,10 +17420,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             for (String result : results) {
                 if (result != null && !result.trim().isEmpty()) {
                     // Spoken text goes where typing goes: into the display or an overlay when
-                    // one has claimed it, into the shell it was started from otherwise. Off the
-                    // Terminal place (the Dictate key on Home or Display) there is no shell in
-                    // front, so it goes where ✓ would, or to the clipboard.
-                    if (currentWallPage() != com.termux.app.page.PageKind.TERMINAL) {
+                    // one has claimed it, into the shell it was started from otherwise. With no
+                    // shell in front (the Dictate key on Home or on a display) it goes where ✓
+                    // would, or to the clipboard.
+                    if (dictationShell() == null) {
                         String text = VoiceTextSanitizer.clean(result);
                         if (!text.isEmpty() && !typeVoiceText(text) && copyVoiceText(text))
                             AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_no_target_copied), false);
@@ -17893,16 +17876,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * first whatever has claimed the launcher keyboard's typing — the palette, the drawer's
      * search, a rename, a sheet, or on the Display place the display itself; then, on the Display
      * place without a launcher keyboard, the display through the same bridge; then a focused text
-     * field of the launcher's own (a widget's editor, typed into by the phone's keyboard); and on
-     * the Terminal place the shell in front. Home has no shell in front of it and a display with no server has
-     * nobody listening, so false there, and the caller copies instead.
+     * field of the launcher's own (a widget's editor, typed into by the phone's keyboard); and then
+     * the shell in front ({@link #dictationShell}). Home alone has no shell and a display with no
+     * server has nobody listening, so false there, and the caller copies instead.
      */
     private boolean typeVoiceText(@NonNull String text) {
         String oneLine = VoiceTextSanitizer.oneLine(text);
         juloo.keyboard2.KeyValue value = juloo.keyboard2.KeyValue.makeStringKey(oneLine);
         if (offerToInAppKeyboardInterceptor(value, false, false, false)) return true;
-        com.termux.app.page.PageKind page = currentWallPage();
-        if (page == com.termux.app.page.PageKind.DISPLAY) {
+        if (isDisplayWindowInFront()) {
             // The bridge answers false with no server connected; the terminal behind is never the
             // fallback for text meant for the display.
             return x11KeyboardBridge().interceptKeyValue(value, false, false, false);
@@ -17919,11 +17901,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
         }
-        if (page != com.termux.app.page.PageKind.TERMINAL) return false;
-        TerminalSession session = getCurrentSession();
+        TerminalSession session = dictationShell();
         if (session == null || !session.isRunning()) return false;
         mDictationMarks.type(session, text);
         return true;
+    }
+
+    /**
+     * The shell dictated text goes to now, or null. A recogniser answers before the launcher counts
+     * as visible again, so that is not asked. On Home it is the terminal that has the keys, a
+     * Float's or a widget's: the desktop still names a Float after a Home press took them.
+     */
+    @Nullable
+    private TerminalSession dictationShell() {
+        if (!homeInFrontNow()) return shellOnScreen();
+        return mPaneController == null || !mPages.isCommitted(com.termux.app.page.PageKind.HOME)
+            ? null : mPaneController.getActiveSession();
     }
 
     /**
@@ -18310,8 +18303,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             showVoiceIndicator();
             // Only a shell in front can show where the words will land; the text itself goes
             // wherever ✓ finds a taker, later.
-            mDictationMarks.listen(currentWallPage() == com.termux.app.page.PageKind.TERMINAL
-                ? getCurrentSession() : null);
+            mDictationMarks.listen(dictationShell());
         }
 
         @Override
@@ -21004,10 +20996,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The place on screen, as {@link #currentWallPlace} answers it. */
+    /**
+     * The page the wall is on: Home, the AI page, or the terminal in Terminal only. It is Home under
+     * every Workspace, so for what is in front ask {@link #placeInFront}, {@link #homeInFrontNow} or
+     * {@link #shellInFront}. Before the wall is built the terminal is what a cold start shows.
+     */
     @NonNull
     private com.termux.app.page.PageKind currentWallPage() {
-        return currentWallPlace();
+        return mPaneWallController == null
+            ? com.termux.app.page.PageKind.TERMINAL : mPaneWallController.currentPage();
     }
 
     /** The bridge that types the in-app keyboard's values into X. Built once. */
@@ -21528,6 +21525,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean homeInFrontNow() {
         return mTilingDesktop != null && !mTilingDesktop.isWorkspaceInFront();
+    }
+
+    /** Whether one of Home's own pages is in front: no Workspace over it, and not the AI page. */
+    private boolean homePageInFront() {
+        return homeInFrontNow() && currentWallPage() == com.termux.app.page.PageKind.HOME;
+    }
+
+    /** The place in front: a Workspace's by the pane in front of it, else the page the wall is on. */
+    @NonNull
+    private com.termux.app.page.PageKind placeInFront() {
+        if (mTilingDesktop == null || homeInFrontNow()) return currentWallPage();
+        com.termux.app.tiling.PaneKind pane = mTilingDesktop.frontKind();
+        // A Linux window takes the display's help place (HelpTopics).
+        if (pane == com.termux.app.tiling.PaneKind.DISPLAY || pane == com.termux.app.tiling.PaneKind.LINUX_APP)
+            return com.termux.app.page.PageKind.DISPLAY;
+        if (pane == com.termux.app.tiling.PaneKind.ASSISTANT) return com.termux.app.page.PageKind.ASSISTANT;
+        return com.termux.app.page.PageKind.TERMINAL;
     }
 
     /**
@@ -23518,7 +23532,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The shell the user is looking at, a Float focused on Home included; or null. */
     @Nullable
     private TerminalSession shellInFront() {
-        if (mTilingDesktop == null || !mIsVisible) return null;
+        return mIsVisible ? shellOnScreen() : null;
+    }
+
+    /** The shell of the pane in front, whether or not the launcher itself is; or null. */
+    @Nullable
+    private TerminalSession shellOnScreen() {
+        if (mTilingDesktop == null) return null;
         // The AI page holds none of Home's Floats.
         if (!mTilingDesktop.isWorkspaceInFront()
             && !mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return null;
@@ -27258,6 +27278,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // So does a widget edited in place: the edit is kept, as Done keeps it.
         if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
+        // The wall never left Home under the Workspace, so its settle does not bring the cards.
+        if (home && !was) showNoticesOnHomeArrival();
         if (mInAppKeyboard == null) return;
         // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
         // so unplugging on Home brings nothing back until the Workspace returns.
