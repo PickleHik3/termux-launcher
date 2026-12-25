@@ -149,7 +149,8 @@ float button, or leader+`V`.
 <!-- asked: how do I hide the dock for one pane | full screen hid my dock and I cannot find it | full screen pane -->
 
 - **Maximised** (leader+`Shift+F`) fills the window with the pane; the others wait behind it.
-- **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle.
+- **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle. A floating
+  pane in full screen hides the other floating panes until you leave it.
 
 ## Fold panes into tabs
 <!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs | show one pane at a time -->
