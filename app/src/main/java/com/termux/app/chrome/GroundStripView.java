@@ -1084,13 +1084,17 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /**
      * How a glass at {@code glass}, blurred at {@code blurDp}, whose frame bends, shows a bare
      * window's glass: what {@link #drawUnder} lays into one on the stored frame. A glass over a
-     * window as well as the ground round it takes the picture, which is one with the window's.
+     * window as well as the ground round it takes the picture, which is one with the window's. One
+     * that stands below where the lone window ends at rest (the Dock, the keyboard) never does: a
+     * window sliding past under it would change its colour at once, and back.
      */
     @NonNull
     Shown shown(@NonNull View glass, int blurDp) {
         if (mBareGlass == null || blurDp < mBareGlassBlurDp) return Shown.PICTURE;
         glass.getLocationOnScreen(mGlassAt);
         float meets = MEETS_DP * getResources().getDisplayMetrics().density;
+        Shown ground = blurDp == mBareGlassBlurDp ? Shown.TINT : Shown.NONE;
+        if (mGlassAt[1] >= mBelowTop - meets) return ground;
         for (int i = 0; i < mWindowHoleCount; i++) {
             int at = i * WorkspaceGround.HOLE_STRIDE;
             if (mHoleNow[at] < mGlassAt[0] + glass.getWidth() - meets
@@ -1098,7 +1102,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                 && mHoleNow[at + 1] < mGlassAt[1] + glass.getHeight() - meets
                 && mHoleNow[at + 3] > mGlassAt[1] + meets) return Shown.PICTURE;
         }
-        return blurDp == mBareGlassBlurDp ? Shown.TINT : Shown.NONE;
+        return ground;
     }
 
     /** This view as {@link Shown#TINT} and {@link Shown#NONE} have it, for the Live pictures over it; made when one asks. */
@@ -1124,8 +1128,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private void recordShown(@Nullable RenderNode node, @NonNull Shown shown) {
-        if (node == null) return;
+    private void recordAgain(@Nullable RenderNode node, @NonNull Shown shown) {
+        if (node != null && node.hasDisplayList()) recordShown(node, shown);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private void recordShown(@NonNull RenderNode node, @NonNull Shown shown) {
         node.setPosition(0, 0, getWidth(), getHeight());
         android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), getHeight());
         try {
@@ -1139,9 +1147,10 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     protected void onDraw(@NonNull Canvas canvas) {
         drawAs(canvas, Shown.PICTURE);
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
-        // The Live pictures hold these: they move with the view, not recorded again themselves.
-        recordShown(mShownTint, Shown.TINT);
-        recordShown(mShownNone, Shown.NONE);
+        // The Live pictures hold these: they move with the view, not recorded again themselves. One no
+        // picture holds has lost its list, and is recorded when the next asks (shownTo).
+        recordAgain(mShownTint, Shown.TINT);
+        recordAgain(mShownNone, Shown.NONE);
     }
 
     /** Draws the strip with a bare window's glass as {@code shown} has it. */

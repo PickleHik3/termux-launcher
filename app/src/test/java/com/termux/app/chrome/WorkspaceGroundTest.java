@@ -1048,6 +1048,32 @@ public class WorkspaceGroundTest {
     }
 
     /**
+     * Going Home and back slides the lone window under the Dock, where it does not stand at rest: the
+     * Dock's glass keeps one look all the way, or its colour changed at once as the window came near.
+     */
+    @Test
+    public void theDocksGlassKeepsOneLookWhileALoneWindowSlidesUnderIt() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        LoneWindow window = new LoneWindow(screen, 160f);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackBare(true);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0x80102030);
+        screen.strip.followHoles();
+        View sheet = screen.add(0, 100, 100, 100);
+        for (float slide : new float[] {120f, 60f, 20f, 3f, 0f}) {
+            window.slide = slide;
+            screen.strip.setStackPosition(1f - slide / 160f, false);
+            screen.strip.followHoles();
+            assertEquals(slide + " px short of its place", GroundStripView.Shown.TINT, screen.strip.shown(dock, 10));
+            assertEquals("blurrier, " + slide + " px short", GroundStripView.Shown.NONE, screen.strip.shown(dock, 30));
+        }
+        assertEquals("a sheet the window stands under at rest", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(sheet, 10));
+    }
+
+    /**
      * A glass whose own frame bends (a clear keyboard under a Look with refraction) draws its bend,
      * edge and rim in that frame. Over a bare window no blurrier, the window's glass reaches it as
      * the tint it lays, never as a picture over the frame: that hid the keyboard's whole card on a
