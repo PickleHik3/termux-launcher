@@ -31,7 +31,8 @@ glossary file to read for it.
    probably theirs: retry, don't fix or revert it.
 3. Never commit a `*.zip` (bootstrap zips are gitignored; one cost a history rewrite).
 4. Ask before installing on, force-stopping or sending input to pong, saying why an emulator won't do
-   ([testing](docs/agents/testing.md), "When a check needs pong"), and pass `-s <serial>` to every adb
+   ([testing](docs/agents/testing.md), "When a check needs pong"; for a check, `ad -s pong word` shows
+   whether they have given it until they take it back), and pass `-s <serial>` to every adb
    command (bare `adb` often reaches the phone).
 5. Merging `dev` into an edition branch: read [releasing.md](docs/agents/releasing.md) first.
 
@@ -46,6 +47,12 @@ glossary file to read for it.
   `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
 - To compare with an older version, install its APK, don't build it: `apk-store get v2-redesign^1` prints the
   path ([building](docs/agents/building.md), "An older version").
+- A fix that missed is followed by a look, not by another fix from reading: `dumpsys activity <pkg>`
+  names the views and which are hidden (a hidden parent hides them too); `launcherctl motion-log dump`
+  gives the glass route and the keyboard's owner, once Settings › System › Diagnostics › Motion log is
+  on; a perfetto trace shows what runs on the bad frames ([performance](docs/agents/performance.md));
+  `apk-store` gives an older build to measure beside this one. At the third fix to one state, list all
+  that writes and reads it and give it one owner.
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
   (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
   `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
@@ -137,6 +144,11 @@ Raise these if you think they are wrong; don't silently undo them.
   all when it also passed its check on an emulator. Merge it (the script pushes too) and say so
   afterwards, with the minor findings left as they are in one line each. Ask first only when a P0 or P1
   finding or a failed check is still open.
+- Nor for the next step of the same work: fix a bug you met on the way that someone meets in normal use,
+  and the same mistake beside it, before calling the work done (one outside this work gets its own
+  branch); trace the oddity, draw the picture, remove code nothing reaches; then report it. Ask first
+  about what the user would see or lose (a look, behaviour, default, setting, gesture), pong (hazard 4),
+  a release or a post, and deleting what git doesn't hold; meanwhile do what the answer can't change.
 - Conventional-commit subjects, one concern per commit. A commit that changes what users of a
   released build see ends with a `Notes:` trailer (its release-notes line). One that makes an
   unreleased commit's line untrue ends with `Notes-drop: <that commit>`.

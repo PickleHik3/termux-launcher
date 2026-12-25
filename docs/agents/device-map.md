@@ -132,6 +132,8 @@ file it, and link the issue here.
 
 - The emulator renders on the CPU: judge looks there, never motion or frame time. Injected swipes
   release with zero velocity (use 600-800 ms for page drags; read the end state, not the fling).
+  `input swipe` waits for each event, so a busy emulator skips moves: a short corner swipe on the keyboard
+  then types the key itself. Make it 230 px or longer.
 - `ad ui` does not see dialogs or popups, can be empty right after a launch, and truncates terminal
   text (read it from a `zoom` crop or run the command through `ad runas`). `ad shot` can return a
   stale frame; `adb exec-out screencap -p` is reliable. Dock crop: `ad zoom 0,1455,1080,1650`.
