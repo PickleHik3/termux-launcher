@@ -373,6 +373,19 @@ public class WindowsTest {
         assertEquals(Windows.NONE, Windows.landingAfterClose(open(1), 1));
     }
 
+    /** Folded, a Float in focus: the pane used last stands in front, not the first of the window it left. */
+    @Test
+    public void thePaneInFrontUnderAFloatIsTheOneUsedLast() {
+        Windows.State state = Windows.sync(tiles(1, 2, 3), open(1, 2, 3), 2, PHONE);
+        assertEquals("one window of three", 1, state.windows.size());
+        state = Windows.sync(tiles(1, 2, 3), state, 3, PHONE);
+        assertEquals("in focus itself", 3, state.front(PHONE));
+        state = Windows.sync(tiles(1, 2), state, Windows.NONE, PHONE);
+        assertEquals("3 floats", 2, state.front(PHONE));
+        assertEquals("as after a restart, with no visits known", 2,
+            new Windows.State(state.windows, Windows.NONE, state.first).front(PHONE));
+    }
+
     @Test
     public void aFloatGoneLandsOnTheTileBeforeItWhileItsWindowShowsElseTheOneInFront() {
         // [1] [2] [3], the row at its start, 2 focused before the Float.
@@ -1012,23 +1025,21 @@ public class WindowsTest {
         ScrollingLayoutPolicy.Layout folded = new ScrollingLayoutPolicy.Layout(java.util.Arrays.asList(
             new ScrollingLayoutPolicy.Placement(1L, 0, 0, 0f, 0f, W, 600f),
             new ScrollingLayoutPolicy.Placement(2L, 1, 0, W + 16f, 0f, 2 * W + 16f, H)), 2 * W + 16f);
-        ScrollingLayoutPolicy.Layout shown = Windows.bareOverFold(folded, 1L, new boolean[] {true, false}, BARE);
+        ScrollingLayoutPolicy.Layout shown = Windows.bareOverFold(folded, BARE, 0f);
         // Out to the sides and up under the top row; its bottom stays where the keyboard's room ends.
         ScrollingLayoutPolicy.Placement p = shown.placements.get(0);
         assertEquals(-8f, p.left, EPS);
         assertEquals(-40f, p.top, EPS);
         assertEquals(W + 8f, p.right, EPS);
         assertEquals(600f, p.bottom, EPS);
-        // The folded-away pane is left where it stands.
-        assertEquals(W + 16f, shown.placements.get(1).left, EPS);
     }
 
     @Test
     public void aFramedPaneFoldedOverTheKeyboardKeepsItsRoom() {
         ScrollingLayoutPolicy.Layout folded = new ScrollingLayoutPolicy.Layout(java.util.Collections.singletonList(
             new ScrollingLayoutPolicy.Placement(1L, 0, 0, 0f, 0f, W, 600f)), W);
-        assertEquals(folded, Windows.bareOverFold(folded, 1L, new boolean[] {false}, BARE));
-        assertEquals(folded, Windows.bareOverFold(folded, 1L, new boolean[] {true}, PHONE));
+        assertEquals(folded, Windows.bareOverFold(folded, PHONE.withBare(8f, 40f, 8f, 8f, id -> id == 1L), 0f));
+        assertEquals(folded, Windows.bareOverFold(folded, PHONE, 0f));
     }
 
     /**
@@ -1043,7 +1054,7 @@ public class WindowsTest {
         ScrollingLayoutPolicy.Layout shortened = new ScrollingLayoutPolicy.Layout(java.util.Arrays.asList(
             new ScrollingLayoutPolicy.Placement(1L, 0, 0, -8f, -40f * k, W + 8f, (1000f + 8f) * k),
             new ScrollingLayoutPolicy.Placement(2L, 1, 0, W + 16f, 0f, 2 * W + 16f, 1000f * k)), 2 * W + 16f);
-        ScrollingLayoutPolicy.Layout shown = Windows.bareOverShorten(shortened, new boolean[] {true, false}, BARE, k);
+        ScrollingLayoutPolicy.Layout shown = Windows.bareOverShorten(shortened, new boolean[] {true, false}, BARE, k, 0f);
         ScrollingLayoutPolicy.Placement p = shown.placements.get(0);
         assertEquals(-8f, p.left, EPS);
         assertEquals(-40f, p.top, EPS);
@@ -1051,8 +1062,8 @@ public class WindowsTest {
         assertEquals(1000f * k, p.bottom, EPS);
         // A framed window's pane is left as shortened.
         assertEquals(shortened.placements.get(1), shown.placements.get(1));
-        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k));
-        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k, 0f));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k, 0f));
     }
 
     /** Four panes in a grid (1 and 2 over 3 and 4) above pane 5. */
@@ -1141,7 +1152,7 @@ public class WindowsTest {
         Windows.Arranged pushed = Windows.arrange(state, wide);
         Windows.Edge hidden = Windows.edgeBetween(state, 3, 6, wide);
         assertTrue("under the window beside", hidden.handleX() > at(pushed, 4).left);
-        TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.handleX(), 400f, 1000f, -50f, 850f,
+        TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.handleX(), 400f, -50f, 850f,
             0f, 0f, 1000f, 800f, pushed.edges, 0f, 24f);
         assertTrue(zone.kind != TilingInput.Zone.Kind.EDGE);
     }

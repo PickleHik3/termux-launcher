@@ -76,17 +76,13 @@ public class TrackpadPoliciesTest {
     // ---- TrackpadRouting -------------------------------------------------------------------------
 
     @Test
-    public void bodiesAndFloatsMoveTheCursorEdgesAndGapsStayDirect() {
+    public void bodiesAndFloatsMoveTheCursorAndGapsStayDirect() {
         assertEquals(TrackpadRouting.Owner.TRACKPAD,
             TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.CONTENT));
         assertEquals(TrackpadRouting.Owner.TRACKPAD,
-            TrackpadRouting.owner(true, true, TilingInput.Zone.Kind.OUTER));
-        assertEquals(TrackpadRouting.Owner.DIRECT,
-            TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.OUTER));
+            TrackpadRouting.owner(true, true, TilingInput.Zone.Kind.EDGE));
         assertEquals(TrackpadRouting.Owner.DIRECT,
             TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.EDGE));
-        assertEquals(TrackpadRouting.Owner.DIRECT,
-            TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.PANE_EDGE));
         assertEquals(TrackpadRouting.Owner.DIRECT,
             TrackpadRouting.owner(false, false, TilingInput.Zone.Kind.CONTENT));
     }

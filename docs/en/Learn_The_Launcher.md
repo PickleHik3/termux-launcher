@@ -69,10 +69,13 @@ In landscape the Dock is a rail down one side of the screen.
 ## Move around
 <!-- asked: how do I open the stack view | swiping the Dock does not move windows | go back to Home -->
 
-Two moves reach everything. Few launchers have them, so try them first.
+The Dock is how you get around. It is in the same place on Home and on every Workspace, and it works
+the same whatever is on screen: a terminal, a Linux app or a Home page.
 
-**Swipe on the Dock.** The whole Dock is a handle: put a finger anywhere on it, its buttons and apps
-included, and the screen moves with you.
+**Swipe on the Dock.** The whole Dock is a handle: put a finger on it, its apps and buttons included,
+and the screen moves with you. A few things on it keep a swipe of their own, such as the four-arrow
+button below and your apps when they fill more than one page; see
+[Moving with the Dock](Dock.md#moving-with-the-dock).
 
 | Swipe on the Dock | You go to |
 |---|---|
@@ -89,19 +92,20 @@ every Home page and Workspace at once, a row for each and a card for each window
 there, or drag it to another row to move that window. See
 [Overview](Panes_Windows_And_Sessions.md#overview).
 
-The rest are shortcuts:
+More on the Dock:
 
-- **The Home button** goes up to Home. Coming back from another app shows the place you left.
 - **Tap a Workspace number** to go there. After the number of the Workspace you are on stands a mark
   per window: tap one, or slide along them, to change window.
-- **The four-arrow button** in the Dock: flick it to move to the next pane that way, tap it for
+- **The four-arrow button**: flick it to move to the next pane that way (up is up here), tap it for
   navigation mode.
 - **Hold a Dock button** to see what it does.
-- **Hold a finger still on a pane's edge**, or on the gap between two panes, to step to the
-  neighbouring pane, or to the Workspace above or below. Keep holding to keep stepping.
+
+And two shortcuts away from it:
+
+- **The Home button** goes up to Home. Coming back from another app shows the place you left.
 - **Swipe sideways across a terminal's text** to move one window. A scroll, a text selection or a
-  program using the mouse keeps its own drag. **Settings → Gestures → Swipe on the terminal to
-  switch windows** turns this off.
+  program using the mouse keeps its own drag, and so does a Linux app. **Settings → Gestures → Swipe
+  on the terminal to switch windows** turns this off.
 
 ## Change how it looks: edit mode
 <!-- asked: how do I change my wallpaper | I cannot start editing my Home screen | change Dock keys -->

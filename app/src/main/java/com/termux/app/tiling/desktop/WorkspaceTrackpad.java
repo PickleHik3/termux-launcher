@@ -24,10 +24,9 @@ import com.termux.view.TerminalView;
  * air round the panes) the left button is a finger: its press opens a pointer touch
  * ({@link Desk#pointerTouch}) that the desktop hands through its own views, so every surface keeps
  * its own handling and timers; the cursor's moves are its moves and the release its lift. A right
- * click there does at once what a long press does: a pill or tab is picked up (and put down by the
- * next click), a gap or the air steps as a held edge does. A sideways two-finger scroll there pans
- * the columns the way navigation mode's pan does. Nothing is allocated per move: synthetic events
- * are obtained and recycled, the scene is refilled on a finger's down only.
+ * click on a pill or tab picks it up, as a long press does (the next click puts it down). A sideways
+ * two-finger scroll there pans the columns the way navigation mode's pan does. Nothing is allocated
+ * per move: synthetic events are obtained and recycled, the scene is refilled on a finger's down only.
  */
 final class WorkspaceTrackpad implements TrackpadGesture.Sink {
 
@@ -51,9 +50,6 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
          * desktop's views as a single finger's.
          */
         void pointerTouch(int action, float x, float y, long time);
-
-        /** A right click on a gap or the air at ({@code x}, {@code y}): what a hold there does, at once. */
-        void longPressAt(float x, float y);
 
         /** A sideways scroll over the chrome: the columns pan by {@code dx} px, as navigation mode's pan. */
         void panColumns(float dx, long time);
@@ -307,22 +303,11 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             mStreamGrabbable = grabbable();
             mDesk.pointerTouch(MotionEvent.ACTION_DOWN, x, y, time);
         } else if (button == TrackpadGesture.RIGHT) {
-            switch (mTarget.part) {
-                case HEADER:
-                    // A pill's or a tab's long press lifts its pane: the cursor carries it to the next click.
-                    if (grabbable()) {
-                        mCarrying = mDesk.pickUp(mTarget.paneId, mTarget.localX, x, y);
-                        mClickCarry = mCarrying;
-                    }
-                    break;
-                case GAP_EW:
-                case GAP_NS:
-                case NONE:
-                    mDesk.longPressAt(x, y);
-                    break;
-                default:
-                    // A Float's strip, edges and corner have no long press.
-                    break;
+            // A pill's or a tab's long press lifts its pane: the cursor carries it to the next click.
+            // Nothing else on the chrome has one.
+            if (mTarget.part == CursorTarget.Part.HEADER && grabbable()) {
+                mCarrying = mDesk.pickUp(mTarget.paneId, mTarget.localX, x, y);
+                mClickCarry = mCarrying;
             }
         }
         refreshShape();

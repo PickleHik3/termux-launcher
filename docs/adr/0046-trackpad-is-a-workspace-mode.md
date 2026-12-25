@@ -22,6 +22,7 @@ one pointer over the whole screen.
    Workspace moves it; the window under it gets clicks, drags and scrolls: Linux windows as pointer
    events, terminals as mouse events (focus, selection, scroll, mouse reporting to programs).
 3. **Direct touch stays** for the control bar, the keyboard, the border holds and the gaps.
+   The border holds retired with ADR 0073 (2026-12-25).
 4. Holding the cursor on a window's top bar picks the window up; it drops by Auto's rule (ADR 0045).
 5. **The per-app choice is Touch or Direct.** Trackpad is no longer a per-app value.
 

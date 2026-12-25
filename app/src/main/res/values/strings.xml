@@ -2988,7 +2988,7 @@
     <string name="help_topic_places_summary">Home holds your apps and widgets; Workspaces below it hold your terminals and Linux apps.</string>
     <string name="help_topic_places_action">From Home, swipe up on the Dock for the Workspace below. On a Workspace, drag the number in the top row up or down, or swipe on the Dock. Tap the number for Overview.</string>
     <string name="help_topic_places_step1">The Display and the AI page are places too, once you add them.</string>
-    <string name="help_topic_places_step2">Hold a finger still on a pane\'s edge to step to the next pane or Workspace.</string>
+    <string name="help_topic_places_step2">Swipe sideways on the Dock for the next window. It works over everything, Linux apps too.</string>
     <string name="help_topic_places_back">Press Home to return to Home.</string>
     <string name="help_topic_places_aliases">places, home, workspace, workspaces, switch workspace, move around, navigate, stack, overview, dock numbers, swipe, widgets, terminal, display</string>
     <string name="help_topic_corners_aliases">help, find help, guide, documentation, docs, support, tips, learn, how do I, about</string>
@@ -3267,8 +3267,6 @@
     <string name="help_term_mouse_definition">Sends your touches to the program as mouse input. In the display window it opens the touchpad.</string>
     <string name="help_term_editors_title">Edit mode</string>
     <string name="help_term_editors_definition">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
-    <string name="help_term_border_drag_title">Edge hold</string>
-    <string name="help_term_border_drag_definition">Hold a finger still on a pane\'s edge to step to the next pane or Workspace.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>
     <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; pull up the edge that peeks to bring it back.</string>
     <string name="help_term_look_title">Look</string>
