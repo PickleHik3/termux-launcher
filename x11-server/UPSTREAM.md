@@ -308,6 +308,9 @@ stays off so the two fingers belong to the X client.
   `InputMode` itself, the preference and its stored values are untouched: the mode a user picks is
   still 2. `SimulatedTouchInputStrategy` is kept in `InputStrategyInterface`, unused, so the file
   stays diffable against upstream.
+- **`input/TouchInputHandler.GestureListener.clearPinchZoomFocus`** (new) is what both timers at the end
+  of a pinch call: the page can go, and its view with it, before they run. Upstream's view lasts as
+  long as its activity.
 - **`input/TouchInputHandler.handleTouchEvent`** logs one line per `ACTION_DOWN` under the tag
   `X11TouchMode` — the event's source, its tool type and the strategy about to read it. It is a
   diagnostic for a reported landscape bug where the display behaves as if it were in Trackpad

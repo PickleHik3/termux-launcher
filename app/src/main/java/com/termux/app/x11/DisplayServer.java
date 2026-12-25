@@ -49,9 +49,9 @@ public final class DisplayServer {
     @NonNull private final Host host;
     @Nullable private X11DisplayHostController controller;
     private boolean requested;
-    /** The apps open on the display: the drawer's Displays group, and its chip's front icon. */
-    /** The task of the last Start, whose exit this listens for. */
+    /** The task of the last Start, whose exit this listens for, or null once it has ended. */
     @Nullable private com.termux.shared.shell.command.runner.app.AppShell startTask;
+    /** The apps open on the display: the drawer's Displays group, and its chip's front icon. */
     @Nullable private X11WindowList windowList;
     @NonNull private List<X11WindowList.Window> windows = Collections.emptyList();
     private int activeWindow = -1;
@@ -262,6 +262,7 @@ public final class DisplayServer {
         // The exit callback runs on the main thread after the task's output is complete, so
         // stderr is safe to read here.
         service.notifyOnAppShellExit(task, exitCode -> {
+            if (startTask == task) startTask = null;
             if (host.isActivityGone()) return;
             // Superseded by a later Start, or a display did connect: the server ended normally.
             if (id != startId || connectedSinceStart) return;
