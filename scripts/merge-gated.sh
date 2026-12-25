@@ -246,7 +246,7 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
     fi
     read -r tests url <<< "$(scripts/unit-tests-status.sh --branch "$here")"
     case "$tests" in
-        red) echo "CI's unit tests are RED on $here: $url (read it before the next merge)" ;;
+        red) echo "CI's unit tests or lint are RED on $here: $url (read it before the next merge)" ;;
         green) echo "CI's unit tests were green on $here at their last finished run" ;;
     esac
     close_issues

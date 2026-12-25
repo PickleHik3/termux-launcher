@@ -158,8 +158,14 @@ android {
         // than any translation carries and Android falls back to the default resource. Baselining
         // this one would put the build back in the red on the next string anybody adds.
         disable 'MissingTranslation'
-        // Everything else that was already here is recorded in the baseline rather than silenced,
-        // so a new finding of any kind still fails the build.
+        // Material's own colour maths and shapes are used on purpose.
+        disable 'RestrictedApi'
+        // A text or picture nothing names is kept in six languages for nobody.
+        error 'UnusedResources'
+        // Errors alone count: hundreds of warnings hid them. What was already here is recorded in the
+        // baseline (gradle-slot updateLintBaselineDebug), so a new error fails lintDebug, which CI
+        // runs every night (.github/workflows/unit_tests.yml).
+        ignoreWarnings = true
         baseline = file('lint-baseline.xml')
     }
 
