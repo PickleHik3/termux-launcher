@@ -627,6 +627,28 @@ public class TilingDesktopTest {
         assertNull("and whole", frame(desktop, front).getClipBounds());
     }
 
+    /** Folded behind another, a terminal is told it is out of sight, through a sideways swipe that goes back too. */
+    @Test public void aTerminalFoldedAwayIsOutOfSight() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long behind = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        com.termux.view.TerminalView terminal = host.panes().getViewForSession(desktop.paneShell(behind));
+        assertFalse(terminal.isPaneOnScreen());
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        screen.follow(40f, screen.commitPx());
+        screen.cancel();
+        idle();
+        assertFalse("after a swipe that went back", terminal.isPaneOnScreen());
+        desktop.focusPane(behind);
+        idle();
+        assertTrue("its turn came", terminal.isPaneOnScreen());
+    }
+
     /**
      * The developer, 12-26: folded, every pane is its own full-width pane. New terminal still splits
      * the window behind the capsules, and each of its panes stood framed, short of them.

@@ -14,11 +14,11 @@ import java.util.Map;
  * dock-folders-workspace-view-2026-12-16). On ({@link Mode#FOLD}), with the keyboard up or down,
  * a Workspace of two or more panes gives the focused pane the whole room; every pane, the focused
  * one too, is a tab in the Workspace's order, which the control bar shows as capsules above the
- * Dock, and every other pane's frame is hidden at the size it was laid out at, so its content
- * neither resizes nor restarts. A tap on a tab focuses its pane, and the fold is worked out again
- * for the new focus. One pane is never folded: it has no tabs. Off ({@link Mode#SHORTEN})
- * minimises nothing: with the keyboard up every pane keeps its place and width and the whole
- * tiling shortens to end at the keyboard's top.
+ * Dock, and every other pane waits hidden in that same place, so no program is resized as its
+ * turn comes. A tap on a tab focuses its pane, and the fold is worked out again for the new focus.
+ * One pane is never folded: it has no tabs. Off ({@link Mode#SHORTEN}) minimises nothing: with the
+ * keyboard up every pane keeps its place and width and the whole tiling shortens to end at the
+ * keyboard's top.
  *
  * <p>Pure, and worked out at every render from the layout for the room with the keyboard down:
  * nothing it answers is stored, so when it answers null the panes stand exactly as they were
@@ -74,7 +74,7 @@ public final class KeyboardFold {
 
     /** The panes as they stand with the keyboard up. */
     public static final class Arranged {
-        /** The layout with the focused pane's new bounds; every other pane keeps its own. */
+        /** The layout with the focused pane's new bounds; folded, the others' too, behind it. */
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
         /** Each covered pane's move and clip, by its id: a strip or sliver, or (folded) nothing shown. */
         @NonNull public final Map<Long, KeyboardRoom.Shown> covers;

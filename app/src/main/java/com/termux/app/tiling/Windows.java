@@ -337,11 +337,12 @@ public final class Windows {
         public long front(@NonNull Metrics metrics) {
             if (focused != NONE) return focused;
             int shown = metrics.shown();
+            // The trail names the window alone: which of its panes was used last is the window's to say.
             for (long id : trail) {
                 int window = windowOf(id);
-                if (window >= first && window < first + shown) return id;
+                if (window >= first && window < first + shown) return paneOf(windows.get(window));
             }
-            return first < windows.size() ? windows.get(first).panes()[0] : NONE;
+            return first < windows.size() ? paneOf(windows.get(first)) : NONE;
         }
 
         /** The window holding {@code id}, or -1. */

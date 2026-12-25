@@ -373,6 +373,19 @@ public class WindowsTest {
         assertEquals(Windows.NONE, Windows.landingAfterClose(open(1), 1));
     }
 
+    /** Folded, a Float in focus: the pane used last stands in front, not the first of the window it left. */
+    @Test
+    public void thePaneInFrontUnderAFloatIsTheOneUsedLast() {
+        Windows.State state = Windows.sync(tiles(1, 2, 3), open(1, 2, 3), 2, PHONE);
+        assertEquals("one window of three", 1, state.windows.size());
+        state = Windows.sync(tiles(1, 2, 3), state, 3, PHONE);
+        assertEquals("in focus itself", 3, state.front(PHONE));
+        state = Windows.sync(tiles(1, 2), state, Windows.NONE, PHONE);
+        assertEquals("3 floats", 2, state.front(PHONE));
+        assertEquals("as after a restart, with no visits known", 2,
+            new Windows.State(state.windows, Windows.NONE, state.first).front(PHONE));
+    }
+
     @Test
     public void aFloatGoneLandsOnTheTileBeforeItWhileItsWindowShowsElseTheOneInFront() {
         // [1] [2] [3], the row at its start, 2 focused before the Float.
