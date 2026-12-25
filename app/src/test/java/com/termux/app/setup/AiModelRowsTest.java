@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.R;
+import com.termux.ai.ModelSize;
 import com.termux.ai.TaiDeviceTier;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiPlatformCaps;
@@ -39,7 +40,7 @@ public class AiModelRowsTest {
         SIZES.put(TaiModelCatalog.EMBEDDING_GEMMA_2_TEXT_270M_ID, 165L * MIB);
     }
 
-    private static final AiModelRows.Sizes TABLE = id -> {
+    private static final ModelSize.Of TABLE = id -> {
         Long size = SIZES.get(id);
         return size == null ? 0L : size;
     };
@@ -112,9 +113,9 @@ public class AiModelRowsTest {
 
     @Test
     public void formatSizeUsesTwoSignificantFigures() {
-        assertEquals("94 MB", AiModelRows.formatSize(94L * MIB));
-        assertEquals("2.6 GB", AiModelRows.formatSize(2_780_000_000L));
-        assertEquals("<1 MB", AiModelRows.formatSize(1000L));
-        assertEquals("0 MB", AiModelRows.formatSize(0L));
+        assertEquals("94 MB", ModelSize.text(94L * MIB));
+        assertEquals("2.6 GB", ModelSize.text(2_780_000_000L));
+        assertEquals("<1 MB", ModelSize.text(1000L));
+        assertEquals("0 MB", ModelSize.text(0L));
     }
 }

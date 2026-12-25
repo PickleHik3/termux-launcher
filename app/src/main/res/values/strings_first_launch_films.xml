@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The first launch's films: a name, and what is said under it while it plays. -->
+    <string name="film_tiling">Tiling</string>
+    <string name="film_tiling_line">Open a terminal and it finds its own place.</string>
+    <string name="film_tiling_share_line">Drag a gap and they share the space.</string>
+    <string name="film_tiling_push_line">Or let the one beside it keep its size.</string>
+    <string name="film_floating">Floating</string>
+    <string name="film_floating_line">Lift one out. It stays with you, on Home too.</string>
+    <string name="film_screens">CRT and TFT</string>
+    <string name="film_screens_line">Make it look like an old screen.</string>
+    <string name="film_pictures">Pictures</string>
+    <string name="film_pictures_line">See pictures right in the terminal.</string>
+    <string name="film_linux">Linux apps</string>
+    <string name="film_linux_line">Run desktop Linux apps next to it.</string>
+    <string name="film_voice">Voice</string>
+    <string name="film_voice_line">Talk and it types. Select text and it reads to you.</string>
+    <string name="film_sorting">Sorting apps</string>
+    <string name="film_sorting_line">AI on your phone sorts your apps.</string>
+</resources>

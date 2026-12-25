@@ -3,7 +3,7 @@
     <string name="tai_welcome_title">Modelos para este celular</string>
     <string name="tai_welcome_header">Nível %1$d · %2$d GB · %3$s · Android %4$s</string>
     <string name="tai_welcome_header_no_chip">Nível %1$d · %2$d GB · Android %3$s</string>
-    <string name="tai_welcome_row_voice_title">Digitação por voz</string>
+    <string name="tai_welcome_row_voice_title">Ditado</string>
     <string name="tai_welcome_row_voice_line">Transforma o que você fala em texto, sem internet.</string>
     <string name="tai_welcome_row_read_aloud_title">Ler em voz alta</string>
     <string name="tai_welcome_row_read_aloud_line">Lê textos em voz alta, sem internet.</string>

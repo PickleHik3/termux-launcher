@@ -856,6 +856,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView;
     }
 
+    /** Where the Dock's button for {@code act} stands, in window px; false when it shows none. */
+    public boolean buttonInWindow(@NonNull com.termux.app.controlbar.dock.DockAct act, @NonNull android.graphics.Rect out) {
+        return mView.buttonInWindow(act, out);
+    }
+
     /** The top status bar, or null before {@link #attachTopBar}; edit mode asks whether it shows. */
     @Nullable
     public View topBarView() {
@@ -4177,7 +4182,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * Stands the Dock's line on the Dock's outline at rest while the Dock shows over a Workspace
      * and its palette is shut; tells the listener where it stands, or that none does (the pane
-     * then wears its own bar). The line is made behind the Dock, in its parent, on first need.
+     * then wears its own bar). None stands on a side Dock, which has no top edge along the panes, nor
+     * under the folded tabs, which stand on that edge. The line is made behind the Dock, in its
+     * parent, on first need.
      */
     private void placeDockLine() {
         View dock = mView;
@@ -4210,7 +4217,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return;
         }
         boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
-            && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged();
+            && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged()
+            && !mView.form().isRail() && !mView.foldRowStands();
         TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
             dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() - raiseDownPx() + mView.outlineTopPx()),
             mTitleLineHeightPx, mView.outlineCornerPx());

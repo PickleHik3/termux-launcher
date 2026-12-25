@@ -78,16 +78,6 @@ public final class DockSwipePolicy {
     }
 
     /**
-     * The step a travel of ({@code dx}, {@code dy}) takes once it has gone {@code firePx} along its
-     * longer axis, else NONE; the longer axis names the way, as a flick's does.
-     */
-    @NonNull
-    public static JoystickSteps.Dir wayOf(float dx, float dy, float firePx) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < firePx) return JoystickSteps.Dir.NONE;
-        return JoystickSteps.dirOf(dx, dy);
-    }
-
-    /**
      * What a swipe going {@code way} does.
      *
      * @param on         the setting

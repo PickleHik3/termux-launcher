@@ -14,7 +14,7 @@
     <string name="assistant_composer_hint">Posez une question</string>
     <string name="assistant_send">Envoyer</string>
     <string name="assistant_stop">Arrêter</string>
-    <string name="assistant_dictate">Dicter</string>
+    <string name="assistant_dictate">Dictée</string>
     <string name="assistant_you">Vous : %1$s</string>
     <string name="assistant_status_loading">Chargement de %1$s</string>
     <string name="assistant_status_waiting">En file d’attente</string>
@@ -97,9 +97,6 @@
     <string name="assistant_offer_tmp_action">Effacer les anciens fichiers</string>
     <string name="assistant_offer_freed">%1$s libérés</string>
     <string name="assistant_offer_nothing_to_clear">Rien d’ancien à effacer</string>
-    <string name="assistant_speech_title">La dictée a besoin d’un modèle de parole sur ce téléphone.</string>
-    <string name="assistant_speech_body">À télécharger une fois. Fonctionne ensuite hors ligne.</string>
-    <string name="assistant_speech_get">Obtenir le modèle de parole</string>
     <string name="assistant_notice_no_model_title">Il faut un modèle sur ce téléphone pour répondre.</string>
     <string name="assistant_notice_no_model_body">Gemma E2B est le plus rapide. Wi-Fi recommandé.</string>
     <string name="assistant_notice_remote_title">Le modèle en ligne n’est pas configuré.</string>

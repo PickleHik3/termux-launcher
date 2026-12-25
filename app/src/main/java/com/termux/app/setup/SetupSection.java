@@ -31,9 +31,6 @@ interface SetupSection {
     /** The words of the quiet button beside the main one, or null for none. */
     @Nullable default CharSequence secondary(@NonNull Context context, @NonNull SetupState state) { return null; }
 
-    /** The quiet button was tapped. Return false to stay on the page. */
-    default boolean onSecondary(@NonNull SetupState state) { return true; }
-
     /** The main button's words, or null for Continue on a step and Done on a page opened from one. */
     @Nullable default CharSequence primary(@NonNull Context context, @NonNull SetupState state) { return null; }
 
@@ -45,9 +42,6 @@ interface SetupSection {
      * something is still to do).
      */
     default boolean onContinue(@NonNull SetupState state) { return true; }
-
-    /** Back was pressed. True when the page took a step back within itself. */
-    default boolean onBack(@NonNull SetupState state) { return false; }
 
     /**
      * A key on a hardware keyboard, before anything under the flow sees it. True when the page

@@ -41,8 +41,9 @@ users the keys were made for already know.
    focused last in the bay that lands (`Bays.bayStep`, `RowSwipePolicy`); nothing past the
    first or last bay. The view rests on whole bays, so a bay is the whole step. The terminal keeps
    the swipe while it selects or a program tracks the mouse; Linux app windows keep their own
-   swipes and the border hold. This reverses the 2026-11-27 rule that nothing on a window's body
-   changes the place, for terminals only: their text has no sideways use of its own.
+   swipes and the border hold (retired by ADR 0073; the control bar's swipes move there). This
+   reverses the 2026-11-27 rule that nothing on a window's body changes the place, for terminals
+   only: their text has no sideways use of its own.
 
 By hand nothing changes: dragging a window or a gap keeps ADR 0048 §3, and splits from the window
 card or leader+J still go down to the least pane.

@@ -1,6 +1,7 @@
 package com.termux.app.setup;
 
 import android.content.Context;
+import android.text.format.Formatter;
 import android.view.View;
 import android.widget.LinearLayout;
 
@@ -8,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.ai.ModelSize;
 import com.termux.app.AppEdition;
 import com.termux.app.fonts.FontCatalog;
 import com.termux.app.install.PackageEstimate;
@@ -128,42 +130,44 @@ final class ReviewSection implements SetupSection {
             : terminal == TerminalState.UNSUPPORTED ? R.string.flow_review_title_unsupported
             : R.string.flow_review_title_preparing, 36f);
         addTerminal(context, page, state, terminal);
-        // Without it the phone's Home button leaves for the old launcher, so it is never below the fold.
-        if (PermissionRows.homeApp(state.useAs()))
-            mAccess.addHomeApp(context, FlowRows.section(page, 0));
         addAttention(context, page, state, facts, outstanding);
-        LinearLayout choices = FlowRows.section(page, R.string.first_launch_review_choices);
-        SetupState.Actions actions = state.actions();
-        if (actions != null)
-            FlowRows.choice(FlowRows.row(choices, R.string.flow_review_starts, 0),
-                context.getString(LayoutSection.nameOf(state.useAs())), () -> actions.change(LayoutSection.class));
-        addChoices(context, choices, state, facts);
+        addChoices(context, page, state, facts);
         addUnderWay(context, page, outstanding);
         addInstalls(context, page, state, facts, jobs);
-        addAccess(context, page, state, facts, jobs);
+        addAccess(context, page, state, jobs);
+        FlowRows.body(page, context.getString(R.string.flow_review_foot), 14);
         return page;
     }
 
     /** The choices with what they are set to, each opening its page. */
-    private static void addChoices(@NonNull Context context, @NonNull LinearLayout rows, @NonNull SetupState state,
-                                   @NonNull FirstTimeSetupPlan.Facts facts) {
-        SetupState.Actions actions = state.actions();
-        if (actions == null) return;
+    private void addChoices(@NonNull Context context, @NonNull LinearLayout page, @NonNull SetupState state,
+                            @NonNull FirstTimeSetupPlan.Facts facts) {
+        if (state.actions() == null) return;
         FlowPicks picks = state.picks();
-        FlowRows.choice(FlowRows.row(rows, R.string.first_launch_terminal_name, 0),
-            TerminalSection.value(context, picks, facts), () -> actions.change(TerminalSection.class));
-        FlowRows.choice(FlowRows.row(rows, R.string.first_launch_look_name, 0),
-            LookSection.value(context, state), () -> actions.change(LookSection.class));
-        FlowRows.choice(FlowRows.row(rows, R.string.first_launch_look_picture, 0),
-            FlowWallpaper.value(context, picks), () -> actions.change(LookSection.class));
+        LinearLayout rows = FlowRows.section(page, 0);
+        choice(state, rows, R.string.use_as_title, context.getString(UseAsSection.nameOf(state.useAs())),
+            UseAsSection.class);
+        // Without it the phone's Home button leaves for the old launcher.
+        if (PermissionRows.homeApp(state.useAs())) mAccess.addHomeApp(context, rows);
+        choice(state, rows, R.string.flow_text_name, TerminalTextSection.value(context, picks),
+            TerminalTextSection.class);
+        choice(state, rows, R.string.first_launch_look_name, LookSection.value(context, state), LookSection.class);
+        choice(state, rows, R.string.first_launch_look_picture, FlowWallpaper.value(context, picks), LookSection.class);
         if (FlowDock.holdsPins(context, state.useAs()))
-            FlowRows.choice(FlowRows.row(rows, R.string.flow_dock_name, 0), pinned(context, picks.pins),
-                () -> actions.change(DockSection.class));
-        int extras = FirstTimeSetupSection.picked(picks);
-        FlowRows.choice(FlowRows.row(rows, R.string.flow_extras_name, 0), extras == 0
-            ? context.getString(R.string.flow_extras_none)
-            : context.getResources().getQuantityString(R.plurals.flow_extras_count, extras, extras),
-            () -> actions.change(FirstTimeSetupSection.class));
+            choice(state, rows, R.string.flow_dock_name, pinned(context, picks.pins), DockSection.class);
+        choice(state, rows, R.string.flow_ai_name, AiSection.value(context, picks), AiSection.class);
+        if (FirstTimeSetupPlan.linuxApps(facts))
+            choice(state, rows, R.string.first_setup_gui_title, LinuxAppsSection.value(context, picks, facts),
+                LinuxAppsSection.class);
+        if (state.useAs().showsHomePage())
+            choice(state, rows, R.string.flow_extras_name, HomeExtrasSection.value(context, state),
+                HomeExtrasSection.class);
+    }
+
+    private static void choice(@NonNull SetupState state, @NonNull LinearLayout rows, int title,
+                               @NonNull String value, @NonNull Class<? extends SetupSection> page) {
+        SetupState.Actions actions = state.actions();
+        if (actions != null) FlowRows.choice(FlowRows.row(rows, title, 0), value, () -> actions.change(page));
     }
 
     @NonNull
@@ -205,25 +209,24 @@ final class ReviewSection implements SetupSection {
         for (SetupStatus status : outstanding)
             if (status.kind == SetupStatus.Kind.ATTENTION && status.about != SetupStatus.About.TERMINAL)
                 failed.add(status);
-        boolean key = FirstTimeSetupPlan.assistantLacksKey(state.picks());
+        boolean key = FirstTimeSetupPlan.lacksKey(state.picks());
         boolean linux = FirstTimeSetupPlan.linuxLacksAccount(state.picks(), facts);
         if (failed.isEmpty() && !key && !linux) return;
         LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_attention);
         for (SetupStatus status : failed) addStatus(context, rows, status);
         if (key)
-            change(state, FlowRows.row(rows, R.string.first_setup_assistant_title,
-                R.string.first_launch_review_key), FirstTimeSetupSection.class);
+            change(state, FlowRows.row(rows, R.string.flow_ai_name,
+                R.string.first_launch_review_key), AiSection.class);
         if (linux)
             change(state, FlowRows.row(rows, R.string.first_setup_gui_title,
-                R.string.first_launch_review_linux_account), FirstTimeSetupSection.class);
+                R.string.first_launch_review_linux_account), LinuxAppsSection.class);
     }
 
     /** What the choices made need from Android, and nothing else. Declining is fine. */
     private void addAccess(@NonNull Context context, @NonNull LinearLayout page, @NonNull SetupState state,
-                           @NonNull FirstTimeSetupPlan.Facts facts, @NonNull FirstTimeSetupPlan.Jobs jobs) {
-        List<PermissionRows.Id> ids = PermissionRows.chosen(state.useAs(), offersBlur(state),
-            jobs.linuxApps || !jobs.storeItems.isEmpty() || !jobs.models.isEmpty(),
-            state.picks().voiceDictate, HomeSleep.on(context, state.picks()));
+                           @NonNull FirstTimeSetupPlan.Jobs jobs) {
+        List<PermissionRows.Id> ids = PermissionRows.chosen(state.useAs(), offersBlur(state), jobs.isWork(),
+            HomeSleep.on(context, state.picks()));
         if (ids.isEmpty()) return;
         LinearLayout rows = FlowRows.section(page, R.string.flow_review_access);
         for (PermissionRows.Id id : ids) mAccess.add(context, rows, id);
@@ -260,26 +263,14 @@ final class ReviewSection implements SetupSection {
     private static void addInstalls(@NonNull Context context, @NonNull LinearLayout page,
                                     @NonNull SetupState state, @NonNull FirstTimeSetupPlan.Facts facts,
                                     @NonNull FirstTimeSetupPlan.Jobs jobs) {
+        FontCatalog.Family font = TerminalTextSection.picked(context, state.picks());
+        if (font != null && FirstFont.isInstalled(font)) font = null;
+        // Nothing to say is nothing to show.
+        if (!jobs.isWork() && font == null) return;
         LinearLayout rows = FlowRows.section(page, R.string.first_launch_review_installs);
         boolean unsized = false;
         int sized = 0;
         long bytes = 0;
-        for (String item : jobs.storeItems) {
-            boolean shell = FirstTimeSetupPlan.ITEM_FISH.equals(item);
-            FlowRows.Row row = FlowRows.row(rows, itemTitle(item),
-                shell ? R.string.first_launch_review_shell_installs : 0);
-            change(state, row, shell ? TerminalSection.class : FirstTimeSetupSection.class);
-            List<String> packages = FirstTimeSetupPlan.packagesOf(item);
-            if (packages != null && packages.isEmpty()) continue;
-            PackageEstimate size = packages == null ? null : PackageEstimates.get().of(context, packages);
-            if (size != null && size.state == PackageEstimate.State.SIZED) {
-                sized++;
-                bytes += size.downloadBytes;
-                row.withNote(AiModelRows.formatSize(size.downloadBytes));
-            } else if (size == null || size.state != PackageEstimate.State.INSTALLED) {
-                unsized = true;
-            }
-        }
         if (jobs.linuxApps) {
             List<String> packages = GuiAppsSetupGuide.packages(context);
             PackageEstimate size = packages == null ? null : PackageEstimates.get().of(context, packages);
@@ -288,7 +279,7 @@ final class ReviewSection implements SetupSection {
             String cost = packages == null ? context.getString(R.string.settings_gui_apps_size_unknown)
                 : PackageEstimate.text(context, size);
             change(state, FlowRows.row(rows, context.getString(R.string.first_setup_gui_title),
-                names.isEmpty() ? cost : names + "\n" + cost), FirstTimeSetupSection.class);
+                names.isEmpty() ? cost : names + "\n" + cost), LinuxAppsSection.class);
             if (size != null && size.state == PackageEstimate.State.SIZED) {
                 sized++;
                 bytes += size.downloadBytes;
@@ -296,22 +287,18 @@ final class ReviewSection implements SetupSection {
                 unsized = true;
             }
         }
-        for (String model : jobs.models) {
+        if (jobs.model != null) {
+            long size = ModelSize.catalog().bytesOf(jobs.model);
             sized++;
-            bytes += AiModelDownloads.catalogSizes().bytesOf(model);
-            change(state, FlowRows.row(rows, modelTitle(model), 0).withNote(AiModelRows.formatSize(
-                AiModelDownloads.catalogSizes().bytesOf(model))), FirstTimeSetupSection.class);
+            bytes += size;
+            change(state, FlowRows.row(rows, R.string.flow_ai_name, 0).withNote(ModelSize.text(size)),
+                AiSection.class);
         }
-        FontCatalog.Family font = LookSection.picked(context, state.picks());
-        if (font != null && !FirstFont.isInstalled(font)) {
+        if (font != null) {
             sized++;
             bytes += font.downloadBytes;
             change(state, FlowRows.row(rows, font.displayName, null)
-                .withNote(AiModelRows.formatSize(font.downloadBytes)), LookSection.class);
-        }
-        if (rows.getChildCount() == 0) {
-            FlowRows.row(rows, R.string.first_launch_review_installs_none, 0);
-            return;
+                .withNote(Formatter.formatShortFileSize(context, font.downloadBytes)), TerminalTextSection.class);
         }
         // One size alone is on its own row already.
         if (sized > 1 || sized == 1 && unsized)
@@ -325,22 +312,5 @@ final class ReviewSection implements SetupSection {
                                @NonNull Class<? extends SetupSection> step) {
         SetupState.Actions actions = state.actions();
         if (actions != null) row.onTap(() -> actions.change(step));
-    }
-
-    private static int itemTitle(@NonNull String item) {
-        switch (item) {
-            case FirstTimeSetupPlan.ITEM_FISH: return R.string.first_setup_shell_trmx_title;
-            case FirstTimeSetupPlan.ITEM_ANDROID: return R.string.first_setup_android_title;
-            case FirstTimeSetupPlan.ITEM_CLAUDE: return R.string.first_setup_agent_claude;
-            case FirstTimeSetupPlan.ITEM_CODEX: return R.string.first_setup_agent_codex;
-            case FirstTimeSetupPlan.ITEM_OPENCODE: return R.string.first_setup_agent_opencode;
-            default: return R.string.first_setup_fastfetch_title;
-        }
-    }
-
-    private static int modelTitle(@NonNull String model) {
-        if (FirstTimeSetupPlan.READ_ALOUD_MODEL.equals(model)) return R.string.first_setup_read_title;
-        return model.startsWith("whisper-") ? R.string.first_setup_voice_title
-            : R.string.first_setup_assistant_title;
     }
 }

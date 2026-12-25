@@ -132,16 +132,6 @@ public class ClockWidgetView extends BuiltinWidgetView {
         return tile;
     }
 
-    /** The face a new Clock with {@code settings} shows now, standing still, for the first launch's preview. */
-    @NonNull public static View still(@NonNull Context context, @NonNull Bundle settings) {
-        ClockFaceView face = new ClockFaceView(context,
-            BuiltinWidgetStyle.resolve(context, BuiltinWidgetStyle.Numerals.SANS, false, null));
-        face.configure(ClockWidgetSettings.face(settings), ClockWidgetSettings.medium(settings), false,
-            ClockWidgetSettings.is24Hour(settings, DateFormat.is24HourFormat(context)), false, true,
-            ZonedDateTime.now());
-        return face;
-    }
-
     // ----- layouts --------------------------------------------------------------------------
 
     /** The plan is laid out at the card's own size, so the card is never zoomed to fill. */

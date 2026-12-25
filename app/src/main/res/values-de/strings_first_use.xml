@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_use_dictation_title">Auf diesem Handy diktieren?</string>
+    <string name="first_use_dictation_body">Ein Download von %1$s, einmalig. Danach bleibt, was du sagst, auf diesem Handy.</string>
+    <string name="first_use_dictation_google">Das von Google</string>
+    <string name="first_use_dictation_other">Das vom Handy</string>
+    <string name="first_use_dictation_never">Das Diktat läuft nicht auf diesem Handy.</string>
+    <string name="first_use_read_aloud_title">Auf diesem Handy vorlesen?</string>
+    <string name="first_use_read_aloud_body">Ein Download von %1$s, einmalig. Danach geht es offline.</string>
+    <string name="first_use_sorting_name">App-Sortierung</string>
+    <string name="first_use_sorting_download">Privat und kostenlos. Lädt einmalig %1$s.</string>
+    <string name="first_use_sorting_key_line">Kein Download. Deine App-Liste geht an diesen Dienst.</string>
+    <string name="first_use_mobile_data">Du nutzt gerade mobile Daten.</string>
+    <string name="first_use_coming">%1$s wird geladen · %2$d%%</string>
+    <string name="first_use_ready">%1$s ist bereit</string>
+</resources>

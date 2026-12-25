@@ -3,7 +3,6 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.wall.BorderDrag;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 
@@ -17,8 +16,7 @@ import java.util.List;
  *       swipes, an extra key, the palette, launcherctl);</li>
  *   <li>on Home, a two-finger swipe up while that gesture is set to nothing, or any Home gesture
  *       set to the Terminal, goes down to the Workspace below;</li>
- *   <li>a still finger on an edge band of a Workspace or on an edge between the panes
- *       of a window ({@link #edgeZoneAt}), the border hold; a finger that drags on such an edge
+ *   <li>a finger that drags on an edge between the panes of a window ({@link #edgeZoneAt})
  *       pushes it ({@link Windows}).</li>
  * </ul>
  *
@@ -174,107 +172,7 @@ public final class TilingInput {
         return setToTerminal || (twoFingerUp && setToNothing);
     }
 
-    /**
-     * The border a press at ({@code x}, {@code y}) holds on a Workspace view {@code width} wide:
-     * the air around the panes' room ({@code roomLeft} … {@code roomBottom}, the very bounds the
-     * panes are laid out in, so no pane's pixel is ever a hold), between Android's bars
-     * ({@code top} … {@code bottom}). The corners, where two bands meet, under the bars, and
-     * everything inside the room are {@link BorderDrag.Border#NONE}.
-     */
-    @NonNull
-    public static BorderDrag.Border holdAt(float x, float y, float width, float top, float bottom,
-                                           float roomLeft, float roomTop, float roomRight, float roomBottom) {
-        if (width <= 0f || bottom <= top || x < 0f || x >= width || y < top || y >= bottom) {
-            return BorderDrag.Border.NONE;
-        }
-        boolean left = x < roomLeft;
-        boolean right = x >= roomRight;
-        boolean above = y < roomTop;
-        boolean below = y >= roomBottom;
-        if ((left || right) && (above || below)) return BorderDrag.Border.NONE;
-        if (above) return BorderDrag.Border.TOP;
-        if (below) return BorderDrag.Border.BOTTOM;
-        if (left) return BorderDrag.Border.LEFT;
-        if (right) return BorderDrag.Border.RIGHT;
-        return BorderDrag.Border.NONE;
-    }
-
-    /**
-     * The border a press at ({@code x}, {@code y}) holds on a full-screen pane standing in the
-     * room {@code roomLeft} … {@code roomBottom} (the full room: no air round it, so {@link #holdAt}
-     * finds nothing): the pane's own outer band {@code bandPx} deep, the depth of the air round a
-     * tiled room, so the hold sits in the same place in both. The corners, Android's bars and the
-     * rest of the pane are CONTENT. At the screen's sides the band lies inside the phone's
-     * back-swipe edge: a still finger is not a back swipe, so the hold keeps it, and a finger that
-     * swipes is the back gesture's (the hold sees a cancel and does nothing).
-     */
-    @NonNull
-    public static Zone paneEdgeAt(float x, float y, float width, float top, float bottom,
-                                    float roomLeft, float roomTop, float roomRight, float roomBottom,
-                                    float bandPx) {
-        if (bandPx <= 0f || roomRight - roomLeft <= 2f * bandPx || roomBottom - roomTop <= 2f * bandPx) {
-            return Zone.NONE;
-        }
-        BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft + bandPx, roomTop + bandPx,
-            roomRight - bandPx, roomBottom - bandPx);
-        return border == BorderDrag.Border.NONE ? Zone.NONE
-            : new Zone(Zone.Kind.PANE_EDGE, border, -1, 0f, 0f);
-    }
-
-    /** What a finger moving from an outer-edge hold decides ({@link #swipe}). */
-    public enum Swipe {
-        /** Still within the slop: the hold goes on. */
-        WAIT,
-        /** Outward or along the edge: the hold is given up. */
-        CANCEL,
-        /** Inward or the way the desktop drags: it steps now, toward {@link #swipeSide}. */
-        STEP
-    }
-
-    /**
-     * A finger held on the desktop's outer edge {@code held} has moved ({@code dx}, {@code dy}) px
-     * from where it went down. Left and right: inward (away from the edge) steps, outward or along
-     * cancels. Top and bottom: either vertical direction steps, sideways cancels.
-     */
-    @NonNull
-    public static Swipe swipe(@NonNull BorderDrag.Border held, float dx, float dy, float slopPx) {
-        if (dx * dx + dy * dy <= slopPx * slopPx) return Swipe.WAIT;
-        boolean sideEdge = held == BorderDrag.Border.LEFT || held == BorderDrag.Border.RIGHT;
-        boolean endEdge = held == BorderDrag.Border.TOP || held == BorderDrag.Border.BOTTOM;
-        if (sideEdge) {
-            boolean inward = held == BorderDrag.Border.LEFT ? dx > 0f : dx < 0f;
-            return inward && Math.abs(dx) > Math.abs(dy) ? Swipe.STEP : Swipe.CANCEL;
-        }
-        if (endEdge) return Math.abs(dy) > Math.abs(dx) ? Swipe.STEP : Swipe.CANCEL;
-        return Swipe.CANCEL;
-    }
-
-    /**
-     * The side a stepping swipe steps toward: the held side itself for left and right (the
-     * neighbour on that side), and for top and bottom the page's way: swiping down shows the place
-     * above (TOP), swiping up the place below (BOTTOM).
-     */
-    @NonNull
-    public static BorderDrag.Border swipeSide(@NonNull BorderDrag.Border held, float dy) {
-        if (held == BorderDrag.Border.TOP || held == BorderDrag.Border.BOTTOM) {
-            return dy > 0f ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM;
-        }
-        return held;
-    }
-
-    /** {@code zone} stepping toward {@code side} instead: the same zone for the step path. */
-    @NonNull
-    public static Zone withSide(@NonNull Zone zone, @NonNull BorderDrag.Border side) {
-        if (zone.side == side) return zone;
-        return new Zone(zone.kind, side, zone.column, zone.centreX, zone.centreY);
-    }
-
-    /** Whether {@code zone} is on the desktop's outer edge: the air round the panes or a full-screen pane's band. */
-    public static boolean isOuterEdge(@NonNull Zone zone) {
-        return zone.kind == Zone.Kind.OUTER || zone.kind == Zone.Kind.PANE_EDGE;
-    }
-
-    /** The zone of nothing held: CONTENT. */
+    /** The zone of no gap: CONTENT. */
     @NonNull
     public static Zone zoneNone() {
         return Zone.NONE;
@@ -283,39 +181,26 @@ public final class TilingInput {
     /** What lies under a press on a Workspace: see {@link #edgeZoneAt}. */
     public static final class Zone {
         public enum Kind {
-            /** The air around the panes' room: a border hold. */
-            OUTER,
             /**
              * The edge between two panes of a window ({@link Windows.Edge}, {@code column} its index in
-             * the page's edges): a hold steps across it, a drag pushes, a double tap undoes pushes.
+             * the page's edges): a drag pushes, a double tap undoes pushes.
              */
             EDGE,
-            /**
-             * The outer band of a full-screen pane, which leaves no air round it
-             * ({@link #paneEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
-             */
-            PANE_EDGE,
             /** Anything else, a pane's body above all: the touch belongs to it. */
             CONTENT
         }
 
-        static final Zone NONE = new Zone(Kind.CONTENT, BorderDrag.Border.NONE, -1, 0f, 0f);
+        static final Zone NONE = new Zone(Kind.CONTENT, false, -1);
 
         @NonNull public final Kind kind;
-        /** The way a hold steps: the border for OUTER, the nearer side for a gap, NONE for CONTENT. */
-        @NonNull public final BorderDrag.Border side;
         /** An EDGE's index in the page's edges, else -1. */
         public final int column;
-        /** The middle of a gap in the view's coordinates; 0 elsewhere. */
-        public final float centreX;
-        public final float centreY;
+        private final boolean mSideways;
 
-        Zone(@NonNull Kind kind, @NonNull BorderDrag.Border side, int column, float centreX, float centreY) {
+        Zone(@NonNull Kind kind, boolean sideways, int column) {
             this.kind = kind;
-            this.side = side;
             this.column = column;
-            this.centreX = centreX;
-            this.centreY = centreY;
+            mSideways = sideways;
         }
 
         /** Whether a drag here resizes: a gap between panes, never the air round them (round 3). */
@@ -325,24 +210,21 @@ public final class TilingInput {
 
         /** Whether a drag here moves sideways (a column gap, an edge between side-by-side panes). */
         public boolean dragsSideways() {
-            return kind == Kind.EDGE && (side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT);
+            return mSideways;
         }
     }
 
-
-
     /**
-     * The zone a press at ({@code x}, {@code y}) lands in on a Workspace of windows: the air round the
-     * room (as {@link #holdAt}, corners excluded), or the edge between two panes of a window ({@link Zone.Kind#EDGE}),
-     * each taking a strip {@code stripPx} across centred on it; the gap between two windows is no edge
-     * (a push never crosses a window). Only what shows of an edge takes a press: a push can carry a gap
-     * under the part beyond it. {@code edges} are in strip coordinates, scrolled by {@code scroll}.
+     * The zone a press at ({@code x}, {@code y}) lands in on a Workspace of windows: the edge between two
+     * panes of a window ({@link Zone.Kind#EDGE}), taking a strip {@code stripPx} across centred on it, or
+     * CONTENT; the gap between two windows is no edge (a push never crosses a window). Only what shows of
+     * an edge takes a press: a push can carry a gap under the part beyond it. {@code edges} are in strip coordinates, scrolled by {@code scroll}.
      */
     @NonNull
-    public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
+    public static Zone edgeZoneAt(float x, float y, float top, float bottom,
                                   float roomLeft, float roomTop, float roomRight, float roomBottom,
                                   @NonNull List<Windows.Edge> edges, float scroll, float stripPx) {
-        return edgeZoneAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom, edges, scroll,
+        return edgeZoneAt(x, y, top, bottom, roomLeft, roomTop, roomRight, roomBottom, edges, scroll,
             stripPx, null, 0);
     }
 
@@ -352,12 +234,10 @@ public final class TilingInput {
      * the pill's, never an edge's: the gap keeps the rest of its strip. Null-tolerant.
      */
     @NonNull
-    public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
+    public static Zone edgeZoneAt(float x, float y, float top, float bottom,
                                   float roomLeft, float roomTop, float roomRight, float roomBottom,
                                   @NonNull List<Windows.Edge> edges, float scroll, float stripPx,
                                   @Nullable float[] pills, int pillCount) {
-        BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom);
-        if (border != BorderDrag.Border.NONE) return new Zone(Zone.Kind.OUTER, border, -1, 0f, 0f);
         if (x < roomLeft || x >= roomRight || y < roomTop || y >= roomBottom || y < top || y >= bottom) {
             return Zone.NONE;
         }
@@ -370,15 +250,13 @@ public final class TilingInput {
                 float mid = (e.top + e.bottom) / 2f;
                 float reach = edgeReach(e, stripPx);
                 if (px >= e.shownFrom() && px < e.shownTo() && py >= mid - reach && py < mid + reach) {
-                    return new Zone(Zone.Kind.EDGE, py < mid ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM, i,
-                        x, roomTop + mid);
+                    return new Zone(Zone.Kind.EDGE, false, i);
                 }
             } else {
                 float mid = (e.left + e.right) / 2f;
                 float reach = edgeReach(e, stripPx);
                 if (py >= e.shownFrom() && py < e.shownTo() && px >= mid - reach && px < mid + reach) {
-                    return new Zone(Zone.Kind.EDGE, px < mid ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, i,
-                        roomLeft + mid - scroll, y);
+                    return new Zone(Zone.Kind.EDGE, true, i);
                 }
             }
         }
@@ -421,10 +299,13 @@ public final class TilingInput {
         return false;
     }
 
-    /** A press on edge {@code index} of the page's edges, on its {@code side}, as a drag or a double tap reaches the desktop. */
+    /**
+     * A press on edge {@code index} of the page's edges, {@code sideways} when the panes stand side by
+     * side, as a drag or a double tap reaches the desktop.
+     */
     @NonNull
-    public static Zone edge(int index, @NonNull BorderDrag.Border side) {
-        return new Zone(Zone.Kind.EDGE, side, index, 0f, 0f);
+    public static Zone edge(int index, boolean sideways) {
+        return new Zone(Zone.Kind.EDGE, sideways, index);
     }
 
     /** The touch strip every gap between panes takes, in dp, centred on the gap (round 3). */

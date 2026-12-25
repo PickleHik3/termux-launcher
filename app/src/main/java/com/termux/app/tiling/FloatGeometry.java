@@ -12,7 +12,7 @@ import java.util.Locale;
 /**
  * Where a Float stands and how big it is (#421; spec "Layouts"): a {@link Box} in dp, measured
  * from the top-left of its place's {@link Room}, the area the place gives its panes less the
- * bands a Float keeps clear of (Android's bars, the cutout, the air the border hold uses; the
+ * bands a Float keeps clear of (Android's bars, the cutout, the air round the panes; the
  * control bar's room is never part of the area). A Float stands wholly in its room, at least
  * {@link #MIN_WIDTH_DP} by {@link #MIN_HEIGHT_DP} unless the room itself is smaller.
  *

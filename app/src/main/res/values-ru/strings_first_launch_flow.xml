@@ -8,43 +8,40 @@
     <string name="flow_details">Подробнее</string>
 
     <string name="flow_welcome_title">Ваш телефон.\n<i>Ваш терминал.</i></string>
-    <string name="flow_welcome_line">Главный экран и настоящий терминал в одном движении.</string>
-    <string name="flow_welcome_swipe_up">Проведите вверх по Dock</string>
-    <string name="flow_welcome_swipe_down">Проведите вниз по Dock</string>
-    <string name="flow_welcome_back_up">Это Workspace. Проведите вверх, чтобы вернуться на главный экран</string>
-    <string name="flow_welcome_back_down">Это Workspace. Проведите вниз, чтобы вернуться на главный экран</string>
+    <string name="flow_use_as_title">Использовать <i>как</i></string>
+    <string name="flow_use_as_home_line_up">Кнопка «Домой» открывает главный экран. Проведите вверх по Dock, чтобы попасть к терминалам.</string>
+    <string name="flow_use_as_home_line_down">Кнопка «Домой» открывает главный экран. Проведите вниз по Dock, чтобы попасть к терминалам.</string>
+    <string name="flow_use_as_terminal_home_line_up">Кнопка «Домой» открывает терминалы. Проведите вверх по Dock, чтобы попасть на главный экран.</string>
+    <string name="flow_use_as_terminal_home_line_down">Кнопка «Домой» открывает терминалы. Проведите вниз по Dock, чтобы попасть на главный экран.</string>
+    <string name="flow_use_as_terminal_line">Кнопка «Домой» остаётся за прежним лаунчером. Trmx открывается как обычное приложение.</string>
 
-    <string name="flow_layout_title">Выберите, с чего <i>начать.</i></string>
-    <string name="flow_layout_home">Сначала главный экран</string>
-    <string name="flow_layout_home_line">Открывается главный экран, Workspace — в одном движении.</string>
-    <string name="flow_layout_terminal_home">Сначала терминал</string>
-    <string name="flow_layout_terminal_home_line">Открывается терминал, главный экран — в одном движении.</string>
-    <string name="flow_layout_terminal">Только терминал</string>
-    <string name="flow_layout_terminal_line">Открывается терминал, главного экрана нет.</string>
+    <string name="flow_text_name">Текст терминала</string>
+    <string name="flow_text_title">Текст <i>терминала</i></string>
+    <string name="flow_text_value">%1$s, %2$d\u00A0dp</string>
+    <string name="flow_text_download">Шрифт скачается после настройки, %1$s. До этого терминалы используют %2$s.</string>
 
-    <string name="flow_features_name">Что он умеет</string>
-    <string name="flow_features_title">Что он <i>умеет.</i></string>
-    <string name="flow_feature_tiling">Плитки</string>
-    <string name="flow_feature_tiling_line">Новые терминалы сами встают на свои места. Потяните за край, чтобы изменить размер.</string>
-    <string name="flow_feature_floating">Плавающие терминалы</string>
-    <string name="flow_feature_floating_line">Терминал может плавать поверх главного экрана или других терминалов. Перетащите его куда угодно.</string>
-    <string name="flow_feature_screens">ЭЛТ и TFT</string>
-    <string name="flow_feature_screens_line">Придайте терминалам вид старого ЭЛТ-монитора или TFT-экрана.</string>
-    <string name="flow_feature_pictures">Картинки</string>
-    <string name="flow_feature_pictures_line">Картинки открываются прямо в терминале: kitty graphics на libghostty.</string>
-    <string name="flow_feature_linux">Приложения Linux</string>
-    <string name="flow_feature_linux_line">Настольные приложения Linux открываются в окнах рядом с терминалами.</string>
-    <string name="flow_feature_on_device">Голос и ИИ</string>
-    <string name="flow_feature_on_device_line">Говорите вместо набора, слушайте текст вслух и сортируйте приложения — всё на этом телефоне.</string>
-    <string name="flow_feature_add">Добавить можно в «Дополнениях».</string>
-    <string name="flow_scene_play_named">Воспроизвести: %1$s</string>
-    <string name="flow_look_value">%1$s · %2$d dp</string>
+    <string name="flow_ai_name">ИИ</string>
+    <string name="flow_ai_title">ИИ <i>по-вашему</i></string>
+    <string name="flow_ai_line">Он отвечает на вопросы, правит надиктованное и раскладывает приложения.</string>
+    <string name="flow_ai_phone">На этом телефоне</string>
+    <string name="flow_ai_phone_line">Приватно и бесплатно. Скачает %1$s после настройки.</string>
+    <string name="flow_ai_phone_here">Приватно и бесплатно. Уже на телефоне.</string>
+    <string name="flow_ai_phone_memory">На этом телефоне для него мало памяти.</string>
+    <string name="flow_ai_key">С бесплатным ключом</string>
+    <string name="flow_ai_key_line">От Groq, OpenRouter, NVIDIA или Google. Ваши вопросы уходят к ним.</string>
+    <string name="flow_ai_key_paste">Нажмите, чтобы вставить ключ</string>
+    <string name="flow_ai_none">Не сейчас</string>
+    <string name="flow_ai_none_line">Ничего не скачается. Потом это есть в настройках.</string>
+    <string name="flow_ai_foot">«Диктовка» и «Чтение вслух» работают на телефоне. Каждая спросит при первом использовании.</string>
+    <string name="flow_linux_on">Вкл.</string>
+    <string name="flow_linux_off">Выкл.</string>
+    <string name="flow_linux_installing">Установка</string>
+    <string name="flow_linux_install">Установить после настройки</string>
+
     <string name="flow_look_own">Ваш</string>
     <string name="flow_wallpaper_photo">Фото</string>
     <string name="flow_wallpaper_own">Ваши</string>
     <string name="flow_wallpaper_phone">Телефон</string>
-    <string name="flow_terminal_foot">Оболочку можно сменить позже командой chsh, а движок терминала — в настройках.</string>
-
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">Нет закреплённых</string>
     <string name="flow_dock_home">Карточки и терминал</string>
@@ -59,13 +56,9 @@
     <string name="flow_extras_name">Дополнения</string>
     <string name="flow_extras_line">Для начала ничего из этого не нужно. Всё это есть в настройках.</string>
     <string name="flow_extras_none">Нет</string>
-    <string name="flow_extras_home">Действия на главном экране</string>
     <string name="flow_extras_sleep">Двойное нажатие выключает экран</string>
     <string name="flow_extras_sleep_line">Дважды нажмите пустое место на главном экране, чтобы выключить экран.</string>
     <string name="flow_access_sleep_line">Включите Trmx в разделе «Спец. возможности». Это нужно только для выключения экрана и открытия шторки.</string>
-    <string name="flow_extras_tools">Инструменты терминала</string>
-    <string name="flow_extras_android">Команды Android в оболочке</string>
-    <string name="flow_extras_android_line">Команды для буфера обмена, уведомлений, датчиков и другого. Termux:API не нужен.</string>
 
     <string name="flow_review_title">Всё готово, <i>можно начинать.</i></string>
     <string name="flow_review_title_preparing">Почти <i>готово.</i></string>
@@ -76,7 +69,7 @@
     <string name="flow_review_failed_home">Настроить его не удалось. Главный экран работает и без него, повторить можно сейчас или позже.</string>
     <string name="flow_review_failed">Настроить его не удалось. Проверьте подключение и свободное место и повторите.</string>
     <string name="flow_review_unsupported">Этот телефон не может его запустить. Причина указана в подробностях.</string>
-    <string name="flow_review_starts">Начинается с</string>
+    <string name="flow_review_foot">Всё можно изменить потом в настройках.</string>
     <string name="flow_review_access">Для выбранного</string>
     <string name="flow_review_home_app_line">«Домой» пока открывает другой лаунчер</string>
     <string name="flow_review_choose">Выбрать</string>
@@ -85,9 +78,6 @@
     <string name="flow_review_open_anyway">Всё равно открыть</string>
     <string name="setup_progress_waits_terminal">%1$s: ожидает терминал</string>
 
-    <string name="flow_scene_store_title">Больше инструментов</string>
-    <string name="flow_store_offer">Посмотрите, что можно установить.</string>
-    <string name="flow_scene_store_line">Введите tlstore в терминале, чтобы посмотреть и установить.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d закреплённое</item>
         <item quantity="few">%d закреплённых</item>

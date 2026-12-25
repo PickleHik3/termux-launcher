@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.ai.ModelSize;
 import com.termux.ai.TaiDeviceTier;
 import com.termux.ai.TaiTierPolicy;
 
@@ -37,11 +38,6 @@ final class AiModelRows {
     private static final long GIB = 1024L * MIB;
     /** Download stays disabled unless the selection leaves this much free (spec §5.2). */
     static final long STORAGE_MARGIN_BYTES = GIB;
-
-    /** The size of one catalogue download; the view reads {@code TaiModelCatalog}, tests a map. */
-    interface Sizes {
-        long bytesOf(@NonNull String modelId);
-    }
 
     /** One row as drawn. */
     static final class Row {
@@ -80,7 +76,7 @@ final class AiModelRows {
             this.missingIds = Collections.unmodifiableList(missingIds);
             this.downloadBytes = downloadBytes;
             this.installed = missingIds.isEmpty();
-            this.sizeText = installed ? "" : formatSize(downloadBytes);
+            this.sizeText = installed ? "" : ModelSize.text(downloadBytes);
             this.ticked = !installed && ticked;
             this.warnsBackground = !installed && warnsBackground;
         }
@@ -120,8 +116,8 @@ final class AiModelRows {
         Footer(long selectedBytes, long freeBytes, boolean downloadEnabled, int disabledReasonRes) {
             this.selectedBytes = selectedBytes;
             this.freeBytes = freeBytes;
-            this.selectedText = formatSize(selectedBytes);
-            this.freeText = formatSize(freeBytes);
+            this.selectedText = ModelSize.text(selectedBytes);
+            this.freeText = ModelSize.text(freeBytes);
             this.downloadEnabled = downloadEnabled;
             this.disabledReasonRes = disabledReasonRes;
         }
@@ -167,7 +163,7 @@ final class AiModelRows {
      * @param installedIds the catalogue ids already on the phone
      */
     @NonNull
-    static List<Row> rows(@NonNull TaiTierPolicy.Env env, @NonNull Set<String> installedIds, @NonNull Sizes sizes) {
+    static List<Row> rows(@NonNull TaiTierPolicy.Env env, @NonNull Set<String> installedIds, @NonNull ModelSize.Of sizes) {
         boolean t3 = env.tier == TaiDeviceTier.TIER_3;
         List<Row> rows = new ArrayList<>();
         for (TaiTierPolicy.WelcomeRow policyRow : TaiTierPolicy.welcomeRows(env)) {
@@ -271,7 +267,7 @@ final class AiModelRows {
      * minute. Installed models are not queued again, and an id shared by two rows is queued once.
      */
     @NonNull
-    static List<String> downloadOrder(@NonNull List<Row> rows, @NonNull Set<String> tickedRowIds, @NonNull Sizes sizes) {
+    static List<String> downloadOrder(@NonNull List<Row> rows, @NonNull Set<String> tickedRowIds, @NonNull ModelSize.Of sizes) {
         List<String> ids = new ArrayList<>();
         for (Row row : rows) {
             if (!row.tickable() || !tickedRowIds.contains(row.id)) continue;
@@ -286,28 +282,4 @@ final class AiModelRows {
     }
 
     // --------------------------------------------------------------------------------------- size
-
-    /**
-     * A size to two significant figures, in binary units as the Model Centre counts: 2.6 GB,
-     * 94 MB, 100 MB, 12 GB. Under a megabyte it says "&lt;1 MB"; zero is "0 MB".
-     */
-    @NonNull
-    static String formatSize(long bytes) {
-        if (bytes <= 0L) return "0 MB";
-        if (bytes < MIB) return "<1 MB";
-        double rounded = roundTwoSignificant(bytes / (double) MIB);
-        if (rounded >= 1000d) return unit(roundTwoSignificant(bytes / (double) GIB), "GB");
-        return unit(rounded, "MB");
-    }
-
-    private static double roundTwoSignificant(double value) {
-        if (value < 10d) return Math.round(value * 10d) / 10d;
-        double scale = Math.pow(10d, Math.floor(Math.log10(value)) - 1d);
-        return Math.round(value / scale) * scale;
-    }
-
-    private static String unit(double value, String unit) {
-        if (value < 10d) return String.format(Locale.US, "%.1f %s", value, unit);
-        return String.format(Locale.US, "%d %s", Math.round(value), unit);
-    }
 }

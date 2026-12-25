@@ -179,7 +179,7 @@ public final class HelpTopics {
                 R.string.help_topic_places_summary, R.string.help_topic_places_action)
             .steps(R.string.help_topic_places_step1, R.string.help_topic_places_step2)
             .wayBack(R.string.help_topic_places_back)
-            .related("hierarchy", "windows", "workspaces").terms("place", "border_drag")
+            .related("hierarchy", "windows", "workspaces").terms("place")
             .aliases(R.string.help_topic_places_aliases)
             .doc("Learn_The_Launcher.md#home-and-workspaces"));
         b.add(topic("corners", Group.FIND_YOUR_WAY, R.string.help_topic_corners_title,

@@ -26,6 +26,7 @@ and corner tabs, and terminals and apps answer differently.
    **navigation mode** (windows take no input; one finger slides over the whole stack, a long press
    carries a window to a new place) and the **border hold**, which on any edge of a window steps
    the user one window or Workspace that way.
+   Amended by ADR 0073 (2026-12-25): the border hold retires; the bar is the way to move.
 4. Android's own status bar stays shown; the launcher's expanded status bar retires.
 5. Hardware and launcher-keyboard bindings start from one leader, replacing Ctrl+Alt as the only
    way; the launcher keyboard gains a leader key (a north-east swipe on Ctrl) with live hints while

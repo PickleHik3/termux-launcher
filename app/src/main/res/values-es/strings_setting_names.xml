@@ -43,7 +43,7 @@
     <string name="setting_key_haptics_line">Da una vibración corta con cada tecla que pulsas.</string>
     <string name="setting_dock_names_name">Nombres de los botones</string>
     <string name="setting_dock_names_line">Muestra un nombre pequeño debajo de cada icono del Dock.</string>
-    <string name="setting_use_as_name">Usar Trmx como</string>
+    <string name="setting_use_as_name">Usar como</string>
     <string name="setting_use_as_line">Si Trmx es tu pantalla de inicio con páginas de Inicio, tu pantalla de inicio que se abre en una terminal o una terminal que se abre en sus ventanas.</string>
     <string name="setting_reduce_idle_line">El launcher hace menos en segundo plano mientras no lo usas.</string>
     <string name="setting_show_in_recents_line">Mantiene el launcher en la pantalla de recientes mientras otra app es tu pantalla de inicio.</string>

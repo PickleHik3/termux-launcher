@@ -15,7 +15,7 @@ public final class TaiModelCatalog {
     /** The one Parakeet speech-to-text entry; the speech model picker's "Parakeet" engine. */
     public static final String WHISPER_BASE_GPU_ID = "whisper-base-gpu";
     public static final String PARAKEET_TDT_V3_ID = "parakeet-tdt-0.6b-v3";
-    /** The one speech-output entry: KittenTTS nano 0.8, the Model centre's "Voice output" row. */
+    /** The one speech-output entry: KittenTTS nano 0.8, the Model centre's "Read aloud" row. */
     public static final String KITTEN_TTS_NANO_ID = "kittentts-nano-0.8";
     /** EmbeddingGemma 300M: the v1 .tflite embedder, kept below the EmbeddingGemma 2 entries. */
     public static final String EMBEDDING_GEMMA_300M_ID = "embeddinggemma-300m";
@@ -90,7 +90,7 @@ public final class TaiModelCatalog {
             && !entry.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_CHAT);
     }
 
-    /** Speech-output catalog entries only (the Speech segment's "Voice output" section). */
+    /** Speech-output catalog entries only (the Speech segment's "Read aloud" section). */
     @NonNull
     public static Map<String, CatalogEntry> ttsEntries() {
         LinkedHashMap<String, CatalogEntry> tts = new LinkedHashMap<>();
@@ -231,7 +231,7 @@ public final class TaiModelCatalog {
         final String kittenRevision = "d4662d891f9bf54b3d93432610d0d296d229e026";
         final String matchaRevision = "8d650e794583c0b0869c87027c2f3a7c293902cb";
         entries.put(KITTEN_TTS_NANO_ID, kittenTtsAvailable(
-            KITTEN_TTS_NANO_ID, "KittenTTS Nano 0.8", "Voice output (English)",
+            KITTEN_TTS_NANO_ID, "KittenTTS Nano 0.8", "Read aloud (English)",
             "litert-community/kitten-tts-nano-0.8", kittenRevision,
             KittenTtsRuntime.PREDICTOR_FILE, 94_365_672L,
             "0ca50bbf3c2fa1ba2c779e3851a5d3c8e59dbb68790a6c392d03eff4fac49296",

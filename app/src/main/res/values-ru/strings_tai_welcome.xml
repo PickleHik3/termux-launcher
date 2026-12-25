@@ -3,7 +3,7 @@
     <string name="tai_welcome_title">Модели для этого телефона</string>
     <string name="tai_welcome_header">Уровень %1$d · %2$d ГБ · %3$s · Android %4$s</string>
     <string name="tai_welcome_header_no_chip">Уровень %1$d · %2$d ГБ · Android %3$s</string>
-    <string name="tai_welcome_row_voice_title">Голосовой ввод</string>
+    <string name="tai_welcome_row_voice_title">Диктовка</string>
     <string name="tai_welcome_row_voice_line">Превращает речь в текст без сети.</string>
     <string name="tai_welcome_row_read_aloud_title">Чтение вслух</string>
     <string name="tai_welcome_row_read_aloud_line">Читает текст вслух без сети.</string>

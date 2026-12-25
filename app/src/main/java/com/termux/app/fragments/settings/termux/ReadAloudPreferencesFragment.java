@@ -21,7 +21,7 @@ import com.termux.app.notice.AppNotice;
 /**
  * On-device AI > Read aloud: the voice and speed Read aloud, tai speak and the API use when a
  * request names none, and a sample to hear them. The model itself comes from the Model centre's
- * Speech segment, under Voice output.
+ * Get models list, under Read aloud.
  */
 @Keep
 public class ReadAloudPreferencesFragment extends MaterialPreferenceFragment {

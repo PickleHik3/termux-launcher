@@ -81,7 +81,7 @@ public final class TrmxSettings {
         return item != null && shows(context, item.group) && has(context, item.need);
     }
 
-    /** Whether Use Trmx as is Terminal, so Home's rows give way to one line. */
+    /** Whether Use as is Terminal only, so Home's rows give way to one line. */
     static boolean homeIsOff(@NonNull Context context) {
         return TERMUX_APP.USE_AS_TERMINAL.equals(registry(context).get(UseAsAdapter.ID));
     }

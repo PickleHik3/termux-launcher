@@ -922,7 +922,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public boolean isReadAloudAvailable() {
-        return TaiReadAloud.isAvailable(mContext);
+        return TaiReadAloud.isOffered(mContext);
     }
 
     @Override
@@ -939,6 +939,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (text == null || text.trim().isEmpty() || TaiReadAloud.isSpeaking()) {
             if (TaiReadAloud.isSpeaking()) TaiReadAloud.stop(mContext);
             mHost.closeReadAloudCard();
+            return;
+        }
+        if (!TaiReadAloud.isAvailable(mContext)) {
+            mHost.askForReadAloudVoice();
             return;
         }
         if (mHost.showReadAloudCard(text)) return;

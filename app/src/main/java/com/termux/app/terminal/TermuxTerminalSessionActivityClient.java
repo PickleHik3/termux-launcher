@@ -450,6 +450,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         mHost.onShellFinished(finishedSession);
         // Nothing to paint for a shell that has ended, and no reason to hold it here until the
         // wall next moves.
+        // A shell closed just before the activity was built again still tells the old one. Finishing
+        // that one would take the new one along: to Android they are the same activity.
+        if (!mHost.isHostAlive()) return;
         TermuxService service = mHost.service();
         if (service == null || service.wantsToStop()) {
             // The service wants to stop as soon as possible.

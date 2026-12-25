@@ -3,19 +3,13 @@ package com.termux.app.setup;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
-import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.notice.AppNotice;
 import com.termux.app.wall.UseAs;
-import com.termux.privileged.PrivilegedChoice;
-import com.termux.privileged.PrivilegedPolicyStore;
-import com.termux.privileged.PrivilegedBackendManager;
-import com.termux.privileged.lane.PrivilegedLaneBinding;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.EnumMap;
@@ -50,12 +44,6 @@ final class AccessRows {
         return PermissionRows.home(useAs, weather(context));
     }
 
-    /** What the terminal's features need. */
-    @NonNull
-    static List<PermissionRows.Id> terminal(@NonNull Context context, @NonNull UseAs useAs) {
-        return PermissionRows.terminal(useAs, weather(context));
-    }
-
     private static boolean weather(@NonNull Context context) {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         return prefs == null || prefs.isStatusWidgetWeatherEnabled();
@@ -74,8 +62,7 @@ final class AccessRows {
     void add(@NonNull Context context, @NonNull LinearLayout section, @NonNull PermissionRows.Id id) {
         FlowRows.Row row = FlowRows.row(section, titleOf(id), lineOf(id));
         row.withTick(granted(context, id));
-        if (id == PermissionRows.Id.PRIVILEGED) addBackendPick(context, row);
-        else row.opens(() -> ask(id));
+        row.opens(() -> ask(id));
         mRows.put(id, row);
     }
 
@@ -98,9 +85,6 @@ final class AccessRows {
         if (granted(activity, id) && id != PermissionRows.Id.HOME_APP) return;
         boolean asked = mAsked.contains(id);
         switch (id) {
-            case FILES:
-                PermissionActions.askFiles(activity);
-                break;
             case NOTIFICATIONS:
                 mAsked.add(id);
                 PermissionActions.askNotifications(activity, asked);
@@ -124,68 +108,8 @@ final class AccessRows {
                 PermissionActions.askRuntime(activity, Manifest.permission.READ_EXTERNAL_STORAGE,
                     PermissionActions.REQUEST_CODE_WALLPAPER, asked);
                 break;
-            case MICROPHONE:
-                mAsked.add(id);
-                PermissionActions.askRuntime(activity, Manifest.permission.RECORD_AUDIO,
-                    PermissionActions.REQUEST_CODE_MICROPHONE, asked);
-                break;
             default:
                 break;
-        }
-    }
-
-    // ---- privileged backend -----------------------------------------------------------------
-
-    private void addBackendPick(@NonNull Context context, @NonNull FlowRows.Row row) {
-        CharSequence[] labels = {context.getString(R.string.first_launch_perm_shizuku),
-            context.getString(R.string.first_launch_perm_root)};
-        View pills = FlowRows.actionPills(context, labels, index -> {
-            if (index == 0) askShizuku(); else askRoot();
-        });
-        row.inside.setVisibility(View.VISIBLE);
-        row.inside.addView(pills, SetupUi.matchWrap(0));
-    }
-
-    private void askShizuku() {
-        Activity activity = activity();
-        if (activity == null) return;
-        Context app = activity.getApplicationContext();
-        if (PrivilegedPolicyStore.getChoice(app) == PrivilegedChoice.ROOT) {
-            PrivilegedPolicyStore.setChoice(app, PrivilegedChoice.AUTO);
-            PrivilegedLaneBinding.getInstance().applyPolicy();
-        }
-        PrivilegedBackendManager manager = PrivilegedBackendManager.getInstance();
-        try {
-            manager.initializeShizukuOnly(app).thenAccept(available -> {
-                boolean requested = available
-                    && manager.requestPrivilegedPermission(
-                        com.termux.privileged.ShizukuBackend.PERMISSION_REQUEST_CODE);
-                activity.runOnUiThread(() -> {
-                    if (!requested)
-                        AppNotice.show(activity, R.string.first_launch_perm_shizuku_unavailable);
-                    refreshTicks();
-                });
-            });
-        } catch (RuntimeException unavailable) {
-            AppNotice.show(activity, R.string.first_launch_perm_shizuku_unavailable);
-        }
-    }
-
-    private void askRoot() {
-        Activity activity = activity();
-        if (activity == null) return;
-        Context app = activity.getApplicationContext();
-        PrivilegedPolicyStore.setChoice(app, PrivilegedChoice.ROOT);
-        PrivilegedBackendManager manager = PrivilegedBackendManager.getInstance();
-        try {
-            // The superuser's own box shows while the backend is picked again.
-            manager.initializeIfNeeded(app).thenCompose(ready -> manager.reselectBackend())
-                .thenAccept(ready -> {
-                    PrivilegedLaneBinding.getInstance().applyPolicy();
-                    activity.runOnUiThread(this::refreshTicks);
-                });
-        } catch (RuntimeException unavailable) {
-            refreshTicks();
         }
     }
 
@@ -196,62 +120,42 @@ final class AccessRows {
         return actions == null ? null : actions.activity();
     }
 
-    private void refreshTicks() {
-        refresh();
-    }
-
     // ---- what the phone allows --------------------------------------------------------------
 
     static boolean granted(@NonNull Context context, @NonNull PermissionRows.Id id) {
         switch (id) {
-            case FILES: return PermissionActions.filesGranted(context);
             case NOTIFICATIONS: return PermissionActions.notificationsGranted(context);
             case NOTIFICATION_ACCESS:
                 return com.termux.app.launcher.notifications.LauncherNotificationAccess
                     .isEnabled(context);
             case LOCATION: return PermissionActions.locationGranted(context);
-            case PRIVILEGED: return backendReady();
             case HOME_APP: return SetupCardSystem.isDefaultHome(context);
             case ACCESSIBILITY:
                 return com.termux.app.launcher.LauncherLockAccessibilityAccess.isEnabled(context);
             case WALLPAPER: return PermissionActions.wallpaperGranted(context);
-            case MICROPHONE: return PermissionActions.microphoneGranted(context);
             default: return false;
         }
     }
 
-    private static boolean backendReady() {
-        PrivilegedBackendManager.BackendState state =
-            PrivilegedBackendManager.getInstance().getBackendState();
-        return state == PrivilegedBackendManager.BackendState.READY
-            || state == PrivilegedBackendManager.BackendState.FALLBACK_SHELL;
-    }
-
     static int titleOf(@NonNull PermissionRows.Id id) {
         switch (id) {
-            case FILES: return R.string.first_launch_perm_files;
             case NOTIFICATIONS: return R.string.first_launch_perm_notifications;
             case NOTIFICATION_ACCESS: return R.string.first_launch_perm_notification_access;
             case LOCATION: return R.string.first_launch_perm_location;
-            case PRIVILEGED: return R.string.first_launch_perm_privileged;
             case HOME_APP: return R.string.first_launch_perm_home_app;
             case ACCESSIBILITY: return R.string.flow_extras_sleep;
-            case WALLPAPER: return R.string.first_launch_look_wallpaper;
-            default: return R.string.first_launch_perm_microphone;
+            default: return R.string.first_launch_look_wallpaper;
         }
     }
 
     private static int lineOf(@NonNull PermissionRows.Id id) {
         switch (id) {
-            case FILES: return R.string.first_launch_perm_files_line;
             case NOTIFICATIONS: return R.string.first_launch_perm_notifications_line;
             case NOTIFICATION_ACCESS: return R.string.first_launch_perm_notification_access_line;
             case LOCATION: return R.string.first_launch_perm_location_line;
-            case PRIVILEGED: return R.string.first_launch_perm_privileged_line;
             case HOME_APP: return R.string.first_launch_perm_home_app_line;
             case ACCESSIBILITY: return R.string.flow_access_sleep_line;
-            case WALLPAPER: return R.string.first_launch_look_wallpaper_line;
-            default: return R.string.first_launch_perm_microphone_line;
+            default: return R.string.first_launch_look_wallpaper_line;
         }
     }
 }

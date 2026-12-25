@@ -35,7 +35,7 @@ reset.
   [Notifications](Notifications.md).
 - **Wallpaper**: **Wallpaper parallax**. See [Wallpaper](Wallpaper.md#parallax).
 
-While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line says Home is off.
+While **Use as** is **Terminal only**, Home's settings are hidden and one line says Home is off.
 
 ## Gestures
 <!-- asked: how do i set swipe up | gestures do nothing on home | dock swipe direction -->
@@ -88,13 +88,13 @@ assistant**. See [On-device AI](On_Device_AI.md).
   key spacing** (opens edit mode), **Keyboard style**, **Key sound**, **Key preview** and **Vibrate
   on keypress**. See [Keyboard](Keyboard.md).
 - **Dock**: **Dock layout** opens Edit Dock. See [The Dock](Dock.md).
-- **Voice**: **Voice input**. See [Voice input](Voice_Input.md).
+- **Voice**: **Dictation**. See [Dictation](Voice_Input.md).
 - **Hardware keyboard** and, in builds with the display, **Input** for Linux apps.
 
 ## System
 <!-- asked: how do i set trmx as home | launcher feels slow | animation speed -->
 
-- **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal only**. See
+- **Use as**: **Home screen**, **Terminal Home screen** or **Terminal only**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
 - **Default home app** opens Android's own choice, to make Trmx your home screen or stop using it.
 - **Show in Recents when not the default launcher** keeps Trmx in the Recents screen while another

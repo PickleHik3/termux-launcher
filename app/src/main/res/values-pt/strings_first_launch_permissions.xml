@@ -1,21 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_launch_permissions_line">O launcher e o terminal funcionam sem nada disto. Você pode permitir depois em Configurações.</string>
-    <string name="first_launch_perm_files">Arquivos do celular</string>
-    <string name="first_launch_perm_files_line">Abra fotos, downloads e documentos no terminal</string>
     <string name="first_launch_perm_notifications">Notificações</string>
     <string name="first_launch_perm_notifications_line">Mostra downloads, instalações e terminais em execução</string>
     <string name="first_launch_perm_notification_access">Pontos de notificação</string>
     <string name="first_launch_perm_notification_access_line">Pontos nos ícones, resposta rápida e controles de mídia. Lê suas notificações</string>
     <string name="first_launch_perm_location">Clima local</string>
     <string name="first_launch_perm_location_line">Usa sua localização aproximada. Se preferir, escolha um lugar em Configurações</string>
-    <string name="first_launch_perm_privileged">Dados do sistema e bloqueio de tela</string>
-    <string name="first_launch_perm_privileged_line">Funciona pelo Shizuku ou root</string>
-    <string name="first_launch_perm_shizuku">Shizuku</string>
-    <string name="first_launch_perm_root">Root</string>
-    <string name="first_launch_perm_shizuku_unavailable">O Shizuku não está em execução</string>
     <string name="first_launch_perm_home_app">App de início padrão</string>
     <string name="first_launch_perm_home_app_line">O botão de início abre este launcher</string>
-    <string name="first_launch_perm_microphone">Ditado por voz</string>
-    <string name="first_launch_perm_microphone_line">Usa o microfone enquanto você dita</string>
 </resources>
