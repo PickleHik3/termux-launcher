@@ -907,6 +907,35 @@ public class WorkspaceGroundTest {
         assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
     }
 
+    /** The glass round a window that is framed again is thinned away, not switched to a flat picture first. */
+    @Test
+    public void aBareWindowsGlassBendsAsFarAsItStandsBare() {
+        float[] bend = {-1f};
+        strip.setBareGlass(new CurvedGlass(bend), 0, 0);
+        strip.setBareCurve(0.08f, new float[] {0f, 20f, 100f, 160f});
+        strip.setStackPosition(1f, false);
+        strip.setStackBare(true);
+        draw();
+        assertEquals(0.08f, bend[0], 0.0001f);
+        strip.setStackBareAmount(0.25f);
+        draw();
+        assertEquals(0.02f, bend[0], 0.0001f);
+    }
+
+    private static final class CurvedGlass extends android.graphics.drawable.ColorDrawable
+        implements ScreenCurve.Curved {
+        private final float[] bend;
+
+        CurvedGlass(float[] bend) {
+            super(0xFF00FF00);
+            this.bend = bend;
+        }
+
+        @Override public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            this.bend[0] = bend;
+        }
+    }
+
     /**
      * Part way between Home and a Workspace the glass is drawn in parts, each in a layer of its own
      * size: they meet with no line between them, wherever the edge stands.

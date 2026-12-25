@@ -687,14 +687,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /**
-     * The bend pane {@code paneId}'s picture has on page {@code level}, 0 for a flat one or no such
-     * pane; the rect it is worked out over, in the pane's own px, into {@code rect}.
+     * The bend bare pane {@code paneId}'s picture has on page {@code level}, 0 for a flat one or no
+     * such pane; the rect it is worked out over, in the pane's own px, into {@code rect}: where it
+     * lands, for one on its way there.
      */
-    float curveOf(int level, long paneId, @NonNull float[] rect) {
+    float bareCurveOf(int level, long paneId, @NonNull float[] rect) {
         PaneFrame frame = hasPage(level) ? pageAt(level).frameOf(paneId) : null;
         if (frame == null) return 0f;
-        System.arraycopy(frame.mCurveRect, 0, rect, 0, 4);
+        LandingSlide slide = slideOn(pageAt(level));
+        if (slide == null || !slide.bareBoxAtEnd(frame, rect)) System.arraycopy(frame.mCurveRect, 0, rect, 0, 4);
         return frame.mCurve;
+    }
+
+    /** Whether a pane of page {@code level} is on its way to full screen, the page's ground still in sight round it. */
+    boolean goesFull(int level) {
+        if (!hasPage(level) || !pageAt(level).mFullScreen) return false;
+        LandingSlide slide = slideOn(pageAt(level));
+        return slide != null && slide.full();
     }
 
     /**

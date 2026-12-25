@@ -6046,8 +6046,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         void wear(@Nullable BareGround ground, boolean bare);
 
         /**
-         * The bare window's picture is curved by {@code bend} (0 for flat, and for a window that is
-         * not bare) over {@code rect}, on screen: its glass round the screen bends as one with it.
+         * The bare window's picture is curved by {@code bend} (0 for flat) over {@code rect}, on
+         * screen: its glass round the screen bends as one with it. Told as the window turns bare,
+         * where it lands; nothing is told while it is framed.
          */
         default void curve(float bend, @NonNull float[] rect) {}
     }
@@ -6126,12 +6127,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final float[] mBareCurveRect = new float[4];
     @NonNull private final int[] mBareCurveAt = new int[2];
 
-    /** Tells the sink how the bare window's picture bends, where the window stands at rest. */
+    /** The sink knows how the bare window in front bends. */
+    private boolean mBareCurveTold;
+
+    /**
+     * Tells the sink how the bare window's picture bends, where the window stands at rest. A window
+     * that is framed again leaves it as it was, for the screen round it to fade out of.
+     */
     private void tellBareCurve() {
         BareGroundSink sink = mBareGroundSink;
         if (sink == null) return;
+        if (!mBareTold) {
+            mBareCurveTold = false;
+            return;
+        }
+        // Full screen covers what stands round the window once the pane has landed there.
+        if (mBareCurveTold && mView.goesFull(mBareFrontPage)) return;
+        mBareCurveTold = true;
         float[] rect = mBareCurveRect;
-        float bend = mBareTold ? mView.curveOf(mBareFrontPage, mBareFront, rect) : 0f;
+        float bend = mView.bareCurveOf(mBareFrontPage, mBareFront, rect);
         if (bend > 0f) {
             // A bare pane stands at the bare room's corner, a full-screen one at the full room's; a
             // swipe moves it, not where it belongs.

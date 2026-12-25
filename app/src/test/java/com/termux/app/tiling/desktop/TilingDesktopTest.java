@@ -1428,6 +1428,49 @@ public class TilingDesktopTest {
         assertEquals("told once, framed now", Collections.singletonList(worn), grounds);
     }
 
+    /**
+     * Under a screen effect the glass round a bare window bends as one with the window's picture. It
+     * comes in as the last other pane closes, so it is told the box the window lands in, not the
+     * smaller one it still has: bent over that, the screen went dark round it on the way.
+     */
+    @Test public void theGlassRoundAWindowTurningBareBendsOverTheBoxItLandsIn() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame stays = frame(desktop, 1);
+        stays.curved(0.05f, new float[] {0f, 0f, stays.getWidth(), stays.getHeight()});
+        List<float[]> told = new ArrayList<>();
+        desktop.setBareGroundSink(new TilingDesktop.BareGroundSink() {
+            @Override public void wear(@Nullable BareGround ground, boolean bare) {}
+
+            @Override public void curve(float bend, @NonNull float[] rect) {
+                told.add(new float[] {bend, rect[2] - rect[0], rect[3] - rect[1]});
+            }
+        });
+        assertTrue("nothing told of a framed window", told.isEmpty());
+        int small = stays.getWidth() * stays.getHeight();
+
+        desktop.focusPane(2);
+        desktop.run(TilingInput.Command.CLOSE);
+        assertFalse(slides(desktop).isEmpty());
+        assertFalse("told as the glass starts to come in", told.isEmpty());
+        float[] first = told.get(0);
+        landSlides();
+        idle();
+        assertTrue("it grew", stays.getWidth() * stays.getHeight() > small);
+        int terminal = stays.getHeight() - stays.getPaddingTop() - stays.getPaddingBottom();
+        org.junit.Assert.assertArrayEquals(new float[] {0.05f, stays.getWidth(), terminal}, first, 1f);
+
+        // Framed again, the glass still thins away: it keeps its bend meanwhile.
+        told.clear();
+        desktop.split();
+        assertTrue("told nothing", told.isEmpty());
+    }
+
     /** A short pane's corner is smaller, as its room below the title bar says: its grid still lands in place. */
     @Test public void aShortPanesGridLandsWhereItWillStand() {
         host.motion = true;
