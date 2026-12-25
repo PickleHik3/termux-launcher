@@ -5749,6 +5749,30 @@ public class TilingDesktopTest {
         assertTrue("and it comes back with the tile", haloPixels(page, focused) > 0);
     }
 
+    /** The row slides by its render node, with no new drawing: a glow cut to where it stood would go with it. */
+    @Test public void theHaloIsNotCutToWhereItsRowStood() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(solidLook(0, false));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView.PaneFrame focused = null;
+        for (TilingPane pane : desktop.stack().workspace(1).panes()) {
+            TilingDesktopView.PaneFrame f = view.frameOf(pane.id());
+            if (f.haloNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        TilingDesktopView.Page page = pageOf(focused);
+        assertNotNull(page);
+        page.setHandlesShown(false);
+        int whole = haloPixels(page, focused);
+        assertTrue(whole > 0);
+
+        page.mStrip.setTranslationX(-page.mStrip.getWidth());
+        assertEquals("drawn off to the side, it is whole for when the row slides back", whole, haloPixels(page, focused));
+    }
+
     /** Lit pixels in the band just outside {@code frame}'s laid-out box, as the strip draws them. */
     private static int haloPixels(@NonNull TilingDesktopView.Page page, @NonNull TilingDesktopView.PaneFrame frame) {
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
