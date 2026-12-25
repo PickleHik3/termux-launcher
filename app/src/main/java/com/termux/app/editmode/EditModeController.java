@@ -4223,8 +4223,8 @@ public final class EditModeController {
             ThingRegistry.Hit hit = mThings.hitTest(desktopX, desktopY, mSelection);
             // A selected thing's handle first; then the surfaces edit mode names itself (the status
             // row, the keyboard, the Dock), each at least a target's size on screen, over anything
-            // smaller standing in them. Dock rows and items are not targets in the miniature: the
-            // press falls to the Dock (spec "Touch on the miniature").
+            // smaller standing in them. A Dock item in the miniature takes a tap, which opens it in Edit
+            // Dock; nothing else of the Dock's does there, so the rest of the press is the Dock's.
             if (hit != null && hit.handle != null) return hit;
             // Arrange's board: the Dock's rows and items are the targets, at full size.
             // The Dock's own thing stands under the whole board, and in Arrange its parent reads as
@@ -4233,7 +4233,11 @@ public final class EditModeController {
             // A key of the keyboard (offered only while the keyboard or a key is selected) is the
             // keyboard's own target: its card edits that key.
             if (hit != null && ThingIds.KEYBOARD.equals(hit.thing.parentId)) return hit;
-            Thing own = mMiniature != null && mMiniature.shown() ? mBuiltIn.hitTest(desktopX, desktopY) : null;
+            boolean small = mMiniature != null && mMiniature.shown();
+            Thing own = small ? mBuiltIn.hitTest(desktopX, desktopY) : null;
+            DockBoard board = small && (own == null || ThingIds.DOCK.equals(own.id)) ? board() : null;
+            Thing item = board == null ? null : board.itemAt(desktopX, desktopY);
+            if (item != null) return new ThingRegistry.Hit(mBuiltIn, item, null);
             if (own != null) return new ThingRegistry.Hit(mBuiltIn, own, null);
             if (hit != null && ThingIds.DOCK.equals(hit.thing.parentId)) return null;
             return hit;
@@ -4364,7 +4368,11 @@ public final class EditModeController {
             return null;
         }
 
-        /** The status bar on top while it shows, else null (in the Dock the status row is the Dock's blocks). */
+        /** A Dock item in the miniature is only tapped: a finger that slides off it opens nothing. */
+        @Override public boolean carriesOnHold(@NonNull Thing thing) {
+            return ThingIds.DOCK.equals(thing.parentId) && !ThingIds.DOCK.equals(thing.id);
+        }
+
         /** The status row wherever it stands: the bar on top, else its pieces in the Dock; null when hidden. */
         @Nullable private Thing.Box statusBox() {
             if (!(mHost instanceof BarHost)) return null;

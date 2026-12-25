@@ -67,6 +67,12 @@ public interface DockBoard {
         return null;
     }
 
+    /** The Dock item at a point of the desktop while the miniature stands, or null for free room: a tap opens it. */
+    @Nullable
+    default com.termux.app.things.Thing itemAt(float x, float y) {
+        return null;
+    }
+
     /** Whether the Dock stands on its side (landscape), where nothing on it can be arranged. */
     default boolean railed() {
         return false;

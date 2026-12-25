@@ -179,7 +179,9 @@
     <string name="dock_editor_add_row">Adicionar uma linha</string>
     <string name="dock_editor_remove_row">Remover a linha vazia</string>
     <string name="dock_board_drop_bin">Solte aqui para remover</string>
-    <string name="dock_board_new_row">Nova linha</string>
+    <string name="dock_editor_pick_first">Toque em algo no Dock e depois aqui para mover para uma nova linha.</string>
+    <string name="dock_editor_new_row_above">Mover para uma nova linha acima</string>
+    <string name="dock_editor_new_row_below">Mover para uma nova linha abaixo</string>
     <string name="dock_board_home">Início</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>

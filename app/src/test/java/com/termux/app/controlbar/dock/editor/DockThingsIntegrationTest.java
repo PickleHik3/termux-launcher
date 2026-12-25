@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.app.Application;
@@ -50,6 +51,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+
+import android.view.MotionEvent;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1441,6 +1444,11 @@ public class DockThingsIntegrationTest {
             if (mFront != null) mFront.run();
         }
 
+        /** The place for a new row on the edge at {@code y}: a few px of it, so a row's middle stays the row's. */
+        private NewRow newRow(int before, int y) {
+            return new NewRow(before, new Box(LEFT, y - 5, LEFT + WIDTH_PX, y + 5));
+        }
+
         /** The Dock's layout pass for what is asked and stored now, then the editor is told. */
         void land() {
             DockLayout layout = things.controller() == null ? DockLayoutStore.shared(activity).current().of(mKind)
@@ -1471,7 +1479,14 @@ public class DockThingsIntegrationTest {
                 top += ROW;
             }
             Box dock = new Box(0, TOP, LEFT + WIDTH_PX, top + 28);
-            mGeometry = new Geometry(mTopApart ? new Box(0, TOP - GAP - ROW, LEFT + WIDTH_PX, top + 28) : dock, dock, rows);
+            List<NewRow> places = new ArrayList<>();
+            for (Row row : rows) {
+                if (!mTopApart || row.bounds.top < TOP) continue;
+                if (places.isEmpty()) places.add(newRow(row.index, row.bounds.top));
+                places.add(newRow(row.index + 1, row.bounds.bottom));
+            }
+            mGeometry = new Geometry(mTopApart ? new Box(0, TOP - GAP - ROW, LEFT + WIDTH_PX, top + 28) : dock, dock,
+                rows, places);
             if (mListener != null) mListener.onGeometryChanged();
         }
     }
@@ -1533,13 +1548,46 @@ public class DockThingsIntegrationTest {
         openOnTheBoard(new TopBin());
         int steps = journal.size();
         assertTrue(things.beginMove(thing(id(1, 0, 0)), cellX(0), rowY() + ROW));
-        assertNotNull("the New row slot shows", things.overlay().newRowSlot());
         things.move(cellX(0), TOP - FakeStage.GAP / 2f);
+        assertEquals("the place over the first row lights", 0, things.overlay().newRowAim());
         things.endMove(false);
         assertEquals("[z][ab][]", stored());
         assertEquals("one step", steps + 1, journal.size());
-        assertNull("the slot goes with the carry", things.overlay().newRowSlot());
+        assertEquals("the light goes with the carry", -1, things.overlay().newRowAim());
         assertTrue("a drag picks nothing", controller().selection().isEmpty());
+    }
+
+    /** With a key picked, a tap on a place between the rows gives it a row there; Undo is one step. */
+    @Test
+    public void aTapBetweenTheRowsMovesWhatIsPicked() {
+        openOnTheBoard(new TopBin());
+        DockEditorOverlay overlay = things.overlay();
+        assertEquals(3, overlay.newRowPlaces().size());
+        tapNewRow(overlay, 1);
+        assertEquals("nothing picked: it only says so", "[ab][z][]", stored());
+        editMode.select(id(0, 0, 0));
+        int steps = journal.size();
+        tapNewRow(overlay, 2);
+        assertEquals("[b][z][a][]", stored());
+        assertEquals("one step", steps + 1, journal.size());
+        assertEquals("it stays picked", DockEdit.Spot.of(2, 0, 0), controller().selection().single());
+        assertTrue(journal.undo());
+        assertEquals("[ab][z][]", stored());
+    }
+
+    /** A finger down and up on the place that makes row {@code before}. */
+    private void tapNewRow(DockEditorOverlay overlay, int before) {
+        for (DockEditorStage.NewRow place : overlay.newRowPlaces()) {
+            if (place.before != before) continue;
+            for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                MotionEvent event = MotionEvent.obtain(0, 0, action, place.bounds.centerX(), place.bounds.centerY(), 0);
+                assertTrue(overlay.onTouchEvent(event));
+                event.recycle();
+            }
+            stage.land();
+            return;
+        }
+        fail("no place for row " + before);
     }
 
     @Test

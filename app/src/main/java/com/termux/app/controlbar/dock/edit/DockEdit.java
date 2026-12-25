@@ -1432,20 +1432,77 @@ public final class DockEdit {
     }
 
     /**
-     * A row of its own on top of the Dock, {@code lines} lines tall and with pages up to {@code page}:
-     * what a drop on the New row slot lands in. Every other row's index is one more after it.
+     * An empty row before row {@code before}, {@code lines} lines tall and with pages up to {@code page}:
+     * what a place between the rows makes. The rows from {@code before} on are one further down after it.
      */
     @NonNull
-    public static Result addTopRow(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
-                                   @Nullable DockRow.Show show, int lines, int page) {
-        Result made = addRow(layouts, kind, -1, show);
+    public static Result addRowBefore(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, int before,
+                                      @Nullable DockRow.Show show, int lines, int page) {
+        Result made = addRow(layouts, kind, before - 1, show);
         if (!made.isOk()) return made;
         DockLayout layout = made.layouts().of(kind);
         List<DockRow> rows = new ArrayList<>(layout.rows());
-        DockRow row = rows.get(0).withLines(Math.max(1, lines));
+        DockRow row = rows.get(before).withLines(Math.max(1, lines));
         while (row.pageCount() <= page) row = row.withPage(row.pageCount(), Collections.<DockItem>emptyList());
-        rows.set(0, row);
-        return check(made.layouts().with(kind, layout.withRows(rows)), Spot.of(0, page, 0));
+        rows.set(before, row);
+        return check(made.layouts().with(kind, layout.withRows(rows)), Spot.of(before, page, 0));
+    }
+
+    /** Whether {@code kind}'s Dock can be changed and takes a row more: the places between its rows then show. */
+    public static boolean takesRow(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind) {
+        return guard(layouts, kind) == null && DockLimits.takesRow(layouts.of(kind));
+    }
+
+    /**
+     * Moves the item at {@code spot}, or with {@code group} the whole group there, into a row of its own
+     * made before row {@code before}, its first unit at {@code toFirst}. The new row shows when the old one
+     * does and turns as it does; one from a row shown always settles for the keyboard down where no row more
+     * fits while typing. A row left empty goes in the same step.
+     */
+    @NonNull
+    public static Result moveToNewRow(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                      @Nullable Spot spot, boolean group, int before, int toFirst) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        DockGroup plate = group ? groupAt(layout, spot) : null;
+        if (group ? plate == null : at < 0) return Result.refused(DockRefusal.NO_ITEM);
+        DockItem item = group ? null : pageOf(layout, spot.row, spot.page).get(at);
+        DockRow from = layout.rows().get(spot.row);
+        int lines = group ? plate.lines() : item.height();
+        if (!from.isTop() && standsAlone(from, spot.page, plate, item)) {
+            // Alone in its row, the row itself moves: it keeps all it is set to, and no row is made.
+            int to = before > spot.row ? before - 1 : before;
+            Result moved = to == spot.row ? Result.ok(layouts, null) : moveRow(layouts, kind, spot.row, to);
+            if (!moved.isOk()) return moved;
+            Spot there = spot.withRow(to);
+            return group ? moveGroup(moved.layouts(), kind, there, to, plate.line(), toFirst)
+                : move(moved.layouts(), kind, there, to, spot.page, toFirst, item.line());
+        }
+        boolean always = from.isTop() || from.show() == DockRow.Show.ALWAYS;
+        Result made = addRowBefore(layouts, kind, before, always ? DockRow.Show.ALWAYS : from.show(), lines, spot.page);
+        if (!made.isOk() && always) {
+            made = addRowBefore(layouts, kind, before, DockRow.Show.KEYBOARD_DOWN, lines, spot.page);
+        }
+        // What stood on every page stands on every page again.
+        if (made.isOk() && !from.isTop() && (from.everyPage() || from.holdsBlock())) made = setEveryPage(made.layouts(), kind, before, true);
+        if (!made.isOk()) return made;
+        Spot source = spot.row >= before ? spot.withRow(spot.row + 1) : spot;
+        Result moved = group ? moveGroup(made.layouts(), kind, source, before, 0, toFirst)
+            : move(made.layouts(), kind, source, before, spot.page, toFirst, 0);
+        return withoutEmptied(moved, made.layouts(), kind);
+    }
+
+    /** Whether {@code row} holds nothing but {@code item}, or what stands on {@code plate}, and is no taller. */
+    private static boolean standsAlone(@NonNull DockRow row, int page, @Nullable DockGroup plate, @Nullable DockItem item) {
+        if (row.lines() != (plate != null ? plate.lines() : item.height())) return false;
+        for (int p = 0; p < row.pageCount(); p++) {
+            for (DockItem each : row.itemsOf(p)) {
+                if (p != page || (plate != null ? !plate.holds(each) : !each.equals(item))) return false;
+            }
+        }
+        return true;
     }
 
     /**
