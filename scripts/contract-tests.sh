@@ -7,7 +7,7 @@
 #   scripts/contract-tests.sh [--regenerate] [--build] [PATTERN...]
 #
 #   --regenerate  rewrite the settings corpus and reference first (after adding or changing a
-#                 declaration), then check
+#                 declaration), and take out of unused-code.txt what is gone or in use, then check
 #   --build       also run :app:assembleDebug
 #   PATTERN       extra :app test filters, e.g. 'com.termux.app.tiling.*'
 #
@@ -27,6 +27,7 @@ APP_CONTRACTS=(
     com.termux.app.chrome.OverlayExitStatedTest
     com.termux.app.chrome.TrmxBackOrderSourceTest
     com.termux.app.TermuxActivityOnlyShrinksTest
+    com.termux.app.UnusedCodeTest
     com.termux.app.look.OneLookSourceTest
     com.termux.app.activities.SettingsDoorSourceTest
     com.termux.app.wall.WallDisplaySeamSourceTest
@@ -66,10 +67,11 @@ shared_args=()
 for t in "${SHARED_CONTRACTS[@]}"; do shared_args+=(--tests "$t"); done
 
 if [ "$regenerate" = 1 ]; then
-    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 gw -q :app:testDebugUnitTest \
+    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 REGENERATE_UNUSED_CODE=1 gw -q :app:testDebugUnitTest \
+        --tests com.termux.app.UnusedCodeTest \
         --tests com.termux.app.settings.SettingsCorpusTest \
         --tests com.termux.app.settings.SettingsReferenceTest > /dev/null 2>&1
-    echo "regenerated the settings corpus and reference (commit them)"
+    echo "regenerated the settings corpus and reference, and unused-code.txt (commit them)"
 fi
 
 tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testDebugUnitTest "${app_args[@]}")
