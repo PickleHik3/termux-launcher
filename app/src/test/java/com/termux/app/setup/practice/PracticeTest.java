@@ -20,7 +20,7 @@ public class PracticeTest {
     }
 
     private static Practice whole() {
-        return new Practice(true, true, true, true);
+        return new Practice(true, true, true, true, true);
     }
 
     private void in(int window, boolean gap) {
@@ -96,7 +96,7 @@ public class PracticeTest {
 
     @Test
     public void overviewClosedOntoAnotherPlaceIsNotAWindowPicked() {
-        Practice practice = new Practice(false, false, true, false);
+        Practice practice = new Practice(false, false, true, false, true);
         in(0, true);
         practice.see(mNow);
         mNow.resizes = 1;
@@ -110,7 +110,7 @@ public class PracticeTest {
 
     @Test
     public void aTerminalClosedFirstStillLeavesOneToOpen() {
-        Practice practice = new Practice(false, false, true, true);
+        Practice practice = new Practice(false, false, true, true, true);
         in(1, false);
         expect(practice, 0, Say.NEW_TERMINAL);
         mNow.panes = 3;
@@ -122,28 +122,43 @@ public class PracticeTest {
     /** Terminal only has no Home to leave or come back to; a Dock without a button is not asked for it. */
     @Test
     public void whatThisLauncherHasNotIsNotAskedFor() {
-        assertEquals(4, new Practice(false, true, true, true).count());
-        assertFalse(new Practice(false, true, true, true).startsAtHome());
-        assertEquals("swipes switched off", 3, new Practice(true, false, true, true).count());
-        assertTrue("the first window is full", new Practice(true, false, true, true).startsAtSecondWindow());
-        assertEquals(1, new Practice(true, false, false, false).count());
+        assertEquals(4, new Practice(false, true, true, true, true).count());
+        assertFalse(new Practice(false, true, true, true, true).startsAtHome());
+        assertEquals("swipes switched off", 3, new Practice(true, false, true, true, true).count());
+        assertTrue("the first window is full", new Practice(true, false, true, true, true).startsAtSecondWindow());
+        assertEquals(1, new Practice(true, false, false, false, true).count());
     }
 
     /** With no gap in front there is always a way to one. */
     @Test
     public void aWindowWithNoGapIsLeftForOneThatHasOne() {
         in(1, false);
-        Practice swipes = new Practice(false, true, false, false);
+        Practice swipes = new Practice(false, true, false, false, true);
         in(0, true);
         swipes.see(mNow);
         in(1, false);
         expect(swipes, 1, Say.NEXT_WINDOW);
-        expect(new Practice(false, false, true, false), 0, Say.OVERVIEW);
+        expect(new Practice(false, false, true, false, true), 0, Say.OVERVIEW);
+    }
+
+    /** Folded into tabs no two panes share an edge: the card asked for a gap that never came. */
+    @Test
+    public void panesFoldedIntoTabsLeaveTheGapOut() {
+        Practice practice = new Practice(true, true, true, true, false);
+        expect(practice, 0, Say.TERMINALS);
+        in(0, false);
+        expect(practice, 1, Say.NEXT_WINDOW);
+        in(1, false);
+        expect(practice, 2, Say.NEW_TERMINAL);
+        mNow.panes = 5;
+        expect(practice, 3, Say.OVERVIEW);
+        assertEquals(5, practice.count());
+        assertEquals("nothing to practise at all", 0, new Practice(false, false, false, false, false).count());
     }
 
     @Test
     public void aSizeThatCouldNotChangeStillCountsWhenShown() {
-        Practice practice = new Practice(false, false, false, false);
+        Practice practice = new Practice(false, false, false, false, true);
         in(0, true);
         expect(practice, 0, Say.DRAG_GAP);
         practice.shown();
@@ -153,7 +168,7 @@ public class PracticeTest {
     /** A card nobody answers does not stand for good: it kept what the user arranged from being saved. */
     @Test
     public void practiceNobodyAnswersEndsByItself() {
-        Practice practice = new Practice(false, false, false, false);
+        Practice practice = new Practice(false, false, false, false, true);
         in(0, true);
         expect(practice, 0, Say.DRAG_GAP);
         assertFalse("still reading, or trying things", practice.endsAfter(60_000L));

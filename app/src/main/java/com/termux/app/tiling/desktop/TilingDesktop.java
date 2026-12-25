@@ -1841,6 +1841,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return isWorkspaceInFront() && mView.gapInWindow(currentLevel(), out);
     }
 
+    /** Whether the panes of a Workspace fold into tabs, one shown at a time, with no gap between any. */
+    public boolean foldsPanes() {
+        return mLook.keyboardMode() == KeyboardFold.Mode.FOLD;
+    }
+
     /** The size step each pane's width keys last took ({@link #SIZE_STEPS}), by pane. */
     @NonNull private final Map<Long, Integer> mSizeStep = new HashMap<>();
 

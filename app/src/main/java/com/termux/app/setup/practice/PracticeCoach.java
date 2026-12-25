@@ -164,8 +164,16 @@ public final class PracticeCoach {
     /** Whether {@link #begin} has what it needs. */
     public boolean canBegin() {
         TerminalState terminal = mLauncher.terminal();
-        return sRun == null && mLauncher.desktop() != null && mLauncher.dock() != null
-            && (terminal == TerminalState.READY || terminal == TerminalState.PREPARING);
+        TilingDesktop desktop = mLauncher.desktop();
+        return sRun == null && desktop != null && mLauncher.dock() != null
+            && (terminal == TerminalState.READY || terminal == TerminalState.PREPARING) && practice(desktop).count() > 0;
+    }
+
+    /** The moves this launcher has, as it is set. */
+    @NonNull
+    private Practice practice(@NonNull TilingDesktop desktop) {
+        return new Practice(mLauncher.hasHome(), mLauncher.swipes(), shows(OVERVIEW), shows(NEW_TERMINAL),
+            !desktop.foldsPanes());
     }
 
     /** Opens the practice windows and goes where practice starts. */
@@ -179,8 +187,7 @@ public final class PracticeCoach {
         }
         TilingDesktop.Opened windows = run.windows;
         if (windows == null) return false;
-        Practice practice = new Practice(mLauncher.hasHome(), mLauncher.swipes(), shows(OVERVIEW, desktop),
-            shows(NEW_TERMINAL, desktop));
+        Practice practice = practice(desktop);
         run.practice = practice;
         desktop.keepApart(windows.workspace);
         Runnable go = () -> {
@@ -194,7 +201,7 @@ public final class PracticeCoach {
     }
 
     /** Whether the terminals' Dock has a button for {@code act}. */
-    private boolean shows(@NonNull DockAct act, @NonNull TilingDesktop desktop) {
+    private boolean shows(@NonNull DockAct act) {
         return com.termux.app.controlbar.dock.DockLayoutStore.shared(mLauncher.activity()).current()
             .of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL).taps(act, false);
     }

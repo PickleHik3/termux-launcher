@@ -72,15 +72,16 @@ public final class Practice {
      * @param swipes   a swipe on the Dock moves; switched off, the moves made with it are left out
      * @param overview the Dock has a button for Overview
      * @param terminal the Dock has a button for a new terminal
+     * @param gaps     panes stand beside each other with a gap to drag; folded into tabs they do not
      */
-    public Practice(boolean home, boolean swipes, boolean overview, boolean terminal) {
+    public Practice(boolean home, boolean swipes, boolean overview, boolean terminal, boolean gaps) {
         mSwipes = swipes;
         mOverview = overview;
         List<Move> moves = new ArrayList<>();
         if (home && swipes) moves.add(Move.TERMINALS);
         if (swipes) moves.add(Move.WINDOW);
         if (terminal) moves.add(Move.TERMINAL);
-        moves.add(Move.RESIZE);
+        if (gaps) moves.add(Move.RESIZE);
         if (overview) moves.add(Move.OVERVIEW);
         if (home && swipes) moves.add(Move.HOME);
         mMoves = Collections.unmodifiableList(moves);
@@ -102,7 +103,7 @@ public final class Practice {
 
     /** Whether practice starts on Home; else among the practice windows. */
     public boolean startsAtHome() {
-        return mMoves.get(0) == Move.TERMINALS;
+        return !mMoves.isEmpty() && mMoves.get(0) == Move.TERMINALS;
     }
 
     /**
@@ -110,7 +111,7 @@ public final class Practice {
      * window is full.
      */
     public boolean startsAtSecondWindow() {
-        return mMoves.get(0) == Move.TERMINAL;
+        return !mMoves.isEmpty() && mMoves.get(0) == Move.TERMINAL;
     }
 
     /** Takes in what the launcher shows; true when there is something else to say now. */
