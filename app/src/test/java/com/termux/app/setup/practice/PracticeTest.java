@@ -149,4 +149,18 @@ public class PracticeTest {
         practice.shown();
         expect(practice, 1, Say.DONE);
     }
+
+    /** A card nobody answers does not stand for good: it kept what the user arranged from being saved. */
+    @Test
+    public void practiceNobodyAnswersEndsByItself() {
+        Practice practice = new Practice(false, false, false, false);
+        in(0, true);
+        expect(practice, 0, Say.DRAG_GAP);
+        assertFalse("still reading, or trying things", practice.endsAfter(60_000L));
+        assertTrue(practice.endsAfter(600_000L));
+        mNow.resizes = 1;
+        expect(practice, 1, Say.DONE);
+        assertFalse(practice.endsAfter(5_000L));
+        assertTrue("the last card is read by then", practice.endsAfter(10_000L));
+    }
 }

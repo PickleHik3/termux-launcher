@@ -32,9 +32,11 @@ draw() {
   n=$(((c - ${#1}) / 2)); [ $n -lt 0 ] && n=0
   printf '\033[%d;%dH\033[0;36m%s' $((t + 7)) $((n + 1)) "$1"
 }
-was=
+# Asleep for $1 seconds, or until the pane changes size.
+trap : WINCH
+rest() { sleep $1 & wait $!; kill $! 2>/dev/null; }
 while :; do
-  now="$COLUMNS $LINES $(date +%M)"
-  [ "$now" = "$was" ] || { was=$now; draw "$1"; }
-  sleep .5
+  draw "$1"
+  s=$(date +%S)
+  rest $((60 - ${s#0}))
 done

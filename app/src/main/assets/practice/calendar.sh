@@ -22,9 +22,10 @@ draw() {
     y=$((y + 1))
   done
 }
-was=
+# Asleep for $1 seconds, or until the pane changes size.
+trap : WINCH
+rest() { sleep $1 & wait $!; kill $! 2>/dev/null; }
 while :; do
-  now="$COLUMNS $LINES"
-  [ "$now" = "$was" ] || { was=$now; draw "$1" "$2" "$3"; }
-  sleep .5
+  draw "$1" "$2" "$3"
+  rest 86400
 done

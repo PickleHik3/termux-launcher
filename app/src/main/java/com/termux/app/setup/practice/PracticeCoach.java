@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -92,6 +93,10 @@ public final class PracticeCoach {
         /** Where the user goes after it: Home, else the pane that was in front, else a terminal of theirs. */
         boolean toHome;
         long toPane;
+        /** When the card last said something new. */
+        long saidAtMs;
+        /** Being left: an activity built again in the middle of that leaves too, with no card. */
+        boolean ending;
     }
 
     @Nullable private static Run sRun;
@@ -109,6 +114,8 @@ public final class PracticeCoach {
     private boolean mInFront = true;
     /** On its way out: the user's own place is coming up. */
     private boolean mEnding;
+    /** The activity is gone: the run is the next one's. */
+    private boolean mReleased;
     /** What waits for practice to be left ({@link #leave}). */
     @Nullable private Runnable mLeft;
     /** Begun here behind a page that is still up: the card waits for {@link #show}. */
@@ -171,6 +178,7 @@ public final class PracticeCoach {
         Practice practice = new Practice(mLauncher.hasHome(), mLauncher.swipes(), shows(OVERVIEW, desktop),
             shows(NEW_TERMINAL, desktop));
         run.practice = practice;
+        desktop.keepApart(windows.workspace);
         Runnable go = () -> {
             if (practice.startsAtHome()) desktop.home();
             else desktop.focusPane(practice.startsAtSecondWindow() ? windows.panes[PracticePrograms.PLAIN]
@@ -214,13 +222,16 @@ public final class PracticeCoach {
         mInFront = inFront;
         mHandler.removeCallbacksAndMessages(null);
         if (mView == null) {
-            if (inFront && !mLanding && !mEnding) show();
+            if (!inFront || mLanding || mEnding || sRun == null) return;
+            if (sRun.ending) end();
+            else show();
         } else if (inFront) look();
         else mView.stop();
     }
 
     /** The activity goes; the run stays for the next one. */
     public void release() {
+        mReleased = true;
         mHandler.removeCallbacksAndMessages(null);
         PracticeView view = mView;
         mView = null;
@@ -241,23 +252,22 @@ public final class PracticeCoach {
     private void end() {
         Run run = sRun;
         if (run == null || mEnding) return;
-        mEnding = true;
+        run.ending = true;
         mHandler.removeCallbacksAndMessages(null);
         PracticeView view = mView;
         mView = null;
         if (view != null) view.leave();
         TilingDesktop desktop = mLauncher.desktop();
         View root = mLauncher.activity().findViewById(android.R.id.content);
-        if (desktop == null || root == null) {
-            ended();
-            return;
-        }
+        // With no launcher to end it on, the next one to come to the front does.
+        if (desktop == null || root == null) return;
+        mEnding = true;
         if (mLauncher.overview().isOpen()) mLauncher.overview().close();
         if (run.toHome) desktop.home();
         else if (!desktop.focusPane(run.toPane)) ownTerminal(desktop, numberOf(desktop, run));
         LandingWatch.await(root, desktop::pagesAreMoving, () -> {
-            int number = numberOf(desktop, run);
-            if (number > 0) desktop.closeWorkspaceWhereItStands(number, () -> {});
+            if (mReleased) return;
+            if (run.windows != null) desktop.closeMadeUp(run.windows);
             desktop.holdSavedForm(false);
             ended();
             mLauncher.landed();
@@ -316,6 +326,9 @@ public final class PracticeCoach {
             if (practice.see(read(desktop, numberOf(desktop, run)))) {
                 if (practice.at() != at) mView.praise();
                 say();
+            } else if (practice.endsAfter(SystemClock.elapsedRealtime() - run.saidAtMs)) {
+                end();
+                return;
             } else if (mView.isShowing() && where(practice.say(), mAim)) mView.aim(mAim);
         }
         mHandler.postDelayed(mLook, LOOK_MS);
@@ -353,6 +366,7 @@ public final class PracticeCoach {
         Context context = mLauncher.activity();
         Practice practice = run.practice;
         Practice.Say say = practice == null ? Practice.Say.WAIT : practice.say();
+        run.saidAtMs = SystemClock.elapsedRealtime();
         view.stop();
         mHandler.removeCallbacks(mHint);
         boolean done = say == Practice.Say.DONE;

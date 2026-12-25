@@ -2624,7 +2624,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long id;
         if (focus) {
             Place before = mStack.current();
-            id = openTiled(PaneSpec.shell(dir));
+            if (isApartInFront()) mStack.focusPane(id = switchedOn(openQuietly(PaneSpec.shell(dir))));
+            else id = openTiled(PaneSpec.shell(dir));
             mShells.put(id, shell.mHandle);
             if (!before.equals(mStack.current())) placeChanged();
             else focusChanged();
@@ -2699,6 +2700,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public static final class Opened {
         public final long workspace;
         @NonNull public final long[] panes;
+        /** Those that run a command of their own, not a plain shell. */
+        @NonNull private final Set<Long> mCommands = new HashSet<>();
 
         Opened(long workspace, @NonNull long[] panes) {
             this.workspace = workspace;
@@ -2754,7 +2757,27 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (number > 1 && mStack.moveWorkspace(number, 1)) mView.workspaceMoved(number, 1);
         followLastWorkspace(last);
         afterRearrange(before);
-        return new Opened(workspace.uid(), ids);
+        Opened opened = new Opened(workspace.uid(), ids);
+        for (int i = 0; i < ids.length; i++) if (!terminals.get(i).command.isEmpty()) opened.mCommands.add(ids[i]);
+        return opened;
+    }
+
+    /**
+     * Closes what {@link #openMadeUp} opened, where it stands, with the terminals beside it that stand
+     * idle. A program started there by hand is the user's, and an app too: it stays, its Workspace with it.
+     */
+    public void closeMadeUp(@NonNull Opened opened) {
+        TilingWorkspace workspace = mDestroyed ? null : mStack.workspace(numberOf(opened.workspace));
+        if (workspace == null) return;
+        for (TilingPane pane : new ArrayList<>(workspace.panes()))
+            if (pane.kind() == PaneKind.SHELL && (opened.mCommands.contains(pane.id()) || !runsProgram(shellOf(pane.id()))))
+                closeShellPaneNow(pane.id());
+    }
+
+    /** Whether something other than the shell itself has {@code shell}'s terminal now. */
+    private static boolean runsProgram(@Nullable TerminalSession shell) {
+        int group = shell == null ? -1 : shell.getForegroundProcessGroup();
+        return group > 0 && group != shell.getPid();
     }
 
     /** The number of the Workspace that is {@code uid} now, or 0 when it is gone. */
@@ -2768,13 +2791,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * goes on with what is open, and a process that ends leaves the user's own places behind.
      */
     private static boolean sHoldsSavedForm;
+    /** The Workspace that is not the user's while the form is held ({@link #keepApart}), or 0. */
+    private static long sApart;
 
     /** Writes the saved form as it stands and keeps it so, or lets it follow what is open again. */
     public void holdSavedForm(boolean hold) {
         if (sHoldsSavedForm == hold) return;
         if (hold) saveNow();
         sHoldsSavedForm = hold;
-        if (!hold) saveNow();
+        if (hold) return;
+        sApart = 0L;
+        saveNow();
+    }
+
+    /** A pane nobody asked for stays out of Workspace {@code uid} until the saved form is let go. */
+    public void keepApart(long uid) {
+        sApart = uid;
     }
 
     /** The focused terminal's directory, or null for the home directory. */
@@ -3008,12 +3040,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Where a pane nobody asked for joins: the Workspace in front, else the waiting one. The
      * Display place holds its one pane (ADR 0055), so with it in front the waiting one too, as
-     * {@link TilingStack#open} does.
+     * {@link TilingStack#open} does; and with one in front that is not the user's ({@link #keepApart}).
      */
     @NonNull
     private Place quietPlace() {
-        boolean joinable = isWorkspaceInFront() && !mStack.isDisplayPlace(currentLevel());
+        boolean joinable = isWorkspaceInFront() && !mStack.isDisplayPlace(currentLevel()) && !isApartInFront();
         return joinable ? mStack.current() : Place.workspace(mStack.workspaceCount());
+    }
+
+    /** Whether the Workspace in front is not the user's ({@link #keepApart}). */
+    private boolean isApartInFront() {
+        return sApart != 0L && isWorkspaceInFront() && mStack.current().workspaceNumber() == numberOf(sApart);
     }
 
     /** A kind's content changed under its panes (the display's frame was rebuilt): they draw it again. */
@@ -5678,9 +5715,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // Not started yet it opens with the name it will have, and ended it keeps the one it had.
         if (shell != null && cwd != null) mShellFolders.put(pane.id(), cwd);
         else if (shell != null) cwd = shell.getPid() == 0 ? shell.getStartDirectory() : mShellFolders.get(pane.id());
-        int group = shell == null ? -1 : shell.getForegroundProcessGroup();
-        boolean running = shell != null && group > 0 && group != shell.getPid();
-        String label = TabLabels.label(running, shell == null ? null : shell.getTitle(),
+        String label = TabLabels.label(runsProgram(shell), shell == null ? null : shell.getTitle(),
             TabLabels.folder(cwd, com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
             mView.getContext().getString(R.string.control_bar_kind_terminal));
         return new TilingTabStrip.Tab(pane.id(), pane.kind(), label, cwd, null);

@@ -11161,6 +11161,113 @@ public class TilingDesktopTest {
         assertEquals("no window, no travel", told[0], told[1]);
     }
 
+    /** The terminals of {@code desktop}, by the Workspace they stand in, from 1; the waiting one is last. */
+    private static List<Integer> panesIn(@NonNull TilingDesktop desktop) {
+        List<Integer> panes = new ArrayList<>();
+        for (int n = 1; n <= desktop.stack().workspaceCount(); n++) panes.add(desktop.workspacePanes(n).size());
+        return panes;
+    }
+
+    /** Practice's windows: never saved as the user's, joined by nobody, and closed without a program started there. */
+    @Test public void whatIsMadeUpLeavesNothingBehindButWhatTheUserStartedThere() throws Exception {
+        TilingDesktop desktop = start();
+        assertEquals(Arrays.asList(1, 0), panesIn(desktop));
+        desktop.holdSavedForm(true);
+        TilingDesktop.Opened opened = desktop.openMadeUp(Arrays.asList(
+            new TilingDesktop.MadeUp(Arrays.asList("sh", "-c", "rain"), "Rain", TilingDesktop.MadeUp.Stands.NEW_WINDOW),
+            new TilingDesktop.MadeUp(Collections.<String>emptyList(), null, TilingDesktop.MadeUp.Stands.NEW_WINDOW)));
+        assertNotNull(opened);
+        desktop.keepApart(opened.workspace);
+        desktop.focusPane(opened.panes[1]);
+        idle();
+        assertEquals(Arrays.asList(2, 1, 0), panesIn(desktop));
+
+        // A plug-in's shell, quietly and gone to: neither joins what is about to close.
+        assertTrue(desktop.adoptShell(newShell(), false));
+        assertTrue(desktop.adoptShell(newShell(), true));
+        idle();
+        assertEquals(2, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
+        desktop.focusPane(opened.panes[1]);
+        host.next = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null) {
+            @Override public int getForegroundProcessGroup() { return 4321; }
+        };
+        host.next.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.onPause();
+        TilingDesktopStore.Saved saved = store.load();
+        assertNotNull(saved);
+        assertEquals("a process that ends now finds the user's own", 1, saved.stack.workspace(1).panes().size());
+        assertEquals(2, saved.stack.workspaceCount());
+
+        desktop.closeMadeUp(opened);
+        desktop.holdSavedForm(false);
+        idle();
+        assertEquals("the job goes on, alone", 1, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
+        assertFalse(host.killed.contains(host.created.get(host.created.size() - 1)));
+        assertEquals(2, host.killed.size());
+        assertEquals("and is the user's from now on", panesIn(desktop).size(), store.load().stack.workspaceCount());
+    }
+
+    /** The screen was built again while practice was being left: its card stayed, and nothing on it worked. */
+    @Test public void practiceLeftWhileTheActivityIsBuiltAgainEndsOnTheNewOne() throws Exception {
+        TilingDesktop desktop = start();
+        FrameLayout notices = new FrameLayout(activity);
+        notices.setId(com.termux.R.id.window_layer_notices);
+        root.addView(notices);
+        com.termux.app.setup.practice.PracticeCoach first = coach(desktop);
+        assertTrue(first.begin(false));
+        first.show();
+        idle();
+        assertEquals(1, notices.getChildCount());
+        first.leave(() -> { });
+        first.release();
+        desktop.onDestroy();
+        root.removeView(desktop.view());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+        assertTrue("it is the next one's to end", com.termux.app.setup.practice.PracticeCoach.isOn());
+
+        TilingDesktop again = start();
+        assertEquals("the practice windows are still there", 3, panesIn(again).size());
+        coach(again).setInFront(true);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+
+        assertFalse(com.termux.app.setup.practice.PracticeCoach.isOn());
+        assertEquals(Arrays.asList(1, 0), panesIn(again));
+        assertEquals("the user's changes are saved again", 2, store.load().stack.workspaceCount());
+    }
+
+    @NonNull private com.termux.app.setup.practice.PracticeCoach coach(@NonNull TilingDesktop desktop) {
+        com.termux.app.controlbar.ControlBar dock = new com.termux.app.controlbar.ControlBar(activity,
+            none(com.termux.app.controlbar.ControlBar.Host.class), none(com.termux.app.controlbar.ControlBar.Desktop.class));
+        com.termux.app.overview.StackOverview overview = new com.termux.app.overview.StackOverview(activity);
+        return new com.termux.app.setup.practice.PracticeCoach(new com.termux.app.setup.practice.PracticeCoach.Launcher() {
+            @NonNull @Override public Activity activity() { return activity; }
+            @Override public TilingDesktop desktop() { return desktop; }
+            @Override public com.termux.app.controlbar.ControlBar dock() { return dock; }
+            @NonNull @Override public com.termux.app.overview.StackOverview overview() { return overview; }
+            @NonNull @Override public com.termux.app.setup.TerminalState terminal() {
+                return com.termux.app.setup.TerminalState.READY;
+            }
+            @Override public boolean hasHome() { return true; }
+            @Override public boolean swipes() { return true; }
+            @Override public boolean swipesFollow() { return true; }
+            @Override public void putKeyboardAway() { }
+            @Override public void landed() { }
+        });
+    }
+
+    /** A {@code type} that does nothing and knows nothing. */
+    @NonNull private static <T> T none(@NonNull Class<T> type) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+            (proxy, method, args) -> {
+                Class<?> gives = method.getReturnType();
+                return gives == boolean.class ? (Object) false : gives == int.class ? (Object) 0
+                    : gives == long.class ? (Object) 0L : gives == float.class ? (Object) 0f
+                    : List.class == gives ? Collections.emptyList() : null;
+            }));
+    }
+
     @NonNull private TilingDesktop start() {
         paneHost = new SilentPaneHost();
         host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
@@ -11471,6 +11578,8 @@ public class TilingDesktopTest {
         boolean setupFailed;
         int explained;
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) { return live.get(handle); }
+        /** The shell the next terminal gets; null for a plain one. */
+        @Nullable TerminalSession next;
         boolean refuseShells;
         /** Shells still given while {@link #refuseShells}. */
         int shellsLeft;
@@ -11481,7 +11590,8 @@ public class TilingDesktopTest {
                 refused++;
                 return null;
             }
-            TerminalSession shell = newShell();
+            TerminalSession shell = next == null ? newShell() : next;
+            next = null;
             created.add(shell);
             cwds.add(cwd);
             live.put(shell.mHandle, shell);

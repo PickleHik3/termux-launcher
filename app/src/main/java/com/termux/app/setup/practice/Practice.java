@@ -57,6 +57,9 @@ public final class Practice {
     private final boolean mOverview;
     private int mAt;
     @NonNull private Say mSay = Say.WAIT;
+    private static final long DONE_MS = 10_000L;
+    private static final long LEFT_MS = 10 * 60_000L;
+
     /** The move in hand has seen the launcher, so what it compares with is known. */
     private boolean mBegun;
     private int mWindow;
@@ -122,6 +125,14 @@ public final class Practice {
         boolean changed = say != mSay || at != mAt;
         mSay = say;
         return changed;
+    }
+
+    /**
+     * Whether practice ends by itself, {@code stillMs} after its card last changed: at its end once that
+     * is read, before it when nobody is practising any more.
+     */
+    public boolean endsAfter(long stillMs) {
+        return stillMs >= (mSay == Say.DONE ? DONE_MS : LEFT_MS);
     }
 
     /** The launcher made the move itself, to show it. */

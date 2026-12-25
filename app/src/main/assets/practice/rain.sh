@@ -4,6 +4,9 @@ stty -echo 2>/dev/null
 L='abcdefghijkTRMX0123456789$#*+=<>'
 was=
 q=0
+# Asleep for $1 seconds, or until the pane changes size.
+trap : WINCH
+rest() { sleep $1 & wait $!; kill $! 2>/dev/null; }
 while :; do
   if [ "$COLUMNS $LINES" != "$was" ]; then was="$COLUMNS $LINES"; printf '\033[2J'; fi
   o= x=1
@@ -22,5 +25,6 @@ while :; do
   done
   printf "$o"
   q=$((q + 1))
-  sleep .1
+  # They fall for some two minutes and stand still after that.
+  if [ $q -lt 1200 ]; then sleep .1; else rest 86400; fi
 done
