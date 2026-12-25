@@ -478,9 +478,10 @@ final class DeckDrawer {
     /**
      * The page line on the deck's bottom border at page position {@code pagePos}: the page in
      * front's stretch lit ({@link PageLight}), over the container's border or, with no container, over a
-     * thin track of its own. Hidden with one page.
+     * thin track of its own. {@code level} is how much of the light shows ({@link PageLineLight});
+     * the track keeps its ink. Hidden with one page.
      */
-    void drawPageLine(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, float pagePos) {
+    void drawPageLine(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, float pagePos, float level) {
         if (g.pages <= 1) return;
         float left = g.pageLineLeft();
         float stretch = g.pageStretch();
@@ -492,10 +493,10 @@ final class DeckDrawer {
         float lit = g.litLeft(pagePos);
         int light = mKit.pageLight();
         float glow = mKit.dp(AppDeckLayout.PAGE_GLOW_DP);
-        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * AppDeckLayout.PAGE_GLOW_INK)));
+        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * AppDeckLayout.PAGE_GLOW_INK * level)));
         drawLine(canvas, lit - glow, lit + stretch + glow, g.pageLineY,
             mKit.dp(AppDeckLayout.PAGE_LINE_DP) + 2f * glow);
-        mPlane.setColor(light);
+        mPlane.setColor(ColorUtils.setAlphaComponent(light, Math.round(255f * level)));
         drawLine(canvas, lit, lit + stretch, g.pageLineY, mKit.dp(AppDeckLayout.PAGE_LINE_DP));
     }
 

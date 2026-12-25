@@ -19,7 +19,8 @@ import com.termux.shared.termux.TermuxConstants;
  * the command palette's springs ({@code TerminalCommandPaletteController.kick}), the floating
  * windows' depth ramp ({@code Motion.floatDepthMs}), window and session switches
  * ({@code TermuxActivity.windowSwitchMs}), the Dock's cues and its hints' pictures
- * ({@code DockCues}, {@code DockPreviewView}), Overview's sheet ({@code StackOverview.sheetMotion}),
+ * ({@code DockCues}, {@code DockPreviewView}), a {@code Fade} with a pace of its own (the pinned
+ * apps' {@code PageLineLight}), Overview's sheet ({@code StackOverview.sheetMotion}),
  * every move and fade of the panes and between places ({@code StackMotion.moveMs} and
  * {@code fadeMs}), and the Home exit on a press the launcher
  * animates ({@code HomeExitController}; a press the system

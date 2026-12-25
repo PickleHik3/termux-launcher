@@ -136,8 +136,9 @@ _Avoid_: overflow, rail paging
 
 **Page line** (decided 2026-12-23):
 How the **Apps** item marks its pages: its own bottom border, the page in front's stretch lit in the
-accent and travelling with the swipe. With Background off it stands on a thin line where that border would
-be. Nothing is drawn for one page. Code: `AppDeckLayout.Geometry.pageLineY`, `DeckDrawer.drawPageLine`.
+accent and travelling with the swipe. It lights up while the pages turn and dims a moment after. With
+Background off it stands on a thin line where that border would be. Nothing is drawn for one page. Code:
+`AppDeckLayout.Geometry.pageLineY`, `DeckDrawer.drawPageLine`, `PageLineLight`.
 _Avoid_: page dots, rail, page indicator
 
 **Frequent apps** (decided 2026-12-22):
