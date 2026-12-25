@@ -224,7 +224,10 @@
     <string name="dock_editor_remove_row">Remove the empty row</string>
     <!-- Arrange: the Dock's board in edit mode. -->
     <string name="dock_board_drop_bin">Let go here to remove</string>
-    <string name="dock_board_new_row">New row</string>
+    <!-- A place between the Dock's rows, tapped with nothing picked; then its two ways in for TalkBack. -->
+    <string name="dock_editor_pick_first">Tap something on the Dock, then tap here to move it to a new row.</string>
+    <string name="dock_editor_new_row_above">Move to a new row above</string>
+    <string name="dock_editor_new_row_below">Move to a new row below</string>
     <!-- The sheet's head: the layout being arranged. -->
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>

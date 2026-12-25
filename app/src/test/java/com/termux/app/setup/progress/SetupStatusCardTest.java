@@ -104,6 +104,34 @@ public class SetupStatusCardTest {
         assertEquals(1f, pill.getAlpha(), 0f);
     }
 
+    /** The sign alone said that something stopped, not what: it is named where that fits. */
+    @Test public void inTheTopBarWhatStoppedIsNamed() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        host = new FrameLayout(activity);
+        host.setId(R.id.window_layer_chrome);
+        activity.setContentView(host);
+        View bar = new View(activity);
+        host.addView(bar, new FrameLayout.LayoutParams(1080, 300, android.view.Gravity.BOTTOM));
+        layOutAndDraw();
+        away = false;
+        home = false;
+        rowAlpha = 1f;
+        SetupStatusCard card = new SetupStatusCard(activity, new Style(), new Place(bar), s -> { }, s -> { });
+        SetupStatus.Parts failed = new SetupStatus.Parts();
+        failed.fontFailed = true;
+        SetupStatus status = SetupStatus.of(failed).get(0);
+        card.show(status);
+        android.widget.TextView words =
+            (android.widget.TextView) ((android.view.ViewGroup) card.getChildAt(0)).getChildAt(1);
+        assertEquals(SetupProgress.text(activity, status), words.getText().toString());
+        String brief = SetupProgress.shortText(activity, status);
+        roomRight = 200 + 16 + 64 + words.getPaddingLeft() + (int) words.getPaint().measureText(brief);
+        card.show(status);
+        assertEquals(brief, words.getText().toString());
+    }
+
+    private int roomRight = 900;
+
     private static boolean stands(SetupStatusCard card) {
         return card.getParent() != null && card.getChildAt(0).getVisibility() == View.VISIBLE;
     }
@@ -126,7 +154,7 @@ public class SetupStatusCardTest {
         @Override public float topAlpha() { return rowAlpha; }
         @Override public boolean topLeaving() { return rowLeaves; }
         @Override public boolean topRoom(@NonNull Rect out) {
-            out.set(200, 100, 900, 200);
+            out.set(200, 100, roomRight, 200);
             return !home && !rowLeaves;
         }
     }

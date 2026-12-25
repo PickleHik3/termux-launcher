@@ -177,7 +177,9 @@
     <string name="dock_editor_add_row">Reihe hinzufügen</string>
     <string name="dock_editor_remove_row">Leere Reihe entfernen</string>
     <string name="dock_board_drop_bin">Zum Entfernen hier loslassen</string>
-    <string name="dock_board_new_row">Neue Reihe</string>
+    <string name="dock_editor_pick_first">Tippe etwas im Dock an und dann hier, um es in eine neue Reihe zu verschieben.</string>
+    <string name="dock_editor_new_row_above">In eine neue Reihe darüber verschieben</string>
+    <string name="dock_editor_new_row_below">In eine neue Reihe darunter verschieben</string>
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>

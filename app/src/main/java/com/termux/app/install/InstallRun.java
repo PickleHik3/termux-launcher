@@ -97,7 +97,8 @@ public final class InstallRun {
         /** How it stands: it failed, or the launcher closed before it was through. */
         @NonNull final State state;
 
-        Unfinished(@NonNull InstallJob job, long startedAtMs, @NonNull State state) {
+        @androidx.annotation.VisibleForTesting
+        public Unfinished(@NonNull InstallJob job, long startedAtMs, @NonNull State state) {
             this.job = job;
             this.startedAtMs = startedAtMs;
             this.state = state;

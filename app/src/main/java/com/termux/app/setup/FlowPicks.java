@@ -31,6 +31,8 @@ final class FlowPicks {
     boolean fastEngine = true;
     /** Linux apps; which ones is the Linux guide's own pick ({@code GuiAppsSetupGuide}). */
     boolean guiApps;
+    /** The guide's ticks as they were before the flow moved them, by their key; null for one never set. */
+    @NonNull final java.util.Map<String, Boolean> linuxTicksBefore = new java.util.HashMap<>();
     /** How AI runs: on this phone, with a key, or not now. */
     @NonNull FirstTimeSetupPlan.Ai ai = FirstTimeSetupPlan.Ai.NOT_NOW;
     /** The outside service picked, by its id in the free providers list; Groq to start. */

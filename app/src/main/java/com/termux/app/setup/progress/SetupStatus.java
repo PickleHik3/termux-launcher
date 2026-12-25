@@ -75,13 +75,20 @@ public final class SetupStatus {
     static List<SetupStatus> of(@NonNull Parts parts) {
         List<SetupStatus> all = new ArrayList<>();
         if (parts.terminalFailed) all.add(new SetupStatus(Kind.ATTENTION, About.TERMINAL, null, "terminal"));
-        if (parts.install == InstallRun.State.FAILED || parts.install == InstallRun.State.INTERRUPTED)
-            all.add(new SetupStatus(Kind.ATTENTION, About.INSTALL, parts.job, "install" + parts.startedAtMs));
-        for (InstallRun.Unfinished kept : parts.unfinished) {
+        // In the order they were started: the terminal's tools go on before what came after them.
+        List<InstallRun.Unfinished> unfinished = new ArrayList<>(parts.unfinished);
+        unfinished.sort((a, b) -> Long.compare(a.startedAtMs, b.startedAtMs));
+        boolean last = parts.install == InstallRun.State.FAILED || parts.install == InstallRun.State.INTERRUPTED;
+        for (InstallRun.Unfinished kept : unfinished) {
+            if (last && kept.startedAtMs > parts.startedAtMs) {
+                all.add(new SetupStatus(Kind.ATTENTION, About.INSTALL, parts.job, "install" + parts.startedAtMs));
+                last = false;
+            }
             SetupStatus status = new SetupStatus(Kind.ATTENTION, About.INSTALL, kept.job, "install" + kept.startedAtMs);
             status.kept = kept;
             all.add(status);
         }
+        if (last) all.add(new SetupStatus(Kind.ATTENTION, About.INSTALL, parts.job, "install" + parts.startedAtMs));
         if (parts.modelFailedAtMs > 0L)
             all.add(new SetupStatus(Kind.ATTENTION, About.MODELS, null, "models" + parts.modelFailedAtMs));
         if (parts.fontFailed) all.add(new SetupStatus(Kind.ATTENTION, About.FONT, null, "font"));

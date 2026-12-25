@@ -43,14 +43,13 @@ public class HistoryBandRowsTest {
     @Test
     public void belowTheGridOnlyAScrolledBackTranscriptHasLines() {
         // A 1000 px view, the grid ending at 900: three 40 px lines reach its bottom, the last cut.
-        assertEquals("following the output", 0, TerminalView.historyBelowRows(true, false, 900f, 1000, 40, 0));
-        assertEquals(3, TerminalView.historyBelowRows(true, false, 900f, 1000, 40, -10));
+        assertEquals("following the output", 0, TerminalView.historyBelowRows(false, 900f, 1000, 40, 0));
+        assertEquals(3, TerminalView.historyBelowRows(false, 900f, 1000, 40, -10));
         assertEquals("only one line below the screen yet", 1,
-            TerminalView.historyBelowRows(true, false, 900f, 1000, 40, -1));
-        assertEquals(0, TerminalView.historyBelowRows(false, false, 900f, 1000, 40, -10));
+            TerminalView.historyBelowRows(false, 900f, 1000, 40, -1));
         assertEquals("a full-screen program shows plain ground", 0,
-            TerminalView.historyBelowRows(true, true, 900f, 1000, 40, -10));
-        assertEquals("no room below the grid", 0, TerminalView.historyBelowRows(true, false, 1000f, 1000, 40, -10));
+            TerminalView.historyBelowRows(true, 900f, 1000, 40, -10));
+        assertEquals("no room below the grid", 0, TerminalView.historyBelowRows(false, 1000f, 1000, 40, -10));
     }
 
     @Test

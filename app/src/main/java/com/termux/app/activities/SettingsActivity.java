@@ -244,6 +244,13 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     @Override
+    protected void onTitleChanged(CharSequence title, int color) {
+        super.onTitleChanged(title, color);
+        androidx.appcompat.widget.Toolbar toolbar = findViewById(com.termux.shared.R.id.toolbar);
+        if (toolbar != null) ToolbarTitleFit.apply(toolbar);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         // The launcher's app-only picture can be set, replaced or ended while this page sits
@@ -526,6 +533,13 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     private void updateTitleForCurrentStack() {
+        Fragment shown = getSupportFragmentManager().findFragmentById(R.id.settings);
+        CharSequence own = shown instanceof com.termux.app.fragments.settings.SettingsPageTitle
+            ? ((com.termux.app.fragments.settings.SettingsPageTitle) shown).settingsPageTitle() : null;
+        if (own != null) {
+            setTitle(own);
+            return;
+        }
         if (mPushedScreens.isEmpty()) {
             setTitle(R.string.title_activity_termux_settings);
             return;

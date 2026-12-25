@@ -1,8 +1,8 @@
 name: Announce Release On Discord
 
 # Posts a published release to the Discord server: a stable `vX.Y.Z` to #releases, a pre-release
-# channel drop `vX.Y.Z-pre.N` to #pre-release. Every version ships three GitHub releases (plain,
-# nix-, vaj-); only the plain tag posts, once, linking all three editions. Nightlies are workflow
+# channel drop `vX.Y.Z-pre.N` to #pre-release. Every version ships one GitHub release per
+# edition (plain, nix-, vaj-, trmx-); only the plain tag posts, once, linking them all. Nightlies are workflow
 # artifacts, not releases, so they never post. The tag name decides the channel, not GitHub's
 # Pre-release flag (reserved for -pre drops since 1.0.4; the nix- stables before that carried it).
 #
@@ -78,6 +78,11 @@ jobs:
           base = f"https://github.com/{repo}/releases/tag/"
           editions = (f"[Termux edition]({base}{tag}) · [Nix edition]({base}nix-{tag}) · "
                       f"[VAJ edition]({base}vaj-{tag})")
+          # Versions before 2.0.0-pre.13 have no Trmx edition: re-announcing one must not link it.
+          trmx = subprocess.run(["gh", "release", "view", f"trmx-{tag}", "-R", repo, "--json", "isDraft",
+                                 "--jq", ".isDraft"], capture_output=True, text=True).stdout.strip()
+          if trmx == "false":
+              editions += f" · [Trmx edition]({base}trmx-{tag})"
           note = ("APKs are attached to each release within a few minutes of this post."
                   if kind == "release" else
                   "⚠️ Pre-release: may break. Install only from these GitHub links, and back up "

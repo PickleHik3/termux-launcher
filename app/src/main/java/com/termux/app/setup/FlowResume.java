@@ -29,8 +29,6 @@ final class FlowResume {
     /** What the system covered of the window the pages last stood in. */
     @NonNull private static Insets sCovered = Insets.NONE;
 
-    /** Whether the launcher's status bar icons were dark before the run's pages; null before it hid them. */
-    @Nullable private static Boolean sIconsWereDark;
 
     private FlowResume() {}
 
@@ -88,16 +86,6 @@ final class FlowResume {
         return sUpdater;
     }
 
-    /**
-     * The launcher's own icon colour, {@code dark} being the window's now. A window rebuilt during
-     * the run comes up with the pages' colour, so the first answer of a run stands.
-     */
-    static boolean launcherIcons(boolean dark) {
-        if (!pending()) return dark;
-        if (sIconsWereDark == null) sIconsWereDark = dark;
-        return sIconsWereDark;
-    }
-
     static void covered(@NonNull Insets covered) {
         sCovered = covered;
     }
@@ -120,6 +108,5 @@ final class FlowResume {
         sPicks = null;
         sHolder.clear();
         sEditor = null;
-        sIconsWereDark = null;
     }
 }

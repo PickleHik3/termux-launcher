@@ -22,6 +22,7 @@ import com.termux.app.x11.GuiAppsSetup;
 import com.termux.app.x11.GuiAppsSetupGuide;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Linux apps: whether to set them up when the flow ends, and which to start with. The apps ticked are
@@ -86,7 +87,7 @@ final class LinuxAppsSection implements SetupSection {
         int side = SetupUi.dp(context, 16);
         apps.setPadding(side, 0, side, SetupUi.dp(context, 8));
         section.addView(apps, SetupUi.matchWrap(0));
-        addApps(context, apps, install, facts);
+        addApps(context, state.picks(), apps, install, facts);
         TextView more = SetupUi.text(context, 15f, false, SetupUi.accent(page));
         more.setText(R.string.first_setup_linux_more);
         more.setGravity(Gravity.CENTER_VERTICAL);
@@ -98,8 +99,8 @@ final class LinuxAppsSection implements SetupSection {
         return page;
     }
 
-    private void addApps(@NonNull Context context, @NonNull LinearLayout apps, @NonNull FlowRows.Row install,
-                         @NonNull FirstTimeSetupPlan.Facts facts) {
+    private void addApps(@NonNull Context context, @NonNull FlowPicks picks, @NonNull LinearLayout apps,
+                         @NonNull FlowRows.Row install, @NonNull FirstTimeSetupPlan.Facts facts) {
         SharedPreferences guide = GuiAppsSetupGuide.preferences(context);
         AppEdition edition = facts.edition;
         GuiAppsSetupGuide.Choices choices = GuiAppsSetupGuide.read(guide, edition);
@@ -117,7 +118,7 @@ final class LinuxAppsSection implements SetupSection {
             box.setMinHeight(SetupUi.dp(context, 48));
             box.setChecked(choices.starters.contains(app));
             box.setOnCheckedChangeListener((button, on) -> {
-                guide.edit().putBoolean(GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on).apply();
+                tick(guide, picks, GuiAppsSetupGuide.KEY_STARTER_PREFIX + app.key, on);
                 // Ticking an app is asking for it.
                 if (on && install.toggle != null) install.toggle.setChecked(true);
                 showSize();
@@ -170,5 +171,24 @@ final class LinuxAppsSection implements SetupSection {
         mLeftForGuide = false;
         PackageEstimates.get().forget();
         actions.refresh();
+    }
+
+    /** Ticks {@code key} in the guide, keeping what it was for a flow that is left. */
+    static void tick(@NonNull SharedPreferences guide, @NonNull FlowPicks picks, @NonNull String key, boolean on) {
+        if (!picks.linuxTicksBefore.containsKey(key))
+            picks.linuxTicksBefore.put(key, guide.contains(key) ? (Boolean) guide.getBoolean(key, false) : null);
+        guide.edit().putBoolean(key, on).apply();
+    }
+
+    /** The flow was left: the guide's ticks go back to what they were before it. */
+    static void untick(@NonNull SharedPreferences guide, @NonNull FlowPicks picks) {
+        if (picks.linuxTicksBefore.isEmpty()) return;
+        SharedPreferences.Editor edit = guide.edit();
+        for (Map.Entry<String, Boolean> before : picks.linuxTicksBefore.entrySet()) {
+            if (before.getValue() == null) edit.remove(before.getKey());
+            else edit.putBoolean(before.getKey(), before.getValue());
+        }
+        edit.apply();
+        picks.linuxTicksBefore.clear();
     }
 }

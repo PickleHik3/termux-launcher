@@ -324,6 +324,8 @@
     <string name="install_summary_space">Space used</string>
     <string name="install_fail_network_title">No internet connection</string>
     <string name="install_fail_network">Connect and try again. What finished stays installed.</string>
+    <string name="install_fail_server_title">The server refused a download</string>
+    <string name="install_fail_server">Wait a few minutes and try again. What finished stays installed.</string>
     <string name="install_fail_space_title">Not enough space</string>
     <string name="install_fail_space">Free some space on the phone and try again.</string>
     <string name="install_fail_locked_title">Another install is running</string>

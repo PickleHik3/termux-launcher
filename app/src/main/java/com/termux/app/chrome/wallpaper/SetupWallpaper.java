@@ -66,7 +66,7 @@ public final class SetupWallpaper {
 
     /** Written on the worker, read on the main thread. */
     @Nullable private static volatile Now sNow;
-    /** The read under way; null when none is. */
+    /** The read under way; null when none is. Moves with {@link #sNow} under the class's lock. */
     @Nullable private static CountDownLatch sReading;
     private static final List<Runnable> sWaiting = new ArrayList<>();
     /** The newest pick asked for: an older one still queued is passed over. */
@@ -109,7 +109,9 @@ public final class SetupWallpaper {
     private static void read(@NonNull Context context, boolean fresh) {
         final Context app = context.getApplicationContext();
         final CountDownLatch reading = new CountDownLatch(1);
-        sReading = reading;
+        synchronized (SetupWallpaper.class) {
+            sReading = reading;
+        }
         EditWallpaper.onWorker(() -> {
             Now now = new Now(null, false, false, null);
             try {
@@ -119,7 +121,10 @@ public final class SetupWallpaper {
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Reading the wallpaper failed", e);
             }
-            sNow = now;
+            // A run that ended meanwhile takes its answer with it: the next one reads afresh.
+            synchronized (SetupWallpaper.class) {
+                if (sReading == reading) sNow = now;
+            }
             reading.countDown();
             MAIN.post(() -> {
                 if (sReading != reading) return;
@@ -200,8 +205,10 @@ public final class SetupWallpaper {
     public static void finish(@NonNull Context context, @Nullable String pick, @NonNull Runnable set) {
         final Context app = context.getApplicationContext();
         sWanted = pick;
-        sNow = null;
-        sReading = null;
+        synchronized (SetupWallpaper.class) {
+            sNow = null;
+            sReading = null;
+        }
         sWaiting.clear();
         EditWallpaper.onWorker(() -> {
             put(app, pick);

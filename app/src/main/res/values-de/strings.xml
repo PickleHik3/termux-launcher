@@ -281,6 +281,8 @@
     <string name="install_summary_space">Belegter Platz</string>
     <string name="install_fail_network_title">Keine Internetverbindung</string>
     <string name="install_fail_network">Verbinde dich und versuche es erneut. Was fertig ist, bleibt installiert.</string>
+    <string name="install_fail_server_title">Der Server hat einen Download abgelehnt</string>
+    <string name="install_fail_server">Warte ein paar Minuten und versuche es erneut. Was fertig ist, bleibt installiert.</string>
     <string name="install_fail_space_title">Nicht genug Speicherplatz</string>
     <string name="install_fail_space">Gib Speicherplatz auf dem Handy frei und versuche es erneut.</string>
     <string name="install_fail_locked_title">Eine andere Installation läuft</string>

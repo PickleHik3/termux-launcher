@@ -104,7 +104,7 @@ public final class DockEditorController {
     public enum Card { BUTTON, ROW, TEXT, COMBINATION, APP }
 
     /** The editor's own sentences (the model's are passed as they are). */
-    public enum Say { NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED }
+    public enum Say { NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED, PICK_FIRST }
 
     /** Which of a button's acts the sheet picks for. */
     public enum Slot { TAP, UP }
@@ -464,15 +464,15 @@ public final class DockEditorController {
         return group != null && group.equals(groupAt(b));
     }
 
-    /** Whether the group at {@code spot} may land with its first cell at {@code toFirst} on line {@code toLine} of row {@code toRow}. */
+    /**
+     * Whether the group at {@code spot} may land with its first cell at {@code toFirst} on line {@code toLine}
+     * of row {@code toRow}; for {@link DockEditorGestures.Drop#NEW_ROW}, in a row of its own before row {@code toLine}.
+     */
     @NonNull
     public DockEdit.Result trialMoveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
         if (railed()) return DockEdit.Result.refused(DockRefusal.NO_ROOM_THERE);
         if (toRow == DockEditorGestures.Drop.NEW_ROW) {
-            com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
-            DockEdit.Result made = newRow(group == null ? 1 : group.lines(), spot.page, spot);
-            return !made.isOk() ? made
-                : DockEdit.moveGroup(made.layouts(), mKind, spot.withRow(spot.row + 1), 0, 0, toFirst);
+            return DockEdit.moveToNewRow(layouts(), mKind, spot, true, toLine, toFirst);
         }
         return DockEdit.moveGroup(layouts(), mKind, spot, toRow, toLine, toFirst);
     }
@@ -481,7 +481,8 @@ public final class DockEditorController {
     public void moveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
         DockEdit.Result result = trialMoveGroup(spot, toRow, toLine, toFirst);
         if (mBoard) {
-            result = DockEdit.withoutEmptied(result, layouts(), mKind);
+            // A move into a new row has taken the emptied one away itself.
+            if (toRow != DockEditorGestures.Drop.NEW_ROW) result = DockEdit.withoutEmptied(result, layouts(), mKind);
             mSelection = Selection.NONE;
         }
         if (!step(result, null)) return;
@@ -680,7 +681,40 @@ public final class DockEditorController {
         // Edit Dock: what was picked stays picked and nothing else is, and a row left empty goes.
         boolean picked = mSelection.contains(spot);
         if (!picked) mSelection = Selection.NONE;
-        return stepOut(result, picked);
+        return drop.row == DockEditorGestures.Drop.NEW_ROW ? step(result, picked ? result.spot() : null)
+            : stepOut(result, picked);
+    }
+
+    /**
+     * A tap on the place for a new row before row {@code before}: the picked item, group or row goes there,
+     * and stays picked. With nothing picked it says what the place is for.
+     */
+    public void tapNewRow(int before) {
+        DockEdit.Spot single = mSelection.single();
+        DockItem item = itemAt(single);
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(mSelection.group);
+        if (item != null) {
+            move(single, new DockEditorGestures.Drop(DockEditorGestures.Drop.NEW_ROW, single.page, item.first(), before));
+        } else if (group != null) {
+            moveGroup(mSelection.group, DockEditorGestures.Drop.NEW_ROW, before, group.first());
+        } else if (mSelection.row >= 0) {
+            moveRow(mSelection.row, before > mSelection.row ? before - 1 : before);
+        } else {
+            say(Say.PICK_FIRST);
+        }
+    }
+
+    /**
+     * The index of a row made over ({@code above}) or under the row what is picked stands in, or -1 with no
+     * item or group picked, or no such place: a screen reader's way to the places between the rows.
+     */
+    public int newRowBeside(boolean above) {
+        DockEdit.Spot single = mSelection.single();
+        DockEdit.Spot at = single != null ? single : mSelection.group;
+        if (at == null || !offersNewRow()) return -1;
+        int before = above ? at.row : at.row + 1;
+        for (DockEditorStage.NewRow place : geometry().newRows) if (place.before == before) return before;
+        return -1;
     }
 
     /** Applies a step that took something out of its row: on Edit Dock a row it left empty goes too. */
@@ -694,49 +728,30 @@ public final class DockEditorController {
         return mBoard ? layout().standsOnBoard(row) : row.shows(mTyping);
     }
 
-    /** Whether the Dock has room for a row more: a carry then shows the New row slot. */
+    /** Whether the Dock has room for a row more: the places between its rows then take what is let go or tapped there. */
     public boolean offersNewRow() {
-        if (!mBoard || !isOpen() || railed()) return false;
-        if (!holding()) return newRow(1, mPage, null).isOk();
-        // What is held from the list goes in as wide as the line leaves it: the row is the question.
-        return newRowFor(mHeldButton, mHeldBlock, mPage, 0).isOk();
+        return mBoard && isOpen() && !railed() && DockEdit.takesRow(layouts(), mKind);
     }
 
     /**
-     * A row of its own on top of the Dock with {@code button} or {@code block} at {@code first} in it: in
+     * A row of its own before row {@code before} with {@code button} or {@code block} at {@code first} in it: in
      * view always where that fits, else in one keyboard state ({@link DockPlaces#rowShows}).
      */
     @NonNull
-    private DockEdit.Result newRowFor(@Nullable DockButton button, @Nullable DockBlock block, int page, int first) {
+    private DockEdit.Result newRowFor(@Nullable DockButton button, @Nullable DockBlock block, int page, int first,
+                                     int before) {
         // A widget's row stands on every page, so it holds it on its first.
         int on = block != null ? 0 : page;
         DockEdit.Result last = null;
         for (DockRow.Show show : DockPlaces.rowShows(layout(), block, mTyping)) {
-            DockEdit.Result made = DockEdit.addTopRow(layouts(), mKind, show, 1, on);
+            DockEdit.Result made = DockEdit.addRowBefore(layouts(), mKind, before, show, 1, on);
             if (made.isOk()) {
-                made = DockEdit.addOnto(made.layouts(), mKind, DockEdit.Spot.of(0, on, first, 0), button, block);
+                made = DockEdit.addOnto(made.layouts(), mKind, DockEdit.Spot.of(before, on, first, 0), button, block);
             }
             if (made.isOk()) return made;
             last = made;
         }
         return last != null ? last : DockEdit.Result.refused(DockRefusal.BLOCK_TWICE_HERE);
-    }
-
-    /**
-     * The layouts with a row for a drop on the New row slot, on top of the Dock. What comes from a row
-     * that stands on every page ({@code from}) gets such a row again: it stays in view.
-     */
-    @NonNull
-    private DockEdit.Result newRow(int lines, int page, @Nullable DockEdit.Spot from) {
-        DockEdit.Result made = DockEdit.addTopRow(layouts(), mKind, DockRow.Show.ALWAYS, lines, page);
-        if (!made.isOk()) {
-            made = DockEdit.addTopRow(layouts(), mKind,
-                mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN, lines, page);
-        }
-        List<DockRow> rows = layout().rows();
-        if (!made.isOk() || from == null || from.row >= rows.size()
-            || com.termux.app.controlbar.DockPages.turns(rows.get(from.row))) return made;
-        return DockEdit.setEveryPage(made.layouts(), mKind, 0, true);
     }
 
     /**
@@ -748,9 +763,7 @@ public final class DockEditorController {
         DockItem item = itemAt(spot);
         if (item == null) return DockEdit.Result.refused(DockRefusal.NO_ITEM);
         if (drop.row == DockEditorGestures.Drop.NEW_ROW) {
-            DockEdit.Result made = newRow(item.height(), spot.page, spot);
-            return !made.isOk() ? made
-                : DockEdit.move(made.layouts(), mKind, spot.withRow(spot.row + 1), 0, spot.page, drop.first, 0);
+            return DockEdit.moveToNewRow(layouts(), mKind, spot, false, drop.line, drop.first);
         }
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
     }
@@ -1266,7 +1279,7 @@ public final class DockEditorController {
         // The same path as tapping an entry: a shorter turning row gets the page in front made as part of the
         // same step, and the model refuses what it cannot show.
         if (drop.row == DockEditorGestures.Drop.NEW_ROW) {
-            return newRowFor(mHeldButton, mHeldBlock, drop.page, drop.first);
+            return newRowFor(mHeldButton, mHeldBlock, drop.page, drop.first, drop.line);
         }
         Grown grown = grow(layouts(), drop.row, drop.page);
         if (grown.failed != null) return grown.failed;
@@ -1390,7 +1403,7 @@ public final class DockEditorController {
         }
         boolean done = placeFirst((base, row, page) -> DockEdit.add(base, mKind, row, page, button),
             (base, row, page) -> DockEdit.addBesideApps(base, mKind, row, page, button, null),
-            () -> newRowFor(button, null, mPage, 0));
+            () -> newRowFor(button, null, mPage, 0, 0));
         if (done) closeCardQuietly();
         return done;
     }
@@ -1400,7 +1413,7 @@ public final class DockEditorController {
         if (!isOpen()) return false;
         return placeFirst((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
             (base, row, page) -> DockEdit.addBesideApps(base, mKind, row, page, null, block),
-            () -> newRowFor(null, block, 0, 0));
+            () -> newRowFor(null, block, 0, 0, 0));
     }
 
     /**

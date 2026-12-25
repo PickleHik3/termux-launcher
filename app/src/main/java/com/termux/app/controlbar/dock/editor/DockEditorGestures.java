@@ -8,6 +8,7 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.NewRow;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
 
 import java.util.ArrayList;
@@ -148,7 +149,7 @@ public final class DockEditorGestures {
      * its top stands on ({@link DockEdit#KEEP_LINE} for a place that names none).
      */
     public static final class Drop {
-        /** {@link #row} of a drop on the New row slot: a row made for it on top of the Dock. */
+        /** {@link #row} of a drop on a place for a new row; {@link #line} is then the index that row gets. */
         public static final int NEW_ROW = -2;
 
         public final int row;
@@ -555,26 +556,36 @@ public final class DockEditorGestures {
         return bin != null && bin.contains(x, y);
     }
 
-    /**
-     * The New row slot: the room between the top bar and the Dock under it, where a carry let go
-     * makes a row of its own. Null where the Dock has nothing above it.
-     */
+    /** The place for a new row whose outline ({@code x}, {@code y}) is on, or null. */
     @Nullable
-    public static Box newRowBox(@NonNull Geometry geometry) {
-        int top = Integer.MIN_VALUE;
-        for (Row row : geometry.rows) if (row.bounds.bottom <= geometry.dock.top) top = Math.max(top, row.bounds.bottom);
-        return top == Integer.MIN_VALUE || top >= geometry.dock.top ? null
-            : new Box(geometry.dock.left, top, geometry.dock.right, geometry.dock.top);
+    public static NewRow newRowAt(@NonNull Geometry geometry, float x, float y) {
+        for (NewRow place : geometry.newRows) if (place.bounds.contains(x, y)) return place;
+        return null;
     }
 
-    /** Where something {@code width} units wide, held {@code offset} units in, lands in the New row slot; null when the finger is not in it. */
+    /** How far past its outline a place for a new row takes a carry, over and under it, in its own heights. */
+    private static final float NEW_ROW_REACH = 0.4f;
+
+    /**
+     * Where something {@code width} units wide, held {@code offset} units in, lands in a row of its own;
+     * null when the finger is over no place for one. A carry has more to aim at than what is drawn: a little
+     * of the rows beside it, and for the first place the room up to the top bar.
+     */
     @Nullable
     public static Drop newRowDrop(@NonNull Geometry geometry, int page, int width, int offset, float x, float y) {
-        Box slot = newRowBox(geometry);
-        if (slot == null || !slot.contains(x, y)) return null;
-        int most = Math.max(0, DockLayout.UNITS - width);
-        int first = Math.max(0, Math.min(most, geometry.rows.get(0).unitAt(x) - offset));
-        return new Drop(Drop.NEW_ROW, page, cellAt(first, most), 0);
+        for (int i = 0; i < geometry.newRows.size(); i++) {
+            NewRow place = geometry.newRows.get(i);
+            float reach = place.bounds.height() * NEW_ROW_REACH;
+            float top = place.bounds.top - reach;
+            if (i == 0) {
+                for (Row row : geometry.rows) if (row.bounds.bottom <= geometry.dock.top) top = row.bounds.bottom;
+            }
+            if (y < top || y >= place.bounds.bottom + reach || x < geometry.card.left || x >= geometry.card.right) continue;
+            int most = Math.max(0, DockLayout.UNITS - width);
+            int under = Math.round((x - place.bounds.left) * DockLayout.UNITS / Math.max(1, place.bounds.width()));
+            return new Drop(Drop.NEW_ROW, page, cellAt(Math.max(0, Math.min(most, under - offset)), most), place.before);
+        }
+        return null;
     }
 
     /**

@@ -250,7 +250,7 @@ public final class X11WindowList {
      */
     @NonNull
     private String labelOf(int window, @NonNull String wmClass) throws IOException {
-        if (!wmClass.isEmpty()) return capitalise(wmClass);
+        if (!wmClass.isEmpty()) return DisplayWindowName.fromId(wmClass);
         Property title = getProperty(window, atomNetWmName, atomUtf8String);
         if (title != null && title.format == 8 && title.data.length > 0) {
             return new String(title.data, StandardCharsets.UTF_8).trim();
@@ -274,11 +274,6 @@ public final class X11WindowList {
         String[] parts = new String(wmClass.data, StandardCharsets.ISO_8859_1).split("\0");
         String name = parts.length > 1 ? parts[1] : parts.length > 0 ? parts[0] : "";
         return name.trim();
-    }
-
-    @NonNull
-    private static String capitalise(@NonNull String s) {
-        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     private void publish(@NonNull List<Window> windows, int activeIndex) {

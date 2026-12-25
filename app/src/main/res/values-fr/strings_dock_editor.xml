@@ -179,7 +179,9 @@
     <string name="dock_editor_add_row">Ajouter une rangée</string>
     <string name="dock_editor_remove_row">Supprimer la rangée vide</string>
     <string name="dock_board_drop_bin">Déposer ici pour retirer</string>
-    <string name="dock_board_new_row">Nouvelle rangée</string>
+    <string name="dock_editor_pick_first">Touchez un élément du Dock, puis ici pour le déplacer dans une nouvelle rangée.</string>
+    <string name="dock_editor_new_row_above">Déplacer dans une nouvelle rangée au-dessus</string>
+    <string name="dock_editor_new_row_below">Déplacer dans une nouvelle rangée en dessous</string>
     <string name="dock_board_home">Accueil</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>

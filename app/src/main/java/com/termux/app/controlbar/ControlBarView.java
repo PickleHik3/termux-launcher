@@ -861,6 +861,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mPageFrom;
     @Nullable private ValueAnimator mPressAnimator;
     @Nullable private ValueAnimator mPageAnimator;
+    @NonNull private final PageLineLight mPageLineLight = new PageLineLight(this);
     @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
     /** An app page settling after a swipe: emphasized decelerate (board "Motion", #485). */
     @NonNull private final PathInterpolator mPageEase = new PathInterpolator(
@@ -2630,6 +2631,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
     /** Each grid row's rectangle as placed, room coordinates, beside {@code gridRows}. */
     @NonNull private final List<RectF> mStageRowRects = new ArrayList<>();
+    /** The board's places for a new row as placed, room coordinates, and the row index each makes. */
+    @NonNull private final List<RectF> mStageNewRows = new ArrayList<>();
+    @NonNull private final List<Integer> mStageNewRowsBefore = new ArrayList<>();
     /** The geometry is built once after the pass that placed or laid out the bar, out of it. */
     private boolean mStagePosted;
     @NonNull private final Runnable mBuildStage = this::buildStageGeometry;
@@ -2758,9 +2762,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, items,
                 row.lines()));
         }
+        List<com.termux.app.controlbar.dock.editor.DockEditorStage.NewRow> newRows = new ArrayList<>(mStageNewRows.size());
+        for (int i = 0; i < mStageNewRows.size(); i++) {
+            RectF place = mStageNewRows.get(i);
+            newRows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.NewRow(mStageNewRowsBefore.get(i),
+                stageBox(place.left, place.top, place.right, place.bottom, dx, dy)));
+        }
         com.termux.app.controlbar.dock.editor.DockEditorStage.Box card = stageBox(0f, 0f, getWidth(), height, dx, dy);
         return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(card,
-            cardStandsApart() ? stageBox(0f, mApartDockTop, getWidth(), height, dx, dy) : card, rows);
+            cardStandsApart() ? stageBox(0f, mApartDockTop, getWidth(), height, dx, dy) : card, rows, newRows);
     }
 
     /**
@@ -2890,7 +2900,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static boolean sameGeometry(@NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry a,
                                 @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry b) {
         if (a == b) return true;
-        if (!a.card.equals(b.card) || !a.dock.equals(b.dock) || a.rows.size() != b.rows.size()) return false;
+        if (!a.card.equals(b.card) || !a.dock.equals(b.dock) || a.rows.size() != b.rows.size()
+            || !a.newRows.equals(b.newRows)) return false;
         for (int i = 0; i < a.rows.size(); i++) {
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row x = a.rows.get(i);
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row y = b.rows.get(i);
@@ -3050,6 +3061,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mRunCount++;
     }
 
+    /** The board's place for a new row at {@code y}, making row {@code before}; where the next thing starts. */
+    private float placeNewRow(float y, float left, float right, int before) {
+        float room = dp(mButtonRows.newRowRoomDp());
+        if (room <= 0f) return y;
+        float air = dp(DockButtonRows.NEW_ROW_AIR_DP);
+        mStageNewRows.add(new RectF(left, y + air, right, y + room - air));
+        mStageNewRowsBefore.add(before);
+        return y + room;
+    }
+
     private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
@@ -3070,6 +3091,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             && !gridHoldsOwnPlace(grid);
         float y = startY;
         float pressEnd = startY;
+        // The board's first place for a new row stands over the Dock's own first row.
+        if (!apart) y = placeNewRow(y, left, right, grid.isEmpty() ? 0 : mButtonRows.gridRowIndex(typing, 0));
         boolean staged = mButtonRows.staged();
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
@@ -3184,6 +3207,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mApartTopHolds = DockPlacement.hasItems(row);
                 y += dp(DockButtonRows.TOP_APART_DP);
                 apartDockTop = y - dp(ControlBarPlacement.PAD_DP);
+                y = placeNewRow(y, left, right, grid.size() > 1 ? mButtonRows.gridRowIndex(typing, 1) : 0);
+            } else {
+                y = placeNewRow(y, left, right, mButtonRows.gridRowIndex(typing, i) + 1);
             }
         }
         if (!java.util.Objects.equals(apartDockTop, mApartDockTop)) {
@@ -5702,6 +5728,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mButtonPressed = -1;
         mButtonsBand.setEmpty();
         mStageRowRects.clear();
+        mStageNewRows.clear();
+        mStageNewRowsBefore.clear();
         mAzStage.setEmpty();
         mAzItem.setEmpty();
         ControlBarRows rows = placedRows();
@@ -6473,7 +6501,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
-        if (mDeckShown && !deckEmpty) mDeckDrawer.drawPageLine(canvas, mDeck, mPagePos);
+        if (mDeckShown && !deckEmpty) mDeckDrawer.drawPageLine(canvas, mDeck, mPagePos, mPageLineLight.level());
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
@@ -7773,6 +7801,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mSystemWatch.stop();
         if (mPressAnimator != null) mPressAnimator.cancel();
         stopPageAnimation();
+        mPageLineLight.reset();
         // A turn's settle or dots fade ends with the view: nothing runs on a detached one.
         stopTurn();
         mPagePos = mAppPage;
@@ -7922,7 +7951,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
         if (!mDrop.active()) {
             if (mLiftSource < 0) {
-                openDeckCell(true);
+                glideDeckCell(true);
                 x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
             }
             mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
@@ -7930,7 +7959,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mDropOver = true;
         long now = android.os.SystemClock.uptimeMillis();
         float y = rawY - mDropAt[1] - contentTopPx();
-        if (mDrop.hoverSlot(mDeck.slotAt(x, y), mDeck.slotRatioAt(x), now)) applyShifts(true);
+        if (mDrop.hoverSlot(mDeck.slotAt(x, y), mDeck.slotRatioAt(x), now) || mPinsMoved) applyShifts(true);
         schedulePart(now);
         watchEdge(x);
         return true;
@@ -7949,7 +7978,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             applyShifts(true);
         } else {
             mDrop.end();
-            openDeckCell(false);
+            glideDeckCell(false);
             applyShifts(true);
         }
     }
@@ -7964,6 +7993,29 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (!mDeckShown) return;
         place();
         invalidate();
+    }
+
+    /** The pins stand in other places than they are drawn at: the next {@link #applyShifts} slides them there. */
+    private boolean mPinsMoved;
+
+    /**
+     * {@link #openDeckCell} under a carry: the pins keep the places they are drawn at, and slide from
+     * there, along their row or to another one. A pin whose page changed stands at once.
+     */
+    private void glideDeckCell(boolean open) {
+        float[] was = pinPlaces();
+        int[] wasPage = pinPages();
+        openDeckCell(open);
+        float[] now = pinPlaces();
+        int[] nowPage = pinPages();
+        roomForShifts(nowPage.length);
+        for (int i = 0; i < nowPage.length; i++) {
+            if (wasPage[i] != nowPage[i]) continue;
+            for (int at = 2 * i; at <= 2 * i + 1; at++) {
+                mShift[at] += was[at] - now[at];
+                if (was[at] != now[at]) mPinsMoved = true;
+            }
+        }
     }
 
     /** Pin {@code index} was lifted off the deck: its slot stays empty while it is carried. */
@@ -8285,16 +8337,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return true;
     }
 
+    /** Room for {@code pins} shifts, two numbers a pin: across, and down to another row of a tall deck. */
+    private void roomForShifts(int pins) {
+        if (mShift.length >= 2 * pins) return;
+        mShift = java.util.Arrays.copyOf(mShift, 2 * pins);
+        mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, 2 * pins);
+        mShiftTo = java.util.Arrays.copyOf(mShiftTo, 2 * pins);
+    }
+
     /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
     private void applyShifts(boolean animate) {
         int n = mPinned.size();
-        // Two numbers a pin: across, and down to another row of a tall deck.
-        if (mShift.length < 2 * n) {
-            mShift = java.util.Arrays.copyOf(mShift, 2 * n);
-            mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, 2 * n);
-            mShiftTo = java.util.Arrays.copyOf(mShiftTo, 2 * n);
-        }
-        boolean moved = false;
+        roomForShifts(n);
+        boolean moved = mPinsMoved;
+        mPinsMoved = false;
         for (int i = 0; i < n; i++) {
             int by = mDrop.shift(i);
             int slot = mDeck.slotOf(i);
@@ -8377,6 +8433,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return index >= 0 && 2 * index < mShift.length ? mShift[2 * index] : 0f;
     }
 
+    /** Pin {@code index}'s icon centre as drawn now, across then down, for tests. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    float[] pinDrawnAt(int index) {
+        float[] at = pinPlaces();
+        roomForShifts(mPinned.size());
+        return new float[] {at[2 * index] + mShift[2 * index], at[2 * index + 1] + mShift[2 * index + 1]};
+    }
+
     /** Whether pin {@code index} is hidden in its slot (it is lifted), for tests. */
     boolean deckHidden(int index) {
         return mDrop.active() && index == mLiftSource;
@@ -8426,6 +8491,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mDeckShown;
     }
 
+    /** How much of the page line's light shows now, for tests. */
+    @androidx.annotation.VisibleForTesting
+    float pageLineLevel() {
+        return mPageLineLight.level();
+    }
+
     /** The pressed app's scale now, for tests. */
     float pressScale() {
         return mPressScale;
@@ -8433,6 +8504,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Brings app page {@code page} in front: settling over the swipe's time, or at once. */
     void setAppPage(int page, boolean animate) {
+        // Every swipe on the deck ends here, a cancelled one too.
+        mPageLineLight.release();
         if (!mDeckShown) {
             mAppPage = Math.max(0, page);
             mPagePos = mAppPage;
@@ -8441,6 +8514,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int target = Math.max(0, Math.min(mDeck.pages - 1, page));
         boolean changed = target != mAppPage;
         mAppPage = target;
+        if (changed && animate) {
+            mPageLineLight.hold();
+            mPageLineLight.release();
+        }
         placeVisiblePinned();
         mAccess.invalidateRoot();
         if (!animate || ReducedMotion.isEnabled(getContext()) || mPagePos == target) {
@@ -8460,6 +8537,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         stopPageAnimation();
         mPagePos = mAppPage;
         mPaging = true;
+        mPageLineLight.hold();
         mPageStartX = x;
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
     }

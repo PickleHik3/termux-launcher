@@ -46,10 +46,14 @@ public final class DockButtonRows {
     public static final float ITEM_AIR_DP = 1.5f;
 
     /**
-     * The empty line a staged layout keeps under its last row inside the card, dp: where the Dock
+     * The empty line a board with pages keeps under its last row inside the card, dp: where the Dock
      * editor draws the page line ({@code DockEditorStage#show}, {@code DockEditorOverlay.PAGE_LINE_DP}).
      */
     public static final float STAGE_LINE_DP = 28f;
+
+    /** A place for a new row between the board's rows, dp: its outline, and the air over and under it. */
+    public static final float NEW_ROW_DP = 19f;
+    public static final float NEW_ROW_AIR_DP = 2.5f;
 
     /** No layout: an empty Dock (the state before the bar receives its layouts). */
     @NonNull public static final DockButtonRows NONE = new DockButtonRows(null, ControlBarPlacement.Place.HOME);
@@ -76,6 +80,8 @@ public final class DockButtonRows {
      * something, and no line (edit mode's miniature).
      */
     private final boolean mBoard;
+    /** Whether the board keeps a place for a new row over, between and under the Dock's own rows. */
+    private boolean mNewRowPlaces;
 
     /**
      * A layout staged for the Dock editor ({@code DockEditorStage}): placed on its grid in one
@@ -92,6 +98,7 @@ public final class DockButtonRows {
         mCaseDown = DockPlacement.Case.CHANGED;
         mCaseTyping = DockPlacement.Case.CHANGED;
         if (layout == null) return;
+        mNewRowPlaces = board && com.termux.app.controlbar.dock.DockLimits.takesRow(layout);
         List<DockRow> rows = layout.rows();
         // The board shows the top row first, over the Dock's own rows (it is the layout's last row).
         for (int k = 0; k < rows.size() + (board ? 1 : 0); k++) {
@@ -157,10 +164,12 @@ public final class DockButtonRows {
                 List<Float> heights = typing ? mGridTypingDp : mGridDownDp;
                 float rows = 0f;
                 for (int i = 0; i < heights.size(); i++) rows += heights.get(i);
-                // Staged as the editor's board, the card keeps its page line under the rows, and the
-                // top row stands apart above the Dock's own (splitsTop).
-                return 2 * ControlBarPlacement.PAD_DP + rows + (mBoard ? STAGE_LINE_DP : 0f)
-                    + (splitsTop(typing) ? TOP_APART_DP : 0f);
+                // Staged as the editor's board, the card keeps its page line under the rows while there are
+                // pages to turn, a place for a new row round each of the Dock's own rows, and the top row
+                // stands apart above them (splitsTop).
+                boolean apart = splitsTop(typing);
+                return 2 * ControlBarPlacement.PAD_DP + rows + (mBoard && pages(typing) > 1 ? STAGE_LINE_DP : 0f)
+                    + (apart ? TOP_APART_DP : 0f) + newRowRoomDp() * (heights.size() - (apart ? 1 : 0) + 1);
             }
             default:
                 throw new IllegalStateException();
@@ -193,11 +202,13 @@ public final class DockButtonRows {
         return mBoard && !rows.isEmpty() && rows.get(0).isTop();
     }
 
-    /**
-     * The room between the board's top row and the Dock's own rows, dp: one row's height of
-     * space, and the Dock card's own padding over its first row.
-     */
-    public static final float TOP_APART_DP = DockBands.STANDARD_DP + ControlBarPlacement.PAD_DP;
+    /** The room between the board's top row and the Dock's own rows, dp: space, and the card's own padding. */
+    public static final float TOP_APART_DP = 20f + ControlBarPlacement.PAD_DP;
+
+    /** How much room each place for a new row takes on the board, dp; 0 where it keeps none (a full Dock). */
+    public float newRowRoomDp() {
+        return mNewRowPlaces ? NEW_ROW_DP + 2f * NEW_ROW_AIR_DP : 0f;
+    }
 
     /** The layout's rows shown while {@code typing}, top to bottom; empty for an empty Dock. */
     @NonNull
@@ -226,6 +237,7 @@ public final class DockButtonRows {
         if (!mGridTypingIndex.equals(room.mGridTypingIndex) || !mGridDownIndex.equals(room.mGridDownIndex)) return false;
         Collections.copy(mGridTypingDp, room.mGridTypingDp);
         Collections.copy(mGridDownDp, room.mGridDownDp);
+        mNewRowPlaces = room.mNewRowPlaces;
         return true;
     }
 

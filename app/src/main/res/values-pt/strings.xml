@@ -283,6 +283,8 @@
     <string name="install_summary_space">Espaço usado</string>
     <string name="install_fail_network_title">Sem conexão com a internet</string>
     <string name="install_fail_network">Conecte-se e tente de novo. O que terminou continua instalado.</string>
+    <string name="install_fail_server_title">O servidor recusou um download</string>
+    <string name="install_fail_server">Espere alguns minutos e tente de novo. O que terminou continua instalado.</string>
     <string name="install_fail_space_title">Espaço insuficiente</string>
     <string name="install_fail_space">Libere espaço no celular e tente de novo.</string>
     <string name="install_fail_locked_title">Outra instalação está em andamento</string>

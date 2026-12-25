@@ -62,7 +62,7 @@ final class AccessRows {
     void add(@NonNull Context context, @NonNull LinearLayout section, @NonNull PermissionRows.Id id) {
         FlowRows.Row row = FlowRows.row(section, titleOf(id), lineOf(id));
         row.withTick(granted(context, id));
-        row.onTap(() -> ask(id));
+        row.opens(() -> ask(id));
         mRows.put(id, row);
     }
 

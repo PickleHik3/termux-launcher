@@ -17,9 +17,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.termux.R;
 import com.termux.ai.AiModelDownloads;
@@ -92,10 +90,10 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         @NonNull WallpaperScreen wallpaper();
 
         /**
-         * Whether Android's navigation buttons are drawn dark, for the ground the flow lays under
-         * them; null hands them back to the launcher.
+         * The colour the flow lays over the whole screen, which Android's status icons and
+         * navigation buttons read on; 0 hands them back to the launcher.
          */
-        void navigationIcons(@Nullable Boolean dark);
+        void groundOverScreen(@androidx.annotation.ColorInt int ground);
 
         /** Asks for POST_NOTIFICATIONS; the host calls {@link #onNotificationPermissionResult}. */
         void requestNotificationPermission();
@@ -170,8 +168,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     @Nullable private View mRoot;
     /** The launcher's layers as they were, while the flow has them out of sight. */
     private final List<HiddenLayer> mHidden = new ArrayList<>();
-    /** The status icons were dark before the flow; null while it has not set them. */
-    @Nullable private Boolean mIconsWereDark;
     /** What had the keys before the flow took them. */
     @Nullable private View mFocusBefore;
     /** A check that opens the cards when they are due is still to run in this session. */
@@ -771,13 +767,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (mFlow != null)
             mFlow.requestFocus();
         // The flow's ground is the theme's surface, so the system's icons have to read on that.
-        boolean dark = androidx.core.graphics.ColorUtils.calculateLuminance(SetupUi.surface(content)) > 0.5;
-        mHost.navigationIcons(dark);
-        WindowInsetsControllerCompat bars = bars();
-        if (bars != null) {
-            mIconsWereDark = FlowResume.launcherIcons(bars.isAppearanceLightStatusBars());
-            bars.setAppearanceLightStatusBars(dark);
-        }
+        mHost.groundOverScreen(SetupUi.surface(content));
     }
 
     private void showLauncher() {
@@ -795,18 +785,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 before.setOnFocusChangeListener(listener);
             }
         }
-        WindowInsetsControllerCompat bars = bars();
-        if (bars != null && mIconsWereDark != null)
-            bars.setAppearanceLightStatusBars(mIconsWereDark);
-        mIconsWereDark = null;
-        mHost.navigationIcons(null);
-    }
-
-    @Nullable
-    private WindowInsetsControllerCompat bars() {
-        android.view.Window window = mHost.activity().getWindow();
-        View root = mRoot;
-        return window == null || root == null ? null : WindowCompat.getInsetsController(window, root);
+        mHost.groundOverScreen(0);
     }
 
     // ---------------------------------------------------------------------------------- finish
@@ -895,16 +874,23 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     public void onActivityFinished() {
         if (!mOpen || !mRepeat || mState == null || !FlowResume.isHeldBy(mState))
             return;
-        FlowResume.clear();
+        dropDraft(mHost.context());
         close(false);
         // No screen to tell: the next window reads the wallpaper as it finds it.
         SetupWallpaper.finish(mHost.context(), null, () -> {});
     }
 
+    private static void dropDraft(@NonNull Context context) {
+        FlowPicks picks = FlowResume.picks();
+        if (picks != null) LinuxAppsSection.untick(
+            com.termux.app.x11.GuiAppsSetupGuide.preferences(context), picks);
+        FlowResume.clear();
+    }
+
     /** Back out of a repeat run: the draft goes, and a wallpaper that was tried gives way to the old one. */
     private void leaveUnchanged() {
         Context context = mHost.context();
-        FlowResume.clear();
+        dropDraft(context);
         close(true);
         SetupWallpaper.wear(context, null, () -> mHost.wallpaper().changed(false));
         SetupWallpaper.finish(context, null, () -> {});

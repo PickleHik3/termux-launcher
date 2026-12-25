@@ -193,8 +193,9 @@ public final class TerminalView extends View {
     /**
      * Room kept clear below the grid, px: a bare pane's reach under the fold's capsules, which the
      * pane's glass still reaches. The rows are counted in what is left above it and the grid is
-     * centred there; zero everywhere else. While the transcript is scrolled back, the band shows
-     * the lines below the screen ({@link #setHistoryBand}).
+     * centred there; zero everywhere else. While the transcript is scrolled back, the lines below
+     * the screen are drawn there; scrolled back by no more than this room, the view still follows
+     * the output ({@link #followsOutput}).
      */
     private int mTextBottomInsetPx;
     /**
@@ -336,6 +337,9 @@ public final class TerminalView extends View {
      * The top row of text to display. Ranges from -activeTranscriptRows to 0.
      */
     int mTopRow;
+
+    /** A finger or the wheel put {@link #mTopRow} where it is, not a jump to a line; see {@link #followsOutput}. */
+    private boolean mTopRowByHand;
 
     int[] mDefaultSelectors = new int[] { -1, -1, -1, -1 };
 
@@ -1201,12 +1205,18 @@ public final class TerminalView extends View {
             clearScrollOffset();
         }
         boolean findShown = mFindOverlay != null && mFindOverlay.showsOn(mEmulator);
-        if (isSelectingText() || findShown || mEmulator.isAutoScrollDisabled() || mTopRow < 0) {
+        boolean held = isSelectingText() || findShown || mEmulator.isAutoScrollDisabled();
+        // A program that takes the mouse takes the finger too: nothing could bring the last lines out again.
+        if (!held && standsBehindInset() && mEmulator.isMouseTrackingActive()) {
+            mTopRow = 0;
+            clearScrollOffset();
+        }
+        if (held || !followsOutput()) {
             // Do not scroll when selecting text, while a search has something lit, or when the user
             // has scrolled up in the transcript: keep the viewport pinned to the same content
             // while output arrives.
-            // The user gets back to following the output by scrolling to the bottom or by
-            // typing (see snapToBottomForInput()).
+            // The user gets back to following the output by scrolling to the bottom, or to where the
+            // last lines stand behind the bottom inset, or by typing (see snapToBottomForInput()).
             if (-mTopRow + rowShift > rowsInHistory) {
                 // .. unless we're hitting the end of the history transcript, in which
                 // case we abort text selection and stay pinned at the oldest line.
@@ -1215,6 +1225,8 @@ public final class TerminalView extends View {
                 mTopRow = -rowsInHistory;
                 clearScrollOffset();
             } else {
+                // Held at the bottom, it is the output that takes the last lines down, not a finger.
+                if (mTopRow == 0 && rowShift > 0) mTopRowByHand = false;
                 mTopRow -= rowShift;
                 decrementYTextSelectionCursors(rowShift);
             }
@@ -1340,7 +1352,7 @@ public final class TerminalView extends View {
             // because TalkBack might omit speaking out whitespace or punctuation,
             // get the character under cursor to get a better idea what "column 24" means...
             // in conjunction with "speak line", it should give you a good idea where you are
-            Character charAtCursor = mEmulator.getChar(mEmulator.getCursorCol(), mTopRow + mEmulator.getCursorRow());
+            Character charAtCursor = mEmulator.getChar(mEmulator.getCursorCol(), mEmulator.getCursorRow());
             // get the unicode name of the character; The screen reader may be configured to not
             // speak out punctuation, and it will probably not say " "
             String namedCharAtCursor = charAtCursor != null
@@ -1367,7 +1379,7 @@ public final class TerminalView extends View {
             announceForAccessibility(text);
             return true;
         } else if (action == R.id.a11y_speak_cursor_line && mEmulator != null) {
-            CharSequence lineText = mEmulator.getContent().text(0, mTopRow + mEmulator.getCursorRow(), mEmulator.mColumns, mTopRow + mEmulator.getCursorRow());
+            CharSequence lineText = mEmulator.getContent().text(0, mEmulator.getCursorRow(), mEmulator.mColumns, mEmulator.getCursorRow());
             announceForAccessibility(lineText);
             return true;
         }
@@ -2142,6 +2154,7 @@ public final class TerminalView extends View {
             } else {
                 mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()),
                     mTopRow + (down ? 1 : -1)));
+                mTopRowByHand = true;
                 if (!wakeScrollBar(true)) invalidate();
             }
         }
@@ -2271,6 +2284,7 @@ public final class TerminalView extends View {
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
                 mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()), mTopRow + (up ? -1 : 1)));
+                mTopRowByHand = true;
                 if (!wakeScrollBar(true))
                     invalidate();
             }
@@ -2329,6 +2343,7 @@ public final class TerminalView extends View {
             offset = 0f;
         }
         mTopRow = newTopRow;
+        mTopRowByHand = true;
         mScrollOffsetPixels = offset;
         invalidateScrollPosition();
     }
@@ -2413,11 +2428,38 @@ public final class TerminalView extends View {
     }
 
     private void snapToBottomForInput() {
-        if (mTopRow != 0) {
-            mTopRow = 0;
-            clearScrollOffset();
-            invalidate();
-        }
+        if (mTopRow == 0 || staysForInput()) return;
+        mTopRow = 0;
+        clearScrollOffset();
+        invalidate();
+    }
+
+    /** The last lines stand behind what floats over the bottom inset, and no fling is taking them out of sight. */
+    private boolean staysForInput() {
+        return followsOutput() && (!mSmoothFlingActive
+            || mScroller.getFinalY() >= -behindRows() * mRenderer.mFontLineSpacing);
+    }
+
+    /**
+     * Whether new output and typing leave the view where it stands: at the bottom, or scrolled back
+     * by no more lines than fit in the bottom inset, behind what floats over it. Only a finger or the
+     * wheel puts them there, and takes them out again; from further back, or where a search or a jump
+     * left the view, typing returns to the bottom.
+     */
+    private boolean followsOutput() {
+        return mTopRow == 0 || standsBehindInset() && !mEmulator.isMouseTrackingActive()
+            && !mEmulator.isAlternateBufferActive();
+    }
+
+    /** Whether the last lines were scrolled behind what floats over the bottom inset, and no further. */
+    private boolean standsBehindInset() {
+        return mTopRowByHand && mTopRow < 0 && mTopRow >= -behindRows();
+    }
+
+    /** The lines the bottom inset has room for, one that is half in it counted: 0 without an inset. */
+    private int behindRows() {
+        if (mTextBottomInsetPx <= 0 || mRenderer == null || mRenderer.mFontLineSpacing <= 0) return 0;
+        return Math.round(mTextBottomInsetPx / (float) mRenderer.mFontLineSpacing);
     }
 
     /** Drop any fractional offset, for the cases where the row position is set from elsewhere. */
@@ -3833,6 +3875,7 @@ public final class TerminalView extends View {
         if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
             reflowed = true;
             logSessionResize(newColumns, newRows, cause);
+            boolean follows = mEmulator != null && followsOutput();
             android.os.Trace.beginSection("Terminal.updateSize");
             try {
                 mTermSession.updateSize(newColumns, newRows, (int) mRenderer.getFontWidth(),
@@ -3845,7 +3888,9 @@ public final class TerminalView extends View {
                 // Update mTerminalCursorBlinkerRunnable inner class mEmulator on session change
                 if (mTerminalCursorBlinkerRunnable != null)
                     mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
-                mTopRow = 0;
+                // Behind the bottom inset the last lines stay there; anywhere else the resize goes to the last line.
+                mTopRow = follows && mEmulator != null
+                    ? Math.max(mTopRow, -mEmulator.getContent().historyRows()) : 0;
                 mFindLiftRows = mFindOverlay == null ? 0 : cursorLiftRows();
                 clearScrollOffset();
                 scrollTo(0, 0);
@@ -4008,7 +4053,7 @@ public final class TerminalView extends View {
         if (!canPredictResize(heightPx, heightPx)) return;
         int rows = rowsForHeight(heightPx);
         // Scrolled back the rows stay, as rowsMovePx has it: the resize goes to the last line.
-        int shift = mTopRow != 0 ? 0 : mEmulator.predictRowsOnlyResizeShift(rows);
+        int shift = !followsOutput() ? 0 : mEmulator.predictRowsOnlyResizeShift(rows);
         // From the held grid's own place, whatever inset and slack it kept.
         mTravelAnchorOffsetPx = getVerticalContentOffset();
         mTravelHeadroomChangePx = verticalContentOffsetPx(gridHeightPx(heightPx), mTextTopInsetPx,
@@ -4338,9 +4383,8 @@ public final class TerminalView extends View {
     /**
      * Draws the transcript's last lines in the text top inset ({@link #setTextTopInsetPx}), above
      * the grid, as if the view's top were the grid's: only lines that really scrolled away, none on
-     * the alternate screen. In a text bottom inset ({@link #setTextBottomInsetPx}) it draws the lines
-     * below the screen, which only a transcript scrolled back has. Changes nothing the session or a
-     * touch sees.
+     * the alternate screen. Changes nothing the session or a touch sees. The lines below the screen
+     * show in a text bottom inset whether this is on or not.
      */
     public void setHistoryBand(boolean on) {
         setHistoryBand(on, true);
@@ -4411,7 +4455,7 @@ public final class TerminalView extends View {
      * the alternate screen.
      */
     public int rowsMovePx(int heightPx) {
-        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || mTopRow != 0) return 0;
+        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || !followsOutput()) return 0;
         int rows = rowsFor(Math.max(0, heightPx), 0, mRenderer.mFontLineSpacingAndAscent, mRenderer.mFontLineSpacing);
         return mEmulator.predictRowsOnlyResizeShift(rows) * mRenderer.mFontLineSpacing;
     }
@@ -4421,7 +4465,7 @@ public final class TerminalView extends View {
      * to {@code toPx}: with the finger between two counts of rows, not a line at a time.
      */
     public float rowsTravelPx(int fromPx, float toPx) {
-        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || mTopRow != 0) return 0f;
+        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || !followsOutput()) return 0f;
         return rowsAlongPx(toPx) - rowsAlongPx(fromPx);
     }
 
@@ -4492,7 +4536,14 @@ public final class TerminalView extends View {
     public void setTextBottomInsetPx(int px) {
         int inset = Math.max(0, px);
         if (inset == mTextBottomInsetPx) return;
+        boolean follows = mEmulator != null && followsOutput();
         mTextBottomInsetPx = inset;
+        if (follows && mTopRow < -behindRows()) {
+            mTopRow = -behindRows();
+            clearScrollOffset();
+        }
+        // Scrolled back with nothing over these lines yet: nobody put them behind it.
+        if (!follows) mTopRowByHand = false;
         retireScrollCache();
         updateSize(false, "text-inset");
         invalidate();
@@ -4504,14 +4555,14 @@ public final class TerminalView extends View {
     }
 
     /**
-     * How many lines a history band draws below a grid whose bottom edge is {@code gridBottomPx}
-     * down a view {@code heightPx} tall: enough to reach the view's bottom, and no more than lie
-     * below the screen, which only a transcript scrolled back ({@code topRow} above 0) has. None
-     * while off, on the alternate screen, or with no room below the grid.
+     * How many lines are drawn below a grid whose bottom edge is {@code gridBottomPx} down a view
+     * {@code heightPx} tall: enough to reach the view's bottom, and no more than lie below the
+     * screen, which only a transcript scrolled back ({@code topRow} above 0) has. None on the
+     * alternate screen, or with no room below the grid.
      */
-    static int historyBelowRows(boolean on, boolean alternateScreen, float gridBottomPx, int heightPx,
+    static int historyBelowRows(boolean alternateScreen, float gridBottomPx, int heightPx,
                                 int lineSpacingPx, int topRow) {
-        if (!on || alternateScreen || topRow >= 0 || lineSpacingPx <= 0) return 0;
+        if (alternateScreen || topRow >= 0 || lineSpacingPx <= 0) return 0;
         float room = heightPx - gridBottomPx;
         if (room <= 0f) return 0;
         int reach = (int) Math.ceil(room / lineSpacingPx);
@@ -4644,15 +4695,15 @@ public final class TerminalView extends View {
                 bandShown > 0f && (mTextTopInsetPx > 0 || mLinesAbovePx > 0),
                 mEmulator.isAlternateBufferActive(), gridTopPx + pastTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
-            // Under a bottom inset (the fold's capsules over a bare pane) the band shows the lines
-            // below the screen while the transcript is scrolled back: following it, none.
+            // Under a bottom inset (the fold's capsules over a bare pane) the lines below the screen
+            // show while the transcript is scrolled back, a travel's rows carrying them along.
             final float gridBottomPx = drawOffset + mRenderer.mFontLineSpacingAndAscent
                 + mEmulator.mRows * (float) mRenderer.mFontLineSpacing;
-            final int belowRows = travelRows > 0 || mTextBottomInsetPx <= 0 ? 0
-                : historyBelowRows(bandShown > 0f, mEmulator.isAlternateBufferActive(), gridBottomPx,
-                    getHeight(), mRenderer.mFontLineSpacing, mTopRow);
+            final int belowRows = mTextBottomInsetPx <= 0 ? 0
+                : historyBelowRows(mEmulator.isAlternateBufferActive(), gridBottomPx, getHeight(),
+                    mRenderer.mFontLineSpacing, mTopRow);
             // A band fading in or out is drawn whole in a layer, then thinned there to its strength.
-            final int bandLayer = travelRows == 0 && (fillRows > 0 || belowRows > 0) && bandShown < 1f
+            final int bandLayer = travelRows == 0 && fillRows > 0 && bandShown < 1f
                 ? canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null) : -1;
             final float fillClipTop = travelRows > 0 ? GridPixels.snap(travelFillClipTopPx(
                 mTravelAnchorOffsetPx, mTravelHeadroomChangePx, mTravelProgress,
@@ -4724,9 +4775,7 @@ public final class TerminalView extends View {
             }
             canvas.restore();
             if (bandLayer >= 0) {
-                if (fillRows > 0) veilHistoryBand(canvas, 0f, Math.min(getHeight(), gridTopPx), bandShown);
-                if (belowRows > 0)
-                    veilHistoryBand(canvas, Math.max(0f, gridBottomPx), getHeight(), bandShown);
+                veilHistoryBand(canvas, 0f, Math.min(getHeight(), gridTopPx), bandShown);
                 canvas.restoreToCount(bandLayer);
             }
             // render the text selection handles
@@ -5255,8 +5304,11 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeLeftColors[runEnd] == leftColor) runEnd++;
                 if (leftColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    // Into a corner only where the edge row runs on into its padding too: beside a
+                    // row that does not, the strip's end stood under it as a tab of its own.
+                    final float top = r == 0 && mEdgeTopColors[0] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[0] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(leftColor);
                     canvas.drawRect(0f, top, leftSlackRight, bottom, mPaddingFillPaint);
@@ -5269,8 +5321,9 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeRightColors[runEnd] == rightColor) runEnd++;
                 if (rightColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    final float top = r == 0 && mEdgeTopColors[mEdgeColorsColumns - 1] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[mEdgeColorsColumns - 1] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(rightColor);
                     canvas.drawRect(rightSlackLeft, top, viewWidth, bottom, mPaddingFillPaint);
@@ -5446,6 +5499,7 @@ public final class TerminalView extends View {
     }
 
     public void setTopRow(int mTopRow) {
+        if (mTopRow != this.mTopRow) mTopRowByHand = false;
         this.mTopRow = mTopRow;
         clearScrollOffset();
     }
@@ -5487,6 +5541,7 @@ public final class TerminalView extends View {
         // Past the live screen's top there is nothing to scroll: the grid is drawn higher instead.
         mFindLiftRows = Math.max(0, target);
         mTopRow = Math.min(0, target);
+        mTopRowByHand = false;
         clearScrollOffset();
         notifyCursorTrailSnap();
         invalidate();
@@ -5534,6 +5589,7 @@ public final class TerminalView extends View {
         int newTopRow = Math.max(lowest, Math.min(0, row));
         if (newTopRow == mTopRow) return false;
         mTopRow = newTopRow;
+        mTopRowByHand = false;
         clearScrollOffset();
         notifyCursorTrailSnap();
         if (isSelectingText()) stopTextSelectionMode();
@@ -5561,6 +5617,7 @@ public final class TerminalView extends View {
             return false;
         }
         mTopRow = newTopRow;
+        mTopRowByHand = false;
         clearScrollOffset();
         // A jump is a discontinuity, so do not streak the cursor across it.
         notifyCursorTrailSnap();

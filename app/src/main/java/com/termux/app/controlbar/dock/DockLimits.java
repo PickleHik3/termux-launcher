@@ -364,6 +364,18 @@ public final class DockLimits {
         collectButtonsTwice(layout, kind, out);
     }
 
+    /** Whether {@code layout} takes a row more, in one keyboard state at least. */
+    public static boolean takesRow(@NonNull DockLayout layout) {
+        int down = 0;
+        int typing = 0;
+        for (DockRow row : layout.rows()) {
+            if (!row.countsAsRow()) continue;
+            if (row.shows(false)) down += Math.max(1, row.lines());
+            if (row.shows(true)) typing += Math.max(1, row.lines());
+        }
+        return down < MAX_ROWS_KEYBOARD_DOWN || typing < MAX_ROWS_TYPING;
+    }
+
     /**
      * A button on the top row that also stands in a row of the Dock: an item stands once across
      * the two (the Dock's own rows may still repeat a key, one for each keyboard state).

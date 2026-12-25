@@ -4070,14 +4070,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /**
      * The keyboard begins to move over page {@code level}: its frames ride the move from where they
-     * stand to where the renders from now on place them ({@link #rideKeyboard}). Not with reduced
-     * motion, nor under a full-screen pane.
+     * stand, on their way in a slide too, to where the renders from now on place them
+     * ({@link #rideKeyboard}). Not with reduced motion, nor under a full-screen pane.
      */
     void armKeyboardRide(int level) {
-        finishSlides();
         Page page = mPages.get(level);
-        if (mMotionKind == StackMotion.Kind.FADE || page == null || page.mFullScreen || !page.isShown()) return;
-        mSlides.add(LandingSlide.ride(page, mSlideHost));
+        boolean rides = mMotionKind != StackMotion.Kind.FADE && page != null && !page.mFullScreen && page.isShown();
+        LandingSlide before = rides ? slideOn(page) : null;
+        if (before != null && !before.givesToRide()) before = null;
+        Map<PaneFrame, float[]> from = before == null ? null : new HashMap<>();
+        List<PaneFrame> leaving = before == null ? Collections.emptyList() : before.giveTo(from);
+        finishSlides();
+        if (!rides) return;
+        LandingSlide ride = LandingSlide.ride(page, mSlideHost, from);
+        mSlides.add(ride);
+        if (before != null) ride.goOnFrom(before, leaving);
         syncRideClip();
     }
 
@@ -5114,6 +5121,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     }
                 }
                 boolean onItsWay = running != null && running.holds(frame);
+                // A frame made again while its pane is carried (#433) stays faded where it stood;
+                // one un-fading after a carry let go keeps its fade. A slide's say comes after.
+                if (placement.paneId != mUnfading && !onItsWay) frame.setAlpha(placement.paneId == mCarried ? carriedAlpha() : 1f);
                 if (slide != null && slide.overTiles() && placement.paneId == mFloatPane) {
                     if (!mFullScreen) frame.wearFloatBar(floatInkAt(placement), mFloatPinned);
                     frame.goBetween(mFullScreen);
@@ -5121,9 +5131,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (slide != null) slide.take(frame, placement.paneId, placement, created);
                 else if (!onItsWay) frame.place(placement);
                 frame.setFocusedRim(placement.paneId == focusedId);
-                // A frame made again while its pane is carried (#433) stays faded where it stood;
-                // one un-fading after a carry let go keeps its fade.
-                if (placement.paneId != mUnfading && !onItsWay) frame.setAlpha(placement.paneId == mCarried ? carriedAlpha() : 1f);
                 keep.put(placement.paneId, frame);
             }
             List<PaneFrame> dropped = new ArrayList<>(mFrames.values());
@@ -5581,7 +5588,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private int mBareReachPx;
         /** How far a bare pane folded alone reaches down under the fold's capsules, px; 0 otherwise. */
         private int mBareBelowPx;
-        /** Whether a bare terminal shows the lines that scrolled away in that reach, and those below in this one. */
+        /** Whether a bare terminal shows the lines that scrolled away in the reach above it. */
         private boolean mBareHistory;
 
         /**
@@ -5589,7 +5596,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * under the Workspace's top row, its ground behind the row, its grid and anything else below
          * it; {@code history} shows a terminal's scrolled-away lines there. Folded alone it reaches
          * {@code belowPx} down under the capsules, its grid above them, where a transcript scrolled
-         * back shows the lines below the screen. {@code clear} is what it keeps clear of the camera,
+         * back always shows the lines below the screen. {@code clear} is what it keeps clear of the camera,
          * null for nothing. Only a change restyles.
          */
         void setBare(boolean bare, int reachPx, int belowPx, boolean history, @Nullable BareLine line,
@@ -5941,7 +5948,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         @Override public boolean historyBand() {
-            return mBareHistory && (terminalReachesUp() || terminalReachesDown());
+            return mBareHistory && terminalReachesUp();
         }
 
         // ---- promote at rest (LinuxLayers): a Linux window's own layer under this frame ----

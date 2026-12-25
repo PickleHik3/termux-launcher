@@ -2,6 +2,7 @@ package com.termux.app.setup;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.ActivityManager;
 import android.app.Application;
@@ -109,5 +110,21 @@ public class SetupStateTest {
         Context context = RuntimeEnvironment.getApplication();
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         return prefs;
+    }
+
+    /** A run opened again and left with Back installs nothing, and its ticks do not stay behind either. */
+    @Test
+    public void aFlowThatIsLeftPutsTheLinuxTicksBack() {
+        android.content.SharedPreferences guide = org.robolectric.RuntimeEnvironment.getApplication()
+            .getSharedPreferences("guide", 0);
+        guide.edit().clear().putBoolean("files", true).commit();
+        FlowPicks picks = new FlowPicks();
+        LinuxAppsSection.tick(guide, picks, "files", false);
+        LinuxAppsSection.tick(guide, picks, "editor", true);
+        LinuxAppsSection.tick(guide, picks, "files", true);
+        LinuxAppsSection.tick(guide, picks, "files", false);
+        LinuxAppsSection.untick(guide, picks);
+        assertTrue(guide.getBoolean("files", false));
+        assertFalse(guide.contains("editor"));
     }
 }

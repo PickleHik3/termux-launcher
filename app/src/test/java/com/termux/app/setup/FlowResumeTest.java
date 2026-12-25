@@ -47,15 +47,4 @@ public class FlowResumeTest {
         FlowResume.at(4);
         assertFalse(FlowResume.pending());
     }
-
-    @Test
-    public void aWindowRebuiltDuringTheRunDoesNotPassThePagesIconsOffAsTheLaunchers() {
-        FlowResume.begin(false, new FlowPicks());
-        assertEquals(false, FlowResume.launcherIcons(false));
-        assertEquals(false, FlowResume.launcherIcons(true));
-        FlowResume.clear();
-        FlowResume.begin(true, new FlowPicks());
-        assertEquals(true, FlowResume.launcherIcons(true));
-        FlowResume.clear();
-    }
 }

@@ -106,10 +106,10 @@ public class DockPlacementCaseTest {
         for (int i = 0; i < rows.gridRows(false).size(); i++) sum += rows.gridRowDp(false, i);
         assertEquals(expected, sum, 0f);
 
-        // Staged for the Dock editor: the same rows with the page line under them, which both
-        // phases read the same way, in either keyboard state asked.
+        // Staged for the Dock editor: the same rows with the places for a new one round them, which
+        // both phases read the same way, in either keyboard state asked.
         DockButtonRows staged = DockButtonRows.staged(between, false);
-        float line = expected + DockButtonRows.STAGE_LINE_DP;
+        float line = expected + (staged.gridRows(false).size() + 1) * staged.newRowRoomDp();
         assertEquals(line, staged.layoutDp(false), 0f);
         assertEquals(line, staged.layoutDp(true), 0f);
         assertEquals(line, ControlBarMorph.roomDp(ControlBarMorph.State.HOME, ControlBarPlacement.Place.HOME,

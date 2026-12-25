@@ -913,11 +913,14 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             int runEnd = r + 1;
             while (runEnd < rows && terminal.getEdgeRowColorLeft(runEnd) == leftColor
                 && terminal.getEdgeRowColorRight(runEnd) == rightColor) runEnd++;
-            float top = r == 0 ? 0f : contentTop + terminal.getPaddingRowTop(r);
-            float bottom = runEnd == rows
-                ? getHeight() : contentTop + terminal.getPaddingRowTop(runEnd);
-            fillRect(canvas, 0f, top, contentLeft, bottom, leftColor);
-            fillRect(canvas, contentRight, top, getWidth(), bottom, rightColor);
+            float rowTop = contentTop + terminal.getPaddingRowTop(r);
+            float rowBottom = contentTop + terminal.getPaddingRowTop(runEnd);
+            // The corner squares go with the edge row: one that stays plain has a plain corner.
+            fillRect(canvas, 0f, r == 0 && terminal.getEdgeColumnColorTop(0) != 0 ? 0f : rowTop, contentLeft,
+                runEnd == rows && terminal.getEdgeColumnColorBottom(0) != 0 ? getHeight() : rowBottom, leftColor);
+            fillRect(canvas, contentRight, r == 0 && terminal.getEdgeColumnColorTop(columns - 1) != 0 ? 0f : rowTop,
+                getWidth(), runEnd == rows && terminal.getEdgeColumnColorBottom(columns - 1) != 0
+                    ? getHeight() : rowBottom, rightColor);
             r = runEnd;
         }
         canvas.restoreToCount(save);
