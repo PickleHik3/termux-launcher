@@ -4944,15 +4944,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mFullScreen && !barOnItsWay() || width <= 0f) return 0f;
             // Where the strip is placed: full screen moves its corner, laid out only behind this.
             float x = ((LayoutParams) mStrip.getLayoutParams()).leftMargin + mStrip.getTranslationX();
+            LandingSlide slide = slideOn(this);
             float share = 0f;
             for (PaneFrame frame : mFrames.values()) {
                 float near = frame.lineShare();
                 if (near <= 0f) continue;
                 // Where it is placed: one that just came (another tab, a pane dropped here) or just
                 // landed is laid out only behind this, or the line goes away and comes back. One that
-                // slides counts where it is shown.
+                // slides there from another place counts where it is shown.
                 LayoutParams placed = (LayoutParams) frame.getLayoutParams();
-                boolean slides = frame.hasDragBox();
+                boolean slides = frame.hasDragBox() && frame.getWidth() > 0 && (slide == null || !slide.opens(frame));
                 float at = x + (slides ? frame.getLeft() + frame.getTranslationX() : placed.leftMargin);
                 float wide = slides ? frame.shownWidth() : placed.width;
                 float left = Math.max(0f, at);
@@ -5423,6 +5424,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float roomTopPx() {
             return !topBarOnItsWay() ? mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop()
                 : barTopNowPx() + Math.round(mTabBar.heightPx() * mBarShown);
+        }
+
+        /** How far above the shown bottom the content's room ends: a bottom bar's height, less as that goes. */
+        private float roomBottomPx() {
+            return mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom();
         }
 
         /** Whether this pane's bar is a title line: bare, a line standing on its bar's side. */
@@ -6303,7 +6309,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // A terminal that reaches up under the top row goes on showing there, over the bar that leaves.
                 boolean above = topBarLeaves() && terminalReachesUp();
                 canvas.clipRect(getPaddingLeft(), above ? 0f : roomTopPx(), shownWidth() - getPaddingRight(),
-                    shownHeight() - (mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom()));
+                    shownHeight() - roomBottomPx());
                 if (above) canvas.clipOutRect(0f, barTopNowPx(), shownWidth(), roomTopPx());
                 super.dispatchDraw(canvas);
                 canvas.restoreToCount(saved);
@@ -7057,7 +7063,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** How far short of the frame's top and bottom its terminal's own frame stands, px, into {@code out}. */
         void roomNow(@NonNull float[] out) {
             out[0] = mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop();
-            out[1] = mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom();
+            out[1] = roomBottomPx();
         }
 
         /**
@@ -7096,7 +7102,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             r[0] = getPaddingLeft();
             r[1] = mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop();
             r[2] = Math.max(r[0], mDragWidth - getPaddingRight());
-            r[3] = Math.max(r[1], mDragHeight - (mRoomBottomPx >= 0f ? mRoomBottomPx : getPaddingBottom()));
+            r[3] = Math.max(r[1], mDragHeight - roomBottomPx());
             float x = 0f;
             float y = 0f;
             for (View v = shell; v != this; v = (View) v.getParent()) {
@@ -7311,7 +7317,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float roomLeft = getPaddingLeft();
             float roomTop = roomTopPx();
             float roomRight = mDragWidth - getPaddingRight();
-            float roomBottom = mDragHeight - getPaddingBottom();
+            float roomBottom = mDragHeight - roomBottomPx();
             // Over a bar on its way to or from its title line the pane reaches under the top row.
             float over = topBarOnItsWay() ? barTopNowPx() : 0f;
             if (over > 0f) {
@@ -7352,7 +7358,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float roomLeft = getPaddingLeft();
             float roomTop = roomTopPx();
             float roomRight = Math.max(roomLeft, shownWidth() - getPaddingRight());
-            float roomBottom = Math.max(roomTop, shownHeight() - getPaddingBottom());
+            float roomBottom = Math.max(roomTop, shownHeight() - roomBottomPx());
             float dx = content.getTranslationX();
             float dy = content.getTranslationY();
             out.left = androidx.core.math.MathUtils.clamp(getPaddingLeft() + dx, roomLeft, roomRight);

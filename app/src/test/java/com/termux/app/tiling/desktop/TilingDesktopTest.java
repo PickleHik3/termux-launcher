@@ -1710,10 +1710,20 @@ public class TilingDesktopTest {
 
     /** The room of a title that has faded away stood empty, a strip of wallpaper, until the window landed. */
     @Test public void noGapStandsWhereALoneWindowsTitleFaded() {
+        noGapWhereTheTitleFaded(false);
+    }
+
+    /** The same with the title bars at the bottom, the line on the Dock. */
+    @Test public void noGapStandsWhereALoneWindowsTitleFadedOnTheDock() {
+        noGapWhereTheTitleFaded(true);
+    }
+
+    private void noGapWhereTheTitleFaded(boolean onDock) {
         host.motion = true;
         TilingDesktop desktop = start();
-        desktop.setPaneLook(bareLook());
-        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.setPaneLook(onDock ? bareLook(titleBarLook(true)) : bareLook());
+        desktop.setTitleLineBand(onDock ? new android.graphics.Rect(0, 1900, 1000, 1940)
+            : new android.graphics.Rect(0, 60, 1000, 100), 0f, onDock);
         desktop.run(TilingInput.Command.DOWN);
         host.linux.views.put(70L, new DrawnApp());
         desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
@@ -1732,16 +1742,18 @@ public class TilingDesktopTest {
         landSlides();
         idle();
         int room = window.getTop() + window.getPaddingTop();
-        for (int y = room + 2; y < room + 60; y++) {
-            assertEquals("row " + y + " as it goes", 0xFF445566, in[y - inTop]);
+        for (int row = 2; row < 60; row++) {
+            assertEquals("row " + row + " as it goes", 0xFF445566,
+                in[onDock ? in.length - 1 - row : room - inTop + row]);
         }
 
         assertTrue(desktop.setFrontFullScreen(false));
         holdAt(desktop, 0f);
         int[] back = columnOf(window);
         int backTop = Math.round(window.getTop() + window.getTranslationY());
-        for (int y = room + 2; y < room + 60; y++) {
-            assertEquals("row " + y + " as it comes back", 0xFF445566, back[y - backTop]);
+        for (int row = 2; row < 60; row++) {
+            assertEquals("row " + row + " as it comes back", 0xFF445566,
+                back[onDock ? back.length - 1 - row : room - backTop + row]);
         }
     }
 
@@ -2046,6 +2058,57 @@ public class TilingDesktopTest {
         assertEquals("no jump as it lands", there, window.getTop() + window.mTabBar.barBox().top, 1f);
         assertTrue("on the line", window.inLine());
         assertEquals("whole again", 1f, share[0], 0f);
+    }
+
+    /** A split window comes back from full screen beside a lone one: that one's title line stays away. */
+    @Test public void aTitleLineStaysAwayAsASplitWindowComesBackFromFullScreen() {
+        float[] share = {-1f};
+        TilingDesktop desktop = splitBesideALoneWindow(share);
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        for (int i = 0; i <= 10; i++) {
+            assertEquals("none of it, step " + i, 0f, share[0], 0.001f);
+            holdAt(desktop, i / 10f);
+        }
+        landSlides();
+        idle();
+        assertEquals("nor as it lands", 0f, share[0], 0.001f);
+    }
+
+    /** The maximised one of two panes closes: the other opens alone and has its title from the start. */
+    @Test public void aPaneThatOpensAloneHasItsTitleLineAtOnce() {
+        float[] share = {-1f};
+        TilingDesktop desktop = splitBesideALoneWindow(share);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+
+        desktop.run(TilingInput.Command.CLOSE);
+        assertEquals("whole as it opens", 1f, share[0], 0.001f);
+        landSlides();
+        idle();
+        assertEquals("and there", 1f, share[0], 0.001f);
+    }
+
+    /** One pane alone in the first window, two in the second, which is in front; the line's share goes into {@code share}. */
+    private TilingDesktop splitBesideALoneWindow(float[] share) {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.split();
+        landSlides();
+        idle();
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
+        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
+        return desktop;
     }
 
     /** Through {@code desktop}'s slide the line's {@code share} goes from {@code from} to {@code to}, no step large. */
