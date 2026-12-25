@@ -3957,7 +3957,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // The page moves through the places and its strip along the columns by translation
             // alone: a pane slab inside aims through both (GlassAnchor.place, its SlabAim).
             GlassAnchor.markCarrier(this);
-            mViewport = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
+            mViewport = new com.termux.app.chrome.LiveBackdropFrameLayout(context) {
+                // A bare window reaches past the strip's bounds, to the room's edges, and Android gives
+                // a child no touch outside its own: what lands there is handed to the strip.
+                @Override
+                public boolean onTouchEvent(MotionEvent ev) {
+                    ev.offsetLocation(-mStrip.getX(), -mStrip.getY());
+                    boolean taken = mStrip.dispatchTouchEvent(ev);
+                    ev.offsetLocation(mStrip.getX(), mStrip.getY());
+                    return taken;
+                }
+
+                @Override
+                public boolean onGenericMotionEvent(MotionEvent ev) {
+                    if (ev.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(ev);
+                    ev.offsetLocation(-mStrip.getX(), -mStrip.getY());
+                    boolean taken = mStrip.dispatchGenericMotionEvent(ev);
+                    ev.offsetLocation(mStrip.getX(), mStrip.getY());
+                    return taken;
+                }
+            };
             // The viewport clips its own drawing ({@link #setViewport}), to the room and the air a
             // pushed pane dissolves into, not the strip to the room: the page lets it reach that air.
             mViewport.setClipChildren(false);

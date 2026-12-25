@@ -12285,6 +12285,72 @@ public class TilingDesktopTest {
         idle();
     }
 
+    /**
+     * Developer, 12-25: the pane pill of a lone unframed window was very hard to press. The desktop
+     * took the top 8 dp of its title bar for the edge hold.
+     */
+    @Test public void aTapOnTheTopRowOfABareWindowsTitleBarOpensItsControls() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        int[] at = inRoot(window);
+        float[] bar = new float[4];
+        window.mTabBar.touchRects(window.getWidth(), bar, 0);
+        float x = at[0] + window.mTabBar.pillBox().centerX();
+        float y = at[1] + bar[1] + 1f;
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 40, x, y);
+        idle();
+        assertTrue(window.mTabBar.buttonsShowing());
+    }
+
+    /**
+     * A lone unframed window, and a full screen one, get every touch on them, to the last column and
+     * row: the first window of the row and the last, whose sides lie outside the strip's own bounds.
+     */
+    @Test public void aWindowThatFillsTheScreenGetsTheTouchesOnItsEdges() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEdgesReach("bare, first", find(frame(desktop, 1), com.termux.view.TerminalView.class));
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
+        idle();
+        assertTrue(desktop.frontFullScreen());
+        assertEdgesReach("full screen", find(frame(desktop, 1), com.termux.view.TerminalView.class));
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        View last = find(frame(desktop, 2), com.termux.view.TerminalView.class);
+        assertEquals("a window of its own", desktop.view().getWidth(), last.getWidth());
+        assertEdgesReach("bare, last", last);
+    }
+
+    /** Presses the sides, the middle and the last row of {@code content}, through the window's own dispatch. */
+    private void assertEdgesReach(@NonNull String which, @NonNull View content) {
+        final int[] downs = {0};
+        content.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) downs[0]++;
+            return true;
+        });
+        int[] at = inRoot(content);
+        float midX = at[0] + content.getWidth() / 2f;
+        float midY = at[1] + content.getHeight() / 2f;
+        float[][] presses = {{midX, midY}, {at[0] + 1f, midY}, {at[0] + content.getWidth() - 1f, midY},
+            {midX, at[1] + content.getHeight() - 1f}};
+        long now = android.os.SystemClock.uptimeMillis();
+        for (float[] press : presses) {
+            downs[0] = 0;
+            touch(android.view.MotionEvent.ACTION_DOWN, now, now, press[0], press[1]);
+            touch(android.view.MotionEvent.ACTION_UP, now, now + 40, press[0], press[1]);
+            assertEquals(which + " at " + press[0] + "," + press[1], 1, downs[0]);
+        }
+        content.setOnTouchListener(null);
+    }
+
     private static java.util.Set<String> actionLabels(@NonNull View view) {
         java.util.Set<String> out = new java.util.HashSet<>();
         for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat a
