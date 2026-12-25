@@ -4814,7 +4814,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             long floating = lands ? mFloatLands
                 : fullScreen != null && fullScreen.isFloat() ? fullScreen.id() : TilingStack.NO_PANE;
             TilingPane floats = mStack.pane(floating);
-            page.setFloatPane(floating, floats != null && floats.isPinned());
+            page.setFloatPane(floating, floats != null && floats.isPinned(), floatsBeneath(floats, workspace));
             // Until it lands it shows what is behind it, as a Float does: only at rest is it a tile to its glass.
             if (floating != TilingStack.NO_PANE && mView.floatOnItsWay(number)) noteFloat(floating, number);
             page.setViewport(fullScreen != null, anyBare);
@@ -5036,7 +5036,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The panes a maximised one pushes out show what they show until they are gone: a closed one has nothing left. */
     private void keepLeaving(@NonNull Map<Long, TilingDesktopView.PaneFrame> liveFrames) {
         // Landed, a Float floats again, or wears a tile's glass in full screen: that takes a render too.
-        mLeavingKept = mView.floatOnItsWay(currentLevel());
+        mLeavingKept = mFloatLands != TilingStack.NO_PANE || mView.floatLands(currentLevel());
         List<TilingDesktopView.PaneFrame> leaving = new ArrayList<>();
         mView.leavingFrames(leaving);
         for (TilingDesktopView.PaneFrame frame : leaving) {
@@ -5174,6 +5174,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             shown.add(pane.id());
         }
         return specs;
+    }
+
+    /** The Floats of {@code workspace} that opened before Float {@code pane}, which stands over them; all, for a pinned one. */
+    @NonNull
+    private static Set<Long> floatsBeneath(@Nullable TilingPane pane, @NonNull TilingWorkspace workspace) {
+        if (pane == null) return Collections.emptySet();
+        Set<Long> beneath = new HashSet<>();
+        for (TilingPane other : workspace.floats()) {
+            if (other == pane && !pane.isPinned()) break;
+            beneath.add(other.id());
+        }
+        return beneath;
     }
 
     /** Float {@code id} is noted as one on {@code level} while a page draws it as a pane, at its box's area. */

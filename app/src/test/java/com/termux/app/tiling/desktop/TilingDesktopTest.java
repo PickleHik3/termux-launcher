@@ -4385,6 +4385,62 @@ public class TilingDesktopTest {
         assertEquals(1f, other.getAlpha(), 0f);
     }
 
+    /** Back after long enough away for its page to be made again, a Float in full screen still knows where it stands. */
+    @Test public void aFloatInFullScreenKeepsItsPlaceWhenItsPageIsMadeAgain() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long second = desktop.stack().focusedPaneId();
+        for (int i = 0; i < 3; i++) startWorkspace(desktop);
+        for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        for (long id : new long[] {second, 1L}) {
+            long other = id == second ? 1L : second;
+            assertTrue(desktop.focusPane(id));
+            assertTrue(desktop.setFrontFullScreen(true));
+            landSlides();
+            idle();
+            TilingDesktopView.PaneFrame before = frame(desktop, id);
+            for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.DOWN);
+            idle();
+            pastTheDwell();
+            assertNull("its page went", frameOrNull(desktop, id));
+            for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
+            landSlides();
+            idle();
+            assertEquals(id, desktop.stack().focusedPaneId());
+            assertNotSame(before, frame(desktop, id));
+
+            assertTrue(desktop.setFrontFullScreen(false));
+            holdAt(desktop, 1f);
+            idle();
+            assertEquals("on its way back", id == second, drawnOver(frame(desktop, id), view.floatFrameOf(other)));
+            landSlides();
+            idle();
+            assertEquals("and there", id == second, drawnOver(view.floatFrameOf(id), view.floatFrameOf(other)));
+        }
+    }
+
+    /** A terminal opened while it was on its way back left it a pane of the page, which no drag moved. */
+    @Test public void aFloatOnItsWayBackFloatsThoughATileOpensMeanwhile() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0.5f);
+        desktop.newTerminalHere();
+        landSlides();
+        idle();
+        assertNotNull(((TilingDesktopView) desktop.view()).floatFrameOf(id));
+    }
+
     /** Its picture is on a surface beneath the window: it stood whole over the one in front until the last frame. */
     @Test @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void aFloatingDisplaysPictureFadesWithItsFloat() {
@@ -4461,6 +4517,12 @@ public class TilingDesktopTest {
         assertTrue(desktop.toggleFrontPin());
         assertTrue(desktop.focusPane(id));
         idle();
+        startWorkspace(desktop);
+        desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        assertTrue(desktop.focusPane(id));
+        idle();
         TilingDesktopView.FloatFrame pinned = view.floatFrameOf(1);
         assertSame(view.pinnedLayer(), pinned.getParent());
         assertTrue(desktop.setFrontFullScreen(true));
@@ -4469,6 +4531,14 @@ public class TilingDesktopTest {
         landSlides();
         idle();
         assertFalse(pinned.isShown());
+        desktop.run(TilingInput.Command.DOWN);
+        landSlides();
+        idle();
+        assertTrue("on the next Workspace", pinned.isShown());
+        desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        assertFalse("and back", pinned.isShown());
         assertTrue(desktop.setFrontFullScreen(false));
         landSlides();
         idle();

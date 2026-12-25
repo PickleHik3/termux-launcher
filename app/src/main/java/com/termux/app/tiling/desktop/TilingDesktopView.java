@@ -711,6 +711,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return slide != null && slide.overTiles();
     }
 
+    /** Whether a slide holds the pane that page {@code level} draws for a Float: landed, it wears a glass of its own. */
+    boolean floatLands(int level) {
+        if (!hasPage(level) || slideOn(pageAt(level)) == null) return false;
+        PaneFrame frame = pageAt(level).mFrames.get(pageAt(level).mFloatPane);
+        return frame != null && frame.mBetween;
+    }
+
     /** Whether Float {@code paneId} is shown as one, or on its way to full screen or back, on page {@code level}. */
     boolean showsFloat(int level, long paneId) {
         FloatFrame floating = floatFrameOf(paneId);
@@ -4439,10 +4446,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** How much the other Floats show, 0 to 1. */
         private float mFloatsShown = 1f;
 
-        /** The page draws Float {@code paneId} as a pane from the next {@link #setPanes} on; NO_PANE for none. */
-        void setFloatPane(long paneId, boolean pinned) {
+        /** The page's Floats that stand beneath it, for a page made while it is in full screen. */
+        @NonNull private Set<Long> mBeneath = Collections.emptySet();
+
+        /**
+         * The page draws Float {@code paneId}, which stands over the Floats {@code beneath}, as a pane from the
+         * next {@link #setPanes} on; NO_PANE for none.
+         */
+        void setFloatPane(long paneId, boolean pinned, @NonNull Set<Long> beneath) {
             mFloatPane = paneId;
             mFloatPinned = pinned;
+            mBeneath = beneath;
         }
 
         float floatsShown() {
@@ -4476,7 +4490,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mOverStrip = new HaloStrip(getContext());
                 mOverViewport.addView(mOverStrip, new LayoutParams(0, 0));
                 FloatFrame floating = floatFrameOf(paneId);
-                mFloatHost.addView(mOverViewport, floating == null ? -1 : mFloatHost.indexOfChild(floating),
+                mFloatHost.addView(mOverViewport, floating == null ? mFloats.placeOf(paneId) : mFloatHost.indexOfChild(floating),
                     new LayoutParams(0, 0));
                 syncOver();
             }
@@ -4514,7 +4528,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Shows the page's own Floats ({@code floats}, in {@code room}), over its tiles. */
         void setFloats(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
-            mFloats.set(floats, room);
+            mFloats.set(floats, room, mOverViewport, mFloatPane, mBeneath);
             applyCrowd();
         }
 
@@ -8235,15 +8249,31 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private long mAway = TilingStack.NO_PANE;
         private int mAwayOver;
 
+        /** Where Float {@code paneId} goes among the host's views: back to its place, or over the others. */
+        private int placeOf(long paneId) {
+            return paneId != mAway ? -1 : indexOver(mAwayOver);
+        }
+
         void set(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
+            set(floats, room, null, TilingStack.NO_PANE, Collections.emptySet());
+        }
+
+        /**
+         * The Floats, with {@code full} among them where Float {@code fullId} stands in full screen (null for none
+         * here). A layer made meanwhile never had that Float: those of {@code beneath} go under it as they come,
+         * but one that takes the focus comes in over it.
+         */
+        void set(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room, @Nullable View full, long fullId,
+                 @NonNull Set<Long> beneath) {
             Map<Long, FloatFrame> keep = new HashMap<>();
             for (FloatSpec spec : floats) {
                 FloatFrame frame = mFrames.remove(spec.paneId);
                 if (frame == null) {
                     frame = new FloatFrame(getContext(), spec.paneId);
-                    boolean back = spec.paneId == mAway;
-                    if (back) mAway = TilingStack.NO_PANE;
-                    mHost.addView(frame, back ? indexOver(mAwayOver) : -1, new FrameLayout.LayoutParams(0, 0));
+                    int at = full != null && !spec.focused && beneath.contains(spec.paneId) ? mHost.indexOfChild(full)
+                        : placeOf(spec.paneId);
+                    if (spec.paneId == mAway) mAway = TilingStack.NO_PANE;
+                    mHost.addView(frame, at, new FrameLayout.LayoutParams(0, 0));
                 }
                 frame.show(spec, room);
                 keep.put(spec.paneId, frame);
@@ -8260,15 +8290,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
                 mHost.removeView(gone);
             }
+            if (full != null) {
+                mAway = fullId;
+                mAwayOver = floatsUnder(full);
+            }
             mFrames.clear();
             mFrames.putAll(keep);
             show(mShown);
         }
 
-        /** How many Floats {@code frame} stands over in this layer. */
-        private int floatsUnder(@NonNull FloatFrame frame) {
+        /** How many Floats {@code view} stands over in this layer. */
+        private int floatsUnder(@NonNull View view) {
             int under = 0;
-            for (int i = 0; mHost.getChildAt(i) != frame; i++) if (mHost.getChildAt(i) instanceof FloatFrame) under++;
+            for (int i = 0; mHost.getChildAt(i) != view; i++) if (mHost.getChildAt(i) instanceof FloatFrame) under++;
             return under;
         }
 
