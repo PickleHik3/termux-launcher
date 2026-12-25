@@ -4058,6 +4058,45 @@ public class TilingDesktopTest {
         }
     }
 
+    /** The same for a pane alone in its window: the top row draws its title, and nothing lay under that line as the row faded. */
+    @Test public void underATitleLineThePaneKeepsItsTintOnTheWay() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        View line = new View(desktop.view().getContext());
+        ((ViewGroup) desktop.view().getParent()).addView(line);
+        assertTrue(desktop.setFrontFullScreen(true));
+        pane.watchLine(line);
+        int tint = 0x99FFFFFF;
+        ((android.graphics.Paint) fieldOf(pane, "mDragGround")).setColor(tint);
+        ((ViewGroup) pane).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        for (float t : new float[] {0f, 0.2f, 0.4f, 0.6f}) {
+            holdAt(desktop, t);
+            int[] at = new int[2];
+            pane.getLocationInWindow(at);
+            int height = Math.round(pane.shownHeight());
+            // The line covers the bar's upper half.
+            line.layout(0, 0, 1000, 40);
+            int[] room = new int[2];
+            line.getLocationInWindow(room);
+            float barTop = pane.mTabBar.barBox().top + pane.barDownPx();
+            float half = barTop + pane.mTabBar.barBox().height() / 2f;
+            line.setTranslationY(at[1] + half - 40 - room[1]);
+            android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+                Math.round(pane.shownWidth()), height, android.graphics.Bitmap.Config.ARGB_8888);
+            pane.draw(new android.graphics.Canvas(drawn));
+            line.setTranslationY(0f);
+            for (int y = 2; y < Math.round(half) - 1; y++) {
+                assertEquals("row " + y + " at " + t + ", bar from " + barTop, 0x99,
+                    android.graphics.Color.alpha(drawn.getPixel(drawn.getWidth() / 2, y)), 2);
+            }
+        }
+    }
+
     /** A Float jumped there and back, and the tile under it went and came in one frame. */
     @Test public void aFloatGoesFullScreenFromItsBoxAndBackIntoIt() {
         host.motion = true;

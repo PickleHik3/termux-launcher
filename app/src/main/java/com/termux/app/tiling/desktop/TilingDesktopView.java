@@ -6492,15 +6492,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Leaves out of {@code canvas} what the title line this bar goes to or leaves covers now: its glass would show it twice. */
         private void leaveOutLine(@NonNull Canvas canvas) {
+            float edge = lineEdgePx();
+            if (Float.isNaN(edge)) return;
+            if (mBarLine.atBottom) canvas.clipRect(0f, 0f, shownWidth(), edge);
+            else canvas.clipRect(0f, edge, shownWidth(), shownHeight());
+        }
+
+        /**
+         * Where the title line this bar goes to or leaves ends on the pane's side, px down the frame: a top one
+         * covers what is over it, a bottom one what is under it. NaN while there is none.
+         */
+        private float lineEdgePx() {
             View line = mLineView;
-            if (line == null || !barOnItsWay() || line.getVisibility() != VISIBLE) return;
+            if (line == null || !barOnItsWay() || line.getVisibility() != VISIBLE) return Float.NaN;
             if (!line.getClipBounds(mLineClip)) mLineClip.set(0, 0, line.getWidth(), line.getHeight());
-            if (mLineClip.isEmpty()) return;
+            if (mLineClip.isEmpty()) return Float.NaN;
             line.getLocationInWindow(mLineAt);
             getLocationInWindow(mFrameAt);
-            float down = mLineAt[1] - mFrameAt[1];
-            if (mBarLine.atBottom) canvas.clipRect(0f, 0f, shownWidth(), down + mLineClip.top);
-            else canvas.clipRect(0f, down + mLineClip.bottom, shownWidth(), shownHeight());
+            return mLineAt[1] - mFrameAt[1] + (mBarLine.atBottom ? mLineClip.top : mLineClip.bottom);
         }
 
         @Override public float lineFade() {
@@ -7488,15 +7497,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float roomTop = roomTopPx();
             float roomRight = mDragWidth - getPaddingRight();
             float roomBottom = mDragHeight - roomBottomPx();
-            // Under a bar that fades it comes in as the bar goes.
-            float underBar = hasTabBar() && mBarLine == null ? PaneLook.groundBehind(mBarShown, mTabBar.opacity()) : 0f;
-            if (underBar > 0f && roomRight > roomLeft) {
-                int ground = mDragGround.getColor();
-                mDragGround.setAlpha(Math.round(Color.alpha(ground) * underBar));
-                if (mTabBar.atBottom()) canvas.drawRect(roomLeft, roomBottom, roomRight, mDragHeight, mDragGround);
-                else canvas.drawRect(roomLeft, 0f, roomRight, roomTop, mDragGround);
-                mDragGround.setColor(ground);
-            }
+            if (hasTabBar() && roomRight > roomLeft) drawGroundUnderBar(canvas, roomLeft, roomTop, roomRight, roomBottom);
             // Over a bar on its way to or from its title line the pane reaches under the top row.
             float over = topBarOnItsWay() ? barTopNowPx() : 0f;
             if (over > 0f) {
@@ -7522,6 +7523,34 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (roomBottom > bottom) canvas.drawRect(roomLeft, bottom, roomRight, roomBottom, mDragGround);
             if (left > roomLeft) canvas.drawRect(roomLeft, top, left, bottom, mDragGround);
             if (roomRight > right) canvas.drawRect(right, top, roomRight, bottom, mDragGround);
+        }
+
+        /**
+         * The shell's tint where the title bar stands, beside the content's room: as much as the bar leaves as it
+         * fades, and whole under a title line, whose own glass fades and has round corners. A Linux window has only
+         * its glass there at rest, so its colour comes in with the fade.
+         */
+        private void drawGroundUnderBar(@NonNull Canvas canvas, float left, float roomTop, float right, float roomBottom) {
+            boolean atBottom = mTabBar.atBottom();
+            float from = atBottom ? roomBottom : topBarOnItsWay() ? barTopNowPx() : 0f;
+            float to = atBottom ? mDragHeight : roomTop;
+            if (to <= from) return;
+            float beside = PaneLook.groundBehind(mBarShown, mTabBar.opacity());
+            float line = lineEdgePx();
+            if (Float.isNaN(line)) line = atBottom ? to : from;
+            line = androidx.core.math.MathUtils.clamp(line, from, to);
+            float under = mGround == GROUND_SHELL ? 1f : beside;
+            drawGround(canvas, left, from, right, line, atBottom ? beside : under);
+            drawGround(canvas, left, line, right, to, atBottom ? under : beside);
+        }
+
+        /** The shell's tint over this rect, at {@code share} of its own opacity. */
+        private void drawGround(@NonNull Canvas canvas, float left, float top, float right, float bottom, float share) {
+            if (share <= 0f || bottom <= top) return;
+            int ground = mDragGround.getColor();
+            mDragGround.setAlpha(Math.round(Color.alpha(ground) * share));
+            canvas.drawRect(left, top, right, bottom, mDragGround);
+            mDragGround.setColor(ground);
         }
 
         @NonNull private final RectF mCovered = new RectF();
