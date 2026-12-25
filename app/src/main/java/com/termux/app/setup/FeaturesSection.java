@@ -97,12 +97,20 @@ final class FeaturesSection implements SetupSection {
                 mPicked = feature;
                 dress(features, pills, sentences);
                 stage.show(feature, true);
-                strip.smoothScrollTo(view.getLeft() - (strip.getWidth() - view.getWidth()) / 2, 0);
+                strip.smoothScrollTo(middle(strip, view), 0);
             });
         }
         dress(features, pills, sentences);
         stage.show(mPicked, false);
+        // Back from Extras, the name picked before may stand past the edge.
+        View picked = pills.get(features.indexOf(mPicked));
+        strip.post(() -> strip.scrollTo(middle(strip, picked), 0));
         return page;
+    }
+
+    /** How far {@code strip} scrolls for {@code name} to stand in its middle. */
+    private static int middle(@NonNull View strip, @NonNull View name) {
+        return name.getLeft() - (strip.getWidth() - name.getWidth()) / 2;
     }
 
     @Override
