@@ -67,7 +67,7 @@ gw() { if command -v gradle-slot >/dev/null; then gradle-slot -- "$@"; else ./gr
 # Every plain JUnit test that reads sources, layouts, assets or the user guide: a change anywhere
 # can break it, and together they take seconds.
 source_tests() {
-    grep -rlE --include='*Test.java' 'src/main/|docs/en' app/src/test/java | xargs grep -L Robolectric \
+    grep -rlE --include='*Test.java' 'src/main[/"]|docs/en' app/src/test/java | xargs grep -L Robolectric \
         | xargs grep -l '@Test' | sed 's|^app/src/test/java/||; s|\.java$||; s|/|.|g'
 }
 

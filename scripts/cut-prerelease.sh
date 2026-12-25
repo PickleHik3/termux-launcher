@@ -241,13 +241,18 @@ if [ -n "$PONG_PROBLEM" ]; then
         echo "cut-prerelease: warning: $PONG_PROBLEM; before --publish, $PONG_FIX" >&2
     fi
 fi
+git rev-parse --verify --quiet "refs/heads/pre" >/dev/null || die "branch pre does not exist locally; git branch pre origin/pre"
+for b in "${EXTRA[@]}"; do
+    git rev-parse --verify --quiet "$b^{commit}" >/dev/null || die "branch '$b' does not exist"
+done
 # The two install checks are owed only when something they run changed since the drop before.
 prev_drop="$(prev_tag_of termux)"
 INSTALLS=""
-[ -z "$prev_drop" ] || INSTALLS="$(git diff --name-only "$prev_drop" "$BASE" -- \
+[ -z "$prev_drop" ] || INSTALLS="$(for b in "$BASE" "${EXTRA[@]}"; do git diff --name-only "$prev_drop...$b" -- \
     app/src/main/java/com/termux/app/upgrade app/src/main/java/com/termux/app/TermuxInstaller.java \
+    app/src/main/java/com/termux/app/setup app/src/main/java/com/termux/app/install \
     'app/src/main/java/com/termux/app/Bootstrap*.java' '*/src/main/*Migration.java' \
-    '*/src/main/*Upgrade.java' '*/src/main/*/AppearanceReset.java')"
+    '*/src/main/*Upgrade.java' '*/src/main/*/AppearanceReset.java'; done | sort -u)"
 if [ -n "$INSTALLS" ] && [ "$INSTALLS_OK" -eq 0 ]; then
     INSTALLS_SAY="since $prev_drop this drop changes what a first install or an upgrade runs:
 $(sed 's/^/    /' <<<"$INSTALLS")
@@ -255,10 +260,6 @@ Make the two install checks on an emulator (docs/agents/releasing.md, \"From pon
     [ "$PUBLISH" -eq 0 ] || die "$INSTALLS_SAY, then publish with --installs-ok"
     echo "cut-prerelease: warning: $INSTALLS_SAY before --publish" >&2
 fi
-git rev-parse --verify --quiet "refs/heads/pre" >/dev/null || die "branch pre does not exist locally; git branch pre origin/pre"
-for b in "${EXTRA[@]}"; do
-    git rev-parse --verify --quiet "$b^{commit}" >/dev/null || die "branch '$b' does not exist"
-done
 # A tag on origin means N was used; a local one is a dry run's or an interrupted run's, and is
 # accepted below only where it already points at the commit this run would tag.
 for e in "${EDITIONS[@]}"; do

@@ -72,6 +72,7 @@ done
 # hooks/review-gate.py asks the same of the command as typed; a path or a branch it cannot read
 # there is plain here.
 if [ "$here" = "$(git config --get claude.mainBranch)" ] && ! git merge-base --is-ancestor "$sha" HEAD \
+    && ! git merge-base --is-ancestor "$sha" "refs/remotes/origin/$here" 2> /dev/null \
     && ! git config --get-all claude.noReviewBranch | grep -qxF -- "${branch#origin/}"; then
     python3 -Ic '
 import json, sys

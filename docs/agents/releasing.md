@@ -235,7 +235,7 @@ encodes; keep them if it changes.
 - **Reports from the channel.** Before a cut, read Discord #general and the open support threads back to
   the last drop's post (100 messages a call), not only the newest. Each crash, lock-out or loss of
   data is fixed, answered or filed as an issue. Ask for the About version string (ends in `-pre.N`);
-  the fix goes to `v2-redesign`, or to `dev` when the current stable has the bug too.
+  the fix goes to `v2-redesign`, and to `dev` as well when the current stable has the bug too.
 
 The cut: `scripts/cut-prerelease.sh X.Y.Z-pre.N [branch ...]` opens `pre` in a worktree, merges
 `v2-redesign` and the named branches, sets `versionName`, commits and tags, builds the two edition branches the same
