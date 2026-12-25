@@ -70,6 +70,8 @@ final class AiSection implements SetupSection {
     /** How AI runs in the draft, as a choice reads: the service by its name. */
     @NonNull
     static String value(@NonNull Context context, @NonNull FlowPicks picks) {
+        if (picks.ai == Ai.KEY && picks.keptService != null && FirstTimeSetupPlan.keepsService(picks))
+            return picks.keptService;
         if (picks.ai == Ai.KEY)
             for (FreeAssistantProviders.Provider provider : FreeAssistantProviders.load(context))
                 if (provider.id.equals(picks.assistantProvider)) return shortName(provider);
@@ -102,13 +104,13 @@ final class AiSection implements SetupSection {
         boolean known = false;
         for (FreeAssistantProviders.Provider provider : providers)
             known |= provider.id.equals(picks.assistantProvider);
-        if (!known) picks.assistantProvider = providers.get(0).id;
+        if (!known && !FirstTimeSetupPlan.keepsService(picks)) picks.assistantProvider = providers.get(0).id;
         LinearLayout strips = FlowRows.page(context);
         into.addView(strips, SetupUi.matchWrap(SetupUi.dp(context, 12)));
-        renderProviders(strips, providers, picks);
         // The key comes from the clipboard at a tap, so no keyboard has to rise over the page.
         TextView key = link(context, into);
-        Runnable show = () -> key.setText(picks.assistantKey.isEmpty() ? context.getString(R.string.flow_ai_key_paste)
+        Runnable show = () -> key.setText(picks.assistantKey.isEmpty() ? context.getString(
+            FirstTimeSetupPlan.keepsService(picks) ? R.string.first_setup_installed : R.string.flow_ai_key_paste)
             : context.getString(R.string.first_setup_key_pasted, keyTail(picks.assistantKey)));
         key.setOnClickListener(view -> {
             String pasted = clipboardText(context);
@@ -116,6 +118,7 @@ final class AiSection implements SetupSection {
             show.run();
         });
         show.run();
+        renderProviders(strips, providers, picks, show);
         TextView page = link(context, into);
         page.setText(R.string.first_setup_key_page);
         page.setOnClickListener(view -> openKeyPage(context, providers, picks.assistantProvider));
@@ -155,10 +158,10 @@ final class AiSection implements SetupSection {
     /** The services, two to a line. */
     private static void renderProviders(@NonNull LinearLayout strips,
                                         @NonNull List<FreeAssistantProviders.Provider> providers,
-                                        @NonNull FlowPicks picks) {
+                                        @NonNull FlowPicks picks, @NonNull Runnable changed) {
         Context context = strips.getContext();
         strips.removeAllViews();
-        int picked = 0;
+        int picked = -1;
         for (int i = 0; i < providers.size(); i++)
             if (providers.get(i).id.equals(picks.assistantProvider)) picked = i;
         for (int start = 0; start < providers.size(); start += 2) {
@@ -169,14 +172,15 @@ final class AiSection implements SetupSection {
             View strip = FlowRows.pills(context, labels, picked >= start && picked < end ? picked - start : -1,
                 index -> {
                     picks.assistantProvider = providers.get(base + index).id;
-                    strips.post(() -> renderProviders(strips, providers, picks));
+                    changed.run();
+                    strips.post(() -> renderProviders(strips, providers, picks, changed));
                 });
             strips.addView(strip, SetupUi.matchWrap(start == 0 ? 0 : SetupUi.dp(context, 6)));
         }
     }
 
     @NonNull
-    private static String shortName(@NonNull FreeAssistantProviders.Provider provider) {
+    static String shortName(@NonNull FreeAssistantProviders.Provider provider) {
         return "google".equals(provider.id) ? "Google" : provider.name;
     }
 

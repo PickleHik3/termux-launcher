@@ -37,6 +37,9 @@ final class FlowPicks {
     @NonNull FirstTimeSetupPlan.Ai ai = FirstTimeSetupPlan.Ai.NOT_NOW;
     /** The outside service picked, by its id in the free providers list; Groq to start. */
     @NonNull String assistantProvider = "groq";
+    /** The service AI used before the flow, by its id there (empty when not in the list), and its name; else null. */
+    @Nullable String keptProvider;
+    @Nullable String keptService;
     /** The key pasted for it; empty until pasted. Held in memory only until the flow finishes. */
     @NonNull String assistantKey = "";
     /** The terminal's font, a catalog id; {@link FirstFont#KEEP} leaves the one there is. */

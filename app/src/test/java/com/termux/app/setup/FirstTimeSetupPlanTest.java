@@ -152,6 +152,23 @@ public class FirstTimeSetupPlanTest {
         assertNull("changed their mind", FirstTimeSetupPlan.jobs(picks, facts).provider);
     }
 
+    /** Setup opened again said "Not now" of an Assistant that has answered for months. */
+    @Test
+    public void aSetupOpenedAgainStartsOnTheAiThatIsThere() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.installedModels.add(MODEL);
+        assertEquals(Ai.PHONE, seeded(facts).ai);
+
+        facts.service = "Google";
+        facts.serviceId = "google";
+        FlowPicks picks = seeded(facts);
+        assertEquals(Ai.KEY, picks.ai);
+        assertFalse("its key is stored", FirstTimeSetupPlan.lacksKey(picks));
+        assertNull("and stays as it is", FirstTimeSetupPlan.jobs(picks, facts).provider);
+        picks.assistantProvider = "groq";
+        assertTrue("another service has none yet", FirstTimeSetupPlan.lacksKey(picks));
+    }
+
     @Test
     public void oneRunStartsItsPicksOnce() {
         // Two activities can hold one run; the second Finish must not install everything again.

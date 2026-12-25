@@ -38,6 +38,10 @@ final class FirstTimeSetupPlan {
         /** The catalogue id of the local Assistant model, or null when the phone offers none. */
         @Nullable String assistantModel;
         @NonNull Set<String> installedModels = new HashSet<>();
+        /** The name of the outside service AI uses now, or null while it uses none. */
+        @Nullable String service;
+        /** Its id in the free providers list; empty when it is not one of those. */
+        @NonNull String serviceId = "";
         /** Set up Linux apps has finished here before. */
         boolean linuxDone;
         /** What it would install is a full Linux, which asks for an account only the guide can ask for. */
@@ -70,13 +74,17 @@ final class FirstTimeSetupPlan {
             : Arrays.asList(Ai.KEY, Ai.PHONE, Ai.NOT_NOW);
     }
 
-    /** Sets {@code picks} to what the flow starts on: nothing is added that was not asked for. */
+    /** Sets {@code picks} to what the flow starts on: what is there now, and nothing that was not asked for. */
     static void seed(@NonNull FlowPicks picks, @NonNull Facts facts) {
         if (picks.seeded) return;
         picks.seeded = true;
         picks.fastEngine = facts.updater ? facts.storedFast : facts.ghosttyAvailable;
         picks.guiApps = false;
-        picks.ai = Ai.NOT_NOW;
+        picks.ai = facts.service != null ? Ai.KEY : assistantHere(facts) ? Ai.PHONE : Ai.NOT_NOW;
+        if (facts.service == null) return;
+        picks.keptService = facts.service;
+        picks.keptProvider = facts.serviceId;
+        picks.assistantProvider = facts.serviceId;
     }
 
     /** What the picks start once the flow finishes. */
@@ -125,6 +133,11 @@ final class FirstTimeSetupPlan {
 
     /** An outside service was picked for AI and nothing pasted to use it with. */
     static boolean lacksKey(@NonNull FlowPicks picks) {
-        return picks.ai == Ai.KEY && picks.assistantKey.trim().isEmpty();
+        return picks.ai == Ai.KEY && picks.assistantKey.trim().isEmpty() && !keepsService(picks);
+    }
+
+    /** The service picked is the one AI uses already. */
+    static boolean keepsService(@NonNull FlowPicks picks) {
+        return picks.assistantProvider.equals(picks.keptProvider);
     }
 }
