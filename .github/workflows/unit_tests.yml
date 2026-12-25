@@ -83,8 +83,11 @@ jobs:
         run: |
           ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon :app:lintDebug
           code=$?
-          if [ "$code" != 0 ]; then
-            { echo 'Android lint failed:'; echo '```'; head -c 20000 app/build/reports/lint-results-debug.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          report=app/build/reports/lint-results-debug.txt
+          if [ "$code" != 0 ] && [ -s "$report" ]; then
+            { echo 'Android lint failed:'; echo '```'; head -c 20000 "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$code" != 0 ]; then
+            echo "Android lint did not run: this step's log says why." >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$code"
 
