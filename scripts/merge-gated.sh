@@ -58,6 +58,10 @@ done
 message=${message:-Merge $branch}
 sha=$(git rev-parse --verify --quiet "$branch^{commit}") || { echo "no branch $branch here" >&2; exit 64; }
 here=$(git symbolic-ref --quiet --short HEAD) || { echo "no branch is checked out here to merge into" >&2; exit 64; }
+if [ "$branch" = "$here" ]; then
+    echo "$branch is the branch checked out here ($ROOT): nothing was merged. Run the script of the checkout it goes into." >&2
+    exit 64
+fi
 
 for tool in python3 timeout; do
     command -v "$tool" > /dev/null || { echo "$tool is missing (timeout comes with coreutils)" >&2; exit 64; }
