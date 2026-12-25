@@ -124,6 +124,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         /** A new shell in {@code cwd} (null: the home directory), or null when none could start. */
         @Nullable TerminalSession createShell(@Nullable String cwd);
 
+        /** Whether a failsafe shell may start now: it needs no setup, so also after one that failed. */
+        default boolean failsafeReady() {
+            return shellsReady();
+        }
+
+        /** {@link #createShell} of Android's own shell, for a terminal whose setup or login shell is broken. */
+        @Nullable default TerminalSession createFailsafeShell(@Nullable String cwd) {
+            return createShell(cwd);
+        }
+
         /**
          * A new shell running {@code command} (a program and its arguments); with
          * {@code stayBehind} it stays behind as a shell when the command ends, else it ends with it
@@ -2527,6 +2537,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!mDestroyed) openTerminal();
     }
 
+    /** The panes opened for a failsafe shell that has not started yet: only theirs is one. */
+    @NonNull private final Set<Long> mFailsafePanes = new HashSet<>();
+
+    /**
+     * {@link #newTerminalHere} with a failsafe shell ({@link Host#createFailsafeShell}), also while
+     * the terminal's setup has failed: that shell does not need it.
+     */
+    public void newFailsafeTerminalHere() {
+        if (mDestroyed) return;
+        Place before = mStack.current();
+        // Marked before the page that starts its shell is drawn.
+        mFailsafePanes.add(openTiled(shellSpec(null)));
+        if (!before.equals(mStack.current())) placeChanged();
+        else focusChanged();
+    }
+
     /**
      * A new terminal running {@code command} in {@code cwd} (null: the focused terminal's
      * directory), titled {@code title} ({@code launcherctl window open} under Trmx). Its shell is
@@ -4467,6 +4493,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mShells.remove(id);
         mShellFolders.remove(id);
         mToSwitchOn.remove(id);
+        mFailsafePanes.remove(id);
         mSwitchingOff.remove(id);
         mPictures.drop(id);
         TilingPane pane = mStack.pane(id);
@@ -5765,7 +5792,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (panes == null) return;
         boolean changed = false;
         mOpensOwed = false;
-        // The focused pane first: a shell asked for once (a failsafe one) is the pane's just opened.
+        // The focused pane first: with room for one more shell, it is the pane's just opened.
         List<TilingPane> all = new ArrayList<>(allPanes());
         TilingPane focused = mStack.pane(mStack.focusedPaneId());
         if (focused != null && all.remove(focused)) all.add(0, focused);
@@ -5789,7 +5816,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 if (shell == null) {
                     // A new window, or one whose shell is gone: a shell in its directory once
                     // the start has settled (before then the bootstrap may not be in place).
-                    if (!mHost.shellsReady()) {
+                    boolean failsafe = mFailsafePanes.contains(id);
+                    if (failsafe ? !mHost.failsafeReady() : !mHost.shellsReady()) {
                         frame.setNotReady(mFailedSetup.get());
                         continue;
                     }
@@ -5808,11 +5836,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                             mHandler.postDelayed(() -> programStartOver(id), PROGRAM_START_MS);
                         }
                     }
-                    if (shell == null) shell = mHost.createShell(pane.workingDirectory());
+                    if (shell == null) {
+                        shell = failsafe ? mHost.createFailsafeShell(pane.workingDirectory())
+                            : mHost.createShell(pane.workingDirectory());
+                    }
                     if (shell == null) {
                         frame.setNotReady(mFailedSetup.get());
                         continue;
                     }
+                    mFailsafePanes.remove(id);
                     mShells.put(id, shell.mHandle);
                     changed = true;
                 }

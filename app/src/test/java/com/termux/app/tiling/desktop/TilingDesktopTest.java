@@ -11108,6 +11108,14 @@ public class TilingDesktopTest {
         boolean attached;
         boolean focusedNow;
 
+        /** The failsafe shells started; {@link #failsafeReady} as after a setup that failed. */
+        final List<TerminalSession> failsafe = new ArrayList<>();
+        @Override public boolean failsafeReady() { return ready || setupFailed; }
+        @Override @Nullable public TerminalSession createFailsafeShell(@Nullable String cwd) {
+            TerminalSession shell = createShell(cwd);
+            if (shell != null) failsafe.add(shell);
+            return shell;
+        }
         @Override public boolean attach(long paneId, long contentId, @NonNull android.view.ViewGroup frame) {
             View view = views.get(contentId);
             if (view == null) {
@@ -12125,7 +12133,53 @@ public class TilingDesktopTest {
         assertEquals(0, host.created.size());
     }
 
-    /** One failsafe shell asked for beside a pane that waits: it is the new pane's, the old one keeps its notice. */
+    /** The failsafe terminal opens after a setup that failed; the pane that waits for it keeps its notice. */
+    @Test
+    public void aFailsafeTerminalNeedsNoSetup() {
+        host.setupFailed = true;
+        paneHost = new SilentPaneHost();
+        host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
+            LayoutInflater.from(activity));
+        TilingDesktop desktop = new TilingDesktop(activity, host, store, true, Runnable::run);
+        desktop.setFailedSetup(() -> host.setupFailed ? () -> host.explained++ : null);
+        started.add(desktop);
+        root.addView(desktop.view(), new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.showTerminal();
+        idle();
+
+        desktop.newFailsafeTerminalHere();
+        idle();
+        assertEquals(1, host.created.size());
+        assertEquals(host.created, host.failsafe);
+        assertSame(host.failsafe.get(0), desktop.paneShell(desktop.stack().focusedPaneId()));
+        assertNotNull(notReady(desktop.view()));
+        assertEquals(0, host.explained);
+    }
+
+    /** A failsafe shell that could not start is its pane's when it can, whatever starts before it. */
+    @Test
+    public void onlyThePaneAskedForGetsTheFailsafeShell() {
+        TilingDesktop desktop = start();
+        host.refuseShells = true;
+        desktop.newFailsafeTerminalHere();
+        idle();
+        long asked = desktop.stack().focusedPaneId();
+        assertNull(desktop.paneShell(asked));
+
+        host.shellsLeft = 1;
+        desktop.newTerminalHere();
+        idle();
+        assertTrue(host.failsafe.isEmpty());
+
+        host.refuseShells = false;
+        desktop.onShellsReady();
+        idle();
+        assertEquals(1, host.failsafe.size());
+        assertSame(host.failsafe.get(0), desktop.paneShell(asked));
+    }
+
+    /** With room for one more shell, it is the new pane's; the one that waited keeps waiting. */
     @Test
     public void theOneShellAllowedGoesToThePaneJustOpened() {
         host.setupFailed = true;

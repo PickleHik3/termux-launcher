@@ -1155,9 +1155,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * was killed by android.
      */
     private boolean mIsActivityRecreated = false;
-    /** A launch's request for a failsafe shell, spent by the next plain shell that starts. */
-    private final com.termux.app.terminal.FailsafeRequest mFailsafeRequest =
-        new com.termux.app.terminal.FailsafeRequest();
 
     /**
      * The {@link TermuxActivity} is in an invalid state and must not be run.
@@ -2530,8 +2527,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         handleShellNotificationIntent(intent);
         // A warm New session shortcut: a terminal window of the stack.
         if (mTilingDesktop != null && intent != null && asksForSession(intent)) {
-            mFailsafeRequest.note(asksForFailsafe(intent));
-            openTrmxTerminal();
+            openTrmxTerminal(asksForFailsafe(intent));
         }
         if (isLauncherHomeIntent(intent)) {
             mLastLaunchWasLauncherEntry = true;
@@ -9932,8 +9928,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
                 // Android 7.1 app shortcut from res/xml/shortcuts.xml.
                 // It is a terminal window of the stack; no shell starts behind a page of its own.
-                mFailsafeRequest.note(asksForFailsafe(intent));
-                openTrmxTerminal();
+                openTrmxTerminal(asksForFailsafe(intent));
             } else {
                 mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
             }
@@ -9990,10 +9985,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // No shell starts behind a page of its own: a New session opens a pane of the
                 // stack, whose shell starts once the start settles below.
                 if (asksForSession(intent) && !mIsActivityRecreated) {
-                    mFailsafeRequest.note(asksForFailsafe(intent));
                     openTerminal = true;
                 }
-                if (openTerminal) openTrmxTerminal();
+                if (openTerminal) openTrmxTerminal(asksForFailsafe(intent) && !mIsActivityRecreated);
                 armArrangementAutosave();
                 mEmptySessionRecoveryInProgress = false;
             } catch (WindowManager.BadTokenException e) {
@@ -10010,8 +10004,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (TermuxInstaller.hasFailed()) {
                 mEmptySessionRecoveryInProgress = false;
                 if (asksForFailsafe(intent) && !mIsActivityRecreated) {
-                    mFailsafeRequest.note(true);
-                    openTrmxTerminal();
+                    openTrmxTerminal(true);
                 }
             }
             onBootstrapSettled();
@@ -21946,7 +21939,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean openTrmxTerminal() {
         if (mTilingDesktop == null) return false;
         closeAppDrawerForLinuxLaunch();
-        mTilingDesktop.newTerminalHere();
+        if (failsafe) mTilingDesktop.newFailsafeTerminalHere();
+        else mTilingDesktop.newTerminalHere();
         return true;
     }
 
@@ -21974,6 +21968,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * view, born a window inside the room between the status bar and the dock, focused, with the
      * keyboard overlay up and the float ending above it. It is a window of the current
      * session but not of the row: the Terminal neither gains it nor is needed for it.
+        return openTrmxTerminal(false);
+    }
+
+    /** {@link #openTrmxTerminal()}, with {@code failsafe} one that runs Android's own shell. */
+    private boolean openTrmxTerminal(boolean failsafe) {
      */
     boolean openHomeFloatHere() {
         return openHomeFloatHere(null);
@@ -24597,8 +24596,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (cwd == null) cwd = getProperties().getDefaultWorkingDirectory();
         com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
-            mTermuxService.createTermuxSession(null, null, null, cwd, mFailsafeRequest.take(),
-                sessionName);
+            mTermuxService.createTermuxSession(null, null, null, cwd, failsafe, sessionName);
         return created == null ? null : created.getTerminalSession();
     }
 
@@ -24618,6 +24616,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean shellsReady() {
             // Before the start is settled an empty service is still deciding what to rebuild, and
             // a widget's shell would make it look busy.
+        return createShellForCwd(cwd, sessionName, false);
+    }
+
+    @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
+                                                        boolean failsafe) {
             return mTermuxService != null
                 && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
         }
@@ -24883,9 +24886,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage(), trmxStartIn());
-        // The failsafe shell runs on Android's own and needs no setup.
-        mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() && !mFailsafeRequest.isAsked()
-            ? this::explainFailedSetup : null);
+        mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() ? this::explainFailedSetup : null);
         mTilingDesktop.setMarkSource(new TrmxMarks());
         mTilingDesktop.setLinuxLeastWidth(id -> mLinuxWindows == null ? 0f : mLinuxWindows.leastWidthPx(id));
         mTilingDesktop.setHomePages(() -> {
@@ -27444,10 +27445,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean shellsReady() {
-            // A failsafe shell needs no setup, so one asked for after a failed one starts at once.
             return mTermuxService != null
-                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty()
-                    || TermuxInstaller.hasFailed() && mFailsafeRequest.isAsked());
+                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
+        }
+
+        @Override public boolean failsafeReady() {
+            // It runs on Android's own shell, so one asked for after a failed setup starts at once.
+            return shellsReady() || mTermuxService != null && TermuxInstaller.hasFailed();
         }
 
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) {
@@ -27488,6 +27492,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         // Home pages' Floats (#421) stand in v1's own float layer, carried with Home's pages.
+        @Override @Nullable public TerminalSession createFailsafeShell(@Nullable String cwd) {
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
+        }
+
         @Override @Nullable public ViewGroup homeFloatLayer() {
             return mPaneController == null ? null : mPaneController.homeFloatLayer();
         }
