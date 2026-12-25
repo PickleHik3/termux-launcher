@@ -526,6 +526,13 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     private void updateTitleForCurrentStack() {
+        Fragment shown = getSupportFragmentManager().findFragmentById(R.id.settings);
+        CharSequence own = shown instanceof com.termux.app.fragments.settings.SettingsPageTitle
+            ? ((com.termux.app.fragments.settings.SettingsPageTitle) shown).settingsPageTitle() : null;
+        if (own != null) {
+            setTitle(own);
+            return;
+        }
         if (mPushedScreens.isEmpty()) {
             setTitle(R.string.title_activity_termux_settings);
             return;
