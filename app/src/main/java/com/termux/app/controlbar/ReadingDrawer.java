@@ -819,7 +819,7 @@ final class ReadingDrawer {
         }
         float top = cell.centerY() - (faceHeight + gap + wordsLine) / 2f;
         mClockBox.set(cell.centerX() - faceWidth / 2f, top, cell.centerX() + faceWidth / 2f, top + faceHeight);
-        art.drawFace(canvas, mClockBox);
+        art.drawFace(canvas, mClockBox, mKit.glow);
         if (words.isEmpty()) return;
         float wordsSize = fitSize(words, width, caption, mKit.labelFace);
         String shown = mClockWords.fit(mMeasure, words, width, wordsSize, wordsSize, mKit.labelFace, FittedWords.Cut.END).shown();
@@ -884,6 +884,23 @@ final class ReadingDrawer {
             }
             default:
                 break;
+        }
+    }
+
+    /**
+     * Whether {@code block} has something to draw: Now playing with nothing playing, and a list of
+     * no notifications, keep their place and draw nothing in it.
+     */
+    boolean shows(@NonNull com.termux.app.controlbar.dock.DockBlock block, float widthDp, int lines,
+                  @Nullable ReadingGlyphs glyphs) {
+        switch (block) {
+            case MEDIA:
+                return mBoard || mSampleMedia != null
+                    || (glyphs != null && (glyphs.mediaState() != null || !glyphs.mediaTitle().isEmpty()));
+            case NOTIFICATIONS:
+                return !mNotes.items.isEmpty() || DockItemForm.of(block, widthDp, lines) != DockItemForm.Form.NOTE_LIST;
+            default:
+                return true;
         }
     }
 

@@ -181,32 +181,46 @@ final class ToolDrawer {
         float names = Math.min(mMostNames, namesScale());
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = litTools.contains(mToolOrder.get(i));
-            if (lit) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.litInk(), 51));
-            if (i == pressed) {
+            com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+            boolean glass = plastic == null || !plastic.hides();
+            if (lit && glass) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.litInk(), 51));
+            if (plastic != null) {
+                shapeDisc(i);
+                plastic.drawKey(canvas, mLit, lit, i == pressed, mKeyShape);
+            } else if (i == pressed) {
                 drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.ink,
                     Math.round(255f * DockButtonLook.PRESSED_PLATE)));
             }
             int ink = lit ? mKit.litInk() : ColorUtils.setAlphaComponent(mKit.ink, 220);
-            Layout label = mToolLabels.get(mToolOrder.get(i));
-            if (label != null) {
-                RectF cell = mToolCells.get(i);
-                label.getPaint().setColor(ink);
-                int save = canvas.save();
-                canvas.translate(cell.centerX() - label.getWidth() / 2f, cell.centerY() - label.getHeight() / 2f);
-                label.draw(canvas);
-                canvas.restoreToCount(save);
-                continue;
-            }
-            NameLine name = mNames.get(mToolOrder.get(i));
-            Drawable icon = mToolIcons.get(mToolOrder.get(i));
-            if (name != null) {
-                float corner = litShape(i, mLit);
-                drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name, mPlates, mLit, corner, names);
-                continue;
-            }
-            drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
+            if (lit && plastic != null) ink = ColorUtils.blendARGB(ink, plastic.worn().litInk, plastic.share());
+            int printed = canvas.save();
+            if (plastic != null) canvas.translate(0f, plastic.printShiftPx(i == pressed));
+            drawPrint(canvas, i, ink, names);
+            canvas.restoreToCount(printed);
         }
         if (pinnedToo) drawApps(canvas, mPinnedCells, pinned, first, dotPackages);
+    }
+
+    /** What tool {@code i} shows, in {@code ink}: its label, or its icon with its name under it. */
+    private void drawPrint(@NonNull Canvas canvas, int i, int ink, float names) {
+        Layout label = mToolLabels.get(mToolOrder.get(i));
+        if (label != null) {
+            RectF cell = mToolCells.get(i);
+            label.getPaint().setColor(ink);
+            int save = canvas.save();
+            canvas.translate(cell.centerX() - label.getWidth() / 2f, cell.centerY() - label.getHeight() / 2f);
+            label.draw(canvas);
+            canvas.restoreToCount(save);
+            return;
+        }
+        NameLine name = mNames.get(mToolOrder.get(i));
+        Drawable icon = mToolIcons.get(mToolOrder.get(i));
+        if (name != null) {
+            float corner = litShape(i, mLit);
+            drawNamed(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink, name, mPlates, mLit, corner, names);
+            return;
+        }
+        drawIcon(canvas, icon, mToolCells.get(i), dp(TOOL_ICON_DP), ink);
     }
 
     /** The apps of {@code pinned} from {@code first} on as plain icons with their dots, one in each of {@code cells}. */
@@ -238,8 +252,8 @@ final class ToolDrawer {
      */
     float litShape(int i, @NonNull RectF out) {
         RectF cell = mToolCells.get(i);
-        out.set(cell.left + mLitInsetPx, cell.top + mLitInsetPx, cell.right - mLitInsetPx,
-            cell.bottom - mLitInsetPx);
+        float in = mLitInsetPx + (mKit.plastic() == null ? 0f : dp(KEY_GAP_DP));
+        out.set(cell.left + in, cell.top + in, cell.right - in, cell.bottom - in);
         float disc = Math.min(out.width(), out.height()) / 2f;
         return named(i) ? Math.min(disc, dp(DockButtonLook.PLATE_CORNER_DP)) : disc;
     }
@@ -252,20 +266,41 @@ final class ToolDrawer {
 
     /** The shape of the lit or pressed tool at {@code i}, in {@code color}; cut to the plate it stands in. */
     private void drawDisc(@NonNull Canvas canvas, int i, int color) {
-        RectF cell = mToolCells.get(i);
-        float r = litShape(i, mLit);
+        shapeDisc(i);
         mFill.setColor(color);
+        mKeyShape.draw(canvas, mFill);
+    }
+
+    /** The air round a key in its well, dp. */
+    static final float KEY_GAP_DP = 1.5f;
+
+    /** What {@link #shapeDisc} shaped last. */
+    @NonNull private final com.termux.app.chrome.RetroCaseSkin.Shape mKeyShape =
+        (canvas, paint) -> canvas.drawPath(mLitPath, paint);
+
+    /** The lit shape at {@code i} into {@link #mLitPath} and {@link #mLit}, cut to its plate; a key keeps its air from both. */
+    private void shapeDisc(int i) {
+        RectF cell = mToolCells.get(i);
+        float gapPx = mKit.plastic() == null ? 0f : dp(KEY_GAP_DP);
+        float r = litShape(i, mLit);
         float plate = DockButtonDrawer.plateOf(cell, mPlates, dp(DockButtonLook.PLATE_DP), mPlate);
-        if (plate < 0f) {
-            canvas.drawRoundRect(mLit, r, r, mFill);
-            return;
+        if (plate >= 0f) {
+            mPlate.inset(gapPx, gapPx);
+            plate = Math.max(0f, plate - gapPx);
+            // A key is rounded where it ends, not where its cell does: the plate is the lower of the two.
+            if (gapPx > 0f) {
+                mLit.top = Math.max(mLit.top, mPlate.top);
+                mLit.bottom = Math.max(mLit.top, Math.min(mLit.bottom, mPlate.bottom));
+                r = Math.min(r, mLit.height() / 2f);
+            }
         }
         mLitPath.rewind();
         mLitPath.addRoundRect(mLit, r, r, android.graphics.Path.Direction.CW);
+        if (plate < 0f) return;
         mPlatePath.rewind();
         mPlatePath.addRoundRect(mPlate, plate, plate, android.graphics.Path.Direction.CW);
         mLitPath.op(mPlatePath, android.graphics.Path.Op.INTERSECT);
-        canvas.drawPath(mLitPath, mFill);
+        mLitPath.computeBounds(mLit, true);
     }
 
     void drawIcon(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell,

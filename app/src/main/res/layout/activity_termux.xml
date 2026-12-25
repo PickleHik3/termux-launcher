@@ -74,6 +74,15 @@
             android:visibility="gone"
             android:background="?attr/termuxColorSurfaceBase" />
 
+        <!-- Under a CRT the chrome is solid and the panes line themselves: this lines the ground round
+             a bare one, which its picture runs on to. Invisible otherwise. -->
+        <com.termux.app.chrome.RetroVeilView
+            android:id="@+id/retro_ground"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:visibility="invisible" />
+
         </com.termux.app.chrome.GroundLayerLayout>
 
         <com.termux.app.chrome.LiveBackdropRelativeLayout

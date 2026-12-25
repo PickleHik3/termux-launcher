@@ -89,4 +89,31 @@ public class StatusItemCellsPlateTest {
         assertEquals(40f - pad, cell.drawn.right, DELTA);
         assertEquals("its cells keep the whole span for touch", 0f, cell.rect.left, DELTA);
     }
+
+    @Test
+    public void aReadingOffAnyPlateGetsADisplayAndKeepsClearOfItsEdge() {
+        StatusItemCells cells = new StatusItemCells();
+        cells.add(DockBlock.CPU, 0f, 0f, 50f, 40f);
+        cells.add(DockBlock.CLOCK, 200f, 2f, 300f, 80f);
+        cells.sizeLast(DockBlock.CLOCK, 1f, 2);
+        List<RectF> pills = new ArrayList<>();
+        pills.add(new DockPlate(0f, 0f, 154f, 40f, 1, 2f));
+
+        cells.placeWindows(0, pills, 0, 2f, 2f, false);
+        cells.shapeWindows(PLATE, 12f, 6f);
+
+        assertEquals("a grouped one stands on its group's", new RectF(), cells.get(0).window);
+        RectF window = cells.get(1).window;
+        assertEquals("as wide as its cells", 200f, window.left, DELTA);
+        assertEquals(300f, window.right, DELTA);
+        assertEquals(12f, cells.get(1).windowCorner, DELTA);
+        RectF drawn = cells.get(1).drawn;
+        assertEquals(200f + DockPlate.endPadPx(12f), drawn.left, DELTA);
+        assertEquals(window.top + 6f, drawn.top, DELTA);
+        assertEquals(window.bottom - 6f, drawn.bottom, DELTA);
+
+        cells.shapeWindows(PLATE, 18f, 6f);
+        assertEquals("the bar's corner is known after it is placed", 18f, cells.get(1).windowCorner, DELTA);
+        assertEquals(200f + DockPlate.endPadPx(18f), cells.get(1).drawn.left, DELTA);
+    }
 }

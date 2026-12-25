@@ -694,6 +694,17 @@ final class TilingTabStrip {
         return drawn || cornerChanged;
     }
 
+    /** The equipment the bar is the front strip of while a screen effect is on; null for the pane's own glass. */
+    @Nullable private com.termux.app.chrome.RetroCase mCase;
+
+    /** The bar is a strip of {@code worn}'s plastic, or the pane's glass for null. True when anything drawn changed. */
+    boolean setCase(@Nullable com.termux.app.chrome.RetroCase worn) {
+        if (java.util.Objects.equals(worn, mCase)) return false;
+        mCase = worn;
+        rejoin();
+        return true;
+    }
+
     /**
      * The Linux Opacity the pane body is drawn at, percent; a worn Linux row takes it
      * ({@link TitleBarJoin#barColour}). True when anything drawn changed.
@@ -739,10 +750,13 @@ final class TilingTabStrip {
     private boolean rejoin() {
         PaneKind kind = shownKind();
         // A title line stands on the bar's glass: no row of the content to wear, the glass's ink.
-        int row = mLine ? 0 : mTopRow;
-        int colour = TitleBarJoin.barColour(kind, row, mTintColour, mLinuxOpacity);
-        boolean fades = TitleBarJoin.fades(kind, row);
-        int ink = mLine && mLineInk != 0 ? mLineInk : TitleBarJoin.ink(kind, row, mDefaultInk);
+        // Nor on the equipment's plastic, which ends in a straight edge at the screen under it.
+        com.termux.app.chrome.RetroCase plastic = mCase;
+        int row = mLine || plastic != null ? 0 : mTopRow;
+        int colour = TitleBarJoin.barColour(kind, row, plastic != null ? plastic.bed : mTintColour, mLinuxOpacity);
+        boolean fades = plastic == null && TitleBarJoin.fades(kind, row);
+        int ink = mLine && mLineInk != 0 ? mLineInk : plastic != null ? plastic.ink
+            : TitleBarJoin.ink(kind, row, mDefaultInk);
         if (colour == mBarColour && fades == mFades && ink == mInk) return false;
         mBarColour = colour;
         mFades = fades;
@@ -1187,7 +1201,7 @@ final class TilingTabStrip {
                            float dy, boolean lit, boolean ground, @Nullable String text, float textWidth,
                            float reserve, float rowAt) {
         if (ground) {
-            mFill.setColor(restingGlass(mFocused, mAccent, mInk));
+            mFill.setColor(mCase != null ? mCase.key : restingGlass(mFocused, mAccent, mInk));
             canvas.drawRoundRect(l, top + dy, r, bottom + dy, radius, radius, mFill);
         }
         Drawable icon = mIcons.get(i);
@@ -1226,7 +1240,10 @@ final class TilingTabStrip {
     private void drawPill(@NonNull Canvas canvas) {
         TitleBar.Box p = mPill;
         boolean lit = pillLit();
-        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingPill(mHue, mFocused, mAccent, mInk);
+        int fill;
+        // On plastic the pill is the set's lamp: on in the pane that has the keyboard.
+        if (mCase != null) fill = lit || mFocused ? mCase.lit : mCase.unlit;
+        else fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingPill(mHue, mFocused, mAccent, mInk);
         PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lit, mPillSpec, mDensity, mFill);
     }
 

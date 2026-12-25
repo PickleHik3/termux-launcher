@@ -31,6 +31,10 @@ final class StatusItemCells {
         /** How far in from a plate's round end the item starts and ends, px; 0 off a plate's ends. */
         float padStart;
         float padEnd;
+        /** The display of its own it glows on, and its corner; empty for none ({@link #placeWindows}). */
+        @Nullable private DockPlate plate;
+        @NonNull final RectF window = new RectF();
+        float windowCorner;
 
         /** Draws the item clear of its plate pads. */
         void takePads() {
@@ -73,6 +77,8 @@ final class StatusItemCells {
         cell.drawn.set(cell.rect);
         cell.padStart = 0f;
         cell.padEnd = 0f;
+        cell.plate = null;
+        cell.window.setEmpty();
         cell.widthDp = 0f;
         cell.lines = 1;
     }
@@ -105,6 +111,46 @@ final class StatusItemCells {
                 break;
             }
         }
+    }
+
+    /**
+     * Each cell from {@code from} on that stands on none of {@code pills} gets a display of its own,
+     * where the plate of a group of one would stand: the grid's lines are {@code gapPx} apart and
+     * {@code airPx} past the cell. {@code down} a rail, or across. {@link #shapeWindows} gives them their shape.
+     */
+    void placeWindows(int from, @NonNull List<RectF> pills, int pillsFrom, float airPx, float gapPx, boolean down) {
+        for (int i = Math.max(0, from); i < mCount; i++) {
+            Cell cell = mCells.get(i);
+            boolean onPlate = false;
+            for (int p = Math.max(0, pillsFrom); p < pills.size() && !onPlate; p++) {
+                onPlate = pills.get(p).contains(cell.rect.centerX(), cell.rect.centerY());
+            }
+            if (onPlate || cell.rect.isEmpty()) continue;
+            cell.plate = new DockPlate(cell.rect.left, cell.rect.top - airPx, cell.rect.right,
+                cell.rect.bottom + airPx, down ? 1 : cell.lines, gapPx, down);
+        }
+    }
+
+    /** The displays wear {@code cornerPx}, and what they show keeps clear of it and {@code edgePx} from their edge; whether that changed any. */
+    boolean shapeWindows(float plateHeightPx, float cornerPx, float edgePx) {
+        boolean changed = false;
+        for (int i = 0; i < mCount; i++) {
+            Cell cell = mCells.get(i);
+            DockPlate plate = cell.plate;
+            if (plate == null || plate.cornerPx == cornerPx) continue;
+            plate.cornerPx = cornerPx;
+            cell.windowCorner = DockButtonDrawer.pillShape(plate, plateHeightPx, cell.window);
+            changed = true;
+            if (plate.down) continue;
+            cell.padStart = cell.padEnd = DockPlate.endPadPx(cell.windowCorner);
+            cell.takePads();
+            // A line keeps to its middle; what fills several (a cover, a ring) stands in from the glass's edge.
+            if (cell.lines > 1) {
+                cell.drawn.top = cell.window.top + edgePx;
+                cell.drawn.bottom = cell.window.bottom - edgePx;
+            }
+        }
+        return changed;
     }
 
     @NonNull private final RectF mShape = new RectF();

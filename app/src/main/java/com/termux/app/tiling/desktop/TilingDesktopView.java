@@ -551,6 +551,63 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (mHomeFloats != null) for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.restyle();
     }
 
+    /** The equipment the Workspaces' panes are the screens of while a screen effect is on. */
+    @Nullable private com.termux.app.chrome.RetroCase mRetroCase;
+
+    @Nullable private com.termux.app.chrome.RetroCaseSkin mRetroSkin;
+
+    /** Under a CRT a shell is the screen of a set: draws the cabinet round it, into {@code kept} when there is one. */
+    @Nullable
+    private com.termux.app.chrome.RetroCaseSkin.Cabinet drawCabinet(@NonNull Canvas canvas,
+            @Nullable com.termux.app.chrome.RetroCaseSkin.Cabinet kept, float width, float height, float top, float bottom,
+            float shown) {
+        if (mRetroCase == null || mRetroSkin == null) return kept;
+        com.termux.app.chrome.RetroCaseSkin.Cabinet cabinet =
+            kept == null ? new com.termux.app.chrome.RetroCaseSkin.Cabinet() : kept;
+        mRetroSkin.drawCabinet(canvas, cabinet, width, height, top, bottom, shown);
+        return cabinet;
+    }
+
+    @Nullable private com.termux.app.chrome.RetroVeilView mRetroLines;
+
+    /** What lines a pane that is no terminal while the panes stand in cabinets; its look may have changed. */
+    void setRetroLines(@Nullable com.termux.app.chrome.RetroVeilView lines) {
+        mRetroLines = lines;
+        for (Page page : mPages.values()) for (PaneFrame frame : page.mFrames.values()) frame.invalidate();
+        if (mHomeFloats != null) for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.mContent.invalidate();
+    }
+
+    @NonNull private final int[] mScreenAt = new int[2];
+
+    /** {@link TilingDesktop#bareScreens}. */
+    int bareScreens(@NonNull float[] into) {
+        if (!isShown()) return 0;
+        int count = 0;
+        for (Page page : mPages.values()) {
+            if (page.getVisibility() != VISIBLE) continue;
+            for (PaneFrame frame : page.mFrames.values()) {
+                if (!frame.mBare || frame.getVisibility() != VISIBLE || count * 4 + 4 > into.length) continue;
+                RectF box = frame.mCovered;
+                if (!frame.linedBox(box)) continue;
+                frame.getLocationOnScreen(mScreenAt);
+                into[count * 4] = mScreenAt[0] + box.left;
+                into[count * 4 + 1] = mScreenAt[1] + box.top;
+                into[count * 4 + 2] = mScreenAt[0] + box.right;
+                into[count * 4 + 3] = mScreenAt[1] + box.bottom;
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** The panes stand in cabinets of what {@code skin} wears, their title bars a strip of it; their own glass while it wears none. */
+    void setRetroCase(@NonNull com.termux.app.chrome.RetroCaseSkin skin) {
+        mRetroSkin = skin;
+        if (java.util.Objects.equals(skin.worn(), mRetroCase)) return;
+        mRetroCase = skin.worn();
+        setLook(mLook);
+    }
+
     /**
      * The colour a Float stands on and a carried pane's picture wears. A Workspace's page has no
      * ground of its own: the wallpaper shows between and around its panes, whose look is the
@@ -5759,7 +5816,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 : beside ? mClear.barTopPx : mBareReachPx);
             boolean gap = beside && !mTabBar.atBottom();
             changed |= mTabBar.setCameraGap(gap ? mClear.gapFromPx : 0f, gap ? mClear.gapToPx : 0f);
-            changed |= mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
+            changed |= mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this)) | mTabBar.setCase(mRetroCase);
             return changed;
         }
 
@@ -6021,7 +6078,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 return;
             }
             mRadiusPx = radius;
-            if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), paneTint(this))) invalidate();
+            if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), paneTint(this)) | mTabBar.setCase(mRetroCase)) invalidate();
             if (mTabBar != null && mTabBar.setGround(dragGroundColour())) invalidate();
             if (mTabBar != null) mTabBar.prepare();
             mRim.setCornerRadius(radius);
@@ -6286,6 +6343,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             wearGround();
             if (mTabBar != null) {
                 mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
+                mTabBar.setCase(mRetroCase);
                 mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
@@ -6768,6 +6826,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
             }
+            // A terminal draws its lines with its text.
+            if (mRetroCase != null && mRetroLines != null && mGround != GROUND_SHELL && linedBox(mCovered)) {
+                mRetroLines.drawOver(canvas, this, mCovered);
+            }
+            drawCabinet(canvas);
             // A title line's bar is drawn by the chrome's line, over the row's glass.
             if (hasTabBar() && !inLine()) {
                 int saved = canvas.save();
@@ -6777,6 +6840,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             if (!mInFloat) drawBarTint(canvas);
             drawStateMark(canvas);
+        }
+
+        @Nullable private com.termux.app.chrome.RetroCaseSkin.Cabinet mCabinet;
+
+        /**
+         * A tiled shell's cabinet, in the room its text keeps from the edge. A bare pane is the whole
+         * screen, and a Linux window or the Display fills its pane to the edge: those have none. A
+         * Float's is its frame's ({@link FloatFrame#dispatchDraw}).
+         */
+        private void drawCabinet(@NonNull Canvas canvas) {
+            if (mInFloat || mGround != GROUND_SHELL || !hasTabBar()) return;
+            // A pane turning bare or framed carries its bar to or from the title line: its frame fades by that.
+            float shown = barOnItsWay() ? 1f - mNearLine : mBare || inLine() ? 0f : 1f;
+            if (shown <= 0f) return;
+            boolean atBottom = mTabBar.atBottom();
+            mCabinet = TilingDesktopView.this.drawCabinet(canvas, mCabinet, shownWidth(), shownHeight(),
+                atBottom ? 0f : roomTopPx(), atBottom ? mTabBar.heightPx() : 0f, shown);
         }
 
         @NonNull private final Rect mLineClip = new Rect();
@@ -7852,6 +7932,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * shift ({@link #setContentShift}), cut to its room beside the title bar. False when the
          * frame holds none.
          */
+        /** Where the screen effect's lines lie on this pane: its picture, or all of a bare one's glass round a window. */
+        private boolean linedBox(@NonNull RectF out) {
+            if (!mBare || mGround == GROUND_SHELL) return contentCovers(out);
+            out.set(0f, 0f, shownWidth(), shownHeight());
+            return true;
+        }
+
         private boolean contentCovers(@NonNull RectF out) {
             View content = mLeaving && terminal() == null || getChildCount() == 0 ? null : getChildAt(0);
             if (content == null) return false;
@@ -8134,7 +8221,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The room round the terminal, its titlebar's, takes the phosphor as the terminal's own does. */
         void drawBarTint(@NonNull Canvas canvas) {
-            if (mTint == 0xFFFFFFFF) return;
+            // The phosphor tints glass: a bar of plastic stands round the screen, not in it.
+            if (mTint == 0xFFFFFFFF || mRetroCase != null) return;
             int save = canvas.save();
             if (contentCovers(mCovered)) {
                 canvas.clipOutRect(mCovered);
@@ -8560,6 +8648,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 return true;
             });
             mBar.setLook(radius, mLook.glassOpacity(), paneTint(this));
+            mBar.setCase(mRetroCase);
             // A screen reader finds the bar by the Float's name, with the moves its drags make as actions.
             androidx.core.view.ViewCompat.setAccessibilityDelegate(this, new FloatMoves());
             mContent = new PaneFrame(context, paneId, true);
@@ -8607,7 +8696,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             super.onSizeChanged(w, h, oldw, oldh);
             mRim.setBounds(0, 0, w, h);
             // A small Float clamps its corner: the bar's pill and name keep clear of it.
-            if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), paneTint(this))) invalidate();
+            if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), paneTint(this)) | mBar.setCase(mRetroCase)) invalidate();
             if (mBar.setGround(mContent.dragGroundColour())) invalidate();
             mRim.setCornerRadius(floatRadiusPx());
             mBar.prepare();
@@ -8632,6 +8721,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             invalidateOutline();
             mContent.restyle();
             mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), paneTint(this));
+            mBar.setCase(mRetroCase);
             mBar.setGround(mContent.dragGroundColour());
             mBar.prepare();
             invalidate();
@@ -8916,10 +9006,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mDragged = null;
         }
 
+        @Nullable private com.termux.app.chrome.RetroCaseSkin.Cabinet mCabinet;
+
         /** The corner that sizes it: two short strokes, drawn over the content. */
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
+            if (mContent.mGround == PaneFrame.GROUND_SHELL) {
+                boolean atBottom = mBar.atBottom();
+                mCabinet = drawCabinet(canvas, mCabinet, getWidth(), getHeight(), atBottom ? 0f : titleBarPx(),
+                    atBottom ? titleBarPx() : 0f, 1f);
+            }
             mBar.draw(canvas);
             mContent.drawBarTint(canvas);
             // The sizing corner stands above a bottom bar, not on it.

@@ -34,6 +34,11 @@ public final class KeyboardColours {
         /** The Linux window the keyboard types into now; 0 for none. */
         long typedWindow();
 
+        /** The equipment the keyboard is part of now ({@code RetroCase}), whose colours it wears before a window's. */
+        @Nullable default ScreenColours plastic() {
+            return null;
+        }
+
         boolean keyboardShown();
 
         /** Whether the keyboard stands under the window or is on its way there or back. */
@@ -71,6 +76,8 @@ public final class KeyboardColours {
             }
         };
     @Nullable private ScreenColours mWorn;
+    /** What is worn, or was last, is the equipment's plastic: it is the keyboard's own, and nothing of it shows under a window. */
+    private boolean mPlastic;
     @Nullable private ValueAnimator mFade;
     /** What is on screen now, a fade's step included. */
     @ColorInt private int mBed;
@@ -95,12 +102,12 @@ public final class KeyboardColours {
 
     /** How much of the bed's colour the screen under the window wears now, 0 to 1. */
     public float under() {
-        return mUp * mShare;
+        return mPlastic ? 0f : mUp * mShare;
     }
 
     /** Whether the colour is there, on its way in or out: from the moment the keyboard starts up. */
     public boolean underShows() {
-        return (mStands && mWorn != null) || under() > 0f;
+        return (mStands && mWorn != null && !mPlastic) || under() > 0f;
     }
 
     /**
@@ -108,7 +115,7 @@ public final class KeyboardColours {
      * is down: whole at once, but for a colour that goes while the keyboard stays.
      */
     public float underLeft() {
-        return mWorn == null ? mShare : 1f;
+        return mPlastic ? 0f : mWorn == null ? mShare : 1f;
     }
 
     /**
@@ -117,14 +124,22 @@ public final class KeyboardColours {
      */
     @ColorInt
     public int underInk() {
-        boolean stands = mUp >= 0.5f && (mFade == null ? mWorn != null : mShare >= 0.5f);
+        boolean stands = !mPlastic && mUp >= 0.5f && (mFade == null ? mWorn != null : mShare >= 0.5f);
         return stands ? mInk : 0;
     }
 
     /** The focus, the keyboard or its theme changed: compares, and does nothing when nothing did. */
     public void sync() {
         rise();
-        long id = mHost.ownColours() ? 0L : mHost.typedWindow();
+        boolean own = mHost.ownColours();
+        ScreenColours plastic = own ? null : mHost.plastic();
+        if (plastic != null) {
+            mPlastic = true;
+            mHost.follow(0L, false);
+            wear(plastic);
+            return;
+        }
+        long id = own ? 0L : mHost.typedWindow();
         mHost.follow(id, id != 0L && mHost.keyboardShown());
         ScreenColours seen = id == 0L ? null : mSeen.get(id);
         // A window not seen yet: the keyboard waits as it is for the picture asked for just now.
@@ -175,6 +190,7 @@ public final class KeyboardColours {
     private void wear(@Nullable ScreenColours next) {
         if (next == mWorn || (next != null && next.looksLike(mWorn))) return;
         mWorn = next;
+        if (next != null) mPlastic = next.keyFootDp > 0f;
         ValueAnimator running = mFade;
         mFade = null;
         if (running != null) running.cancel();

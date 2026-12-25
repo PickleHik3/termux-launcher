@@ -555,6 +555,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (changed && mView.getWidth() > 0) render();
     }
 
+    /** The panes are the screens of {@code skin}'s equipment; asked again whenever it changed what it wears. */
+    public void setRetroCase(@NonNull com.termux.app.chrome.RetroCaseSkin skin) {
+        mView.setRetroCase(skin);
+    }
+
+    /** The screen effect's lines, which a pane that is no terminal wears while the panes stand in cases. */
+    public void setRetroLines(@Nullable com.termux.app.chrome.RetroVeilView lines) {
+        mView.setRetroLines(lines);
+    }
+
+    /** Fills {@code into} with the screen rects, four numbers each, of the bare panes that draw their own lines. */
+    public int bareScreens(@NonNull float[] into) {
+        return mView.bareScreens(into);
+    }
+
     /** Every attached Linux window takes its opacity (its app's own, else the global one). */
     private void applyLinuxLooks() {
         for (Long id : mAttached) {

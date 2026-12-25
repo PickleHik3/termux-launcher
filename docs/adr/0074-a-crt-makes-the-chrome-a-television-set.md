@@ -1,0 +1,46 @@
+---
+status: accepted
+date: 2026-12-26
+---
+
+# A CRT makes the chrome a television set, and only the panes are screens
+
+[ADR 0070](0070-a-screen-effect-is-one-layer-over-the-screen.md) laid a CRT's lines over the whole
+Workspace and left the Dock, bars and keyboard in their glass. The developer missed what the old
+deck look gave: a stack of equipment, a television over a recorder. Lines over a glass Dock do not
+say that; a set is solid, and only its screen has lines. So 0070's points 1, 4 and 5 no longer hold
+for the CRT effects. TFT grid and Starfield keep 0070 whole.
+
+1. **The case** (`RetroCase`) is the palette of the plastic: bed, well, key, lamp, display. It is
+   worked out from the theme's raised panel, so light, dark and Material You each get their own.
+   `RetroCase.of` answers null for an effect that is not a television, and null is the whole
+   off-switch: there is no setting of its own.
+2. **One skin paints it** (`RetroCaseSkin`, one per window). A surface never draws plastic itself:
+   it asks for a piece by what it is, a slab, a well, a key, a display or a cabinet. A new Dock
+   widget therefore picks one of the five and is done.
+   - *Slab*: the Dock, top row, status bar, keyboard bed.
+   - *Well*: what holds icons (the pinned and frequent apps).
+   - *Key*: what a finger presses; lit in the lamp's colour while it is on.
+   - *Display*: what is read. Dark glass, everything on it in the tube's one colour.
+   - *Cabinet*: the frame round a pane.
+3. **It follows the slide.** `RetroCaseSkin#share` is 0 on Home and 1 on a Workspace, from the same
+   place the veil's fade came from, and the pieces fade over the glass by it. Home's Dock and
+   widgets stay glass; a Float there keeps its cabinet.
+4. **The lines are the panes' own.** With a case worn the screen veil's share is 0 and each pane
+   draws its lines, as a Float on Home always did. A pane that is no terminal (a Linux window, the
+   Display) borrows the veil's painter for its own box (`RetroVeilView#drawOver`). A bare window's
+   picture runs on round the screen, so a second veil lies on the ground, under the panes and the
+   chrome (`retro_ground`), leaves out the bare panes and comes and goes with how bare the window is:
+   there is no seam at the Dock or the status bar.
+5. **A cabinet takes no room from a terminal.** It is drawn in the edge the text already keeps
+   clear, so turning an effect on still never resizes one. A bare pane, a Linux window and the
+   Display have none.
+6. **The keyboard is plastic before it is anything else**, except where the user chose its colours:
+   those stay, as they do over a window's colours.
+
+## Considered
+
+- **The old deck look's code**: it was laid out for a status bar on every page and one fixed Dock,
+  and each surface painted its own share of it.
+- **A switch for the solid Dock**: one more setting for a look nobody wants half of.
+- **The lines over the plastic too**: it reads as a picture of a set, not as a set.

@@ -2045,7 +2045,15 @@ public final class TermuxInAppKeyboard {
         endGlassBlend();
         if (mDestroyed || mKeyboardView == null) return;
         mKeyboardView.setPaletteColors(recordedPalette());
+        applyKeyFoot();
         if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
+    }
+
+    /** The keys stand on the foot the worn colours give them ({@link ScreenColours#keyFootDp}). */
+    private void applyKeyFoot() {
+        ScreenColours screen = mScreenColours;
+        mKeyboardView.setKeyFoot(screen == null ? 0f : screen.keyFootDp
+            * mKeyboardView.getResources().getDisplayMetrics().density);
     }
 
     /**
@@ -2299,6 +2307,7 @@ public final class TermuxInAppKeyboard {
         }
         mAppliedPaletteInputs = paletteInputs;
         mKeyboardView.setPalette(recordedPalette());
+        applyKeyFoot();
         if (mKeyPopup != null) mKeyPopup.refresh(mScreenColours);
         mAppliedPaletteSignature = InAppKeyboardPaletteFactory.signature(
             requireContainer().getContext());
