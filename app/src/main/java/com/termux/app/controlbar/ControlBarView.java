@@ -519,11 +519,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     static final float TOOL_DP = 40f;
     /**
      * What a rail cell takes down the rail while the rail is short (typing in landscape): a tool's
-     * glyph and a little air. Longer cells are spread evenly, and on a shorter rail the glyphs close up
-     * until they touch; past that the rail scrolls, its cells at least this long again. See
-     * {@link DockButtonRows#railGrid}.
+     * glyph and a little air. Longer cells are spread evenly, and on a shorter rail the buttons close up
+     * to {@link #RAIL_BUTTON_LEAST_DP}; past that the rail scrolls, its cells at least this long again.
+     * See {@link DockButtonRows#railGrid}.
      */
     static final float RAIL_CELL_MIN_DP = 28f;
+    /** The least a button takes down a short rail: any less and a thumb hits its neighbour. */
+    private static final float RAIL_BUTTON_LEAST_DP = 24f;
     /** How far in from an end with more past it a rail that scrolls fades: half a cell. */
     private static final float RAIL_FADE_DP = RAIL_CELL_MIN_DP / 2f;
     static final float INNER_GAP_DP = 6f;
@@ -3224,10 +3226,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             && !gridHoldsOwnPlace(grid);
         float x = cardPad;
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
-        // Too short for its icons even closed up, the rail keeps them at their size and scrolls.
+        // Too short for its buttons even closed up, the rail keeps them at their size and scrolls.
         float room = bottom - top;
         DockButtonRows.RailFit fit = new DockButtonRows.RailFit(room, dp(RAIL_CELL_MIN_DP),
-            dp(ToolDrawer.TOOL_ICON_DP), dp(DockButtonLook.APP_ICON_DP));
+            dp(RAIL_BUTTON_LEAST_DP), dp(DockButtonLook.APP_ICON_DP));
         float length = mButtonRows.railLength(typing, mDockPage, givesWay, fit);
         mRail.fit(length - room, fit.scrolled, dp(RAIL_FADE_DP));
         bottom = top + length;

@@ -433,22 +433,22 @@ public final class DockButtonRows {
         final float room;
         /** A cell at its size on a short rail. */
         final float full;
-        /** The least a short rail presses a button to: its glyph or its legend's line, or an App button's icon. */
-        final float glyph;
+        /** The least a short rail presses a button to: what a thumb can hit, or an App button's icon. */
+        final float least;
         final float appIcon;
         /** A cell of a rail that scrolls: so long that the last one in view is cut in half, which says there is more. */
         final float scrolled;
         /** The most the A–Z letters take of a rail that scrolls: they keep every touch, so a button shows beside them to scroll by. */
         final float letters;
 
-        RailFit(float room, float full, float glyph, float appIcon) {
+        RailFit(float room, float full, float least, float appIcon) {
             this.room = room;
             this.full = full;
-            this.glyph = Math.min(full, glyph);
+            this.least = Math.min(full, least);
             this.appIcon = Math.min(full, appIcon);
             int whole = full > 0f ? (int) Math.floor(room / full - 0.5f) : 0;
             this.scrolled = whole > 0 ? room / (whole + 0.5f) : full;
-            this.letters = Math.max(this.glyph, room - this.scrolled);
+            this.letters = Math.max(this.least, room - this.scrolled);
         }
     }
 
@@ -456,14 +456,14 @@ public final class DockButtonRows {
     private enum RailRoom {
         /** Every button and block at its full cell; the apps and the window marks ask nothing and take what is left. */
         FULL,
-        /** As {@link #FULL}, the buttons closed up to their icons. */
+        /** As {@link #FULL}, the buttons closed up as far as they go. */
         LEAST,
         /** The rail scrolls, so nothing is short: the apps, the marks and the letters ask for their cells too. */
         SCROLLED
     }
 
     /**
-     * How long the rail's columns run, px: the room that shows while every icon fits there, else as long
+     * How long the rail's columns run, px: the room that shows while every button fits there, else as long
      * as the longest column needs with everything at its size, and the rail scrolls ({@link RailScroll}).
      * Column {@code without} is left out (-1 for none).
      */
@@ -479,7 +479,7 @@ public final class DockButtonRows {
         return length;
     }
 
-    /** Whether page {@code page} of {@code row} does not fit the rail with its icons whole. */
+    /** Whether page {@code page} of {@code row} does not fit the rail with its buttons closed up. */
     private static boolean railOverflows(@NonNull DockRow row, int page, @NonNull RailFit fit) {
         return sum(railNeeds(row, page, fit, RailRoom.LEAST)) > fit.room + 0.5f;
     }
@@ -487,7 +487,7 @@ public final class DockButtonRows {
     /**
      * Where page {@code page} of {@code row}'s units land down a rail column from {@code top} to
      * {@code bottom} ({@link DockGrid#squeezed}), {@link #railLength} apart: every button and block
-     * keeps a glyph's room across its units, and the app deck, the window marks and empty room give
+     * keeps its room across its units, and the app deck, the window marks and empty room give
      * what a short rail lacks. The blocks are read as the rail draws them: the first page's, a Status
      * item as its pieces.
      */
@@ -507,7 +507,7 @@ public final class DockButtonRows {
         for (DockItem item : row.itemsOf(page)) {
             if (item.isBlock()) continue;
             need(needs, item, room != RailRoom.LEAST ? full
-                : DockButtonLook.face(item.button()) == DockButtonLook.Face.APP_ICON ? fit.appIcon : fit.glyph);
+                : DockButtonLook.face(item.button()) == DockButtonLook.Face.APP_ICON ? fit.appIcon : fit.least);
         }
         for (DockItem item : row.itemsOf(0)) {
             if (!item.isBlock()) continue;

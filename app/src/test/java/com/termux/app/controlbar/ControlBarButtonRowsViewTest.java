@@ -235,14 +235,18 @@ public class ControlBarButtonRowsViewTest {
     }
 
     private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout) {
+        return shortRail(layout, 90);
+    }
+
+    private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout, int height) {
         ControlBarView view = bar(DockButtonRows.of(layout, ControlBarPlacement.Place.WORKSPACE), true);
         view.setSwipeNavigates(true);
         view.setKeyTarget(true);
         view.setForm(ControlBarForm.RAIL);
         // On screen, or no frame of a glide would run.
-        activity.setContentView(view, new android.view.ViewGroup.LayoutParams(60, 90));
+        activity.setContentView(view, new android.view.ViewGroup.LayoutParams(60, height));
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        assertEquals(90, view.getHeight());
+        assertEquals(height, view.getHeight());
         heard.clear();
         return view;
     }
@@ -290,6 +294,26 @@ public class ControlBarButtonRowsViewTest {
             last.bottom + view.contentTopPx(), 1f);
         for (int i = 0; i < 5; i++) drag(view, 10f, 80f);
         assertEquals("and back at the first", 0f, view.contentTopPx(), 0f);
+    }
+
+    /**
+     * The developer's phone, 12-25: with the phone sideways and the launcher's keyboard up, eight
+     * buttons closed up to 20 dp each, hard to hit with a thumb. The shipped six fit there as they are.
+     */
+    @Test
+    public void buttonsScrollBeforeTheyAreTooSmallForAThumb() {
+        com.termux.app.controlbar.dock.DockLayout eight = DockButtonRowsTest.eightButtons();
+        com.termux.app.controlbar.dock.DockLayout six = com.termux.app.controlbar.dock.DockLayout.of(
+            java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
+                com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, eight.rows().get(0).itemsOf(0).subList(0, 6))));
+        int keyboardUp = 165 + 2 * Math.round(ControlBarView.SIDE_PAD_DP);
+        assertTrue("eight scroll", shortRail(eight, keyboardUp).railScrolls());
+        assertFalse("six fit", shortRail(six, keyboardUp).railScrolls());
+        for (int height = 260; height >= 90; height -= 10) {
+            for (RectF cell : shortRail(eight, height).mButtonCells) {
+                assertTrue(cell + " in " + height, cell.height() >= 23.9f);
+            }
+        }
     }
 
     /** Office emulator, 12-25: flicking down the Dock brought the four-arrow button under the finger, and the next flick left the Workspace. */
