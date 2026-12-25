@@ -4765,7 +4765,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 && now.movesFrom(before, mBareFrontPage == current)) {
                 // To full screen a pane grows over the others and the bars' room, and back into its place.
                 boolean full = now.turnsFull(before);
-                boolean split = !full && now.front.size() > 1 && !bareNow.contains(state.focused);
+                // A split may be what ended full screen.
+                boolean split = now.front.size() > 1 && !bareNow.contains(state.focused);
                 if (!full || mView.getWidth() == mFullScreenSlideWidth) {
                     mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused), full,
                         now.uncovers(before) ? before.row : null);

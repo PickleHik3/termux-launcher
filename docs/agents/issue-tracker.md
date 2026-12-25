@@ -2,7 +2,7 @@
 
 Issues and specs for this repo live as GitHub issues on **`PickleHik3/termux-launcher`**. Use the `gh` CLI for all operations.
 
-**Always pass `-R PickleHik3/termux-launcher`.** This clone has an `upstream` remote pointing at `termux/termux-app`, and bare `gh` resolves to it (see AGENTS.md, "The five ways to hurt yourself"). Every command below is written without the flag for brevity; add it every time.
+**Always pass `-R PickleHik3/termux-launcher`.** This clone has an `upstream` remote pointing at `termux/termux-app`, and bare `gh` resolves to it (see AGENTS.md, "Hazards"). Every command below is written without the flag for brevity; add it every time.
 
 ## Conventions
 

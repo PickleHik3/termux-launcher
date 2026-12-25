@@ -130,8 +130,9 @@ under it.
 This list is for Android, the emulator and other apps. A quirk of our own app is a bug: fix it or
 file it, and link the issue here.
 
-- The emulator renders on the CPU: judge looks there, never motion or frame time. Injected swipes
-  release with zero velocity (use 600-800 ms for page drags; read the end state, not the fling).
+- Judge how a motion looks on `office` or `omen`, which have a GPU (`app-driver.sh film`; `emu` and
+  `emu2` render on the CPU), and frame times only on pong. Injected swipes release with zero velocity
+  (use 600-800 ms for page drags; read the end state, not the fling).
   `input swipe` waits for each event, so a busy emulator skips moves: a short corner swipe on the keyboard
   then types the key itself. Make it 230 px or longer.
 - `ad ui` does not see dialogs or popups, can be empty right after a launch, and truncates terminal
