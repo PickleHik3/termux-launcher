@@ -182,9 +182,12 @@ final class DockButtonDrawer {
      */
     static boolean capped(@NonNull DockButtonLook.Face face, @NonNull RectF cell, @NonNull List<RectF> pills) {
         if (face == DockButtonLook.Face.ACTION_ICON)
-            for (RectF pill : pills)
+            // By index: this runs for each button of each frame.
+            for (int i = 0; i < pills.size(); i++) {
+                RectF pill = pills.get(i);
                 if (pill instanceof DockPlate && ((DockPlate) pill).holdsTool
                     && pill.contains(cell.centerX(), cell.centerY())) return false;
+            }
         return face != DockButtonLook.Face.APP_ICON;
     }
 
