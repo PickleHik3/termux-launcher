@@ -99,16 +99,14 @@ final class StatusItemCells {
                 RectF pill = pills.get(p);
                 if (!pill.contains(cell.rect.centerX(), cell.rect.centerY())) continue;
                 float pad = DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, plateHeightPx, mShape));
-                cell.padStart = Math.abs(cell.rect.left - pill.left) < EDGE_SLOP_PX ? pad : 0f;
-                cell.padEnd = Math.abs(cell.rect.right - pill.right) < EDGE_SLOP_PX ? pad : 0f;
+                cell.padStart = DockPlate.padAtEnd(pill.left - cell.rect.left, pad);
+                cell.padEnd = DockPlate.padAtEnd(cell.rect.right - pill.right, pad);
                 cell.takePads();
                 break;
             }
         }
     }
 
-    /** How near a cell's side stands to a plate's end to count as at it, px. */
-    private static final float EDGE_SLOP_PX = 0.5f;
     @NonNull private final RectF mShape = new RectF();
 
     int count() {

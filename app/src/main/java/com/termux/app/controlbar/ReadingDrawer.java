@@ -1589,9 +1589,11 @@ final class ReadingDrawer {
         // Memory at 2×1 and font scale 1.3 read "76%" cut at its "%"); the pair centres on the wider
         // of the number and the meter.
         float textWidth = readingTextWidth(text);
-        float textScale = GlyphLineFit.fitScale(textWidth, room);
-        float column = Math.max(meter, textWidth * textScale);
         float thick = dp(ReadingMeter.THICK_DP);
+        // In a low cell (the top row, turned on its side) it shrinks too, or the meter lies on the capsule's edge.
+        float textScale = Math.min(GlyphLineFit.fitScale(textWidth, room), GlyphLineFit.fitScale(textHeight(),
+            cell.height() - 2f * itemEdgePx() - dp(ITEM_GAP_DP) - thick));
+        float column = Math.max(meter, textWidth * textScale);
         float textHeight = textHeight() * textScale;
         float left = cell.centerX() - (glyph + gap + column) / 2f;
         float cy = cell.centerY();

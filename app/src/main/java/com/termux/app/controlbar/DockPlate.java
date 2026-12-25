@@ -62,6 +62,18 @@ final class DockPlate extends RectF {
         return Math.max(0f, cornerPx) * END_PAD_OF_CORNER;
     }
 
+    /**
+     * What an item keeps from its own edge to stand {@code padPx} in from the plate's end, when its
+     * edge stands {@code pastPx} past that end (negative: short of it). The group at the row's end
+     * has a plate that stops short of its last cell by the row's air, so an edge past the end counts.
+     */
+    static float padAtEnd(float pastPx, float padPx) {
+        return pastPx > -END_SLOP_PX ? padPx + Math.max(0f, pastPx) : 0f;
+    }
+
+    /** How near a plate's end an item's edge is at it. */
+    private static final float END_SLOP_PX = 0.5f;
+
     /** How much of a plate's corner an item at its end keeps clear ({@link #endPadPx}). */
     static final float END_PAD_OF_CORNER = 0.5f;
 

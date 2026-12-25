@@ -45,6 +45,20 @@ public class StatusItemCellsPlateTest {
         assertEquals("touch keeps the whole cell", 0f, cells.get(0).rect.left, DELTA);
     }
 
+    /** The top row's last group: "100%" ran into its plate's round end. */
+    @Test
+    public void theLastItemInTheRowClearsAPlateThatStopsShortOfIt() {
+        StatusItemCells cells = new StatusItemCells();
+        cells.add(DockBlock.MEMORY, 0f, 0f, 50f, 40f);
+        cells.add(DockBlock.BATTERY, 52f, 0f, 106f, 40f);
+        List<RectF> pills = new ArrayList<>();
+        pills.add(new DockPlate(0f, 0f, 102f, 40f, 1, 2f));
+
+        cells.padOnPlates(0, pills, 0, PLATE);
+
+        assertEquals(102f - DockPlate.endPadPx(PLATE / 2f), cells.get(1).drawn.right, DELTA);
+    }
+
     @Test
     public void anItemOffAnyPlateKeepsItsCells() {
         StatusItemCells cells = new StatusItemCells();

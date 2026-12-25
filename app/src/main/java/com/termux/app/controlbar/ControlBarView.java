@@ -3366,9 +3366,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         for (int p = Math.max(0, pillsFrom); p < mButtonPills.size(); p++) {
             RectF pill = mButtonPills.get(p);
             if (!pill.contains(centreX, centreY)) continue;
-            float end = start ? pill.left : pill.right;
-            if (Math.abs(edgePx - end) >= 0.5f) return 0f;
-            return DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, dp(DockButtonLook.PLATE_DP), mPillEndShape));
+            float past = start ? pill.left - edgePx : edgePx - pill.right;
+            return DockPlate.padAtEnd(past,
+                DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, dp(DockButtonLook.PLATE_DP), mPillEndShape)));
         }
         return 0f;
     }
