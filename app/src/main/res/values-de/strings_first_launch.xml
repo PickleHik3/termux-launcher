@@ -29,5 +29,5 @@
     <string name="first_launch_review_total_at_least">Mindestens %1$s herunterzuladen</string>
     <string name="first_launch_review_follow_line">Du kannst Trmx nutzen, während das installiert wird.</string>
     <string name="first_launch_review_choices">Deine Auswahl</string>
-    <string name="first_launch_review_shell_installs">Das jetzt offene Terminal bleibt, wie es ist; neue nutzen es, sobald es installiert ist.</string>
+    <string name="first_launch_review_shell_installs">Das jetzt offene Terminal bleibt, wie es ist; neue nutzen sie, sobald sie installiert ist.</string>
 </resources>

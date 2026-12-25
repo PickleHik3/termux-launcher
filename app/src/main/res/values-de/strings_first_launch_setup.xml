@@ -39,7 +39,7 @@
     <string name="first_setup_shell_heading">Dein Terminal, wie du es magst</string>
     <string name="first_setup_shell_trmx_title">Trmx-Einrichtung</string>
     <string name="first_setup_shell_trmx_line">Prompt und Dateifarben, die deiner Material-Palette folgen, in der Fish-Shell.</string>
-    <string name="first_setup_shell_trmx_later">Wird nach der Einrichtung installiert. Neue Terminals nutzen es, sobald es bereit ist.</string>
+    <string name="first_setup_shell_trmx_later">Wird nach der Einrichtung installiert. Neue Terminals nutzen sie, sobald sie bereit ist.</string>
     <string name="first_setup_shell_trmx_keeps_config">Fügt Prompt und Tools hinzu. Deine eigene config.fish bleibt, wie sie ist.</string>
     <string name="first_setup_shell_trmx_in_use">Das hast du jetzt.</string>
     <string name="first_setup_shell_stock_title">Frisch beginnen</string>

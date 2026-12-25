@@ -96,7 +96,6 @@ final class SceneStage extends ViewGroup {
         stop();
         DemoClipView clip = new DemoClipView(getContext());
         clip.setClip(scene.clip());
-        clip.setSound(scene == FlowScene.ON_DEVICE);
         clip.setPlayOnce(() -> mPlay.setVisibility(View.VISIBLE));
         mClip = clip;
         // Under the play mark, which comes back at the end over the last frame.

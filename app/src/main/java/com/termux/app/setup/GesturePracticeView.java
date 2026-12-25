@@ -61,12 +61,12 @@ final class GesturePracticeView extends LinearLayout {
     @NonNull private final FrameLayout mSurface;
     @NonNull private final FrameLayout mScene;
     @NonNull private final DockView mDock;
-    /** The top bar, where the layout puts the Workspace number and the windows' marks there. */
     static final DockAct OVERVIEW = DockAct.action("overview.toggle");
     static final DockAct NEW_TERMINAL = DockAct.action(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL));
     /** What a narrow phone's Dock has room for beside each other. */
     static final int MOST_BUTTONS = 6;
 
+    /** The top bar, where the layout puts the Workspace number and the windows' marks there. */
     @NonNull private final LinearLayout mTop;
     private final boolean mStatusOnTop;
     @NonNull private final List<DockAct> mButtons;

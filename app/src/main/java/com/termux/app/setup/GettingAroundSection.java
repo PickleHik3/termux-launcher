@@ -139,7 +139,10 @@ final class GettingAroundSection implements SetupSection {
         return rowWith(workspace, item -> item.isBlock() && item.block() == DockBlock.PLACE);
     }
 
-    /** The launcher's actions on the Dock's row that has the most of them, as many as the practice draws. */
+    /**
+     * The launcher's actions on the Dock's row that has the most of them, as many as the practice draws.
+     * The two it is tried with are there wherever the Dock has them.
+     */
     @NonNull
     static List<DockAct> buttons(@NonNull DockLayout workspace) {
         List<DockAct> most = new ArrayList<>();
@@ -147,16 +150,31 @@ final class GettingAroundSection implements SetupSection {
             if (row.isTop()) continue;
             List<DockAct> here = new ArrayList<>();
             for (DockItem item : row.itemsOf(0))
-                if (!item.isBlock() && item.button().tap().kind() == DockAct.Kind.ACTION
-                    && here.size() < GesturePracticeView.MOST_BUTTONS) here.add(item.button().tap());
+                if (!item.isBlock() && item.button().tap().kind() == DockAct.Kind.ACTION)
+                    here.add(item.button().tap());
             if (here.size() > most.size()) most = here;
         }
-        return most;
+        List<DockAct> tried = new ArrayList<>();
+        for (DockAct act : new DockAct[] {GesturePracticeView.NEW_TERMINAL, GesturePracticeView.OVERVIEW})
+            if (has(workspace, act)) tried.add(act);
+        List<DockAct> drawn = new ArrayList<>();
+        int room = GesturePracticeView.MOST_BUTTONS - tried.size();
+        for (DockAct act : most) {
+            boolean keep = tried.remove(act);
+            if (!keep && room <= 0) continue;
+            if (!keep) room--;
+            drawn.add(act);
+        }
+        drawn.addAll(tried);
+        return drawn;
     }
 
     /** Whether a tap somewhere on this Dock is {@code tool}. */
     static boolean hasTool(@NonNull DockLayout workspace, @NonNull ControlBarTool tool) {
-        DockAct act = DockAct.action(ControlBarToolOrder.id(tool));
+        return has(workspace, DockAct.action(ControlBarToolOrder.id(tool)));
+    }
+
+    private static boolean has(@NonNull DockLayout workspace, @NonNull DockAct act) {
         return rowWith(workspace, item -> !item.isBlock() && item.button().tap().equals(act)) != null;
     }
 
