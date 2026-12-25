@@ -114,7 +114,18 @@ final class FoldTabRowView extends FrameLayout {
         float y = mRideY + mRiseY;
         boolean moved = y != getTranslationY();
         super.setTranslationY(y);
-        if (!moved) return;
+        if (moved) redrawPills();
+    }
+
+    @Override
+    public void setTranslationX(float translationX) {
+        boolean moved = translationX != getTranslationX();
+        super.setTranslationX(translationX);
+        if (moved) redrawPills();
+    }
+
+    /** Their glass shows what is behind where they stand: a move alone redraws nothing. */
+    private void redrawPills() {
         for (int i = 0; i < mPills.size(); i++) mPills.get(i).invalidate();
         invalidate();
     }

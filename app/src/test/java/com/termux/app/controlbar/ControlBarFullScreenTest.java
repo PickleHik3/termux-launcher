@@ -382,6 +382,8 @@ public class ControlBarFullScreenTest {
                 float half = rail.getTranslationX() / gone;
                 assertTrue("on its way: " + half, half > 0.02f && half < 0.98f);
                 assertEquals("sideways alone", 0f, rail.getTranslationY(), 0f);
+                assertEquals("the folded tabs' column beside it", rail.getTranslationX(),
+                    ((ControlBarView) rail).foldRow().getTranslationX(), 0f);
                 main.idleFor(Duration.ofSeconds(1));
                 assertEquals(!goes, barShown());
                 assertEquals(0f, rail.getTranslationX(), 0f);
