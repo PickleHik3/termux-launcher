@@ -269,7 +269,7 @@ INSTALLS=""
 if [[ " ${EDITIONS[*]} " == *" trmx "* ]]; then
     prev_trmx="$(prev_tag_of trmx)"
     if [ -z "$prev_trmx" ]; then trmx_installs="the Trmx edition, whose first drop this is"; else
-        trmx_installs="$(git diff --name-only "$prev_trmx...$(src_of trmx)" -- repath app/src/main/assets/repath \
+        trmx_installs="$(git diff --name-only "$prev_trmx" "$(src_of trmx)" -- repath app/src/main/assets/repath \
             app/src/main/java/com/termux/app/RepathTool.java app/src/main/java/com/termux/app/TermuxInstaller.java)"
     fi
     INSTALLS="$(printf '%s\n%s\n' "$INSTALLS" "$trmx_installs" | sed '/^$/d' | sort -u)"
