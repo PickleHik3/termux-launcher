@@ -151,6 +151,20 @@ final class ReadingDrawer {
         return height;
     }
 
+    /** The empty height at the top of that line, over its digits. */
+    private float airOverDigits() {
+        Typeface was = mText.getTypeface();
+        float size = mText.getTextSize();
+        mText.setTypeface(mKit.readingFace);
+        mText.setTextSize(mKit.sp(BarType.READING_SP));
+        mText.getFontMetrics(mMetrics);
+        mText.getTextBounds("0", 0, 1, mKit.iconBounds);
+        float air = mKit.iconBounds.top - mMetrics.ascent;
+        mText.setTypeface(was);
+        mText.setTextSize(size);
+        return Math.max(0f, air);
+    }
+
     /**
      * One body glyph centred on {@code (cx, cy)}: its body in a dim track, the same body filled from
      * the bottom to {@code step} in {@code fill}, then its outline.
@@ -1607,15 +1621,19 @@ final class ReadingDrawer {
         // of the number and the meter.
         float textWidth = readingTextWidth(text);
         float thick = dp(ReadingMeter.THICK_DP);
-        // In a low cell (the top row, turned on its side) it shrinks too, or the meter lies on the capsule's edge.
-        float textScale = Math.min(GlyphLineFit.fitScale(textWidth, room), GlyphLineFit.fitScale(textHeight(),
-            cell.height() - 2f * itemEdgePx() - dp(ITEM_GAP_DP) - thick));
+        // In a low cell (the top row, turned on its side) the pair keeps clear of the capsule's rim: the air
+        // over the digits stands in it, and the number shrinks if that is not enough.
+        float edge = DockMetrics.edgePx(itemNumberPx()) + dp(DockButtonRows.ITEM_AIR_DP);
+        float under = dp(ITEM_GAP_DP) + thick;
+        float overDigits = airOverDigits();
+        float textScale = Math.min(GlyphLineFit.fitScale(textWidth, room), GlyphLineFit.fitScale(
+            textHeight() - overDigits, cell.height() - 2f * edge - under));
         float column = Math.max(meter, textWidth * textScale);
         float textHeight = textHeight() * textScale;
         float left = cell.centerX() - (glyph + gap + column) / 2f;
         float cy = cell.centerY();
         drawItemGlyph(canvas, block, left + glyph / 2f, cy, glyph, glyphs);
-        float top = cy - (textHeight + dp(ITEM_GAP_DP) + thick) / 2f;
+        float top = Math.min(cy - (textHeight + under) / 2f, cell.bottom - edge - under - textHeight);
         float meterLeft = left + glyph + gap;
         drawWords(canvas, text, meterLeft, top, mKit.sp(BarType.READING_SP) * textScale, mKit.readingFace, mKit.ink,
             Paint.Align.LEFT);
