@@ -3917,6 +3917,22 @@ public class TilingDesktopTest {
         }
     }
 
+    /** The tint over its glass kept the round corners it was made with: the bare wallpaper stood in the square ones. */
+    @Test public void aPanesTintSquaresOffWithIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        android.graphics.drawable.GradientDrawable tint = new android.graphics.drawable.GradientDrawable();
+        tint.setCornerRadius(pane.haloCornerPx());
+        assertTrue("round in its place", tint.getCornerRadius() > 0f);
+        pane.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {tint}));
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0.5f);
+        assertEquals("on the way", pane.haloCornerPx(), tint.getCornerRadius(), 0.01f);
+        holdAt(desktop, 1f);
+        assertEquals("square there", 0f, tint.getCornerRadius(), 0.01f);
+    }
+
     /** What a Display that is not running shows: a card in the middle. */
     private final class Card extends View implements CentredCard {
         float dx;
