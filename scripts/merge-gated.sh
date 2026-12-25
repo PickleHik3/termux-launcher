@@ -189,7 +189,8 @@ if ! git -C "$CHECK" -c rerere.enabled=false merge --no-ff "$sha" -m "$message" 
 fi
 after=$(git -C "$CHECK" rev-parse HEAD)
 
-if ! "$CHECK/scripts/contract-tests.sh" --build "${patterns[@]}" 9>&-; then
+# SHARE_BUILD: the first build of each new worktree starts from what this one leaves in the build cache (app/build.gradle).
+if ! SHARE_BUILD=1 "$CHECK/scripts/contract-tests.sh" --build "${patterns[@]}" 9>&-; then
     log=$CHECK/build/merge-failed-${branch//\//-}.log
     cp "$CHECK/build/contract-tests.log" "$log" 2> /dev/null && echo "log kept: $log"
     echo "NOT merged: the checks failed. To see it, merge $from into $branch in its own worktree"

@@ -1,6 +1,8 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.DockSwipePolicy.Answer;
 import com.termux.app.controlbar.DockSwipePolicy.Start;
@@ -125,5 +127,18 @@ public class DockSwipePolicyTest {
         assertEquals(Dir.DOWN, DockSwipePolicy.step(Dir.UP, true));
         assertEquals(Dir.UP, DockSwipePolicy.step(Dir.DOWN, true));
         assertEquals(Dir.NONE, DockSwipePolicy.step(Dir.NONE, true));
+    }
+
+    /** On a side Dock with more than fits, up and down scroll it; what is hidden below comes before a key's second. */
+    @Test
+    public void aSwipeAlongADockThatScrollsScrollsIt() {
+        for (Dir way : new Dir[] {Dir.UP, Dir.DOWN}) {
+            assertTrue(way.toString(), DockSwipePolicy.scrolls(false, false, false, way));
+            assertFalse("page numbers with more past an end slide themselves", DockSwipePolicy.scrolls(true, false, true, way));
+        }
+        assertTrue("more below", DockSwipePolicy.scrolls(false, true, true, Dir.UP));
+        assertFalse("its own at the end", DockSwipePolicy.scrolls(false, true, false, Dir.UP));
+        assertTrue("back up", DockSwipePolicy.scrolls(false, true, false, Dir.DOWN));
+        assertFalse("sideways", DockSwipePolicy.scrolls(false, false, true, Dir.LEFT));
     }
 }

@@ -15,7 +15,7 @@ setup() { # a repo on `main` with an origin and the branches a, b, bad (own file
     cat > scripts/contract-tests.sh <<'S'
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p build; head=$(git rev-parse HEAD); echo "check $head" | tee -a build/contract-tests.log
+mkdir -p build; head=$(git rev-parse HEAD); echo "check $head share=${SHARE_BUILD:-0}" | tee -a build/contract-tests.log
 sleep "${STUB_SLEEP:-0}"
 [ "$(git rev-parse HEAD)" = "$head" ] || { echo "the tree moved under the build"; exit 1; }
 [ ! -e bad ]
@@ -41,6 +41,7 @@ until_checking() {
 case_push() {
     out=$(mg a); is "exit" $? 0; is "origin has it" "$(subjects origin/main)" "Merge a,base"
     is "so has the checkout" "$(at main) $(cat a)" "$(at origin/main) a"
+    has "its build is shared through the cache" "$(cat "$C/build/contract-tests.log")" "share=1"
     out=$(mg a); is "again: exit" $? 0; has "again: nothing to do" "$out" "already in main"
 }
 case_two_at_once() {

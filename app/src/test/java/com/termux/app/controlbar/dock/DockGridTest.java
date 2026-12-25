@@ -83,7 +83,7 @@ public class DockGridTest {
     public void aShortRailColumnKeepsEachGlyphsRoomAndTheDeckGives() {
         // 10 cells in 300 px with no gaps: 30 px each, short of a 40 px glyph. The four tools keep
         // 40 px and the deck shares the 140 px left.
-        DockGrid grid = DockGrid.squeezed(0f, 300f, 0f, newDeckPill());
+        DockGrid grid = DockGrid.squeezed(0f, 300f, 0f, newDeckPill(), new float[10]);
         assertEquals(0f, grid.from(0), 0.001f);
         assertEquals(40f, grid.to(0, 1), 0.001f);
         assertEquals(40f, grid.from(1), 0.001f);
@@ -98,17 +98,29 @@ public class DockGridTest {
         // The Terminal only row: the place chip (one glyph across two cells), marks that give, New
         // pane and the pill, in 150 px: the 200 px of glyph room is scaled to fit, the marks get none.
         float[] min = {20f, 20f, 0f, 0f, 0f, 0f, 40f, 40f, 40f, 40f};
-        DockGrid grid = DockGrid.squeezed(0f, 150f, 0f, min);
+        DockGrid grid = DockGrid.squeezed(0f, 150f, 0f, min, new float[10]);
         assertEquals(30f, grid.span(0, 2).length(), 0.001f);
         assertEquals(0f, grid.span(2, 4).length(), 0.001f);
         assertEquals(30f, grid.span(6, 1).length(), 0.001f);
         assertEquals(150f, grid.to(7, 3), 0.001f);
     }
 
+    /** An app's icon is as big as its cell, a tool's glyph is not: only the glyphs close up. */
+    @Test
+    public void cellsCloseUpTowardTheirLeastAndNeverUnderIt() {
+        float[] ask = {28f, 28f, 28f, 28f, 0f};
+        float[] least = {28f, 20f, 20f, 20f, 0f};
+        DockGrid grid = DockGrid.squeezed(0f, 100f, 0f, ask, least);
+        assertEquals("the app keeps its size", 28f, grid.span(0, 1).length(), 0.001f);
+        for (int cell = 1; cell < 4; cell++) assertEquals(24f, grid.span(cell, 1).length(), 0.001f);
+        assertEquals("nothing is left to give", 0f, grid.span(4, 1).length(), 0.001f);
+        assertEquals(100f, grid.to(0, 5), 0.001f);
+    }
+
     @Test
     public void aSqueezedGridIsEvenWhenTheCellsAreLongEnoughOrAskNothing() {
-        assertEquals(new DockGrid(0f, 600f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 600f, 4f, newDeckPill()).span(7, 3));
-        assertEquals(new DockGrid(0f, 300f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 300f, 4f, new float[10]).span(7, 3));
+        assertEquals(new DockGrid(0f, 600f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 600f, 4f, newDeckPill(), new float[10]).span(7, 3));
+        assertEquals(new DockGrid(0f, 300f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 300f, 4f, new float[10], new float[10]).span(7, 3));
     }
 
     @Test
