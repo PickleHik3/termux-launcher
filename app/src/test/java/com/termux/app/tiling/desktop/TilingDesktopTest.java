@@ -3709,6 +3709,99 @@ public class TilingDesktopTest {
         idle();
     }
 
+    /** A Float jumped there and back, and the tile under it went and came in one frame. */
+    @Test public void aFloatGoesFullScreenFromItsBoxAndBackIntoIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        float[] box = shownBox(view.floatFrameOf(id));
+        long tile = 1;
+        float[] under = shownBox(frame(desktop, tile));
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertNull("one frame of it", view.floatFrameOf(id));
+        TilingDesktopView.PaneFrame pane = frame(desktop, id);
+        holdAt(desktop, 0f);
+        keepTall(view, height + 300);
+        assertArrayEquals("from its box", box, shownBox(pane), 1f);
+        TilingDesktopView.PaneFrame behind = slides(desktop).get(0).leaving().get(0);
+        assertEquals(tile, behind.mPaneId);
+        assertEquals("the tile whole behind it", 1f, behind.getAlpha(), 0f);
+        holdAt(desktop, 0.5f);
+        assertArrayEquals("where it stood", under, shownBox(behind), 1f);
+        assertTrue("going out of sight", behind.getAlpha() > 0.02f && behind.getAlpha() < 0.98f);
+        holdAt(desktop, 1f);
+        float[] full = shownBox(pane);
+        assertEquals(view.getWidth(), full[2] - full[0], 1f);
+        assertEquals("over the Dock's room", height + 300, full[3], 1f);
+        landSlides();
+        idle();
+        assertEquals("the Float alone", 1, shownFrames(desktop).size());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertEquals("one motion", 1, slides(desktop).size());
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        behind = frame(desktop, tile);
+        assertEquals("the tile not there yet", 0f, behind.getAlpha(), 0f);
+        ViewGroup strip = (ViewGroup) pane.getParent();
+        assertTrue("behind it", strip.indexOfChild(behind) < strip.indexOfChild(pane));
+        holdAt(desktop, 0.5f);
+        assertArrayEquals(under, shownBox(behind), 1f);
+        assertTrue("coming into sight", behind.getAlpha() > 0.02f && behind.getAlpha() < 0.98f);
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its box", box, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("a Float there again", box, shownBox(view.floatFrameOf(id)), 1f);
+        assertEquals(1f, frame(desktop, tile).getAlpha(), 0f);
+        assertNull("and no pane of the page", view.pageAt(1).frameOf(id));
+    }
+
+    /** Asked again half way it turns back from there, both ways. */
+    @Test public void aFloatTurnsBackOnItsWayToFullScreen() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        float[] box = shownBox(view.floatFrameOf(id));
+        long tile = 1;
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        idle();
+        for (boolean full : new boolean[] {false, true, false}) {
+            holdAt(desktop, 0.5f);
+            float[] half = shownBox(frame(desktop, id));
+            assertTrue(desktop.setFrontFullScreen(full));
+            holdAt(desktop, 0f);
+            idle();
+            assertEquals("one motion", 1, slides(desktop).size());
+            assertArrayEquals("from where it was", half, shownBox(frame(desktop, id)), 1f);
+        }
+        landSlides();
+        idle();
+        assertArrayEquals(box, shownBox(view.floatFrameOf(id)), 1f);
+        assertEquals("the tile whole again", 1f, frame(desktop, tile).getAlpha(), 0f);
+    }
+
+    /** Where {@code floating} stands: left, top, right, bottom in the root. */
+    private float[] shownBox(TilingDesktopView.FloatFrame floating) {
+        int[] at = inRoot(floating);
+        return new float[] {at[0], at[1], at[0] + floating.getWidth(), at[1] + floating.getHeight()};
+    }
+
     @Test public void aFullScreenPaneThatClosesLetsTheOthersIn() {
         host.motion = true;
         TilingDesktop desktop = threeRows();

@@ -70,12 +70,12 @@ final class LandingSlide {
      * from and to (18), the room its terminal has short of its top and bottom, from (20) and to (22),
      * how much of itself it was shown at last ({@link #solid}, less 1, at 24), and the size under which
      * it is see-through, from and to (25), 0 for one that neither opens nor closes; then how much of
-     * its title bar shows, from and to (27).
+     * its title bar shows, from and to (27), and how much of itself is still out of sight, from and to (29).
      */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** How many numbers {@link #mRects} holds for a frame. */
-    private static final int WAY = 29;
+    private static final int WAY = 31;
 
     /**
      * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
@@ -187,7 +187,7 @@ final class LandingSlide {
             frame.roomNow(room);
             into.put(frame, new float[] {left, top, r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT,
                 shift[0], shift[1], r[16] + (r[17] - r[16]) * mT, frame.edgeOut(), room[0], room[1],
-                r[25] + (r[26] - r[25]) * mT});
+                r[25] + (r[26] - r[25]) * mT, r[29] + (r[30] - r[29]) * mT});
         }
         for (int i = 0; i < mLeaving.size(); i++) {
             float[] r = mLeavingRects.get(i);
@@ -195,7 +195,7 @@ final class LandingSlide {
             mLeaving.get(i).roomNow(room);
             into.put(mLeaving.get(i), new float[] {r[0] + (r[4] - r[0]) * mT, r[1] + (r[5] - r[1]) * mT,
                 r[2] + (r[6] - r[2]) * mT, r[3] + (r[7] - r[3]) * mT, 0f, 0f, 0f, mLeaving.get(i).edgeOut(),
-                room[0], room[1], r[25]});
+                room[0], room[1], r[25], r[29] + (r[30] - r[29]) * mT});
         }
     }
 
@@ -315,6 +315,27 @@ final class LandingSlide {
 
     boolean full() {
         return mFull;
+    }
+
+    /** The Float this slide takes to full screen or back; {@link com.termux.app.tiling.TilingStack#NO_PANE} for a tile. */
+    private long mFloat = com.termux.app.tiling.TilingStack.NO_PANE;
+
+    /**
+     * The pane that goes is Float {@code id}: it leaves from and lands on its own box, over the tiles, which
+     * nothing pushes: they go out of sight where they stand, and come back there.
+     */
+    void floats(long id) {
+        mFloat = id;
+    }
+
+    /** Whether pane {@code id}, new on the page, stands behind the one that goes. */
+    boolean under(long id) {
+        return overTiles() && id != mFloat;
+    }
+
+    /** Whether a Float goes, over the tiles. */
+    boolean overTiles() {
+        return mFloat != com.termux.app.tiling.TilingStack.NO_PANE;
     }
 
     /** Whether the page shows below its room, as tall as it was, until the pane has come back from full screen. */
@@ -474,6 +495,8 @@ final class LandingSlide {
             r[25] = r[26] = from == null || from[10] == 0f ? solidFrom(r[2], r[3]) : from[10];
             r[8] = lp.leftMargin;
             r[9] = lp.topMargin;
+            r[29] = from == null ? 0f : from[11];
+            r[30] = overTiles() ? 1f : r[29];
             int taker = aimLeaving(frame, r, several);
             if (taker < 0) {
                 mLeaving.remove(i);
@@ -490,6 +513,11 @@ final class LandingSlide {
     /** Where {@code frame}, on its way out from where {@code r} has it, goes; the frame that takes its room, -1 for none. */
     private int aimLeaving(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, boolean several) {
         float[] place = {r[0], r[1], r[0] + r[2], r[1] + r[3]};
+        if (overTiles()) {
+            System.arraycopy(r, 0, r, 4, 4);
+            prepare(frame, r);
+            return mostOver(place[0], place[1], place[2], place[3], 4, -1);
+        }
         // A maximised pane closes where its own place in the row was.
         float[] own = covered(frame);
         if (own == null) own = place;
@@ -819,9 +847,14 @@ final class LandingSlide {
             r[13] = frame.nearLine();
             r[16] = from[6];
             r[25] = from[10];
+            r[29] = from[11];
+        } else if (created && overTiles()) {
+            r[29] = 1f;
         }
         r[0] += mStartX;
         r[1] += mStartY;
+        // Behind a Float it comes into sight where it will stand.
+        if (created && overTiles()) System.arraycopy(r, 4, r, 0, 4);
         if (opens && r[25] == 0f) r[25] = solidFrom(r[6], r[7]);
         // Split again as it opens, a pane may end smaller than it was to be: whole there all the same.
         r[26] = Math.min(r[25], solidFrom(r[6], r[7]));
@@ -943,6 +976,8 @@ final class LandingSlide {
      */
     private void open() {
         for (int i = mOpening.size() - 1; i >= 0; i--) {
+            // Under a Float it is at its place already.
+            if (overTiles()) break;
             TilingDesktopView.PaneFrame frame = mOpening.get(i);
             int at = mFrames.indexOf(frame);
             float[] place = target(at);
@@ -1096,7 +1131,10 @@ final class LandingSlide {
         int right = Math.round(r[0] + r[2] + (r[4] + r[6] - r[0] - r[2]) * t);
         int bottom = Math.round(r[1] + r[3] + (r[5] + r[7] - r[1] - r[3]) * t);
         frame.setDragBox(left - r[8], top - r[9], right - left, bottom - top);
-        if (r[25] > 0f) showSolid(frame, r, solid(right - left, bottom - top, r[25] + (r[26] - r[25]) * t));
+        if (r[25] > 0f || r[29] != r[30]) {
+            showSolid(frame, r, solid(right - left, bottom - top, r[25] + (r[26] - r[25]) * t)
+                * (1f - r[29] - (r[30] - r[29]) * t));
+        }
     }
 
     private static void showSolid(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float share) {

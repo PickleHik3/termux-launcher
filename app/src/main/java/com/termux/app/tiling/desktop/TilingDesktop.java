@@ -4670,6 +4670,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         syncHomePage();
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         int current = currentLevel();
+        if (!mView.fullOnItsWay(current)) mFloatLands = TilingStack.NO_PANE;
         int count = mStack.workspaceCount();
         int liveCentre = liveCentre();
         // The view slides between the Workspaces with panes: the empty one waiting at the end is out of reach.
@@ -4760,7 +4761,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             PageShown now = new PageShown(panesNow, bareNow, state.first,
-                fullScreen != null ? fullScreen.id() : TilingStack.NO_PANE,
+                fullScreen != null ? fullScreen.id() : TilingStack.NO_PANE, fullScreen != null && fullScreen.isFloat(),
                 KeyboardFold.shortened(arranged.layout(), viewport.height, room.visibleBottom), maxed, viewport);
             PageShown before = mPageShown.put(number, now);
             if (number == current && Float.isNaN(slid) && !mView.isResizingGap() && !mGapLetGo
@@ -4769,12 +4770,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 // To full screen a pane grows over the others and the bars' room, and back into its place.
                 boolean full = now.turnsFull(before);
                 boolean split = !full && now.front.size() > 1 && !bareNow.contains(state.focused);
-                mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused), full,
-                    now.uncovers(before) ? before.row : null);
+                long floats = !full ? TilingStack.NO_PANE : floatBetween(now, before);
+                // One that was out of sight (minimised, on another page) is there at once.
+                if (floats == TilingStack.NO_PANE || fullScreen == null || mView.showsFloat(number, floats)) {
+                    mView.armSplitSlide(number, splitOpened(split, before.row.keySet(), state.focused), full,
+                        floats == TilingStack.NO_PANE && now.uncovers(before) ? before.row : null, floats);
+                    if (fullScreen == null && mView.fullOnItsWay(number)) mFloatLands = floats;
+                }
             }
+            // Back from full screen a Float goes to its box as a pane of the page, and floats from there.
+            boolean lands = number == current && mFloatLands != TilingStack.NO_PANE && fullScreen == null;
+            if (lands) live.add(mFloatLands);
             page.setViewport(fullScreen != null, anyBare);
-            page.setPanes(shown, fullScreen != null ? 0f : scroll,
-                fullScreen != null ? fullScreen.id() : state.focused, live,
+            page.setPanes(lands ? withLandingFloat(shown, scroll) : shown, fullScreen != null ? 0f : scroll,
+                fullScreen != null ? fullScreen.id() : lands && mStack.focusedPaneId() == mFloatLands ? mFloatLands
+                    : state.focused, live,
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && !leftFullScreen && Float.isNaN(slid));
             // A swipe holds the strip under the finger: what shows follows its offset, not the rest's.
@@ -4865,7 +4875,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
         android.os.Trace.beginSection("Render.titleLine");
-        tellTitleLine(current, frontLined, mView.panesSliding());
+        // Behind a Float the tile's line comes and goes with it: no bar of the pane's own stands in for it.
+        tellTitleLine(current, frontLined, mView.panesSliding() && !mView.floatOnItsWay(current));
         android.os.Trace.endSection();
         mBareFront = frontLined;
         mBareFrontPage = current;
@@ -4939,6 +4950,29 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.endSection();
     }
 
+    /** The Float on its way back from full screen, drawn as a pane of the page in front; {@link TilingStack#NO_PANE} for none. */
+    private long mFloatLands = TilingStack.NO_PANE;
+
+    /** The Float that goes full screen or comes back between the two; {@link TilingStack#NO_PANE} for a tile, or one that has gone. */
+    private long floatBetween(@NonNull PageShown now, @NonNull PageShown before) {
+        if (now.full != TilingStack.NO_PANE) return now.fullFloats ? now.full : TilingStack.NO_PANE;
+        TilingPane pane = before.fullFloats ? mStack.pane(before.full) : null;
+        return pane != null && pane.isFloat() && !pane.isMinimised() ? pane.id() : TilingStack.NO_PANE;
+    }
+
+    /** {@code layout} and {@link #mFloatLands} where it will float, on a strip scrolled {@code scroll}. */
+    @NonNull
+    private ScrollingLayoutPolicy.Layout withLandingFloat(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll) {
+        TilingPane pane = mStack.pane(mFloatLands);
+        FloatGeometry.Room room = floatRoom();
+        if (pane == null || !pane.isFloat() || room.width <= 0f || room.height <= 0f) return layout;
+        FloatGeometry.Box box = FloatGeometry.clamp(boxOf(pane, room), room);
+        float left = Math.round((room.left + box.left) * mDensity) - Math.round(mRoom.left) + scroll;
+        float top = Math.round((room.top + box.top) * mDensity) - Math.round(mRoom.top);
+        return layout.with(pane.id(), left, top, left + Math.round(box.width * mDensity),
+            top + Math.round(box.height * mDensity));
+    }
+
     /** The live shell panes the next {@link #mSizeShownTerminals} pass looks at. */
     @NonNull private final Set<Long> mLivePanes = new HashSet<>();
 
@@ -4962,7 +4996,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The panes a maximised one pushes out show what they show until they are gone: a closed one has nothing left. */
     private void keepLeaving(@NonNull Map<Long, TilingDesktopView.PaneFrame> liveFrames) {
-        mLeavingKept = false;
+        // Landed, it floats: that takes a render too.
+        mLeavingKept = mFloatLands != TilingStack.NO_PANE;
         List<TilingDesktopView.PaneFrame> leaving = new ArrayList<>();
         mView.leavingFrames(leaving);
         for (TilingDesktopView.PaneFrame frame : leaving) {
@@ -5038,13 +5073,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (workspace == null) continue;
             List<TilingPane> own = new ArrayList<>();
             if (laidOut) for (TilingPane pane : workspace.floats())
-                if (!pane.isPinned() && !pane.isMinimised() && !pane.isFullScreen()) own.add(pane);
+                if (!pane.isPinned() && !pane.isMinimised() && !pane.isFullScreen() && pane.id() != mFloatLands) own.add(pane);
             long pageFocus = workspaceFront && level == currentLevel() ? focused : TilingStack.NO_PANE;
             mView.pageAt(level).setFloats(floatSpecs(own, room, pageFocus, shown, level), room);
         }
         List<TilingPane> pinned = new ArrayList<>();
         if (pinnedOver && laidOut) for (TilingPane pane : mStack.pinnedFloats())
-            if (!pane.isMinimised() && !pane.isFullScreen()) pinned.add(pane);
+            if (!pane.isMinimised() && !pane.isFullScreen() && pane.id() != mFloatLands) pinned.add(pane);
         mView.setPinnedFloats(floatSpecs(pinned, room, focused, shown, PINNED_LEVEL), room);
         ViewGroup layer = mHasHome ? mHost.homeFloatLayer() : null;
         if (layer != null) {

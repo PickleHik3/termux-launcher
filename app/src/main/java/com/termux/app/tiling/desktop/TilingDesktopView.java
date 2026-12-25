@@ -699,6 +699,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return frame.mCurve;
     }
 
+    /** Whether a pane of page {@code level} is on its way to full screen or back. */
+    boolean fullOnItsWay(int level) {
+        LandingSlide slide = hasPage(level) ? slideOn(pageAt(level)) : null;
+        return slide != null && slide.full();
+    }
+
+    /** Whether that pane is a Float. */
+    boolean floatOnItsWay(int level) {
+        LandingSlide slide = hasPage(level) ? slideOn(pageAt(level)) : null;
+        return slide != null && slide.overTiles();
+    }
+
+    /** Whether Float {@code paneId} is shown as one, or on its way to full screen or back, on page {@code level}. */
+    boolean showsFloat(int level, long paneId) {
+        FloatFrame floating = floatFrameOf(paneId);
+        return floating != null ? floating.isShown() && floating.getWidth() > 0
+            : fullOnItsWay(level) && pageAt(level).frameOf(paneId) != null;
+    }
+
     /** Whether a pane of page {@code level} is on its way to full screen, the page's ground still in sight round it. */
     boolean goesFull(int level) {
         if (!hasPage(level) || !pageAt(level).mFullScreen) return false;
@@ -3883,10 +3902,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * The panes of the window on page {@code level} take new places in the render that follows
      * ({@link PageShown#movesFrom}): its frames move there as one motion, {@code opened} (a new
      * pane; {@link TilingStack#NO_PANE} for none) opening beside the pane it was split off. Not with
-     * reduced motion, nor while a drop slides.
+     * reduced motion, nor while a drop slides. {@code floating}: the Float that goes full screen or back,
+     * {@link TilingStack#NO_PANE} for a tile.
      */
     void armSplitSlide(int level, long opened, boolean full,
-                       @Nullable Map<Long, ScrollingLayoutPolicy.Placement> covered) {
+                       @Nullable Map<Long, ScrollingLayoutPolicy.Placement> covered, long floating) {
         if (!panesSlide()) return;
         Page page = mPages.get(level);
         if (page == null || page.mFullScreen && !full || !page.isShown()) return;
@@ -3919,6 +3939,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (covered != null) next.uncovers(covered);
         for (PaneFrame frame : leaving) next.leave(frame);
         if (full) next.turnsFull();
+        next.floats(floating);
         mSlides.add(next);
         if (ride == null) return;
         // Every pane laid out where it stood, for the next slide to take from there; that one runs already
@@ -4808,6 +4829,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return false;
         }
 
+        /** {@code frame}, new on the strip as it stood before its corner moved, at {@code floating}'s place on the screen. */
+        private void placeAsFloat(@NonNull PaneFrame frame, @NonNull FloatFrame floating, int movedX, int movedY) {
+            LayoutParams viewport = (LayoutParams) mViewport.getLayoutParams();
+            LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
+            float left = floating.getX() - viewport.leftMargin - strip.leftMargin + movedX - mStrip.getTranslationX();
+            float top = floating.getY() - viewport.topMargin - strip.topMargin + movedY;
+            placeAt(frame, left, top, left + floating.getWidth(), top + floating.getHeight());
+            // With the title bar it has there, which goes on the way as a tile's does.
+            frame.setTabBar(new ArrayList<>(floating.mBarTab), floating.mPaneId, false, mTabListener);
+            mHasTabBars = true;
+        }
+
         /** Whether pane {@code paneId} stands in its window with another pane shown beside it. */
         private boolean sharesWindow(long paneId) {
             ScrollingLayoutPolicy.Layout layout = mLayout;
@@ -4852,6 +4885,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (slide != null && slide.full()) {
                 slide.startAt(mStrip.getTranslationX() + scroll - mCornerMovedX, -mCornerMovedY);
             }
+            int movedX = mCornerMovedX;
+            int movedY = mCornerMovedY;
             mCornerMovedX = 0;
             mCornerMovedY = 0;
             Map<Long, PaneFrame> keep = new HashMap<>();
@@ -4862,7 +4897,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 boolean created = frame == null;
                 if (frame == null) {
                     frame = new PaneFrame(getContext(), placement.paneId, false);
-                    mStrip.addView(frame, new LayoutParams(0, 0));
+                    // On its way to full screen a Float goes over the tiles that come and go behind it.
+                    mStrip.addView(frame, slide != null && slide.under(placement.paneId) ? 0 : -1, new LayoutParams(0, 0));
+                    FloatFrame floating = slide != null && slide.full() ? floatFrameOf(placement.paneId) : null;
+                    if (floating != null) {
+                        created = false;
+                        placeAsFloat(frame, floating, movedX, movedY);
+                    }
                 }
                 boolean onItsWay = running != null && running.holds(frame);
                 if (slide != null) slide.take(frame, placement.paneId, placement, created);
