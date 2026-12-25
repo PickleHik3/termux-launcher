@@ -5192,7 +5192,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     final class PaneFrame extends FrameLayout implements HostedFloatSlot,
             com.termux.app.chrome.LivePicture.Reach, com.termux.app.wayland.LinuxLayerFrame,
-            com.termux.app.chrome.TrmxPaneGlass.Edgeless, com.termux.app.controlbar.TitleLine.Content {
+            com.termux.app.chrome.TrmxPaneGlass.Edgeless, com.termux.app.controlbar.TitleLine.Content,
+            com.termux.app.glass.GlassService.ShownBox {
         final long mPaneId;
         private final boolean mInFloat;
         /**
@@ -6993,6 +6994,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override public int liveReachPx() {
             return mLiveReach;
+        }
+
+        @Override public int shownWidthPx() {
+            return hasDragBox() ? Math.round(mDragWidth) : getWidth();
+        }
+
+        @Override public int shownHeightPx() {
+            return hasDragBox() ? Math.round(mDragHeight) : getHeight();
         }
 
         /** Whether a gap drag shows this frame at a size of its own ({@link #setDragBox}). */

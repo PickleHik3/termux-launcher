@@ -40,6 +40,16 @@ public final class GlassService {
         void onGranted(@NonNull GlassKind kind);
     }
 
+    /**
+     * A surface shown at another size than it is laid out at while something moves it (a pane on its
+     * way): what stands beneath other glass is the box shown, from its own top left corner.
+     */
+    public interface ShownBox {
+        int shownWidthPx();
+
+        int shownHeightPx();
+    }
+
     /** The Live core: records the Live surfaces' layers for the frame being drawn. */
     public interface LiveCore {
         /** Records what moved; whether any Live picture is still held. */
@@ -520,7 +530,8 @@ public final class GlassService {
      * At rest: every surface whose route follows what is beneath it is told whether only the ground
      * is there, a policy event when any moved. Only while Live is on (routes matter to a Live grant
      * alone) and never while the wall moves; a surface not shown or not laid out is not looked at,
-     * and keeps its own route.
+     * and keeps the route it has: the Dock comes back from full screen as it went, and goes live
+     * only where glass has come beneath it ({@link #promoteEntering}).
      */
     @androidx.annotation.VisibleForTesting
     void checkBeneath() {
@@ -535,7 +546,10 @@ public final class GlassService {
             GlassRegistry.Routing routing = mRegistry.routingAt(i);
             if (!routing.followsBeneath) continue;
             View surface = mRegistry.entryAt(i).view;
-            if (!surface.isShown() || !surface.isLaidOut()) continue;
+            if (!surface.isShown() || !surface.isLaidOut()) {
+                if (mRegistry.clearBeneathAt(i)) clear.add(mRegistry.entryAt(i).element);
+                continue;
+            }
             if (!glassBeneath(surface, routing.marginPx, core, null)) clear.add(mRegistry.entryAt(i).element);
         }
         mRegistry.setClearBeneath(clear);
@@ -622,9 +636,12 @@ public final class GlassService {
             if (layer != null && mRegistry.entryAt(j).layer.ordinal() > layer.ordinal()) continue;
             if (other.getRootView() != surface.getRootView() || isWithin(other, surface)) continue;
             other.getLocationInWindow(mBeneathAt);
+            ShownBox box = other instanceof ShownBox ? (ShownBox) other : null;
+            int width = box == null ? other.getWidth() : box.shownWidthPx();
+            int height = box == null ? other.getHeight() : box.shownHeightPx();
             View window = surface.getRootView();
             if (!GlassRoutePolicy.reads(left, top, right, bottom, marginPx, mBeneathAt[0],
-                    mBeneathAt[1], mBeneathAt[0] + other.getWidth(), mBeneathAt[1] + other.getHeight(),
+                    mBeneathAt[1], mBeneathAt[0] + width, mBeneathAt[1] + height,
                     window.getWidth(), window.getHeight())) {
                 continue;
             }
