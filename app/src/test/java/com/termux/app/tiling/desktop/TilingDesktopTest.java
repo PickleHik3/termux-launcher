@@ -1304,6 +1304,8 @@ public class TilingDesktopTest {
             }
         } },
         MAXIMISE { @Override void run(TilingDesktop desktop) { desktop.run(TilingInput.Command.MAXIMISE); } },
+        /** Slides only where one pane is maximised: the other takes its room. */
+        FOCUS { @Override void run(TilingDesktop desktop) { desktop.focusPane(desktop.frontFocusedPaneId() - 1); } },
         FULL_SCREEN { @Override void run(TilingDesktop desktop) { desktop.setFrontFullScreen(!desktop.frontFullScreen()); } };
 
         abstract void run(TilingDesktop desktop);
@@ -1339,7 +1341,8 @@ public class TilingDesktopTest {
     /**
      * Each {@link Move}, alone and with each other one begun part of the way: what a pane shows (its box, its text,
      * its title bar, how solid it is) goes on from where it stood, moves evenly, and lands where it stays, which is
-     * where the same moves lead without motion.
+     * where the same moves lead without motion. Not among them: a drag, a Float, and the keyboard setting off, which
+     * ends a slide where it was going.
      */
     private void everySlideIsSmooth(State... states) {
         java.util.Set<State> in = new java.util.HashSet<>(Arrays.asList(states));
@@ -1348,7 +1351,7 @@ public class TilingDesktopTest {
             host.motion = true;
             TilingDesktop desktop = rows(3, in);
             move.run(desktop);
-            assertEquals(move + " slides", 1, slides(desktop).size());
+            assertEquals(move + " slides", move == Move.FOCUS ? 0 : 1, slides(desktop).size());
         }
         for (int panes = 1; panes <= 3; panes++) {
             for (Move first : Move.values()) {
@@ -1380,7 +1383,7 @@ public class TilingDesktopTest {
         landSlides();
         idle();
         sameLook(name + " lands", stood, shownNow(desktop), jumps);
-        sameLook(name + " ends elsewhere than without motion", end, shownNow(desktop), jumps);
+        sameLook(name + " ends elsewhere than without motion", shownNow(desktop), end, jumps);
     }
 
     /** {@code panes} rows with the last in focus, at rest, on a desktop with nothing kept from the one before. */
@@ -1447,6 +1450,9 @@ public class TilingDesktopTest {
                     if (part == SOLID) continue;
                     float most = Math.abs(end[part] - start[part]) * share + 3f;
                     float moved = now.getValue()[part] - before[part];
+                    if (part == TEXT && Float.isNaN(now.getValue()[part]) != Float.isNaN(before[part])) {
+                        jumps.add(name + " step " + i + ": pane " + now.getKey() + "'s text comes or goes on the way");
+                    }
                     if (Math.abs(moved) > most) jumps.add(name + " step " + i + ": pane " + now.getKey() + "'s "
                         + PARTS[part] + " by " + moved + ", at most " + most);
                 }
@@ -1461,6 +1467,7 @@ public class TilingDesktopTest {
     /** What {@link #shownNow} says of a pane, in px on the screen but for how solid the pane and its bar are, 0 to 100. */
     private static final String[] PARTS = {"left", "top", "right", "bottom", "solidity", "text", "title bar", "bar's solidity"};
     private static final int SOLID = 4;
+    private static final int TEXT = 5;
 
     /** Every pane on the page in front, those on their way out too, as it shows now ({@link #PARTS}); NaN: not there. */
     private static Map<Long, float[]> shownNow(TilingDesktop desktop) {
@@ -1493,7 +1500,9 @@ public class TilingDesktopTest {
                 : " is gone at once, " + Arrays.toString(was)));
             if (!wasSeen || !isSeen) continue;
             for (int part = 0; part < PARTS.length; part++) {
-                if (Math.abs(is[part] - was[part]) > 2f) {
+                // A pane that closes gives its text back at once; none gets it late.
+                boolean late = part == TEXT && Float.isNaN(was[part]) && !Float.isNaN(is[part]);
+                if (late || Math.abs(is[part] - was[part]) > 2f) {
                     jumps.add(name + ": pane " + pane + "'s " + PARTS[part] + " " + was[part] + " -> " + is[part]);
                 }
             }
