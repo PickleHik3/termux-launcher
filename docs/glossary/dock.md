@@ -128,8 +128,9 @@ _Avoid_: rail scale, landscape icon size
 **Side Dock that scrolls** (decided 2026-12-25):
 What a side Dock does when a keyboard leaves it too short: its buttons close up while every icon still
 fits at full size, and below that it scrolls, the last button in view cut in half. Then up and down on it
-scroll and never move the screen; sideways still moves windows, the window marks keep their swipe, and a
-button's own swipe-up works once the last button is in view. Code: `DockButtonRows.railGrid`, `RailScroll`,
+scroll and never move the screen, from the window marks too; sideways still moves windows, and a
+button's own swipe-up works once the last button is in view. The A–Z letters keep every touch, so they leave
+one button's room beside them. Code: `DockButtonRows.railGrid`, `RailScroll`,
 `DockSwipePolicy.scrolls`.
 _Avoid_: overflow, rail paging
 

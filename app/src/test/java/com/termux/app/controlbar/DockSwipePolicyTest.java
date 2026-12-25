@@ -132,15 +132,13 @@ public class DockSwipePolicyTest {
     /** On a side Dock with more than fits, up and down scroll it; what is hidden below comes before a key's second. */
     @Test
     public void aSwipeAlongADockThatScrollsScrollsIt() {
-        for (Start start : new Start[] {Start.OPEN, Start.KEY, Start.SEARCH, Start.APPS_ROW, Start.OWN_TOUCH}) {
-            for (Dir way : new Dir[] {Dir.UP, Dir.DOWN}) {
-                assertTrue(start + " " + way, DockSwipePolicy.scrolls(start, false, false, way));
-            }
-            assertTrue(start + ": more below", DockSwipePolicy.scrolls(start, true, true, Dir.UP));
-            assertFalse(start + ": its own at the end", DockSwipePolicy.scrolls(start, true, false, Dir.UP));
-            assertTrue(start + ": back up", DockSwipePolicy.scrolls(start, true, false, Dir.DOWN));
-            assertFalse(start + ": sideways", DockSwipePolicy.scrolls(start, false, true, Dir.LEFT));
+        for (Dir way : new Dir[] {Dir.UP, Dir.DOWN}) {
+            assertTrue(way.toString(), DockSwipePolicy.scrolls(false, false, false, way));
+            assertFalse("page numbers with more past an end slide themselves", DockSwipePolicy.scrolls(true, false, true, way));
         }
-        assertFalse("along the marks, from window to window", DockSwipePolicy.scrolls(Start.MARKS, false, true, Dir.UP));
+        assertTrue("more below", DockSwipePolicy.scrolls(false, true, true, Dir.UP));
+        assertFalse("its own at the end", DockSwipePolicy.scrolls(false, true, false, Dir.UP));
+        assertTrue("back up", DockSwipePolicy.scrolls(false, true, false, Dir.DOWN));
+        assertFalse("sideways", DockSwipePolicy.scrolls(false, false, true, Dir.LEFT));
     }
 }

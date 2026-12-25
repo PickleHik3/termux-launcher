@@ -330,6 +330,10 @@ public class ControlBarButtonRowsViewTest {
         assertTrue("scrolled", view.contentTopPx() < -60f);
         android.graphics.Rect mark = view.markCell(0);
         assertTrue("in view, " + mark, mark.top >= 0 && mark.bottom <= 90 && mark.height() > 0);
+        float at = view.contentTopPx();
+        drag(view, mark.centerY(), mark.centerY() + 60f);
+        assertEquals("a swipe from the marks goes to no other window", new ArrayList<>(), heard);
+        assertTrue("it scrolls the Dock", view.contentTopPx() > at + 20f);
     }
 
     /** The finger lifts moving: the Dock glides on past it, and a finger that stops the glide presses nothing. */

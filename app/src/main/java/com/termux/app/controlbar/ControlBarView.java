@@ -7327,8 +7327,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** A finger going {@code way} on a side Dock that scrolls: up and down it has it from here ({@link DockSwipePolicy#scrolls}). */
     private boolean railTakes(@NonNull MotionEvent event, @NonNull JoystickSteps.Dir way) {
-        if (!mRail.scrolls()
-            || !DockSwipePolicy.scrolls(mDownStart, ownSwipeUp(way), mRail.moreBelow(), way)) return false;
+        if (!mRail.scrolls() || !DockSwipePolicy.scrolls(mTouch == TOUCH_MARKS && mPageScroll.scrolls(),
+            ownSwipeUp(way), mRail.moreBelow(), way)) return false;
         cancelGestures();
         mTouchSpent = true;
         navRelease();
