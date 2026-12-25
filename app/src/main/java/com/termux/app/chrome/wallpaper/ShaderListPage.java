@@ -472,7 +472,7 @@ public final class ShaderListPage {
         TextView heading = rowText(R.string.shader_gallery_heading,
             com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
             com.google.android.material.R.attr.colorOnSurface);
-        heading.setAccessibilityHeading(true);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
         // The tile before it already ends in the gap.
         heading.setPaddingRelative(0, 0, gap, 0);
         addGalleryView(heading);

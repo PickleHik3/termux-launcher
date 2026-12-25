@@ -577,7 +577,7 @@ public final class TaiFunctionPickerSheet {
     private void addHeader(@NonNull LinearLayout into, @NonNull String title) {
         TextView header = text(com.google.android.material.R.attr.textAppearanceTitleSmall, androidx.appcompat.R.attr.colorPrimary);
         header.setText(title);
-        header.setAccessibilityHeading(true);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(header, true);
         header.setPadding(dp(16), dp(20), dp(16), dp(4));
         into.addView(header);
     }

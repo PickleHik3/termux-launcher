@@ -122,4 +122,16 @@ public class AssistantMarkdownTest {
             AssistantMarkdown.plain("Use **exiftool** now.\n\nThen `run` it."));
         assertEquals("one two", AssistantMarkdown.plain("- one\n- two"));
     }
+
+    /** The span that takes a Typeface came with Android 9; the app installs from Android 8. */
+    @Test
+    @Config(sdk = android.os.Build.VERSION_CODES.O)
+    public void inlineCodeReadsAsCodeOnAndroid8() {
+        AssistantMarkdown.Style style = new AssistantMarkdown.Style(0x11000000, 0xFF000000, 0xFF0000FF, Typeface.MONOSPACE);
+        Spannable text = AssistantMarkdown.inline("Run `ls -l` now", style);
+        assertEquals("Run ls -l now", text.toString());
+        android.text.style.TypefaceSpan[] code = text.getSpans(0, text.length(), android.text.style.TypefaceSpan.class);
+        assertEquals(1, code.length);
+        assertEquals("monospace", code[0].getFamily());
+    }
 }
