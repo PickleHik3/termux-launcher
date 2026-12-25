@@ -24632,6 +24632,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (cwd == null) cwd = getProperties().getDefaultWorkingDirectory();
         com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
             mTermuxService.createTermuxSession(null, null, null, cwd, failsafe, sessionName);
+        if (created != null && !failsafe) com.termux.app.setup.ShellNews.terminalOpened(this);
         return created == null ? null : created.getTerminalSession();
     }
 
