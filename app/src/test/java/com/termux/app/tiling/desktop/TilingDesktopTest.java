@@ -16,6 +16,7 @@ import android.app.Application;
 import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.graphics.Canvas;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -597,8 +598,112 @@ public class TilingDesktopTest {
         assertEquals("it still reaches the room's bottom, under the capsules", open[1] + open[3],
             reserved[1] + reserved[3], 1);
         assertEquals("its grid stops above them", 100, bare.textBottomInsetPx());
-        assertEquals("the pane folded into a capsule keeps its rows", 0,
-            frame(desktop, front == 1 ? 2 : 1).textBottomInsetPx());
+    }
+
+    /** Emulator, 12-26: a Float in focus took the capsules away and tiled every pane behind it. */
+    @Test public void aFloatInFocusLeavesThePanesBehindItFolded() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long front = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame behind = frame(desktop, front);
+        int width = behind.getWidth();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long floated = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertEquals("the Float has the focus", floated, desktop.stack().focusedPaneId());
+        assertEquals("the others keep their capsules", 3, desktop.frontFoldTabs().size());
+        long lit = 0;
+        for (com.termux.app.tiling.KeyboardFold.Tab tab : desktop.frontFoldTabs()) if (tab.focused) lit = tab.paneId;
+        assertEquals("the pane focused last stands behind it", front, lit);
+        assertEquals("at full width", width, frame(desktop, front).getWidth());
+        assertNull("and whole", frame(desktop, front).getClipBounds());
+    }
+
+    /** Folded behind another, a terminal is told it is out of sight, through a sideways swipe that goes back too. */
+    @Test public void aTerminalFoldedAwayIsOutOfSight() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long behind = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        com.termux.view.TerminalView terminal = host.panes().getViewForSession(desktop.paneShell(behind));
+        assertFalse(terminal.isPaneOnScreen());
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        screen.follow(40f, screen.commitPx());
+        screen.cancel();
+        idle();
+        assertFalse("after a swipe that went back", terminal.isPaneOnScreen());
+        desktop.focusPane(behind);
+        idle();
+        assertTrue("its turn came", terminal.isPaneOnScreen());
+    }
+
+    /**
+     * The developer, 12-26: folded, every pane is its own full-width pane. New terminal still splits
+     * the window behind the capsules, and each of its panes stood framed, short of them.
+     */
+    @Test public void aSplitPaneFoldedAloneIsAsBareAsALoneOne() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.SPLIT);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        TilingDesktopView.PaneFrame lone = frame(desktop, desktop.stack().focusedPaneId());
+        int width = lone.getWidth();
+        int height = lone.getHeight();
+        assertEquals("a window of two, and one of one", 3, desktop.frontFoldTabs().size());
+        for (com.termux.app.tiling.KeyboardFold.Tab tab : new ArrayList<>(desktop.frontFoldTabs())) {
+            desktop.focusPane(tab.paneId);
+            idle();
+            TilingDesktopView.PaneFrame front = frame(desktop, tab.paneId);
+            assertTrue("no frame on " + tab.paneId, front.glassWearsNoEdge());
+            assertEquals("as wide as a lone one", width, front.getWidth());
+            assertEquals("and as tall, under the capsules", height, front.getHeight());
+            assertNull("nothing of it cut", front.getClipBounds());
+            assertEquals("its grid above them", 100, front.textBottomInsetPx());
+            // All in one place, only the one in front is there to a finger and in the title line.
+            TilingDesktopView.Page page = ((TilingDesktopView) desktop.view()).pageAt(1);
+            List<TilingDesktopView.PaneFrame> lined = new ArrayList<>();
+            page.linedFrames(lined);
+            for (TilingDesktopView.PaneFrame named : lined) assertSame(front, named);
+            for (com.termux.app.tiling.KeyboardFold.Tab other : desktop.frontFoldTabs())
+                assertEquals("found: " + other.paneId, other.paneId == tab.paneId,
+                    page.shows(other.paneId, 200f, 200f));
+            // Each pane went back to its split size as another took its place: two programs redrew for a tap.
+            for (com.termux.app.tiling.KeyboardFold.Tab other : desktop.frontFoldTabs()) {
+                TilingDesktopView.PaneFrame behind = frame(desktop, other.paneId);
+                assertEquals("shows: " + other.paneId, other.paneId != tab.paneId, behind.hiddenByCover());
+                assertArrayEquals("its size waits for it: " + other.paneId, bounds(front), bounds(behind));
+                // An empty clip alone left a bare one drawn whole over the pane in front (emulator, 12-26).
+                if (behind != front) behind.draw(new Canvas(android.graphics.Bitmap.createBitmap(10, 10,
+                    android.graphics.Bitmap.Config.ARGB_8888)) {
+                    @Override public boolean isHardwareAccelerated() {
+                        return true;
+                    }
+
+                    @Override public int save() {
+                        throw new AssertionError("drawn behind the pane in front: " + other.paneId);
+                    }
+                });
+                assertEquals("found by a screen reader: " + other.paneId, behind != front,
+                    behind.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                assertEquals(100, behind.textBottomInsetPx());
+            }
+        }
     }
 
     /**

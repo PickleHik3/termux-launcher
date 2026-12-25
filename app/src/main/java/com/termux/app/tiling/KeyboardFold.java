@@ -14,11 +14,11 @@ import java.util.Map;
  * dock-folders-workspace-view-2026-12-16). On ({@link Mode#FOLD}), with the keyboard up or down,
  * a Workspace of two or more panes gives the focused pane the whole room; every pane, the focused
  * one too, is a tab in the Workspace's order, which the control bar shows as capsules above the
- * Dock, and every other pane's frame is hidden at the size it was laid out at, so its content
- * neither resizes nor restarts. A tap on a tab focuses its pane, and the fold is worked out again
- * for the new focus. One pane is never folded: it has no tabs. Off ({@link Mode#SHORTEN})
- * minimises nothing: with the keyboard up every pane keeps its place and width and the whole
- * tiling shortens to end at the keyboard's top.
+ * Dock, and every other pane waits hidden in that same place, so no program is resized as its
+ * turn comes. A tap on a tab focuses its pane, and the fold is worked out again for the new focus.
+ * One pane is never folded: it has no tabs. Off ({@link Mode#SHORTEN}) minimises nothing: with the
+ * keyboard up every pane keeps its place and width and the whole tiling shortens to end at the
+ * keyboard's top.
  *
  * <p>Pure, and worked out at every render from the layout for the room with the keyboard down:
  * nothing it answers is stored, so when it answers null the panes stand exactly as they were
@@ -74,7 +74,7 @@ public final class KeyboardFold {
 
     /** The panes as they stand with the keyboard up. */
     public static final class Arranged {
-        /** The layout with the focused pane's new bounds; every other pane keeps its own. */
+        /** The layout with the focused pane's new bounds; folded, the others' too, behind it. */
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
         /** Each covered pane's move and clip, by its id: a strip or sliver, or (folded) nothing shown. */
         @NonNull public final Map<Long, KeyboardRoom.Shown> covers;
@@ -236,7 +236,8 @@ public final class KeyboardFold {
                                    float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
                                    float density, boolean barAtBottom, @NonNull Reserve reserve) {
         if (mode == Mode.FOLD && layout.placements.size() > 1) {
-            Arranged folded = fold(layout, focused, scroll, viewWidth, Math.min(laidHeight, visibleBottom), reserve);
+            Arranged folded = fold(layout, focused, scroll, viewWidth, laidHeight,
+                Math.min(laidHeight, visibleBottom), reserve);
             if (folded != null) return folded;
         }
         if (visibleBottom >= laidHeight - EPS) return null;
@@ -284,7 +285,8 @@ public final class KeyboardFold {
 
     @Nullable
     private static Arranged fold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
-                                 float viewWidth, float visibleBottom, @NonNull Reserve reserve) {
+                                 float viewWidth, float laidHeight, float visibleBottom,
+                                 @NonNull Reserve reserve) {
         int shown = -1;
         for (int i = 0; i < layout.placements.size(); i++) {
             if (layout.placements.get(i).paneId == focused) shown = i;
@@ -293,19 +295,21 @@ public final class KeyboardFold {
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         Map<Long, KeyboardRoom.Shown> covers = new HashMap<>();
         List<Tab> tabs = new ArrayList<>(layout.placements.size());
+        float left = scroll + Math.min(reserve.left, viewWidth);
+        float right = Math.max(left, scroll + viewWidth - reserve.right);
+        float bottom = Math.max(0f, laidHeight - reserve.bottom);
         for (int i = 0; i < layout.placements.size(); i++) {
             ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
             if (i == shown) {
-                float left = scroll + Math.min(reserve.left, viewWidth);
-                float right = Math.max(left, scroll + viewWidth - reserve.right);
                 placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, left, 0f,
                     right, Math.max(0f, visibleBottom - reserve.bottom)));
                 tabs.add(new Tab(p.paneId, i + 1, true));
                 continue;
             }
-            placements.add(p);
-            // Hidden where it stands, at its own size: moved nowhere and clipped to nothing.
-            covers.put(p.paneId, new KeyboardRoom.Shown(p.paneId, p.left, p.top, p.right, p.bottom, 0f, 0f,
+            // Behind the one shown, in the place it takes when its turn comes, clipped to nothing: its
+            // program is not resized on the way. Not for the keyboard either, which only the one shown meets.
+            placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, left, 0f, right, bottom));
+            covers.put(p.paneId, new KeyboardRoom.Shown(p.paneId, left, 0f, right, bottom, 0f, 0f,
                 0f, 0f, 0f, 0f));
             tabs.add(new Tab(p.paneId, i + 1));
         }
