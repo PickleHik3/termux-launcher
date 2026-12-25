@@ -37,6 +37,7 @@
 
     <!-- The Terminal widget. -->
     <string name="terminal_widget_ended">Session ended. Tap to start a new one.</string>
+    <string name="terminal_widget_outline">Outline</string>
     <string name="terminal_widget_remove_title">Remove Terminal?</string>
     <string name="terminal_widget_remove_running_message">Something is still running in this terminal.</string>
     <string name="terminal_widget_remove">Remove</string>

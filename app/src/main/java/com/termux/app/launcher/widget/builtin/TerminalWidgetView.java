@@ -23,7 +23,6 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 import com.termux.view.TerminalView;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -59,6 +58,8 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     protected void onBuild(@NonNull FrameLayout frame, @NonNull BuiltinWidgetSpan span,
                            @NonNull BuiltinWidgetUi ui) {
         BuiltinWidgetStyle style = style();
+        // The outline is this view's own drawing: a switch moved draws it again.
+        invalidate();
         if (isPreview()) {
             TextView sample = ui.mono(PREVIEW_TEXT, 11f);
             sample.setSingleLine(false);
@@ -100,46 +101,74 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         if (widgetId() != NO_WIDGET_ID) services.host().detachTerminalWidget(widgetId(), this);
     }
 
-    /** The hairline a Bare Terminal draws at its edge; see {@link #dispatchDraw}. */
-    private final android.graphics.Paint bareEdge =
+    // ----- the outline ----------------------------------------------------------------------
+
+    /** The widget's Outline switch in its settings; absent, only a Bare Terminal has one. */
+    static final String KEY_OUTLINE = "outline";
+
+    /** What a boundary needs on what it lies on to be seen: WCAG's non-text contrast. */
+    static final float OUTLINE_CONTRAST = 3f;
+
+    private final android.graphics.Paint outline =
         new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    /** The terminal's ground as the pane last wore it (ARGB); clear while no pane is dressed. */
+    private int paneGround;
 
     /**
-     * Bare, the Terminal keeps a hairline at its edge, over the pane: with no card and a palette
-     * ground the wallpaper may swallow, an idle prompt would leave nothing to show where the
-     * widget stands. Drawn over the pane because the pane fills the card with its own ground.
+     * Whether the outline is drawn: as its switch says, and until that is moved on a Bare Terminal
+     * alone. With no card and a palette ground the wallpaper may swallow, an idle prompt would
+     * leave nothing to show where the widget stands. Read from what is chosen, as the switch is:
+     * a Bare Terminal on its stand-in card (high-contrast text) keeps the line the switch shows.
      */
+    boolean isOutlined() {
+        String stored = config().getString(KEY_OUTLINE);
+        if (ConfigField.ON.equals(stored)) return true;
+        return !ConfigField.OFF.equals(stored) && bareChosen();
+    }
+
+    /** The outline goes over the pane, which fills the card with its own ground. */
     @Override protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        if (!isBare() || getWidth() <= 0 || getHeight() <= 0) return;
+        if (!isOutlined() || getWidth() <= 0 || getHeight() <= 0) return;
         BuiltinWidgetStyle style = style();
         float stroke = Math.max(1f, style.density);
-        bareEdge.setStyle(android.graphics.Paint.Style.STROKE);
-        bareEdge.setStrokeWidth(stroke);
-        bareEdge.setColor(bareEdgeColour(style.onSurfaceVariant, groundSurface()));
+        outline.setStyle(android.graphics.Paint.Style.STROKE);
+        outline.setStrokeWidth(stroke);
+        outline.setColor(outlineColour(style.onSurfaceVariant, groundSurface(), paneGround));
         float half = stroke / 2f;
         float radius = Math.max(0f, cardRadiusPx() - half);
         canvas.drawRoundRect(half, half, getWidth() - half, getHeight() - half, radius, radius,
-            bareEdge);
+            outline);
     }
 
     /**
-     * The Bare edge's colour: {@code ink} (the widget's measured secondary ink) at the least
-     * alpha at which it stands 3:1 on {@code ground}, the contrast a boundary needs to be seen,
-     * so it shows the widget's bounds without reading as a card's rim. Whole where it never
-     * reaches that.
+     * The outline's colour on {@code pane}, the terminal's ground, over {@code surface}, what the
+     * widget stands on: {@code ink} (the widget's secondary ink) at the least alpha at which it
+     * stands {@link #OUTLINE_CONTRAST} there, so it shows the widget's bounds without reading as a
+     * frame. The ink is measured for the card, and a palette may be dark on a light one: where it
+     * cannot stand out, black or white does.
      */
-    static int bareEdgeColour(int ink, int ground) {
-        int opaqueInk = androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 255);
-        int alpha = androidx.core.graphics.ColorUtils.calculateMinimumAlpha(opaqueInk,
-            androidx.core.graphics.ColorUtils.setAlphaComponent(ground, 255),
-            BARE_EDGE_CONTRAST);
-        return androidx.core.graphics.ColorUtils.setAlphaComponent(opaqueInk,
-            alpha < 0 ? 255 : alpha);
+    static int outlineColour(int ink, int surface, int pane) {
+        int ground = androidx.core.graphics.ColorUtils.compositeColors(pane,
+            androidx.core.graphics.ColorUtils.setAlphaComponent(surface, 255));
+        for (int colour : new int[] {ink, android.graphics.Color.WHITE}) {
+            int opaque = androidx.core.graphics.ColorUtils.setAlphaComponent(colour, 255);
+            int alpha = androidx.core.graphics.ColorUtils.calculateMinimumAlpha(opaque, ground,
+                OUTLINE_CONTRAST);
+            if (alpha >= 0) {
+                return androidx.core.graphics.ColorUtils.setAlphaComponent(opaque, alpha);
+            }
+        }
+        return androidx.core.graphics.ColorUtils.setAlphaComponent(android.graphics.Color.BLACK,
+            androidx.core.graphics.ColorUtils.calculateMinimumAlpha(android.graphics.Color.BLACK,
+                ground, OUTLINE_CONTRAST));
     }
 
-    /** WCAG's non-text contrast: what a boundary needs on what is behind it to be seen. */
-    static final float BARE_EDGE_CONTRAST = 3f;
+    @Override public void woreGround(int argb) {
+        if (paneGround == argb) return;
+        paneGround = argb;
+        invalidate();
+    }
 
     /**
      * A hold on a widget is Home's, and opens its editor: the terminal's own, shorter hold would
@@ -176,6 +205,8 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     public void showEnded(boolean value) {
         if (ended == value) return;
         ended = value;
+        // No pane stands on the card until a shell runs again.
+        if (value) woreGround(0);
         if (endedLabel != null) endedLabel.setVisibility(value ? VISIBLE : GONE);
     }
 
@@ -187,10 +218,16 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     /** The widget's own screen effect in its settings; absent is none. */
     static final String KEY_EFFECT = "screen_effect";
 
-    /** The screen effects, each as a small terminal wearing it; none on a phone that draws none. */
+    /**
+     * The outline, then the screen effects, each as a small terminal wearing it; no effects on a
+     * phone that draws none.
+     */
     @NonNull @Override public List<ConfigField> configFields() {
-        if (!PaneRetroEffect.available()) return Collections.emptyList();
         Context context = getContext();
+        List<ConfigField> fields = new ArrayList<>();
+        fields.add(ConfigField.toggle(KEY_OUTLINE, context.getString(R.string.terminal_widget_outline), false)
+            .fallbackWhile(BuiltinWidgetGlass.CONFIG_KEY, BuiltinWidgetGlass.BARE, ConfigField.ON));
+        if (!PaneRetroEffect.available()) return fields;
         String[] values = getResources().getStringArray(R.array.settings_terminal_retro_effect_values);
         String[] names = getResources().getStringArray(R.array.settings_terminal_retro_effect_entries);
         List<ConfigField.Option> options = new ArrayList<>();
@@ -205,10 +242,11 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
             : prefs.getTerminalRetroCurve();
         boolean composite = prefs != null && prefs.isTerminalRetroCompositeEnabled();
         TerminalSampleTile.Painter painter = new TerminalSampleTile.Painter();
-        return Collections.singletonList(ConfigField.choice(KEY_EFFECT,
+        fields.add(ConfigField.choice(KEY_EFFECT,
             context.getString(R.string.edit_mode_effect), PaneRetroStyle.NONE.id(), options,
             (tileContext, value) -> TerminalSampleTile.effectSample(tileContext, value, painter,
                 strength, curve, composite)));
+        return fields;
     }
 
     /** The widget's own, None included: it never follows the one the other terminals share. */
@@ -284,12 +322,16 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     private final Runnable redressPane = this::redressPane;
 
     @Override protected void onCardChanged() {
-        // Bare came or went, or its inks moved: the edge is drawn again.
+        // Bare came or went, or its inks moved: the outline is drawn again.
         invalidate();
         scheduleRedress();
     }
 
-    @Override protected void onCornerChanged() { scheduleRedress(); }
+    @Override protected void onCornerChanged() {
+        // The outline follows a Corners slider with the card's own clip.
+        invalidate();
+        scheduleRedress();
+    }
 
     private void scheduleRedress() {
         removeCallbacks(redressPane);

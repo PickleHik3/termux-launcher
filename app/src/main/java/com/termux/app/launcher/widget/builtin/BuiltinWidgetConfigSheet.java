@@ -882,7 +882,7 @@ public final class BuiltinWidgetConfigSheet {
             String stored = current.getString(field.key);
             boolean answered = BuiltinWidgetView.ConfigField.ON.equals(stored)
                 || BuiltinWidgetView.ConfigField.OFF.equals(stored);
-            if (answered || !field.fallback.equals(chosen.get(field.key))) continue;
+            if (answered || !field.fallbackIn(current).equals(chosen.get(field.key))) continue;
             values.remove(field.key);
             if (stored != null) values.put(field.key, stored);
         }
@@ -898,12 +898,12 @@ public final class BuiltinWidgetConfigSheet {
         if (field.type == BuiltinWidgetView.ConfigField.Type.SWITCH) {
             if (BuiltinWidgetView.ConfigField.ON.equals(stored)
                 || BuiltinWidgetView.ConfigField.OFF.equals(stored)) return stored;
-            return field.fallback;
+            return field.fallbackIn(current);
         }
         for (BuiltinWidgetView.ConfigField.Option option : field.options) {
             if (option.value.equals(stored)) return stored;
         }
-        return field.fallback;
+        return field.fallbackIn(current);
     }
 
 }
