@@ -20,8 +20,6 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.ColorFilter;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -156,8 +154,6 @@ public final class AppShelf {
     private boolean catalogueArrivedAway;
     /** The last list the provider held: what {@link #apps} answers while it reads another. */
     @NonNull private List<LauncherAppEntry> heldApps = new ArrayList<>();
-    private boolean bandW = false;
-    @Nullable private ColorFilter appIconColorFilter;
     /**
      * The rendered-icon subsystem: harmonized artwork shared with the drawer, budgeted in bytes.
      * See {@link DockIconCache}.
@@ -497,56 +493,16 @@ public final class AppShelf {
         return executor;
     }
 
-    public void setBandW(boolean bandW) {
-        if (this.bandW == bandW) return;
-        this.bandW = bandW;
-        updateAppIconColorFilter();
-    }
-
-    private void updateAppIconColorFilter() {
-        cellLookRevision++;
-        if (bandW) {
-            float[] grayscale = {
-                0.33f, 0.33f, 0.33f, 0, 0,
-                0.33f, 0.33f, 0.33f, 0, 0,
-                0.33f, 0.33f, 0.33f, 0, 0,
-                0, 0, 0, 1, 0
-            };
-            appIconColorFilter = new ColorMatrixColorFilter(grayscale);
-        } else {
-            appIconColorFilter = null;
-        }
-    }
-
-    private void applyAppIconColorFilter(@NonNull ImageView imageView) {
-        if (appIconColorFilter != null) {
-            imageView.setColorFilter(appIconColorFilter);
-            return;
-        }
-        imageView.clearColorFilter();
-        Drawable iconDrawable = imageView.getDrawable();
-        if (iconDrawable != null) iconDrawable.clearColorFilter();
-        imageView.invalidate();
-    }
-
     /**
      * Counts every change to what a cell outside this view takes from it when it binds: the rendered
-     * icons, the icon tint and the text colour. A list that bound its cells at one count has nothing
-     * to rebind while the count stands, so the app drawer reads it before rebinding on an open.
+     * icons and the text colour. A list that bound its cells at one count has nothing to rebind
+     * while the count stands, so the app drawer reads it before rebinding on an open.
      */
     public int cellLookRevision() {
         return cellLookRevision;
     }
 
     private int cellLookRevision;
-
-    /**
-     * Applies the dock's current icon tint treatment (monochrome mode included) to a view the dock
-     * does not own, so drawer cells never drift from the row above them.
-     */
-    public void applyIconColorFilter(@NonNull ImageView imageView) {
-        applyAppIconColorFilter(imageView);
-    }
 
     /**
      * Drop the raw artwork as well as the rendering of it. The store holds icon-pack-treated
@@ -1418,6 +1374,9 @@ public final class AppShelf {
         if (resolvedIcon == null) {
             resolvedIcon = getIconResolver().resolvePinnedDetailed(
                 entry.appRef, item.iconOverride, globalArtwork, entry.iconPackArtwork);
+            if (resolvedIcon.drawable != globalArtwork)
+                resolvedIcon = new LauncherIconResolver.ResolvedIcon(asShown(resolvedIcon.drawable),
+                    resolvedIcon.iconPackArtwork, resolvedIcon.provisional);
             // A stand-in drawn while a pack is read is not remembered: its landing redraws.
             if (!resolvedIcon.provisional && !global.provisional)
                 pinnedArtworkMemo.put(memoKey, globalArtwork, resolvedIcon);
@@ -1559,9 +1518,15 @@ public final class AppShelf {
 
         // A stand-in is not carried on the entry, where its render would be kept: the store
         // draws it instead and keeps nothing until the pack lands.
-        return new LauncherAppEntry(resolvedRef, label, provisional ? null : icon, iconPackArtwork,
+        return new LauncherAppEntry(resolvedRef, label, provisional ? null : asShown(icon), iconPackArtwork,
             ApplicationInfo.CATEGORY_UNDEFINED, 0L,
             LauncherAppDataProvider.artworkVersionOf(packageManager, resolvedRef.packageName));
+    }
+
+    /** An icon resolved here for an entry to carry, dressed as the store dresses its own. */
+    @Nullable
+    private Drawable asShown(@Nullable Drawable icon) {
+        return LauncherAppDataProvider.getInstance(getContext()).icons().dressed(icon);
     }
 
     @NonNull
@@ -4339,7 +4304,6 @@ public final class AppShelf {
         button.setMinimumWidth(sizePx);
         button.setMinimumHeight(sizePx);
         button.setLayoutParams(new ViewGroup.LayoutParams(sizePx, sizePx));
-        applyAppIconColorFilter(button);
         button.setOnClickListener(v -> launchEntryFromTouch(v, entry));
         PinnedFolderItem sourceFolder = resolveLatestFolder(sourceFolderId);
         if (sourceFolder != null) bindFolderMemberLongPress(button, entry, sourceFolder,

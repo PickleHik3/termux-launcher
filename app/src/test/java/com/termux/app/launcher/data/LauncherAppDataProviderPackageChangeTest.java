@@ -129,6 +129,38 @@ public class LauncherAppDataProviderPackageChangeTest {
         assertNull(provider.icons().peek(entry));
     }
 
+    /** Every surface draws from here, so the setting reaches the Dock and Home as it does the drawer. */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void monochromeIconsTurnsEveryIconGreyAndBack() {
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context, false);
+        int orange = 0xFFF0B020;
+        assertEquals(orange, iconColour(provider, orange));
+
+        preferences.setAppLauncherBwIconsEnabled(true);
+        int grey = iconColour(provider, orange);
+        assertEquals((grey >> 16) & 0xFF, grey & 0xFF);
+        assertEquals((grey >> 8) & 0xFF, grey & 0xFF);
+
+        preferences.setAppLauncherBwIconsEnabled(false);
+        assertEquals(orange, iconColour(provider, orange));
+    }
+
+    /** The colour an app's icon is handed out in: what is held from before, or {@code colour} loaded now. */
+    private int iconColour(LauncherAppDataProvider provider, int colour) {
+        com.termux.app.launcher.model.AppRef ref =
+            new com.termux.app.launcher.model.AppRef("com.example.held", "Main");
+        LauncherAppEntry entry = new LauncherAppEntry(ref, "Held", null);
+        if (provider.icons().peek(entry) == null) {
+            android.graphics.Bitmap icon =
+                android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888);
+            icon.eraseColor(colour);
+            provider.icons().prime(ref, new android.graphics.drawable.BitmapDrawable(context.getResources(), icon));
+        }
+        return ((android.graphics.drawable.BitmapDrawable) provider.icons().peek(entry)).getBitmap().getPixel(24, 24);
+    }
+
     /** The Dock redraws its pins from the list as the icons reload, and leaves out what it lacks. */
     @Test public void aNewDisplaySizeKeepsTheAppListWhileTheIconsLoad() {
         String held = "com.example.held";

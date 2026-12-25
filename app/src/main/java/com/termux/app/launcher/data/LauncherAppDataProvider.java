@@ -105,31 +105,45 @@ public final class LauncherAppDataProvider {
             });
         // A pack the main thread drew stand-ins for has been parsed: every surface draws again.
         this.iconPackRepository.setPackLandedListener(this::onIconPackLanded);
-        watchIconSizes();
+        watchIconLook();
     }
 
-    /** Held so the preferences' weak reference to it lives as long as the provider. */
-    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener iconSizeListener =
+    /**
+     * What Settings changes about every icon: its size and Monochrome icons. Held so the
+     * preferences' weak reference to it lives as long as the provider.
+     */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener iconLookListener =
         (prefs, key) -> {
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_APP_LAUNCHER_DRAWER_ICON_SIZE.equals(key)) {
                 // A raised cap dropped the store; the renders made from the old artwork are stale
                 // with it.
                 if (applyIconSizes(prefs)) reloadArtwork();
+            } else if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .KEY_APP_LAUNCHER_BW_ICONS.equals(key)) {
+                applyMonochrome();
+                reloadArtwork();
             }
         };
+
+    /** Every icon the store hands out is grey while Monochrome icons is on. */
+    private void applyMonochrome() {
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
+        iconStore.setMonochrome(preferences != null && preferences.isAppLauncherBwIconsEnabled());
+    }
 
     /**
      * Keeps the store's artwork cap on the largest icon any surface will draw: the drawer's Icon
      * size step (Auto is 48dp) and Home's size preset, never less than the dock's 48dp. A larger
-     * icon on a dense screen needs more pixels than the base cap keeps.
+     * icon on a dense screen needs more pixels than the base cap keeps. Follows Monochrome icons too.
      */
-    private void watchIconSizes() {
+    private void watchIconLook() {
         android.content.SharedPreferences prefs = context.getSharedPreferences(
             com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
             Context.MODE_PRIVATE);
         applyIconSizes(prefs);
-        prefs.registerOnSharedPreferenceChangeListener(iconSizeListener);
+        applyMonochrome();
+        prefs.registerOnSharedPreferenceChangeListener(iconLookListener);
         // Home draws IconSizeCap.effective(layout size, published cap): the cap is published after
         // layout and the layout size can change on its own, so both re-run the policy, off the
         // layout pass, coalesced.
@@ -148,14 +162,14 @@ public final class LauncherAppDataProvider {
     @androidx.annotation.VisibleForTesting
     public static synchronized void resetForTest() {
         if (instance == null) return;
-        instance.stopWatchingIconSizes();
+        instance.stopWatchingIconLook();
         instance = null;
     }
 
-    private void stopWatchingIconSizes() {
+    private void stopWatchingIconLook() {
         context.getSharedPreferences(
             com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
-            Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(iconSizeListener);
+            Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(iconLookListener);
         com.termux.app.dock.IconSizeCap.clearPublishListener(publishListener);
         com.termux.app.place.layout.LayoutStore.shared(context).removeListener(layoutListener);
         iconSizeHandler.removeCallbacks(iconSizeRefresh);

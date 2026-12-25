@@ -123,14 +123,14 @@ public class AppDrawerSameListTest {
         adapter.setShelf(shelf);
         adapter.submit(apps);
         assertEquals(0, changes.total());
-        // Monochrome icons: every bound cell wears the old tint.
-        shelf.setBandW(true);
+        // Another icon size: every bound cell wears the old rendering.
+        shelf.setIconSizePx(40);
         adapter.setShelf(shelf);
         assertEquals(1, changes.all);
         adapter.setShelf(shelf);
         assertEquals(1, changes.all);
         // A look that changes with no Dock handed over is still caught by the next list.
-        shelf.setBandW(false);
+        shelf.setIconSizePx(48);
         adapter.submit(apps);
         assertEquals(2, changes.all);
         adapter.setShelf(null);

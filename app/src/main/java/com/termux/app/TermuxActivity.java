@@ -11100,13 +11100,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLauncherConfigRepository = LauncherConfigRepository.getInstance(this);
         }
         int iconPreferencesSignature = computeLauncherIconPreferencesSignature();
-        // Icon-pack/BW changes rebuild every entry, but in the background: the old synchronous
+        // Icon-pack changes rebuild every entry, but in the background: the old synchronous
         // invalidate()+clearAppCache() here emptied the dock and drawer for the whole re-resolve,
         // and a scoped (pinned-only) pack apply could render mid-wipe with holes in the pages.
         boolean iconPreferencesChanged = mLastLauncherIconPreferencesSignature != Integer.MIN_VALUE
             && mLastLauncherIconPreferencesSignature != iconPreferencesSignature;
         mLastLauncherIconPreferencesSignature = iconPreferencesSignature;
-        mAppShelf.setBandW(mPreferences.isAppLauncherBwIconsEnabled());
         applyAppShelfStyling();
         mAppShelf.setNotificationBadgesEnabled(mPreferences.isAppLauncherNotificationDotsEnabled());
         boolean rowHapticsEnabled = mPreferences.isAppLauncherRowHapticsEnabled();
@@ -11138,7 +11137,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int signature = 17;
         signature = (31 * signature) + stringSignature(mPreferences.getAppLauncherIconPackPackage());
         signature = (31 * signature) + stringSignature(mPreferences.getAppLauncherPinnedIconPackPackage());
-        signature = (31 * signature) + (mPreferences.isAppLauncherBwIconsEnabled() ? 1 : 0);
         return signature;
     }
 
@@ -13133,10 +13131,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         break;
                     }
                     case MONOCHROME:
+                        // The catalogue follows it: every icon is loaded and drawn again.
                         mPreferences.setAppLauncherBwIconsEnabled(
                             com.termux.app.editmode.EditSession.ON.equals(value));
-                        // The icons are resolved again in the background (the pack signature moved).
-                        applyAppShelfPreferences();
                         break;
                     case DOCK_FORM:
                         // As edit mode's Style: stored, then the chrome dressed again from it.

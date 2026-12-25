@@ -105,6 +105,8 @@ public final class LauncherIconStore {
      * treatment cannot be put back after the eviction meant to remove it.
      */
     private volatile int epoch;
+    /** Monochrome icons: everything handed out is grey. See {@link #setMonochrome}. */
+    private volatile boolean monochrome;
 
     public LauncherIconStore(@NonNull Resources resources, int memoryClassMb,
                              @NonNull ArtworkLoader loader) {
@@ -177,6 +179,23 @@ public final class LauncherIconStore {
     }
 
     /**
+     * Monochrome icons on or off. What is held keeps its colour until {@link #invalidateAll()}, so
+     * the owner drops it, and tells the surfaces, as for a new icon pack.
+     */
+    public void setMonochrome(boolean monochrome) {
+        this.monochrome = monochrome;
+    }
+
+    /**
+     * {@code artwork} as every surface shows it: in grey under Monochrome icons. For an icon an
+     * entry is to carry itself; what the store loads is dressed already.
+     */
+    @Nullable
+    public Drawable dressed(@Nullable Drawable artwork) {
+        return monochrome ? GreyArtwork.of(resources, artwork) : artwork;
+    }
+
+    /**
      * Tells the store which icon packs the artwork it loads comes from, and drops everything held
      * under a different answer. Keyed the same way as {@link DockIconCache}, and for the same
      * reason: the artwork here is already icon-pack-treated, so a pack switch makes it stale, and
@@ -218,7 +237,7 @@ public final class LauncherIconStore {
         Drawable held = cache.get(key);
         if (held != null) return Artwork.kept(held);
         Artwork loaded = loader.loadArtwork(ref);
-        Drawable retained = shrink(loaded.drawable);
+        Drawable retained = dressed(shrink(loaded.drawable));
         if (loaded.provisional) return Artwork.standIn(retained);
         if (retained != null && startEpoch == epoch && identity.equals(iconPackIdentity)) {
             cache.put(key, retained);
@@ -233,7 +252,7 @@ public final class LauncherIconStore {
      */
     public void prime(@Nullable AppRef ref, @Nullable Drawable artwork) {
         if (ref == null || artwork == null) return;
-        Drawable retained = shrink(artwork);
+        Drawable retained = dressed(shrink(artwork));
         if (retained != null) cache.put(artworkKey(ref, iconPackIdentity), retained);
     }
 
