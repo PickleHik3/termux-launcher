@@ -2,4 +2,6 @@
 <resources>
     <!-- A view whose own translation carries the glass inside it (GlassAnchor.markCarrier). -->
     <item name="glass_anchor_carrier" type="id" />
+    <!-- How far a view's glass is moved by what holds it, px (GlassAnchor.carry). -->
+    <item name="glass_anchor_carried" type="id" />
 </resources>

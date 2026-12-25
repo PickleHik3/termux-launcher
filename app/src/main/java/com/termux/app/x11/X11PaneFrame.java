@@ -1025,8 +1025,9 @@ public final class X11PaneFrame extends PaneContentFrame
         mEmptyGlass.setClipToOutline(true);
     }
 
-    @Override public void setCardOffset(float dx, float dy) {
-        if (mEmptyState == null || mEmptyState.getTranslationX() == dx && mEmptyState.getTranslationY() == dy) return;
+    @Override public void setCardOffset(float dx, float dy, float movedX, float movedY) {
+        if (mEmptyState == null) return;
+        com.termux.app.chrome.GlassAnchor.carry(mEmptyState, movedX, movedY);
         mEmptyState.setTranslationX(dx);
         mEmptyState.setTranslationY(dy);
     }

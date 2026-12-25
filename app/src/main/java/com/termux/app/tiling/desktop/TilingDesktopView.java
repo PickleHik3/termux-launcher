@@ -992,6 +992,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (count * OUTLINE_STRIDE + OUTLINE_STRIDE > into.length) return count;
             View child = group.getChildAt(i);
             if (child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0f) continue;
+            if (child instanceof PaneFrame && ((PaneFrame) child).fadesOverItsGround()) continue;
             if (child instanceof PaneFrame || child instanceof FloatFrame) {
                 int at = count * OUTLINE_STRIDE;
                 if (outlineOnScreen(child, into, at) && cutToShown(into, at)) count++;
@@ -5897,6 +5898,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The flat tint {@link #mGlass} wears when no glass picture is (ARGB). */
         private int mFlatGround;
 
+        /**
+         * Whether this pane fades and the screen's ground shows through as the same glass: a bare window's, with a
+         * picture of its own. At no Blur the ground's tint would be laid twice.
+         */
+        private boolean fadesOverItsGround() {
+            return mBare && getAlpha() < 1f && mGlass == null && mGlassBlur > 0;
+        }
+
         /** The Blur this frame's glass wears: a Float's raised, a tile's the panes' own. */
         private int lookBlurDp() {
             return mInFloat ? mLook.floatGlassBlurDp() : mLook.glassBlurDp();
@@ -6498,7 +6507,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float right = line == null ? 0f : mTabBar.linePillIn(line.right, line.cornerPx) * mNearLine;
             if (mBarShown <= 0f) return;
             int saved = mBarShown >= 1f || lineInk != 0 ? canvas.save()
-                : canvas.saveLayerAlpha(null, Math.round(255f * mBarShown));
+                // The box, not the frame's laid-out size: a pane that grows has its bar past that.
+                : canvas.saveLayerAlpha(0f, 0f, shownWidth(), shownHeight(), Math.round(255f * mBarShown));
             canvas.translate(0f, titleBarShiftPx() + barDownPx());
             if (lineInk == 0) mTabBar.draw(canvas, grown, left, right);
             else mTabBar.drawOnLine(canvas, grown, left, right, lineInk);
@@ -7138,6 +7148,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (getTranslationX() != dx) setTranslationX(dx);
             if (getTranslationY() != dy) setTranslationY(dy);
             if (mDragWidth == width && mDragHeight == height) {
+                centreCard();
                 applyClip();
                 return;
             }
@@ -7412,14 +7423,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private void centreCard() {
             View held = getChildCount() > 0 ? getChildAt(0) : null;
             if (!(held instanceof CentredCard)) return;
-            float dx = 0f;
-            float dy = 0f;
-            if (hasDragBox()) {
-                float top = mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop();
-                dx = mDragWidth / 2f - held.getX() - held.getWidth() / 2f;
-                dy = (top + mDragHeight - roomBottomPx()) / 2f - held.getY() - held.getHeight() / 2f;
+            if (!hasDragBox()) {
+                ((CentredCard) held).setCardOffset(0f, 0f, 0f, 0f);
+                return;
             }
-            ((CentredCard) held).setCardOffset(dx, dy);
+            float top = mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop();
+            float dx = mDragWidth / 2f - held.getX() - held.getWidth() / 2f;
+            float dy = (top + mDragHeight - roomBottomPx()) / 2f - held.getY() - held.getHeight() / 2f;
+            ((CentredCard) held).setCardOffset(dx, dy, getTranslationX() + held.getTranslationX() + dx,
+                getTranslationY() + held.getTranslationY() + dy);
         }
 
         void clearDragBox() {

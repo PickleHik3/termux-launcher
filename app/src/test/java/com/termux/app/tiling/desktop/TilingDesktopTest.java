@@ -3715,6 +3715,57 @@ public class TilingDesktopTest {
         idle();
     }
 
+    /**
+     * A bare pane going out of sight behind a Float on its way to full screen left bare wallpaper where it stood,
+     * and frosted ground under the bars: a hard edge across the screen. It wears the ground's own glass, so the
+     * ground stands there while it fades. A see-through Look lays its tint once: there the pane stays a hole.
+     */
+    @Test public void aBarePaneFadingBehindAFloatShowsTheGroundItWears() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        int[] blur = {24};
+        PaneLook.Source look = new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 50; }
+            @Override public int glassBlurDp() { return blur[0]; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                                                                      int tintPercent, long paneId, boolean floating) {
+                return blur[0] == 0 ? null : new android.graphics.drawable.ColorDrawable(0xFF405060);
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        };
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.toggleFrontFloat();
+        for (int dp : new int[] {24, 0}) {
+            blur[0] = dp;
+            desktop.setPaneLook(look);
+            landSlides();
+            idle();
+            assertEquals("both at rest, Blur " + dp, 2, desktop.windowOutlinesOnScreen(outlines));
+            assertTrue(desktop.setFrontFullScreen(true));
+            holdAt(desktop, 0.5f);
+            idle();
+            float alpha = slides(desktop).get(0).leaving().get(0).getAlpha();
+            assertTrue("the pane behind fades, " + alpha, alpha > 0.02f && alpha < 0.98f);
+            assertEquals("holes, Blur " + dp, dp == 0 ? 2 : 1, desktop.windowOutlinesOnScreen(outlines));
+            landSlides();
+            idle();
+            assertTrue(desktop.setFrontFullScreen(false));
+            holdAt(desktop, 0.5f);
+            idle();
+            assertEquals("holes on the way back, Blur " + dp, dp == 0 ? 2 : 1,
+                desktop.windowOutlinesOnScreen(outlines));
+        }
+    }
+
     /** A Float jumped there and back, and the tile under it went and came in one frame. */
     @Test public void aFloatGoesFullScreenFromItsBoxAndBackIntoIt() {
         host.motion = true;
@@ -3907,12 +3958,14 @@ public class TilingDesktopTest {
                 float[] box = shownBox(frame(desktop, id));
                 assertEquals("in the middle on the way", (box[0] + box[2]) / 2f, card.middle()[0], 1f);
                 assertEquals((box[1] + box[3]) / 2f, card.middle()[1], 30f);
+                assertArrayEquals("its glass shows what it stands on", card.middle(), card.glassMiddle(), 1f);
                 holdAt(desktop, 1f);
                 float[] ended = card.middle();
                 landSlides();
                 idle();
                 assertArrayEquals("to where it stands", card.middle(), ended, 2f);
                 assertEquals("at rest", 0f, Math.abs(card.dx) + Math.abs(card.dy), 0f);
+                assertArrayEquals(card.middle(), card.glassMiddle(), 1f);
             }
         }
     }
@@ -3954,9 +4007,19 @@ public class TilingDesktopTest {
             super(activity);
         }
 
-        @Override public void setCardOffset(float x, float y) {
+        @Override public void setCardOffset(float x, float y, float movedX, float movedY) {
             dx = x;
             dy = y;
+            com.termux.app.chrome.GlassAnchor.carry(this, movedX, movedY);
+        }
+
+        /** The middle of the wallpaper its glass shows. */
+        float[] glassMiddle() {
+            com.termux.app.chrome.GlassAnchor.Placement at = new com.termux.app.chrome.GlassAnchor.Placement();
+            com.termux.app.chrome.GlassAnchor.place(this, at);
+            float[] middle = {getWidth() / 2f, getHeight() / 2f};
+            at.toScreen.mapPoints(middle);
+            return middle;
         }
 
         /** The middle of the card in the root. */
@@ -4018,6 +4081,26 @@ public class TilingDesktopTest {
         idle();
         assertArrayEquals(box, shownBox(view.floatFrameOf(id)), 1f);
         assertEquals("the tile whole again", 1f, frame(desktop, tile).getAlpha(), 0f);
+    }
+
+    /** Minimised on its way back, it went on to its box and vanished there. */
+    @Test public void aFloatMinimisedOnItsWayBackFromFullScreenIsGoneAtOnce() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0.5f);
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, id));
+        assertTrue(desktop.setPaneMinimised(id, true));
+        idle();
+        assertNull("out of sight", page.frameOf(id));
     }
 
     /** Where {@code floating} stands: left, top, right, bottom in the root. */

@@ -164,6 +164,11 @@ public final class GlassAnchor {
                 x += current.getTranslationX();
                 y += current.getTranslationY();
             }
+            Object carried = current.getTag(R.id.glass_anchor_carried);
+            if (carried != null) {
+                x += ((float[]) carried)[0];
+                y += ((float[]) carried)[1];
+            }
             if (!(parent instanceof View)) {
                 matrix.postTranslate(x, y);
                 break;
@@ -235,6 +240,22 @@ public final class GlassAnchor {
      */
     public static void markCarrier(@NonNull View view) {
         view.setTag(R.id.glass_anchor_carrier, Boolean.TRUE);
+    }
+
+    /**
+     * {@code view} is drawn ({@code dx}, {@code dy}) px from where it was laid out, moved by itself and by what
+     * holds it, none of them a carrier: a card in a pane on its way to another size. {@link #place} follows it for
+     * the glass inside {@code view} alone, so the pane's own glass keeps the aim it has.
+     */
+    public static void carry(@NonNull View view, float dx, float dy) {
+        float[] carried = (float[]) view.getTag(R.id.glass_anchor_carried);
+        if (carried == null) {
+            if (dx == 0f && dy == 0f) return;
+            carried = new float[2];
+            view.setTag(R.id.glass_anchor_carried, carried);
+        }
+        carried[0] = dx;
+        carried[1] = dy;
     }
 
     /**
