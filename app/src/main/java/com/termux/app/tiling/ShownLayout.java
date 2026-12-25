@@ -34,7 +34,7 @@ public final class ShownLayout {
         public final float fullHeight;
         /** The capsules' room a folded page keeps ({@link KeyboardFold.Reserve}). */
         @NonNull public final KeyboardFold.Reserve foldReserve;
-        /** How far past the keyboard's room a title line on the Dock ends, px ({@link KeyboardFold.Arranged#bareBelow}). */
+        /** How far past the keyboard's room a title bar at the bottom ends, px ({@link KeyboardFold.Arranged#bareBelow}). */
         public final float lineBelow;
 
         public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
@@ -104,8 +104,9 @@ public final class ShownLayout {
          * {@link #layout} as the page stands it when some windows are bare ({@code bare}, by window
          * index, pane {@code focused} in focus): folded alone, a bare window's pane stands edge to
          * edge as at rest, reaching down under the capsules ({@link #bareBelow}); over the keyboard
-         * a shortened one keeps its reach under the top row (not
-         * a lone pane only lifted clear of the keyboard, nor a maximised one, which wears its frame).
+         * a shortened one keeps its reach under the top row, and a lone pane lifted clear of the
+         * keyboard has it already: both reach their title line on the Dock
+         * ({@link KeyboardFold.Arranged#bareBelow}). Not a maximised one, which wears its frame.
          * The page and the landing frame's plan both read it.
          */
         @NonNull
@@ -116,9 +117,10 @@ public final class ShownLayout {
             for (boolean b : bare) anyBare |= b;
             if (!anyBare) return layout;
             if (covered.folded()) return Windows.bareOverFold(layout, focused, bare, metrics, bareBelow);
-            if (covered.shortened() && covered.scaleY < 1f && maxed == row)
-                return Windows.bareOverShorten(layout, bare, metrics, covered.scaleY, covered.bareBelow);
-            return layout;
+            if (!covered.shortened() || maxed != row) return layout;
+            return covered.scaleY < 1f
+                ? Windows.bareOverShorten(layout, bare, metrics, covered.scaleY, covered.bareBelow)
+                : Windows.bareOverLift(layout, focused, bare, metrics, covered.bareBelow);
         }
 
         /** Whether pane {@code id} is placed and not folded away under the keyboard. */

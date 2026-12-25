@@ -89,8 +89,8 @@ public final class KeyboardFold {
         private final float mLaidHeight;
         /**
          * How far a bare window reaches past the keyboard's room, px, no further than it does at rest:
-         * to the end of its title line where that stands on the Dock, so the bar answers wherever it is
-         * drawn. 0 with no line there, and when not shortened.
+         * with the title bar at the bottom, to the end of its line on the Dock, so the bar answers
+         * wherever it is drawn. 0 with the bar elsewhere, and where panes are covered or folded.
          */
         final float bareBelow;
 
@@ -112,7 +112,7 @@ public final class KeyboardFold {
         /** This, a bare window reaching {@code below} px past the keyboard's room ({@link #bareBelow}). */
         @NonNull
         Arranged reaching(float below) {
-            if (below <= 0f || !shortened() || scaleY == 1f) return this;
+            if (below <= 0f || !shortened()) return this;
             return new Arranged(layout, covers, tabs, scaleY, mLaidHeight, below);
         }
 

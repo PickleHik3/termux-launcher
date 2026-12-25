@@ -12307,15 +12307,39 @@ public class TilingDesktopTest {
         assertTrue(window.mTabBar.buttonsShowing());
     }
 
+    /** Unframed single windows, their title bar at the bottom, the panes meeting the keyboard as {@code mode} says. */
+    @NonNull private static PaneLook.Source bareBottomBarLook(@NonNull com.termux.app.tiling.KeyboardFold.Mode mode) {
+        return bareLook(new PaneLook.Source() {
+            @Override public int gapDp() { return PaneLook.DEFAULT.gapDp(); }
+            @Override public int cornerDp() { return PaneLook.DEFAULT.cornerDp(); }
+            @Override public boolean titleBarAtBottom() { return true; }
+            @Override public int glassOpacity() { return PaneLook.DEFAULT.glassOpacity(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return PaneLook.MAX_OPACITY; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return mode; }
+        });
+    }
+
     /**
      * With the title bar on the Dock and the keyboard up, the window ended a margin above the Dock while
-     * its bar was drawn down to it: the bar's lower half took no touch.
+     * its bar was drawn down to it: the bar's lower half took no touch. Folding on or off, one pane stands alone.
      */
     @Test public void aTitleBarOnTheDockAnswersOverTheKeyboardToItsLastRow() {
+        titleBarAnswersOverTheKeyboard(com.termux.app.tiling.KeyboardFold.Mode.SHORTEN);
+    }
+
+    @Test public void aTitleBarOnTheDockAnswersOverTheKeyboardToItsLastRowWithFoldingOn() {
+        titleBarAnswersOverTheKeyboard(com.termux.app.tiling.KeyboardFold.Mode.FOLD);
+    }
+
+    private void titleBarAnswersOverTheKeyboard(@NonNull com.termux.app.tiling.KeyboardFold.Mode mode) {
         TilingDesktop desktop = start();
         boolean[] up = {false};
         desktop.setKeyboardUp(() -> up[0]);
-        desktop.setPaneLook(bareLook(titleBarLook(true)));
+        desktop.setPaneLook(bareBottomBarLook(mode));
         desktop.run(TilingInput.Command.DOWN);
         idle();
         int line = desktop.titleLineHeightPx();
@@ -12334,6 +12358,32 @@ public class TilingDesktopTest {
             window.mTabBar.dismissButtons();
             idle();
         }
+    }
+
+    /** Home's Dock carries no title line: a window left over the keyboard keeps its size there and back. */
+    @Test public void aTitleBarOnTheDockResizesNoShellOnATripHomeOverTheKeyboard() {
+        TilingDesktop desktop = start();
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.setPaneLook(bareBottomBarLook(com.termux.app.tiling.KeyboardFold.Mode.SHORTEN));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int line = desktop.titleLineHeightPx();
+        android.graphics.Rect band = new android.graphics.Rect(0, 1200 - line, 1000, 1200);
+        desktop.setTitleLineBand(band, 0f, true);
+        keyboardUp(desktop, up);
+        List<Integer> heights = heightsOf(frame(desktop, 1));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        desktop.setTitleLineBand(null, 0f, true);
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.setTitleLineBand(band, 0f, true);
+        idle();
+        assertTrue("resized on the trip: " + heights, heights.isEmpty());
     }
 
     /**

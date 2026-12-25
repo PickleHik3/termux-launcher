@@ -1270,6 +1270,25 @@ public final class Windows {
         return changed ? new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth) : layout;
     }
 
+    /**
+     * {@code layout} with its {@code focused} pane lifted clear of the keyboard ({@link KeyboardRoom}),
+     * its bottom {@code below} further down when its window is bare ({@code bare}, by window index),
+     * no further than at rest.
+     */
+    @NonNull
+    static ScrollingLayoutPolicy.Layout bareOverLift(@NonNull ScrollingLayoutPolicy.Layout layout, long focused,
+                                                     @NonNull boolean[] bare, @NonNull Metrics metrics, float below) {
+        float[] bleed = metrics.bleed;
+        if (bleed == null || below <= 0f) return layout;
+        List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            boolean reaches = p.paneId == focused && p.column >= 0 && p.column < bare.length && bare[p.column];
+            placements.add(!reaches ? p : new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left,
+                p.top, p.right, p.bottom + Math.min(bleed[3], below)));
+        }
+        return new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth);
+    }
+
     private static void lay(@NonNull Node node, int window, @NonNull int[] path, float l, float t, float r, float b,
                             @NonNull Box outer, boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
                             @NonNull List<Edge> edges) {
