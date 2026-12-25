@@ -165,6 +165,21 @@ final class StackOverviewView extends FrameLayout {
         }
     }
 
+    /** Where the card that holds pane {@code paneId} stands, in window px; false while it is not in view. */
+    boolean cardInWindow(long paneId, @NonNull android.graphics.Rect out) {
+        for (RowViews views : mRows)
+            for (int i = 0; i < views.cards.size() && i < views.models.size(); i++) {
+                if (!views.models.get(i).holds(paneId)) continue;
+                View card = views.cards.get(i);
+                if (!card.isLaidOut() || !card.getGlobalVisibleRect(out)) return false;
+                int[] at = new int[2];
+                card.getLocationInWindow(at);
+                out.set(at[0], at[1], at[0] + card.getWidth(), at[1] + card.getHeight());
+                return true;
+            }
+        return false;
+    }
+
     @NonNull private final OverviewLook mLook;
     @NonNull private final Listener mListener;
     @NonNull private final ScrollView mScroll;

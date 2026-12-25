@@ -15,6 +15,8 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+
 import androidx.annotation.Nullable;
 
 import com.termux.R;
@@ -97,12 +99,10 @@ public class SetupRunTest {
         assertTrue("still under way", first.isOpen());
 
         for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue,
-                R.string.setup_continue}) {
+                R.string.setup_continue, R.string.setup_continue}) {
             pause();
             press(second, label);
         }
-        pause();
-        press(second, R.string.setup_skip);
         pause();
         press(second, shows(second, second.getString(R.string.flow_review_open_home))
             ? R.string.flow_review_open_home : R.string.flow_review_open_terminal);
@@ -163,7 +163,7 @@ public class SetupRunTest {
         SetupWizardController run = controller(activity);
         run.open(true);
         for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue,
-                R.string.setup_continue, R.string.setup_skip}) {
+                R.string.setup_continue, R.string.setup_continue}) {
             pause();
             press(activity, label);
         }
@@ -249,8 +249,7 @@ public class SetupRunTest {
     private SetupWizardController lastPage(Activity activity, boolean updater) {
         SetupWizardController run = controller(activity);
         run.open(updater);
-        for (int i = 0; i < 3; i++) run.onContinue();
-        run.onSecondary();
+        for (int i = 0; i < 4; i++) run.onContinue();
         assertTrue(shows(activity, "5 / 5"));
         return run;
     }
@@ -300,6 +299,15 @@ public class SetupRunTest {
             @Override public void changed(boolean set) { }
             @Override public void takeColours() { }
         };
+        SetupWizardController.Landing landing = new SetupWizardController.Landing() {
+            @Override public void land(boolean home, @NonNull Runnable landed) {
+                mLanded = landed;
+            }
+            @Override public boolean canPractise() {
+                return false;
+            }
+            @Override public void practise() { }
+        };
         return new SetupWizardController((SetupWizardController.Host) Proxy.newProxyInstance(
             getClass().getClassLoader(), new Class<?>[] {SetupWizardController.Host.class},
             (proxy, method, args) -> {
@@ -314,9 +322,7 @@ public class SetupRunTest {
                     case "startHome":
                         mHomeWithTerminal = (Boolean) args[0];
                         return null;
-                    case "land":
-                        mLanded = (Runnable) args[1];
-                        return null;
+                    case "landing": return landing;
                     case "navigationIcons":
                         mNavigationIcons = (Boolean) args[0];
                         return null;

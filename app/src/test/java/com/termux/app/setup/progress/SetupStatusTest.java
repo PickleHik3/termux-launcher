@@ -77,19 +77,6 @@ public class SetupStatusTest {
         assertEquals(2, SetupStatus.of(parts).size());
     }
 
-    @Test public void fishBeingReadyIsSaidOverOtherWorkUntilItIsSentAway() {
-        parts.shellReady = true;
-        dismissed.add(shown());
-        assertNull(shown());
-        parts.modelsLive = true;
-        assertEquals("sending the news away hides no work", About.MODELS, shown().about);
-        parts.shellReady = false;
-        assertEquals(About.MODELS, shown().about);
-        dismissed.add(shown());
-        parts.shellReady = true;
-        assertEquals("nor does work sent away hide the news", About.SHELL, shown().about);
-    }
-
     @Test public void anInstallTheUserStoppedIsNotAProblem() {
         install(InstallRun.State.STOPPED, 1L);
         assertNull(shown());

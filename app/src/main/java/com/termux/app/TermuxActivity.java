@@ -872,6 +872,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * rest ({@link com.termux.app.place.RestAnswers}).
      */
     private boolean restWantsKeyboard(@NonNull com.termux.app.page.PageKind kind) {
+        // Practice shows its windows whole; its keyboard is the Dock's to open.
+        if (com.termux.app.setup.practice.PracticeCoach.isOn()) return false;
         com.termux.app.page.Rest.Inputs in = restInputsFor(kind);
         return com.termux.app.place.RestAnswers.keyboardOnEnter(kind, in, restOf(kind, in));
     }
@@ -2883,6 +2885,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Back in front: the Trmx pane in focus is seen, and what it wanted acknowledged (#488).
         scheduleTrmxMarks();
         if (mShellWatch != null) mShellWatch.start();
+        if (mPractice != null || com.termux.app.setup.practice.PracticeCoach.isOn()) practice().setInFront(true);
         mHomePress.onResume();
         askForRefusedWallpaper();
         // The location allowed on the app's own page tells nobody: what waited for it is read now.
@@ -3068,8 +3071,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void startHome(boolean terminal) {
                         startFirstHome(terminal);
                     }
-                    @Override public void land(boolean home, @NonNull Runnable landed) {
-                        landFromFirstLaunch(home, landed);
+                    @NonNull @Override public com.termux.app.setup.SetupWizardController.Landing landing() {
+                        return mFirstLaunchLanding;
                     }
                     @Override public com.termux.app.setup.SetupWizardController.TerminalSetup terminalSetup() {
                         return mTerminalSetup;
@@ -3172,6 +3175,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.setup.FirstHome.share(home.gridDefinition().rows, cards));
     }
 
+    /** The first launch's way onto the launcher, and practice there. */
+    private final com.termux.app.setup.SetupWizardController.Landing mFirstLaunchLanding =
+        new com.termux.app.setup.SetupWizardController.Landing() {
+            @Override public void land(boolean home, @NonNull Runnable landed) {
+                landFromFirstLaunch(home, landed);
+            }
+            @Override public boolean canPractise() {
+                return practice().canBegin();
+            }
+            @Override public void practise() {
+                startPractice(mTilingDesktop != null && mTilingDesktop.front().isHome(), () -> {});
+            }
+        };
+
     /** The first launch is over: Home or Workspace 1 comes up; {@code landed} runs once it stands. */
     private void landFromFirstLaunch(boolean home, @NonNull Runnable landed) {
         View root = findViewById(R.id.activity_termux_root_view);
@@ -3181,27 +3198,81 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // The layout just written is heard first; it turns the wall by itself.
         root.post(() -> {
-            if (isFinishing() || isDestroyed()) return;
-            if (home) {
-                // Home comes forward through the desktop, which keeps a Workspace in front
-                // otherwise; the wall alone turns only when there is no desktop.
-                if (mTilingDesktop != null) mTilingDesktop.home();
-                else if (mPaneWallController != null)
-                    mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
-            } else if (mTilingDesktop != null) {
-                mTilingDesktop.unseen(() -> {
-                    mTilingDesktop.goTo(com.termux.app.tiling.Place.workspace(1));
-                    if (!mTilingDesktop.showTerminal()) openTrmxTerminal();
-                });
-            }
-            com.termux.app.setup.LandingWatch.await(root,
-                () -> mTilingDesktop != null && mTilingDesktop.pagesAreMoving(), () -> {
-                    landed.run();
-                    // The launcher takes no focus until the page over it has lifted.
-                    if (!home && mTilingDesktop != null && !isFinishing() && !isDestroyed())
-                        returnFocusToTerminalQuietly();
-                });
+            if (!startPractice(home, landed)) landWithoutPractice(home, landed);
         });
+    }
+
+    /** Practice behind whatever covers the launcher, its card up once that lifts; false when there can be none. */
+    private boolean startPractice(boolean home, @NonNull Runnable landed) {
+        View root = findViewById(R.id.activity_termux_root_view);
+        if (root == null || isFinishing() || isDestroyed() || !practice().begin(home)) return false;
+        com.termux.app.setup.LandingWatch.await(root,
+            () -> mTilingDesktop != null && mTilingDesktop.pagesAreMoving(), () -> {
+                landed.run();
+                if (!isFinishing() && !isDestroyed()) practice().show();
+            });
+        return true;
+    }
+
+    @Nullable private com.termux.app.setup.practice.PracticeCoach mPractice;
+
+    /** Practice on the launcher that is up; asked for only where it runs or may start. */
+    @NonNull
+    private com.termux.app.setup.practice.PracticeCoach practice() {
+        if (mPractice == null) mPractice = new com.termux.app.setup.practice.PracticeCoach(
+            new com.termux.app.setup.practice.PracticeCoach.Launcher() {
+                @NonNull @Override public android.app.Activity activity() { return TermuxActivity.this; }
+                @Nullable @Override public com.termux.app.tiling.desktop.TilingDesktop desktop() {
+                    return mTilingDesktop;
+                }
+                @Nullable @Override public com.termux.app.controlbar.ControlBar dock() { return mControlBar; }
+                @NonNull @Override public com.termux.app.overview.StackOverview overview() {
+                    return TermuxActivity.this.overview();
+                }
+                @NonNull @Override public com.termux.app.setup.TerminalState terminal() {
+                    return mTerminalSetup.state();
+                }
+                @Override public boolean hasHome() {
+                    return com.termux.app.settings.UseAsSetting.read(TermuxActivity.this).showsHomePage();
+                }
+                @Override public boolean swipes() {
+                    return mPreferences == null || mPreferences.isTrmxDockSwipeNavigates();
+                }
+                @Override public boolean swipesFollow() {
+                    return mPreferences == null || mPreferences.isTrmxDockSwipeFollows();
+                }
+                @Override public void putKeyboardAway() { hideKeyboardByHand(); }
+                @Override public void landed() {
+                    if (mTilingDesktop != null && !mTilingDesktop.front().isHome()) returnFocusToTerminalQuietly();
+                    if (mFirstRunTips != null) mFirstRunTips.refresh();
+                }
+            });
+        return mPractice;
+    }
+
+    /** {@link #landFromFirstLaunch} straight to the user's own place. */
+    private void landWithoutPractice(boolean home, @NonNull Runnable landed) {
+        View root = findViewById(R.id.activity_termux_root_view);
+        if (root == null || isFinishing() || isDestroyed()) return;
+        if (home) {
+            // Home comes forward through the desktop, which keeps a Workspace in front
+            // otherwise; the wall alone turns only when there is no desktop.
+            if (mTilingDesktop != null) mTilingDesktop.home();
+            else if (mPaneWallController != null)
+                mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
+        } else if (mTilingDesktop != null) {
+            mTilingDesktop.unseen(() -> {
+                mTilingDesktop.goTo(com.termux.app.tiling.Place.workspace(1));
+                if (!mTilingDesktop.showTerminal()) openTrmxTerminal();
+            });
+        }
+        com.termux.app.setup.LandingWatch.await(root,
+            () -> mTilingDesktop != null && mTilingDesktop.pagesAreMoving(), () -> {
+                landed.run();
+                // The launcher takes no focus until the page over it has lifted.
+                if (!home && mTilingDesktop != null && !isFinishing() && !isDestroyed())
+                    returnFocusToTerminalQuietly();
+            });
     }
 
     /**
@@ -3353,6 +3424,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean wizardDue = mPreferences != null && com.termux.app.setup.SetupWizardGate.decide(
             mPreferences.getSetupWizardVersion(), false, false).show;
         com.termux.app.setup.SetupWizardController wizard = mSetupWizard;
+        if (com.termux.app.setup.practice.PracticeCoach.isOn()) return true;
         boolean offerPending = wizard != null && wizard.isCardsOfferPending();
         // The due check reads the phone, so it runs only while an offer is still to come.
         return com.termux.app.setup.SetupWizardGate.comesFirst(wizardDue,
@@ -3387,8 +3459,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public static final String SETUP_CARD_GETTING_AROUND = "gettingAround";
 
     private void openSetupCards(@Nullable String cardId) {
-        if (SETUP_CARD_GETTING_AROUND.equals(cardId)) setupWizard().openGettingAround();
-        else setupWizard().openCards(cardId);
+        // Its card would stand over them, on windows that are not the user's.
+        practice().leave(() -> {
+            if (SETUP_CARD_GETTING_AROUND.equals(cardId)) setupWizard().openGettingAround();
+            else setupWizard().openCards(cardId);
+        });
     }
 
     /** Settings asking for the setup cards, on the launcher that is already up. */
@@ -3416,7 +3491,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Setup's pages again. Edit mode can still be up under a trip to Settings: it is left first. */
     private void openSetupAgain() {
         mEditMode.leave();
-        setupWizard().openAgain();
+        practice().leave(() -> setupWizard().openAgain());
     }
 
     @Override
@@ -3426,6 +3501,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         LauncherSettings.onLauncherPaused();
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
         if (mTilingDesktop != null) mTilingDesktop.onPause();
+        if (mPractice != null) mPractice.setInFront(false);
         cancelReturnWait();
         // A home press's landing held behind a frame with no pages settles and shows now.
         mHomeExitController.onPause();
@@ -9467,6 +9543,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Trmx's glass lets go of its entries, pictures and frames with the window.
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().releaseAll();
         if (mTipCard != null) mTipCard.close();
+        if (mPractice != null) mPractice.release();
         if (mSetupWizard != null) {
             if (isFinishing()) mSetupWizard.onActivityFinished();
             mSetupWizard.release();
@@ -19966,7 +20043,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceLayoutStore store = placeLayoutStore();
         // Before the keyboard exists there is nothing to record: a cold start restoring the wall
         // onto another place would otherwise write the terminal's memory down as closed.
-        if (store == null || mInAppKeyboard == null) return;
+        if (store == null || mInAppKeyboard == null
+            || com.termux.app.setup.practice.PracticeCoach.isOn()) return;
         // On Home the keyboard is kept per page (the crossing rule's Q1): the page that owns it.
         if (place == com.termux.app.page.PageKind.HOME) {
             rememberHomePageKeyboard(homeKeyboardPageId(), keyboardUp);
@@ -25732,7 +25810,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // so do the letters: a held one's app is named where the card stands.
                     // A page on its way in too: a hint comes to Home once Home stands.
                     return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen()
-                        || azEngine().gestureActive()
+                        || azEngine().gestureActive() || com.termux.app.setup.practice.PracticeCoach.isOn()
                         || mTilingDesktop != null && mTilingDesktop.pagesAreMoving();
                 }
                 @Override public boolean canSlide() {

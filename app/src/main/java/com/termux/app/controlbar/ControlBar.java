@@ -856,6 +856,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView;
     }
 
+    /** Where the Dock's button for {@code act} stands, in window px; false when it shows none. */
+    public boolean buttonInWindow(@NonNull com.termux.app.controlbar.dock.DockAct act, @NonNull android.graphics.Rect out) {
+        return mView.buttonInWindow(act, out);
+    }
+
     /** The top status bar, or null before {@link #attachTopBar}; edit mode asks whether it shows. */
     @Nullable
     public View topBarView() {

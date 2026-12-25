@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -41,11 +42,6 @@ final class FlowRows {
             if (was != null) was.setOpen(false);
             mOpen = was == row ? null : row;
             if (mOpen != null) mOpen.setOpen(true);
-        }
-
-        /** Opens {@code row} when nothing is open (a card's first row on arrival). */
-        void openFirst(@NonNull Row row) {
-            if (mOpen == null) toggle(row);
         }
 
         /** Closes whatever is open, as the card leaves the screen. */
@@ -196,14 +192,6 @@ final class FlowRows {
             Runnable then = open ? mOnOpen : mOnClose;
             if (then != null) then.run();
         }
-
-        /** Greys the row out with its reason as the line: a feature this phone cannot run. */
-        void setUnavailable(@NonNull CharSequence reason) {
-            setLine(reason);
-            head.setAlpha(0.45f);
-            head.setClickable(false);
-            if (toggle != null) toggle.setEnabled(false);
-        }
     }
 
     /** Puts the choice made at the row's end, in the accent colour, and a tap on the row changes it. */
@@ -212,15 +200,47 @@ final class FlowRows {
         TextView view = SetupUi.text(context, 14.5f, false, SetupUi.accent(row.root));
         view.setText(value);
         view.setGravity(Gravity.END);
-        view.setMaxWidth(SetupUi.dp(context, 190));
-        row.end.addView(view, 0, wrap(SetupUi.dp(context, 4)));
+        int size = SetupUi.dp(context, 20);
+        BesideTitle beside = new BesideTitle(context, row.title, size);
+        beside.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.end.addView(beside, 0, wrap(SetupUi.dp(context, 4)));
         ImageView chevron = new ImageView(context);
         chevron.setImageResource(R.drawable.ic_editor_chevron_right);
         chevron.setColorFilter(SetupUi.onSurfaceVariant(row.root));
         chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int size = SetupUi.dp(context, 20);
         row.end.addView(chevron, new LinearLayout.LayoutParams(size, size));
         row.onTap(change);
+    }
+
+    /**
+     * Holds a row's value and leaves its title room: the whole title where that is less than half the
+     * row, else half of it, and never less than its longest word, which would break in the middle.
+     */
+    private static final class BesideTitle extends FrameLayout {
+        @NonNull private final TextView mTitle;
+        /** The width of what stands after the value. */
+        private final int mAfter;
+
+        BesideTitle(@NonNull Context context, @NonNull TextView title, int after) {
+            super(context);
+            mTitle = title;
+            mAfter = after;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                int room = MeasureSpec.getSize(widthMeasureSpec) - mAfter;
+                String title = mTitle.getText().toString();
+                float longest = 0f;
+                for (String word : title.split("\\s+")) longest = Math.max(longest, mTitle.getPaint().measureText(word));
+                float whole = mTitle.getPaint().measureText(title);
+                int kept = (int) Math.ceil(Math.max(longest, Math.min(whole, room / 2f))) + 1;
+                widthMeasureSpec = MeasureSpec.makeMeasureSpec(Math.max(0, room - kept), MeasureSpec.AT_MOST);
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
     }
 
     /** A card's page: a vertical column the sheet scrolls. */
@@ -259,13 +279,19 @@ final class FlowRows {
         }
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadius(SetupUi.dp(context, 20));
-        shape.setColor(tonal(page));
-        container.setBackground(shape);
+        container.setBackground(container(page));
         container.setClipToOutline(true);
         page.addView(container, SetupUi.matchWrap(SetupUi.dp(context, nameRes != 0 ? 8 : 16)));
         return container;
+    }
+
+    /** The ground a section's rows stand on. */
+    @NonNull
+    static GradientDrawable container(@NonNull View page) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(SetupUi.dp(page.getContext(), 20));
+        shape.setColor(tonal(page));
+        return shape;
     }
 
     /** Adds a row to a section's container, under a hairline when it is not the first. */

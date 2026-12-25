@@ -20,8 +20,6 @@ public final class SetupStatus {
     public enum Kind {
         /** Stopped, and only the user can go on. */
         ATTENTION,
-        /** Finished with something the user can use now: said until it is sent away. */
-        READY,
         /** Running. */
         WORKING,
         /** Waits for a connection or its turn, and goes on by itself. */
@@ -29,7 +27,7 @@ public final class SetupStatus {
     }
 
     /** What it is about, which is also where a tap goes. */
-    public enum About { TERMINAL, INSTALL, MODELS, GRAPHICS, SHELL, FONT }
+    public enum About { TERMINAL, INSTALL, MODELS, GRAPHICS, FONT }
 
     @NonNull public final Kind kind;
     @NonNull public final About about;
@@ -70,8 +68,6 @@ public final class SetupStatus {
         boolean fontLive;
         /** It did not arrive; the font from before is still in use. */
         boolean fontFailed;
-        /** The Trmx setup asked for is in: new terminals open in Fish. */
-        boolean shellReady;
     }
 
     /** Everything outstanding, what needs the user first; empty once all of it is done. */
@@ -89,7 +85,6 @@ public final class SetupStatus {
         if (parts.modelFailedAtMs > 0L)
             all.add(new SetupStatus(Kind.ATTENTION, About.MODELS, null, "models" + parts.modelFailedAtMs));
         if (parts.fontFailed) all.add(new SetupStatus(Kind.ATTENTION, About.FONT, null, "font"));
-        if (parts.shellReady) all.add(new SetupStatus(Kind.READY, About.SHELL, null, "shell"));
         if (parts.terminalPreparing && !parts.terminalFailed)
             all.add(new SetupStatus(Kind.WORKING, About.TERMINAL, null, ""));
         if (parts.install == InstallRun.State.RUNNING)
@@ -117,7 +112,7 @@ public final class SetupStatus {
 
     /** Told once by its key, unlike work, which is one thing however many jobs it takes. */
     private boolean news() {
-        return kind == Kind.ATTENTION || kind == Kind.READY;
+        return kind == Kind.ATTENTION;
     }
 
     /**

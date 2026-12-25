@@ -58,7 +58,8 @@ public class FirstFontTest {
     public void everyFamilyOfferedShipsItsSample() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         List<FontCatalog.Family> offered = FirstFont.offered(context);
-        assertEquals(2, offered.size());
+        assertEquals("maple-mono", offered.get(0).id);
+        assertEquals(3, offered.size());
         for (FontCatalog.Family family : offered)
             try (InputStream sample = context.getAssets().open("fonts/sample/" + family.id + ".ttf")) {
                 assertTrue(sample.read() >= 0);

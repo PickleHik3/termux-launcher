@@ -217,8 +217,7 @@ final class SetupFlowView extends FrameLayout {
         info.setFocusable(false);
     }
 
-    /** The buttons alone, for a page whose answer changed what they say. */
-    void bindButtons(@Nullable CharSequence secondary, @NonNull CharSequence primary, boolean enabled) {
+    private void bindButtons(@Nullable CharSequence secondary, @NonNull CharSequence primary, boolean enabled) {
         mSecondary.setText(secondary);
         mSecondary.setVisibility(secondary == null ? GONE : VISIBLE);
         mPrimary.setText(primary);

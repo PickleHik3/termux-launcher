@@ -527,7 +527,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Use Trmx as changed at runtime. Terminal drops Home: its Floats move to the waiting Workspace
+     * Use as changed at runtime. Terminal drops Home: its Floats move to the waiting Workspace
      * as Floats and the desktop opens on Workspace 1 when Home was in front. Home screen puts Home
      * back above Workspace 1; the Workspaces and their panes stay as they were.
      */
@@ -1824,8 +1824,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         if (next == state) return;
         mWindows.put(workspace, next);
+        mResizes++;
         render();
         scheduleSave();
+    }
+
+    private int mResizes;
+
+    /** How many times a pane was given another size by hand, dragged or by a key. */
+    public int resizes() {
+        return mResizes;
+    }
+
+    /** Where the first gap between two panes in front stands, in window px; false when there is none. */
+    public boolean gapInWindow(@NonNull android.graphics.Rect out) {
+        return isWorkspaceInFront() && mView.gapInWindow(currentLevel(), out);
     }
 
     /** The size step each pane's width keys last took ({@link #SIZE_STEPS}), by pane. */
@@ -2636,6 +2649,107 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             return id;
         });
         return opened ? shell : null;
+    }
+
+    // ---- a Workspace made ready ----------------------------------------------------------------
+
+    /** One terminal of {@link #openMadeUp}: what it runs, its title, and where it stands. */
+    public static final class MadeUp {
+        /** From the terminal named before it. */
+        public enum Stands { NEW_WINDOW, BELOW, BESIDE }
+
+        /** The program and its arguments; empty for a plain shell. */
+        @NonNull final java.util.List<String> command;
+        @Nullable final String title;
+        @NonNull final Stands stands;
+
+        public MadeUp(@NonNull java.util.List<String> command, @Nullable String title, @NonNull Stands stands) {
+            this.command = command;
+            this.title = title;
+            this.stands = stands;
+        }
+    }
+
+    /** What {@link #openMadeUp} opened: its Workspace, for {@link #numberOf}, and the terminals' panes in order. */
+    public static final class Opened {
+        public final long workspace;
+        @NonNull public final long[] panes;
+
+        Opened(long workspace, @NonNull long[] panes) {
+            this.workspace = workspace;
+            this.panes = panes;
+        }
+    }
+
+    /**
+     * Opens {@code terminals} as a Workspace of their own, the first one there is, laid out as they say
+     * (one with no room where it wants to stand gets a window of its own). The place in front stays; a move
+     * into the Workspace lands on the last terminal of its first window. Each closes with its command. Null,
+     * with nothing left open, when one could not start.
+     */
+    @Nullable
+    public Opened openMadeUp(@NonNull java.util.List<MadeUp> terminals) {
+        if (mDestroyed || terminals.isEmpty() || !mHost.shellsReady()) return null;
+        List<TerminalSession> shells = new ArrayList<>();
+        for (MadeUp terminal : terminals) {
+            TerminalSession shell = terminal.command.isEmpty() ? mHost.createShell(null)
+                : mHost.createCommandShell(terminal.command, null, terminal.title, false);
+            if (shell == null) {
+                for (TerminalSession started : shells) mHost.killShell(started);
+                return null;
+            }
+            shells.add(shell);
+        }
+        int before = currentLevel();
+        long last = lastWorkspaceUid();
+        // The waiting Workspace becomes theirs with the first of them.
+        int number = mStack.workspaceCount();
+        long[] ids = new long[terminals.size()];
+        int lead = 0;
+        while (lead + 1 < ids.length && terminals.get(lead + 1).stands != MadeUp.Stands.NEW_WINDOW) lead++;
+        for (int n = 0; n < ids.length; n++) {
+            // The one to land on opens last: that is where the stack goes in.
+            int i = n < lead ? n : n < ids.length - 1 ? n + 1 : lead;
+            ids[i] = switchedOn(mStack.openIn(Place.workspace(number), PaneSpec.shell(null), false));
+            mShells.put(ids[i], shells.get(i).mHandle);
+            // Its folder would name it, and it is no place of the user's.
+            mStack.renamePane(ids[i], terminals.get(i).title);
+        }
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null) return null;
+        Windows.Metrics metrics = metrics();
+        Windows.State state = Windows.State.EMPTY;
+        for (int i = 0; i < ids.length; i++) {
+            MadeUp.Stands stands = terminals.get(i).stands;
+            Windows.State next = i == 0 || stands == MadeUp.Stands.NEW_WINDOW ? null
+                : Windows.split(state, ids[i - 1], ids[i], stands == MadeUp.Stands.BESIDE, metrics);
+            state = next != null ? next : Windows.newWindow(state, ids[i]);
+        }
+        mWindows.put(workspace, Windows.focus(state, ids[lead]));
+        if (number > 1 && mStack.moveWorkspace(number, 1)) mView.workspaceMoved(number, 1);
+        followLastWorkspace(last);
+        afterRearrange(before);
+        return new Opened(workspace.uid(), ids);
+    }
+
+    /** The number of the Workspace that is {@code uid} now, or 0 when it is gone. */
+    public int numberOf(long uid) {
+        return uid == 0L ? 0 : mStack.numberOfUid(uid);
+    }
+
+    /**
+     * Whether the saved form stays as it is on disk while what is open is not the user's own
+     * ({@link #holdSavedForm}). Of the process, as {@link #sProcessCopy} is: an activity built again
+     * goes on with what is open, and a process that ends leaves the user's own places behind.
+     */
+    private static boolean sHoldsSavedForm;
+
+    /** Writes the saved form as it stands and keeps it so, or lets it follow what is open again. */
+    public void holdSavedForm(boolean hold) {
+        if (sHoldsSavedForm == hold) return;
+        if (hold) saveNow();
+        sHoldsSavedForm = hold;
+        if (!hold) saveNow();
     }
 
     /** The focused terminal's directory, or null for the home directory. */
@@ -3867,6 +3981,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean committed = false;
         if (workspace != null && drag != null && d != 0f) {
             mWindows.put(workspace, drag.to(d));
+            mResizes++;
             committed = true;
         }
         clearGapDrag();
@@ -5137,7 +5252,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.setHomeFloats(layer, floatSpecs(home, homeRoom,
                 workspaceFront ? TilingStack.NO_PANE : focused, shown, 0), homeRoom);
         } else {
-            // Home went (Use Trmx as Terminal), or has no layer: none of its frames stay behind.
+            // Home went (Use as Terminal only), or has no layer: none of its frames stay behind.
             mView.setHomeFloats(null, Collections.<TilingDesktopView.FloatSpec>emptyList(), room);
         }
         for (long id : shown) {
@@ -5942,6 +6057,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         linux.putAll(mLinux);
         String encoded = TilingDesktopStore.encode(mStack, mShells, linux, mRelaunch);
         sProcessCopy = encoded;
+        if (sHoldsSavedForm) return;
         TilingDesktopStore store = mStore;
         mWriter.execute(() -> {
             try {

@@ -46,7 +46,6 @@ public class ReviewSectionTest {
                     : method.getName().equals("wallpaperRefused") ? (Object) true : null));
         state.setUseAs(UseAs.HOME);
         state.picks().seeded = true;
-        state.picks().shellSeeded = true;
     }
 
     private String review() {
@@ -69,54 +68,48 @@ public class ReviewSectionTest {
 
     @Test
     public void withoutExtrasNothingInstalls() {
-        says(true, R.string.first_launch_review_installs_none);
+        says(false, R.string.first_launch_review_installs);
         says(false, R.string.first_launch_review_under_way);
-        says(false, R.string.flow_extras_tools);
         says(true, R.string.flow_extras_none);
-        says(true, R.string.first_setup_shell_stock_title);
+        says(true, R.string.flow_ai_none);
     }
 
     @Test
     public void goingBackToChangeAChoiceUpdatesTheSummary() {
-        state.picks().trmxShell = true;
-        state.picks().fastfetch = true;
-        says(true, R.string.first_launch_review_shell_installs);
-        says(true, R.string.first_setup_fastfetch_title);
-        says(false, R.string.first_launch_review_installs_none);
+        state.picks().font = "fira-code";
+        says(true, R.string.first_launch_review_installs);
+        says(true, R.string.flow_ai_none);
 
-        state.picks().trmxShell = false;
-        state.picks().fastfetch = false;
-        says(false, R.string.first_launch_review_shell_installs);
-        says(true, R.string.first_launch_review_installs_none);
+        state.picks().font = FirstFont.KEEP;
+        state.picks().ai = FirstTimeSetupPlan.Ai.KEY;
+        says(false, R.string.first_launch_review_installs);
+        says(false, R.string.flow_ai_none);
     }
 
     @Test
     public void whatThePicksStillNeedIsNamedUntilTheyNeedItNoMore() {
-        state.picks().assistant = true;
-        state.picks().assistantLocal = false;
-        state.picks().voiceDictate = true;
+        state.picks().ai = FirstTimeSetupPlan.Ai.KEY;
+        state.picks().doubleTapSleep = true;
         says(true, R.string.first_launch_review_key);
-        says(true, R.string.first_launch_perm_microphone);
-        says(true, R.string.first_launch_perm_home_app);
+        says(true, R.string.flow_access_sleep_line);
         // Notification dots were not asked about, so they are not brought up here either.
         says(false, R.string.first_launch_perm_notification_access);
 
         state.picks().assistantKey = "k";
-        state.picks().voiceDictate = false;
-        state.setUseAs(UseAs.TERMINAL);
+        state.picks().doubleTapSleep = false;
         says(false, R.string.first_launch_review_key);
-        says(false, R.string.first_launch_perm_microphone);
-        says(false, R.string.first_launch_perm_home_app);
+        says(false, R.string.flow_access_sleep_line);
     }
 
     /** Setup used to end with the old launcher still on the Home button: nobody scrolled to the row. */
     @Test
-    public void theHomeAppIsOfferedBeforeTheChoices() {
+    public void theHomeAppIsOfferedBesideWhatTheLauncherIsUsedAs() {
         String home = context.getString(R.string.first_launch_perm_home_app);
         String words = review();
-        assertTrue(words, words.contains(home)
-            && words.indexOf(home) < words.indexOf(context.getString(R.string.first_launch_review_choices)));
-        assertEquals("once", words.indexOf(home), words.lastIndexOf(home));
+        int at = words.indexOf(home);
+        assertTrue(words, at > words.indexOf(context.getString(R.string.use_as_title))
+            && at < words.indexOf(context.getString(R.string.flow_text_name)));
+        assertEquals("once", at, words.lastIndexOf(home));
         state.setUseAs(UseAs.TERMINAL);
         says(false, R.string.first_launch_perm_home_app);
     }

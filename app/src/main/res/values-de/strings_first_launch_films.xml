@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="film_tiling">Kacheln</string>
+    <string name="film_tiling_line">Öffne ein Terminal, und es findet seinen Platz.</string>
+    <string name="film_tiling_share_line">Zieh an einer Lücke, und sie teilen sich den Platz.</string>
+    <string name="film_tiling_push_line">Oder lass das daneben seine Größe behalten.</string>
+    <string name="film_floating">Schwebend</string>
+    <string name="film_floating_line">Heb eins heraus. Es bleibt bei dir, auch auf Home.</string>
+    <string name="film_screens">CRT und TFT</string>
+    <string name="film_screens_line">Lass es wie einen alten Bildschirm aussehen.</string>
+    <string name="film_pictures">Bilder</string>
+    <string name="film_pictures_line">Sieh dir Bilder direkt im Terminal an.</string>
+    <string name="film_linux">Linux-Apps</string>
+    <string name="film_linux_line">Nutze Linux-Desktop-Apps gleich daneben.</string>
+    <string name="film_voice">Sprache</string>
+    <string name="film_voice_line">Sprich, und es tippt. Markiere Text, und es liest dir vor.</string>
+    <string name="film_sorting">Apps sortieren</string>
+    <string name="film_sorting_line">KI auf deinem Handy sortiert deine Apps.</string>
+</resources>

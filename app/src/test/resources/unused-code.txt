@@ -634,7 +634,6 @@ com.termux.app.controlbar.DockButtonDrawer.legendText(int)
 com.termux.app.controlbar.DockButtonLook.sp(Size)
 com.termux.app.controlbar.DockButtonRows.of(DockLayout)
 com.termux.app.controlbar.DockButtonRows.place(DockRow, int, float, float, float, float, float, List, List, List)
-com.termux.app.controlbar.DockButtonRows.placeDown(DockRow, int, float, float, float, float, float, float, List, List, List)
 com.termux.app.controlbar.DockCard.corner(int)
 com.termux.app.controlbar.DockCues.playing()
 com.termux.app.controlbar.DockFeed.slots()
@@ -919,7 +918,6 @@ com.termux.app.fragments.settings.termux.TaiModelCentreRows.Summary.failed
 com.termux.app.fragments.settings.termux.TaiOverridesPreference.itemCount()
 com.termux.app.fragments.settings.trmx.TrmxSettingsSearch.entries()
 com.termux.app.glass.GlassEntry.new(String, View, GlassKind, int)
-com.termux.app.glass.GlassRegistry.Slot.order
 com.termux.app.glass.GlassRegistry.covered(String)
 com.termux.app.glass.GlassRegistry.effectAreaPx()
 com.termux.app.glass.GlassRegistry.effectCount()
@@ -1422,7 +1420,6 @@ com.termux.app.setup.AiModelRows.Row.warnsBackground
 com.termux.app.setup.AppearanceResetCard.showIfDue(Activity, TermuxAppSharedPreferences, Runnable)
 com.termux.app.setup.DisplayCardLogic.command(Route, Distro, AppEdition, String, String)
 com.termux.app.setup.DisplayCardPage.mBody
-com.termux.app.setup.FirstTimeSetupSection.mFacts
 com.termux.app.setup.GettingAroundRows.Row.hasPills()
 com.termux.app.setup.GettingAroundRows.Row.id
 com.termux.app.setup.SetupCards.Facts.new(boolean, boolean, boolean)
@@ -1811,7 +1808,6 @@ com.termux.app.tiling.desktop.TilingDesktopView.PaneFrame.joinedTerminal()
 com.termux.app.tiling.desktop.TilingDesktopView.PaneFrame.rimCueNow()
 com.termux.app.tiling.desktop.TilingDesktopView.PaneFrame.underLightNow()
 com.termux.app.tiling.desktop.TilingDesktopView.cutBelowPx(int)
-com.termux.app.tiling.desktop.TilingDesktopView.floatFrameOf(long)
 com.termux.app.tiling.desktop.TilingDesktopView.gapHandleCentre()
 com.termux.app.tiling.desktop.TilingDesktopView.pinnedLayer()
 com.termux.app.tiling.desktop.TilingDesktopView.showsGapHandle()

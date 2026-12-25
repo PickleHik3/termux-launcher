@@ -22,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.termux.R;
+import com.termux.ai.AiModelDownloads;
 import com.termux.app.HomeAppChooser;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.chrome.wallpaper.SetupWallpaper;
@@ -120,11 +121,23 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         /** Puts a new Home's cards on it ({@link FirstHome}), and a floating terminal when {@code terminal} can run. */
         void startHome(boolean terminal);
 
+        @NonNull Landing landing();
+    }
+
+    /** Where the flow ends: on the launcher, with practice first where it can run. */
+    public interface Landing {
         /**
-         * The flow is over: the launcher opens on Home or on Workspace 1, behind the last page, and
-         * runs {@code landed} once it stands there, which lifts the page.
+         * The flow is over: behind the last page the launcher opens where practice starts, or on Home or
+         * Workspace 1 when there can be none, and runs {@code landed} once it stands there, which lifts
+         * the page.
          */
         void land(boolean home, @NonNull Runnable landed);
+
+        /** Whether practice can run on this launcher now. */
+        boolean canPractise();
+
+        /** Starts practice; the place in front now comes back after it. */
+        void practise();
     }
 
     private static final String SHIZUKU_GUIDE_URL =
@@ -289,12 +302,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             @Override public void change(@NonNull Class<? extends SetupSection> page) {
                 openOver(pageOf(page));
             }
-            @Override public void buttons() {
-                bindButtons();
-            }
-            @Override public void show(@NonNull FlowScene scene) {
-                openOver(new SceneSection(scene));
-            }
             @Override public @NonNull TerminalState terminal() {
                 return mHost.terminalSetup().state();
             }
@@ -308,18 +315,27 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             @Override public boolean wallpaperRefused() {
                 return mHost.wallpaper().refused();
             }
+            @Override public boolean canPractise() {
+                return mHost.landing().canPractise();
+            }
+            @Override public void practise() {
+                if (!isActive())
+                    return;
+                close(true);
+                mHost.landing().practise();
+            }
         });
         root.addOnLayoutChangeListener(mRootResized);
         mSuspended = false;
         mSections.clear();
         mOver.clear();
         if (mGuideOnly) {
-            mSections.add(new GettingAroundSection(true));
+            mSections.add(new GettingAroundSection());
         } else {
             mSections.add(new WelcomeSection());
-            mSections.add(new LayoutSection());
-            mSections.add(new FeaturesSection());
-            mSections.add(new GettingAroundSection(false));
+            mSections.add(new UseAsSection());
+            mSections.add(new TerminalTextSection());
+            mSections.add(new AiSection());
             mSections.add(new ReviewSection());
             seed(mState);
         }
@@ -363,25 +379,26 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     /** Fills the draft with what a run starts on, so the last page is right with nothing opened. */
     private void seed(@NonNull SetupState state) {
         Context context = mHost.context();
-        FirstTimeSetupPlan.Facts facts = FirstTimeSetupFacts.read(context, state.updater());
-        TerminalSection.seed(state.picks(), facts);
-        FirstTimeSetupSection.seed(state.picks(), facts);
-        LookSection.seed(context, state);
+        FirstTimeSetupPlan.seed(state.picks(), FirstTimeSetupFacts.read(context, state.updater()));
+        TerminalTextSection.seed(context, state);
+        LookSection.seed(state);
         FlowPins.seed(context, state.picks(), state.newHome(), () -> {
-            // The pins stand in the preview and in what the pages say of them.
+            // The last page says how many there are.
             if (isActive() && mState == state && mFlow != null)
                 show(true);
         });
     }
 
-    /** The page {@code type} names, opened over a step: Review opens the layout step this way too. */
+    /** The page {@code type} names, opened over the last one: a step can be opened this way too. */
     @NonNull
     private static SetupSection pageOf(@NonNull Class<? extends SetupSection> type) {
-        if (type == LayoutSection.class) return new LayoutSection();
-        if (type == TerminalSection.class) return new TerminalSection();
+        if (type == UseAsSection.class) return new UseAsSection();
+        if (type == TerminalTextSection.class) return new TerminalTextSection();
+        if (type == AiSection.class) return new AiSection();
         if (type == LookSection.class) return new LookSection();
         if (type == DockSection.class) return new DockSection();
-        return new FirstTimeSetupSection();
+        if (type == LinuxAppsSection.class) return new LinuxAppsSection();
+        return new HomeExtrasSection();
     }
 
     /** A hardware key while a step is up: the step's to take before the launcher's own shortcuts. */
@@ -642,14 +659,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             ? R.string.first_launch_done : R.string.setup_continue);
     }
 
-    /** The buttons alone: the page stands, what it answers changed. */
-    private void bindButtons() {
-        if (!isActive() || mFlow == null || mState == null) return;
-        SetupSection section = current();
-        mFlow.bindButtons(section.secondary(mHost.context(), mState), primary(section, mState),
-            section.primaryEnabled(mState));
-    }
-
     private void openOver(@NonNull SetupSection page) {
         if (!isActive() || mFlow == null)
             return;
@@ -671,15 +680,13 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         show(false);
     }
 
-    /** What a new activity of this process opens on. A scene is only looked at: its opener is kept. */
+    /** What a new activity of this process opens on. */
     private void remember() {
         if (mGuideOnly)
             return;
         FlowResume.at(mIndex);
-        Class<? extends SetupSection> page = null;
-        for (SetupSection over : mOver)
-            if (!(over instanceof SceneSection)) page = over.getClass();
-        FlowResume.editing(page);
+        SetupSection over = mOver.peekLast();
+        FlowResume.editing(over == null ? null : over.getClass());
     }
 
     /** The terminal's setup started, ended or failed: the page says so where it stands. */
@@ -871,8 +878,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     public void onBack() {
         if (!isActive())
             return;
-        if (mState != null && current().onBack(mState))
-            return;
         if (!mOver.isEmpty())
             closeOver();
         else if (mGuideOnly)
@@ -907,8 +912,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     @Override
     public void onSecondary() {
-        SetupState state = mState;
-        if (isActive() && state != null && current().onSecondary(state))
+        if (isActive())
             goOn();
     }
 
@@ -959,7 +963,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         markDone(true);
         boolean phones = FlowWallpaper.isPhones(picks);
         String look = picks.lookId;
-        int textPx = LookSection.textPx(context, picks);
+        int textPx = TerminalTextSection.textPx(context, picks);
         // Appearance and Review offer the access a glass Look blurs the wallpaper with: leaving it is an
         // answer, and Settings has it from here. Solid needs none, so it leaves the question open.
         TermuxAppSharedPreferences prefs = mHost.preferences();
@@ -975,7 +979,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             if (page != null && page == mLayer) lift();
         };
         mHandler.postDelayed(landed, LIFT_BY_MS);
-        mHost.land(home, landed);
+        mHost.landing().land(home, landed);
     }
 
     // ------------------------------------------------------------------------------ card sheet

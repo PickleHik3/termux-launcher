@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The First time setup card. -->
-    <string name="first_setup_section_ai">AI features</string>
 
     <string name="first_setup_gui_title">Linux apps</string>
     <string name="first_setup_gui_line">Desktop apps, each in a window</string>
@@ -9,49 +8,14 @@
     <string name="first_setup_linux_more">More choices</string>
     <string name="first_setup_linux_on_the_way">Installing. Tap to see it</string>
     <string name="first_setup_linux_account">%1$s needs a username and a password. Tap More choices to install it.</string>
-    <string name="first_setup_android_title">Android integration</string>
 
-    <string name="first_setup_voice_title">Voice Dictate</string>
-    <string name="first_setup_voice_line">Turns speech into text you can edit</string>
-    <string name="first_setup_voice_english">English only</string>
-    <string name="first_setup_voice_all">Every language</string>
-    <string name="first_setup_read_title">Read aloud</string>
-    <string name="first_setup_read_line">Hear text in four English voices</string>
-    <string name="first_setup_agents_title">Coding agents</string>
-    <string name="first_setup_agents_line">Claude Code, Codex and OpenCode, ready to sign in</string>
-    <string name="first_setup_agent_claude">Claude Code</string>
-    <string name="first_setup_agent_codex">Codex</string>
-    <string name="first_setup_agent_opencode">OpenCode</string>
-    <string name="first_setup_agents_hint">Pick the ones to install. You sign in from the shell.</string>
-    <string name="first_setup_assistant_title">Assistant</string>
-    <string name="first_setup_assistant_line">Local, or an external API</string>
-    <string name="first_setup_assistant_local">Local</string>
-    <string name="first_setup_assistant_external">External API</string>
-    <string name="first_setup_assistant_local_hint">Runs on this phone, with no key.</string>
-    <string name="first_setup_key_hint">Copy your key, then tap here to paste it</string>
     <string name="first_setup_key_pasted">Key pasted, ending %1$s. Tap to paste another.</string>
     <string name="first_setup_key_page">Where to get a free key</string>
 
-    <string name="first_setup_fastfetch_title">fastfetch</string>
-    <string name="first_setup_fastfetch_line">fastfetch with .gif support</string>
 
-    <string name="first_setup_unavailable_edition">Not in this edition.</string>
     <string name="first_setup_unavailable_models">This phone cannot run models.</string>
-    <string name="first_setup_unavailable_64bit">Needs a 64-bit phone.</string>
     <string name="first_setup_installed_note">Installed</string>
     <string name="first_setup_installed">Already set up.</string>
 
     <string name="install_title_first_setup">First time setup</string>
-    <string name="first_setup_shell_heading">Your terminal, your way</string>
-    <string name="first_setup_shell_trmx_title">Trmx setup</string>
-    <string name="first_setup_shell_trmx_line">A prompt and file colours that follow your Material palette, in the Fish shell.</string>
-    <string name="first_setup_shell_trmx_later">Installs after setup. New terminals use it once it is ready.</string>
-    <string name="first_setup_shell_trmx_keeps_config">Adds the prompt and tools. Your own config.fish stays as it is.</string>
-    <string name="first_setup_shell_trmx_in_use">This is what you have now.</string>
-    <string name="first_setup_shell_stock_title">Start fresh</string>
-    <string name="first_setup_shell_stock_line">Good old Termux (Bash).</string>
-    <string name="first_setup_shell_stock_line_edition">The shell this edition comes with (Bash).</string>
-    <string name="first_setup_shell_back_line">Fish and its files stay installed.</string>
-    <string name="first_setup_shell_keep_title">Keep my shell</string>
-    <string name="first_setup_shell_keep_line">New terminals keep opening in %1$s.</string>
 </resources>
