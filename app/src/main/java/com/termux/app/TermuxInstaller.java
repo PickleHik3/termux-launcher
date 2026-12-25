@@ -34,13 +34,12 @@ import com.termux.shared.android.SELinuxUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
-import java.net.MalformedURLException;
-import java.net.URL;
-import java.net.URLConnection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -62,10 +61,10 @@ import static com.termux.shared.termux.TermuxConstants.TERMUX_STAGING_PREFIX_DIR
  * <p/>
  * (3) A staging directory, $STAGING_PREFIX, is cleared if left over from broken installation below.
  * <p/>
- * (4) The architecture is determined and an appropriate bootstrap zip url is determined in {@link #determineZipUrl()}.
+ * (4) The architecture is determined, and its zip is downloaded and checked: {@link BootstrapPackage}.
  * <p/>
- * (5) The zip, containing entries relative to the $PREFIX, is is downloaded and extracted by a zip input stream
- * continuously encountering zip file entries:
+ * (5) The zip, containing entries relative to the $PREFIX, is extracted by a zip input stream continuously
+ * encountering zip file entries:
  * <p/>
  * (5.1) If the zip entry encountered is SYMLINKS.txt, go through it and remember all symlinks to setup.
  * <p/>
@@ -279,6 +278,7 @@ final class TermuxInstaller {
     @Nullable
     private static BootstrapRecovery.Failure install(@NonNull Context context) {
         BootstrapRecovery.Step step = BootstrapRecovery.Step.PREPARE;
+        final File downloaded = new File(context.getCacheDir(), "bootstrap.zip");
         try {
             Logger.logInfo(LOG_TAG, "Installing " + TermuxConstants.TERMUX_APP_NAME + " bootstrap packages.");
             Error error;
@@ -302,15 +302,14 @@ final class TermuxInstaller {
             if (error != null) {
                 return BootstrapRecovery.Failure.at(step, Error.getErrorMarkdownString(error));
             }
-            Logger.logInfo(LOG_TAG, "Extracting bootstrap zip to prefix staging directory \"" + TERMUX_STAGING_PREFIX_DIR_PATH + "\".");
             final byte[] buffer = new byte[8096];
             final List<Pair<String, String>> symlinks = new ArrayList<>(50);
             step = BootstrapRecovery.Step.DOWNLOAD;
-            // A stalled download has to end: every activity made meanwhile waits for this install.
-            final URLConnection connection = determineZipUrl().openConnection();
-            connection.setConnectTimeout(DOWNLOAD_TIMEOUT_MS);
-            connection.setReadTimeout(DOWNLOAD_TIMEOUT_MS);
-            try (ZipInputStream zipInput = new ZipInputStream(connection.getInputStream())) {
+            Logger.logInfo(LOG_TAG, "Downloading " + BootstrapPackage.RELEASE + ".");
+            BootstrapPackage.forArch(determineTermuxArchName()).download(downloaded, DOWNLOAD_TIMEOUT_MS);
+            step = BootstrapRecovery.Step.INSTALL;
+            Logger.logInfo(LOG_TAG, "Extracting bootstrap zip to prefix staging directory \"" + TERMUX_STAGING_PREFIX_DIR_PATH + "\".");
+            try (ZipInputStream zipInput = new ZipInputStream(new BufferedInputStream(new FileInputStream(downloaded)))) {
                 ZipEntry zipEntry;
                 while ((zipEntry = zipInput.getNextEntry()) != null) {
                     if (zipEntry.getName().equals("SYMLINKS.txt")) {
@@ -352,7 +351,6 @@ final class TermuxInstaller {
                     }
                 }
             }
-            step = BootstrapRecovery.Step.INSTALL;
             if (symlinks.isEmpty())
                 throw new RuntimeException("No SYMLINKS.txt encountered");
             for (Pair<String, String> symlink : symlinks) {
@@ -407,6 +405,8 @@ final class TermuxInstaller {
             return null;
         } catch (Exception e) {
             return BootstrapRecovery.Failure.at(step, Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(e)));
+        } finally {
+            downloaded.delete();
         }
     }
 
@@ -596,12 +596,6 @@ final class TermuxInstaller {
 
     private static Error ensureDirectoryExists(File directory) {
         return FileUtils.createDirectoryFile(directory.getAbsolutePath());
-    }
-
-    private static URL determineZipUrl() throws MalformedURLException {
-        String archName = determineTermuxArchName();
-        String url = "https://github.com/termux/termux-packages/releases/latest/download/bootstrap-" + archName + ".zip";
-        return new URL(url);
     }
 
     private static String determineTermuxArchName() {
