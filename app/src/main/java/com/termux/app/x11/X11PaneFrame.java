@@ -56,7 +56,7 @@ import com.termux.x11.LorieView;
  * window is touchable to its rim.
  */
 public final class X11PaneFrame extends PaneContentFrame
-    implements com.termux.app.wall.DressedPage {
+    implements com.termux.app.wall.DressedPage, com.termux.app.tiling.desktop.CentredCard {
 
     /**
      * Where the empty state's guide button sends the user when the message names a missing
@@ -1023,6 +1023,12 @@ public final class X11PaneFrame extends PaneContentFrame
             }
         });
         mEmptyGlass.setClipToOutline(true);
+    }
+
+    @Override public void setCardOffset(float dx, float dy) {
+        if (mEmptyState == null || mEmptyState.getTranslationX() == dx && mEmptyState.getTranslationY() == dy) return;
+        mEmptyState.setTranslationX(dx);
+        mEmptyState.setTranslationY(dy);
     }
 
     /** The empty panel's scrim alpha: about 65%, a frosted card over the blurred wallpaper. */

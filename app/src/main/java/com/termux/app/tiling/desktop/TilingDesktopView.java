@@ -4846,6 +4846,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (floating.mContent.holdsDisplay()) frame.setCardGround(true);
             // With the title bar it has there, which goes on the way as a tile's does.
             frame.setTabBar(new ArrayList<>(floating.mBarTab), floating.mPaneId, false, mTabListener);
+            frame.syncTerminalInset();
             mHasTabBars = true;
         }
 
@@ -6160,6 +6161,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // and its size then: a pane moved or shortened (the keyboard rising) is cut where it is now.
             if (changed && (mBoxed || mCover != null)) applyClip();
             if (changed) haloMoved();
+            centreCard();
             // How much of the title line shows was worked out before this layout too: a window just
             // dropped here had no width then. Out of this pass, since the line may ask for one.
             if (changed && inLine()) post(mTellLine);
@@ -7141,6 +7143,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             mDragWidth = width;
             mDragHeight = height;
+            centreCard();
             applyClip();
             // The glass follows the box: drawn at its size, aimed where the frame stands, and its
             // light beneath with it, at the box's edge. Its bounds go back to the frame's in
@@ -7208,6 +7211,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRoomTopPx = topPx;
             mRoomBottomPx = bottomPx;
             shapePicture();
+            centreCard();
             if (mCurve != 0f) bend(getBackground());
         }
 
@@ -7401,6 +7405,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (child.getTranslationY() != dy) child.setTranslationY(dy);
             }
             if (mShaped != null) shapePicture();
+            centreCard();
+        }
+
+        /** A card in the middle of what the frame holds stays in the middle of what the box shows of it. */
+        private void centreCard() {
+            View held = getChildCount() > 0 ? getChildAt(0) : null;
+            if (!(held instanceof CentredCard)) return;
+            float dx = 0f;
+            float dy = 0f;
+            if (hasDragBox()) {
+                float top = mRoomTopPx >= 0f ? mRoomTopPx : getPaddingTop();
+                dx = mDragWidth / 2f - held.getX() - held.getWidth() / 2f;
+                dy = (top + mDragHeight - roomBottomPx()) / 2f - held.getY() - held.getHeight() / 2f;
+            }
+            ((CentredCard) held).setCardOffset(dx, dy);
         }
 
         void clearDragBox() {
@@ -7419,6 +7438,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRoomTopPx = -1f;
             mRoomBottomPx = -1f;
             shapePicture();
+            centreCard();
             applyClip();
             Drawable glass = getBackground();
             if (glass != null) glass.setBounds(0, 0, getWidth(), getHeight());

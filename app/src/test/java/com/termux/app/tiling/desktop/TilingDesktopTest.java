@@ -3818,7 +3818,7 @@ public class TilingDesktopTest {
         keepTall(view, height + 300);
         TilingDesktopView.PaneFrame pane = frame(desktop, id);
         assertArrayEquals("from its box", box, shownBox(pane), 1f);
-        assertEquals("its picture fills the room it grows into", height + 300, pane.getHeight(), 1f);
+        assertEquals("its picture fills the room it grows into", height + 300, pane.getChildAt(0).getHeight(), 1f);
     }
 
     /** The Display on its own place was full screen, and back, in one frame. */
@@ -3851,29 +3851,95 @@ public class TilingDesktopTest {
 
     /** Its title goes and its picture moves up into that room: a strip as tall stood empty under it until it landed. */
     @Test public void aTitledDisplaysPictureReachesTheEndOfItsBoxAllTheWay() {
-        for (boolean below : new boolean[] {false, true}) {
+        for (int way = 0; way < 4; way++) {
+            boolean below = (way & 1) != 0;
+            boolean floats = (way & 2) != 0;
             host.motion = true;
             TilingDesktop desktop = twoRows();
             desktop.setPaneLook(titleBarLook(below));
             desktop.openDisplay();
             landSlides();
             idle();
+            if (floats) desktop.toggleFrontFloat();
+            landSlides();
+            idle();
             assertEquals(PaneKind.DISPLAY, desktop.frontKind());
-            TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
-            int title = pane.getPaddingTop() + pane.getPaddingBottom();
-            assertTrue("it has a title", title > 0);
             assertTrue(desktop.setFrontFullScreen(true));
             holdAt(desktop, 0f);
             idle();
+            TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+            assertTrue("it has a title", pane.getPaddingTop() + pane.getPaddingBottom() > 0);
             View picture = pane.getChildAt(0);
             int height = picture.getHeight();
             holdAt(desktop, 1f);
-            assertTrue("a title " + (below ? "below" : "above") + ": to the end of its box",
+            assertTrue("a title " + (below ? "below" : "above") + (floats ? ", floating" : "") + ": to the end of its box",
                 picture.getBottom() + picture.getTranslationY() >= pane.shownHeight() - 1f);
             landSlides();
             idle();
             assertEquals("the size it lands with", picture.getHeight(), height);
             assertEquals("no title there", 0, pane.getPaddingTop() + pane.getPaddingBottom());
+        }
+    }
+
+    /** Laid out at the size it goes to, the card of a Display that is not running jumped there at once, half cut off. */
+    @Test public void aStoppedDisplaysCardStaysInTheMiddleOfItsBox() {
+        for (boolean floats : new boolean[] {true, false}) {
+            host.motion = true;
+            Card card = new Card();
+            host.display.views.put(0L, card);
+            TilingDesktop desktop = twoRows();
+            desktop.setPaneLook(titleBarLook(false));
+            desktop.openDisplay();
+            landSlides();
+            idle();
+            if (floats) desktop.toggleFrontFloat();
+            landSlides();
+            idle();
+            long id = desktop.stack().focusedPaneId();
+            TilingDesktopView view = (TilingDesktopView) desktop.view();
+            for (boolean full : new boolean[] {true, false}) {
+                float[] stood = card.middle();
+                assertTrue(desktop.setFrontFullScreen(full));
+                holdAt(desktop, 0f);
+                idle();
+                assertArrayEquals("from where it stood", stood, card.middle(), 2f);
+                holdAt(desktop, 0.5f);
+                float[] box = shownBox(frame(desktop, id));
+                assertEquals("in the middle on the way", (box[0] + box[2]) / 2f, card.middle()[0], 1f);
+                assertEquals((box[1] + box[3]) / 2f, card.middle()[1], 30f);
+                holdAt(desktop, 1f);
+                float[] ended = card.middle();
+                landSlides();
+                idle();
+                assertArrayEquals("to where it stands", card.middle(), ended, 2f);
+                assertEquals("at rest", 0f, Math.abs(card.dx) + Math.abs(card.dy), 0f);
+            }
+        }
+    }
+
+    /** What a Display that is not running shows: a card in the middle. */
+    private final class Card extends View implements CentredCard {
+        float dx;
+        float dy;
+
+        Card() {
+            super(activity);
+        }
+
+        @Override public void setCardOffset(float x, float y) {
+            dx = x;
+            dy = y;
+        }
+
+        /** The middle of the card in the root. */
+        float[] middle() {
+            float x = dx + getWidth() / 2f;
+            float y = dy + getHeight() / 2f;
+            for (View v = this; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+                x += v.getX();
+                y += v.getY();
+            }
+            return new float[] {x, y};
         }
     }
 
