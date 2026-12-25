@@ -194,6 +194,36 @@ public class ControlBarRideViewTest {
         }
     }
 
+    /** A full-screen window's handle was at its raised place before that keyboard showed, and fell on its edge as it went. */
+    @Test public void androidsKeyboardCarriesTheFullScreenHandle() {
+        accessory.setVisibility(View.GONE);
+        // Nothing of the launcher's keyboard peeks here: the handle stands clear of the gesture alone.
+        handleApplies = false;
+        int pill = 24;
+        gesture = 60;
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        handle.setVisibility(View.VISIBLE);
+        int keyboard = 300;
+        settle();
+        layout.ride(0f, 0f, keyboard - pill);
+        float up = handle.getBottom() + handle.getTranslationY();
+        for (int shown : new int[] {0, 100, keyboard}) {
+            float coming = keyboard - shown;
+            layout.ride(coming, -coming, keyboard - pill);
+            assertEquals("coming, with the keyboard at " + shown,
+                coming, handle.getBottom() + handle.getTranslationY() - up, 1f);
+        }
+        // Going, the host reaches the screen's bottom from the first frame.
+        layout.ride(0f, 0f, 0);
+        float down = handle.getBottom() + handle.getTranslationY();
+        for (int shown : new int[] {keyboard, 100, 0}) {
+            layout.ride(0f, shown, 0);
+            assertEquals("going, with the keyboard at " + shown,
+                -shown, handle.getBottom() + handle.getTranslationY() - down, 1f);
+        }
+    }
+
     /** The same emulator: as that keyboard went, the Dock was at its rest at once, behind it. */
     @Test public void androidsKeyboardCarriesTheDockDown() {
         accessory.setVisibility(View.GONE);

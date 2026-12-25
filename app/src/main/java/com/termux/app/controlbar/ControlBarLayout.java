@@ -909,17 +909,18 @@ public final class ControlBarLayout {
         if (moved || before != form) mLauncher.barMoved();
     }
 
-    /**
-     * The stack was drawn {@code translationPx} from where it is laid out: a row rides on it. A
-     * change of the launcher's keyboard, or a rest the bar is not laid out for yet, lays the bar
-     * out after this frame; the ride draws it right meanwhile.
-     */
-    public void ride(float translationPx) {
+    /** {@link #ride(float, float, int)} with Android's keyboard away. */
+    @androidx.annotation.VisibleForTesting
+    void ride(float translationPx) {
         ride(translationPx, 0f, 0);
     }
 
     /**
-     * The same while Android's keyboard moves. The host is laid out for the keyboard's end from the
+     * The stack was drawn {@code translationPx} from where it is laid out: a row rides on it. A
+     * change of the launcher's keyboard, or a rest the bar is not laid out for yet, lays the bar
+     * out after this frame; the ride draws it right meanwhile.
+     *
+     * <p>While Android's keyboard moves the host is laid out for the keyboard's end from the
      * first frame, {@code imeTakePx} shorter with it up, and the keyboard is drawn {@code imeLiftPx}
      * above that: less than 0 as it comes, more as it goes. The bar stands on it either way.
      */
@@ -987,8 +988,10 @@ public final class ControlBarLayout {
             floor, drawnStack, stood, gap) + sunk;
         mBar.ride(mRideTyPx);
         View handle = mBar.handleView();
+        // It keeps clear of Android's gesture, and as far above Android's keyboard wherever that is drawn.
+        int clear = mLauncher.gestureBottomPx() + Math.round(Math.max(0f, lift) - below);
         mBar.rideHandle(handle.getHeight() <= 0 ? 0f : FullScreenHandle.rideTyPx(hostBottom() - handle.getBottom(),
-            mDrawnBottomAbovePx, mLauncher.gestureBottomPx()));
+            mDrawnBottomAbovePx, clear));
         rideSearch(drawn);
         ridePeek(translationPx);
         // The same frame's keyboard share folds Home's top row: one number for both.
