@@ -32,7 +32,8 @@ import java.util.Set;
 
 /**
  * The Dock's pins as the first launch holds them. A fresh install starts with this phone's own
- * Phone, Browser, Camera and Files apps and the Terminal; everyone else with the pins they have.
+ * Phone, Messages, Browser, Camera and Files apps and the Terminal; everyone else with the pins they
+ * have.
  */
 final class FlowPins {
 
@@ -106,11 +107,12 @@ final class FlowPins {
         return pins;
     }
 
-    /** What Phone, Browser, Camera and Files each answer to. */
+    /** What Phone, Messages, Browser, Camera and Files each answer to. */
     @NonNull
     private static List<Intent> roles() {
         List<Intent> roles = new ArrayList<>();
         roles.add(new Intent(Intent.ACTION_DIAL));
+        roles.add(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")));
         roles.add(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
             .addCategory(Intent.CATEGORY_BROWSABLE));
         roles.add(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA));
