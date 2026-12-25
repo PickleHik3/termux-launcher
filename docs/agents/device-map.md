@@ -26,8 +26,8 @@ Sections: The app · Running commands inside the app · Places · The app drawer
 - Owed checks: `project-docs/device-checks.md` (agent-drivable) and `project-docs/developer-checks.md`
   (the developer's hand; never worked by an agent).
 - A fresh install opens the first-launch flow at once, before the terminal is downloaded: Welcome,
-  Choose where to start, Make it yours (Terminal, Appearance, Dock and Extras open over it), Getting
-  around, Review. The bottom button goes on; on Getting around, Skip beside it leaves the practice.
+  Choose where to start, What it can do, Getting around, Review (Terminal, Appearance, Dock and Extras
+  open over it). The bottom button goes on; on Getting around, Skip beside it leaves the practice.
   A pill at the top shows the state of the terminal. The Dock is in the `ui` tree underneath, so
   `control_bar` does not mean the flow is over; tips follow it one after another. `app-driver.sh
   ready` clears all of it. The whole
