@@ -8,8 +8,8 @@ import androidx.annotation.NonNull;
 import com.termux.app.AnimationSpeed;
 
 /**
- * How much of something shows, 0 to 1: it goes to where it is sent in {@link StackMotion#fadeMs}
- * from where it stands, and runs nothing at rest. Main thread.
+ * How much of something shows, 0 to 1: it goes to where it is sent, in {@link StackMotion#fadeMs} or
+ * a time of its own, from where it stands, and runs nothing at rest. Main thread.
  */
 public final class Fade {
 
