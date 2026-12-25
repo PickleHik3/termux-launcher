@@ -1012,7 +1012,7 @@ public class WindowsTest {
         ScrollingLayoutPolicy.Layout folded = new ScrollingLayoutPolicy.Layout(java.util.Arrays.asList(
             new ScrollingLayoutPolicy.Placement(1L, 0, 0, 0f, 0f, W, 600f),
             new ScrollingLayoutPolicy.Placement(2L, 1, 0, W + 16f, 0f, 2 * W + 16f, H)), 2 * W + 16f);
-        ScrollingLayoutPolicy.Layout shown = Windows.bareOverFold(folded, BARE);
+        ScrollingLayoutPolicy.Layout shown = Windows.bareOverFold(folded, BARE, 0f);
         // Out to the sides and up under the top row; its bottom stays where the keyboard's room ends.
         ScrollingLayoutPolicy.Placement p = shown.placements.get(0);
         assertEquals(-8f, p.left, EPS);
@@ -1025,8 +1025,8 @@ public class WindowsTest {
     public void aFramedPaneFoldedOverTheKeyboardKeepsItsRoom() {
         ScrollingLayoutPolicy.Layout folded = new ScrollingLayoutPolicy.Layout(java.util.Collections.singletonList(
             new ScrollingLayoutPolicy.Placement(1L, 0, 0, 0f, 0f, W, 600f)), W);
-        assertEquals(folded, Windows.bareOverFold(folded, PHONE.withBare(8f, 40f, 8f, 8f, id -> id == 1L)));
-        assertEquals(folded, Windows.bareOverFold(folded, PHONE));
+        assertEquals(folded, Windows.bareOverFold(folded, PHONE.withBare(8f, 40f, 8f, 8f, id -> id == 1L), 0f));
+        assertEquals(folded, Windows.bareOverFold(folded, PHONE, 0f));
     }
 
     /**

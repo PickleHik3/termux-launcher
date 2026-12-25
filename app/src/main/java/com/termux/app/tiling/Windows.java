@@ -1227,18 +1227,8 @@ public final class Windows {
     /**
      * {@code layout} folded ({@link KeyboardFold}): each pane has the room to itself, whatever
      * its window holds. A bare one ({@link Metrics#baresAlone}) reaches the screen's sides and up
-     * under the top row, as one alone in its window does; its bottom stays where the room ends.
-     * One that keeps its frame stands as it is.
-     */
-    @NonNull
-    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout,
-                                                            @NonNull Metrics metrics) {
-        return bareOverFold(layout, metrics, 0f);
-    }
-
-    /**
-     * As {@link #bareOverFold(ScrollingLayoutPolicy.Layout, Metrics)}, the bare panes' bottoms
-     * reaching {@code below} further down, under the capsules' row.
+     * under the top row, as one alone in its window does, and {@code below} further down, under the
+     * capsules' row. One that keeps its frame stands as it is.
      */
     @NonNull
     public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout,
