@@ -952,6 +952,12 @@ public final class ControlBarLayout {
             rideSheet(restTranslationPx());
             ridePeek(translationPx);
             ridePills();
+            // What rode along with it hears once that it rides no more: a turn can come mid-ride.
+            if (mToldTopAbovePx != Integer.MIN_VALUE) {
+                mToldTopAbovePx = Integer.MIN_VALUE;
+                mToldOutlineTopAbovePx = Integer.MIN_VALUE;
+                mLauncher.barRode();
+            }
             tellDockCover();
             return;
         }
