@@ -26,8 +26,7 @@ import java.util.Map;
  * <p>The catalog is bundled rather than fetched so the picker works offline and in the
  * {@code com.termux} edition, which has no apt repository to lean on. {@link #refreshUrl} is
  * parsed but deliberately unused: it reserves schema room for a future signed remote refresh
- * (see {@code com.termux.ai.TaiRemoteCatalog} for the pattern) without shipping a fetch path
- * nobody has audited yet.
+ * without shipping a fetch path nobody has audited yet.
  *
  * <p>Everything here is untrusted input as far as the rest of the app is concerned — a
  * catalog line is what decides which URL gets contacted and which bytes get accepted — so

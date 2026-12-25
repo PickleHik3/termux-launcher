@@ -344,6 +344,18 @@ public final class GuiAppsSetupGuide {
         com.termux.app.wayland.WaylandAppRunner.shared(context).setWaylandChosen(wayland);
     }
 
+    /**
+     * The display an install is about to prepare: {@link #chosenDisplay(Context)}, with an untouched
+     * default (Wayland Display, recommended) stored now, so Linux apps open on the display whose
+     * parts were installed.
+     */
+    @NonNull
+    public static com.termux.app.wayland.LinuxDisplayBackend settleDisplay(@NonNull Context context) {
+        com.termux.app.wayland.LinuxDisplayBackend display = chosenDisplay(context);
+        if (com.termux.app.wayland.WaylandSupport.available() && !displayStored(context)) chooseDisplay(context, display);
+        return display;
+    }
+
     /** The command for what is picked, or null when the edition builds none (nix). */
     @Nullable
     public static String command(@NonNull SharedPreferences prefs, @NonNull AppEdition edition) {
@@ -396,8 +408,7 @@ public final class GuiAppsSetupGuide {
         com.termux.app.wayland.LinuxDisplayBackend display = chosenDisplay(context);
         String command = command(prefs, edition, installed, display, user, password);
         if (command == null) return null;
-        // An untouched default (Wayland Display, recommended) is stored now.
-        if (com.termux.app.wayland.WaylandSupport.available() && !displayStored(context)) chooseDisplay(context, display);
+        settleDisplay(context);
         asked(prefs, edition, display);
         // Starting the setup answers the Display place's offer, so the place stops making it.
         try {

@@ -109,7 +109,11 @@ public final class TaiFeatureCheckStore {
     public static String stalenessKey(@NonNull TaiModelSpec spec) {
         File path = spec.localPath == null || spec.localPath.trim().isEmpty() ? null : new File(spec.localPath);
         long modified = path == null ? 0L : path.lastModified();
-        return TaiFeatureCheck.stalenessKey(TaiFeatureCheck.fileKey(spec.sha256, TaiResidency.fileBytes(spec), modified),
+        // Results of the two Gemma models are kept by size and time from before the catalogue had their
+        // checksums; keyed by those, an update would drop what the phone has measured.
+        String id = TaiFeatureCheck.baseModelId(spec.id);
+        boolean bySize = TaiModelRegistry.MODEL_GEMMA_4_E2B_IT.equals(id) || TaiModelRegistry.MODEL_GEMMA_4_E4B_IT.equals(id);
+        return TaiFeatureCheck.stalenessKey(TaiFeatureCheck.fileKey(bySize ? null : spec.sha256, TaiResidency.fileBytes(spec), modified),
             runtimeVersion(spec.backend));
     }
 

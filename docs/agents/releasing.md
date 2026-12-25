@@ -57,6 +57,8 @@ is the one on `main`, `nix-edition` and `io-vaj-package`, or the latest tag; nev
    `project-docs/developer-checks.md` to the developer. Cut only when both are empty or the developer
    accepts what is left. Record each accepted item as an `Accepted owed: <item>` line in the body of
    the `main` `release:` commit, and delete it from the checks file in the same pass.
+   `scripts/pin-bootstrap.sh` moves the Termux base of a fresh install to Termux's newest release; run
+   it in time for the fresh-install check on the emulator.
 2. A minor cut first promotes from `pre` ("Promoting from `pre` to a stable"). **For 2.0.0 only**,
    raise `AppearanceReset.NUMBER` by one on `pre` before the promotion; never raise it for any
    other release without the developer's say. Number 1 also covers the one-look model (ADR 0031):
