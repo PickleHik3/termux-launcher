@@ -10,9 +10,9 @@
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Окна, терминалы и приложения Linux</string>
     <string name="trmx_settings_group_ai">Функции ИИ</string>
-    <string name="trmx_settings_group_ai_summary">Модели на устройстве, голосовой ввод, чтение вслух и тесты</string>
+    <string name="trmx_settings_group_ai_summary">Модели на устройстве, диктовка, чтение вслух и тесты</string>
     <string name="trmx_settings_group_keyboard">Клавиатура и ввод</string>
-    <string name="trmx_settings_group_keyboard_summary">Клавиатуры, доп. клавиши и голосовой ввод</string>
+    <string name="trmx_settings_group_keyboard_summary">Клавиатуры, доп. клавиши и диктовка</string>
     <string name="trmx_settings_group_system">Система</string>
     <string name="trmx_settings_group_system_summary">Батарея, резервная копия, разрешения, о приложении и обновления</string>
     <string name="trmx_settings_heading_drawer">Меню приложений и поиск</string>
@@ -67,7 +67,7 @@
     <string-array name="trmx_settings_use_as_labels">
         <item>Главный экран</item>
         <item>Главный экран с терминалом</item>
-        <item>Терминал</item>
+        <item>Только терминал</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">
         <item>Естественно</item>

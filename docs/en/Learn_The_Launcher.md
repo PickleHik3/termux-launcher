@@ -40,11 +40,10 @@ The launcher is a stack of places:
 **Settings → Workspace → Workspaces** turns the stack on its side: **Beside Home** puts Workspace 1
 to the right of Home's last page instead of below it.
 
-**Settings → System → Use Trmx as** chooses **Home screen**, **Terminal Home screen** or **Terminal
-only** (setup calls the first two **Home first** and **Terminal first**). Terminal Home screen keeps
-every Home page but opens on Workspace 1, with your Home pages a step away. With Terminal only, Home
-leaves the stack and the launcher opens on your windows. Whether the launcher is Android's home app is
-a separate choice; see [Get started](Get_Started.md).
+**Settings → System → Use as** chooses **Home screen**, **Terminal Home screen** or **Terminal
+only**. Terminal Home screen keeps every Home page but opens on Workspace 1, with your Home pages a
+step away. With Terminal only, Home leaves the stack and the launcher opens on your windows. Whether
+the launcher is Android's home app is a separate choice; see [Get started](Get_Started.md).
 
 Shells keep running when you move away from them. Closing a pane ends its shell.
 
@@ -140,7 +139,7 @@ or tap it, to put the keyboard away. On a Workspace with the keyboard down, its 
 the bottom of the screen; tap it or pull it up to bring the keyboard back.
 
 **Settings → Keyboard & input → Keyboard** chooses **Trmx's** (the default), **Your phone's** or
-**None**. Swipe up on Enter to dictate; see [Voice input](Voice_Input.md). Everything else about
+**None**. Swipe up on Enter to dictate; see [Dictation](Voice_Input.md). Everything else about
 typing is on [Keyboard](Keyboard.md).
 
 ## Optional components

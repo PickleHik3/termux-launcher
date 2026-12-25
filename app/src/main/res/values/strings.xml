@@ -1750,7 +1750,7 @@
         <string name="tai_centre_kind_chat">chat</string>
         <string name="tai_centre_kind_speech">speech</string>
         <string name="tai_centre_kind_from_link">from link</string>
-        <string name="tai_centre_meta_voice_input">voice input</string>
+        <string name="tai_centre_meta_voice_input">dictation</string>
         <string name="tai_centre_pill_waiting">Waiting</string>
         <!-- Whether the line below takes "3rd" or "3": it goes with the text, not the phone. -->
         <bool name="tai_centre_ordinal_is_english">true</bool>
@@ -1796,7 +1796,7 @@
         <string name="tai_centre_installed_banner">%1$s installed</string>
         <string name="tai_centre_use_default">Use as default</string>
         <string name="tai_centre_use_voice">Use for voice</string>
-        <string name="tai_centre_now_voice">Voice input now uses %1$s</string>
+        <string name="tai_centre_now_voice">Dictation now uses %1$s</string>
         <string name="tai_centre_install_queued">%1$s is in line to download</string>
         <string name="tai_centre_empty_installed_title">Nothing installed yet</string>
         <string name="tai_centre_kind_embeddings">embeddings</string>
@@ -2095,7 +2095,7 @@
         <string name="tai_bench_voice_result_reference">What was said</string>
         <string name="tai_bench_voice_use">Use this</string>
         <string name="tai_bench_voice_in_use">In use</string>
-        <string name="tai_bench_voice_use_done">Voice input now uses %1$s on the %2$s.</string>
+        <string name="tai_bench_voice_use_done">Dictation now uses %1$s on the %2$s.</string>
         <!-- Keyboard › Voice input › Speech model, the picker (D5). -->
         <string name="termux_ai_parameters_model_configs_title">Model configs</string>
         <string name="termux_ai_caps_title">Modalities &amp; capabilities</string>
@@ -2412,7 +2412,7 @@
     <string name="tool_keyboard_hide">Hide keyboard</string>
     <string name="tool_keyboard_clipboard">Clipboard history</string>
     <string name="tool_keyboard_toggle_enabled">Keyboard on/off</string>
-    <string name="tool_voice_dictate">Dictate</string>
+    <string name="tool_voice_dictate">Dictation</string>
     <string name="tool_desc_voice_dictate">Start dictating, or stop. The text waits in the panel until you insert or copy it.</string>
     <string name="tool_desc_keyboard_clipboard">Open or close the list of things you copied.</string>
     <string name="tool_desc_keyboard_toggle_enabled">Turn the keyboard off so tapping the terminal leaves it closed, or turn it back on.</string>
@@ -2679,7 +2679,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Play a sound when listening starts or stops.</string>
     <string name="settings_keyboard_voice_model_title">Speech model</string>
     <string name="speech_model_empty_title">No speech model installed</string>
-    <string name="speech_model_empty_summary">Voice input uses the Android recognizer until you get one in Model centre.</string>
+    <string name="speech_model_empty_summary">Dictation uses the Android recognizer until you get one in Model centre.</string>
     <string name="speech_model_in_use">In use</string>
     <string name="speech_model_window_summary">%1$d-second window</string>
     <string name="speech_model_size_label">Size</string>
@@ -2695,8 +2695,8 @@
     <string name="speech_model_ready">%1$s is ready and in use</string>
     <string name="speech_model_failed_notice">%1$s could not be downloaded</string>
     <string name="speech_model_delete_title">Delete %1$s?</string>
-    <string name="speech_model_delete_message_other">Voice input will use %1$s instead.</string>
-    <string name="speech_model_delete_message_none">Voice input will use the Android recognizer until another model is downloaded.</string>
+    <string name="speech_model_delete_message_other">Dictation will use %1$s instead.</string>
+    <string name="speech_model_delete_message_none">Dictation will use the Android recognizer until another model is downloaded.</string>
     <string name="speech_model_delete_message_plain">The downloaded files are removed.</string>
     <string name="speech_model_window_change_title">Change the window</string>
     <string name="speech_model_window_change_message">Switch %1$s to a %2$d-second window? The %2$d-second version (~%3$s) is downloaded first; the %4$d-second one is removed once it has arrived.</string>
@@ -2778,14 +2778,13 @@
     <string name="read_aloud_resume">Resume reading</string>
     <string name="read_aloud_stop">Stop reading</string>
     <string name="read_aloud_voice">Voice: %1$s. Choose another</string>
-    <string name="voice_input_no_model">No speech model installed — using the Android recognizer</string>
     <string name="voice_input_fallback">%1$s — using the Android recognizer</string>
-    <string name="voice_input_stopped">Voice input stopped: %1$s</string>
+    <string name="voice_input_stopped">Dictation stopped: %1$s</string>
     <string name="voice_input_runtime_closed">the speech model closed</string>
     <string name="voice_input_mic_unavailable">Microphone unavailable</string>
     <string name="voice_input_permission_denied">Microphone access denied</string>
-    <string name="voice_input_permission_title">Microphone for voice input</string>
-    <string name="voice_input_permission_message">On-device voice input listens through the microphone only while dictation is on, from the voice key or the Dictate key until it stops. Nothing leaves the phone.</string>
+    <string name="voice_input_permission_title">Microphone for dictation</string>
+    <string name="voice_input_permission_message">Dictation on this phone listens through the microphone only from the moment you start it until it stops. Nothing leaves the phone.</string>
     <string name="voice_input_permission_allow">Allow</string>
     <string name="voice_input_permission_dismiss">Not now</string>
     <string name="voice_input_language_fallback">No speech language known for this keyboard layout — using English</string>
@@ -3146,12 +3145,12 @@
     <string name="help_topic_kswipe_step1">The handle and the peeking edge are on Workspaces.</string>
     <string name="help_topic_kswipe_back">Pull the peeking edge up again to bring the keyboard back.</string>
     <string name="help_topic_kswipe_aliases">keyboard handle, handle, peek, hide keyboard, show keyboard, put away keyboard, bring back keyboard, open keyboard, close keyboard, swipe</string>
-    <string name="help_topic_voice_title">Voice input</string>
+    <string name="help_topic_voice_title">Dictation</string>
     <string name="help_topic_voice_summary">Dictate instead of typing; your speech is turned into text on the phone.</string>
-    <string name="help_topic_voice_action">Swipe up on Enter, or tap the Dictate key, and speak.</string>
+    <string name="help_topic_voice_action">Swipe up on Enter, or tap Dictation on the Dock, and speak.</string>
     <string name="help_topic_voice_step1">Nothing is typed until you tap the tick.</string>
     <string name="help_topic_voice_step2">Copy puts the text on the clipboard, and × throws it away.</string>
-    <string name="help_topic_voice_aliases">voice, dictate, dictation, speech, microphone, mic, speak</string>
+    <string name="help_topic_voice_aliases">voice, voice input, voice typing, dictate, dictation, speech, microphone, mic, speak</string>
     <string name="help_topic_clipboard_title">Clipboard history</string>
     <string name="help_topic_clipboard_summary">The launcher remembers what you copied in it.</string>
     <string name="help_topic_clipboard_action">Swipe up-right on the Alt key to open the clipboard history, or run Clipboard history from the command palette.</string>
@@ -3219,7 +3218,7 @@
     <string name="help_fix_running_action">Leave it up while something runs. It goes when you come back, or when the last program ends.</string>
     <string name="help_fix_running_step1">It appears a few seconds after you leave the launcher or turn the screen off, while a program runs in a terminal.</string>
     <string name="help_fix_running_step2">You can hide it in Android\'s notification settings; your programs keep running.</string>
-    <string name="help_fix_running_step3">With Trmx used as Terminal only, it is always there.</string>
+    <string name="help_fix_running_step3">With Use as set to Terminal only, it is always there.</string>
     <string name="help_fix_running_aliases">persistent notification, ongoing notification, keeping your programs running, background, killed, builds stop, screen off, cpu, foreground service, wake lock</string>
 
     <!-- The process-limit notice (ProcessLimitNoticeView) and its row in Diagnostics. -->

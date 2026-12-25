@@ -14,7 +14,7 @@
     <string name="assistant_composer_hint">Pergunte algo</string>
     <string name="assistant_send">Enviar</string>
     <string name="assistant_stop">Parar</string>
-    <string name="assistant_dictate">Ditar</string>
+    <string name="assistant_dictate">Ditado</string>
     <string name="assistant_you">Você: %1$s</string>
     <string name="assistant_status_loading">Carregando %1$s</string>
     <string name="assistant_status_waiting">Esperando na fila</string>
@@ -97,9 +97,6 @@
     <string name="assistant_offer_tmp_action">Limpar arquivos antigos</string>
     <string name="assistant_offer_freed">%1$s liberados</string>
     <string name="assistant_offer_nothing_to_clear">Nada antigo para limpar</string>
-    <string name="assistant_speech_title">O ditado precisa de um modelo de fala neste celular.</string>
-    <string name="assistant_speech_body">Baixe uma vez. Depois funciona sem internet.</string>
-    <string name="assistant_speech_get">Baixar modelo de fala</string>
     <string name="assistant_notice_no_model_title">Para responder, é preciso ter um modelo neste celular.</string>
     <string name="assistant_notice_no_model_body">O Gemma E2B é o mais rápido. Wi-Fi recomendado.</string>
     <string name="assistant_notice_remote_title">O modelo on-line não está configurado.</string>

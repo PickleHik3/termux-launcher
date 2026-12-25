@@ -104,8 +104,8 @@ public class SetupStatusCardTest {
         assertEquals(1f, pill.getAlpha(), 0f);
     }
 
-    /** A tick and a × with no room for the words said nothing; what stopped is named where it fits. */
-    @Test public void inTheTopBarGoodNewsNeedsItsWordsAndWhatStoppedIsNamed() {
+    /** The sign alone said that something stopped, not what: it is named where that fits. */
+    @Test public void inTheTopBarWhatStoppedIsNamed() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         host = new FrameLayout(activity);
         host.setId(R.id.window_layer_chrome);
@@ -117,16 +117,6 @@ public class SetupStatusCardTest {
         home = false;
         rowAlpha = 1f;
         SetupStatusCard card = new SetupStatusCard(activity, new Style(), new Place(bar), s -> { }, s -> { });
-        SetupStatus.Parts parts = new SetupStatus.Parts();
-        parts.shellReady = true;
-        // Room for the sign and its ×, 64 of 62 px between the gaps, and none for words.
-        roomRight = 200 + 16 + 64;
-        card.show(SetupStatus.of(parts).get(0));
-        assertFalse(stands(card));
-        roomRight = 900;
-        card.show(SetupStatus.of(parts).get(0));
-        assertTrue(stands(card));
-
         SetupStatus.Parts failed = new SetupStatus.Parts();
         failed.fontFailed = true;
         SetupStatus status = SetupStatus.of(failed).get(0);

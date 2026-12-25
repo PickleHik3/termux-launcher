@@ -24,7 +24,7 @@ final class FlowPicturePage extends ViewGroup {
     /** The words over the picture, and the choices under it. */
     @NonNull final LinearLayout head;
     @NonNull final LinearLayout foot;
-    @NonNull private View mPicture;
+    @NonNull private final View mPicture;
 
     FlowPicturePage(@NonNull Context context, @NonNull View picture) {
         super(context);
@@ -35,13 +35,6 @@ final class FlowPicturePage extends ViewGroup {
         addView(head);
         addView(picture);
         addView(foot);
-    }
-
-    void setPicture(@NonNull View picture) {
-        int at = indexOfChild(mPicture);
-        removeView(mPicture);
-        mPicture = picture;
-        addView(picture, at);
     }
 
     private boolean isLow() {

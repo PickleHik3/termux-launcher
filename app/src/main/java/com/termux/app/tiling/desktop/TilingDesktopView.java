@@ -474,7 +474,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         applyVisibility();
     }
 
-    /** Home came or went (Use Trmx as): without Home the view stands over the wallpaper at rest. */
+    /** Home came or went (Use as): without Home the view stands over the wallpaper at rest. */
     void setHasHome(boolean hasHome) {
         if (mHasHome == hasHome) return;
         mHasHome = hasHome;
@@ -1597,6 +1597,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return TilingInput.edgeZoneAt(x, y, mInsetTop, getHeight() - mInsetBottom,
             room.left, room.top, room.right, room.bottom, edges, scroll, TilingInput.GAP_STRIP_DP * mDensity,
             mPillRects, pills);
+    }
+
+    /** Where the first gap of Workspace {@code level} that shows whole stands, in window px, no thicker than its handle's room. */
+    boolean gapInWindow(int level, @NonNull Rect out) {
+        Page page = mPages.get(level);
+        if (page == null || page.mFullScreen) return false;
+        Rect room = roomOf(page);
+        float scroll = -page.mStrip.getTranslationX();
+        float[] strip = new float[4];
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        for (Windows.Edge edge : page.mShownEdges) {
+            TilingInput.edgeStrip(edge, TilingInput.GAP_STRIP_DP * mDensity, strip);
+            float left = room.left + strip[0] - scroll, right = room.left + strip[2] - scroll;
+            if (left < room.left || right > room.right) continue;
+            out.set(Math.round(left), Math.round(room.top + strip[1]), Math.round(right), Math.round(room.top + strip[3]));
+            out.offset(at[0], at[1]);
+            return true;
+        }
+        return false;
     }
 
     /** The touch rectangles of {@code page}'s pills and tab bars, in strip coordinates, in {@link #mPillRects}. */
@@ -5059,6 +5079,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             this.right = Math.max(0, right);
             this.cornerPx = Math.max(0f, cornerPx);
             this.atBottom = atBottom;
+        }
+
+        /** This line over a pane that ends {@code leftPx} and {@code rightPx} short of the room's sides. */
+        @NonNull BareLine over(float leftPx, float rightPx) {
+            return new BareLine(top, Math.round(left - leftPx), Math.round(right - rightPx), cornerPx, atBottom);
         }
 
         @Override public boolean equals(Object o) {

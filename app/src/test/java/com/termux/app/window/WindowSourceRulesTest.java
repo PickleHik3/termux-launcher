@@ -222,6 +222,8 @@ public class WindowSourceRulesTest {
         // Z doubles as draw order: the row stacks are being rebuilt
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/AppearanceResetCard.java:1",
+        // the practice card's shadow, so it reads on a light wallpaper (it is its view's only child)
+        "app/setup/practice/PracticeView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/ExtraKeysMovedCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves

@@ -212,6 +212,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         return false;
     }
 
+    /** Read aloud was asked for with no voice on the phone: asks whether to download one. */
+    default void askForReadAloudVoice() {}
+
     /** Stops the reading the card shows, if any, and closes the card; no-op when it is down. */
     default void closeReadAloudCard() {}
 

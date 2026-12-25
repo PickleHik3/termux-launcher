@@ -692,6 +692,39 @@ public class ControlBarViewTest {
         assertTrue("+n stands left of the capsules", first.getLeft() < row.getChildAt(1).getLeft());
     }
 
+    /** As the phone turned, the old row's capsules showed in the column's place, across the rail (emulator, 12-26). */
+    @Test public void aRowTurningIntoAColumnShowsNoCapsuleBeforeItIsPlaced() {
+        showWithTheRow();
+        DockTestRows.setRows(view, foldedTwo("~"));
+        FoldTabRowView row = view.foldRow();
+        float density = row.getResources().getDisplayMetrics().density;
+        sized(row, Math.round(300f * density), Math.round(28f * density));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("the row shows", textsDrawn(row) > 0);
+        view.setForm(ControlBarForm.RAIL);
+        sized(row, Math.round(FoldTabRow.COLUMN_DP * density), Math.round(280f * density));
+        assertEquals("not placed yet", 0, textsDrawn(row));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("the column shows", textsDrawn(row) > 0);
+    }
+
+    /** Laid out at this size now, and by its parent after. */
+    private static void sized(@NonNull View row, int width, int height) {
+        row.setLayoutParams(new android.widget.FrameLayout.LayoutParams(width, height));
+        row.layout(0, 0, width, height);
+    }
+
+    private static int textsDrawn(@NonNull View row) {
+        int[] texts = {0};
+        row.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(10, 10,
+            android.graphics.Bitmap.Config.ARGB_8888)) {
+            @Override public void drawText(@NonNull String text, float x, float y, @NonNull android.graphics.Paint paint) {
+                texts[0]++;
+            }
+        });
+        return texts[0];
+    }
+
     /** The bar and its capsules' row on screen, so the capsules' motion runs. */
     private void showWithTheRow() {
         android.widget.FrameLayout root = new android.widget.FrameLayout(activity);

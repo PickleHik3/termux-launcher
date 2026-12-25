@@ -133,12 +133,13 @@ and in the source files' own headers. The same texts are in the app's
   Authors). Version 0.31. The Bold face is shipped unmodified and under its own name as
   `app/src/main/assets/fonts/Libron-Bold.ttf`, drawn by the Clock widget's Analog and Numerals
   faces. The license text is reproduced in THIRD_PARTY_LICENSES.txt.
-- **[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)** and
-  **[Fira Code](https://github.com/tonsky/FiraCode)** — SIL OFL 1.1 — Copyright 2020 The JetBrains
-  Mono Project Authors; Copyright 2014-2020 The Fira Code Project Authors. The Regular faces, cut
-  down to the letters of first launch's font sample, ship as
-  `app/src/main/assets/fonts/sample/jetbrains-mono.ttf` and `fira-code.ttf`. The license texts are
-  reproduced in THIRD_PARTY_LICENSES.txt.
+- **[Maple Mono](https://github.com/subframe7536/maple-font)**,
+  **[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)** and
+  **[Fira Code](https://github.com/tonsky/FiraCode)** — SIL OFL 1.1 — Copyright 2022 The Maple Mono
+  Project Authors; Copyright 2020 The JetBrains Mono Project Authors; Copyright 2014-2020 The Fira
+  Code Project Authors. The Regular faces, cut down to the letters of first launch's font sample,
+  ship as `app/src/main/assets/fonts/sample/maple-mono.ttf`, `jetbrains-mono.ttf` and
+  `fira-code.ttf`. The license texts are reproduced in THIRD_PARTY_LICENSES.txt.
 - **[League Gothic](https://github.com/theleagueof/league-gothic)**,
   **[Google Sans Flex](https://github.com/googlefonts/googlesans-flex)** and
   **[Gloock](https://github.com/duartp/gloock)** — SIL OFL 1.1 — Copyright 2010 The League Gothic

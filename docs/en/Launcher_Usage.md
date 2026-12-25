@@ -22,4 +22,4 @@ This page moved. Its content is now on these pages:
   clipboard history.
 - [Config files](Config_Files.md): the files under `~/.termux` and how programs detect the
   terminal.
-- [Voice input](Voice_Input.md): dictation.
+- [Dictation](Voice_Input.md): speak instead of typing.

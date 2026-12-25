@@ -14,6 +14,4 @@
     <string name="setup_progress_short_waiting">En espera</string>
     <string name="setup_progress_short_attention">Sin terminar</string>
     <string name="setup_progress_dismiss">Ocultar el progreso de la configuración</string>
-    <string name="setup_progress_shell_ready">Las terminales nuevas ya usan la configuración de Trmx</string>
-    <string name="setup_progress_short_shell_ready">Configuración de Trmx lista</string>
 </resources>

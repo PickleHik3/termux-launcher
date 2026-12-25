@@ -74,25 +74,27 @@ not carry over.
 ## First launch
 <!-- asked: how do I finish the first launch setup | do I need termux-setup-storage | first launch setup -->
 
-The first start shows five short pages once. Nothing on them has to be picked: the button at the
-bottom goes on, and Back goes to the page before. The terminal installs while you read; a line at the
-top says when it is ready.
+The first start shows five short pages once, then a short practice. Nothing on the pages has to be
+picked: the button at the bottom goes on, and Back goes to the page before. The terminal installs
+while you read; a line at the top says when it is ready.
 
-1. **Your phone. Your terminal.** Your Home page as it will be. Swipe up on its Dock to see a
-   Workspace, where your terminals are.
-2. **Choose where to start.** **Home first** opens on your Home page, **Terminal first** opens on a
-   terminal with Home a swipe away, and **Terminal only** has no Home page. The picture changes as you
-   tap. Later it is **Settings → System → Use Trmx as**, where the first two are called **Home
-   screen** and **Terminal Home screen**.
-3. **What it can do.** Tap a name to watch it: tiling, floating terminals, the CRT and TFT screens,
-   pictures in the terminal, Linux apps, and voice and AI on phones that can run them.
-4. **Getting around.** Three moves to try on a practice Dock: going between places, Overview, and a
-   key shortcut. **Show me** plays the move first; **Skip** leaves the page. It opens again, with short
-   demos, from **Settings → System → About & help → Getting around**.
-5. **Ready when you are.** What was picked for you, and what installs when you finish. Tap a row to
-   change it: the terminal's prompt, the look, the wallpaper, the pinned apps, and **Extras** (Linux
-   apps, Voice Dictate, Read aloud, coding agents and the Assistant). **Default home app** makes the
-   phone's Home button open Trmx.
+1. **Your phone. Your terminal.** Short films of what the launcher does: tiling, floating terminals,
+   the CRT and TFT screens, pictures in the terminal, Linux apps, voice and sorting apps. Swipe
+   through them, or go on.
+2. **Use as.** What the Home button opens. **Home screen** opens your Home page, with your terminals a
+   swipe on the Dock away. **Terminal Home screen** opens your terminals, with your Home page a swipe
+   away. **Terminal only** keeps your old launcher. Later it is **Settings → System → Use as**.
+3. **Terminal text.** The font and its size, on a sample of a terminal.
+4. **AI, your way.** On this phone, with a free key from a service such as Groq, or not now. Dictation
+   and Read aloud are not part of it: each asks for its own small download the first time you use it.
+5. **Ready when you are.** What you picked, and what else the launcher can wear or install: the look,
+   the wallpaper, the Dock and Linux apps. Tap a row to change it.
+
+**Practice** then starts by itself, on the launcher as it is: a few made-up windows, and a card that
+says the next move. **Show me** makes the move for you and **Skip** ends the practice. When it is over
+those windows close and your own layout opens; a program you started among them stays. Left alone it
+ends by itself, and then a terminal you typed in stays too. It starts again from
+**Settings → System → About & help → Getting around**.
 
 A new install starts with this:
 

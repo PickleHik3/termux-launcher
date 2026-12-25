@@ -232,7 +232,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         return values.toString();
     }
 
-    /** Under Use Trmx as Terminal, Home's rows give way to one line, with Change. */
+    /** Under Use as Terminal only, Home's rows give way to one line, with Change. */
     @NonNull
     private Preference homeOffLine(@NonNull Context context, @NonNull SettingsRegistry registry) {
         StatusActionPreference line = new StatusActionPreference(context, null);

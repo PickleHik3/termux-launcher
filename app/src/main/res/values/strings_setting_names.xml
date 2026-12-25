@@ -45,7 +45,7 @@
     <string name="setting_key_haptics_line">Gives a short vibration for each key you press.</string>
     <string name="setting_dock_names_name">Button names</string>
     <string name="setting_dock_names_line">Shows a small name under each icon on the Dock.</string>
-    <string name="setting_use_as_name">Use Trmx as</string>
+    <string name="setting_use_as_name">Use as</string>
     <string name="setting_use_as_line">Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows.</string>
     <string name="setting_reduce_idle_line">Lets the launcher do less in the background while you are not using it.</string>
     <string name="setting_show_in_recents_line">Keeps the launcher in the Recents screen while another app is your home screen.</string>

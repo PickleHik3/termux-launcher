@@ -119,11 +119,11 @@ public class SetupStateTest {
             .getSharedPreferences("guide", 0);
         guide.edit().clear().putBoolean("files", true).commit();
         FlowPicks picks = new FlowPicks();
-        FirstTimeSetupSection.tick(guide, picks, "files", false);
-        FirstTimeSetupSection.tick(guide, picks, "editor", true);
-        FirstTimeSetupSection.tick(guide, picks, "files", true);
-        FirstTimeSetupSection.tick(guide, picks, "files", false);
-        FirstTimeSetupSection.untick(guide, picks);
+        LinuxAppsSection.tick(guide, picks, "files", false);
+        LinuxAppsSection.tick(guide, picks, "editor", true);
+        LinuxAppsSection.tick(guide, picks, "files", true);
+        LinuxAppsSection.tick(guide, picks, "files", false);
+        LinuxAppsSection.untick(guide, picks);
         assertTrue(guide.getBoolean("files", false));
         assertFalse(guide.contains("editor"));
     }

@@ -17,7 +17,6 @@ import androidx.core.content.ContextCompat;
 
 import com.termux.app.HomeAppChooser;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
-import com.termux.shared.android.PermissionUtils;
 
 /**
  * What the Permissions card reads and asks, one place per permission. Every ask reuses the way the
@@ -25,8 +24,6 @@ import com.termux.shared.android.PermissionUtils;
  */
 final class PermissionActions {
 
-    /** A request code TermuxActivity.onRequestPermissionsResult does not act on. */
-    static final int REQUEST_CODE_MICROPHONE = 4790;
     /** Handled there by the weather's refresh, which is harmless when nothing changed. */
     static final int REQUEST_CODE_LOCATION = 4711;
     /** Handled there by reading the wallpaper again. */
@@ -43,14 +40,6 @@ final class PermissionActions {
 
     // ---- what the phone allows now ----------------------------------------------------------
 
-    static boolean filesGranted(@NonNull Context context) {
-        try {
-            return PermissionUtils.checkStoragePermission(context, false);
-        } catch (RuntimeException unreadable) {
-            return false;
-        }
-    }
-
     static boolean notificationsGranted(@NonNull Context context) {
         return NotificationManagerCompat.from(context).areNotificationsEnabled();
     }
@@ -64,24 +53,7 @@ final class PermissionActions {
         return has(context, Manifest.permission.READ_EXTERNAL_STORAGE);
     }
 
-    static boolean microphoneGranted(@NonNull Context context) {
-        return has(context, Manifest.permission.RECORD_AUDIO);
-    }
-
     // ---- asks -------------------------------------------------------------------------------
-
-    /**
-     * All files access: the phone's own page on Android 11 and up, the storage box before it.
-     * TermuxActivity sets up the ~/storage links when either comes back.
-     */
-    static void askFiles(@NonNull Activity activity) {
-        try {
-            PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(activity,
-                PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION, true, false);
-        } catch (RuntimeException unavailable) {
-            openAppDetails(activity);
-        }
-    }
 
     /**
      * Whether asking for notifications can bring up the phone's box. Android drops the request,

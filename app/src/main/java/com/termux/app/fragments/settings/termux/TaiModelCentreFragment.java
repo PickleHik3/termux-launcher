@@ -568,7 +568,7 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     /**
-     * The Get models list: the catalogue under Assistants, Speech, Voice output and Search, minus what
+     * The Get models list: the catalogue under Assistants, Speech, Read aloud and Search, minus what
      * is installed or downloading. Image generation has no group (spec §3.6). Each entry says its size, how it fits this phone and what
      * it can serve.
      */

@@ -15,22 +15,18 @@ public class PermissionRowsTest {
     @Test
     public void theLastPageAsksOnlyForWhatWasChosen() {
         assertEquals("nothing chosen, terminal only", Collections.emptyList(),
-            PermissionRows.chosen(UseAs.TERMINAL, false, false, false, false));
-        assertEquals(Collections.emptyList(),
-            PermissionRows.chosen(UseAs.TERMINAL_HOME, false, false, false, false));
-        assertEquals(Arrays.asList(WALLPAPER, NOTIFICATIONS, MICROPHONE, ACCESSIBILITY),
-            PermissionRows.chosen(UseAs.HOME, true, true, true, true));
-        assertEquals("there is no Home to double tap", Arrays.asList(NOTIFICATIONS, MICROPHONE),
-            PermissionRows.chosen(UseAs.TERMINAL, false, true, true, true));
+            PermissionRows.chosen(UseAs.TERMINAL, false, false, false));
+        assertEquals(Collections.emptyList(), PermissionRows.chosen(UseAs.TERMINAL_HOME, false, false, false));
+        assertEquals(Arrays.asList(WALLPAPER, NOTIFICATIONS, ACCESSIBILITY),
+            PermissionRows.chosen(UseAs.HOME, true, true, true));
+        assertEquals("there is no Home to double tap", Collections.singletonList(NOTIFICATIONS),
+            PermissionRows.chosen(UseAs.TERMINAL, false, true, true));
     }
 
     @Test
-    public void everyOtherAccessStandsOnceBesideWhatItServes() {
+    public void notificationDotsAndTheWeatherAreOnlyForAHome() {
         assertEquals(Arrays.asList(NOTIFICATION_ACCESS, LOCATION), PermissionRows.home(UseAs.HOME, true));
-        assertEquals(Arrays.asList(FILES, PRIVILEGED), PermissionRows.terminal(UseAs.HOME, true));
+        assertEquals(Collections.singletonList(NOTIFICATION_ACCESS), PermissionRows.home(UseAs.HOME, false));
         assertEquals(Collections.emptyList(), PermissionRows.home(UseAs.TERMINAL, true));
-        assertEquals("the top bar still shows the weather", Arrays.asList(FILES, LOCATION, PRIVILEGED),
-            PermissionRows.terminal(UseAs.TERMINAL, true));
-        assertEquals(Arrays.asList(FILES, PRIVILEGED), PermissionRows.terminal(UseAs.TERMINAL, false));
     }
 }
