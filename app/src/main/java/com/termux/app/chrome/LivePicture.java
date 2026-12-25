@@ -92,6 +92,10 @@ public final class LivePicture implements GlassPicture {
     int mRecordedSkipsGen;
     /** {@link com.termux.app.glass.BackdropRecording#generation} when the local layer was recorded; a new one re-records it. */
     int mLocalSkipsGen;
+    /** {@link com.termux.app.glass.BackdropRecording#standing} when the one picture was recorded; another re-records. */
+    long mRecordedStanding;
+    /** {@link com.termux.app.glass.BackdropRecording#standing} when the local layer was recorded; another re-records it. */
+    long mLocalStanding;
     /** What it holds in the ground strip's place; null for the strip as drawn ({@link LiveBackdrop.WallGround#shownTo}). */
     @Nullable RenderNode mLocalStripShown;
     /** Its place in the budget's order ({@link LiveBackdrop#RANK_CHROME}); set by the recorder. */
