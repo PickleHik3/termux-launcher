@@ -57,7 +57,7 @@ feels, frame times and memory, the microphone, a phone's own graphics driver.
    session until they take it back, so a check needs no question; an install or a force-stop still does.
    Record `ad -s pong word free "their words"` only when they give pong in general ("pong is free"), and
    `busy "their words"` as soon as they want it back. A yes to one check covers that check and is not
-   recorded, except after a `busy`: then `free` for the check, and `busy` again when it is done.
+   recorded; after a `busy`, put `AD_YES=1` before each of its commands.
 2. No answer yet, a no, or pong in use: do the check on `office` or `omen`, go on with the work, and
    say in the report what was not seen. That is a statement, not a check kept for later: one still to
    do goes through [Owed checks](#owed-checks).
