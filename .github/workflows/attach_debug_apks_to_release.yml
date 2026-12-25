@@ -145,7 +145,7 @@ jobs:
           echo "Building APKs for 'APK_VERSION_TAG' release"
           export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle
           export TERMUX_PACKAGE_VARIANT="$PACKAGE_VARIANT" # Used by app/build.gradle
-          export TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1 # Used by app/build.gradle: one APK per ABI plus universal
+          export TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1 # Used by app/build.gradle: one APK per ABI, the two this edition has a tl-repath for
           # Maven Central's Google mirror first: Central answers the runners with 429 at times.
           MIRROR=(--init-script "$PWD/.github/scripts/central-mirror.init.gradle")
           if ! ./gradlew "${MIRROR[@]}" :app:verifyReleaseHardening :app:processReleaseMainManifest; then
@@ -158,8 +158,8 @@ jobs:
           if grep -q 'android:debuggable="true"' "$RELEASE_MANIFEST_PATH"; then
             exit_on_error "Merged release manifest is debuggable: $RELEASE_MANIFEST_PATH"
           fi
-          if ! grep -q 'package="io.vaj.tl"' "$RELEASE_MANIFEST_PATH"; then
-            exit_on_error "Merged release manifest applicationId is not 'io.vaj.tl'. A merge from dev likely dropped the VAJ applicationId/manifest placeholders in app/build.gradle."
+          if ! grep -q 'package="io.trmx.tl"' "$RELEASE_MANIFEST_PATH"; then
+            exit_on_error "Merged release manifest applicationId is not 'io.trmx.tl'. A merge likely dropped the Trmx edition's applicationId in app/build.gradle."
           fi
           if ! ./gradlew "${MIRROR[@]}" -Pghostty=true :app:assembleRelease; then
             exit_on_error "Build failed for '$APK_VERSION_TAG' release."
@@ -177,22 +177,25 @@ jobs:
           done
 
           echo "Validating APKs"
-          ARM64_APK="${APK_BASENAME_PREFIX}_arm64-v8a.apk"
-          if ! test -f "$APK_DIR_PATH/$ARM64_APK"; then
-            files_found="$(ls "$APK_DIR_PATH")"
-            exit_on_error "Failed to find built APK at '$APK_DIR_PATH/$ARM64_APK'. Files found: "$'\n'"$files_found"
-          fi
+          for abi in arm64-v8a x86_64; do
+            if ! test -f "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk"; then
+              files_found="$(ls "$APK_DIR_PATH")"
+              exit_on_error "Failed to find built APK at '$APK_DIR_PATH/${APK_BASENAME_PREFIX}_$abi.apk'. Files found: "$'\n'"$files_found"
+            fi
+          done
 
           echo "Generating sha25sums file"
           if ! (cd "$APK_DIR_PATH"; sha256sum \
-            "$ARM64_APK" \
+            "${APK_BASENAME_PREFIX}_arm64-v8a.apk" \
+            "${APK_BASENAME_PREFIX}_x86_64.apk" \
             > "${APK_BASENAME_PREFIX}_sha256sums"); then
             exit_on_error "Generate sha25sums failed for '$APK_VERSION_TAG' release."
           fi
 
           echo "Attaching APKs to github release"
           ASSETS_TO_UPLOAD=(
-            "$ARM64_APK"
+            "${APK_BASENAME_PREFIX}_arm64-v8a.apk"
+            "${APK_BASENAME_PREFIX}_x86_64.apk"
             "${APK_BASENAME_PREFIX}_sha256sums"
           )
 
@@ -206,7 +209,8 @@ jobs:
           done
 
           if ! gh release upload "$RELEASE_VERSION_NAME" \
-            "$APK_DIR_PATH/$ARM64_APK" \
+            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_arm64-v8a.apk" \
+            "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_x86_64.apk" \
             "$APK_DIR_PATH/${APK_BASENAME_PREFIX}_sha256sums"; then
             exit_on_error "Attach APKs to release failed for '$APK_VERSION_TAG' release."
           fi
