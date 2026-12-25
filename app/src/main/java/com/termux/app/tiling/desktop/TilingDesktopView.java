@@ -5568,7 +5568,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private int mBareReachPx;
         /** How far a bare pane folded alone reaches down under the fold's capsules, px; 0 otherwise. */
         private int mBareBelowPx;
-        /** Whether a bare terminal shows the lines that scrolled away in that reach, and those below in this one. */
+        /** Whether a bare terminal shows the lines that scrolled away in the reach above it. */
         private boolean mBareHistory;
 
         /**
@@ -5576,7 +5576,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * under the Workspace's top row, its ground behind the row, its grid and anything else below
          * it; {@code history} shows a terminal's scrolled-away lines there. Folded alone it reaches
          * {@code belowPx} down under the capsules, its grid above them, where a transcript scrolled
-         * back shows the lines below the screen. {@code clear} is what it keeps clear of the camera,
+         * back always shows the lines below the screen. {@code clear} is what it keeps clear of the camera,
          * null for nothing. Only a change restyles.
          */
         void setBare(boolean bare, int reachPx, int belowPx, boolean history, @Nullable BareLine line,
@@ -5928,7 +5928,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         @Override public boolean historyBand() {
-            return mBareHistory && (terminalReachesUp() || terminalReachesDown());
+            return mBareHistory && terminalReachesUp();
         }
 
         // ---- promote at rest (LinuxLayers): a Linux window's own layer under this frame ----
