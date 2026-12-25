@@ -319,7 +319,7 @@ final class LookSection implements SetupSection {
         mWallpaper = FlowRows.row(section, R.string.first_launch_look_wallpaper,
             R.string.first_launch_look_wallpaper_line);
         mWallpaper.withTick(false);
-        mWallpaper.onTap(() -> {
+        mWallpaper.opens(() -> {
             if (PermissionActions.wallpaperGranted(context)) return;
             boolean asked = mWallpaperAsked;
             mWallpaperAsked = true;

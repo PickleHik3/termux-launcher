@@ -69,6 +69,9 @@ final class FlowRows {
         @Nullable MaterialSwitch toggle;
         @Nullable private ImageView mChevron;
         @Nullable private ImageView mTick;
+        private boolean mTicked;
+        /** {@link #opens}: a chevron stands where the tick will. */
+        private boolean mOpens;
         @Nullable private Runnable mOnOpen;
         @Nullable private Runnable mOnClose;
 
@@ -140,8 +143,7 @@ final class FlowRows {
         @NonNull
         Row withTick(boolean ticked) {
             ImageView view = new ImageView(root.getContext());
-            view.setImageResource(R.drawable.ic_symbol_check);
-            view.setColorFilter(SetupUi.accent(root));
+            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             int size = SetupUi.dp(root.getContext(), 24);
             end.addView(view, new LinearLayout.LayoutParams(size, size));
             mTick = view;
@@ -149,8 +151,27 @@ final class FlowRows {
             return this;
         }
 
+        /**
+         * The row opens a page or a box of the phone's: a chevron says so where the tick comes once
+         * the answer is yes.
+         */
+        @NonNull
+        Row opens(@NonNull Runnable action) {
+            mOpens = true;
+            setTicked(mTicked);
+            return onTap(action);
+        }
+
         void setTicked(boolean ticked) {
-            if (mTick != null) mTick.setVisibility(ticked ? View.VISIBLE : View.INVISIBLE);
+            mTicked = ticked;
+            if (mTick == null) return;
+            boolean chevron = mOpens && !ticked;
+            mTick.setVisibility(ticked || chevron ? View.VISIBLE : View.INVISIBLE);
+            mTick.setImageResource(chevron ? R.drawable.ic_editor_chevron_right : R.drawable.ic_symbol_check);
+            mTick.setColorFilter(chevron ? SetupUi.onSurfaceVariant(root) : SetupUi.accent(root));
+            // The chevron is drawn smaller than the tick, as at the end of Review's rows.
+            int pad = chevron ? SetupUi.dp(root.getContext(), 2) : 0;
+            mTick.setPadding(pad, pad, pad, pad);
         }
 
         /** The whole row answers a tap. Not for a row that is {@link #expandable}. */
