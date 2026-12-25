@@ -6572,8 +6572,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         } else {
             // As it was seen: a search that opens or closes over the keyboard resizes no pane out of sight.
             laidHeight = downRoomBottom(0) - mRoom.top;
+            // Not on the way down, where the room is the taller one already.
+            boolean falling = mKeyboardMoveTravelPx > 0 && !mKeyboardMoveOpening;
             // Up since the start nothing taller has been seen: the Workspace in front has it at rest.
-            if (keyboardTakesRoom() && (keyboardDownRoomBottom() > mRoom.bottom || isWorkspaceInFront()
+            if (keyboardTakesRoom() && !falling && (keyboardDownRoomBottom() > mRoom.bottom || isWorkspaceInFront()
                 && mKeyboardMoveTravelPx == 0 && mKeyboardDownRoomWidth != mRoom.width())) {
                 mKeyboardUpRoomBottom = mRoom.bottom;
                 mKeyboardUpSearchGrowthPx = mSearchGrowthPx;

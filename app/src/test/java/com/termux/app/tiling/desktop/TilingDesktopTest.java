@@ -3400,6 +3400,31 @@ public class TilingDesktopTest {
         assertEquals("to where it was", height + 120f, view.cutBelowPx(1), 1f);
     }
 
+    /** A Dock with a row it shows only while typing: as the keyboard goes with a search open, the taller room is not taken for the one over it. */
+    @Test public void aKeyboardOnItsWayDownLeavesTheRoomOverItRemembered() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        landSlides();
+
+        int travel = down - height + 100;
+        desktop.beginKeyboardMove(false, travel, down - height);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 120));
+        idle();
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("still over the keyboard", height + 200f, view.cutBelowPx(1), 1f);
+    }
+
     /** Folded into tabs, a pane out of sight keeps its size while a search opens and closes over the keyboard. */
     @Test public void aSearchOverTheKeyboardResizesNoFoldedPane() {
         TilingDesktop desktop = twoRows();
