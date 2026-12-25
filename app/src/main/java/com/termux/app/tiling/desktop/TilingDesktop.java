@@ -4178,7 +4178,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (mAxis.sideways()) {
                 // Beside, sideways walks the stack's own focus order and, past its end, goes on
                 // between Home and Workspace 1; up and down go between Workspaces: exactly what
-                // canStep promises.
+                // canStepPlace promises.
                 int step = mAxis.stepOf(direction, currentLevel());
                 boolean across = direction == Windows.LEFT || direction == Windows.RIGHT;
                 if (across && isWorkspaceInFront()

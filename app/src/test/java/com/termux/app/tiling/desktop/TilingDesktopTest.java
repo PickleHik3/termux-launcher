@@ -13223,7 +13223,7 @@ public class TilingDesktopTest {
         // Workspace 2 stands below Workspace 1 (spec panes-and-workspaces-2026-12-12).
         desktop.run(TilingInput.Command.DOWN);
         idle();
-        assertEquals("the step canStep promised is taken from a Float", Place.workspace(2),
+        assertEquals("the step canStepPlace promised is taken from a Float", Place.workspace(2),
             desktop.stack().current());
     }
 

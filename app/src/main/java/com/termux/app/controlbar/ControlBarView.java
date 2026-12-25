@@ -1645,6 +1645,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether the capsules stood for a folded Workspace at the last sync. */
     private boolean mFoldRowOn;
+
+    /** Whether the folded tabs stand on this bar's top edge, or beside its rail. */
+    boolean foldRowStands() {
+        return mFoldRowOn;
+    }
+
     /** The place in front at the last sync and whether it was folded: the capsules' motion reads both ({@link FoldTabRow#motion}). */
     private int mFoldPlace = FoldTabRow.NO_PLACE;
     private boolean mFoldPlaceFolded;
