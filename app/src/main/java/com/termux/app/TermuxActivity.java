@@ -17437,10 +17437,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             for (String result : results) {
                 if (result != null && !result.trim().isEmpty()) {
                     // Spoken text goes where typing goes: into the display or an overlay when
-                    // one has claimed it, into the shell it was started from otherwise. Off the
-                    // Terminal place (the Dictate key on Home or Display) there is no shell in
-                    // front, so it goes where ✓ would, or to the clipboard.
-                    if (currentWallPage() != com.termux.app.page.PageKind.TERMINAL) {
+                    // one has claimed it, into the shell it was started from otherwise. With no
+                    // shell in front (the Dictate key on Home or on a display) it goes where ✓
+                    // would, or to the clipboard. The answer can come before the launcher counts
+                    // as visible, so the desktop is asked and not shellInFront().
+                    if (!dictationHasShell(mTilingDesktop != null,
+                            mTilingDesktop != null && mTilingDesktop.frontShell() != null, currentWallPage())) {
                         String text = VoiceTextSanitizer.clean(result);
                         if (!text.isEmpty() && !typeVoiceText(text) && copyVoiceText(text))
                             AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_no_target_copied), false);
@@ -17893,16 +17895,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * first whatever has claimed the launcher keyboard's typing — the palette, the drawer's
      * search, a rename, a sheet, or on the Display place the display itself; then, on the Display
      * place without a launcher keyboard, the display through the same bridge; then a focused text
-     * field of the launcher's own (a widget's editor, typed into by the phone's keyboard); and on
-     * the Terminal place the shell in front. Home has no shell in front of it and a display with no server has
-     * nobody listening, so false there, and the caller copies instead.
+     * field of the launcher's own (a widget's editor, typed into by the phone's keyboard); and then
+     * the shell in front ({@link #dictationShell}). Home alone has no shell and a display with no
+     * server has nobody listening, so false there, and the caller copies instead.
      */
     private boolean typeVoiceText(@NonNull String text) {
         String oneLine = VoiceTextSanitizer.oneLine(text);
         juloo.keyboard2.KeyValue value = juloo.keyboard2.KeyValue.makeStringKey(oneLine);
         if (offerToInAppKeyboardInterceptor(value, false, false, false)) return true;
-        com.termux.app.page.PageKind page = currentWallPage();
-        if (page == com.termux.app.page.PageKind.DISPLAY) {
+        if (isDisplayWindowInFront()) {
             // The bridge answers false with no server connected; the terminal behind is never the
             // fallback for text meant for the display.
             return x11KeyboardBridge().interceptKeyValue(value, false, false, false);
@@ -17919,11 +17920,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             }
         }
-        if (page != com.termux.app.page.PageKind.TERMINAL) return false;
-        TerminalSession session = getCurrentSession();
+        TerminalSession session = dictationShell();
         if (session == null || !session.isRunning()) return false;
         mDictationMarks.type(session, text);
         return true;
+    }
+
+    /**
+     * Whether dictated text has a shell in front to go to: the tiling desktop's answer, since the
+     * wall says Home under every Workspace; the wall's own page where there is no desktop.
+     */
+    @VisibleForTesting
+    static boolean dictationHasShell(boolean desktop, boolean shellInFront,
+                                     @NonNull com.termux.app.page.PageKind wallPage) {
+        return desktop ? shellInFront : wallPage == com.termux.app.page.PageKind.TERMINAL;
+    }
+
+    /** The shell dictated text goes to now, or null. */
+    @Nullable
+    private TerminalSession dictationShell() {
+        TerminalSession front = shellInFront();
+        if (!dictationHasShell(mTilingDesktop != null, front != null, currentWallPage())) return null;
+        return mTilingDesktop != null ? front : getCurrentSession();
     }
 
     /**
@@ -18310,8 +18328,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             showVoiceIndicator();
             // Only a shell in front can show where the words will land; the text itself goes
             // wherever ✓ finds a taker, later.
-            mDictationMarks.listen(currentWallPage() == com.termux.app.page.PageKind.TERMINAL
-                ? getCurrentSession() : null);
+            mDictationMarks.listen(dictationShell());
         }
 
         @Override
