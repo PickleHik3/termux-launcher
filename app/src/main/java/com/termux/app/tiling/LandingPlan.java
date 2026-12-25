@@ -239,7 +239,8 @@ public final class LandingPlan {
         Windows.Arranged arranged = Windows.arrange(state, metrics);
         TilingPane full = stack.fullScreenPane(number);
         ShownLayout.Shown shown = ShownLayout.of(arranged, arranged.scroll, state.focused,
-            ShownLayout.maximisedOf(workspace), full == null ? TilingStack.NO_PANE : full.id(), room);
+            state.front(metrics), ShownLayout.maximisedOf(workspace),
+            full == null ? TilingStack.NO_PANE : full.id(), room);
         // Bare windows over the keyboard stand as the page draws them.
         ScrollingLayoutPolicy.Layout layout = full != null ? shown.layout
             : shown.overBare(Windows.bareWindows(state, metrics), metrics);

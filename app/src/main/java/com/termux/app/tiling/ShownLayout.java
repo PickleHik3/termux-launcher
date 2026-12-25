@@ -148,12 +148,14 @@ public final class ShownLayout {
 
     /**
      * The page of a Workspace whose windows are {@code arranged}, its strip shown from {@code scroll},
-     * pane {@code focused} in focus, {@code maximised} maximised and {@code fullScreen} full screen
-     * (each {@link TilingStack#NO_PANE} for none), in {@code room}.
+     * pane {@code focused} in focus, {@code front} in front where the panes fold
+     * ({@link Windows.State#front}: a Float in focus does not unfold them), {@code maximised}
+     * maximised and {@code fullScreen} full screen (each {@link TilingStack#NO_PANE} for none), in
+     * {@code room}.
      */
     @NonNull
-    public static Shown of(@NonNull Windows.Arranged arranged, float scroll, long focused, long maximised,
-                           long fullScreen, @NonNull Room room) {
+    public static Shown of(@NonNull Windows.Arranged arranged, float scroll, long focused, long front,
+                           long maximised, long fullScreen, @NonNull Room room) {
         boolean full = fullScreen != TilingStack.NO_PANE;
         ScrollingLayoutPolicy.Layout row = full
             ? ScrollingLayoutPolicy.single(fullScreen, room.fullWidth, room.fullHeight)
@@ -161,9 +163,11 @@ public final class ShownLayout {
         long max = full ? TilingStack.NO_PANE : maximised;
         ScrollingLayoutPolicy.Layout maxed = max == TilingStack.NO_PANE ? row
             : MaximisedLayout.over(row, max, scroll, room.viewportWidth, room.viewportHeight);
+        boolean folds = room.keyboardMode == KeyboardFold.Mode.FOLD && maxed.placements.size() > 1;
         KeyboardFold.Arranged covered = full ? null
-            : KeyboardFold.arrange(room.keyboardMode, maxed, focused, scroll, room.viewWidth, room.viewportHeight,
-                room.visibleBottom, room.gap, room.density, room.barAtBottom, room.foldReserve);
+            : KeyboardFold.arrange(room.keyboardMode, maxed, folds ? front : focused, scroll, room.viewWidth,
+                room.viewportHeight, room.visibleBottom, room.gap, room.density, room.barAtBottom,
+                room.foldReserve);
         return new Shown(row, maxed, covered, room.bareBelow());
     }
 

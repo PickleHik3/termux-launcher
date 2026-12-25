@@ -329,6 +329,21 @@ public final class Windows {
             return new State(windows, focused, first, trail);
         }
 
+        /**
+         * The pane in front where one stands for all (folded, {@link KeyboardFold}): the focused one, or
+         * with a Float in focus the one focused last in the windows on the view.
+         * {@link #NONE} with no window.
+         */
+        public long front(@NonNull Metrics metrics) {
+            if (focused != NONE) return focused;
+            int shown = metrics.shown();
+            for (long id : trail) {
+                int window = windowOf(id);
+                if (window >= first && window < first + shown) return id;
+            }
+            return first < windows.size() ? windows.get(first).panes()[0] : NONE;
+        }
+
         /** The window holding {@code id}, or -1. */
         public int windowOf(long id) {
             for (int i = 0; i < windows.size(); i++) if (find(windows.get(i).root, id)) return i;

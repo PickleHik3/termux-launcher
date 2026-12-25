@@ -600,6 +600,33 @@ public class TilingDesktopTest {
         assertEquals("its grid stops above them", 100, bare.textBottomInsetPx());
     }
 
+    /** Emulator, 12-26: a Float in focus took the capsules away and tiled every pane behind it. */
+    @Test public void aFloatInFocusLeavesThePanesBehindItFolded() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long front = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame behind = frame(desktop, front);
+        int width = behind.getWidth();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long floated = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertEquals("the Float has the focus", floated, desktop.stack().focusedPaneId());
+        assertEquals("the others keep their capsules", 3, desktop.frontFoldTabs().size());
+        long lit = 0;
+        for (com.termux.app.tiling.KeyboardFold.Tab tab : desktop.frontFoldTabs()) if (tab.focused) lit = tab.paneId;
+        assertEquals("the pane focused last stands behind it", front, lit);
+        assertEquals("at full width", width, frame(desktop, front).getWidth());
+        assertNull("and whole", frame(desktop, front).getClipBounds());
+    }
+
     /**
      * The developer, 12-26: folded, every pane is its own full-width pane. New terminal still splits
      * the window behind the capsules, and each of its panes stood framed, short of them.
