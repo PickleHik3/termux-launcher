@@ -5006,7 +5006,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private ShownLayout.Room shownRoom(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
         return new ShownLayout.Room(mLook.keyboardMode(), mRoom.width(), viewport.width, viewport.height,
             mRoom.height(), viewport.gap, mDensity, mLook.titleBarAtBottom(),
-            mView.fullRoomWidth(), mView.fullRoomHeight(), mFoldReserve);
+            mView.fullRoomWidth(), mView.fullRoomHeight(), mFoldReserve,
+            mLook.titleBarAtBottom() && !mLook.titleBarOff() && mDockLineBand != null
+                ? mBareRoom.bottom - mRoom.bottom : 0f);
     }
 
     /** The capsules' room a folded Workspace keeps; the bar's form sets it ({@link KeyboardFold.Reserve}). */

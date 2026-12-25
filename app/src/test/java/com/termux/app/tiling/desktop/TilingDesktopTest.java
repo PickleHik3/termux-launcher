@@ -12308,6 +12308,35 @@ public class TilingDesktopTest {
     }
 
     /**
+     * With the title bar on the Dock and the keyboard up, the window ended a margin above the Dock while
+     * its bar was drawn down to it: the bar's lower half took no touch.
+     */
+    @Test public void aTitleBarOnTheDockAnswersOverTheKeyboardToItsLastRow() {
+        TilingDesktop desktop = start();
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.setPaneLook(bareLook(titleBarLook(true)));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int line = desktop.titleLineHeightPx();
+        android.graphics.Rect band = new android.graphics.Rect(0, 1200 - line, 1000, 1200);
+        desktop.setTitleLineBand(band, 0f, true);
+        keyboardUp(desktop, up);
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        assertTrue("its bar is the Dock's line", window.inLine());
+        float x = inRoot(window)[0] + window.mTabBar.pillBox().centerX();
+        for (float y : new float[] {band.top + 1f, band.bottom - 1f}) {
+            long now = android.os.SystemClock.uptimeMillis();
+            touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+            touch(android.view.MotionEvent.ACTION_UP, now, now + 40, x, y);
+            idle();
+            assertTrue("at row " + y, window.mTabBar.buttonsShowing());
+            window.mTabBar.dismissButtons();
+            idle();
+        }
+    }
+
+    /**
      * A lone unframed window, and a full screen one, get every touch on them, to the last column and
      * row: the first window of the row and the last, whose sides lie outside the strip's own bounds.
      */

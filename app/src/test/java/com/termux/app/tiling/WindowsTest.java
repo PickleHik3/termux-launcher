@@ -1043,7 +1043,7 @@ public class WindowsTest {
         ScrollingLayoutPolicy.Layout shortened = new ScrollingLayoutPolicy.Layout(java.util.Arrays.asList(
             new ScrollingLayoutPolicy.Placement(1L, 0, 0, -8f, -40f * k, W + 8f, (1000f + 8f) * k),
             new ScrollingLayoutPolicy.Placement(2L, 1, 0, W + 16f, 0f, 2 * W + 16f, 1000f * k)), 2 * W + 16f);
-        ScrollingLayoutPolicy.Layout shown = Windows.bareOverShorten(shortened, new boolean[] {true, false}, BARE, k);
+        ScrollingLayoutPolicy.Layout shown = Windows.bareOverShorten(shortened, new boolean[] {true, false}, BARE, k, 0f);
         ScrollingLayoutPolicy.Placement p = shown.placements.get(0);
         assertEquals(-8f, p.left, EPS);
         assertEquals(-40f, p.top, EPS);
@@ -1051,8 +1051,8 @@ public class WindowsTest {
         assertEquals(1000f * k, p.bottom, EPS);
         // A framed window's pane is left as shortened.
         assertEquals(shortened.placements.get(1), shown.placements.get(1));
-        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k));
-        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {false, false}, BARE, k, 0f));
+        assertEquals(shortened, Windows.bareOverShorten(shortened, new boolean[] {true, false}, PHONE, k, 0f));
     }
 
     /** Four panes in a grid (1 and 2 over 3 and 4) above pane 5. */

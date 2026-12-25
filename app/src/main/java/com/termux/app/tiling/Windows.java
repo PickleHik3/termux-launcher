@@ -1246,12 +1246,13 @@ public final class Windows {
      * {@code k}) with each bare window's pane ({@code bare}, by window index) reaching up under the
      * top row as at rest: shortening scaled its reach above the room with the room, which took its
      * grid and title line down from the top. Its bottom ends where the keyboard's room ends, as
-     * folded ({@link #bareOverFold}). A bare window holds one tile, so no pane in it is pushed.
+     * folded ({@link #bareOverFold}), or {@code below} further down, no further than at rest. A bare
+     * window holds one tile, so no pane in it is pushed.
      */
     @NonNull
     public static ScrollingLayoutPolicy.Layout bareOverShorten(@NonNull ScrollingLayoutPolicy.Layout layout,
                                                                @NonNull boolean[] bare, @NonNull Metrics metrics,
-                                                               float k) {
+                                                               float k, float below) {
         float[] bleed = metrics.bleed;
         if (bleed == null) return layout;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
@@ -1259,7 +1260,8 @@ public final class Windows {
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             if (p.column >= 0 && p.column < bare.length && bare[p.column]) {
                 placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left,
-                    p.top + bleed[1] * k - bleed[1], p.right, p.bottom - bleed[3] * k));
+                    p.top + bleed[1] * k - bleed[1], p.right,
+                    p.bottom - bleed[3] * k + Math.min(bleed[3], Math.max(0f, below))));
                 changed = true;
             } else {
                 placements.add(p);

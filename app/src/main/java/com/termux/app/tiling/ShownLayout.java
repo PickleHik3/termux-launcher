@@ -34,18 +34,21 @@ public final class ShownLayout {
         public final float fullHeight;
         /** The capsules' room a folded page keeps ({@link KeyboardFold.Reserve}). */
         @NonNull public final KeyboardFold.Reserve foldReserve;
+        /** How far past the keyboard's room a title line on the Dock ends, px ({@link KeyboardFold.Arranged#bareBelow}). */
+        public final float lineBelow;
 
         public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
                     float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
                     float fullHeight) {
             this(keyboardMode, viewWidth, viewportWidth, viewportHeight, visibleBottom, gap, density, barAtBottom,
-                fullWidth, fullHeight, KeyboardFold.Reserve.NONE);
+                fullWidth, fullHeight, KeyboardFold.Reserve.NONE, 0f);
         }
 
         public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
                     float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
-                    float fullHeight, @NonNull KeyboardFold.Reserve foldReserve) {
+                    float fullHeight, @NonNull KeyboardFold.Reserve foldReserve, float lineBelow) {
             this.foldReserve = foldReserve;
+            this.lineBelow = lineBelow;
             this.keyboardMode = keyboardMode;
             this.viewWidth = viewWidth;
             this.viewportWidth = viewportWidth;
@@ -114,7 +117,7 @@ public final class ShownLayout {
             if (!anyBare) return layout;
             if (covered.folded()) return Windows.bareOverFold(layout, focused, bare, metrics, bareBelow);
             if (covered.shortened() && covered.scaleY < 1f && maxed == row)
-                return Windows.bareOverShorten(layout, bare, metrics, covered.scaleY);
+                return Windows.bareOverShorten(layout, bare, metrics, covered.scaleY, covered.bareBelow);
             return layout;
         }
 
@@ -145,6 +148,7 @@ public final class ShownLayout {
         KeyboardFold.Arranged covered = full ? null
             : KeyboardFold.arrange(room.keyboardMode, maxed, focused, scroll, room.viewWidth, room.viewportHeight,
                 room.visibleBottom, room.gap, room.density, room.barAtBottom, room.foldReserve);
+        if (covered != null) covered = covered.reaching(room.lineBelow);
         return new Shown(row, maxed, covered, room.bareBelow());
     }
 
