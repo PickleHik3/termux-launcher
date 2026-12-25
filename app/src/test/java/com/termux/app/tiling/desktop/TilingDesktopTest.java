@@ -3301,6 +3301,127 @@ public class TilingDesktopTest {
         assertEquals("not above the Dock", 1200f, view.cutBelowPx(1), 1f);
     }
 
+    /** A search left for Home over the keyboard: its strip's height went, and the short room was kept for the one with the keyboard down. */
+    @Test public void aSearchLeftForHomeLeavesThePanesTheirHeight() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        float[] upper = shownRows(frame(desktop, 1));
+        float[] lower = shownRows(frame(desktop, 2));
+        int height = desktop.view().getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+
+        up[0] = false;
+        desktop.goTo(Place.home(0));
+        desktop.setSearchGrowthPx(0, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height));
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.onRoomChanged();
+        idle();
+        assertArrayEquals("the upper pane", upper, shownRows(frame(desktop, 1)), 1f);
+        assertArrayEquals("the lower pane", lower, shownRows(frame(desktop, 2)), 1f);
+    }
+
+    /** The keyboard moves with a search open: the panes end on the Dock's top, which stands as much lower as the strip leaves. */
+    @Test public void theKeyboardMovesUnderASearchWithoutCuttingThePanes() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        landSlides();
+
+        up[0] = false;
+        desktop.beginKeyboardMove(false, down - height, down - height);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("closing, from where it stood", height + 200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(down - height);
+        assertEquals("closed, before the view has that room", down + 200f, view.cutBelowPx(1), 1f);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 200));
+        idle();
+        desktop.keyboardMoveFrame(down - height);
+        assertEquals("closed", down + 200f, view.cutBelowPx(1), 1f);
+        desktop.endKeyboardMove(false);
+        idle();
+        landSlides();
+
+        desktop.beginKeyboardMove(true, down - height, height - down);
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("open again", height + 200f, view.cutBelowPx(1), 1f);
+    }
+
+    /** A Dock with rows it shows only with the keyboard down: a search gives more there, and each room stands as it was seen. */
+    @Test public void aSearchGivesAnotherHeightWithTheKeyboardDown() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(120, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 120));
+        idle();
+        up[0] = false;
+        desktop.setSearchGrowthPx(200, false);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 200));
+        idle();
+        desktop.onRoomChanged();
+        landSlides();
+
+        up[0] = true;
+        int travel = down - height + 100;
+        desktop.beginKeyboardMove(true, travel, height - down);
+        desktop.setSearchGrowthPx(120, false);
+        desktop.keyboardMoveFrame(travel);
+        assertEquals("from where it stood", down + 200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("to where it was", height + 120f, view.cutBelowPx(1), 1f);
+    }
+
+    /** Folded into tabs, a pane out of sight keeps its size while a search opens and closes over the keyboard. */
+    @Test public void aSearchOverTheKeyboardResizesNoFoldedPane() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(foldingLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        TilingDesktopView.PaneFrame hidden = frame(desktop, desktop.stack().focusedPaneId() == 1 ? 2 : 1);
+        int tall = hidden.getHeight();
+        int height = desktop.view().getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        assertEquals("as the search opens", tall, hidden.getHeight());
+        desktop.setSearchGrowthPx(0, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height));
+        idle();
+        assertEquals("and closes", tall, hidden.getHeight());
+    }
+
     /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
     @Test public void thePanesRideTheKeyboardDown() {
         TilingDesktop desktop = twoRows();
