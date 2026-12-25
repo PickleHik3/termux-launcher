@@ -79,16 +79,19 @@ tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testDebugUnitTe
 
 LOG=$ROOT/build/contract-tests.log
 mkdir -p "$ROOT/build"
+started=$(date +%s)
 gw --continue "${tasks[@]}" > "$LOG" 2>&1
 code=$?
 
-python3 -I - "$ROOT" <<'PY'
-import glob, sys, xml.etree.ElementTree as E
-root = sys.argv[1]
+python3 -I - "$ROOT" "$started" <<'PY'
+import glob, os, sys, xml.etree.ElementTree as E
+root, started = sys.argv[1], int(sys.argv[2])
 bad = []
 unused = []
 for m in ('app', 'termux-shared'):
     for p in glob.glob(f'{root}/{m}/build/test-results/testDebugUnitTest/*.xml'):
+        if os.path.getmtime(p) < started:  # an earlier run's: this one did not get to its tests
+            continue
         r = E.parse(p).getroot()
         if int(r.get('failures')) + int(r.get('errors')):
             bad.append(r.get('name'))

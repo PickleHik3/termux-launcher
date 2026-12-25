@@ -88,7 +88,7 @@ final class CodeReach {
      *              Android make those by name.
      * @param whole source files whose classes are used in ways the compiled code does not show (native
      *              code calls them by name): all their methods and fields count as used, as do those
-     *              of a class with {@code @Keep}.
+     *              of a class with {@code @Keep} that is not in {@code made}: there it keeps the name.
      */
     void follow(Set<String> made, Set<String> whole) {
         List<Node> app = new ArrayList<>(mNodes.values());
@@ -96,9 +96,13 @@ final class CodeReach {
             for (Node above : parents(node)) above.subtypes.add(node);
         }
         for (Node node : app) {
-            boolean all = node.keep || whole.contains(node.source);
-            if (all || made.contains(plain(node.name)) || descends(node, FRAGMENT)) createByClass(node);
-            for (Method method : node.methods.values()) if (all || method.keep) reach(method);
+            boolean byName = made.contains(plain(node.name)) || descends(node, FRAGMENT);
+            boolean all = whole.contains(node.source) || node.keep && !byName;
+            if (all || byName) createByClass(node);
+            for (Method method : node.methods.values()) if (all || method.keep) {
+                if (method.is(Opcodes.ACC_STATIC) || method.name.startsWith("<")) reach(method);
+                else callVirtual(node.name, method.key());
+            }
             if (all) for (Field field : node.fields.values()) field.read = true;
         }
         run();

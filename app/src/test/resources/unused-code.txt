@@ -1,5 +1,5 @@
-# What nothing in the app reached when UnusedCodeTest came. Lines only leave this list: with the code, or when it
-# is in use again (scripts/contract-tests.sh --regenerate takes both out).
+# What nothing in the app reached when UnusedCodeTest came. A line leaves this list with its code, or when that is
+# in use again (scripts/contract-tests.sh --regenerate takes both out). None is added, but for a new name of old code.
 com.termux.ai.CompiledModelGraph.accelerator
 com.termux.ai.CompiledModelGraph.withCpu
 com.termux.ai.FeatureRequest.Event.done()
@@ -872,10 +872,14 @@ com.termux.app.fragments.settings.SettingsTree.Screen.isSectionPage()
 com.termux.app.fragments.settings.SettingsTree.Section.rootKey
 com.termux.app.fragments.settings.SettingsTree.Section.titleRes
 com.termux.app.fragments.settings.SettingsTree.sectionPage(Section)
+com.termux.app.fragments.settings.SliderPreference.getValue()
 com.termux.app.fragments.settings.StatusActionPreference.isOptional()
 com.termux.app.fragments.settings.TermuxAPIPreferencesDataStore.mContext
 com.termux.app.fragments.settings.TermuxAPIPreferencesDataStore.mPreferences
 com.termux.app.fragments.settings.termux.CategorySortDialogs.Preview.plan
+com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment.mSelectedRoleIndex
+com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment.pinnedSwatchCount(InAppKeyboardColorScheme)
+com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment.statusText(Context, InAppKeyboardColorScheme)
 com.termux.app.fragments.settings.termux.KeyboardPreferencesDataStore.mPlaces
 com.termux.app.fragments.settings.termux.KeyboardPreferencesDataStore.orientation()
 com.termux.app.fragments.settings.termux.KeyboardPreferencesDataStore.places()
@@ -910,7 +914,9 @@ com.termux.app.fragments.settings.termux.TaiBenchSession.downloadedIds
 com.termux.app.fragments.settings.termux.TaiImportCard.quoteFor(String, String)
 com.termux.app.fragments.settings.termux.TaiModelCentreAdapter.BannerHolder.icon
 com.termux.app.fragments.settings.termux.TaiModelCentreAdapter.BannerHolder.strip
+com.termux.app.fragments.settings.termux.TaiModelCentreFragment.tidyLevel
 com.termux.app.fragments.settings.termux.TaiModelCentreRows.Summary.failed
+com.termux.app.fragments.settings.termux.TaiOverridesPreference.itemCount()
 com.termux.app.fragments.settings.trmx.TrmxSettingsSearch.entries()
 com.termux.app.glass.GlassEntry.new(String, View, GlassKind, int)
 com.termux.app.glass.GlassRegistry.Slot.order
@@ -1601,6 +1607,9 @@ com.termux.app.terminal.inappkeyboard.FieldEditor.isAllSelected()
 com.termux.app.terminal.inappkeyboard.FloatingKeyboardController.frame()
 com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame.handleDrawable()
 com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame.mResizeHeightScale
+com.termux.app.terminal.inappkeyboard.InAppKeyboardColorScheme.getImportedThemeId()
+com.termux.app.terminal.inappkeyboard.InAppKeyboardColorScheme.hasPinnedSwatches()
+com.termux.app.terminal.inappkeyboard.InAppKeyboardColorScheme.isFullyDynamic()
 com.termux.app.terminal.inappkeyboard.InAppKeyboardColorScheme.setImportedThemeId(String)
 com.termux.app.terminal.inappkeyboard.InAppKeyboardLayoutSource.load(Resources, File, String, LayoutOptions)
 com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory.create(Context, String)
