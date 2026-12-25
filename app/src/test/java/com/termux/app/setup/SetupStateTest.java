@@ -131,6 +131,8 @@ public class SetupStateTest {
         info.totalMem = gib * DeviceTier.GIB;
         Shadows.shadowOf(RuntimeEnvironment.getApplication().getSystemService(ActivityManager.class))
             .setMemoryInfo(info);
+        // The app reads it once: another test in this process may have read another phone's.
+        com.termux.app.chrome.LiveBlurSwitch.setRamForTest(-1L, false);
     }
 
     private static TermuxAppSharedPreferences prefs() {
