@@ -6385,8 +6385,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * while that is the one used. A keyboard on its way down leaves the room taller already.
      */
     private int laidSearchGrowthPx() {
-        boolean remembered = keyboardTakesRoom() && keyboardDownRoomBottom() > mRoom.bottom;
+        boolean remembered = roomOverKeyboard() && keyboardDownRoomBottom() > mRoom.bottom;
         return remembered ? mKeyboardDownSearchGrowthPx : mSearchGrowthPx;
+    }
+
+    /**
+     * Whether {@link #mRoom} is the one over a keyboard: one takes room now, or it was put away and the
+     * Workspaces still have the room they had over it. Home keeps it for them
+     * ({@code ControlBarLayout#workspacesHeld}), and back in front they have it until the next pass.
+     */
+    private boolean roomOverKeyboard() {
+        if (keyboardTakesRoom()) return true;
+        return mKeyboardUpRoomWidth == mRoom.width() && mKeyboardUpRoomBottom == mRoom.bottom
+            && (!isWorkspaceInFront() || keyboardDownRoomBottom() > mRoom.bottom);
     }
 
     /** See {@link #setSearchGrowthPx}. */
@@ -6482,16 +6493,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // The panes are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
-        boolean keyboardUp = keyboardTakesRoom();
         // While it takes room no page draws below the view's bottom, however it slides (SlideFloor).
-        mView.setKeyboardTakesRoom(keyboardUp);
-        if (!keyboardUp) {
+        mView.setKeyboardTakesRoom(keyboardTakesRoom());
+        if (!roomOverKeyboard()) {
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
             mKeyboardDownSearchGrowthPx = mSearchGrowthPx;
         } else {
             laidHeight = keyboardDownRoomBottom() - mRoom.top;
-            if (laidHeight > mRoom.height()) {
+            // Up since the start nothing taller has been seen: the Workspace in front has it at rest.
+            if (laidHeight > mRoom.height() || isWorkspaceInFront() && mKeyboardMoveTravelPx == 0
+                && mKeyboardDownRoomWidth != mRoom.width()) {
                 mKeyboardUpRoomBottom = mRoom.bottom;
                 mKeyboardUpRoomWidth = mRoom.width();
             }

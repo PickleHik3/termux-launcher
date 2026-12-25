@@ -2995,6 +2995,85 @@ public class TilingDesktopTest {
         assertEquals("cut on the Dock's top as well", 1600f, view.cutBelowPx(1), 1f);
     }
 
+    /**
+     * Emulator, 2026-12-25: Home puts the keyboard away and the Workspaces keep the room they had over
+     * it. Taken for the room without one, the way back cut every pane a keyboard's height above the Dock.
+     */
+    @Test public void aWorkspaceComesBackFromHomeWithItsKeyboardCutOnTheDocksTop() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        float[] raised = shownRows(frame(desktop, 2));
+        List<Integer> heights = heightsOf(frame(desktop, 2));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.beginKeyboardMove(true, 840, 0);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("on the Dock's top, 400 from its rest", 1200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("and at its rest", 1200f, view.cutBelowPx(1), 1f);
+        desktop.endKeyboardMove(true);
+        idle();
+        assertArrayEquals("the panes lie as they were left", raised, shownRows(frame(desktop, 2)), 1f);
+        assertTrue("and were not resized on the trip: " + heights, heights.isEmpty());
+    }
+
+    /** The same trip, the keyboard staying away: the panes go from the one room to the other, once. */
+    @Test public void aWorkspaceComesBackFromHomeWithoutItsKeyboardAndIsLaidOutOnce() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        float[] down = shownRows(frame(desktop, 2));
+        keyboardUp(desktop, up);
+        List<Integer> heights = heightsOf(frame(desktop, 2));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        desktop.goTo(Place.workspace(1));
+        idle();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        assertArrayEquals(down, shownRows(frame(desktop, 2)), 1f);
+        assertEquals("laid out once: " + heights, 1, heights.size());
+    }
+
+    /** The same with the keyboard up since the start: the room without it has not been seen at all. */
+    @Test public void aWorkspaceComesBackWithAKeyboardThatWasUpFromTheStart() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {true};
+        desktop.setKeyboardUp(() -> up[0]);
+        // At this width the keyboard has never been down.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(900, 1200));
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.beginKeyboardMove(true, 840, 0);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("not above the Dock", 1200f, view.cutBelowPx(1), 1f);
+    }
+
     /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
     @Test public void thePanesRideTheKeyboardDown() {
         TilingDesktop desktop = twoRows();
