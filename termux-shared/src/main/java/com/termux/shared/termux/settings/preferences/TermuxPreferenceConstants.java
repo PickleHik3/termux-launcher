@@ -1590,8 +1590,9 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TRMX_DRAWER_TOOL = false;
 
         /**
-         * The new default Docks this install adopted once (DockShippedLayouts.NEW_SETS): every
-         * saved Dock was replaced by its set, status moved to the top, the Drawer item went.
+         * The default Docks this install adopted once (DockShippedLayouts.NEW_SETS at the time): every
+         * saved Dock was replaced by its set, status moved to the top, the Drawer item went. A Dock
+         * never edited goes on coming from the sets named here.
          */
         public static final String KEY_TRMX_DOCK_SETS = "terl_dock_sets";
 

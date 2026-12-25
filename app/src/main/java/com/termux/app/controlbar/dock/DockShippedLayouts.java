@@ -93,10 +93,10 @@ public final class DockShippedLayouts {
         TERMUX_APP.KEY_TRMX_DRAWER_TOOL)));
 
     /**
-     * Which install's new default Docks were adopted ({@link Source#newSetsDue}); raised only for
-     * another one-time replacement of every Dock.
+     * The sets an install that has none takes, a new one above all. Raising it reaches nobody who has
+     * some: a Dock never edited is worked out at each start, from the sets its install adopted.
      */
-    static final int NEW_SETS = 1;
+    static final int NEW_SETS = DockLayoutDefaults.TILED_SETS;
 
     private DockShippedLayouts() {}
 
@@ -111,7 +111,21 @@ public final class DockShippedLayouts {
     @NonNull
     public static DockLayouts derive(@NonNull UseAs useAs, @Nullable String place, boolean drawerTool,
                                      boolean azCarried) {
-        return DockLayoutDefaults.sets(useAs, place == null ? StatusPlacement.TOP : place, drawerTool, azCarried);
+        return derive(DockLayoutDefaults.FIRST_SETS, useAs, place, drawerTool, azCarried);
+    }
+
+    /** {@link #derive}, out of the {@code sets} this install adopted. */
+    @NonNull
+    public static DockLayouts derive(int sets, @NonNull UseAs useAs, @Nullable String place, boolean drawerTool,
+                                     boolean azCarried) {
+        return DockLayoutDefaults.sets(sets, useAs, place == null ? StatusPlacement.TOP : place, drawerTool, azCarried);
+    }
+
+    /** The sets this device's install adopted. */
+    public static int adoptedSets(@NonNull Context context) {
+        return context.getSharedPreferences(
+            TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE)
+            .getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, 0);
     }
 
     /**
@@ -139,7 +153,7 @@ public final class DockShippedLayouts {
         public DockLayouts layouts() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return derive(false, StatusPlacement.TOP, false, false);
-            return derive(UseAs.read(preferences.getUseAs()),
+            return derive(adoptedSets(mApp), UseAs.read(preferences.getUseAs()),
                 preferences.getTrmxBarStatusPlace(),
                 preferences.isTrmxDrawerToolShown(), false);
         }
@@ -159,7 +173,7 @@ public final class DockShippedLayouts {
 
         @Override
         public boolean newSetsDue() {
-            return file().getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, 0) < NEW_SETS;
+            return adoptedSets(mApp) < DockLayoutDefaults.FIRST_SETS;
         }
 
         @Override
