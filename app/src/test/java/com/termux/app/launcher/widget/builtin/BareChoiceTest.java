@@ -308,6 +308,35 @@ public class BareChoiceTest {
             BuiltinWidgetGlass.CONFIG_KEY, BuiltinWidgetGlass.BARE), true);
     }
 
+    /** Whatever order the card's rows are moved in, the switch says what is drawn, and Undo puts both back. */
+    @Test
+    public void theOutlineSwitchSaysWhatIsDrawnAfterAnyStepsAndTheirUndo() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TerminalWidgetView terminal = new TerminalWidgetView(activity, services, dayStyle());
+        live(activity, new InkLook(), terminal, null);
+        BuiltinWidgetView.ConfigField outline = terminal.configFields().get(0);
+        String[] glass = BuiltinWidgetGlass.choices(BuiltinWidgetKind.TERMINAL);
+        java.util.Random random = new java.util.Random(25);
+        Bundle now = new Bundle();
+        for (int step = 0; step < 200; step++) {
+            boolean was = terminal.isOutlined();
+            Bundle before = now;
+            if (random.nextBoolean()) {
+                now = put(outline, before, !was);
+                assertOutline(terminal, outline, now, !was);
+            } else {
+                now = BuiltinWidgetRows.with(before, BuiltinWidgetGlass.CONFIG_KEY,
+                    glass[random.nextInt(glass.length)]);
+                terminal.bind(now);
+                assertOutline(terminal, outline, now, terminal.isOutlined());
+            }
+            if (random.nextInt(3) == 0) {
+                now = BuiltinWidgetRows.restored(now, before);
+                assertOutline(terminal, outline, now, was);
+            }
+        }
+    }
+
     private static Bundle put(BuiltinWidgetView.ConfigField field, Bundle settings, boolean on) {
         return BuiltinWidgetRows.with(settings, field.key,
             BuiltinWidgetRows.switched(field, on, settings));
