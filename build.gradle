@@ -34,13 +34,24 @@ allprojects {
         // (:app sets its own count in app/build.gradle).
         if (project.path != ':app') maxParallelForks = 3
 
-        // Robolectric extracts its native runtime — the .so, the ICU data and the fonts, ~200 MB —
-        // into java.io.tmpdir, and only its shutdown hook removes it again. A fork that is killed
-        // leaves the copy behind, and on this machine /tmp is a tmpfs, so every orphan is host RAM
-        // the next run cannot have. Give the forks a temp directory under build/ instead: the
-        // leftovers land on disk and `gradlew clean` takes them.
-        def testTmp = layout.buildDirectory.dir("tmp/test-$name").get().asFile
-        doFirst { testTmp.mkdirs() }
+        // Robolectric extracts its native runtime (~210 MB) into java.io.tmpdir, and the app syncs its stores and
+        // preferences there. Beside other builds one sync takes 300 ms on the build machine's disk, so tests mostly
+        // waited: a build through gradle-slot keeps the folder in RAM. A killed fork leaves its copy behind, so a run
+        // first clears its own folder and those of checkouts that wrote nothing for 30 minutes.
+        def ram = new File('/dev/shm')
+        def inRam = System.getenv('GRADLE_SLOT_HELD') == '1' && ram.canWrite()
+        def testTmp = inRam ? new File(ram, "tl-tests/${rootDir.path.md5().take(8)}/${project.name}-$name")
+            : layout.buildDirectory.dir("tmp/test-$name").get().asFile
+        doFirst {
+            if (inRam) {
+                testTmp.deleteDir()
+                def still = System.currentTimeMillis() - 30 * 60 * 1000
+                new File(ram, 'tl-tests').listFiles()?.each { checkout ->
+                    if (!checkout.listFiles()?.any { it.lastModified() > still }) checkout.deleteDir()
+                }
+            }
+            testTmp.mkdirs()
+        }
         systemProperty 'java.io.tmpdir', testTmp.absolutePath
     }
 }
