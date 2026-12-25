@@ -363,7 +363,8 @@ static int child(char **argv) {
         int count = 0;
         while (argv[count]) count++;
         char *env = OLD "/files/usr/bin/env", **run = calloc(count + 2, sizeof(char *));
-        if (run) {
+        // env would take a path with = in it for a variable, and run nothing.
+        if (run && !(strchr(argv[0], '/') && strchr(argv[0], '='))) {
             run[0] = env;
             memcpy(run + 1, argv, count * sizeof(char *));
             execv(env, run);
