@@ -4965,7 +4965,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private ScrollingLayoutPolicy.Layout withLandingFloat(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll) {
         TilingPane pane = mStack.pane(mFloatLands);
         FloatGeometry.Room room = floatRoom();
-        if (pane == null || !pane.isFloat() || room.width <= 0f || room.height <= 0f) return layout;
+        if (pane == null || !pane.isFloat() || pane.isMinimised() || room.width <= 0f || room.height <= 0f) return layout;
         FloatGeometry.Box box = FloatGeometry.clamp(boxOf(pane, room), room);
         float left = Math.round((room.left + box.left) * mDensity) - Math.round(mRoom.left) + scroll;
         float top = Math.round((room.top + box.top) * mDensity) - Math.round(mRoom.top);

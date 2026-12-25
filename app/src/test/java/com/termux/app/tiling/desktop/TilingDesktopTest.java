@@ -3638,19 +3638,25 @@ public class TilingDesktopTest {
 
     /** A Dock at the side gives its width: the pane jumped there and back, and beside one at the left by its width besides. */
     @Test public void besideADockAtTheRightAPaneGoesFullScreenAndBack() {
-        besideADock(0, 120);
+        besideADock(0, 120, false);
     }
 
     @Test public void besideADockAtTheLeftAPaneGoesFullScreenAndBack() {
-        besideADock(120, 0);
+        besideADock(120, 0, false);
     }
 
-    private void besideADock(int left, int right) {
+    /** The Dock took the other side: moved at the size it had, the view set off the next slide the Dock's width aside. */
+    @Test public void besideADockThatChangedSidesAPaneGoesFullScreenAndBack() {
+        besideADock(120, 0, true);
+    }
+
+    private void besideADock(int left, int right, boolean fromTheOtherSide) {
         host.motion = true;
         TilingDesktop desktop = twoRows();
         landSlides();
         View view = desktop.view();
         int screen = view.getWidth();
+        if (fromTheOtherSide) keepBeside(view, right, screen - left);
         desktop.setFullScreenGrowth(out -> out.set(left, 0, right, 0));
         keepBeside(view, left, screen - right);
         landSlides();
@@ -3765,6 +3771,54 @@ public class TilingDesktopTest {
         assertArrayEquals("a Float there again", box, shownBox(view.floatFrameOf(id)), 1f);
         assertEquals(1f, frame(desktop, tile).getAlpha(), 0f);
         assertNull("and no pane of the page", view.pageAt(1).frameOf(id));
+    }
+
+    /** The page's frame is taken before it holds the shell: the wallpaper stood bare in the room it grew into. */
+    @Test public void aFloatGrowsOnItsShellsGround() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(true));
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        holdAt(desktop, 1f);
+        View shell = pane.getChildAt(0);
+        int ground = ((android.graphics.drawable.ColorDrawable) shell.getBackground()).getColor();
+        assertTrue("a shell's ground", android.graphics.Color.alpha(ground) != 0);
+        int width = Math.round(pane.shownWidth());
+        int height = Math.round(pane.shownHeight());
+        assertTrue("grown past its shell", height > shell.getBottom() + 20);
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(width, height,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        pane.draw(new android.graphics.Canvas(drawn));
+        assertEquals("under it too", Integer.toHexString(ground),
+            Integer.toHexString(drawn.getPixel(width / 2, height - 10)));
+    }
+
+    /** Nothing shows through its picture: at its old size it left the room it grew into empty until it landed. */
+    @Test public void aFloatingDisplayFillsTheRoomItGrowsInto() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        desktop.openDisplay();
+        landSlides();
+        idle();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertEquals(PaneKind.DISPLAY, desktop.frontKind());
+        long id = desktop.stack().focusedPaneId();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        float[] box = shownBox(view.floatFrameOf(id));
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        keepTall(view, height + 300);
+        TilingDesktopView.PaneFrame pane = frame(desktop, id);
+        assertArrayEquals("from its box", box, shownBox(pane), 1f);
+        assertEquals("its picture fills the room it grows into", height + 300, pane.getHeight(), 1f);
     }
 
     /** The Display on its own place was full screen, and back, in one frame. */

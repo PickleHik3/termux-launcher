@@ -1407,6 +1407,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         post(this::trackpadAreaChanged);
     }
 
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // Moved at the size it had (the Dock takes the other side), it tells no slide: the next one counts from here.
+        mLaidLeft = left;
+    }
+
     // ---- touch: the border hold ------------------------------------------------------------------
 
     /**
@@ -4835,6 +4842,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float left = floating.getX() - viewport.leftMargin - strip.leftMargin + movedX - mStrip.getTranslationX();
             float top = floating.getY() - viewport.topMargin - strip.topMargin + movedY;
             placeAt(frame, left, top, left + floating.getWidth(), top + floating.getHeight());
+            // The slide asks for it before the render gets to the pane's content (LandingSlide#take).
+            if (floating.mContent.holdsDisplay()) frame.setCardGround(true);
             // With the title bar it has there, which goes on the way as a tile's does.
             frame.setTabBar(new ArrayList<>(floating.mBarTab), floating.mPaneId, false, mTabListener);
             mHasTabBars = true;
@@ -5849,6 +5858,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mGround = GROUND_LINUX;
             View content = getChildCount() > 0 ? getChildAt(0) : null;
             if (content != null) content.setAlpha(PaneLook.linuxAlpha(percent));
+            learnGrownGround();
             wearGround();
         }
 
@@ -7063,6 +7073,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
+         * A Float's frame on the page is taken on its way before it holds anything ({@link Page#placeAsFloat}):
+         * what fills the room it grows into is read as its content comes.
+         */
+        private void learnGrownGround() {
+            if (Color.alpha(mDragGround.getColor()) == 0) mDragGround.setColor(grownGroundColour());
+        }
+
+        /**
          * How far a bottom titlebar is drawn off its laid-out place so it stays flush with the frame's
          * shown bottom edge while a gap drag changes the box without a layout; 0 at rest and for a top bar.
          */
@@ -7723,6 +7741,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mShellDressed && mWornGround == argb) return;
             mShellDressed = true;
             mWornGround = argb;
+            learnGrownGround();
             if (mWornGroundListener != null) mWornGroundListener.run();
         }
 
