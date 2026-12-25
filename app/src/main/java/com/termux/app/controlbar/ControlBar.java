@@ -598,6 +598,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         default void onKeyboardPassed() {
         }
 
+        /** How far a rail goes from its place to be off the screen, px; to the left below 0, 0 for none. */
+        default int railAwayPx() {
+            return 0;
+        }
+
         /** Whether a surface the bar opened that the bar does not know to close is up (the pinned app's menu). */
         boolean surfaceOpen();
     }
@@ -1197,7 +1202,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The card where its ride has it, and as far below that as the bar is on its way to or from full screen. */
     private void placePeek() {
-        float ty = mPeekRideTyPx + mPeekDropPx + mRaiseOffsetPx;
+        float ty = mPeekRideTyPx + mPeekDropPx + raiseDownPx();
         if (mKeyboardPeek.getTranslationY() == ty) return;
         mKeyboardPeek.setTranslationY(ty);
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
@@ -1396,7 +1401,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float foot = mView.getHeight() - ControlBarPlacement.PAD_DP * density - h;
         float ty = mView.getTranslationY() + item.top - foot;
         if (row.getTranslationY() != ty) row.setTranslationY(ty);
-        if (row.getTranslationX() != item.left) row.setTranslationX(item.left);
+        float tx = mView.getTranslationX() + item.left;
+        if (row.getTranslationX() != tx) row.setTranslationX(tx);
         cutAzRow(row);
     }
 
@@ -1568,9 +1574,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void ride(float tyPx) {
         mRideTyPx = tyPx;
-        float ty = ControlBarPlacement.drawnTyPx(tyPx, mRaiseOffsetPx, mEditLiftPx);
-        if (mView.getTranslationY() == ty) return;
+        float ty = ControlBarPlacement.drawnTyPx(tyPx, raiseDownPx(), mEditLiftPx);
+        float tx = raiseAsidePx();
+        if (mView.getTranslationY() == ty && mView.getTranslationX() == tx) return;
         mView.setTranslationY(ty);
+        mView.setTranslationX(tx);
         // What is drawn over the bar where it stands (the Dock editor's stage, edit mode's
         // outlines) reads its place again from this translation, once after the frame.
         mView.translationMoved();
@@ -2579,7 +2587,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()), moveEase());
     }
 
-    /** The bar goes down out of sight as its pane goes full screen: drawn until it is there. */
+    /** The bar goes down, or a rail aside, out of sight as its pane goes full screen: drawn until it is there. */
     private boolean mGoingDown;
     /** The keyboard's peek card stood under it, and goes with it. */
     private boolean mPeekGoesDown;
@@ -2591,9 +2599,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return new android.view.animation.PathInterpolator(ease[0], ease[1], ease[2], ease[3]);
     }
 
-    /** Whether the bar slides to its place: a rail is a column at a side, with no height to rise from. */
+    /** Whether the bar slides to its place. */
     private boolean slides() {
-        return !(mFullScreenHost != null && mFullScreenHost.reducedMotion()) && !mView.form().isRail()
+        return !(mFullScreenHost != null && mFullScreenHost.reducedMotion())
             && android.animation.ValueAnimator.areAnimatorsEnabled()
             && com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()) > 0L;
     }
@@ -2601,8 +2609,38 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Where the keyboard under the bar begins, px from the top of the bar's place; -1: none is up. */
     private float mKeyboardEdgePx = -1f;
 
-    /** How far down the bar is out of sight: its height, and what it stands on. It goes no further than the keyboard. */
+    /** Whether {@link #mRaiseOffsetPx} is sideways: a rail leaves through the side it stands at. */
+    private boolean goesAside() {
+        return mView.form().isRail();
+    }
+
+    /** How far below its place the bar is drawn on its way to or from full screen, px. */
+    private float raiseDownPx() {
+        return goesAside() ? 0f : mRaiseOffsetPx;
+    }
+
+    /** How far beside its place, px, to the left below 0. */
+    private float raiseAsidePx() {
+        return !goesAside() || mRaiseOffsetPx == 0f ? 0f : mRailLeft ? -mRaiseOffsetPx : mRaiseOffsetPx;
+    }
+
+    /** Whether the rail stands at the screen's left, as it last set off. */
+    private boolean mRailLeft;
+
+    /** How far aside the rail is out of sight. */
+    private float asidePx() {
+        mKeyboardEdgePx = -1f;
+        int away = mFullScreenHost == null ? 0 : mFullScreenHost.railAwayPx();
+        mRailLeft = away < 0;
+        return Math.abs(away);
+    }
+
+    /**
+     * How far down the bar is out of sight: its height, and what it stands on. It goes no further than the
+     * keyboard. A rail: how far aside.
+     */
     private float belowPx() {
+        if (goesAside()) return asidePx();
         int gap = mFullScreenHost == null || mView.getHeight() <= 0 ? -1 : mFullScreenHost.keyboardGapPx();
         mKeyboardEdgePx = gap < 0 ? -1f : mView.getHeight() + gap;
         if (mKeyboardEdgePx >= 0f) return mKeyboardEdgePx;
@@ -2759,7 +2797,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         cutAtKeyboard(mView, 0f);
         if (mAzRow != null) cutAzRow(mAzRow);
         // The title line stands on it, behind it, and goes along.
-        if (mDockLine != null && mDockLine.place() != null) mDockLine.setTranslationY(mDockLine.place().top + offsetPx);
+        if (mDockLine != null && mDockLine.place() != null) mDockLine.setTranslationY(mDockLine.place().top + raiseDownPx());
         ride(mRideTyPx);
         placePeek();
     }
@@ -4130,14 +4168,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
             && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged();
         TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
-            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() - mRaiseOffsetPx + mView.outlineTopPx()),
+            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() - raiseDownPx() + mView.outlineTopPx()),
             mTitleLineHeightPx, mView.outlineCornerPx());
         boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
         if (place != null) {
             line.setPlace(place);
             line.setInk(mHost.ink());
             if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
-            line.setTranslationY(place.top + mRaiseOffsetPx);
+            line.setTranslationY(place.top + raiseDownPx());
             sizeLine(line, place);
         }
         line.show(shown, mTitleLineAtOnce);

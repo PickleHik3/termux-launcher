@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import android.animation.ValueAnimator;
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RelativeLayout;
@@ -374,12 +375,34 @@ public final class ControlBarLayout {
         return stand.bottomMargin + stand.height + params.bottomMargin;
     }
 
-    /** How much taller the Workspaces will be once a pane is full screen, px; -1 beside a rail, which gives width too. */
-    public int fullScreenGrowthPx() {
-        if (mBar.form().isRail()) return -1;
-        if (mFullScreen || mWorkspaces == null || mWorkspaces.getHeight() <= 0) return 0;
-        return Math.max(0, hostBottom() - ControlBarPlacement.workspacesBottomPx(true, stoodOnPx(), 0)
-            - mWorkspaces.getBottom());
+    /**
+     * What the bar gives the Workspaces as a pane goes full screen, px at each side, into {@code out}. A
+     * rail's width is also what it takes again as the pane comes back; a row's height is told on the way in only.
+     */
+    public void fullScreenGrowth(@NonNull Rect out) {
+        out.setEmpty();
+        if (mWorkspaces == null || mWorkspaces.getHeight() <= 0) return;
+        if (mBar.form().isRail()) {
+            if (railLeft()) out.left = railRoomPx();
+            else out.right = railRoomPx();
+        } else if (!mFullScreen) {
+            out.bottom = Math.max(0, hostBottom() - ControlBarPlacement.workspacesBottomPx(true, stoodOnPx(), 0)
+                - mWorkspaces.getBottom());
+        }
+    }
+
+    /** What a rail takes of the pages' width, px; 0 for a row. */
+    private int railRoomPx() {
+        ControlBarForm form = mBar.form();
+        return form.isRail() ? railInsetPx(thicknessPx(form)) : 0;
+    }
+
+    /** How far the rail goes from its place to be off the screen, px; to the left below 0, 0 for a row. */
+    public int railAwayPx() {
+        int room = railRoomPx();
+        if (room == 0) return 0;
+        boolean left = railLeft();
+        return left ? -room - hostEdgeGapPx(true) : room + hostEdgeGapPx(false);
     }
 
     /** The gap between the bar's place and the launcher's keyboard, px; -1 where no keyboard as tall as the bar is up. */

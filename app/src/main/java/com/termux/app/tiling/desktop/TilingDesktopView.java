@@ -1352,9 +1352,31 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     // ---- size ------------------------------------------------------------------------------------
 
+    /** Where this view was laid out last, px from its parent's left, and how far it has gone since the frames were told. */
+    private int mLaidLeft;
+    private int mMovedPx;
+    @NonNull private final android.view.ViewTreeObserver.OnPreDrawListener mMoved =
+        new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                getViewTreeObserver().removeOnPreDrawListener(this);
+                int px = mMovedPx;
+                mMovedPx = 0;
+                for (int i = 0; i < mSlides.size(); i++) {
+                    LandingSlide slide = mSlides.get(i);
+                    if (slide.full()) slide.page.viewMoved(slide, px);
+                }
+                return true;
+            }
+        };
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        mMovedPx += getLeft() - mLaidLeft;
+        mLaidLeft = getLeft();
+        // Its pane is on its way to or from full screen: put right before this pass is drawn, not inside it.
+        if (mMovedPx != 0) getViewTreeObserver().addOnPreDrawListener(mMoved);
         mListener.onRoomChanging();
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
         placePinned();
@@ -4152,6 +4174,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         invalidate();
     }
 
+    /** Where page {@code level}'s panes are cut at the left now, px from this view's left. */
+    @androidx.annotation.VisibleForTesting
+    float cutLeftPx(int level) {
+        Page page = pageAt(level);
+        return page.mViewportClip.left + ((LayoutParams) page.mViewport.getLayoutParams()).leftMargin;
+    }
+
     /** Where page {@code level}'s panes are cut now, px from this view's top. */
     float cutBelowPx(int level) {
         Page page = pageAt(level);
@@ -4422,18 +4451,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The panes ride the keyboard: on their way up they still reach below the room they go to. */
         private boolean mRiding;
 
+        /** How far left of the page its pane still shows as it comes back from full screen beside a Dock at the left, px. */
+        private int mLeftOverPx;
+
+        /** The view went {@code px} to the right on the screen under {@code slide}. */
+        private void viewMoved(@NonNull LandingSlide slide, int px) {
+            slide.viewMoved(px);
+            if (!mComesBack) return;
+            mLeftOverPx = Math.max(0, mLeftOverPx + px);
+            clipViewport(mViewportClip.top, mViewportClip.right);
+        }
+
         /** See {@link #syncRideClip}: riding, the viewport ends no higher than it did. */
         private void setRiding(boolean riding) {
             if (mRiding == riding) return;
             mRiding = riding;
+            mLeftOverPx = 0;
             clipViewport(mViewportClip.top, mViewportClip.right);
         }
 
         private void clipViewport(int top, int width) {
             int end = mRiding ? Math.max(mViewportClip.bottom, mViewportEnd) : mViewportEnd;
-            if (mViewportClip.left == 0 && mViewportClip.top == top && mViewportClip.right == width
+            if (mViewportClip.left == -mLeftOverPx && mViewportClip.top == top && mViewportClip.right == width
                 && mViewportClip.bottom == end) return;
-            mViewportClip.set(0, top, width, end);
+            mViewportClip.set(-mLeftOverPx, top, width, end);
             mViewport.setClipBounds(mViewportClip);
         }
 

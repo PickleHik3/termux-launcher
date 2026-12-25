@@ -3429,7 +3429,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = twoRows();
         View view = desktop.view();
         int height = view.getHeight();
-        desktop.setFullScreenGrowth(() -> 300);
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
         assertTrue(desktop.setFrontFullScreen(true));
         layTall(view, height + 300);
         assertEquals(height + 300, bounds(frame(desktop, desktop.stack().focusedPaneId()))[3]);
@@ -3499,7 +3499,7 @@ public class TilingDesktopTest {
         idle();
         View view = desktop.view();
         int height = view.getHeight();
-        desktop.setFullScreenGrowth(() -> 300);
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
         TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
         float[] place = shownBox(pane);
 
@@ -3636,18 +3636,77 @@ public class TilingDesktopTest {
         assertEquals(2000f, shownBox(pane)[3], 1f);
     }
 
-    /** A Dock at the side: the whole room moves on the screen, so nothing slides in it. */
-    @Test public void besideARailFullScreenIsThereAtOnce() {
+    /** A Dock at the side gives its width: the pane jumped there and back, and beside one at the left by its width besides. */
+    @Test public void besideADockAtTheRightAPaneGoesFullScreenAndBack() {
+        besideADock(0, 120);
+    }
+
+    @Test public void besideADockAtTheLeftAPaneGoesFullScreenAndBack() {
+        besideADock(120, 0);
+    }
+
+    private void besideADock(int left, int right) {
         host.motion = true;
         TilingDesktop desktop = twoRows();
         landSlides();
+        View view = desktop.view();
+        int screen = view.getWidth();
+        desktop.setFullScreenGrowth(out -> out.set(left, 0, right, 0));
+        keepBeside(view, left, screen - right);
+        landSlides();
         idle();
-        desktop.setFullScreenGrowth(() -> -1);
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+        assertTrue("clear of the Dock", place[0] >= left && place[2] <= screen - right);
+        float cut = ((TilingDesktopView) view).cutLeftPx(1);
+
         assertTrue(desktop.setFrontFullScreen(true));
-        assertTrue(slides(desktop).isEmpty());
+        holdAt(desktop, 0f);
+        layBeside(view, 0, screen);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
         idle();
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        assertNoneOver(desktop, 2);
+        holdAt(desktop, 1f);
+        assertEquals("over the Dock's room", 0f, shownBox(pane)[0], 1f);
+        assertEquals(screen, shownBox(pane)[2], 1f);
+        landSlides();
+        idle();
+        float[] full = shownBox(pane);
+        assertEquals("laid out there", screen, pane.getWidth());
+
         assertTrue(desktop.setFrontFullScreen(false));
-        assertTrue(slides(desktop).isEmpty());
+        holdAt(desktop, 0f);
+        layBeside(view, left, screen - right);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        assertEquals("shown from the screen's edge", -left, ((TilingDesktopView) view).cutLeftPx(1), 1f);
+        idle();
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("laid out there", place, shownBox(pane), 1f);
+        assertEquals("cut at the Dock again", cut, ((TilingDesktopView) view).cutLeftPx(1), 1f);
+    }
+
+    /** The desktop from {@code left} to {@code right} on the screen, as beside a Dock, up to the frame's drawing. */
+    private static void layBeside(@NonNull View view, int left, int right) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        params.width = right - left;
+        params.leftMargin = left;
+        view.measure(View.MeasureSpec.makeMeasureSpec(right - left, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(view.getHeight(), View.MeasureSpec.EXACTLY));
+        view.layout(left, view.getTop(), right, view.getBottom());
+        view.getViewTreeObserver().dispatchOnPreDraw();
+    }
+
+    private static void keepBeside(@NonNull View view, int left, int right) {
+        layBeside(view, left, right);
+        idle();
     }
 
     @Test public void aFullScreenPaneThatClosesLetsTheOthersIn() {

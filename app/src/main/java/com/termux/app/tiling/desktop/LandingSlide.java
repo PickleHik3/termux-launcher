@@ -545,6 +545,12 @@ final class LandingSlide {
             r[2] = lp.width;
             r[3] = lp.height;
         }
+        goOn();
+        return true;
+    }
+
+    /** Every frame goes on from as far as the slide is, on the way it has now. */
+    private void goOn() {
         float t = mT;
         for (int i = 0; i < mLeaving.size(); i++) aimLeaving(mLeaving.get(i), mLeavingRects.get(i), mLeaving.size() > 1);
         open();
@@ -554,7 +560,17 @@ final class LandingSlide {
             step(mFrames.get(i), mRects.get(i), t);
         }
         for (int i = 0; i < mLeaving.size(); i++) box(mLeaving.get(i), mLeavingRects.get(i), t);
-        return true;
+    }
+
+    /**
+     * The view under the page went {@code px} to the right on the screen, as a Dock at its left takes its room
+     * or gives it: the frames still leave from where they stood there.
+     */
+    void viewMoved(int px) {
+        if (!mFull || mEnded || !mStarted) return;
+        for (int i = 0; i < mFrames.size(); i++) if (!mOpening.contains(mFrames.get(i))) mRects.get(i)[0] -= px;
+        for (float[] r : mLeavingRects) r[0] -= px;
+        goOn();
     }
 
     /**

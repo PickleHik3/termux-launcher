@@ -342,6 +342,53 @@ public class ControlBarFullScreenTest {
         }
     }
 
+    /** Beside the pages the bar was gone, and there again, in one frame. */
+    @Config(qualifiers = "land")
+    @Test public void aRailLeavesThroughItsOwnSideAndComesBackFromThere() {
+        RelativeLayout host = new RelativeLayout(activity);
+        host.setPadding(30, 0, 50, 0);
+        activity.setContentView(host);
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarPlacement.RailSide[] side = new ControlBarPlacement.RailSide[1];
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public ControlBarPlacement.RailSide railSide() { return side[0]; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) {}
+            @Override public boolean reducedMotion() { return false; }
+            @Override public boolean surfaceOpen() { return false; }
+            @Override public int railAwayPx() { return layout.railAwayPx(); }
+        });
+        org.robolectric.shadows.ShadowLooper main = shadowOf(Looper.getMainLooper());
+        View rail = bar.view();
+        View decor = activity.getWindow().getDecorView();
+        bar.onFrontChanged();
+        frameByFrame();
+        for (ControlBarPlacement.RailSide at : ControlBarPlacement.RailSide.values()) {
+            side[0] = at;
+            for (int i = 0; i < 2; i++) { layout.sync(); main.idle(); lay(decor, 800, 360); }
+            assertTrue("a rail in landscape", bar.form().isRail());
+            boolean left = at == ControlBarPlacement.RailSide.LEFT;
+            // Its far edge on the screen's.
+            float gone = left ? -rail.getRight() : 800 - rail.getLeft();
+            for (boolean goes : new boolean[] {true, false}) {
+                fullScreen = goes;
+                bar.onFrontChanged();
+                assertTrue("drawn all the way", barShown());
+                assertEquals(at + " " + goes, goes ? 0f : gone, rail.getTranslationX(), 1f);
+                for (int i = 0; i < 6; i++) main.idleFor(Duration.ofMillis(16));
+                float half = rail.getTranslationX() / gone;
+                assertTrue("on its way: " + half, half > 0.02f && half < 0.98f);
+                assertEquals("sideways alone", 0f, rail.getTranslationY(), 0f);
+                main.idleFor(Duration.ofSeconds(1));
+                assertEquals(!goes, barShown());
+                assertEquals(0f, rail.getTranslationX(), 0f);
+            }
+        }
+    }
+
     /** The A-Z letters are a view over the bar, not in it: they went down over the keys. */
     @Test public void theLettersGoUnderTheKeyboardWithTheBar() {
         android.widget.FrameLayout host = new android.widget.FrameLayout(activity);
@@ -684,7 +731,9 @@ public class ControlBarFullScreenTest {
         for (int i = 0; i < 2; i++) { layout.sync(); lay(host); }
         layout.ride(0f);
         int height = workspaces.getHeight();
-        int growth = layout.fullScreenGrowthPx();
+        android.graphics.Rect given = new android.graphics.Rect();
+        layout.fullScreenGrowth(given);
+        int growth = given.bottom;
         assertTrue("the bar's room", growth > 0);
 
         fullScreen = true;

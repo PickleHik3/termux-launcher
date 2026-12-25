@@ -24900,8 +24900,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A floating keyboard lies over the windows and takes no room.
         mTilingDesktop.setKeyboardUp(() -> com.termux.app.tiling.KeyboardRoom.takesRoom(
             isInAppKeyboardShown(), isKeyboardFloating(), isImeVisible()));
-        mTilingDesktop.setFullScreenGrowth(() ->
-            mControlBarLayout == null ? 0 : mControlBarLayout.fullScreenGrowthPx());
+        mTilingDesktop.setFullScreenGrowth(out -> {
+            if (mControlBarLayout != null) mControlBarLayout.fullScreenGrowth(out);
+        });
         mTilingDesktop.setNameAsker((current, named) -> {
             if (isFinishing()) return;
             // The dialog types through the system keyboard: its Hold first.
@@ -25340,6 +25341,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public int keyboardGapPx() {
                 return mControlBarLayout == null ? -1 : mControlBarLayout.keyboardGapPx();
+            }
+            @Override public int railAwayPx() {
+                return mControlBarLayout == null ? 0 : mControlBarLayout.railAwayPx();
             }
             @Override public void onKeyboardPassed() {
                 // From Android 13 the Dock's sheet behind the keys does it as it comes or goes.
