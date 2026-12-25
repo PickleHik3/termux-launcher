@@ -57,16 +57,21 @@ app is shown smaller.
 ## Move between panes
 <!-- asked: how do I move to the next pane | swiping on the terminal does not switch windows | switch panes -->
 
-- Leader+arrow keys focus the pane that way; up and down go on to the Workspace above or below.
-  Leader+`[` and leader+`]` go to the previous and next window, leader+`Home` and leader+`End` to
-  the first and last pane.
-- **Hold a finger still** on a pane's edge, or the gap between two, to step to the neighbouring
-  pane or Workspace. Keep holding to keep stepping. A drag that starts on a gap straight away
-  resizes instead.
-- **Swipe sideways across a terminal's text** to move one window. Linux apps, the Display and
-  floating panes keep their own swipes; use the edge hold there.
-- **Swipe on the Dock or on a pane's titlebar**, tap a window mark, or flick the four-arrow button; see
-  [Learn the launcher](Learn_The_Launcher.md#move-around).
+Tap a pane you can see to use it. To reach the others, use the Dock:
+
+- **Swipe on the Dock**: sideways for the next window, up or down for the next Workspace. It works over
+  everything, Linux apps and the Display included. A pane's titlebar takes the same swipes.
+- **Tap a window's mark** in the Dock, or slide along the marks.
+- **Flick the four-arrow button** to go to the next pane that way.
+
+See [Learn the launcher](Learn_The_Launcher.md#move-around) for the whole Dock.
+
+With a keyboard, leader+arrow keys focus the pane that way; up and down go on to the Workspace above
+or below. Leader+`[` and leader+`]` go to the previous and next window, leader+`Home` and leader+`End`
+to the first and last pane.
+
+On a terminal you can also **swipe sideways across its text** to move one window. Linux apps, the
+Display and floating panes keep their own swipes.
 
 ## Size panes
 <!-- asked: how do I make a pane wider | my pane size keeps snapping back | resize pane -->
@@ -218,8 +223,8 @@ Saved Workspaces are files under `~/.termux/workspaces/terl/`.
   new place, another Workspace included. A tap on a pane focuses it and leaves the mode, as do the
   button and Back.
 - **Trackpad mode** (tap **Trackpad** in the Dock) puts one cursor over every pane of the Workspace, moved by a finger anywhere.
-  The pane under it gets clicks, drags and scrolls. The Dock, the keyboard, the edge holds and the
-  gaps stay direct touch. Leave it the way you entered or with Esc.
+  The pane under it gets clicks, drags and scrolls. The Dock, the keyboard and the gaps between panes
+  stay direct touch. Leave it the way you entered or with Esc.
 
 ## After a restart
 <!-- asked: how do I get my panes back after a restart | my running programs started again after a restart | restart recovery -->

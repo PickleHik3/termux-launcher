@@ -2732,7 +2732,7 @@
     <string name="help_topic_places_summary">O Início guarda seus apps e widgets; os Workspaces abaixo dele guardam seus terminais e apps Linux.</string>
     <string name="help_topic_places_action">No Início, deslize para cima no Dock para o Workspace abaixo. Em um Workspace, arraste o número na linha superior para cima ou para baixo, ou deslize no Dock. Toque no número para a Visão geral.</string>
     <string name="help_topic_places_step1">O Display e a página de IA também são lugares, depois que você os adiciona.</string>
-    <string name="help_topic_places_step2">Pare o dedo na borda de um painel para passar ao próximo painel ou Workspace.</string>
+    <string name="help_topic_places_step2">Deslize para os lados no Dock para ir à próxima janela. Funciona em tudo, até nos apps Linux.</string>
     <string name="help_topic_places_back">Aperte o botão de início para voltar ao Início.</string>
     <string name="help_topic_places_aliases">lugares, início, home, workspace, workspaces, trocar de workspace, mover, navegar, pilha, visão geral, números do dock, deslizar, widgets, terminal, display</string>
     <string name="help_topic_corners_aliases">ajuda, encontrar ajuda, guia, documentação, docs, suporte, dicas, aprender, como faço, sobre</string>
@@ -2991,8 +2991,6 @@
     <string name="help_term_mouse_definition">Envia seus toques ao programa como mouse. Na janela do display, abre o touchpad.</string>
     <string name="help_term_editors_title">Modo de edição</string>
     <string name="help_term_editors_definition">Segure um ponto vazio do Início, toque em Editar e toque no que quer mudar.</string>
-    <string name="help_term_border_drag_title">Segurar na borda</string>
-    <string name="help_term_border_drag_definition">Pare o dedo na borda de um painel para passar ao próximo painel ou Workspace.</string>
     <string name="help_term_keyboard_swipe_title">Alça do teclado</string>
     <string name="help_term_keyboard_swipe_definition">Toque ou arraste a alça no topo do teclado para fechá-lo; puxe para cima a borda visível para trazê-lo de volta.</string>
     <string name="help_term_look_title">Look</string>

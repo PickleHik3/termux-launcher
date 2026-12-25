@@ -2732,7 +2732,7 @@
     <string name="help_topic_places_summary">L’accueil contient vos applis et widgets ; les Workspaces en dessous contiennent vos terminaux et applis Linux.</string>
     <string name="help_topic_places_action">Depuis l’accueil, balayez le Dock vers le haut pour le Workspace du dessous. Sur un Workspace, faites glisser le numéro de la rangée du haut vers le haut ou le bas, ou balayez le Dock. Appuyez sur le numéro pour la Vue d’ensemble.</string>
     <string name="help_topic_places_step1">Le Display et la page IA sont aussi des emplacements, une fois ajoutés.</string>
-    <string name="help_topic_places_step2">Gardez un doigt immobile au bord d’un panneau pour passer au panneau ou Workspace suivant.</string>
+    <string name="help_topic_places_step2">Balayez le Dock sur le côté pour passer à la fenêtre suivante. Cela marche partout, même sur les applis Linux.</string>
     <string name="help_topic_places_back">Appuyez sur le bouton d’accueil pour revenir à l’accueil.</string>
     <string name="help_topic_places_aliases">emplacements, accueil, home, workspace, workspaces, changer de workspace, se déplacer, naviguer, pile, vue d’ensemble, numéros du dock, balayer, widgets, terminal, affichage, display</string>
     <string name="help_topic_corners_aliases">aide, trouver de l’aide, guide, documentation, docs, assistance, astuces, apprendre, comment faire, à propos</string>
@@ -2991,8 +2991,6 @@
     <string name="help_term_mouse_definition">Envoie vos appuis au programme comme une souris. Dans la fenêtre d’affichage, ouvre le pavé tactile.</string>
     <string name="help_term_editors_title">Mode d’édition</string>
     <string name="help_term_editors_definition">Maintenez un endroit vide de l’accueil, appuyez sur Modifier, puis sur ce que vous voulez changer.</string>
-    <string name="help_term_border_drag_title">Appui au bord</string>
-    <string name="help_term_border_drag_definition">Gardez un doigt immobile au bord d’un panneau pour passer au panneau ou Workspace suivant.</string>
     <string name="help_term_keyboard_swipe_title">Poignée du clavier</string>
     <string name="help_term_keyboard_swipe_definition">Appuyez sur la poignée en haut du clavier ou faites-la glisser pour le ranger ; tirez le bord visible vers le haut pour le rappeler.</string>
     <string name="help_term_look_title">Look</string>

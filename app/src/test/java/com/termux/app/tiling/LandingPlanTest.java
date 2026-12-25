@@ -358,7 +358,7 @@ public class LandingPlanTest {
         Windows.Metrics bare = PHONE.withBare(8f, 40f, 8f, 8f);
         ShownLayout.Room fold = new ShownLayout.Room(KeyboardFold.Mode.FOLD, PHONE.width, PHONE.width,
             PHONE.height, PHONE.height, PHONE.gap, 1f, false, PHONE.width, PHONE.height,
-            new KeyboardFold.Reserve(0f, 0f, 30f));
+            new KeyboardFold.Reserve(0f, 0f, 30f), 0f);
         Desk desk = new Desk(2, 0, bare);
         assertEquals("one window", 1, PaneDrop.windowsOf(desk.stack.workspace(1), desk.book, bare).windows.size());
         long front = PaneDrop.windowsOf(desk.stack.workspace(1), desk.book, bare).focused;

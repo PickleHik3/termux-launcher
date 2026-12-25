@@ -1762,8 +1762,8 @@ com.termux.app.tiling.ShownLayout.Room.new(Mode, float, float, float, float, flo
 com.termux.app.tiling.StackAxis.word()
 com.termux.app.tiling.TilingDesktopStore.encode(TilingStack, Map)
 com.termux.app.tiling.TilingDesktopStore.encode(TilingStack, Map, Map)
-com.termux.app.tiling.TilingInput.edge(int, Border)
-com.termux.app.tiling.TilingInput.edgeZoneAt(float, float, float, float, float, float, float, float, float, List, float, float)
+com.termux.app.tiling.TilingInput.edge(int, boolean)
+com.termux.app.tiling.TilingInput.edgeZoneAt(float, float, float, float, float, float, float, float, List, float, float)
 com.termux.app.tiling.TilingStack.displayPlacePane()
 com.termux.app.tiling.TilingStack.openInNewWorkspace(PaneSpec)
 com.termux.app.tiling.TilingStack.places()
@@ -1868,7 +1868,6 @@ com.termux.app.wall.LayeredPhotoLayers.subjectX
 com.termux.app.wall.LayeredPhotoLayers.subjectY
 com.termux.app.wall.PageCardView.picture()
 com.termux.app.wall.PageRef.of(PageKind)
-com.termux.app.wall.PageSink.forHold(float, float)
 com.termux.app.wall.PaneControlsView.Action.drawn(int, Mark)
 com.termux.app.wall.PaneControlsView.Action.drawn(int, Mark, int)
 com.termux.app.wall.PaneControlsView.Action.drawn(int, Mark, int, Description)

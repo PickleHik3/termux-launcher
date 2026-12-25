@@ -87,19 +87,33 @@ public final class KeyboardFold {
         public final float scaleY;
         /** The room's height the panes were laid out for, with the keyboard down; 0 when not shortened. */
         private final float mLaidHeight;
+        /**
+         * How far a bare window reaches past the keyboard's room, px, no further than it does at rest:
+         * with the title bar at the bottom, to the end of its line on the Dock, so the bar answers
+         * wherever it is drawn. 0 with the bar elsewhere, and where panes are covered or folded.
+         */
+        final float bareBelow;
 
         Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
                  @NonNull List<Tab> tabs) {
-            this(layout, covers, tabs, 1f, 0f);
+            this(layout, covers, tabs, 1f, 0f, 0f);
         }
 
         Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
-                 @NonNull List<Tab> tabs, float scaleY, float laidHeight) {
+                 @NonNull List<Tab> tabs, float scaleY, float laidHeight, float bareBelow) {
             this.layout = layout;
             this.covers = covers;
             this.tabs = tabs;
             this.scaleY = scaleY;
             mLaidHeight = laidHeight;
+            this.bareBelow = bareBelow;
+        }
+
+        /** This, a bare window reaching {@code below} px past the keyboard's room ({@link #bareBelow}). */
+        @NonNull
+        Arranged reaching(float below) {
+            if (below <= 0f || !shortened()) return this;
+            return new Arranged(layout, covers, tabs, scaleY, mLaidHeight, below);
         }
 
         /** Whether every pane still shows whole, shortened to end above the keyboard: their edges can be dragged. */
@@ -133,7 +147,8 @@ public final class KeyboardFold {
         @NonNull
         private Windows.Box shorter(@NonNull Windows.Box box) {
             return new Windows.Box(box.left, shortenY(box.top, scaleY, mLaidHeight), box.right,
-                shortenY(box.bottom, scaleY, mLaidHeight), box.stop);
+                shortenY(box.bottom, scaleY, mLaidHeight)
+                    + Math.min(bareBelow, Math.max(0f, box.bottom - mLaidHeight)), box.stop);
         }
 
         /** Whether the other panes are folded into tabs. */
@@ -254,7 +269,7 @@ public final class KeyboardFold {
                                     float visibleBottom) {
         return new Arranged(shortened(layout, laidHeight, visibleBottom),
             Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList(),
-            Math.max(0f, visibleBottom) / laidHeight, laidHeight);
+            Math.max(0f, visibleBottom) / laidHeight, laidHeight, 0f);
     }
 
     /** {@code layout}, made for a room {@code laidHeight} tall, in the part of it above {@code visibleBottom}. */
@@ -275,7 +290,8 @@ public final class KeyboardFold {
      * A window's edge {@code y}, laid out for a room {@code laidHeight} tall, in the room the
      * keyboard leaves ({@code k} of it). Windows tile the room, so only a bare window's reaches past
      * it: its reach above (under the top row) stays as it is, and its reach below ends where the
-     * keyboard's room ends, as its pane's does ({@code Windows#bareOverShorten}). A pane's own edges
+     * keyboard's room ends ({@link Arranged#bareBelow} adds what it keeps), as its pane's does
+     * ({@code Windows#bareOverShorten}). A pane's own edges
      * are only scaled: one pushed past its window's edge stays past it, to dissolve there.
      */
     static float shortenY(float y, float k, float laidHeight) {

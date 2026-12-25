@@ -16,8 +16,8 @@ import com.termux.app.terminal.TerminalBodySwipe;
  * starts (a still finger past the long-press time), a pinch (a second finger), and every drag while
  * the program tracks the mouse or asks for touch reports, or the pane is in mouse mode (the
  * caller asks {@link TerminalBodySwipe#yieldsSideways} as the finger lands and again at the claim).
- * The pane's edge bands and gaps are the border hold's and never reach here, and Android's back
- * gesture takes its own edge before the pane sees it.
+ * A drag on a gap resizes and never reaches here, and Android's back gesture takes its own edge
+ * before the pane sees it.
  */
 public final class RowSwipePolicy {
 
