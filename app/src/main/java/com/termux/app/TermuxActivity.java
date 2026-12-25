@@ -7147,7 +7147,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void followKeyboardForScreenCorners(@NonNull View surfaceHost) {
         if (mKeyboardCornerFollowed == surfaceHost) return;
         mKeyboardCornerFollowed = surfaceHost;
-        surfaceHost.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        com.termux.app.window.LayoutWatch.follow(surfaceHost, () -> {
             if (surfaceHost.getOutlineProvider() != mKeyboardOutline) return;
             if (mKeyboardOutline.setClip(keyboardOutlineClip(surfaceHost)))
                 surfaceHost.invalidateOutline();
@@ -9442,6 +9442,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Edit mode's wallpaper lets go of the process engine (its listener holds this activity).
         if (mEditWallpaper != null) mEditWallpaper.release();
         if (mControlBar != null) mControlBar.releaseReadings();
+        if (mControlBarLayout != null) mControlBarLayout.release();
         // Trmx's glass lets go of its entries, pictures and frames with the window.
         if (mChromeGlass.madeWear() != null) mChromeGlass.madeWear().releaseAll();
         if (mTipCard != null) mTipCard.close();

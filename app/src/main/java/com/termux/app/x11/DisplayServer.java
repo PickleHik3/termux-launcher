@@ -50,6 +50,8 @@ public final class DisplayServer {
     @Nullable private X11DisplayHostController controller;
     private boolean requested;
     /** The apps open on the display: the drawer's Displays group, and its chip's front icon. */
+    /** The task of the last Start, whose exit this listens for. */
+    @Nullable private com.termux.shared.shell.command.runner.app.AppShell startTask;
     @Nullable private X11WindowList windowList;
     @NonNull private List<X11WindowList.Window> windows = Collections.emptyList();
     private int activeWindow = -1;
@@ -150,6 +152,10 @@ public final class DisplayServer {
             windowList.stop();
             windowList = null;
         }
+        // The service holds the exit listener for as long as the server runs.
+        TermuxService service = host.service();
+        if (startTask != null && service != null) service.forgetAppShellExit(startTask);
+        startTask = null;
     }
 
     /** Forget a pending stop on activity destroy. */
@@ -251,6 +257,8 @@ public final class DisplayServer {
                 Arrays.copyOfRange(argv, 1, argv.length), null,
                 TermuxConstants.TERMUX_HOME_DIR_PATH);
         if (task == null) return;
+        if (startTask != null) service.forgetAppShellExit(startTask);
+        startTask = task;
         // The exit callback runs on the main thread after the task's output is complete, so
         // stderr is safe to read here.
         service.notifyOnAppShellExit(task, exitCode -> {

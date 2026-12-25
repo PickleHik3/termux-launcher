@@ -58,7 +58,8 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   generic-motion and captured-pointer listeners on the view, sets the view's `Callback` so the
   handler learns the input transform as the viewport changes, and reloads the handler's
   preferences; `handleKey` hands hardware keys to the sender. Both were missing in the first
-  vendoring — the display drew but nothing on it could be touched.
+  vendoring — the display drew but nothing on it could be touched. It destroys the handler it had,
+  as `release()` does: Android's `InputManager` holds a handler until its `onDestroy()`.
 - **`LorieView`**: `MainActivity` → `LorieHost`, and its `activity` field is nullable and no
   longer final. Upstream can never see a null host — its activity exists for the life of its
   process — but the launcher inflates this view as a page of the pane wall, which can happen
@@ -117,6 +118,8 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   drops it. Both it and `requestClipboard` return early when `connected()` is false, and
   `connected()` itself now checks the pointer — a wall page is asked after it has left its
   window, where upstream's view is already gone with its activity.
+- **`LorieView.clipboard` comes from the application**, not the view's activity: Android keeps hold
+  of a manager that was listened to, and an activity's own manager keeps the activity.
 - **`LorieView.lastClipboardTimestamp` starts at 0**, not at `System.currentTimeMillis()`.
   `checkForClipboardChange` announces a clip only when its timestamp is newer than the last
   one announced, and upstream's initial value of "now" silently excludes every clip copied
