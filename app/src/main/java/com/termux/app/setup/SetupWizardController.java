@@ -318,7 +318,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         } else {
             mSections.add(new WelcomeSection());
             mSections.add(new LayoutSection());
-            mSections.add(new CustomizeSection());
+            mSections.add(new FeaturesSection());
             mSections.add(new GettingAroundSection(false));
             mSections.add(new ReviewSection());
             seed(mState);
@@ -578,11 +578,11 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
      */
     public boolean holdsColours() {
         return isActive() && !mGuideOnly && mCards == null && mFlow != null && !mSections.isEmpty()
-            && (current() instanceof CustomizeSection || current() instanceof LookSection);
+            && current() instanceof LookSection;
     }
 
     /**
-     * The storage permission was answered: Customize shows whether the wallpaper reads now, or,
+     * The storage permission was answered: the page shows whether the wallpaper reads now, or,
      * when Finish or Skip asked, the cards open. Declined, the look stays as it can be drawn.
      */
     public void onWallpaperPermissionResult() {

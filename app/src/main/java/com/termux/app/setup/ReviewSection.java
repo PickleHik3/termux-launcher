@@ -12,6 +12,7 @@ import com.termux.app.AppEdition;
 import com.termux.app.fonts.FontCatalog;
 import com.termux.app.install.PackageEstimate;
 import com.termux.app.install.PackageEstimates;
+import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.setup.progress.SetupProgress;
 import com.termux.app.setup.progress.SetupStatus;
 import com.termux.app.wall.UseAs;
@@ -136,11 +137,40 @@ final class ReviewSection implements SetupSection {
         if (actions != null)
             FlowRows.choice(FlowRows.row(choices, R.string.flow_review_starts, 0),
                 context.getString(LayoutSection.nameOf(state.useAs())), () -> actions.change(LayoutSection.class));
-        CustomizeSection.addChoices(context, choices, state, facts, true);
+        addChoices(context, choices, state, facts);
         addUnderWay(context, page, outstanding);
         addInstalls(context, page, state, facts, jobs);
         addAccess(context, page, state, facts, jobs);
         return page;
+    }
+
+    /** The choices with what they are set to, each opening its page. */
+    private static void addChoices(@NonNull Context context, @NonNull LinearLayout rows, @NonNull SetupState state,
+                                   @NonNull FirstTimeSetupPlan.Facts facts) {
+        SetupState.Actions actions = state.actions();
+        if (actions == null) return;
+        FlowPicks picks = state.picks();
+        FlowRows.choice(FlowRows.row(rows, R.string.first_launch_terminal_name, 0),
+            TerminalSection.value(context, picks, facts), () -> actions.change(TerminalSection.class));
+        FlowRows.choice(FlowRows.row(rows, R.string.first_launch_look_name, 0),
+            LookSection.value(context, state), () -> actions.change(LookSection.class));
+        FlowRows.choice(FlowRows.row(rows, R.string.first_launch_look_picture, 0),
+            FlowWallpaper.value(context, picks), () -> actions.change(LookSection.class));
+        if (FlowDock.holdsPins(context, state.useAs()))
+            FlowRows.choice(FlowRows.row(rows, R.string.flow_dock_name, 0), pinned(context, picks.pins),
+                () -> actions.change(DockSection.class));
+        int extras = FirstTimeSetupSection.picked(picks);
+        FlowRows.choice(FlowRows.row(rows, R.string.flow_extras_name, 0), extras == 0
+            ? context.getString(R.string.flow_extras_none)
+            : context.getResources().getQuantityString(R.plurals.flow_extras_count, extras, extras),
+            () -> actions.change(FirstTimeSetupSection.class));
+    }
+
+    @NonNull
+    private static String pinned(@NonNull Context context, @Nullable List<PinnedItem> pins) {
+        int count = pins == null ? 0 : pins.size();
+        return count == 0 ? context.getString(R.string.flow_dock_none)
+            : context.getResources().getQuantityString(R.plurals.flow_dock_count, count, count);
     }
 
     /** The terminal apart from everything optional: it is the one thing that has to be there. */

@@ -10,7 +10,6 @@
     <string name="first_launch_look_name">Appearance</string>
     <string name="first_launch_done">Done</string>
 
-    <string name="first_launch_look_title">Make it yours</string>
     <string name="first_launch_look_line_updater">This replaces the look you have now. Glass, corners and tint start again from the Look you pick. Your wallpaper, pages and layouts stay.</string>
     <string name="first_launch_look_wallpaper">Blur your wallpaper</string>
     <string name="first_launch_look_wallpaper_line">Android asks for storage access first. Without it, the bars stay plain.</string>
@@ -34,5 +33,5 @@
     <string name="first_launch_review_total_at_least">At least %1$s to download</string>
     <string name="first_launch_review_follow_line">You can use Trmx while these install.</string>
     <string name="first_launch_review_choices">Your choices</string>
-    <string name="first_launch_review_shell_installs">Trmx setup, with Fish. The terminal open now stays as it is; new ones open in Fish once it is installed.</string>
+    <string name="first_launch_review_shell_installs">The terminal open now stays as it is; new ones use it once it is installed.</string>
 </resources>

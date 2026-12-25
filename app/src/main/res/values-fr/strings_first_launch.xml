@@ -7,7 +7,6 @@
     <string name="first_launch_getting_around_name">Se déplacer</string>
     <string name="first_launch_look_name">Apparence</string>
     <string name="first_launch_done">Terminé</string>
-    <string name="first_launch_look_title">À votre goût</string>
     <string name="first_launch_look_line_updater">Cela remplace l’apparence actuelle. Verre, coins et teinte repartent du Look choisi. Fond d’écran, pages et dispositions restent.</string>
     <string name="first_launch_look_wallpaper">Flouter votre fond d’écran</string>
     <string name="first_launch_look_wallpaper_line">Android demande d’abord l’accès au stockage. Sans lui, les barres restent unies.</string>
@@ -31,5 +30,5 @@
     <string name="first_launch_review_total_at_least">Au moins %1$s à télécharger</string>
     <string name="first_launch_review_follow_line">Vous pouvez utiliser Trmx pendant l’installation.</string>
     <string name="first_launch_review_choices">Vos choix</string>
-    <string name="first_launch_review_shell_installs">Configuration Trmx, avec Fish. Le terminal déjà ouvert reste tel quel ; les nouveaux s’ouvrent dans Fish une fois celui-ci installé.</string>
+    <string name="first_launch_review_shell_installs">Le terminal déjà ouvert reste tel quel ; les nouveaux l’utilisent une fois installée.</string>
 </resources>

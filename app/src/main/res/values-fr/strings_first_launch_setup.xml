@@ -38,8 +38,8 @@
     <string name="install_title_first_setup">Première configuration</string>
     <string name="first_setup_shell_heading">Votre terminal, à votre façon</string>
     <string name="first_setup_shell_trmx_title">Configuration Trmx</string>
-    <string name="first_setup_shell_trmx_line">Notre configuration de Fish, avec une invite et des couleurs de fichiers qui suivent votre palette Material.</string>
-    <string name="first_setup_shell_trmx_later">Elle s’installe après la configuration. Les nouveaux terminaux s’ouvrent dans Fish dès qu’elle est prête.</string>
+    <string name="first_setup_shell_trmx_line">Une invite et des couleurs de fichiers qui suivent votre palette Material, dans le shell Fish.</string>
+    <string name="first_setup_shell_trmx_later">Elle s’installe après la configuration. Les nouveaux terminaux l’utilisent dès qu’elle est prête.</string>
     <string name="first_setup_shell_trmx_keeps_config">Ajoute l’invite et les outils. Votre propre config.fish reste tel quel.</string>
     <string name="first_setup_shell_trmx_in_use">C’est ce que vous avez actuellement.</string>
     <string name="first_setup_shell_stock_title">Partir de zéro</string>

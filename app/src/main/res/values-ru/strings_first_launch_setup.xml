@@ -38,8 +38,8 @@
     <string name="install_title_first_setup">Первая настройка</string>
     <string name="first_setup_shell_heading">Терминал на ваш вкус</string>
     <string name="first_setup_shell_trmx_title">Настройка Trmx</string>
-    <string name="first_setup_shell_trmx_line">Наша настройка Fish: приглашение и цвета файлов следуют вашей палитре Material.</string>
-    <string name="first_setup_shell_trmx_later">Установится после настройки. Когда всё будет готово, новые терминалы откроются в Fish.</string>
+    <string name="first_setup_shell_trmx_line">Приглашение и цвета файлов по вашей палитре Material, в оболочке Fish.</string>
+    <string name="first_setup_shell_trmx_later">Установится после настройки. Новые терминалы получат её, когда всё будет готово.</string>
     <string name="first_setup_shell_trmx_keeps_config">Добавит приглашение и инструменты. Ваш config.fish останется как есть.</string>
     <string name="first_setup_shell_trmx_in_use">Это у вас уже есть.</string>
     <string name="first_setup_shell_stock_title">Начать с чистого листа</string>

@@ -65,19 +65,6 @@ final class WelcomeSection implements SetupSection {
         at.topMargin = SetupUi.dp(context, 10);
         page.addView(hint, at);
 
-        SetupState.Actions actions = state.actions();
-        if (actions == null) return page;
-        LinearLayout more = new LinearLayout(context);
-        more.setGravity(Gravity.CENTER);
-        for (FlowScene scene : new FlowScene[] {FlowScene.ROOM_TO_WORK, FlowScene.LINUX_APPS}) {
-            TextView link = SetupUi.text(context, 14f, false, SetupUi.accent(page));
-            link.setText(scene.title);
-            link.setGravity(Gravity.CENTER);
-            link.setMinHeight(SetupUi.dp(context, 48));
-            link.setOnClickListener(view -> actions.show(scene));
-            more.addView(link, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        }
-        page.addView(more, SetupUi.matchWrap(0));
         return page;
     }
 

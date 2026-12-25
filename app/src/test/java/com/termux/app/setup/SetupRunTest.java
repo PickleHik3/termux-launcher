@@ -159,18 +159,24 @@ public class SetupRunTest {
         Activity activity = activity();
         SetupWizardController run = controller(activity);
         run.open(true);
-        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue}) {
+        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue,
+                R.string.setup_continue, R.string.setup_skip}) {
             pause();
             press(activity, label);
         }
-        View name = find(activity.findViewById(R.id.window_layers_root),
-            activity.getString(R.string.flow_wallpaper_photo));
-        ((View) name.getParent()).performClick();
+        pause();
+        View row = find(activity.findViewById(R.id.window_layers_root),
+            activity.getString(R.string.first_launch_look_picture));
+        while (!row.isClickable()) row = (View) row.getParent();
+        row.performClick();
+        pause();
+        String photo = activity.getString(R.string.flow_wallpaper_photo);
+        ((View) find(activity.findViewById(R.id.window_layers_root), photo).getParent()).performClick();
         assertTrue("the picker has the screen", run.isSuspended());
-        assertTrue(shows(activity, "3 / 5"));
+        assertTrue(shows(activity, photo));
         run.resumeFromPicker();
         assertTrue(run.isActive());
-        assertTrue(shows(activity, "3 / 5"));
+        assertTrue(shows(activity, photo));
     }
 
     /** Setting the wallpaper changes the colours, which can start a new activity under the picker. */
