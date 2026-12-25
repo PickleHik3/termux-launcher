@@ -731,6 +731,7 @@ public final class TerminalSheetController
         // The terminal area moves under an open drawer — the keyboard rises, a split lands, the
         // dock lifts — and the drawer is laid out against that area rather than against the plane.
         if (mLeadingCards > 0) placeLeadingCards();
+        if (foot) placeFootCards();
         int inset = foot ? terminalFootInsetPx() : keyboardInsetPx();
         // The frost is one pre-blurred frame of the wallpaper stretched over the whole plane, so
         // shortening its container would rescale it and slide the wallpaper out of register with
@@ -769,6 +770,23 @@ public final class TerminalSheetController
             : mPlaneBottomInset - (mPlane.getHeight() - mStackHost.getBottom());
         float ty = mFootCards > 0 ? -mFootUpPx - owed : 0f;
         if (mStackHost.getTranslationY() != ty) mStackHost.setTranslationY(ty);
+    }
+
+    /**
+     * Re-lays every open foot panel across the terminal as it is now: a Dock on the side can take
+     * more or less room as the keyboard comes or goes.
+     */
+    private void placeFootCards() {
+        for (Sheet sheet : mStack) {
+            if (!sheet.foot) continue;
+            ViewGroup.LayoutParams existing = sheet.card.getLayoutParams();
+            if (!(existing instanceof FrameLayout.LayoutParams)) continue;
+            FrameLayout.LayoutParams now = (FrameLayout.LayoutParams) existing;
+            FrameLayout.LayoutParams wanted =
+                terminalFootParams(now.height == ViewGroup.LayoutParams.MATCH_PARENT);
+            if (now.width != wanted.width || now.leftMargin != wanted.leftMargin
+                || now.topMargin != wanted.topMargin) sheet.card.setLayoutParams(wanted);
+        }
     }
 
     /** Re-lays every open drawer against the terminal area as it is now. */
@@ -1171,10 +1189,11 @@ public final class TerminalSheetController
      */
     @NonNull
     private FrameLayout.LayoutParams terminalFootParams(boolean fillHeight) {
-        int planeWidth = mStackHost.getWidth();
+        int planeWidth = mPlane.getWidth();
         Rect terminal = new Rect();
         int[] planeOnScreen = new int[2];
-        mStackHost.getLocationOnScreen(planeOnScreen);
+        // The plane's own, which stays put while the panels ride on the Dock.
+        mPlane.getLocationOnScreen(planeOnScreen);
         boolean haveTerminal = mHost.terminalFrameOnScreen(terminal) && terminal.width() > 0;
 
         int inset = dp(SIDE_INSET_DP);

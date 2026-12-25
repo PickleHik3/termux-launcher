@@ -326,6 +326,22 @@ public class TerminalSheetControllerTest {
         assertEquals(0f, stack.getTranslationY(), 0f);
     }
 
+    /** A Dock on the side with a column for one state of the keyboard: the open search strip kept its width, across it. */
+    @Test
+    public void anOpenFootPanelTakesTheTerminalsNewWidth() {
+        FakeSheetHost host = new FakeSheetHost();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        sheet.show("", new TextView(host.context()), false, null, null, false,
+            TerminalSheetController.Placement.terminalFoot());
+        host.layout();
+
+        host.terminalRect.set(90, 50, 330, 560);
+        host.plane.getViewTreeObserver().dispatchOnGlobalLayout();
+        host.layout();
+        assertEquals(90, sheet.topCard().getLeft());
+        assertEquals(330, sheet.topCard().getRight());
+    }
+
     /** A list panel has no height of its own to wrap, so it takes the terminal's. */
     @Test
     public void aFillHeightFootPanelTakesTheWholeTerminal() {
