@@ -89,8 +89,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     public interface Holes {
         /**
          * Writes each window's rounded outline on screen ({@link WorkspaceGround#HOLE_STRIDE}
-         * values: left, top, right, bottom, radius, in px) up to {@code into}'s room; returns how
-         * many. Allocates nothing.
+         * values: left, top, right, bottom, radius, in px, and how much of the ground stands in it)
+         * up to {@code into}'s room; returns how many. Allocates nothing.
          */
         int outlines(@NonNull float[] into);
 
@@ -321,6 +321,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             into[at + 2] = mChromeAt[0] + right * card.getScaleX();
             into[at + 3] = mChromeAt[1] + Math.max(top, bottom) * card.getScaleY();
             into[at + 4] = mChromeRadius[i];
+            into[at + 5] = 0f;
             n++;
         }
         return n;
@@ -1187,6 +1188,21 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (tintInSight()) {
             drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
                 bottom + mOwn[1], mStackColor, 255, true, bareGlass ? mBareGlassAlpha : 0);
+            // A window that fades: the ground comes in behind it.
+            for (int i = 0; i < mWindowHoleCount; i++) {
+                float shown = mHoleNow[i * WorkspaceGround.HOLE_STRIDE + 5];
+                if (shown <= 0f) continue;
+                tintPath();
+                canvas.save();
+                canvas.translate(-mOwn[0], -mOwn[1]);
+                canvas.clipPath(mHolePaths[i]);
+                for (int j = 0; j < mHoleCount; j++) if (j != i) canvas.clipOutPath(mHolePaths[j]);
+                canvas.translate(mOwn[0], mOwn[1]);
+                drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
+                    bottom + mOwn[1], mStackColor, Math.round(255f * shown), false,
+                    bareGlass ? Math.round(mBareGlassAlpha * shown) : 0);
+                canvas.restore();
+            }
             // The chrome cards are holes; part way from Home, or under a bare window's ground,
             // they still show the part their glass lays (chromeTintAlpha), as a stored one does.
             // Standing on the front window, they show its glass and ground where the Workspace does.

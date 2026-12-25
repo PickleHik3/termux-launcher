@@ -27,8 +27,11 @@ import androidx.annotation.NonNull;
  */
 public final class WorkspaceGround {
 
-    /** Values per hole: left, top, right, bottom, corner radius, in screen px. */
-    public static final int HOLE_STRIDE = 5;
+    /**
+     * Values per hole: left, top, right, bottom, corner radius, in screen px, and how much of the ground stands
+     * in it all the same, 0 (a hole) to 1: a window that fades leaves the ground it wore.
+     */
+    public static final int HOLE_STRIDE = 6;
 
     private WorkspaceGround() {}
 

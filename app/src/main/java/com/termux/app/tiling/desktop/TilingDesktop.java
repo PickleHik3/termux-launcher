@@ -5556,7 +5556,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         if (mDestroyed || mView.getHeight() <= 0) return;
         float width = opening ? mKeyboardUpRoomWidth : mKeyboardDownRoomWidth;
-        float bottom = opening ? mKeyboardUpRoomBottom : keyboardDownRoomBottom();
+        float bottom = opening ? keyboardUpRoomBottom() : keyboardDownRoomBottom();
         int ahead = width == mRoom.width() ? Math.round(bottom - mRoom.bottom) : roomChangePx;
         mKeyboardMoveRoomPx = ahead != 0 ? Math.abs(ahead) : mKeyboardMoveTravelPx;
         mKeyboardMoveDownWidth = (opening ? ahead < 0 : ahead > 0) ? mRoom.width() : -1f;
@@ -5601,8 +5601,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean knowsDown = seenDown || mKeyboardMoveDownWidth == mRoom.width();
         float down = seenDown ? keyboardDownRoomBottom() : mKeyboardMoveDownBottom;
         float roomTravel = mKeyboardMoveRoomPx;
-        if (seenDown && mKeyboardUpRoomWidth == mRoom.width() && mKeyboardUpRoomBottom < down) {
-            roomTravel = down - mKeyboardUpRoomBottom;
+        if (seenDown && mKeyboardUpRoomWidth == mRoom.width() && keyboardUpRoomBottom() < down) {
+            roomTravel = down - keyboardUpRoomBottom();
         }
         mView.setKeyboardMoveTop(!knowsDown || mKeyboardMoveTravelPx <= 0 ? Float.NaN
             : com.termux.app.controlbar.KeyboardMove.roomBottomPx(down, roomTravel, riseLeftPx) + edgePx());
@@ -6406,25 +6406,44 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The room's bottom with the keyboard down, as the room now stands or as it was remembered ({@link SlideFloor#downRoomBottomPx}). */
     private float keyboardDownRoomBottom() {
+        return downRoomBottom(searchSince(mKeyboardDownSearchGrowthPx));
+    }
+
+    private float downRoomBottom(int searchPx) {
         return com.termux.app.tiling.SlideFloor.downRoomBottomPx(mRoom.top, mRoom.bottom, mRoom.width(),
-            mKeyboardDownRoomWidth, mKeyboardDownRoomHeight);
+            mKeyboardDownRoomWidth, mKeyboardDownRoomHeight + searchPx);
+    }
+
+    /** The room's bottom with the keyboard up as it was remembered. */
+    private float keyboardUpRoomBottom() {
+        return mKeyboardUpRoomBottom + searchSince(mKeyboardUpSearchGrowthPx);
+    }
+
+    /**
+     * What a search that came or went since gives a room remembered with {@code seenPx} of one, px. One open
+     * then and now leaves it as it was seen: the Dock's rows, and so what a search gives, differ with the keyboard.
+     */
+    private int searchSince(int seenPx) {
+        return seenPx != 0 && mSearchGrowthPx != 0 ? 0 : mSearchGrowthPx - seenPx;
     }
 
     /** The room's height and width the last time the keyboard was down; -1 before any. */
     private float mKeyboardDownRoomHeight = -1f;
     private float mKeyboardDownRoomWidth = -1f;
+    /** What of that height a search had given or taken, px. */
+    private int mKeyboardDownSearchGrowthPx;
     /** The room's bottom and width the last time the keyboard was up; -1 before any. */
     private float mKeyboardUpRoomBottom = -1f;
     private float mKeyboardUpRoomWidth = -1f;
-    /** What of that height a search had given or taken, px. */
-    private int mKeyboardDownSearchGrowthPx;
+    /** What of that bottom a search had given or taken, px. */
+    private int mKeyboardUpSearchGrowthPx;
 
     /**
      * What of the height the panes are laid out for is a search's, px: the remembered room's own
      * while that is the one used. A keyboard on its way down leaves the room taller already.
      */
     private int laidSearchGrowthPx() {
-        boolean remembered = roomOverKeyboard() && keyboardDownRoomBottom() > mRoom.bottom;
+        boolean remembered = roomOverKeyboard() && downRoomBottom(0) > mRoom.bottom;
         return remembered ? mKeyboardDownSearchGrowthPx : mSearchGrowthPx;
     }
 
@@ -6435,7 +6454,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private boolean roomOverKeyboard() {
         if (keyboardTakesRoom()) return true;
-        return mKeyboardUpRoomWidth == mRoom.width() && mKeyboardUpRoomBottom == mRoom.bottom
+        return mKeyboardUpRoomWidth == mRoom.width() && keyboardUpRoomBottom() == mRoom.bottom
             && (!isWorkspaceInFront() || keyboardDownRoomBottom() > mRoom.bottom);
     }
 
@@ -6551,11 +6570,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mKeyboardDownRoomWidth = mRoom.width();
             mKeyboardDownSearchGrowthPx = mSearchGrowthPx;
         } else {
-            laidHeight = keyboardDownRoomBottom() - mRoom.top;
+            // As it was seen: a search that opens or closes over the keyboard resizes no pane out of sight.
+            laidHeight = downRoomBottom(0) - mRoom.top;
+            // Not on the way down, where the room is the taller one already.
+            boolean falling = mKeyboardMoveTravelPx > 0 && !mKeyboardMoveOpening;
             // Up since the start nothing taller has been seen: the Workspace in front has it at rest.
-            if (laidHeight > mRoom.height() || isWorkspaceInFront() && mKeyboardMoveTravelPx == 0
-                && mKeyboardDownRoomWidth != mRoom.width()) {
+            if (keyboardTakesRoom() && !falling && (keyboardDownRoomBottom() > mRoom.bottom || isWorkspaceInFront()
+                && mKeyboardMoveTravelPx == 0 && mKeyboardDownRoomWidth != mRoom.width())) {
                 mKeyboardUpRoomBottom = mRoom.bottom;
+                mKeyboardUpSearchGrowthPx = mSearchGrowthPx;
                 mKeyboardUpRoomWidth = mRoom.width();
             }
         }

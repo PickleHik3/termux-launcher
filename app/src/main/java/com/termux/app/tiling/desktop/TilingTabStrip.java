@@ -403,6 +403,11 @@ final class TilingTabStrip {
         return TitleBar.barPx(density, fontScale);
     }
 
+    /** How much of the glass under it the bar's own ground covers, 0 to 1. */
+    float opacity() {
+        return (mBarColour >>> 24) / 255f;
+    }
+
     /** Whether the bar lies along the pane's bottom edge. */
     boolean atBottom() {
         return mAtBottom;

@@ -3301,6 +3301,152 @@ public class TilingDesktopTest {
         assertEquals("not above the Dock", 1200f, view.cutBelowPx(1), 1f);
     }
 
+    /** A search left for Home over the keyboard: its strip's height went, and the short room was kept for the one with the keyboard down. */
+    @Test public void aSearchLeftForHomeLeavesThePanesTheirHeight() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        float[] upper = shownRows(frame(desktop, 1));
+        float[] lower = shownRows(frame(desktop, 2));
+        int height = desktop.view().getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+
+        up[0] = false;
+        desktop.goTo(Place.home(0));
+        desktop.setSearchGrowthPx(0, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height));
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.onRoomChanged();
+        idle();
+        assertArrayEquals("the upper pane", upper, shownRows(frame(desktop, 1)), 1f);
+        assertArrayEquals("the lower pane", lower, shownRows(frame(desktop, 2)), 1f);
+    }
+
+    /** The keyboard moves with a search open: the panes end on the Dock's top, which stands as much lower as the strip leaves. */
+    @Test public void theKeyboardMovesUnderASearchWithoutCuttingThePanes() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        landSlides();
+
+        up[0] = false;
+        desktop.beginKeyboardMove(false, down - height, down - height);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("closing, from where it stood", height + 200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(down - height);
+        assertEquals("closed, before the view has that room", down + 200f, view.cutBelowPx(1), 1f);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 200));
+        idle();
+        desktop.keyboardMoveFrame(down - height);
+        assertEquals("closed", down + 200f, view.cutBelowPx(1), 1f);
+        desktop.endKeyboardMove(false);
+        idle();
+        landSlides();
+
+        desktop.beginKeyboardMove(true, down - height, height - down);
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("open again", height + 200f, view.cutBelowPx(1), 1f);
+    }
+
+    /** A Dock with rows it shows only with the keyboard down: a search gives more there, and each room stands as it was seen. */
+    @Test public void aSearchGivesAnotherHeightWithTheKeyboardDown() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(120, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 120));
+        idle();
+        up[0] = false;
+        desktop.setSearchGrowthPx(200, false);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 200));
+        idle();
+        desktop.onRoomChanged();
+        landSlides();
+
+        up[0] = true;
+        int travel = down - height + 100;
+        desktop.beginKeyboardMove(true, travel, height - down);
+        desktop.setSearchGrowthPx(120, false);
+        desktop.keyboardMoveFrame(travel);
+        assertEquals("from where it stood", down + 200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("to where it was", height + 120f, view.cutBelowPx(1), 1f);
+    }
+
+    /** A Dock with a row it shows only while typing: as the keyboard goes with a search open, the taller room is not taken for the one over it. */
+    @Test public void aKeyboardOnItsWayDownLeavesTheRoomOverItRemembered() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        landSlides();
+
+        int travel = down - height + 100;
+        desktop.beginKeyboardMove(false, travel, down - height);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 120));
+        idle();
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("still over the keyboard", height + 200f, view.cutBelowPx(1), 1f);
+    }
+
+    /** Folded into tabs, a pane out of sight keeps its size while a search opens and closes over the keyboard. */
+    @Test public void aSearchOverTheKeyboardResizesNoFoldedPane() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(foldingLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        TilingDesktopView.PaneFrame hidden = frame(desktop, desktop.stack().focusedPaneId() == 1 ? 2 : 1);
+        int tall = hidden.getHeight();
+        int height = desktop.view().getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        assertEquals("as the search opens", tall, hidden.getHeight());
+        desktop.setSearchGrowthPx(0, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height));
+        idle();
+        assertEquals("and closes", tall, hidden.getHeight());
+    }
+
     /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
     @Test public void thePanesRideTheKeyboardDown() {
         TilingDesktop desktop = twoRows();
@@ -3971,7 +4117,7 @@ public class TilingDesktopTest {
     /**
      * A bare pane going out of sight behind a Float on its way to full screen left bare wallpaper where it stood,
      * and frosted ground under the bars: a hard edge across the screen. It wears the ground's own glass, so the
-     * ground stands there while it fades. A see-through Look lays its tint once: there the pane stays a hole.
+     * ground stands there while it fades. In a see-through Look, which lays its tint once, it comes in as the pane goes.
      */
     @Test public void aBarePaneFadingBehindAFloatShowsTheGroundItWears() {
         host.motion = true;
@@ -4013,6 +4159,7 @@ public class TilingDesktopTest {
             float alpha = slides(desktop).get(0).leaving().get(0).getAlpha();
             assertTrue("the pane behind fades, " + alpha, alpha > 0.02f && alpha < 0.98f);
             assertEquals("holes, Blur " + dp, dp == 0 ? 2 : 1, desktop.windowOutlinesOnScreen(outlines));
+            if (dp == 0) assertGroundBehind(alpha, outlines[5]);
             landSlides();
             idle();
             assertTrue(desktop.setFrontFullScreen(false));
@@ -4020,9 +4167,79 @@ public class TilingDesktopTest {
             idle();
             assertEquals("holes on the way back, Blur " + dp, dp == 0 ? 2 : 1,
                 desktop.windowOutlinesOnScreen(outlines));
+            if (dp == 0) assertGroundBehind(frame(desktop, 1).getAlpha(), outlines[5]);
             landSlides();
             idle();
             assertFalse("the window behind is bare all the way: " + told, told.contains(false));
+            desktop.windowOutlinesOnScreen(outlines);
+            assertEquals("at rest it wears its own", 0f, outlines[5], 0f);
+        }
+    }
+
+    private static void assertGroundBehind(float alpha, float ground) {
+        assertTrue("ground behind a pane at " + alpha + ": " + ground, ground >= 1f - alpha - 0.01f && ground < 1f);
+    }
+
+    /** The bar thinned out before anything lay under it: a dark strip along the pane's top as it went to full screen. */
+    @Test public void aBarThatFadesLeavesThePanesTintUnderIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        assertTrue(desktop.setFrontFullScreen(true));
+        int tint = 0x99FFFFFF;
+        ((android.graphics.Paint) fieldOf(pane, "mDragGround")).setColor(tint);
+        ((ViewGroup) pane).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        for (float t : new float[] {0.2f, 0.4f, 0.6f}) {
+            holdAt(desktop, t);
+            float shown = pane.barShown();
+            assertTrue("the bar fades: " + shown, shown > 0.05f && shown < 0.95f);
+            android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+                Math.round(pane.shownWidth()), Math.round(pane.shownHeight()), android.graphics.Bitmap.Config.ARGB_8888);
+            pane.draw(new android.graphics.Canvas(drawn));
+            int least = Math.min(0x99, Math.round(255f * pane.mTabBar.opacity()));
+            for (int y = 4; y < pane.getPaddingTop() + 20; y++) {
+                assertTrue("row " + y + " at " + t + ", bar " + shown, android.graphics.Color.alpha(
+                    drawn.getPixel(drawn.getWidth() / 2, y)) >= least - 2);
+            }
+        }
+    }
+
+    /** The same for a pane alone in its window: the top row draws its title, and nothing lay under that line as the row faded. */
+    @Test public void underATitleLineThePaneKeepsItsTintOnTheWay() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        View line = new View(desktop.view().getContext());
+        ((ViewGroup) desktop.view().getParent()).addView(line);
+        assertTrue(desktop.setFrontFullScreen(true));
+        pane.watchLine(line);
+        int tint = 0x99FFFFFF;
+        ((android.graphics.Paint) fieldOf(pane, "mDragGround")).setColor(tint);
+        ((ViewGroup) pane).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        for (float t : new float[] {0f, 0.2f, 0.4f, 0.6f}) {
+            holdAt(desktop, t);
+            int[] at = new int[2];
+            pane.getLocationInWindow(at);
+            int height = Math.round(pane.shownHeight());
+            // The line covers the bar's upper half.
+            line.layout(0, 0, 1000, 40);
+            int[] room = new int[2];
+            line.getLocationInWindow(room);
+            float barTop = pane.mTabBar.barBox().top + pane.barDownPx();
+            float half = barTop + pane.mTabBar.barBox().height() / 2f;
+            line.setTranslationY(at[1] + half - 40 - room[1]);
+            android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+                Math.round(pane.shownWidth()), height, android.graphics.Bitmap.Config.ARGB_8888);
+            pane.draw(new android.graphics.Canvas(drawn));
+            line.setTranslationY(0f);
+            for (int y = 2; y < Math.round(half) - 1; y++) {
+                assertEquals("row " + y + " at " + t + ", bar from " + barTop, 0x99,
+                    android.graphics.Color.alpha(drawn.getPixel(drawn.getWidth() / 2, y)), 2);
+            }
         }
     }
 
