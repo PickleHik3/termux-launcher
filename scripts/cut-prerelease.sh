@@ -37,9 +37,9 @@
 # install checks (releasing.md, "From pong to `pre`") were made: pass --installs-ok after them.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
-# inspection and the publish commands are printed. With --publish: push pre and the tags,
-# create the GitHub releases as drafts (--prerelease --latest=false), dispatch the APK build on each
-# tag, wait for the builds, publish them with the plain tag last, and retire the drop before: its releases become drafts (kept with their APKs and tags, for a bug
+# inspection and the publish commands are printed. With --publish: compile the editions, push pre
+# and the tags, create the GitHub releases as drafts (--prerelease --latest=false), dispatch the APK
+# build on each tag, wait for the builds, publish them with the plain tag last, and retire the drop before: its releases become drafts (kept with their APKs and tags, for a bug
 # report that names the build), and drafts beyond the newest KEEP_RETIRED drops are deleted, tag
 # kept. The public list shows one pre-release per edition. The edition branches themselves are
 # never pushed; their tags carry the commits.
@@ -57,6 +57,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WT_DIR="$ROOT/.claude/worktrees"
 NOTES="project-docs/prerelease-notes.md"
 GRADLE="app/build.gradle"
+if command -v gradle-slot >/dev/null; then GRADLE_CMD=(gradle-slot --); else GRADLE_CMD=(./gradlew); fi
 
 die() { echo "cut-prerelease: $*" >&2; exit 1; }
 
@@ -398,13 +399,40 @@ for e in "${EDITIONS[@]}"; do
             echo "  its difference from pre is the same as $prev's"
         else
             echo "  its difference from pre changed since $prev; check every line is the edition's own:"
-            printf '%s\n' "$changed" | cut -c1-160 | head -30 | sed 's/^/    /'
+            # Reads to the end: a reader that stops early would end the script here (pipefail).
+            printf '%s\n' "$changed" | cut -c1-160 | awk 'NR <= 30 {print "    " $0} END {if (NR > 30) print "    and " NR - 30 " more"}'
             [ "$PUBLISH" -ne 1 ] || [ "$EDITION_DIFF_OK" -eq 1 ] \
                 || die "nothing was pushed: read those lines, then publish with --edition-diff-ok"
         fi
     fi
 done
 echo "notes = $PRE_WT/$NOTES (same content on every edition)"
+
+# An edition can merge cleanly and still not compile: its own code may call what the base renamed or
+# dropped. A public tag burns N, so each one compiles first. The log of one that fails stays beside
+# its worktree.
+compile_editions() {
+    local e wt ok=0 pids=()
+    for e in "${EDITIONS[@]}"; do
+        [ "$e" = termux ] && continue
+        wt="$(wt_of "$e")"
+        [ -e "$wt/local.properties" ] || [ ! -f "$ROOT/local.properties" ] || cp "$ROOT/local.properties" "$wt/"
+        (cd "$wt" && "${GRADLE_CMD[@]}" -q :app:compileReleaseJavaWithJavac) > "$wt.compile.log" 2>&1 &
+        pids+=("$e:$!")
+    done
+    for e in "${pids[@]}"; do
+        wt="$(wt_of "${e%%:*}")"
+        if wait "${e#*:}"; then
+            echo "$(branch_of "${e%%:*}") compiles"
+            rm -f "$wt.compile.log"
+        else
+            ok=1
+            echo "cut-prerelease: $(branch_of "${e%%:*}") does not compile ($wt.compile.log):" >&2
+            grep -m5 -A1 -E 'error:|What went wrong' "$wt.compile.log" >&2 || true
+        fi
+    done
+    return "$ok"
+}
 
 if [ "$PUBLISH" -ne 1 ]; then
     echo
@@ -426,17 +454,18 @@ fi
 
 # The drop before this one, per edition: every other published pre-release becomes a draft, and
 # drafts beyond the newest KEEP_RETIRED are deleted. A release that cannot be found is skipped;
-# the tag is never touched. Read-only listing first, so a failing gh never half-retires.
+# the tag is never touched. Read-only listing first, so a failing gh never half-retires. An
+# edition's first drop has none to retire.
 retire_previous() { # <edition> <this drop's tag>
     local re; re="$(tag_re_of "$1")"
     gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease \
         --jq '.[] | select(.isPrerelease and (.isDraft|not)) | .tagName' \
-        | grep -E "$re" | grep -vx "$2" | while read -r old; do
+        | { grep -E "$re" | grep -vx "$2" || true; } | while read -r old; do
             gh release edit "$old" --repo "$REPO_SLUG" --draft >/dev/null && echo "retired $old to a draft"
         done
     gh release list --repo "$REPO_SLUG" --limit 200 --json tagName,isDraft,isPrerelease,createdAt \
         --jq '[.[] | select(.isPrerelease and .isDraft)] | sort_by(.createdAt) | reverse | .[].tagName' \
-        | grep -E "$re" | tail -n +"$((KEEP_RETIRED + 1))" | while read -r old; do
+        | { grep -E "$re" || true; } | tail -n +"$((KEEP_RETIRED + 1))" | while read -r old; do
             gh release delete "$old" --repo "$REPO_SLUG" --yes && echo "deleted draft $old (tag kept)"
         done
 }
@@ -461,6 +490,8 @@ attach_run_after() { # <tag> <id before dispatch> -> the new run's id, waiting f
     die "no new attach run appeared for $1"
 }
 
+echo "compiling the editions before anything is pushed (a few minutes)"
+compile_editions || die "nothing was pushed: fix it on the edition's own branch, push that, then --discard $VERSION and cut again"
 git -C "$PRE_WT" push -q origin pre
 declare -A RUN
 for e in "${EDITIONS[@]}"; do

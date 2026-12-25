@@ -251,7 +251,7 @@ encodes; keep them if it changes.
 
 The cut: `scripts/cut-prerelease.sh X.Y.Z-pre.N [branch ...]` opens `pre` in a worktree, merges
 `v2-redesign` and the named branches, sets `versionName`, commits and tags, builds the three edition
-branches the same way, and prints what it would publish. `--publish` also pushes `pre` and the tags,
+branches the same way, and prints what it would publish. `--publish` compiles the three editions, pushes `pre` and the tags,
 creates each release as a draft (`gh release create --draft --prerelease --latest=false --notes-file
 project-docs/prerelease-notes.md`), dispatches `attach_debug_apks_to_release.yml` on each tag, waits
 for the runs, publishes Nix, VAJ, Trmx, then the plain tag, and retires the previous drop. A failed
