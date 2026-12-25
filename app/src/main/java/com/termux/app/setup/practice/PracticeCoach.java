@@ -301,9 +301,11 @@ public final class PracticeCoach {
 
     /** Whether the user is at something of their own, which practice ending by itself must not take them from. */
     private static boolean staysHere(@NonNull TilingDesktop desktop, @NonNull Run run) {
-        if (run.asked || !run.moved) return false;
+        int number = numberOf(desktop, run);
+        // With its windows closed by hand, where the user stands now is only where that left them.
+        if (run.asked || !run.moved || run.windows != null && number == 0) return false;
         Place front = desktop.front();
-        return front.isHome() || run.windows == null || front.workspaceNumber() != numberOf(desktop, run)
+        return front.isHome() || run.windows == null || front.workspaceNumber() != number
             || desktop.outlives(run.windows, desktop.frontFocusedPaneId(), false);
     }
 

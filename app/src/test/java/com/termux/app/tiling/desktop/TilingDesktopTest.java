@@ -11190,7 +11190,7 @@ public class TilingDesktopTest {
         idle();
         assertEquals(2, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
         desktop.focusPane(opened.panes[1]);
-        openShell(desktop, 4321, 60_000L);
+        openShell(desktop, 4321, true);
         desktop.onPause();
         TilingDesktopStore.Saved saved = store.load();
         assertNotNull(saved);
@@ -11215,8 +11215,8 @@ public class TilingDesktopTest {
             new TilingDesktop.MadeUp(Collections.<String>emptyList(), null, TilingDesktop.MadeUp.Stands.NEW_WINDOW)));
         assertNotNull(opened);
         desktop.focusPane(opened.panes[1]);
-        long used = openShell(desktop, 0, 60_000L);
-        long fishFromBashrc = openShell(desktop, 4321, 500L);
+        long used = openShell(desktop, 0, true);
+        long fishFromBashrc = openShell(desktop, 4321, false);
         assertTrue(desktop.movePane(own, com.termux.app.tiling.Place.workspace(desktop.numberOf(opened.workspace))));
         idle();
 
@@ -11230,11 +11230,11 @@ public class TilingDesktopTest {
         for (long made : opened.panes) assertNull(desktop.stack().pane(made));
     }
 
-    /** Opens a terminal, last written to at {@code typedMs}, with {@code program} in front of its shell. */
-    private long openShell(@NonNull TilingDesktop desktop, int program, long typedMs) {
+    /** Opens a terminal that was typed in or not, with {@code program} in front of its shell. */
+    private long openShell(@NonNull TilingDesktop desktop, int program, boolean typed) {
         host.next = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null) {
             @Override public int getForegroundProcessGroup() { return program; }
-            @Override public long getLastWriteUptimeMs() { return typedMs; }
+            @Override public long getLastTypedUptimeMs() { return typed ? 1L : 0L; }
         };
         host.next.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
         desktop.run(TilingInput.Command.NEW_PANE);
@@ -11270,6 +11270,26 @@ public class TilingDesktopTest {
         assertFalse(com.termux.app.setup.practice.PracticeCoach.isOn());
         assertEquals("not taken Home from it", own, desktop.frontFocusedPaneId());
         assertEquals(Arrays.asList(1, 0), panesIn(desktop));
+    }
+
+    /** Closing the practice windows by hand left the user on whatever Workspace came next, an empty one too. */
+    @Test public void practiceWhoseWindowsAreClosedByHandLeadsToTheUsersOwnPlace() throws Exception {
+        TilingDesktop desktop = start();
+        FrameLayout notices = new FrameLayout(activity);
+        notices.setId(com.termux.R.id.window_layer_notices);
+        root.addView(notices);
+        com.termux.app.setup.practice.PracticeCoach coach = coach(desktop);
+        assertTrue(coach.begin(true));
+        coach.show();
+        desktop.goTo(com.termux.app.tiling.Place.workspace(1));
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        coach.touched();
+        for (TilingPane pane : new java.util.ArrayList<>(desktop.workspacePanes(1))) desktop.closeShellPaneNow(pane.id());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+
+        assertFalse(com.termux.app.setup.practice.PracticeCoach.isOn());
+        assertTrue(desktop.front().isHome());
     }
 
     /** The screen was built again while practice was being left: its card stayed, and nothing on it worked. */

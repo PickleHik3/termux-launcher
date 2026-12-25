@@ -2762,9 +2762,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return opened;
     }
 
-    /** What a shell is sent this soon after its start is its own questions answered, not the user's typing. */
-    private static final long SHELL_SETTLES_MS = 3000L;
-
     /**
      * Closes what {@link #openMadeUp} opened, where it stands, with the terminals opened beside it since,
      * but for what {@link #outlives} says is the user's: that stays, its Workspace with it.
@@ -2790,14 +2787,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         for (long made : opened.panes) first = Math.min(first, made);
         if (pane.kind() != PaneKind.SHELL || id < first) return true;
         TerminalSession shell = shellOf(id);
-        return shell != null && shell.getLastWriteUptimeMs() > shell.getStartedUptimeMs() + SHELL_SETTLES_MS
-            && (!asked || runsProgram(shell));
+        return shell != null && shell.getLastTypedUptimeMs() > 0L && (!asked || runsProgram(shell));
     }
 
     /** When the focused terminal was last typed in, on the {@code uptimeMillis} clock, or 0. */
     public long lastTypedMs() {
         TerminalSession shell = shellOf(mStack.focusedPaneId());
-        return shell == null ? 0L : shell.getLastWriteUptimeMs();
+        return shell == null ? 0L : shell.getLastTypedUptimeMs();
     }
 
     /** Whether something other than the shell itself has {@code shell}'s terminal now. */
