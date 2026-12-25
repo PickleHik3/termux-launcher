@@ -3163,12 +3163,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWidgetHostController == null || mPreferences == null) return;
         com.termux.app.launcher.widget.LauncherWidgetRepository home = mWidgetHostController.repository();
         if (!home.recordsOnPage(0).isEmpty()) return;
-        for (com.termux.app.setup.FirstHome.Card card : com.termux.app.setup.FirstHome.cards(
-                home.gridDefinition().columns, home.gridDefinition().rows,
-                com.termux.app.setup.FirstHome.knowsPlace(this), mPreferences))
+        java.util.List<com.termux.app.setup.FirstHome.Card> cards = com.termux.app.setup.FirstHome.cards(
+            home.gridDefinition().columns, home.gridDefinition().rows,
+            com.termux.app.setup.FirstHome.knowsPlace(this), mPreferences);
+        for (com.termux.app.setup.FirstHome.Card card : cards)
             mWidgetHostController.addBuiltin(card.kind.id, card.cell, 0, home.revision(), card.settings);
         if (terminal && mTilingDesktop != null) mTilingDesktop.floatOnHome(0,
-            com.termux.app.setup.FirstHome.share(home.gridDefinition().rows));
+            com.termux.app.setup.FirstHome.share(home.gridDefinition().rows, cards));
     }
 
     /** The first launch is over: Home or Workspace 1 comes up; {@code landed} runs once it stands. */

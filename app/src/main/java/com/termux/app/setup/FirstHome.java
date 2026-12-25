@@ -51,9 +51,9 @@ public final class FirstHome {
         return settings;
     }
 
-    /** How much of a grid of {@code rows} the cards fill, from the top. */
-    public static float share(int rows) {
-        return rows <= CARD_ROWS ? 0f : CARD_ROWS / (float) rows;
+    /** How much of a grid of {@code rows} {@code cards} fill, from the top; 0 with no cards. */
+    public static float share(int rows, @NonNull List<Card> cards) {
+        return cards.isEmpty() ? 0f : CARD_ROWS / (float) rows;
     }
 
     /** Whether a weather card would know where the phone is. */

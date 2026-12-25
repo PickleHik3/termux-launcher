@@ -2664,11 +2664,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * A new terminal as a Float of Home's {@code page}, under cards that fill the upper
-     * {@code share} of it. It takes no focus: nothing in front changes.
+     * {@code share} of it; with none (0) it opens where any Float does. It takes no focus: nothing in
+     * front changes.
      */
     public void floatOnHome(int page, float share) {
         if (mDestroyed || mFailedSetup.get() != null) return;
-        mOpensUnder.put(switchedOn(mStack.openIn(Place.home(page), PaneSpec.shell(null), true)), share);
+        long pane = switchedOn(mStack.openIn(Place.home(page), PaneSpec.shell(null), true));
+        if (share > 0f) mOpensUnder.put(pane, share);
         render();
         scheduleSave();
     }

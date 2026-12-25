@@ -952,7 +952,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         FlowPins.save(context, picks);
         HomeSleep.save(context, picks);
         if (picks.homeStart && state.useAs().showsHomePage())
-            mHost.startHome(state.terminal() == TerminalState.READY);
+            // One still being set up fills its window when it is ready.
+            mHost.startHome(state.terminal() == TerminalState.READY || state.terminal() == TerminalState.PREPARING);
         FirstLaunchJobs.start(context, picks, state.terminal());
         FlowResume.clear();
         markDone(true);
