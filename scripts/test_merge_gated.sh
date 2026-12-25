@@ -128,6 +128,10 @@ case_no_python() {
     mkdir ../bin; local t; for t in bash git sed basename dirname timeout; do ln -s "$(command -v $t)" ../bin/; done
     out=$(PATH=$PWD/../bin timeout 5 scripts/merge-gated.sh a 2>&1); is "exit" $? 64; has "says what is missing" "$out" "python3 is missing"
 }
+case_into_itself() {
+    git worktree add -q ../wa a; before=$(at main); out=$(../wa/scripts/merge-gated.sh a 2>&1); is "exit" $? 64
+    has "says where to run it" "$out" "Run the script of the checkout it goes into"; is "nothing merged" "$(at main)" "$before"
+}
 case_detached() { git checkout -q --detach; out=$(mg a); is "exit" $? 64; is "no branch called HEAD" "$(git ls-remote origin refs/heads/HEAD)" ""; }
 
 cases=$(declare -F | sed -n 's/^declare -f case_//p')
