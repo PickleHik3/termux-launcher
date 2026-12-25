@@ -75,7 +75,7 @@ final class LandingSlide {
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** How many numbers {@link #mRects} holds for a frame. */
-    private static final int WAY = 31;
+    private static final int WAY = 32;
 
     /**
      * Below this a pane opening from nothing or closing to it is see-through, the more the thinner:
@@ -568,8 +568,12 @@ final class LandingSlide {
             frame.place(p);
             android.widget.FrameLayout.LayoutParams lp =
                 (android.widget.FrameLayout.LayoutParams) frame.getLayoutParams();
-            r[0] = r[8] = lp.leftMargin;
-            r[1] = r[9] = lp.topMargin;
+            r[8] = lp.leftMargin;
+            r[9] = lp.topMargin;
+            // So is the Display, which is uncovered on its way there (r[31]).
+            if (r[31] == 1f) continue;
+            r[0] = r[8];
+            r[1] = r[9];
             r[2] = lp.width;
             r[3] = lp.height;
         }
@@ -833,6 +837,13 @@ final class LandingSlide {
         r[5] = target.top;
         r[6] = target.right - target.left;
         r[7] = target.bottom - target.top;
+        // Nothing shows through the Display's picture: on its way to full screen it has its size there from
+        // the start and is uncovered, or the room it grows into stands empty until it lands.
+        boolean ahead = mFull && !created && frame.holdsDisplay() && r[6] >= r[2] && r[7] >= r[3];
+        if (ahead) {
+            frame.place(target);
+            r[31] = 1f;
+        }
         r[8] = params.leftMargin;
         r[9] = params.topMargin;
         // Turned back mid-way: from where the last slide left it, its text where it stood.
@@ -874,7 +885,7 @@ final class LandingSlide {
         mFrames.add(frame);
         if (carried) mCarriedFrame = frame;
         if (opens) mOpening.add(frame);
-        mTargets.add(created ? null : target);
+        mTargets.add(created || ahead ? null : target);
         mRects.add(r);
         prepare(frame, r);
         frame.setWindowBox(null, null);

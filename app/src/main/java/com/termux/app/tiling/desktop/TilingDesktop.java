@@ -4765,7 +4765,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 KeyboardFold.shortened(arranged.layout(), viewport.height, room.visibleBottom), maxed, viewport);
             PageShown before = mPageShown.put(number, now);
             if (number == current && Float.isNaN(slid) && !mView.isResizingGap() && !mGapLetGo
-                && before != null && !workspace.isDisplayPlace()
+                && before != null && (!workspace.isDisplayPlace() || now.turnsFull(before))
                 && now.movesFrom(before, mBareFrontPage == current)) {
                 // To full screen a pane grows over the others and the bars' room, and back into its place.
                 boolean full = now.turnsFull(before);

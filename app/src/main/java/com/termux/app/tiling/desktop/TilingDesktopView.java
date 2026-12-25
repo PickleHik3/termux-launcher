@@ -5866,6 +5866,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The pane holds the Display: its picture covers the glass, and any light under it. */
         private boolean mHoldsDisplay;
 
+        boolean holdsDisplay() {
+            return mHoldsDisplay;
+        }
+
         /** The Display and the Assistant stand on the same glass, at the Windows Opacity and Blur. */
         void setCardGround(boolean display) {
             if (mHoldsDisplay != display) {

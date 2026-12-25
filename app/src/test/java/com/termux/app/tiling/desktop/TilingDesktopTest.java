@@ -3767,6 +3767,34 @@ public class TilingDesktopTest {
         assertNull("and no pane of the page", view.pageAt(1).frameOf(id));
     }
 
+    /** The Display on its own place was full screen, and back, in one frame. */
+    @Test public void theDisplayGoesFullScreenOnItsOwnPlaceAndBack() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        desktop.openDisplay();
+        idle();
+        assertTrue(desktop.stack().isDisplayPlace(desktop.stack().current().workspaceNumber()));
+        assertEquals(PaneKind.DISPLAY, desktop.frontKind());
+        host.motion = true;
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        View view = desktop.view();
+        int height = view.getHeight();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+        for (boolean full : new boolean[] {true, false}) {
+            float[] from = shownBox(pane);
+            assertTrue(desktop.setFrontFullScreen(full));
+            assertEquals("one motion", 1, slides(desktop).size());
+            holdAt(desktop, 0f);
+            keepTall(view, full ? height + 300 : height);
+            assertArrayEquals("from where it stood", from, shownBox(pane), 1f);
+            if (full) assertEquals("its picture fills the room it grows into", height + 300, pane.getHeight(), 1f);
+            landSlides();
+            idle();
+            if (full) assertEquals("over the Dock's room", height + 300, shownBox(pane)[3], 1f);
+            else assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        }
+    }
+
     /** Asked again half way it turns back from there, both ways. */
     @Test public void aFloatTurnsBackOnItsWayToFullScreen() {
         host.motion = true;
