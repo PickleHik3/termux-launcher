@@ -20923,12 +20923,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyBorderKeyboardSwipe(open);
             }
             // On Home the swipe is the palette gesture: off in Settings, it is armed only
-            // to put away a keyboard that is up, and never under an engaged drawer.
+            // to put away a keyboard that is up with no handle of its own, and never under an
+            // engaged drawer.
             @Override public boolean isEnabled() {
                 if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return true;
                 return com.termux.app.wall.WallKeyboardSwipe.armedOnHome(
                     mSheets.isHomePaletteGestureEnabled(), committedKeyboardVisible(),
-                    mSheets.isAppDrawerEngaged());
+                    mKeyboardGrip != null && mKeyboardGrip.shown(), mSheets.isAppDrawerEngaged());
             }
             // The keyboard swipe tied to the finger: the reveal the wall's slide already
             // draws the keyboard through, driven by the finger instead of the wall.
@@ -21559,6 +21560,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean homeInFrontNow() {
         return mTilingDesktop != null && !mTilingDesktop.isWorkspaceInFront();
+    }
+
+    /** The palette, where it is open over one of Home's own pages; else null. */
+    @Nullable
+    private com.termux.app.terminal.TerminalCommandPaletteController paletteOnHome() {
+        return homePageInFront() ? openPalette() : null;
     }
 
     /** Whether one of Home's own pages is in front: no Workspace over it, and not the AI page. */
@@ -26944,12 +26951,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             } else if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN) {
                 putKeyboardAwayByUser();
+                // An open palette on Home goes with it, as in Home's own swipe down
+                // (applyHomeKeyboardSwipe): no peek card is left there to type in it again.
+                com.termux.app.terminal.TerminalCommandPaletteController palette = paletteOnHome();
+                if (palette != null) palette.collapse();
             }
         }
 
         @Override public int onDragBegin(boolean opening) {
             // The peek card for a floating keyboard has no stack travel to follow: its pull-up is a swipe.
             if (isKeyboardFloating()) return 0;
+            // Nor under Home's palette, which goes with the keyboard: the release decides.
+            if (!opening && paletteOnHome() != null) return 0;
             return beginKeyboardHandleDrag(opening);
         }
 
@@ -26985,6 +26998,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean applies() {
             return keyboardHandleAppliesNow();
+        }
+
+        @Override public boolean homeKeepsKeyboardUp() {
+            return isHomeKeyboardAlwaysOn();
         }
 
         @Override public void shownChanged() {
@@ -27250,8 +27267,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Shows the handle in the keyboard's glass where the peek card stands for the keyboard down
-     * ({@link com.termux.app.controlbar.ControlBar#keyboardHandleShown}), dressed in the bar's inks.
+     * Shows the handle in the keyboard's glass where it stands
+     * ({@link com.termux.app.controlbar.ControlBar#keyboardGripShown}), dressed in the bar's inks.
      * Compares before setting: nothing redraws when nothing changed.
      */
     private void syncKeyboardGrip() {
