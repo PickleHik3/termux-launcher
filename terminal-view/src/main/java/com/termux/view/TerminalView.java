@@ -5255,8 +5255,11 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeLeftColors[runEnd] == leftColor) runEnd++;
                 if (leftColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    // Into a corner only where the edge row runs on into its padding too: beside a
+                    // row that does not, the strip's end stood under it as a tab of its own.
+                    final float top = r == 0 && mEdgeTopColors[0] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[0] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(leftColor);
                     canvas.drawRect(0f, top, leftSlackRight, bottom, mPaddingFillPaint);
@@ -5269,8 +5272,9 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeRightColors[runEnd] == rightColor) runEnd++;
                 if (rightColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    final float top = r == 0 && mEdgeTopColors[mEdgeColorsColumns - 1] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[mEdgeColorsColumns - 1] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(rightColor);
                     canvas.drawRect(rightSlackLeft, top, viewWidth, bottom, mPaddingFillPaint);
