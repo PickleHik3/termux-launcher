@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
+import android.os.Looper;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +15,8 @@ import android.widget.TextView;
 import com.termux.R;
 import com.termux.app.chrome.wallpaper.SetupWallpaper;
 import com.termux.app.chrome.wallpaper.TrmxWallpapers;
+import com.termux.app.install.PackageEstimate;
+import com.termux.app.install.PackageEstimates;
 import com.termux.app.look.TrmxLooks;
 import com.termux.app.wall.UseAs;
 
@@ -22,6 +25,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.lang.reflect.Proxy;
@@ -74,6 +78,28 @@ public class ReviewSectionTest {
         says(false, R.string.flow_extras_tools);
         says(true, R.string.flow_extras_none);
         says(true, R.string.first_setup_shell_stock_title);
+    }
+
+    /** The Trmx setup is nearly all of a first download, and it was the one row without a size. */
+    @Test
+    public void theTrmxSetupSaysItsSize() {
+        PackageEstimates.Source real = PackageEstimates.source;
+        PackageEstimates.source = (app, packages) -> new PackageEstimate(PackageEstimate.State.SIZED,
+            20_000_000L, 100_000_000L);
+        PackageEstimates.get().forget();
+        try {
+            state.picks().trmxShell = true;
+            long until = System.currentTimeMillis() + 5_000;
+            while (!review().contains("19 MB") && System.currentTimeMillis() < until) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Thread.yield();
+            }
+            String said = review();
+            assertTrue(said, said.contains("19 MB"));
+        } finally {
+            PackageEstimates.source = real;
+            PackageEstimates.get().forget();
+        }
     }
 
     @Test
