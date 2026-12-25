@@ -21970,11 +21970,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return openTrmxTerminal(false);
     }
 
+    private boolean trmxShellsReady() {
+        return mTermuxService != null && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
+    }
+
+    private final com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells mFailsafeShells =
+            new com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells() {
+        @Override public boolean ready() {
+            // It runs on Android's own shell, so one asked for after a failed setup starts at once.
+            return trmxShellsReady() || mTermuxService != null && TermuxInstaller.hasFailed();
+        }
+
+        @Override @Nullable public TerminalSession create(@Nullable String cwd) {
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
+        }
+    };
+
     /** {@link #openTrmxTerminal()}, with {@code failsafe} one that runs Android's own shell. */
     private boolean openTrmxTerminal(boolean failsafe) {
         if (mTilingDesktop == null) return false;
         closeAppDrawerForLinuxLaunch();
-        if (failsafe) mTilingDesktop.newFailsafeTerminalHere();
+        if (failsafe) mTilingDesktop.newFailsafeTerminalHere(mFailsafeShells);
         else mTilingDesktop.newTerminalHere();
         return true;
     }
@@ -27476,13 +27492,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean shellsReady() {
-            return mTermuxService != null
-                && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
-        }
-
-        @Override public boolean failsafeReady() {
-            // It runs on Android's own shell, so one asked for after a failed setup starts at once.
-            return shellsReady() || mTermuxService != null && TermuxInstaller.hasFailed();
+            return trmxShellsReady();
         }
 
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) {
@@ -27491,10 +27501,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
             return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null);
-        }
-
-        @Override @Nullable public TerminalSession createFailsafeShell(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
         }
 
         @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,

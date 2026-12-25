@@ -11108,14 +11108,16 @@ public class TilingDesktopTest {
             live.put(shell.mHandle, shell);
             return shell;
         }
-        /** The failsafe shells started; {@link #failsafeReady} as after a setup that failed. */
+        /** The failsafe shells started; ready as after a setup that failed. */
         final List<TerminalSession> failsafe = new ArrayList<>();
-        @Override public boolean failsafeReady() { return ready || setupFailed; }
-        @Override @Nullable public TerminalSession createFailsafeShell(@Nullable String cwd) {
-            TerminalSession shell = createShell(cwd);
-            if (shell != null) failsafe.add(shell);
-            return shell;
-        }
+        final TilingDesktop.FailsafeShells failsafeShells = new TilingDesktop.FailsafeShells() {
+            @Override public boolean ready() { return ready || setupFailed; }
+            @Override @Nullable public TerminalSession create(@Nullable String cwd) {
+                TerminalSession shell = createShell(cwd);
+                if (shell != null) failsafe.add(shell);
+                return shell;
+            }
+        };
         /** Command shells asked for, with whether each stays behind its command; refused while {@link #refuseCommands}. */
         final List<Boolean> commandStays = new ArrayList<>();
         boolean refuseCommands;
@@ -12234,7 +12236,7 @@ public class TilingDesktopTest {
         desktop.showTerminal();
         idle();
 
-        desktop.newFailsafeTerminalHere();
+        desktop.newFailsafeTerminalHere(host.failsafeShells);
         idle();
         assertEquals(1, host.created.size());
         assertEquals(host.created, host.failsafe);
@@ -12248,7 +12250,7 @@ public class TilingDesktopTest {
     public void onlyThePaneAskedForGetsTheFailsafeShell() {
         TilingDesktop desktop = start();
         host.refuseShells = true;
-        desktop.newFailsafeTerminalHere();
+        desktop.newFailsafeTerminalHere(host.failsafeShells);
         idle();
         long asked = desktop.stack().focusedPaneId();
         assertNull(desktop.paneShell(asked));
