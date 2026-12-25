@@ -188,8 +188,12 @@ public final class Windows {
 
         /** Whether {@code window} goes bare here: one tile, in a room that bares single windows, whose pane keeps no frame. */
         boolean bares(@NonNull Window window) {
-            return bleed != null && window.root instanceof Leaf
-                && (framed == null || !framed.test(((Leaf) window.root).id));
+            return window.root instanceof Leaf && baresAlone(((Leaf) window.root).id);
+        }
+
+        /** Whether pane {@code id} goes bare here where it stands alone: in its window, or folded over the others. */
+        boolean baresAlone(long id) {
+            return bleed != null && (framed == null || !framed.test(id));
         }
 
         int shown() {
@@ -1206,31 +1210,30 @@ public final class Windows {
     }
 
     /**
-     * {@code layout} folded over the keyboard ({@link KeyboardFold}) with its {@code focused} pane
-     * standing alone: when that pane's window is bare ({@code bare}, by window index) it reaches the
-     * screen's sides and up under the top row as at rest; its bottom stays where the keyboard's
-     * room ends. Any other layout comes back as it is.
+     * {@code layout} folded ({@link KeyboardFold}): each pane has the room to itself, whatever
+     * its window holds. A bare one ({@link Metrics#baresAlone}) reaches the screen's sides and up
+     * under the top row, as one alone in its window does; its bottom stays where the room ends.
+     * One that keeps its frame stands as it is.
      */
     @NonNull
-    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused,
-                                                            @NonNull boolean[] bare, @NonNull Metrics metrics) {
-        return bareOverFold(layout, focused, bare, metrics, 0f);
+    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout,
+                                                            @NonNull Metrics metrics) {
+        return bareOverFold(layout, metrics, 0f);
     }
 
     /**
-     * As {@link #bareOverFold(ScrollingLayoutPolicy.Layout, long, boolean[], Metrics)}, the pane's
-     * bottom reaching {@code below} further down, under the capsules' row.
+     * As {@link #bareOverFold(ScrollingLayoutPolicy.Layout, Metrics)}, the bare panes' bottoms
+     * reaching {@code below} further down, under the capsules' row.
      */
     @NonNull
-    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused,
-                                                            @NonNull boolean[] bare, @NonNull Metrics metrics,
-                                                            float below) {
+    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout,
+                                                            @NonNull Metrics metrics, float below) {
         float[] bleed = metrics.bleed;
         if (bleed == null) return layout;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         boolean changed = false;
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            if (p.paneId == focused && p.column >= 0 && p.column < bare.length && bare[p.column]) {
+            if (p.column >= 0 && metrics.baresAlone(p.paneId)) {
                 placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left - bleed[0],
                     p.top - bleed[1], p.right + bleed[2], p.bottom + Math.max(0f, below)));
                 changed = true;

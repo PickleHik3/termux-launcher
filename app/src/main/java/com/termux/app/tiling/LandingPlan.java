@@ -242,7 +242,7 @@ public final class LandingPlan {
             ShownLayout.maximisedOf(workspace), full == null ? TilingStack.NO_PANE : full.id(), room);
         // Bare windows over the keyboard stand as the page draws them.
         ScrollingLayoutPolicy.Layout layout = full != null ? shown.layout
-            : shown.overBare(state.focused, Windows.bareWindows(state, metrics), metrics);
+            : shown.overBare(Windows.bareWindows(state, metrics), metrics);
         // What of each pane shows: a pushed one is cut at its part's edge, as the page cuts it. One alone over
         // the room (full screen, maximised, over the keyboard) shows whole.
         boolean whole = full != null || shown.maxed != shown.row || (shown.covered != null && shown.covered.folded());

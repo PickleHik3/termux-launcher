@@ -4775,8 +4775,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean fills = workspace.isDisplayPlace() && fullScreen == null;
             // A window of one tile goes bare, edge to edge (2026-12-16); full screen is its own.
             boolean[] bare = fullScreen != null ? new boolean[0] : Windows.bareWindows(state, metrics);
-            boolean anyBare = false;
-            for (boolean b : bare) anyBare |= b;
             // Full screen stood at the row's start: left, the row is back where it was, with no slide there.
             boolean leftFullScreen = page.mFullScreen && fullScreen == null;
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
@@ -4801,18 +4799,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // keyboard up (ADR 0048 §6: laid out for the room with it down) every pane shortens to
             // end above the keyboard (real resizes, nothing covered). Worked out per render and
             // never stored, so unfolded with the keyboard down the layout stands as laid out.
-            // A bare window's pane over the keyboard: edge to edge folded, its reach kept shortened.
+            // A bare pane goes edge to edge folded, and keeps its reach shortened over the keyboard.
             KeyboardFold.Arranged covered = shownNow.covered;
-            if (covered != null) shown = shownNow.overBare(state.focused, bare, metrics);
+            if (covered != null) shown = shownNow.overBare(bare, metrics);
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
             // The panes of the window in front move to their new places as one motion (PageShown).
             // Maximised, the one pane is the window: the others leave as closed ones do, and open again.
-            Set<Long> bareNow = new HashSet<>();
-            if (maxed == layout) for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareNow.add(p.paneId);
-            }
+            Set<Long> bareNow = fullScreen != null ? Collections.<Long>emptySet()
+                : shownNow.bareIds(bare, metrics);
+            boolean anyBare = !bareNow.isEmpty();
+            for (boolean b : bare) anyBare |= b;
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             PageShown now = new PageShown(panesNow, bareNow, state.first,
@@ -4868,17 +4866,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows,
                 shortened ? covered.clips(clips) : clips, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
-            // The panes a bare window shows: no rim, no corners. Maximised over the room, a pane is framed.
-            Set<Long> bareIds = new HashSet<>();
-            if (anyBare && maxed == layout) {
-                for (ScrollingLayoutPolicy.Placement p : shown.placements) {
-                    if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
-                }
-            }
+            Set<Long> bareIds = new HashSet<>(bareNow);
             // A full-screen pane is bare too: its ground runs on to the screen's edges, behind the camera.
             if (fullScreen != null) bareIds.add(fullScreen.id());
-            // Folded alone, a bare window's pane reaches down under the capsules too.
-            page.setBare(bareIds, fullScreen != null ? 0 : mBareReachPx, state.focused,
+            // Folded, a bare pane reaches down under the capsules too.
+            page.setBare(bareIds, fullScreen != null ? 0 : mBareReachPx,
                 Math.round(shownNow.bareBelow), mTopRowShowsHistory,
                 fullScreen != null ? null : bareLine,
                 topClears(shown, fullScreen != null, arranged.windows, bareIds, bareLine));

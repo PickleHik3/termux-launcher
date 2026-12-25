@@ -352,6 +352,25 @@ public class LandingPlanTest {
         assertEquals("folded, edge to edge", PHONE.width + 16f, folded.right - folded.left, 0.5f);
     }
 
+    /** 12-26: folded, a pane split with others stands as bare as one alone. */
+    @Test
+    public void aSplitPaneFoldedLandsEdgeToEdge() {
+        Windows.Metrics bare = PHONE.withBare(8f, 40f, 8f, 8f);
+        ShownLayout.Room fold = new ShownLayout.Room(KeyboardFold.Mode.FOLD, PHONE.width, PHONE.width,
+            PHONE.height, PHONE.height, PHONE.gap, 1f, false, PHONE.width, PHONE.height,
+            new KeyboardFold.Reserve(0f, 0f, 30f));
+        Desk desk = new Desk(2, 0, bare);
+        assertEquals("one window", 1, PaneDrop.windowsOf(desk.stack.workspace(1), desk.book, bare).windows.size());
+        long front = PaneDrop.windowsOf(desk.stack.workspace(1), desk.book, bare).focused;
+        LandingPlan.Frame f = find(LandingPlan.frames(desk.stack, 1, desk.book, bare, fold), front);
+        assertEquals("edge to edge", PHONE.width + 16f, f.right - f.left, 0.5f);
+        assertEquals("under the top row", -40f, f.top, 0.5f);
+        assertEquals("under the capsules", PHONE.height, f.bottom, 0.5f);
+        Windows.Metrics framed = PHONE.withBare(8f, 40f, 8f, 8f, id -> id == front);
+        f = find(LandingPlan.frames(desk.stack, 1, desk.book, framed, fold), front);
+        assertEquals("one that keeps its frame ends above them", PHONE.height - 30f, f.bottom, 0.5f);
+    }
+
     @Test
     public void aTabJoinSaysWhichTabIsShownAfter() {
         Desk real = new Desk(4, 3, PHONE);

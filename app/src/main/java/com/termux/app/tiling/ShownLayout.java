@@ -3,6 +3,9 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * What a Workspace's page shows, worked out from its windows as laid out for the room with the
  * keyboard down: the row (or a full-screen pane alone), the focused pane maximised over the
@@ -59,7 +62,7 @@ public final class ShownLayout {
         }
 
         /**
-         * How far a bare window's pane folded alone reaches down under the capsules, px: their
+         * How far a bare pane folded reaches down under the capsules, px: their
          * row's room, where its lines pass under them while the transcript is scrolled back. None
          * with the title bar at the bottom, which stands there.
          */
@@ -85,7 +88,7 @@ public final class ShownLayout {
         @Nullable public final KeyboardFold.Arranged covered;
         /** What the page places. */
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
-        /** How far a bare window's folded pane reaches under the capsules ({@link Room#bareBelow}); 0 unfolded. */
+        /** How far a bare pane reaches under the capsules folded ({@link Room#bareBelow}); 0 unfolded. */
         public final float bareBelow;
 
         Shown(@NonNull ScrollingLayoutPolicy.Layout row, @NonNull ScrollingLayoutPolicy.Layout maxed,
@@ -99,23 +102,39 @@ public final class ShownLayout {
 
         /**
          * {@link #layout} as the page stands it when some windows are bare ({@code bare}, by window
-         * index, pane {@code focused} in focus): folded alone, a bare window's pane stands edge to
-         * edge as at rest, reaching down under the capsules ({@link #bareBelow}); over the keyboard
-         * a shortened one keeps its reach under the top row (not
-         * a lone pane only lifted clear of the keyboard, nor a maximised one, which wears its frame).
-         * The page and the landing frame's plan both read it.
+         * index): folded, every pane that keeps no frame stands edge to edge, reaching down under the
+         * capsules ({@link #bareBelow}); over the keyboard a shortened bare window keeps its reach
+         * under the top row (not a lone pane only lifted clear of the keyboard, nor a maximised one,
+         * which wears its frame). The page and the landing frame's plan both read it.
          */
         @NonNull
-        public ScrollingLayoutPolicy.Layout overBare(long focused, @NonNull boolean[] bare,
+        public ScrollingLayoutPolicy.Layout overBare(@NonNull boolean[] bare,
                                                      @NonNull Windows.Metrics metrics) {
             if (covered == null) return layout;
+            if (covered.folded()) return Windows.bareOverFold(layout, metrics, bareBelow);
             boolean anyBare = false;
             for (boolean b : bare) anyBare |= b;
             if (!anyBare) return layout;
-            if (covered.folded()) return Windows.bareOverFold(layout, focused, bare, metrics, bareBelow);
             if (covered.shortened() && covered.scaleY < 1f && maxed == row)
                 return Windows.bareOverShorten(layout, bare, metrics, covered.scaleY);
             return layout;
+        }
+
+        /**
+         * The panes that stand bare: no rim, no corners. Each alone in its window ({@code bare}, by
+         * window index), and folded each whatever its window holds. Maximised over the room a pane
+         * is framed.
+         */
+        @NonNull
+        public Set<Long> bareIds(@NonNull boolean[] bare, @NonNull Windows.Metrics metrics) {
+            Set<Long> out = new HashSet<>();
+            if (maxed != row) return out;
+            boolean folded = covered != null && covered.folded();
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                if (p.column < 0) continue;
+                if (folded ? metrics.baresAlone(p.paneId) : p.column < bare.length && bare[p.column]) out.add(p.paneId);
+            }
+            return out;
         }
 
         /** Whether pane {@code id} is placed and not folded away under the keyboard. */
