@@ -27,6 +27,7 @@
 #         yes, run again with CUT_OK=1 and tell the session that is cutting; an abandoned cut
 #         goes with scripts/cut-prerelease.sh --discard.
 # Exit 4: BRANCH got a new commit while this waited, so nothing was merged: review it, run again.
+# Exit 5: BRANCH's head has no review stamp with the verdict merge (pre-merge-review skill).
 #
 # After a push it prints what CI's unit tests last said about the branch
 # (scripts/unit-tests-status.sh): the gate runs only the contract tests and your patterns, and the
@@ -66,6 +67,21 @@ fi
 for tool in python3 timeout; do
     command -v "$tool" > /dev/null || { echo "$tool is missing (timeout comes with coreutils)" >&2; exit 64; }
 done
+
+# The main working branch takes a commit only with a review stamp on it (the pre-merge-review skill).
+# hooks/review-gate.py asks the same of the command as typed; a path or a branch it cannot read
+# there is plain here.
+if [ "$here" = "$(git config --get claude.mainBranch)" ] && ! git merge-base --is-ancestor "$sha" HEAD \
+    && ! git config --get-all claude.noReviewBranch | grep -qxF -- "${branch#origin/}"; then
+    python3 -Ic '
+import json, sys
+r = json.load(open(sys.argv[1]))
+sys.exit(not (r.get("kind") in ("skip", "asset", "small") or (r.get("kind"), r.get("verdict")) == ("review", "merge")))
+' "${CX_STATE:-$HOME/.local/state/cx}/stamps/$sha" 2> /dev/null || {
+        echo "${sha:0:10} ($branch) has no review stamp that lets it in: NOT merged. Follow the pre-merge-review skill." >&2
+        exit 5
+    }
+fi
 
 # The queue: one lock for the repo, since there is one worktree to check in. python3 takes it, on
 # this shell's fd 9, because macOS has no flock command. Children get no lock (9>&-): a Gradle
