@@ -109,9 +109,17 @@ final class AiSection implements SetupSection {
         into.addView(strips, SetupUi.matchWrap(SetupUi.dp(context, 12)));
         // The key comes from the clipboard at a tap, so no keyboard has to rise over the page.
         TextView key = link(context, into);
-        Runnable show = () -> key.setText(picks.assistantKey.isEmpty() ? context.getString(
-            FirstTimeSetupPlan.keepsService(picks) ? R.string.first_setup_installed : R.string.flow_ai_key_paste)
-            : context.getString(R.string.first_setup_key_pasted, keyTail(picks.assistantKey)));
+        int plain = key.getCurrentTextColor();
+        Runnable show = () -> {
+            boolean pasted = !picks.assistantKey.isEmpty();
+            // The service in use has its key: a tap must not write whatever was copied last over it.
+            boolean kept = !pasted && FirstTimeSetupPlan.keepsService(picks);
+            key.setText(pasted ? context.getString(R.string.first_setup_key_pasted, keyTail(picks.assistantKey))
+                : context.getString(kept ? R.string.first_setup_installed : R.string.flow_ai_key_paste));
+            key.setClickable(!kept);
+            key.setFocusable(!kept);
+            key.setTextColor(kept ? SetupUi.onSurfaceVariant(into) : plain);
+        };
         key.setOnClickListener(view -> {
             String pasted = clipboardText(context);
             if (!pasted.isEmpty()) picks.assistantKey = pasted;
@@ -172,6 +180,8 @@ final class AiSection implements SetupSection {
             View strip = FlowRows.pills(context, labels, picked >= start && picked < end ? picked - start : -1,
                 index -> {
                     picks.assistantProvider = providers.get(base + index).id;
+                    // A key pasted for another service is not this one's.
+                    if (FirstTimeSetupPlan.keepsService(picks)) picks.assistantKey = "";
                     changed.run();
                     strips.post(() -> renderProviders(strips, providers, picks, changed));
                 });
