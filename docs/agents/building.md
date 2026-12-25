@@ -20,7 +20,9 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
   `--tests`. The whole suite across modules, matching CI, runs through `scripts/full-suite.sh`
   (or `FULL_SUITE=1 gradle-slot testDebugUnitTest`), at merge time, in the background.
 - `gradle-slot :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
-- `gradle-slot lintDebug`: Android lint.
+- `gradle-slot :app:lintDebug`: Android lint, errors only (about 3 minutes; CI runs it nightly after the
+  unit tests). `:app:updateLintBaselineDebug` records what is there: only for a finding that is wrong
+  or by design.
 - `gradle-slot :app:verifyReleaseHardening`: release build safety settings.
 - `-Pghostty=true` on any of these builds the Fast terminal engine (libghostty-vt, pinned tarball,
   arm64-v8a and x86_64 only) and its tests' host library; it needs Zig 0.17 and the NDK. Without it
