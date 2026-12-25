@@ -644,6 +644,21 @@ public class LinuxWindowsControllerFixedPaneTest {
         assertEquals(sent, configures.size());
     }
 
+    /** Emulator, 12-25: a terminal's cursor stood on its last row, and wallpaper showed in the room its pane grew into. */
+    @Test
+    public void aRowOfManyColoursLeavesTheAppsLastColour() throws Exception {
+        tileOf(6L, 0);
+        callback.onWindowEdgeRows(6L, 0, 0xFF1D2021);
+        callback.onWindowEdgeRows(6L, 0, 0);
+        idle();
+        assertEquals(0xFF1D2021, frame.appGround());
+
+        tileOf(7L, FIXED_FLAGS);
+        callback.onWindowEdgeRows(7L, 0, 0xFF1D2021);
+        idle();
+        assertEquals("a Fixed window stands in its glass", 0, frame.appGround());
+    }
+
     /** What must not change: a resizable window fills its tile whatever it drew. */
     @Test
     public void aMainWindowInATileFillsIt() throws Exception {

@@ -110,13 +110,15 @@ final class TopSpot {
     private int mCardGapToPx;
 
     @NonNull private final FadingView mShown;
+    /** Runs at each step of the spot's fade, and when it has gone. */
+    @NonNull private Runnable mFades = () -> { };
 
     TopSpot(@NonNull View view, @NonNull java.util.function.DoubleSupplier cornerPx,
             @NonNull java.util.function.IntConsumer inset) {
         mView = view;
         mCornerPx = cornerPx;
         mInset = inset;
-        mShown = new FadingView(view, this::fadeFar, this::letGlassGo);
+        mShown = new FadingView(view, this::fadeFar, this::gone);
         mDensity = view.getResources().getDisplayMetrics().density;
     }
 
@@ -345,6 +347,16 @@ final class TopSpot {
     /** The far card comes and goes with the spot. */
     private void fadeFar() {
         if (mFar != null) mFar.setAlpha(mView.getAlpha());
+        mFades.run();
+    }
+
+    private void gone() {
+        letGlassGo();
+        mFades.run();
+    }
+
+    void setFadeListener(@NonNull Runnable fades) {
+        mFades = fades;
     }
 
     void attached() {
