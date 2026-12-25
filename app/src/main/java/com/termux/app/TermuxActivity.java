@@ -8912,6 +8912,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // The stack's margin and the dock's foot are written from this number by the stack pass.
         if (changed && mTermuxActivityRootView != null) mTermuxActivityRootView.requestLayout();
+        // A side Dock and the windows beside it do not ride the keyboard, so they take the band in
+        // this layout: a pass later, they stood a band short, or long, for a frame.
+        if (changed && mControlBarLayout != null && mControlBarLayout.isRail()) mControlBarLayout.sync();
     }
 
     /** How much shorter the system keyboard leaves the root ({@link KeyboardOverlayPolicy#systemImeTakePx}). */
