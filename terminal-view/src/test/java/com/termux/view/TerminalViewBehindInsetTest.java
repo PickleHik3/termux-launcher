@@ -95,6 +95,18 @@ public class TerminalViewBehindInsetTest {
         assertEquals(0, mView.getTopRow());
     }
 
+    /** A selection holds the view while output goes on under it; an earlier scroll is long over. */
+    @Test public void outputUnderAHeldViewIsNoScroll() {
+        scroll(-2);
+        mView.doScroll(null, 2);
+        mSession.emulator.toggleAutoScrollDisabled();
+        print(2);
+        assertEquals("held", -2, mView.getTopRow());
+        mSession.emulator.toggleAutoScrollDisabled();
+        mView.inputText("ls");
+        assertEquals(0, mView.getTopRow());
+    }
+
     /** One window has no pills: the second one's pills cover nothing of the first's scrolled lines. */
     @Test public void pillsThatComeOverAScrolledViewLeaveItsLastLineAboveThem() {
         mView.setTextBottomInsetPx(0);

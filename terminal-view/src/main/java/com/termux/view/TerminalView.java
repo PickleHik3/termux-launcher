@@ -1225,6 +1225,8 @@ public final class TerminalView extends View {
                 mTopRow = -rowsInHistory;
                 clearScrollOffset();
             } else {
+                // Held at the bottom, it is the output that takes the last lines down, not a finger.
+                if (mTopRow == 0 && rowShift > 0) mTopRowByHand = false;
                 mTopRow -= rowShift;
                 decrementYTextSelectionCursors(rowShift);
             }
