@@ -3536,6 +3536,30 @@ public class TilingDesktopTest {
         assertEquals("and closes", tall, hidden.getHeight());
     }
 
+    /**
+     * Emulator, 2026-12-25: a Dock at the side drops its column of apps as the keyboard opens, so the room
+     * turns wider on the way. The panes still end on the keyboard's top, not at once where they will land.
+     */
+    @Test public void aRoomThatTurnsWiderOnTheWayKeepsThePanesOnTheKeyboard() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(800f);
+        assertEquals("from where it stood", 2000f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1100, 1200));
+        idle();
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("half way", 1600f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("landed", 1200f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+    }
+
     /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
     @Test public void thePanesRideTheKeyboardDown() {
         TilingDesktop desktop = twoRows();

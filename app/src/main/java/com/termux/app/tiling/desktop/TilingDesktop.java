@@ -5655,7 +5655,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float bottom = opening ? keyboardUpRoomBottom() : keyboardDownRoomBottom();
         int ahead = width == mRoom.width() ? Math.round(bottom - mRoom.bottom) : roomChangePx;
         mKeyboardMoveRoomPx = ahead != 0 ? Math.abs(ahead) : mKeyboardMoveTravelPx;
-        mKeyboardMoveDownWidth = (opening ? ahead < 0 : ahead > 0) ? mRoom.width() : -1f;
+        mKeyboardMoveKnowsDown = opening ? ahead < 0 : ahead > 0;
+        mKeyboardMoveLandscape = screenLandscape();
         mKeyboardMoveDownBottom = opening ? mRoom.bottom : mRoom.bottom + ahead;
         // Until the view has that room, a pass or more from now, or the move ends without it.
         if (opening ? ahead < 0 : ahead > 0) renderForRoomAhead(ahead);
@@ -5668,12 +5669,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private float mKeyboardMoveRoomPx;
 
     /**
-     * The room's bottom with the keyboard down as it was counted before the running move, and the
-     * room's width then, px; the width is -1 where it was not known. Read while no keyboard-down
-     * room of this width has been seen.
+     * The room's bottom with the keyboard down as it was counted before the running move, whether it was
+     * known, and which way the screen stood. It holds for the whole move, over a room that turns wider or
+     * narrower on the way: a Dock at the side may lose a column to the keyboard. Read while no keyboard-down
+     * room of the width there is now has been seen.
      */
     private float mKeyboardMoveDownBottom;
-    private float mKeyboardMoveDownWidth = -1f;
+    private boolean mKeyboardMoveKnowsDown;
+    private boolean mKeyboardMoveLandscape;
 
     /** The keyboard's height the running move travels over, px; 0 at rest. */
     private int mKeyboardMoveTravelPx;
@@ -5690,11 +5693,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // (KeyboardMove#roomBottomPx), and the panes with it, with the air under them a bare window's
         // ground fills.
         // With no keyboard-down room for this width (started with the keyboard up, a width change
-        // while typing) it goes by what the Dock said as the move began; the view, not laid out for
+        // while typing or on the way) it goes by what the Dock said as the move began; the view, not laid out for
         // the taller room yet, else ended short of the Dock over bare wallpaper. Not told either, the
         // Dock's top is not known: the floor stays at the view's bottom, which never cuts a pane.
         boolean seenDown = mKeyboardDownRoomWidth == mRoom.width();
-        boolean knowsDown = seenDown || mKeyboardMoveDownWidth == mRoom.width();
+        boolean knowsDown = seenDown || mKeyboardMoveKnowsDown && mKeyboardMoveLandscape == screenLandscape();
         float down = seenDown ? keyboardDownRoomBottom() : mKeyboardMoveDownBottom;
         float roomTravel = mKeyboardMoveRoomPx;
         if (seenDown && mKeyboardUpRoomWidth == mRoom.width() && keyboardUpRoomBottom() < down) {
