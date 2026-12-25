@@ -2388,7 +2388,6 @@ public class Keyboard2View extends View
     super.onDetachedFromWindow();
   }
 
-  /** Draw borders and background of the key. */
   /** The foot every key stands on, px; 0 for flat caps. Local addition, see UPSTREAM.md. */
   private float _keyFootPx = 0f;
   private final Paint _raisedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2400,6 +2399,12 @@ public class Keyboard2View extends View
       return;
     _keyFootPx = px;
     invalidate();
+  }
+
+  /** The foot the keys stand on, px. */
+  public float getKeyFoot()
+  {
+    return _keyFootPx;
   }
 
   /** {@code color}, opaque, {@code share} of the way to the grey {@code level}. */
@@ -2430,6 +2435,7 @@ public class Keyboard2View extends View
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 
+  /** Draw borders and background of the key. */
   void drawKeyFrame(Canvas canvas, float x, float y, float keyW, float keyH,
       Theme.Computed.Key tc, boolean hasBackgroundOverride, int backgroundOverride,
       boolean hasBorderOverride, int borderOverride)

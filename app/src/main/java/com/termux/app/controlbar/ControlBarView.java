@@ -1008,6 +1008,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx, this::setTopInsetPx) : null;
         if (mTopSpot != null) mTopSpot.setGapSink(this::setCameraGap);
         mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
+        mRestInk = mKit.ownInk;
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
         mGesture = new BarGesture(mTouchSlop);
@@ -1804,7 +1805,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     void setClockFace(@NonNull String face) {
         if (mClockArt == null) {
             mClockArt = new DockClockArt(getContext());
-            mClockArt.setInk(mKit.ink);
+            mClockArt.setInk(mKit.keptInk(mRestInk));
             mReadingDrawer.setClockArt(mClockArt);
         }
         if (mClockArt.face() == com.termux.app.launcher.widget.builtin.ClockFace.fromKey(face)) return;
@@ -4922,7 +4923,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The bar's parts are pieces of {@code skin}'s plastic as far as it has come in. */
     void setRetroCase(@Nullable com.termux.app.chrome.RetroCaseSkin skin) {
         mKit.setSkin(skin);
-        if (skin != null) skin.follow(this);
+        if (skin == null) return;
+        skin.follow(this);
+        // The pills draw their content in the kit's ink from the row, a sibling of the bar.
+        skin.follow(mFoldRow);
     }
 
     /** The skin put on or took off its case: the readings' own displays come and go with it. */
@@ -4931,37 +4935,44 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
-    /** The bar's inks: {@code ink} for marks and tools, {@code accent} for what is lit. */
+    /** The ink the bar was given at a page's rest, never a crossing's blend. */
+    private int mRestInk;
+
     /** The ink alone, the accent kept: a crossing's blend, set on its frames, allocating nothing. */
     public void setInk(int ink) {
-        if (mKit.ink == ink) return;
-        mKit.ink = ink;
-        mKit.capsuleBacking = ReadingPill.backingColor(ink);
-        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
-        invalidate();
+        if (mKit.ownInk == ink) return;
+        mKit.ownInk = ink;
+        inksChanged();
     }
 
+    /** The bar's inks on its glass: {@code ink} for marks and tools, {@code accent} for what is lit. */
     public void setInks(int ink, int accent) {
         refreshSchemeRoles();
-        // The clock's face takes the ink at rest only: a crossing's blended inks would remake it each frame.
-        if (mClockArt != null && mClockArt.setInk(ink)) invalidate();
-        if (mKit.ink == ink && mKit.ownAccent == accent) return;
-        mKit.ink = ink;
+        mRestInk = ink;
+        if (mClockArt != null && mClockArt.setInk(mKit.keptInk(ink))) invalidate();
+        if (mKit.ownInk == ink && mKit.ownAccent == accent) return;
+        mKit.ownInk = ink;
         mKit.ownAccent = accent;
-        followLamp();
         // The pills draw their content in this ink from the row, a sibling of the bar.
         if (mFoldRow != null) mFoldRow.invalidate();
-        mKit.capsuleBacking = ReadingPill.backingColor(ink);
-        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
+        inksChanged();
+    }
+
+    private void inksChanged() {
+        followCase();
+        // The capsules' backing is the glass's, under the plastic where there is any.
+        mKit.capsuleBacking = ReadingPill.backingColor(mKit.ownInk);
+        mPlaceBacking = PlacePill.backingColor(mKit.ownInk, mKit.ownAccent, PLACE_TARGET);
         invalidate();
     }
 
     /** The accent the deck's bead and dots were last drawn in. */
     private int mDeckAccent;
 
-    /** The accent as far as the plastic has come in; the deck, which is kept drawn, takes its own once. */
-    private void followLamp() {
-        mKit.followLamp();
+    /** The inks as far as the plastic has come in; the clock's face and the deck, which are kept drawn, take theirs once. */
+    private void followCase() {
+        mKit.followCase();
+        if (mClockArt != null) mClockArt.setInk(mKit.keptInk(mRestInk));
         int kept = mKit.keptAccent();
         if (kept == mDeckAccent) return;
         mDeckAccent = kept;
@@ -5845,9 +5856,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return topCornerPx();
     }
 
-    /** The bar's ink. */
+    /** The bar's ink for a part of it that is a view of its own ({@link BarDrawKit#keptInk}). */
     int inkColour() {
-        return mKit.ink;
+        return mKit.keptInk(mKit.ownInk);
     }
 
     /**
@@ -6329,11 +6340,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
-        followLamp();
+        followCase();
         // The tint correction layer: one fill over the glass, under the parts, inside the outline
-        // the view clips to (the morph's, flush or floating).
-        if ((mTint >>> 24) != 0) {
+        // the view clips to (the morph's, flush or floating). It corrects the glass: over plastic there is none.
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        int tintAlpha = Math.round((mTint >>> 24) * (plastic == null ? 1f : 1f - plastic.share()));
+        if (tintAlpha != 0) {
             mTintPaint.setColor(mTint);
+            mTintPaint.setAlpha(tintAlpha);
             if (mTopSpot != null && mGapToPx > mGapFromPx && (mCardBefore || mCardAfter)) {
                 // Split round the camera: the tint lies on the cards only, as their glass does.
                 float corner = topCornerPx();

@@ -64,20 +64,30 @@ final class BarDrawKit {
         return skin != null && skin.share() > 0f ? skin : null;
     }
 
-    /** The accent the bar was told, which its lamps are lit in where it is no equipment. */
-    int ownAccent;
+    /** The ink and accent the bar was told, chosen on its glass: what it wears where it is no equipment. */
+    int ownInk = ink;
+    int ownAccent = accent;
 
-    /** {@link #accent} for this frame: the bar's own, turning into the case's lamp as the plastic comes in. */
-    void followLamp() {
+    /** {@link #ink} and {@link #accent} for this frame: the bar's own, turning into the case's print and lamp as the plastic comes in. */
+    void followCase() {
         com.termux.app.chrome.RetroCaseSkin skin = plastic();
+        ink = skin == null ? ownInk : ColorUtils.blendARGB(ownInk, skin.worn().ink, skin.share());
         accent = skin == null ? ownAccent : ColorUtils.blendARGB(ownAccent, skin.worn().lit, skin.share());
     }
 
-    /** The accent for what is kept drawn and not made again per frame: it changes over once, midway. */
-    int keptAccent() {
-        com.termux.app.chrome.RetroCaseSkin skin = plastic();
-        return skin == null || skin.inFront() == null ? ownAccent : skin.worn().lit;
+    /** {@code glassInk} for what is kept drawn and not made again per frame: it changes over once, midway. */
+    int keptInk(int glassInk) {
+        return mSkin == null ? glassInk : mSkin.inkOn(glassInk);
     }
+
+    /** The accent for the same; on a display, the display's. */
+    int keptAccent() {
+        if (mOnDisplay) return accent;
+        return mSkin == null ? ownAccent : mSkin.lampOn(ownAccent);
+    }
+
+    /** Whether what is drawn now stands on a display ({@link #beginDisplay}). */
+    private boolean mOnDisplay;
 
     /** The inks the bar goes back to after {@link #beginDisplay}. */
     private int mInkOutside;
@@ -90,6 +100,7 @@ final class BarDrawKit {
 
     /** What is drawn until {@link #endDisplay} glows on a display's glass, all of it in the display's one colour. */
     void beginDisplay(@NonNull com.termux.app.chrome.RetroCaseSkin skin) {
+        mOnDisplay = true;
         mInkOutside = ink;
         mAccentOutside = accent;
         mTertiaryOutside = tertiary;
@@ -104,6 +115,7 @@ final class BarDrawKit {
 
     void endDisplay() {
         glow = 0;
+        mOnDisplay = false;
         ink = mInkOutside;
         accent = mAccentOutside;
         tertiary = mTertiaryOutside;

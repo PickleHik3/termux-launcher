@@ -279,12 +279,13 @@ final class WorkspaceReelDrawer {
             drawFlat(canvas, motion);
             return;
         }
-        if (mShader == null || mShaderInk != mKit.ink) {
-            int opaque = mKit.ink | 0xFF000000;
-            int clear = mKit.ink & 0x00FFFFFF;
+        int kept = mKit.keptInk(mKit.ownInk);
+        if (mShader == null || mShaderInk != kept) {
+            int opaque = kept | 0xFF000000;
+            int clear = kept & 0x00FFFFFF;
             mShader = new LinearGradient(0f, 0f, 1f, 0f, new int[] {clear, opaque, opaque, clear}, MASK_STOPS,
                 Shader.TileMode.CLAMP);
-            mShaderInk = mKit.ink;
+            mShaderInk = kept;
         }
         float position = motion.position();
         int last = motion.count() - 1;

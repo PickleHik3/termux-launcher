@@ -487,11 +487,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** What the bar needs from the activity; at most a handful of methods. */
     public interface Host {
-        /** The equipment the bar is dressed as while a screen effect is on; null for a bar without one. */
-        @Nullable default com.termux.app.chrome.RetroCaseSkin retroCase() {
-            return null;
-        }
-
         /** How many Home pages there are. */
         int homePageCount();
 
@@ -795,7 +790,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHost = host;
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
-        mView.setRetroCase(host.retroCase());
         // An item's room follows the screen's width: a rotation or a fold re-reads which sources its form needs.
         mView.setOnConfiguration(this::syncStatusItems);
         mFolderBar = mView;
@@ -1265,7 +1259,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int peek = handle && draws ? View.VISIBLE
             : !handle && mKeyboardPeek.getVisibility() == View.GONE ? View.GONE : View.INVISIBLE;
         if (mKeyboardPeek.getVisibility() == peek) return;
-        if (peek == View.VISIBLE) mKeyboardPeek.setInks(mHost.ink(), lampAccent());
+        if (peek == View.VISIBLE) mKeyboardPeek.setInks(partInk(), lampAccent());
         mKeyboardPeek.setVisibility(peek);
     }
 
@@ -2899,7 +2893,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int fullHandle = mFull.handleShown() && !mRaised && !mGoingDown && !mSearchShown ? View.VISIBLE : View.GONE;
         if (mHandle.getVisibility() != fullHandle) {
             // Dressed before it first shows: the scheme's ink now, the look's glass once it has a size.
-            if (fullHandle == View.VISIBLE) mHandle.setPillInk(mHost.ink());
+            if (fullHandle == View.VISIBLE) mHandle.setPillInk(partInk());
             mHandle.setVisibility(fullHandle);
         }
     }
@@ -3300,18 +3294,39 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.tint.refresh();
     }
 
-    /** What the bar's own parts light in: the lamp of the equipment it is dressed as, else the accent. */
-    private int lampAccent() {
-        com.termux.app.chrome.RetroCaseSkin skin = mHost.retroCase();
-        com.termux.app.chrome.RetroCase worn = skin == null ? null : skin.inFront();
-        return worn == null ? mHost.accent() : worn.lit;
+    /** The ink of the bar's parts that are views of their own and blend nothing. */
+    private int partInk() {
+        return mRetroCase == null ? mHost.ink() : mRetroCase.inkOn(mHost.ink());
     }
 
-    /** The equipment the bar is dressed as changed ({@link Host#retroCase}). */
+    /** What they light in: the lamp of the equipment the bar is dressed as, else the accent. */
+    private int lampAccent() {
+        return mRetroCase == null ? mHost.accent() : mRetroCase.lampOn(mHost.accent());
+    }
+
+    @Nullable private com.termux.app.chrome.RetroCaseSkin mRetroCase;
+
+    /** The equipment the bar is dressed as while a CRT is on. Not on the Host: the host sets it once. */
+    public void setRetroCase(@NonNull com.termux.app.chrome.RetroCaseSkin skin) {
+        mRetroCase = skin;
+        mView.setRetroCase(skin);
+        if (mTopBar != null) mTopBar.setRetroCase(skin);
+    }
+
+    /** What {@link #setRetroCase} gave put on or took off its case. */
     public void retroCaseChanged() {
         mView.retroCaseChanged();
         if (mTopBar != null) mTopBar.retroCaseChanged();
         reink();
+        retroCaseTurned();
+    }
+
+    /** The case came to the front of a slide or left it: the parts that blend nothing change over ({@link #partInk}). */
+    public void retroCaseTurned() {
+        mKeyboardPeek.setInks(partInk(), lampAccent());
+        mHandle.setPillInk(partInk());
+        if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
+        if (mDockLine != null) mDockLine.setInk(partInk());
     }
 
     /**
@@ -3422,7 +3437,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
         } else {
             // Not laid out yet: its first layout cuts the glass, and it shows in ink until then.
-            mHandle.undressPill(mHost.ink());
+            mHandle.undressPill(partInk());
         }
     }
 
@@ -3439,7 +3454,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
         dressHandle();
-        mKeyboardPeek.setInks(mHost.ink(), lampAccent());
+        mKeyboardPeek.setInks(partInk(), lampAccent());
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
             if (keyboardHandleShown() && mPeekRides && !mSheetBehind) {
@@ -3823,7 +3838,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mTopBar != null) return;
         // The same Dock, standing in the top spot: its taps run what the Dock's run.
         ControlBarView bar = ControlBarView.topSpot(mView.getContext(), this);
-        bar.setRetroCase(mHost.retroCase());
+        bar.setRetroCase(mRetroCase);
         float density = mView.getResources().getDisplayMetrics().density;
         android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, StatusPlacement.topBarHeightPx(mFrontTopDp, density),
@@ -4202,7 +4217,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
         if (place != null) {
             line.setPlace(place);
-            line.setInk(mHost.ink());
+            line.setInk(partInk());
             if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
             line.setTranslationY(place.top + raiseDownPx());
             sizeLine(line, place);

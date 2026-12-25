@@ -64,13 +64,14 @@ final class ReadingDrawer {
         com.termux.app.statusbar.WeatherIcons.Icon sky = glyphs == null ? null : glyphs.sky();
         if (mSky == null || sky == null) return;
         boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
-        if (sky == mSkyIcon && mKit.accent == mSkyAccent && lightInk == mSkyLightInk) return;
+        int accent = mKit.keptAccent();
+        if (sky == mSkyIcon && accent == mSkyAccent && lightInk == mSkyLightInk) return;
         mSkyIcon = sky;
-        mSkyAccent = mKit.accent;
+        mSkyAccent = accent;
         mSkyLightInk = lightInk;
         mSky.set(sky, com.termux.app.statusbar.WeatherIcons.Set.FILLED,
             com.termux.app.statusbar.WeatherPalette.of(com.termux.app.statusbar.WeatherPalette.Mode.FULL,
-                mKit.accent, mKit.ink, mKit.accent));
+                accent, mKit.ink, accent));
     }
 
     /** Draws the weather's icon in {@code cell}: the sky {@code glyphs} carries, or the plain cloud. */
@@ -1172,12 +1173,13 @@ final class ReadingDrawer {
         com.termux.app.statusbar.WeatherIconDrawable[] skies = mHourSkies;
         if (skies == null) return;
         boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
-        if (mHourSkiesFor == mDockWeather && mHourSkyAccent == mKit.accent && mHourSkyLightInk == lightInk) return;
+        int accent = mKit.keptAccent();
+        if (mHourSkiesFor == mDockWeather && mHourSkyAccent == accent && mHourSkyLightInk == lightInk) return;
         mHourSkiesFor = mDockWeather;
-        mHourSkyAccent = mKit.accent;
+        mHourSkyAccent = accent;
         mHourSkyLightInk = lightInk;
         com.termux.app.statusbar.WeatherPalette palette = com.termux.app.statusbar.WeatherPalette.of(
-            com.termux.app.statusbar.WeatherPalette.Mode.QUIET, mKit.accent, mKit.ink, mKit.accent);
+            com.termux.app.statusbar.WeatherPalette.Mode.QUIET, accent, mKit.ink, accent);
         for (int i = 0; i < skies.length && i < mDockWeather.hours.size(); i++) {
             skies[i].set(mDockWeather.hours.get(i).sky, com.termux.app.statusbar.WeatherIcons.Set.LINE, palette);
         }

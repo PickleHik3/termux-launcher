@@ -17,7 +17,8 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
    off-switch: there is no setting of its own.
 2. **One skin paints it** (`RetroCaseSkin`, one per window). A surface never draws plastic itself:
    it asks for a piece by what it is, a slab, a well, a key, a display or a cabinet. A new Dock
-   widget therefore picks one of the five and is done.
+   reading gets its display by itself; a new thing to press draws `drawKey`, moves its print by
+   `printShiftPx` and prints in `litInk` while lit, as `ToolDrawer` does.
    - *Slab*: the Dock, top row, status bar, keyboard bed.
    - *Well*: what holds icons (the pinned and frequent apps).
    - *Key*: what a finger presses; lit in the lamp's colour while it is on.
@@ -26,6 +27,11 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
 3. **It follows the slide.** `RetroCaseSkin#share` is 0 on Home and 1 on a Workspace, from the same
    place the veil's fade came from, and the pieces fade over the glass by it. Home's Dock and
    widgets stay glass; a Float there keeps its cabinet.
+   The Dock's ink is chosen on its glass, which says nothing of the plastic: a pale ink over a dark
+   wallpaper is unreadable on a light case. So `BarDrawKit#followCase` turns the bar's own ink and
+   accent into the case's print and lamp by the same share. What is not drawn again on each frame
+   (the clock's face, the keyboard's handle, a title line) changes over once, midway
+   (`RetroCaseSkin#inkOn`, `lampOn`).
 4. **The lines are the panes' own.** With a case worn the screen veil's share is 0 and each pane
    draws its lines, as a Float on Home always did. A pane that is no terminal (a Linux window, the
    Display) borrows the veil's painter for its own box (`RetroVeilView#drawOver`). A bare window's

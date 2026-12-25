@@ -751,7 +751,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         // The sheets under the bars, the Dock and a keyboard that was up stand behind the pages'
         // layer, on the wallpaper itself.
         for (int id : new int[] {R.id.ground_strip,
-                R.id.terminal_status_bar_background, R.id.retro_veil}) {
+                R.id.terminal_status_bar_background, R.id.retro_ground, R.id.retro_veil}) {
             View sheet = mHost.findView(id);
             if (sheet != null)
                 mHidden.add(new HiddenLayer(sheet));

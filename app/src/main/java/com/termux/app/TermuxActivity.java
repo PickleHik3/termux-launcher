@@ -11263,7 +11263,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A row of the control bar's card wears the bar's ink, on the bar's glass.
         boolean onBar = mAzScrubRowView == mAzJoinedRowView && mControlBar != null;
         if (onBar) {
-            letterInk = new ControlBarHost().ink();
+            letterInk = retroCase().inkOn(controlBarInk());
             glass = null;
         }
         if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
@@ -19304,7 +19304,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
             return;
-        String retroEffect = mPreferences.getTerminalRetroEffect();
+        // Before Android 13 no effect is drawn, so nothing is dressed for one either.
+        String retroEffect = com.termux.app.terminal.PaneRetroEffect.available()
+            ? mPreferences.getTerminalRetroEffect() : com.termux.app.terminal.PaneRetroStyle.NONE.id();
         // The Material CRT glows in the theme's primary: read before any screen is built with it.
         com.termux.app.terminal.PaneRetroStyle.setMaterialPrimary(
             com.google.android.material.color.MaterialColors.getColor(this,
@@ -19347,7 +19349,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!changed) return;
         syncRetroVeil();
         if (mControlBar != null) mControlBar.retroCaseChanged();
+        inkLettersOnBar();
         syncKeyboardColours();
+    }
+
+    /** The A to Z letters on the bar's card are printed on it as its own marks are. */
+    private void inkLettersOnBar() {
+        if (mControlBar == null || mAzScrubRowView == null || mAzScrubRowView != mAzJoinedRowView) return;
+        int ink = retroCase().inkOn(controlBarInk());
+        if (mAzScrubRowView.getCurrentTextColor() != ink) mAzScrubRowView.setTextColor(ink);
     }
 
     @Nullable private com.termux.app.chrome.RetroVeilView mRetroVeil;
@@ -19387,7 +19397,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A set's lines are its screen's own: over plastic there are none.
         mRetroVeil.setShare(retroCase().worn() != null ? 0f
             : com.termux.app.chrome.WorkspaceGround.share(mStackPosition));
-        retroCase().setShare(com.termux.app.chrome.WorkspaceGround.share(mStackPosition));
+        com.termux.app.chrome.RetroCaseSkin skin = retroCase();
+        com.termux.app.chrome.RetroCase before = skin.inFront();
+        skin.setShare(com.termux.app.chrome.WorkspaceGround.share(mStackPosition));
+        if (skin.inFront() != before) {
+            if (mControlBar != null) mControlBar.retroCaseTurned();
+            inkLettersOnBar();
+        }
         syncRetroGround();
         armWorkspaceGround();
     }
@@ -25447,6 +25463,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
             }));
+        mControlBar.setRetroCase(retroCase());
         mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(() -> controlBarTint(false));
@@ -27017,10 +27034,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Rect stands = new Rect(left, upper, right, bottom);
         int below = mGroundStrip == null ? 0 : mGroundStrip.belowAt(stands);
         int lookHere = below == 0 ? look : look * 31 + below;
-        // On a Workspace under a screen effect the bar is plastic, whatever stands under it.
-        com.termux.app.chrome.RetroCase plastic = here.kind == com.termux.app.page.PageKind.HOME
-            || here.kind == com.termux.app.page.PageKind.ASSISTANT ? null : retroCase().worn();
-        if (plastic != null) return plastic.bed;
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
         // The frame is sampled at screen x plus the wallpaper's pan: each page at its own.
         com.termux.app.controlbar.ControlBarLegibility.RectMeasure measure = (l, t, r, b) ->
@@ -27277,10 +27290,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int accent() {
             return resolveAzGestureAccentColor();
-        }
-
-        @NonNull @Override public com.termux.app.chrome.RetroCaseSkin retroCase() {
-            return TermuxActivity.this.retroCase();
         }
 
         @Override public void openOverview() {

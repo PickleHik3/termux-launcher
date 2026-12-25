@@ -76,6 +76,18 @@ public final class RetroCaseSkin {
         return mShare >= 0.5f ? mCase : null;
     }
 
+    /** {@code glassInk} for what is not drawn again on each frame of a slide: the case's print from halfway in. */
+    public int inkOn(int glassInk) {
+        RetroCase front = inFront();
+        return front == null ? glassInk : front.ink;
+    }
+
+    /** {@code accent} for the same: the case's lamp from halfway in. */
+    public int lampOn(int accent) {
+        RetroCase front = inFront();
+        return front == null ? accent : front.lit;
+    }
+
     /** How much of the case shows now, 0 for none. */
     public float share() {
         return mCase == null ? 0f : mShare;
@@ -142,7 +154,6 @@ public final class RetroCaseSkin {
         layer(canvas, at, top + edge, height - foot - edge, lit ? c.lit : c.key, shape);
     }
 
-    /** {@code shape} pressed into {@code height} px from {@code down} px below its own top. */
     /**
      * How far what is printed on a key moves from the middle of its box, px (down positive), to stand in the
      * middle of the face {@link #drawKey} draws: up from the foot, or down onto it while it is pressed.
@@ -152,6 +163,7 @@ public final class RetroCaseSkin {
         return (down ? 0.5f : -0.5f) * FOOT_DP * mDensity * mShare;
     }
 
+    /** {@code shape} pressed into {@code height} px from {@code down} px below its own top. */
     private void layer(@NonNull Canvas canvas, @NonNull RectF at, float down, float height, int colour,
                        @NonNull Shape shape) {
         mFill.setColor(colour);

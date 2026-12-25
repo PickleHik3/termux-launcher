@@ -573,7 +573,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** What lines a pane that is no terminal while the panes stand in cabinets; its look may have changed. */
     void setRetroLines(@Nullable com.termux.app.chrome.RetroVeilView lines) {
         mRetroLines = lines;
-        for (Page page : mPages.values()) for (PaneFrame frame : page.mFrames.values()) frame.invalidate();
+        for (Page page : mPages.values()) {
+            for (PaneFrame frame : page.mFrames.values()) frame.invalidate();
+            for (FloatFrame floating : page.mFloats.mFrames.values()) floating.mContent.invalidate();
+        }
+        for (FloatFrame floating : mPinned.mFrames.values()) floating.mContent.invalidate();
         if (mHomeFloats != null) for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.mContent.invalidate();
     }
 
@@ -7927,11 +7931,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @NonNull private final RectF mCovered = new RectF();
 
-        /**
-         * What the content covers of the box as it is shown, into {@code out}: its place with its
-         * shift ({@link #setContentShift}), cut to its room beside the title bar. False when the
-         * frame holds none.
-         */
         /** Where the screen effect's lines lie on this pane: its picture, or all of a bare one's glass round a window. */
         private boolean linedBox(@NonNull RectF out) {
             if (!mBare || mGround == GROUND_SHELL) return contentCovers(out);
@@ -7939,6 +7938,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return true;
         }
 
+        /**
+         * What the content covers of the box as it is shown, into {@code out}: its place with its
+         * shift ({@link #setContentShift}), cut to its room beside the title bar. False when the
+         * frame holds none.
+         */
         private boolean contentCovers(@NonNull RectF out) {
             View content = mLeaving && terminal() == null || getChildCount() == 0 ? null : getChildAt(0);
             if (content == null) return false;
