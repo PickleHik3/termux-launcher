@@ -117,12 +117,13 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
     /**
      * Whether the outline is drawn: as its switch says, and until that is moved on a Bare Terminal
      * alone. With no card and a palette ground the wallpaper may swallow, an idle prompt would
-     * leave nothing to show where the widget stands.
+     * leave nothing to show where the widget stands. Read from what is chosen, as the switch is:
+     * a Bare Terminal on its stand-in card (high-contrast text) keeps the line the switch shows.
      */
     boolean isOutlined() {
         String stored = config().getString(KEY_OUTLINE);
         if (ConfigField.ON.equals(stored)) return true;
-        return !ConfigField.OFF.equals(stored) && isBare();
+        return !ConfigField.OFF.equals(stored) && bareChosen();
     }
 
     /** The outline goes over the pane, which fills the card with its own ground. */
@@ -326,7 +327,11 @@ public final class TerminalWidgetView extends BuiltinWidgetView implements Hoste
         scheduleRedress();
     }
 
-    @Override protected void onCornerChanged() { scheduleRedress(); }
+    @Override protected void onCornerChanged() {
+        // The outline follows a Corners slider with the card's own clip.
+        invalidate();
+        scheduleRedress();
+    }
 
     private void scheduleRedress() {
         removeCallbacks(redressPane);
