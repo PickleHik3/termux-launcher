@@ -19,6 +19,12 @@ final class DockPlate extends RectF {
     boolean holdsTool;
 
     /**
+     * Whether it is a display down a rail on a CRT's case: it fills its column but for half a gap at
+     * each side, so displays stand as far apart sideways as they do down the rail.
+     */
+    boolean fillsColumn;
+
+    /**
      * The pinned apps' capsule this one-line plate stands beside, which it is drawn as tall and as
      * round as ({@link #matchApps}), as the room it keeps from the plate's own edges, so that it
      * goes where the plate goes; NaN while it stands beside none.

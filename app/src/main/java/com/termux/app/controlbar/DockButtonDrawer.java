@@ -274,7 +274,8 @@ final class DockButtonDrawer {
         // breadth is the width: the plate runs from its first cell to its last, top to bottom.
         boolean down = pill instanceof DockPlate && ((DockPlate) pill).down;
         float line = ((down ? pill.width() : pill.height()) - (lines - 1) * gap) / lines;
-        float half = Math.min(plateHeightPx, line) / 2f;
+        boolean fills = pill instanceof DockPlate && ((DockPlate) pill).fillsColumn;
+        float half = Math.min(fills ? line - gap : plateHeightPx, line) / 2f;
         float inset = line / 2f - half;
         if (down) out.set(pill.left + inset, pill.top, pill.right - inset, pill.bottom);
         else out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);

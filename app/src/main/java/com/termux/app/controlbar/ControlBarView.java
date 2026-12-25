@@ -3324,6 +3324,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         if (mKit.dressed() && !rows.home) {
             mStatusItems.placeWindows(0, mButtonPills, 0, 0f, gap, true);
+            for (int i = 0; i < mButtonPills.size(); i++) {
+                RectF plate = mButtonPills.get(i);
+                if (plate instanceof DockPlate) ((DockPlate) plate).fillsColumn = holdsReadingsOnly(plate);
+            }
         }
         // The columns' band is where buttons take a press, all along the rail.
         if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);

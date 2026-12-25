@@ -116,4 +116,24 @@ public class StatusItemCellsPlateTest {
         assertEquals("the bar's corner is known after it is placed", 18f, cells.get(1).windowCorner, DELTA);
         assertEquals(200f + DockPlate.endPadPx(18f), cells.get(1).drawn.left, DELTA);
     }
+
+    @Test
+    public void downARailADisplayFillsItsColumn() {
+        StatusItemCells cells = new StatusItemCells();
+        cells.add(DockBlock.CLOCK, 0f, 0f, 90f, 200f);
+        cells.sizeLast(DockBlock.CLOCK, 1f, 2);
+        cells.add(DockBlock.CPU, 90f, 0f, 134f, 200f);
+        cells.sizeLast(DockBlock.CPU, 1f, 1);
+
+        cells.placeWindows(0, new ArrayList<>(), 0, 0f, 2f, true);
+        cells.shapeWindows(PLATE, 12f, 6f);
+
+        StatusItemCells.Cell clock = cells.get(0);
+        assertEquals("both its lines, and half a gap free at each side", new RectF(1f, 0f, 89f, 200f), clock.window);
+        assertEquals("what fills them stands in from the glass's edge", 7f, clock.drawn.left, DELTA);
+        assertEquals(83f, clock.drawn.right, DELTA);
+        StatusItemCells.Cell cpu = cells.get(1);
+        assertEquals("a gap from the next column's", new RectF(91f, 0f, 133f, 200f), cpu.window);
+        assertEquals("a number keeps its whole cell to fit in", cpu.rect, cpu.drawn);
+    }
 }

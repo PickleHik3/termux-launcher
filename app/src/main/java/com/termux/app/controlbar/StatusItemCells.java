@@ -127,7 +127,8 @@ final class StatusItemCells {
             }
             if (onPlate || cell.rect.isEmpty()) continue;
             cell.plate = new DockPlate(cell.rect.left, cell.rect.top - airPx, cell.rect.right,
-                cell.rect.bottom + airPx, down ? 1 : cell.lines, gapPx, down);
+                cell.rect.bottom + airPx, cell.lines, gapPx, down);
+            cell.plate.fillsColumn = down;
         }
     }
 
@@ -141,7 +142,13 @@ final class StatusItemCells {
             plate.cornerPx = cornerPx;
             cell.windowCorner = DockButtonDrawer.pillShape(plate, plateHeightPx, cell.window);
             changed = true;
-            if (plate.down) continue;
+            if (plate.down) {
+                if (cell.lines > 1) {
+                    cell.drawn.left = cell.window.left + edgePx;
+                    cell.drawn.right = cell.window.right - edgePx;
+                }
+                continue;
+            }
             cell.padStart = cell.padEnd = DockPlate.endPadPx(cell.windowCorner);
             cell.takePads();
             // A line keeps to its middle; what fills several (a cover, a ring) stands in from the glass's edge.
