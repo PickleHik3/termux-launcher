@@ -3238,7 +3238,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences)) return;
         if (setupWizardComesFirst()) return;
         if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
-        if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
+        if (!homePageInFront()) return;
         com.termux.app.setup.GlassResetNudgeCard.showIfDue(this, mPreferences, () -> {
             // Mode back to System, then the window restyled for the new glass and colours.
             String mode = com.termux.app.surfaces.GlassReset.NIGHT_MODE_DEFAULT;
@@ -3259,7 +3259,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!com.termux.app.setup.AppearanceResetCard.isDue(mPreferences)) return;
         if (setupWizardComesFirst()) return;
         if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
-        if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
+        if (!homePageInFront()) return;
         com.termux.app.setup.AppearanceResetCard.showIfDue(this, mPreferences, () -> {
             // The notice waits until the editor this opens has closed: its scrim never covers it.
             mNoticeSequence.resetCardOpened();
@@ -3310,7 +3310,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mNoticeSequence.extraKeysBlocked(mPicker.isOpen() || mEditMode.isOpen())) return;
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
-                currentWallPage() == com.termux.app.page.PageKind.HOME,
+                homePageInFront(),
                 com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
                 setupWizardComesFirst(),
                 mSetupWizard != null && mSetupWizard.isCardSheetShowing())) return;
@@ -21547,6 +21547,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTilingDesktop != null && !mTilingDesktop.isWorkspaceInFront();
     }
 
+    /** Whether one of Home's own pages is in front: no Workspace over it, and not the AI page. */
+    private boolean homePageInFront() {
+        return homeInFrontNow() && currentWallPage() == com.termux.app.page.PageKind.HOME;
+    }
+
     /**
      * The keyboard put down by hand (its hide key, Back): in mouse mode it goes back behind the
      * touchpad rather than taking the frame the two share away.
@@ -27275,6 +27280,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // So does a widget edited in place: the edit is kept, as Done keeps it.
         if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
+        // The wall never left Home under the Workspace, so its settle does not bring the cards.
+        if (home && !was) showNoticesOnHomeArrival();
         if (mInAppKeyboard == null) return;
         // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
         // so unplugging on Home brings nothing back until the Workspace returns.
