@@ -61,7 +61,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 ## Every day
 <!-- asked: how do I copy text from a Linux app to my phone | shortcuts go to the Linux app not the launcher | switch windows -->
 
-- **Get to it** like any window: its mark in the Dock, a swipe across windows, or its card in
+- **Get to it** like any window: its mark in the Dock, a swipe on the Dock, or its card in
   Overview. Opening a Linux app or **Display** again brings it in front. **Go to Display** is an
   action like any other: put it on the in-app keyboard as a `tool:wall.display` key, or bind it in
   your keybinds file (`map ctrl+alt+d wall.display`, the leader then `D`); see
