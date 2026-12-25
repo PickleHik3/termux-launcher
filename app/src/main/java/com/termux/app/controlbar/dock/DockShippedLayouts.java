@@ -92,12 +92,6 @@ public final class DockShippedLayouts {
         TERMUX_APP.KEY_TRMX_BAR_READING, TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, TERMUX_APP.KEY_USE_AS,
         TERMUX_APP.KEY_TRMX_DRAWER_TOOL)));
 
-    /**
-     * The sets an install that has none takes, a new one above all. Raising it reaches nobody who has
-     * some: a Dock never edited is worked out at each start, from the sets its install adopted.
-     */
-    static final int NEW_SETS = DockLayoutDefaults.TILED_SETS;
-
     private DockShippedLayouts() {}
 
     /** The shipped layouts for Use as ({@code terminalOnly}), the status place and the two switches. */
@@ -185,7 +179,10 @@ public final class DockShippedLayouts {
                 preferences.setTrmxBarStatusPlace(StatusPlacement.TOP, StatusPlacement.TOP);
             }
             preferences.setTrmxDrawerToolShown(false);
-            file.edit().putInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, NEW_SETS).apply();
+            // The newest sets are drawn for the look a new install starts on: one that keeps an
+            // older look takes the first.
+            int sets = Math.max(DockLayoutDefaults.FIRST_SETS, file.getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS_SHIPPED, 0));
+            file.edit().putInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, sets).apply();
         }
 
         @NonNull

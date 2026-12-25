@@ -33,7 +33,7 @@ public final class DockLayoutDefaults {
     /** The sets of 2026-12-10, kept by the installs that adopted them. */
     static final int FIRST_SETS = 1;
     /** The sets of 2026-12-25, for new installs. */
-    static final int TILED_SETS = 2;
+    public static final int TILED_SETS = 2;
 
     /** The place chip's width in cells. */
     static final int CHIP_CELLS = 2;

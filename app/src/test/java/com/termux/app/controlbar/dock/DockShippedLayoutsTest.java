@@ -119,11 +119,11 @@ public class DockShippedLayoutsTest {
             id(ControlBarTool.NAVIGATION), id(ControlBarTool.SEARCH), id(ControlBarTool.KEYBOARD));
         String status = "TOP: chip marks cpu memory battery";
         for (UseAs useAs : new UseAs[] {UseAs.HOME, UseAs.TERMINAL_HOME}) {
-            DockLayouts set = DockShippedLayouts.derive(DockShippedLayouts.NEW_SETS, useAs, StatusPlacement.TOP, false, false);
+            DockLayouts set = DockShippedLayouts.derive(DockLayoutDefaults.TILED_SETS, useAs, StatusPlacement.TOP, false, false);
             assertEquals(useAs.name(), Arrays.asList("KEYBOARD_DOWN: apps", tools, status),
                 shown(set.of(DockLayoutKind.TERMINAL)));
         }
-        DockLayouts terminal = DockShippedLayouts.derive(DockShippedLayouts.NEW_SETS, UseAs.TERMINAL, StatusPlacement.TOP, false, false);
+        DockLayouts terminal = DockShippedLayouts.derive(DockLayoutDefaults.TILED_SETS, UseAs.TERMINAL, StatusPlacement.TOP, false, false);
         assertEquals("no apps in Terminal only", Arrays.asList(tools, status), shown(terminal.of(DockLayoutKind.TERMINAL)));
         assertEquals("Linux apps reach Mouse mode",
             Arrays.asList(tools.replace("pane.float", id(ControlBarTool.MOUSE_MODE)), status),
@@ -132,7 +132,7 @@ public class DockShippedLayoutsTest {
 
     @Test
     public void everyDockOfEverySetIsWithinTheLimits() {
-        for (int sets = DockLayoutDefaults.FIRST_SETS; sets <= DockShippedLayouts.NEW_SETS; sets++)
+        for (int sets = DockLayoutDefaults.FIRST_SETS; sets <= DockLayoutDefaults.TILED_SETS; sets++)
             for (UseAs useAs : UseAs.values())
                 for (String place : new String[] {StatusPlacement.TOP, StatusPlacement.DOCK, StatusPlacement.HIDDEN})
                     assertSame(sets + " " + useAs + " " + place, DockLimits.Reason.NONE, DockLimits.check(
