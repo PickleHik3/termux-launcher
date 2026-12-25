@@ -14,8 +14,8 @@
 
 ## The emulator
 
-The emulator is for screenshots and drivable checks; pong is the truth for motion and for what the
-emulator cannot show (below).
+The emulator is for screenshots, drivable checks and how a motion looks (`app-driver.sh film` on `office`
+or `omen`); pong is the truth for frame times and for what the emulator cannot show (below).
 Use the host's android-control skill (`ad`) rather than re-deriving the setup. What must hold:
 
 - An AVD such as `tl16`, with a GPU mode that survives the app's blur (swiftshader segfaults).
@@ -41,7 +41,8 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
 
 What the emulator cannot tell you:
 
-- **Jank.** `gfxinfo` on a software renderer reports every frame as janky. Judge motion on pong.
+- **Frame times.** `gfxinfo` on a software renderer reports every frame as janky, and a desktop GPU is not
+  the phone's: measure on pong.
 - **Dialogs.** A UI-bounds dump does not see dialog windows; screenshot and tap fresh coordinates.
 - **Microphone.** There is none; voice checks need pong.
 
