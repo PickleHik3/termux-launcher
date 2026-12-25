@@ -1,0 +1,185 @@
+Stop the renderer thread whenever its view goes, and let go of the view.
+
+Renderer::init() and destroy() asked `ctx` whether the renderer was running. The renderer thread sets
+it itself once EGL is up, tens of milliseconds after init() returned. A view that left its window
+before that was freed with its thread still running; the next view's renderer got the same memory, and
+two threads worked on one Renderer. Stopping it woke one of them, which unmapped the condition variable
+the other slept on, and pthread_join() then held Android's main thread for good. The launcher gets
+there on every reload of its look: the new page's view is attached, moved into its pane and attached
+again within a few milliseconds. The Java side can not know when the thread has got that far.
+
+The guard is now `thread`, which the caller's own thread sets. The lists the host's thread adds buffers
+to are ready before the renderer starts, and what init() made is released after the join, however far
+the thread got. The loop takes stateLock before its first check: upstream enters it without, so a
+wakeup sent between that check and the wait, destroy()'s among them, was lost.
+
+destroy() also lets go of the view and its class, and the thread of the ImageReader behind its default
+window. Upstream keeps all three, which costs a process with one activity little; here every reload of
+the look kept a whole activity and a thread.
+
+diff --git i/lorie/src/main/cpp/lorie/activity.cpp w/lorie/src/main/cpp/lorie/activity.cpp
+index 1be7b3c..8fb03b5 100644
+--- i/lorie/src/main/cpp/lorie/activity.cpp
++++ w/lorie/src/main/cpp/lorie/activity.cpp
+@@ -200,7 +200,7 @@ LorieViewResources::~LorieViewResources() {
+         connFd = -1;
+     }
+ 
+-    renderer.destroy();
++    renderer.destroy(env);
+ 
+     if (thiz) {
+         env->DeleteGlobalRef(thiz);
+diff --git i/lorie/src/main/cpp/lorie/lorie.h w/lorie/src/main/cpp/lorie/lorie.h
+index f70a735..9ce1249 100644
+--- i/lorie/src/main/cpp/lorie/lorie.h
++++ w/lorie/src/main/cpp/lorie/lorie.h
+@@ -328,6 +328,7 @@ struct Renderer {
+     EGLSurface defaultSfc = EGL_NO_SURFACE, sfc = EGL_NO_SURFACE;
+     EGLConfig cfg = nullptr;
+     ANativeWindow *defaultWin = nullptr, *win = nullptr;
++    struct AImageReader* defaultReader = nullptr; // defaultWin's, when it came from one
+     struct xorg_list addedBuffers{}, buffers{}, removedBuffers{};
+     volatile jint filtering = GL_NEAREST;
+ 
+@@ -410,7 +411,7 @@ struct Renderer {
+     volatile int* connFdPtr = nullptr;
+ 
+     void init(JNIEnv* env, jobject thiz);
+-    void destroy();
++    void destroy(JNIEnv* env);
+     void* initThread();
+     int getWakeupCondFd() const;
+     void setFiltering(jint f);
+diff --git i/lorie/src/main/cpp/lorie/renderer.cpp w/lorie/src/main/cpp/lorie/renderer.cpp
+index 3823105..e4b7267 100644
+--- i/lorie/src/main/cpp/lorie/renderer.cpp
++++ w/lorie/src/main/cpp/lorie/renderer.cpp
+@@ -186,15 +186,15 @@ static const EGLint ctxattribs[] = {
+ };
+ 
+ // The window the context is kept current on while the real surface is gone. Nothing ever reads
+-// from the texture behind it, and neither it nor the surface is released, both live as long as
+-// the renderer does.
++// from the texture behind it. It lives as long as the renderer does, and so does the ImageReader
++// behind it, which is left in `defaultReader` for the caller to delete.
+ //
+ // Weird devices without proper EGL_KHR_surfaceless_context support
+ // We can not use pbuffer-based surfaces because it will require searching for configs supporting it
+ // and I am not sure all devices have configs supporting both pbuffers and regular surfaces simultaneously
+-static ANativeWindow* createDefaultWindow(JNIEnv* env) {
++static ANativeWindow* createDefaultWindow(JNIEnv* env, AImageReader** defaultReader) {
+     if (__builtin_available(android 24, *)) {
+-        AImageReader* reader = nullptr; // Never released, lives as long as the renderer does, same as the window
++        AImageReader* reader = nullptr;
+         ANativeWindow* win = nullptr;
+         if (AImageReader_new(1, 1, AIMAGE_FORMAT_RGBA_8888, 2, &reader) != AMEDIA_OK) {
+             log("Failed to initialise ImageReader");
+@@ -213,8 +213,10 @@ static ANativeWindow* createDefaultWindow(JNIEnv* env) {
+             }
+         }
+ 
+-        if (win)
++        if (win) {
++            *defaultReader = reader;
+             return win;
++        }
+     }
+ 
+     jclass surfaceTextureClass = env->FindClass("android/graphics/SurfaceTexture");
+@@ -249,10 +251,6 @@ void* Renderer::initThread() {
+ 
+     pthread_setname_np(pthread_self(), "LorieRendererThread");
+ 
+-    xorg_list_init(&addedBuffers);
+-    xorg_list_init(&buffers);
+-    xorg_list_init(&removedBuffers);
+-
+     egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+     if (egl_display == EGL_NO_DISPLAY)
+         return printEglError("Got no EGL display", __LINE__);
+@@ -272,7 +270,7 @@ void* Renderer::initThread() {
+     if (ctx == EGL_NO_CONTEXT)
+         return printEglError("eglCreateContext failed", __LINE__);
+ 
+-    win = defaultWin = createDefaultWindow(rendererEnv);
++    win = defaultWin = createDefaultWindow(rendererEnv, &defaultReader);
+     if (!defaultWin)
+         return printEglError("Got no window to keep the context current on", __LINE__);
+ 
+@@ -323,7 +321,8 @@ void* Renderer::initThread() {
+ }
+ 
+ void Renderer::init(JNIEnv* env, jobject view) {
+-    if (ctx)
++    // Not `ctx`: the renderer thread sets that once EGL is up, long after this returned.
++    if (thread)
+         return;
+ 
+     env->GetJavaVM(&jvm);
+@@ -350,6 +349,9 @@ void Renderer::init(JNIEnv* env, jobject view) {
+ 
+     pthread_cond_init(&stateChangeFinishCond, nullptr);
+     pthread_spin_init(&bufferLock, false);
++    xorg_list_init(&addedBuffers);
++    xorg_list_init(&buffers);
++    xorg_list_init(&removedBuffers);
+ 
+     stopping = false;
+     pthread_create(&thread, nullptr, +[](void* cookie) -> void* {
+@@ -357,8 +359,8 @@ void Renderer::init(JNIEnv* env, jobject view) {
+     }, this);
+ }
+ 
+-void Renderer::destroy() {
+-    if (!ctx)
++void Renderer::destroy(JNIEnv* env) {
++    if (!thread)
+         return; // never initialized, or already destroyed
+ 
+     pthread_mutex_lock(&stateLock);
+@@ -367,8 +369,19 @@ void Renderer::destroy() {
+     pthread_mutex_unlock(&stateLock);
+ 
+     pthread_join(thread, nullptr);
+-    thread = 0;
+-    ctx = EGL_NO_CONTEXT; // re-passes init()'s `if (ctx) return;` guard for a future re-init
++    thread = 0; // re-passes init()'s guard for a future re-init
++    ctx = EGL_NO_CONTEXT;
++
++    // What init() made, whether or not the thread got as far as its loop.
++    munmap(stateCond, sizeof(pthread_cond_t));
++    stateCond = nullptr;
++    close(stateCondFd);
++    stateCondFd = -1;
++    // The view holds its activity: a reference left here keeps both for as long as the process lives.
++    env->DeleteGlobalRef(thiz);
++    thiz = nullptr;
++    env->DeleteGlobalRef(lorieViewClass);
++    lorieViewClass = nullptr;
+ }
+ 
+ int Renderer::getWakeupCondFd() const {
+@@ -1289,6 +1302,8 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
+ void Renderer::threadLoop() {
+     LorieBuffer* buf;
+     bool waitingForBuffers = false;
++    // Held from the first check on: a wakeup sent between that check and the wait would be lost.
++    pthread_mutex_lock(&stateLock);
+     while (!stopping) {
+         while (!stopping && shouldWait(&waitingForBuffers)) {
+             if (holdsFrameForTick()) {
+@@ -1394,8 +1409,11 @@ void Renderer::threadLoop() {
+     // Intentionally not calling eglTerminate(egl_display): the EGLDisplay is a process-wide
+     // driver connection, not a per-instance resource.
+     ANativeWindow_release(defaultWin);
+-    munmap(stateCond, sizeof(pthread_cond_t));
+-    close(stateCondFd);
++    if (defaultReader) {
++        if (__builtin_available(android 24, *))
++            AImageReader_delete(defaultReader);
++        defaultReader = nullptr;
++    }
+     jvm->DetachCurrentThread();
+ }
+ 

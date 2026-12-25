@@ -339,7 +339,6 @@ public class LorieView extends SurfaceView implements InputStub {
     {
         getHolder().addCallback(mSurfaceCallback);
         clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
-        mNativeContext = nativeInit();
 
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -355,9 +354,10 @@ public class LorieView extends SurfaceView implements InputStub {
     }
 
     /**
-     * The launcher reuses one view across windows (a closed Display tile parks it, the wall hands
-     * it to a tile), and the context dies on every detach, so an attach that finds none makes a
-     * new one. Upstream makes a new view per activity and never needs this. The new context holds
+     * The context lives exactly while the view is in a window. Upstream makes it with the view, but
+     * only a detach releases it, so a view whose activity was relaunched before its window came kept
+     * its renderer thread and the activity for good. The launcher also reuses one view across windows
+     * (a closed Display tile parks it, the wall hands it to a tile). The new context holds
      * no connection, no size and no preferences: the controller connects it, and a surface the
      * holder already has is handed over here rather than waiting for a callback that may have run.
      */
