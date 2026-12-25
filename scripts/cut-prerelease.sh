@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Cut a pre-release channel drop on every edition (docs/agents/releasing.md, "The pre-release channel").
 #
-#   scripts/cut-prerelease.sh [--publish] [--pong-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...]
+#   scripts/cut-prerelease.sh [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...]
 #   scripts/cut-prerelease.sh --discard X.Y.Z-pre.N
 #
 # `pre` is the channel's own, persistent branch: features bound for the channel are merged into it
 # (pull requests target it); what is ready is cherry-picked onto dev at a stable minor cut.
-# A drop brings `pre` level with <base> (default dev), merges each extra branch named on the command
-# line, and adds one `release: vX.Y.Z-pre.N` commit setting versionName, tagged vX.Y.Z-pre.N. The
-# Nix and VAJ builds come from two disposable branches rebuilt per drop in worktrees:
+# A drop brings `pre` level with <base> (default: git config claude.mainBranch, else dev), merges
+# each extra branch named on the command line, and adds one `release: vX.Y.Z-pre.N` commit setting
+# versionName, tagged vX.Y.Z-pre.N. The Nix and VAJ builds come from two disposable branches rebuilt
+# per drop in worktrees:
 #   pre-nix  = the edition's previous drop tag + merge nix-edition    + merge pre   tag nix-vX.Y.Z-pre.N
 #   pre-vaj  = the edition's previous drop tag + merge io-vaj-package + merge pre   tag vaj-vX.Y.Z-pre.N
 # The previous drop's tag already holds pre merged into the edition, so pre merges onto it cleanly;
@@ -31,6 +32,8 @@
 # before a publish (then it stops, naming the holder); a phone that is off or unreachable warns.
 # PONG_DEVICE is a name from ad's targets or an address, not an emulator serial. Branches named on
 # the command line are not checked: try each on pong, then put the base's staging build back.
+# Last, when the drop changes what a first install or an upgrade runs, --publish stops until the two
+# install checks (releasing.md, "From pong to `pre`") were made: pass --installs-ok after them.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
 # inspection and the publish commands are printed. With --publish: push pre and the three tags,
@@ -61,7 +64,8 @@ DISCARD=0
 SUITE_RED_OK=0
 PONG_OK=0
 EDITION_DIFF_OK=0
-BASE="dev"
+INSTALLS_OK=0
+BASE="$(git -C "$ROOT" config --get claude.mainBranch || echo dev)"
 ONLY=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -70,14 +74,15 @@ while [ $# -gt 0 ]; do
         --suite-red-ok) SUITE_RED_OK=1; shift ;;
         --pong-ok) PONG_OK=1; shift ;;
         --edition-diff-ok) EDITION_DIFF_OK=1; shift ;;
+        --installs-ok) INSTALLS_OK=1; shift ;;
         --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
         --only) [ $# -ge 2 ] || die "--only needs termux, nix or vaj"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,46p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,49p' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
 done
-[ $# -ge 1 ] || die "usage: $0 [--publish] [--pong-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
+[ $# -ge 1 ] || die "usage: $0 [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
 VERSION="$1"; shift
 EXTRA=("$@")
 
@@ -236,6 +241,20 @@ if [ -n "$PONG_PROBLEM" ]; then
         echo "cut-prerelease: warning: $PONG_PROBLEM; before --publish, $PONG_FIX" >&2
     fi
 fi
+# The two install checks are owed only when something they run changed since the drop before.
+prev_drop="$(prev_tag_of termux)"
+INSTALLS=""
+[ -z "$prev_drop" ] || INSTALLS="$(git diff --name-only "$prev_drop" "$BASE" -- \
+    app/src/main/java/com/termux/app/upgrade app/src/main/java/com/termux/app/TermuxInstaller.java \
+    'app/src/main/java/com/termux/app/Bootstrap*.java' '*/src/main/*Migration.java' \
+    '*/src/main/*Upgrade.java' '*/src/main/*/AppearanceReset.java')"
+if [ -n "$INSTALLS" ] && [ "$INSTALLS_OK" -eq 0 ]; then
+    INSTALLS_SAY="since $prev_drop this drop changes what a first install or an upgrade runs:
+$(sed 's/^/    /' <<<"$INSTALLS")
+Make the two install checks on an emulator (docs/agents/releasing.md, \"From pong to \`pre\`\")"
+    [ "$PUBLISH" -eq 0 ] || die "$INSTALLS_SAY, then publish with --installs-ok"
+    echo "cut-prerelease: warning: $INSTALLS_SAY before --publish" >&2
+fi
 git rev-parse --verify --quiet "refs/heads/pre" >/dev/null || die "branch pre does not exist locally; git branch pre origin/pre"
 for b in "${EXTRA[@]}"; do
     git rev-parse --verify --quiet "$b^{commit}" >/dev/null || die "branch '$b' does not exist"
@@ -318,7 +337,6 @@ if ! grep -qE '^- ' "$PRE_WT/$NOTES" || grep -qE '^- Nothing yet' "$PRE_WT/$NOTE
     die "$NOTES still has its placeholder lines; write the drop's notes first"
 fi
 # The Highlights list is the Discord post: present, at most five lines, and this drop's own.
-prev_drop="$(prev_tag_of termux)"
 prev_notes="$(mktemp)"
 [ -z "$prev_drop" ] || git show "$prev_drop:$NOTES" > "$prev_notes" 2>/dev/null || true
 # A drop cut before the list lived in the notes got it on its release page afterwards (pre.12).
