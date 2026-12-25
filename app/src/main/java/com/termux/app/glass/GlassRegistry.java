@@ -160,6 +160,8 @@ public final class GlassRegistry {
     /** Budget order: best priority first, then registration order. */
     @NonNull private final ArrayList<Slot> mBudget = new ArrayList<>();
     private long mNextOrder;
+    /** The entries let go since the last commit, for the place they come back to ({@link #settled}). */
+    @NonNull private final java.util.HashMap<String, Slot> mLeft = new java.util.HashMap<>();
     private boolean mLiveOn;
     private boolean mMemoryShort;
     /** The ground beneath every glass stands still: no scene or video plays on it. */
@@ -183,17 +185,17 @@ public final class GlassRegistry {
     /** {@link #register(GlassEntry)} for a surface a sheet already covers when it comes. */
     public boolean register(@NonNull GlassEntry entry, boolean covered) {
         if (indexOf(entry.element) >= 0) return false;
-        Slot slot = new Slot(entry, mNextOrder++);
+        // Handed from one view to another (a Float going full screen), it is as old as it was.
+        Slot left = mLeft.remove(entry.element);
+        Slot slot = new Slot(entry, left != null && left.entry.priority == entry.priority ? left.order : mNextOrder++);
         slot.covered = covered;
         // Back to front: after every entry of an earlier layer, and of this layer's priority or a worse one.
         int at = 0;
-        while (at < mSlots.size() && behind(mSlots.get(at).entry, entry)) at++;
+        while (at < mSlots.size() && behind(mSlots.get(at), slot)) at++;
         mSlots.add(at, slot);
-        // Budget order: after every entry of its priority or a better one (it is the newest).
+        // Budget order: after every entry of a better priority, and the older ones of its own.
         int budgetAt = 0;
-        while (budgetAt < mBudget.size() && mBudget.get(budgetAt).entry.priority <= entry.priority) {
-            budgetAt++;
-        }
+        while (budgetAt < mBudget.size() && ahead(mBudget.get(budgetAt), slot)) budgetAt++;
         mBudget.add(budgetAt, slot);
         // Granted in budget order with the others: a newcomer takes the slot (or the area) of the
         // newest Live surface of a worse priority, which drops to Wallpaper; with none worse it is
@@ -209,8 +211,18 @@ public final class GlassRegistry {
         if (at < 0) return false;
         Slot gone = mSlots.remove(at);
         mBudget.remove(gone);
+        mLeft.put(element, gone);
         if (gone.granted == GlassKind.LIVE) regrant();
         return true;
+    }
+
+    /**
+     * The frame is committed: what was let go in it and has not come back is gone, and comes back as
+     * the newest. Until then an element let go by one view and registered by another keeps its place,
+     * so changing hands never moves a grant.
+     */
+    public void settled() {
+        mLeft.clear();
     }
 
     /**
@@ -532,10 +544,17 @@ public final class GlassRegistry {
     }
 
     /** Whether {@code held} is drawn behind {@code added} (and so stands before it in commit order). */
-    private static boolean behind(@NonNull GlassEntry held, @NonNull GlassEntry added) {
-        int layers = held.layer.number() - added.layer.number();
+    private static boolean behind(@NonNull Slot held, @NonNull Slot added) {
+        int layers = held.entry.layer.number() - added.entry.layer.number();
         if (layers != 0) return layers < 0;
-        return held.priority >= added.priority;
+        if (held.entry.priority != added.entry.priority) return held.entry.priority > added.entry.priority;
+        return held.order < added.order;
+    }
+
+    /** Whether {@code held} is served before {@code added} (and so stands before it in budget order). */
+    private static boolean ahead(@NonNull Slot held, @NonNull Slot added) {
+        if (held.entry.priority != added.entry.priority) return held.entry.priority < added.entry.priority;
+        return held.order < added.order;
     }
 
     private int indexOf(@NonNull String element) {

@@ -124,11 +124,6 @@ public final class KeyboardGeometryChoreographer {
         /** Every geometry-dependent crop, rects included; the shared blur frames are preserved. */
         void invalidateTransitionCrops();
 
-        // ---- misc Activity behaviour on the transition
-
-        /** The keyboard just went away; linger-hide the keybind hints it was annotating. */
-        void onKeyboardClosed();
-
         /** Re-delivers window insets after an in-activity flow explicitly asked for the IME. */
         void requestApplyInsets();
 
@@ -477,7 +472,6 @@ public final class KeyboardGeometryChoreographer {
             mDownLaidOut = true;
             if (keyboardContainer.getVisibility() != View.VISIBLE)
                 keyboardContainer.setVisibility(View.VISIBLE);
-            mSurface.onKeyboardClosed();
             mSurface.requestStackRest();
             if (closing)
                 mSurface.requestAccessoryRenderSync();
@@ -487,7 +481,6 @@ public final class KeyboardGeometryChoreographer {
             if (closingToGone)
                 mSurface.invalidateTransitionCrops();
             keyboardContainer.setVisibility(View.GONE);
-            mSurface.onKeyboardClosed();
             if (closingToGone)
                 mSurface.requestAccessoryRenderSync();
         }

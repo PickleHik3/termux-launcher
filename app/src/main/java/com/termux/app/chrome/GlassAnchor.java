@@ -67,8 +67,7 @@ public final class GlassAnchor {
      * <p>The laid-out half of the answer: the veil a slab is measured for, and the backdrop's own
      * rect, are asked for where a view is laid out, not where a motion has carried it. Glass
      * that samples the wallpaper on a wall page aims through {@link #place} instead. Everything
-     * on the way up is ignored but the page's slide and a motion the owner published with
-     * {@link #setMotion}, which is added.</p>
+     * on the way up is ignored but the page's slide.</p>
      *
      * @param rootScratch two ints the root's own screen position is read into
      * @return the wall page's translation on the way up, in px; 0 off the wall
@@ -82,11 +81,6 @@ public final class GlassAnchor {
         while (true) {
             x += current.getLeft();
             y += current.getTop();
-            Object motion = current.getTag(R.id.glass_anchor_motion);
-            if (motion instanceof Motion) {
-                x += ((Motion) motion).x;
-                y += ((Motion) motion).y;
-            }
             ViewParent parent = current.getParent();
             if (!(parent instanceof View)) break;
             View parentView = (View) parent;
@@ -126,7 +120,7 @@ public final class GlassAnchor {
     public static final class Placement {
         /**
          * The view's own px to screen px, through the wall page's translation, scale and tilt
-         * and any motion published on the way; floats end to end, so a slide never rounds.
+         * and any carrier on the way; floats end to end, so a slide never rounds.
          */
         @NonNull public final Matrix toScreen = new Matrix();
         /**
@@ -143,7 +137,7 @@ public final class GlassAnchor {
      * Fill {@code out} for {@code view}: its matrix to the screen and the dim its page wears.
      *
      * <p>The matrix composes, from the view up, each view's laid-out position less its parent's
-     * scroll, a motion its owner published ({@link #setMotion}), a carrier's translation
+     * scroll, a carrier's translation
      * ({@link #markCarrier}), and the full transform of each page a {@link GlassPose.Pages}
      * layout holds: the wall's page, and inside Home the Home page a swipe turns. No other view's
      * transform is in it: a pane frame's press stays out, as it always has, and so does anything
@@ -170,10 +164,10 @@ public final class GlassAnchor {
                 x += current.getTranslationX();
                 y += current.getTranslationY();
             }
-            Object motion = current.getTag(R.id.glass_anchor_motion);
-            if (motion instanceof Motion) {
-                x += ((Motion) motion).x;
-                y += ((Motion) motion).y;
+            Object carried = current.getTag(R.id.glass_anchor_carried);
+            if (carried != null) {
+                x += ((float[]) carried)[0];
+                y += ((float[]) carried)[1];
             }
             if (!(parent instanceof View)) {
                 matrix.postTranslate(x, y);
@@ -237,45 +231,6 @@ public final class GlassAnchor {
         }
     }
 
-    /** An offset a view's owner publishes while it animates the view on purpose; see {@link #setMotion}. */
-    private static final class Motion {
-        float x;
-        float y;
-    }
-
-    /**
-     * Declare that {@code view} is being moved on purpose, {@code (dx, dy)} px away from where it
-     * is laid out, so glass inside it samples the wallpaper it is really over. This is the one
-     * per-view transform the anchor follows besides the wall page's, and it is explicit rather
-     * than read off the view's translation because the plank's press moves the same frame by the
-     * same property and that must stay out of the anchor. Whoever publishes it (a FLIP move, an
-     * entry) re-aims the glass on every frame and calls {@link #clearMotion} when done.
-     */
-    public static void setMotion(@NonNull View view, float dx, float dy) {
-        Object tag = view.getTag(R.id.glass_anchor_motion);
-        Motion motion;
-        if (tag instanceof Motion) {
-            motion = (Motion) tag;
-        } else {
-            motion = new Motion();
-            view.setTag(R.id.glass_anchor_motion, motion);
-        }
-        motion.x = dx;
-        motion.y = dy;
-    }
-
-    /** The x {@link #setMotion} published for {@code view}, 0 when none. */
-    public static float motionX(@NonNull View view) {
-        Object tag = view.getTag(R.id.glass_anchor_motion);
-        return tag instanceof Motion ? ((Motion) tag).x : 0f;
-    }
-
-    /** The y {@link #setMotion} published for {@code view}, 0 when none. */
-    public static float motionY(@NonNull View view) {
-        Object tag = view.getTag(R.id.glass_anchor_motion);
-        return tag instanceof Motion ? ((Motion) tag).y : 0f;
-    }
-
     /**
      * Declare that {@code view}'s own translation carries the glass inside it: a container that
      * moves its children by translation on purpose and never as a press (Trmx's Workspace pages
@@ -287,9 +242,20 @@ public final class GlassAnchor {
         view.setTag(R.id.glass_anchor_carrier, Boolean.TRUE);
     }
 
-    /** Withdraw {@link #setMotion}: the anchor is the laid-out position again. */
-    public static void clearMotion(@NonNull View view) {
-        view.setTag(R.id.glass_anchor_motion, null);
+    /**
+     * {@code view} is drawn ({@code dx}, {@code dy}) px from where it was laid out, moved by itself and by what
+     * holds it, none of them a carrier: a card in a pane on its way to another size. {@link #place} follows it for
+     * the glass inside {@code view} alone, so the pane's own glass keeps the aim it has.
+     */
+    public static void carry(@NonNull View view, float dx, float dy) {
+        float[] carried = (float[]) view.getTag(R.id.glass_anchor_carried);
+        if (carried == null) {
+            if (dx == 0f && dy == 0f) return;
+            carried = new float[2];
+            view.setTag(R.id.glass_anchor_carried, carried);
+        }
+        carried[0] = dx;
+        carried[1] = dy;
     }
 
     /**

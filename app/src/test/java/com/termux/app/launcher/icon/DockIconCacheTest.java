@@ -207,6 +207,23 @@ public class DockIconCacheTest {
         assertNotSame(rendered.getBitmap(), rendered.cleanArtwork);
     }
 
+    /** The mark drawn on a work profile's grey icon is grey with it. */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void theCloneBadgeOfAGreyIconHasNoColour() {
+        DockIconCache cache = new DockIconCache(resources, 0, () -> defaultIcon, new DockIconCache.ArtworkSource() {
+            @Override public Drawable artwork(LauncherAppEntry entry) { return null; }
+            @Override public boolean monochrome() { return true; }
+        });
+        Bitmap icon = ((BitmapDrawable) cache.normalize(new ColorDrawable(0xFF808080), 96, false, true)).getBitmap();
+        for (int y = 0; y < 96; y++) {
+            for (int x = 0; x < 96; x++) {
+                int pixel = icon.getPixel(x, y);
+                assertEquals((pixel >> 16) & 0xFF, pixel & 0xFF, 1);
+            }
+        }
+    }
+
     /** Rendering must not leave the caller's drawable resized: it is the live catalogue icon. */
     @Test
     public void normalize_restoresTheSourceBounds() {

@@ -117,7 +117,6 @@ public final class ShaderListPage {
      * thumbnail each way, in its corner, so the picture's centre always applies the shader.
      */
     private static final int EDIT_DP = 48;
-    private static final int LABEL_GAP_DP = 8;
     /** The page's height before it is laid out: the picker's room under the kind row. */
     private static final int FALLBACK_ROOM_DP = 228;
 
@@ -473,7 +472,7 @@ public final class ShaderListPage {
         TextView heading = rowText(R.string.shader_gallery_heading,
             com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
             com.google.android.material.R.attr.colorOnSurface);
-        heading.setAccessibilityHeading(true);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
         // The tile before it already ends in the gap.
         heading.setPaddingRelative(0, 0, gap, 0);
         addGalleryView(heading);

@@ -38,11 +38,6 @@ public enum HomeIconSize {
         this.dp = dp;
     }
 
-    /** The icon's size as a multiple of the dock's 48 dp, as the Home icon views take it. */
-    public float scale() {
-        return dp / (float) DOCK_ICON_DP;
-    }
-
     /**
      * The preset {@code stored} names: a preset's value, or an old percentage of 48 dp read as
      * the preset nearest the size it drew. Unset or unreadable is {@link #UNSET}, as the old

@@ -6,6 +6,10 @@ amends: 0030 §4 (a card both ends show in the same place stays put; any other c
 
 # A glass card keeps its rest size; what differs between rests is two cards
 
+> Amended 2026-12-24: `RestCards`, `StackScene` and the cards they paired are gone with the old
+> Dock, its Peek design and the off-dock A–Z bar. The one Dock cross-fades between two forms, each
+> drawn at its own size (`controlbar/ControlBarCrossfade`), which keeps §1's rule.
+
 Under Floating with Peek, the dock's one glass host was the Peek card on Home (about 1080 x 951,
 flush) and the extra-keys bar's card on the Terminal (1038 x 98, inset). A crossing may not lay out
 ([ADR 0028](0028-one-frame-pipeline-a-view-property-has-one-writer.md)), so the host stood at one

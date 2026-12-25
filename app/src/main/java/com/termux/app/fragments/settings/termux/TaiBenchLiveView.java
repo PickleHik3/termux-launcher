@@ -5,7 +5,6 @@ import android.graphics.Typeface;
 import android.text.Layout;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -92,10 +91,5 @@ final class TaiBenchLiveView extends LinearLayout {
             int box = reply.getHeight() - reply.getCompoundPaddingTop() - reply.getCompoundPaddingBottom();
             reply.scrollTo(0, Math.max(0, layout.getHeight() - box));
         });
-    }
-
-    /** Whether anything is on show; an empty view folds to nothing. */
-    boolean hasContent() {
-        return reply.getVisibility() == View.VISIBLE || counter.getVisibility() == View.VISIBLE;
     }
 }

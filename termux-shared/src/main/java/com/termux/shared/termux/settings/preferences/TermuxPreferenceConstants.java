@@ -1590,10 +1590,17 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TRMX_DRAWER_TOOL = false;
 
         /**
-         * The new default Docks this install adopted once (DockShippedLayouts.NEW_SETS): every
-         * saved Dock was replaced by its set, status moved to the top, the Drawer item went.
+         * The default Docks this install adopted once ({@link #KEY_TRMX_DOCK_SETS_SHIPPED} at the time): every
+         * saved Dock was replaced by its set, status moved to the top, the Drawer item went. A Dock
+         * never edited goes on coming from the sets named here.
          */
         public static final String KEY_TRMX_DOCK_SETS = "terl_dock_sets";
+
+        /**
+         * The default Docks that go with the look this install started on, written with that look.
+         * Absent on an install whose look is older: it adopts the first ones.
+         */
+        public static final String KEY_TRMX_DOCK_SETS_SHIPPED = "terl_dock_sets_shipped";
 
         /**
          * Set once Home's Dock layout has read the stored {@code home.az_edge} into the A-Z strip's
@@ -1646,13 +1653,6 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_TRMX_BAR_READING = "terl_bar_reading";
         public static final boolean DEFAULT_VALUE_TRMX_BAR_READING = true;
-
-        /**
-         * The reading the slot shows (#428), as a tap on it chose last: cpu, ram, battery
-         * (the default), weather or media.
-         */
-        public static final String KEY_TRMX_BAR_READING_KIND = "terl_bar_reading_kind";
-        public static final String DEFAULT_VALUE_TRMX_BAR_READING_KIND = "battery";
 
         /**
          * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,

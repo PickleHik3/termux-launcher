@@ -8,7 +8,6 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.app.launcher.AppOpen;
@@ -143,13 +142,12 @@ final class CommandPaletteTrmxSet {
      * sessions and contacts the caller scored) by {@link CommandPaletteRanking#rank}, so match
      * level decides first and use only orders rows within a level. No headers: an app row says
      * what it is in its own subtitle and how a tap opens it in its hint. At most {@code limit}
-     * rows; Appearance, when {@code editLook} and the query offers it, leads and counts toward
-     * the limit. {@code appsByKey} receives each listed app by its row's icon key, for artwork.
+     * rows; Appearance, when the query offers it, leads and counts toward the limit. {@code appsByKey} receives each listed app by its row's icon key, for artwork.
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> rankSearch(
         @NonNull Context context, @NonNull List<LauncherAppEntry> apps, @NonNull String query,
-        boolean editLook, @NonNull List<CommandPaletteRanking.Candidate> others,
+        @NonNull List<CommandPaletteRanking.Candidate> others,
         @NonNull Map<String, Double> appUsage, @NonNull Map<String, Double> rowUsage,
         @NonNull Map<String, CommandPaletteQueryMemory.Remembered> remembered,
         @NonNull WindowOpen windowOpen, @NonNull Map<String, String> shortcuts, int limit,
@@ -180,7 +178,7 @@ final class CommandPaletteTrmxSet {
         List<CommandPaletteFilter.Entry> ranked =
             CommandPaletteRanking.rank(candidates, appUsage, rowUsage, remembered);
         List<CommandPaletteFilter.Entry> out = new ArrayList<>(Math.min(ranked.size(), limit) + 1);
-        if (editLook && offersEditLook(typed)) {
+        if (offersEditLook(typed)) {
             Row row = new Row(Section.EDIT_LOOK, null);
             out.add(entryFor(context, row, hintText(context, hintOf(row, windowOpen)), shortcuts));
         }
@@ -284,11 +282,6 @@ final class CommandPaletteTrmxSet {
             LauncherToolRegistry.ToolRisk.LOW, null).withHint(hint);
     }
 
-    /** Whether {@code toolName} is a row only the Trmx host runs. */
-    static boolean isHostRow(@NonNull String toolName) {
-        return TOOL_ALL_APPS.equals(toolName) || TOOL_EDIT_LOOK.equals(toolName);
-    }
-
     /** Finds the app a row's stable id names, or null. */
     interface AppLookup {
         @Nullable LauncherAppEntry find(@NonNull String stableId);
@@ -296,9 +289,8 @@ final class CommandPaletteTrmxSet {
 
     /**
      * Runs a row the Trmx host owns: Appearance, All apps, and every app row (the bar's search and
-     * its strip open an app as the desktop does). False for any other row, for an app row off the
-     * desktop (v1), and for an app the catalogue no longer has, which the caller hands to the
-     * dispatcher.
+     * its strip open an app as the desktop does). False for any other row and for an app the
+     * catalogue no longer has, which the caller hands to the dispatcher.
      */
     static boolean runHostRow(@NonNull CommandPaletteFilter.Entry entry,
                               @NonNull CommandPaletteTrmxHost host, @NonNull AppLookup apps) {
@@ -310,16 +302,11 @@ final class CommandPaletteTrmxSet {
             host.openDrawer();
             return true;
         }
-        // Off the desktop an app row is the dispatcher's app.launch, the one launch path there.
-        if (!host.desktopOn() || !entry.isAppRow() || entry.arguments == null) return false;
+        if (!entry.isAppRow() || entry.arguments == null) return false;
         String stableId = entry.arguments.optString("query", "");
         LauncherAppEntry app = stableId.isEmpty() ? null : apps.find(stableId);
         if (app == null) return false;
         host.open(app);
         return true;
-    }
-
-    private static boolean isTerminal(@NonNull LauncherAppEntry entry) {
-        return LauncherEntries.TERMINAL.equals(LauncherEntries.idOf(entry.appRef));
     }
 }

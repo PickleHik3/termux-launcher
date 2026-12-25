@@ -2,6 +2,7 @@ package com.termux.app.launcher.widget.builtin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -81,6 +82,11 @@ public class BuiltinWidgetGlassTest {
         }
 
         int groundAlpha() { return cardAlpha(); }
+
+        /** The ground its content was last dressed for. */
+        int dressedFor;
+
+        @Override protected void onCardChanged() { dressedFor = groundSurface(); }
     }
 
     /** A page that hands out the Look and keeps who is live on it. */
@@ -455,6 +461,34 @@ public class BuiltinWidgetGlassTest {
         assertEquals("built again in it", builds + 1, view.builds);
         view.onGlassStyle(look);
         assertEquals("the same answer builds nothing", builds + 1, view.builds);
+    }
+
+    /**
+     * A wallpaper that needs no more veil than the last one leaves the card's own colours alone,
+     * and what stands on it was not told that the ground had moved.
+     */
+    @Test
+    public void aGroundThatMovesUnderTheSameCardDressesTheContentAgain() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Page page = new Page(activity);
+        InkLook look = new InkLook(glass(true, Bitmap.createBitmap(10, 20,
+            Bitmap.Config.ARGB_8888)));
+        look.wallpaper = 0xFFFFFFFF;
+        page.glass = look;
+        Plain view = new Plain(activity, services, dayStyle());
+        view.bind(glassOn());
+        page.addView(view, new FrameLayout.LayoutParams(200, 100));
+        activity.setContentView(page);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        int card = view.groundAlpha();
+        int ground = view.groundSurface();
+        assertEquals(ground, view.dressedFor);
+
+        look.wallpaper = 0xFFE4E8EC;
+        view.onGlassStyle(look);
+        assertEquals("no more veil than before", card, view.groundAlpha());
+        assertNotEquals("the ground moved", ground, view.groundSurface());
+        assertEquals("and the content is dressed for it", view.groundSurface(), view.dressedFor);
     }
 
     @Test

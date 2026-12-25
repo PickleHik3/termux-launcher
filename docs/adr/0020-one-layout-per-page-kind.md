@@ -8,6 +8,11 @@ amends: 0018 §4 ("a Home page's own layout never carries a dock" is now a fact 
 
 # One layout per page kind
 
+> Amended 2026-12-24: of a page kind's layout the launcher reads the Style, the keyboard's type, the
+> sizes, the side Home's letters stand on and Home's widget grid. Which edge a bar stood on, the
+> rows' order and what was hidden shaped bars that are gone; stored documents keep those fields and
+> nothing draws them. The Dock's rows are the three layouts of ADR 0051.
+
 > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design (ADR 0057).
 
 Two dock bugs came from one place: the dock snapped after a swipe between Home pages because Home 1

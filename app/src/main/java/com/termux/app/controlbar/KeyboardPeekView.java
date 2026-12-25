@@ -93,12 +93,6 @@ final class KeyboardPeekView extends View {
         invalidate();
     }
 
-    /** The glass worn now, or null. */
-    @Nullable
-    Drawable glass() {
-        return mGlass;
-    }
-
     /** The foot and the band, laid out (read at a layout, compared first). */
     void setFoot(int footPx, int bandPx) {
         int foot = Math.max(0, footPx);

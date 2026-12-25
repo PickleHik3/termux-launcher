@@ -4,7 +4,6 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Handler;
@@ -14,15 +13,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -57,6 +53,9 @@ public final class WallpaperPickerSurface {
 
         /** Holds or releases the wall's gestures. */
         void holdPaneWall(boolean held);
+
+        /** The colour the picker lays under Android's status icons while it is up; 0 once it leaves. */
+        void groundUnderStatusBar(@ColorInt int ground);
 
         /** The picker closed, by any path. */
         void onClosed();
@@ -99,7 +98,6 @@ public final class WallpaperPickerSurface {
     /** Told once a reopened picker is on screen as carried, or will not be; null when done. */
     @Nullable private Runnable mOnReopened;
     /** Whether Android's status icons were dark before the picker rose; null while it is not up. */
-    @Nullable private Boolean mIconsWereDark;
 
     public WallpaperPickerSurface(@NonNull Host host) {
         mHost = host;
@@ -206,7 +204,8 @@ public final class WallpaperPickerSurface {
         WindowLayers.raiseWithin(view);
         View root = page.root();
         root.setVisibility(View.VISIBLE);
-        darkenIconsFor(view);
+        mHost.groundUnderStatusBar(MaterialColors.getColor(mHost.context(),
+            com.google.android.material.R.attr.colorSurface, Color.BLACK));
         if (inPlace || ReducedMotion.isEnabled(mHost.context())) {
             // Posted: the page made visible above is placed in this same message.
             mMain.post(this::reopened);
@@ -335,7 +334,7 @@ public final class WallpaperPickerSurface {
         final HostView view = mView;
         boolean ride = mUp && page != null && view != null
             && !ReducedMotion.isEnabled(mHost.context());
-        restoreIcons(view);
+        mHost.groundUnderStatusBar(0);
         final boolean applying = letGo();
         // Before onClosed: whoever opened the picker reads the wallpaper in use then.
         if (page != null && !applying)
@@ -452,38 +451,6 @@ public final class WallpaperPickerSurface {
         if (page.getPaddingLeft() != bars.left || page.getPaddingTop() != top
             || page.getPaddingRight() != bars.right || page.getPaddingBottom() != bottom)
             page.setPadding(bars.left, top, bars.right, bottom);
-    }
-
-    /** Android's status icons read on the picker's own ground while it is up. */
-    private void darkenIconsFor(@NonNull View view) {
-        WindowInsetsControllerCompat bars = bars(view);
-        if (bars == null)
-            return;
-        if (mIconsWereDark == null)
-            mIconsWereDark = bars.isAppearanceLightStatusBars();
-        int ground = MaterialColors.getColor(mHost.context(),
-            com.google.android.material.R.attr.colorSurface, Color.BLACK);
-        bars.setAppearanceLightStatusBars(ColorUtils.calculateLuminance(ground) > 0.5);
-    }
-
-    private void restoreIcons(@Nullable View view) {
-        WindowInsetsControllerCompat bars = view == null ? null : bars(view);
-        if (bars != null && mIconsWereDark != null)
-            bars.setAppearanceLightStatusBars(mIconsWereDark);
-        mIconsWereDark = null;
-    }
-
-    @Nullable
-    private WindowInsetsControllerCompat bars(@NonNull View view) {
-        Context context = mHost.context();
-        return context instanceof Activity
-            ? WindowCompat.getInsetsController(((Activity) context).getWindow(), view) : null;
-    }
-
-    @VisibleForTesting
-    @Nullable
-    PickerPage page() {
-        return mPage;
     }
 
     /** The picker's host: riding down it takes every touch, so nothing on the leaving page answers one. */

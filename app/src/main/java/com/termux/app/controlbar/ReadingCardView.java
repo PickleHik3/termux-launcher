@@ -130,8 +130,6 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
      * wears the popups' glass; the pane menu still dresses by this.
      */
     public interface Style {
-        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
-
         float cornerRadiusPx();
 
         int ink();
@@ -1537,12 +1535,6 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         mDetails = details;
         mFahrenheit = fahrenheit;
         refresh();
-    }
-
-    /** The tab chosen now. */
-    @NonNull
-    ReadingKind tab() {
-        return mTab;
     }
 
     private void select(@NonNull ReadingKind tab) {

@@ -99,10 +99,6 @@ public final class DeckDropModel {
         return AppDeckLayout.pageCount(total, perPage);
     }
 
-    public int page() {
-        return page;
-    }
-
     /**
      * The finger is at {@code x} (view pixels) over a deck whose first slot's left is
      * {@code firstSlotLeft} and whose targets are {@code targetPx} wide.

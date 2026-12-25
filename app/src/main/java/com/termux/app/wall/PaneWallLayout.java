@@ -37,35 +37,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The pane wall: fixed, full-size places side by side — Home and the Terminal — of which
- * exactly one is on screen at rest. It wraps the terminal's pane host as the Terminal's page, so
- * the terminal never resizes for the wall and {@code TerminalPaneController} never learns the wall
- * exists. The display's frame is the Display page's view ({@link PageKind#DISPLAY}, ADR 0015
- * A3b), a page of its own beside the others; the Terminal's page is the pane host alone.
+ * Home's wall: the AI page, while it is on, and the Home pages, side by side (ADR 0016, ADR 0043),
+ * of which one is on screen at rest. Workspaces stand under Home in the desktop's own stack and are
+ * no page of it; the terminal's pane host is a child here only to be parked out of sight.
  *
- * <p>Not a {@code ViewPager2}: its pages must never be recycled (a recreated terminal or X
- * surface is a lost session), and its centre page runs its own
- * {@code requestDisallowInterceptTouchEvent} traffic. Three children, one offset and one spring
- * is the whole mechanism. The one touch the wall reads for itself is the border drag
- * ({@link BorderDrag}): a press held on the current page's border, then dragged sideways, which
- * is how a finger pages the wall on every place and in every mode — and, on the bottom border, a
- * vertical swipe without the hold, which carries the keyboard up or down under the finger
- * ({@link KeyboardReveal}) and is marked by a small grabber ({@link BorderGrabber}); and on the
- * top border its mirror, which folds and unfolds the status bar under the finger by the same rule
- * and wears the same grabber.
+ * <p>Not a {@code ViewPager2}: its centre page runs its own
+ * {@code requestDisallowInterceptTouchEvent} traffic, and a page's view must never be recycled. One
+ * offset and one spring is the whole mechanism. The one touch the wall reads for itself is the
+ * border drag ({@link BorderDrag}): a press held on the current page's border, then dragged
+ * sideways, which pages the wall; and on the bottom border a vertical swipe without the hold, which
+ * carries the keyboard up or down under the finger ({@link KeyboardReveal}) and is marked by a
+ * small grabber ({@link BorderGrabber}).
  *
  * <p>Every page is laid out at the host's size and moved with {@code translationX}, so a page
  * change and a whole drag cost no layout work. Only the pages on screen are laid out at all: a
- * page parked off screen keeps its last layout — the widget grid is not re-cut, the display's
- * surface not resized, for a change to the frame it cannot be seen in — and is laid out again in
- * the frame that brings it back (see {@link #applyPagePositions}).
+ * page parked off screen keeps its last layout, so its widget grid is not cut again for a change to
+ * the frame it cannot be seen in, and is laid out again in the frame that brings it back (see
+ * {@link #applyPagePositions}).
  *
- * <p>The terminal page's margins are every page's margins. The activity lays the pane host out
- * inside the frame insets the surface editor decides — the dock's side gap, the border's air —
- * by setting margins on it, and the places beside it have to sit inside the same frame or the
- * wall reads as three differently sized sheets. So the wall reads the terminal page's
- * {@link MarginLayoutParams} and applies them to all of its pages; margins on the other pages are
- * ignored.
+ * <p>The pane host's margins are every page's margins: the activity sets the frame insets on it,
+ * the wall reads its {@link MarginLayoutParams} and applies them to all of its pages, and margins on
+ * the other pages are ignored.
  */
 public final class PaneWallLayout extends ViewGroup
         implements com.termux.app.chrome.LiveBackdrop.Wall, com.termux.app.chrome.GlassPose.Pages {
@@ -819,15 +811,6 @@ public final class PaneWallLayout extends ViewGroup
     /** True while a finger is driving the wall. */
     public boolean isDragging() {
         return mDragging;
-    }
-
-    /**
-     * Where the slide under way started, in px from the current page's rest as {@link #offsetPx}
-     * reads: the offset a tap's slide or a released finger's settle set off from. NaN while no
-     * slide runs: at rest, and under a finger.
-     */
-    public float slideFromPx() {
-        return mSlideFromPx;
     }
 
     /**
@@ -1771,11 +1754,6 @@ public final class PaneWallLayout extends ViewGroup
         return mRevealTravelPx > 0;
     }
 
-    /** How much of the keyboard the engaged reveal shows, for tests. */
-    float keyboardReveal() {
-        return mReveal;
-    }
-
     // ---- The grabber -------------------------------------------------------------------------
 
     /**
@@ -2408,12 +2386,6 @@ public final class PaneWallLayout extends ViewGroup
         if (onScreen && !wasOnScreen && !isInLayout()) view.requestLayout();
     }
 
-    /** The wall gives its pages no scale of their own: the sink's is not the glass's to answer. */
-    @Override
-    public float glassPoseScale(@NonNull View page) {
-        return 1f;
-    }
-
     // ---- Layout ----------------------------------------------------------------------------
 
     /**
@@ -2462,14 +2434,13 @@ public final class PaneWallLayout extends ViewGroup
 
     /**
      * How far each page of {@code kind} ends above the wall's bottom (PageRoom: the room that
-     * page's own rest leaves its content). Compared before it is set, so a pass that finds the
-     * rest unchanged asks for no layout.
+     * page's own rest leaves its content); below 0 it reaches past it, on a ride. Compared before
+     * it is set, so a pass that finds the rest unchanged asks for no layout.
      */
     public void setPageBottomInsetPx(@NonNull PageKind kind, int px) {
         kind = kind.roomKind();
-        int inset = Math.max(0, px);
-        if (inset == mPageBottomInsetPx[kind.ordinal()]) return;
-        mPageBottomInsetPx[kind.ordinal()] = inset;
+        if (px == mPageBottomInsetPx[kind.ordinal()]) return;
+        mPageBottomInsetPx[kind.ordinal()] = px;
         requestLayout();
     }
 
@@ -2501,17 +2472,17 @@ public final class PaneWallLayout extends ViewGroup
     /**
      * The bottom inset each kind's page was last laid out at ({@link #pageBottomInsetPx} as the
      * last layout pass read it): a set inset lands a pass later, and what draws against the page
-     * on the frames between reads where it stands, not where it is going. -1 before its first.
+     * on the frames between reads where it stands, not where it is going.
      */
     private final int[] mLaidOutBottomInsetPx = laidOutInsetsNone();
 
     private static int[] laidOutInsetsNone() {
         int[] insets = new int[PageKind.values().length];
-        java.util.Arrays.fill(insets, -1);
+        java.util.Arrays.fill(insets, com.termux.app.controlbar.PageKeyboardRide.NOT_LAID_OUT);
         return insets;
     }
 
-    /** {@code kind}'s page's bottom inset as last laid out; -1 before its first layout. */
+    /** {@code kind}'s page's bottom inset as last laid out ({@code PageKeyboardRide.NOT_LAID_OUT} before). */
     public int laidOutPageBottomInsetPx(@NonNull PageKind kind) {
         return mLaidOutBottomInsetPx[kind.roomKind().ordinal()];
     }

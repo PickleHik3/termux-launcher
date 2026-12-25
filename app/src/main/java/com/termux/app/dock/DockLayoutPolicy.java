@@ -12,9 +12,6 @@ public final class DockLayoutPolicy {
 
     private DockLayoutPolicy() {}
 
-    /** Where the dock size sliders land; index 2 is the shipped default. */
-    private static final float[] SIZE_PRESETS = {1.72f, 1.95f, 2.18f, 2.45f};
-
     /**
      * The size-progress window the presets are normalized into: progress 0 at the first figure,
      * 1 at the second. It is the unit every curve below is drawn in, so it never moves; how far
@@ -64,13 +61,6 @@ public final class DockLayoutPolicy {
     /** The smallest a pinned icon lying down is ever drawn: a target still worth a thumb. */
     public static final float MIN_DOCK_ICON_DP = 20f;
 
-    /**
-     * How finely {@link #scaleForIconPx} walks the size scale. The icon moves a pixel at a time
-     * and only wobbles by one where two rounded figures meet, so a walk rather than a bisection;
-     * at this pitch every pixel of the range is visited several times over.
-     */
-    private static final float ICON_SEARCH_STEP_SCALE = 0.001f;
-
     /** The square dock's legacy row paddings, kept as the icon baseline's (see compute). */
     private static final float LEGACY_DEFAULT_TOP_PADDING_DP = 6f;
     private static final float LEGACY_DEFAULT_BOTTOM_PADDING_DP = 3f;
@@ -80,9 +70,6 @@ public final class DockLayoutPolicy {
      * cutout inset that edge already carries.
      */
     public static final float DOCK_RAIL_EDGE_MARGIN_DP = 10f;
-    public static final float DOCK_RAIL_ICON_SIZE_DP = 38f;
-    public static final float DOCK_RAIL_ICON_SPACING_DP = 10f;
-
     /**
      * The air a pinned-apps row standing by itself keeps around its icons, on every edge and in
      * both forms — the one place the row's vertical padding is decided.
@@ -217,46 +204,6 @@ public final class DockLayoutPolicy {
     /** A stored dock size held to the stretch where the icon follows it. */
     public static float clampToUsefulScale(boolean capsule, float barHeightScale) {
         return Math.max(minUsefulScale(), Math.min(maxUsefulScale(capsule), barHeightScale));
-    }
-
-    /**
-     * The stored dock size that draws an icon of {@code iconPx}, or the nearest one the curve
-     * reaches: the inverse of {@link #iconPxForScale}, always inside the useful stretch. A shipped
-     * preset that draws that icon is the answer before anything else, so a control brought back
-     * to a preset's icon stores the preset itself; otherwise the smallest scale that draws it.
-     */
-    public static float scaleForIconPx(boolean capsule, boolean alone, int iconPx,
-                                       int baseToolbarHeightPx, float density) {
-        float min = minUsefulScale();
-        float max = maxUsefulScale(capsule);
-        for (float preset : SIZE_PRESETS) {
-            if (preset >= min && preset <= max
-                && iconPxForScale(capsule, alone, preset, baseToolbarHeightPx, density) == iconPx)
-                return preset;
-        }
-        int steps = Math.max(1, Math.round((max - min) / ICON_SEARCH_STEP_SCALE));
-        float best = min;
-        int bestDiff = Integer.MAX_VALUE;
-        for (int i = 0; i <= steps; i++) {
-            float scale = min + (max - min) * i / steps;
-            int diff = Math.abs(
-                iconPxForScale(capsule, alone, scale, baseToolbarHeightPx, density) - iconPx);
-            if (diff < bestDiff) {
-                bestDiff = diff;
-                best = scale;
-                if (diff == 0) break;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * As {@link #scaleForIconPx(boolean, boolean, int, int, float)} on the shipped extra-keys
-     * row.
-     */
-    public static float scaleForIconPx(boolean capsule, boolean alone, int iconPx,
-                                       float density) {
-        return scaleForIconPx(capsule, alone, iconPx, baseToolbarHeightPx(density), density);
     }
 
     /** The progress a style's icon curve reads: its own window, or Docked's shifted one. */

@@ -111,7 +111,6 @@ final class WhisperSttRuntime implements SttRuntime {
     }
 
     /** Whether {@code modelId} is the graph held right now. */
-    @Override
     public synchronized boolean isLoaded(@NonNull String modelId) {
         return graph != null && modelId.equals(loadedModelId);
     }

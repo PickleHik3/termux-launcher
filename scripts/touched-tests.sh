@@ -7,7 +7,7 @@
 #   gradle-slot :app:testDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
 #
 # A package with more than PACK picked classes (default 8) is named whole; a changed class named
-# by more than HUB test files (default 25) is skipped with a note on stderr. When there is
+# by more than HUB test files (default 30) is skipped with a note on stderr. When there is
 # nothing to run it exits 3 and prints a filter no test matches: with none, Gradle would run the
 # whole suite.
 set -euo pipefail
@@ -29,7 +29,7 @@ for f in "${changed[@]}"; do
 done
 # A class half the suite names (an activity, a shared store) would pick everything: past HUB
 # test files it is left to the full suite, and named on stderr.
-hub="${HUB:-25}"
+hub="${HUB:-30}"
 if [ "${#names[@]}" -gt 0 ]; then
     while IFS= read -r name; do
         mapfile -t hits < <(grep -rlE --include='*.java' "\\b$name\\b" -- */src/test/java 2>/dev/null || true)

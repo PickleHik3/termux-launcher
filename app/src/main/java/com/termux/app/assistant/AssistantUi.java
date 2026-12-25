@@ -5,10 +5,8 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageButton;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
@@ -193,20 +191,6 @@ final class AssistantUi {
     /** A disabled container: onSurface at 12%. */
     static int disabledFill(@NonNull Palette p) {
         return ColorUtils.setAlphaComponent(p.onSurface, 31);
-    }
-
-    @NonNull
-    static LinearLayout.LayoutParams linear(int width, int height) {
-        return new LinearLayout.LayoutParams(width, height);
-    }
-
-    @NonNull
-    static LinearLayout.LayoutParams weighted(int height) {
-        return new LinearLayout.LayoutParams(0, height, 1f);
-    }
-
-    static void gravityCenterVertical(@NonNull LinearLayout row) {
-        row.setGravity(Gravity.CENTER_VERTICAL);
     }
 
     static void setVisible(@NonNull View view, boolean visible) {

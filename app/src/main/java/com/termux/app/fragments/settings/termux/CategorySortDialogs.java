@@ -38,7 +38,6 @@ import com.termux.ai.TaiTierPolicy;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiModelSpec;
-import com.termux.ai.TaiModelStore;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherCategoryCatalogue;
 import com.termux.app.launcher.data.LauncherCategoryPasteImporter;

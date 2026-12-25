@@ -79,8 +79,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         return false;
     }
 
-    void runOnUiThread(@NonNull Runnable runnable);
-
     // --- Font size ---
 
     /** The focused pane's pinned size, or 0 while it follows the app-wide default. */
@@ -298,9 +296,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     boolean goToWallPage(@NonNull String page);
 
-    /** The retained automatic layout, or null when the window is manually managed. */
-    @Nullable String activePaneLayoutPolicy();
-
     // --- Panes opened through the local API ---
 
     /**
@@ -441,8 +436,8 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     @Nullable
     default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
 
-    /** Trmx's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
-    @Nullable default TrmxPanes trmxPanes() { return null; }
+    /** The desktop's windows for the window routes. */
+    @NonNull default TrmxPanes trmxPanes() { return TrmxPanes.NONE; }
 
     /**
      * A new terminal asked for while Home is in front opens as a Home float on the page in view,

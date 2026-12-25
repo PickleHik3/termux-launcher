@@ -163,20 +163,11 @@
     <string name="settings_icon_appearance_title">Ícones monocromáticos</string>
     <string name="settings_icon_pack_title">Pacote de ícones</string>
     <string name="settings_pinned_icon_pack_title">Pacote de ícones dos apps fixados</string>
-    <string name="settings_extra_keys_preset_previous">Antes da atualização</string>
-    <string name="settings_extra_keys_preset_launcher">Padrão do launcher</string>
-    <string name="settings_extra_keys_preset_classic">Termux clássico</string>
-    <string name="settings_extra_keys_preset_two_rows">Duas linhas</string>
-    <string name="settings_extra_keys_preset_empty">Limpar página</string>
-    <string name="settings_extra_keys_action_macro_title">Macro: %1$s</string>
-    <string name="settings_extra_keys_action_types_title">Digita “%1$s”</string>
     <string name="settings_start_in_title">Iniciar em</string>
     <string name="settings_start_in_home">Início</string>
     <string name="settings_start_in_terminal">Terminal</string>
     <string name="settings_start_in_display">Display</string>
     <string name="settings_start_in_assistant">Assistente</string>
-    <string name="settings_home_palette_gesture_swipe_up">Deslizar para cima</string>
-    <string name="settings_home_palette_gesture_off">Desligado</string>
     <string name="settings_home_widgets_header">Widgets do Início</string>
     <string name="settings_widget_pane_enabled_title">Widgets do Início</string>
     <string name="settings_widget_pane_enabled_summary">Mostrar uma página de widgets ao lado do terminal</string>
@@ -253,11 +244,11 @@
     <string name="settings_gui_apps_display_wayland_summary">Cada app abre na própria janela e gasta menos bateria.</string>
     <string name="settings_gui_apps_display_x11">X11 Display</string>
     <string name="settings_gui_apps_display_x11_summary">Os apps dividem uma única tela, como antes.</string>
-    <string name="settings_gui_apps_check_picked">Os apps Linux vão desenhar com %1$s. %2$s.</string>
-    <string name="settings_gui_apps_check_nothing">Os gráficos continuam no automático.</string>
     <string name="settings_x11_gpu_bench_unchanged">Os gráficos continuam como estavam.</string>
+    <string name="settings_x11_gpu_bench_picked">Os apps Linux agora desenham com %1$s.</string>
+    <string name="settings_x11_gpu_bench_software">Nenhum driver passou no teste, então os apps Linux desenham por software.</string>
     <string name="settings_x11_gpu_bench_interrupted">O teste gráfico foi interrompido quando você saiu da tela inicial. Execute de novo para terminar.</string>
-    <string name="settings_gui_apps_check_later">Depois de Concluir, um teste gráfico rápido roda na tela inicial. Uma janela de teste pode abrir por um instante.</string>
+    <string name="settings_x11_gpu_froze_notice">%1$s pode ter travado o celular, então os apps Linux não o usam mais.</string>
     <string name="settings_gui_apps_graphics_headline">Gráficos</string>
     <string name="settings_gui_apps_graphics_sentence">Escolha como os apps desenham neste celular. Você pode pular e mudar quando quiser.</string>
     <string name="settings_gui_apps_graphics_open">Escolher gráficos</string>
@@ -292,6 +283,8 @@
     <string name="install_summary_space">Espaço usado</string>
     <string name="install_fail_network_title">Sem conexão com a internet</string>
     <string name="install_fail_network">Conecte-se e tente de novo. O que terminou continua instalado.</string>
+    <string name="install_fail_server_title">O servidor recusou um download</string>
+    <string name="install_fail_server">Espere alguns minutos e tente de novo. O que terminou continua instalado.</string>
     <string name="install_fail_space_title">Espaço insuficiente</string>
     <string name="install_fail_space">Libere espaço no celular e tente de novo.</string>
     <string name="install_fail_locked_title">Outra instalação está em andamento</string>
@@ -326,7 +319,7 @@
     <string name="settings_gui_apps_addon_update">Atualize para combinar com seus pacotes gráficos.</string>
     <string name="settings_gui_apps_addon_packages">Instale os pacotes gráficos que os apps Linux precisam para desenhar com o chip gráfico.</string>
     <string name="settings_gui_apps_addon_installed">Instalado.</string>
-    <string name="settings_gui_apps_addon_unavailable">Ainda não disponível. Chega com uma atualização da loja.</string>
+    <string name="settings_gui_apps_addon_unavailable">Ainda não disponível. Chega com uma atualização.</string>
     <string name="settings_gui_apps_back">Voltar</string>
     <string name="settings_gui_apps_next">Avançar</string>
     <string name="settings_gui_apps_done">Concluído</string>
@@ -465,6 +458,16 @@
     <string name="settings_x11_gpu_device_title">Gráficos deste celular</string>
     <string name="settings_x11_gpu_device_reading">Verificando o que este celular consegue fazer…</string>
     <string name="settings_x11_gpu_last_run">Último teste %1$s</string>
+    <string name="settings_x11_gpu_not_tested">Ainda não testado</string>
+    <string name="settings_x11_gpu_changed">O driver ou o Android foi atualizado desde então. Execute o teste de novo para conferir.</string>
+    <string name="settings_x11_gpu_share">Compartilhar resultado</string>
+    <string name="settings_x11_gpu_froze_title">%1$s pode ter travado este celular</string>
+    <string name="settings_x11_gpu_froze_test_body">O celular reiniciou durante o teste. Os apps Linux só usam este driver se você o escolher de novo.</string>
+    <string name="settings_x11_gpu_froze_apps_body">O celular reiniciou com apps Linux abertos. Eles só usam este driver se você o escolher de novo.</string>
+    <string name="settings_x11_gpu_froze_pill">Pode ter travado este celular</string>
+    <string name="settings_x11_gpu_froze_use_title">Usar %1$s?</string>
+    <string name="settings_x11_gpu_froze_use_message">Ele pode ter travado este celular antes. Salve seu trabalho primeiro. Se o celular travar de novo, reinicie-o e os apps Linux deixam de usar este driver.</string>
+    <string name="settings_x11_gpu_froze_use">Usar</string>
     <string name="settings_x11_gpu_hint_title">Apps já travaram celulares com este chip</string>
     <string name="settings_x11_gpu_hint_body">Neste chip gráfico, apps que desenham pelo OpenGL do celular travaram o aparelho inteiro até ele ser reiniciado. Software é a opção segura aqui, e o teste usa só ela.</string>
     <string name="settings_x11_gpu_hint_pill">Travou celulares como este</string>
@@ -474,7 +477,10 @@
     <string name="settings_x11_gpu_section_advanced">Avançado</string>
     <string name="settings_x11_gpu_section_profiles">Desenhar apps Linux com</string>
     <string name="settings_x11_gpu_auto_title">Automático</string>
-    <string name="settings_x11_gpu_auto_summary">A melhor opção instalada neste celular, agora %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary">A melhor opção que passou no teste neste celular, agora %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary_untested">Software até o teste encontrar uma opção melhor para este celular.</string>
+    <string name="settings_x11_gpu_auto_summary_carried">O que este celular já usava, agora %1$s. Execute o teste para conferir.</string>
+    <string name="settings_x11_gpu_auto_summary_safe">A opção segura para este celular, agora %1$s.</string>
     <string name="settings_x11_gpu_profile_turnip_zink">Driver Adreno</string>
     <string name="settings_x11_gpu_profile_turnip_zink_summary">O driver aberto para gráficos Qualcomm. Costuma ser o mais rápido nesses celulares.</string>
     <string name="settings_x11_gpu_profile_virgl">OpenGL do celular</string>
@@ -490,6 +496,7 @@
     <string name="settings_x11_gpu_score">Pontuação %1$d</string>
     <string name="settings_x11_gpu_outcome_crashed">Não terminou</string>
     <string name="settings_x11_gpu_outcome_timed_out">Demorou demais</string>
+    <string name="settings_x11_gpu_outcome_memory">Usou memória demais</string>
     <string name="settings_x11_gpu_outcome_not_accelerated">Rodou sem o chip gráfico</string>
     <string name="settings_x11_gpu_driver_too_old">Precisa de um driver gráfico mais novo que o deste celular</string>
     <string name="settings_x11_gpu_outcome_skipped">Não testado neste chip</string>
@@ -569,6 +576,7 @@
     <string name="settings_x11_gpu_confirm_partial">Não foi possível calcular alguns tamanhos.</string>
     <string name="settings_x11_gpu_confirm_note">Atualiza primeiro os pacotes instalados. Leva cerca de 5 minutos.</string>
     <string name="settings_x11_gpu_confirm_windows">O teste roda na tela inicial: fique nela, com a tela ligada, até terminar.</string>
+    <string name="settings_x11_gpu_confirm_freeze">Um driver que não combina com este celular pode travá-lo até você reiniciar. Salve seu trabalho primeiro.</string>
     <string name="settings_x11_gpu_confirm_run">Executar</string>
     <string name="permission_x11_display_description">Permite que o servidor de display iniciado no seu shell mostre a tela dele no launcher.</string>
     <string name="termux_wall_display_stop_title">Parar o display?</string>
@@ -876,11 +884,6 @@
     <string name="app_drawer_category_linux_apps">Apps Linux</string>
     <string name="app_drawer_category_other">Outros</string>
     <string name="app_drawer_category_automatic">Automático (sugerido)</string>
-    <plurals name="app_menu_notifications">
-        <item quantity="one">%d notificação</item>
-        <item quantity="many">%d notificações</item>
-        <item quantity="other">%d notificações</item>
-    </plurals>
     <string name="app_menu_more_shortcuts">Mais atalhos</string>
     <string name="app_menu_widgets">Widgets</string>
     <string name="app_menu_app_info">Informações do app</string>
@@ -974,7 +977,6 @@
     <string name="action_new_session_failsafe">Failsafe</string>
     <string name="title_max_terminals_reached">Limite de terminais atingido</string>
     <string name="msg_max_terminals_reached">Feche alguns antes de criar novos.</string>
-    <string name="title_rename_session">Definir nome da sessão (até 8 caracteres)</string>
     <string name="title_rename_pane">Definir nome do painel</string>
     <string name="action_rename_session_confirm">Definir</string>
     <string name="action_select_url">Selecionar URL</string>
@@ -1005,7 +1007,7 @@
     <string name="action_enable_background_image">Mostrar papel de parede</string>
     <string name="action_disable_background_image">Ocultar papel de parede</string>
     <string name="title_wallpaper_read_permission">Permitir acesso ao papel de parede</string>
-    <string name="msg_wallpaper_read_permission">A barra de status, o Dock e o teclado desfocam seu papel de parede. Permita o acesso ao armazenamento para ligar o desfoque.</string>
+    <string name="msg_wallpaper_read_permission">O Dock e o teclado desfocam seu papel de parede. Permita o acesso ao armazenamento para ligar o desfoque.</string>
     <string name="action_wallpaper_read_permission_allow">Permitir</string>
     <string name="action_wallpaper_read_permission_dismiss">Agora não</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Permita o acesso root para o launcher bloquear a tela.</string>
@@ -1141,8 +1143,6 @@
     <string name="notice_reply_not_sent_unknown">Não enviado: o programa não está mais esperando</string>
     <string name="notice_reply_copy">Toque para copiar sua resposta</string>
     <string name="action_open_settings">Configurações</string>
-    <string name="msg_generating_report">Gerando relatório</string>
-    <string name="msg_add_termux_debug_info">Incluir informações de depuração do &TERMUX_APP_NAME; no relatório?</string>
     <string name="notification_action_exit">Sair</string>
     <string name="notification_action_wake_lock">Ativar wakelock</string>
     <string name="notification_action_wake_unlock">Liberar wakelock</string>
@@ -1204,10 +1204,9 @@
     <string name="essential_rules_section_add">Adicionar uma regra</string>
     <string name="essential_rules_remove">Remover</string>
     <string name="essential_rules_clears_pill">Limpa</string>
-    <string name="termux_app_launcher_empty_pinned_hint">Segure aqui para fixar seus apps</string>
     <string name="termux_log_level_title">Nível de registro</string>
     <string name="font_toggle_compact_size_title">Tamanho do texto menor</string>
-    <string name="font_toggle_compact_size_summary">Para qual tamanho o botão da barra de status muda</string>
+    <string name="font_toggle_compact_size_summary">Para qual tamanho “Trocar tamanho do texto” muda um terminal</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Automático, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Automático</string>
@@ -1228,7 +1227,6 @@
     <string name="termux_top_pane_clock_style_flip">Flip</string>
     <string name="termux_top_pane_clock_style_lcd">LCD</string>
     <string name="termux_top_pane_clock_style_minimal">Mínimo</string>
-    <string name="termux_top_pane_clock_style_minimal_medium">Mínimo, médio</string>
     <string name="termux_top_pane_clock_style_led">Matriz de LED</string>
     <string name="termux_top_pane_clock_style_tape">Fita</string>
     <string name="termux_top_pane_clock_style_slab">Bloco</string>
@@ -1839,12 +1837,7 @@
     <string name="tai_bench_step_stopped">parado</string>
     <string name="tai_bench_step_cache_rebuilt">cache refeito</string>
     <string name="tai_bench_token_limit">parou no limite de %1$d tokens</string>
-    <string name="tai_bench_test_title">Teste %1$d de %2$d: %3$s</string>
-    <string name="tai_bench_test_chat">Chat</string>
-    <string name="tai_bench_test_long_input">Entrada longa</string>
     <string name="tai_bench_test_sanity">Verificação básica</string>
-    <string name="tai_bench_test_loading">Carregando o modelo</string>
-    <string name="tai_bench_test_warmup">Aquecendo</string>
     <string name="tai_bench_live_show">Mostrar</string>
     <string name="tai_bench_live_hide">Ocultar</string>
     <string name="tai_bench_live_idle">Nada está sendo escrito agora.</string>
@@ -1937,7 +1930,6 @@
     <string name="tai_bench_voice_choose_hint">Cada modelo roda na CPU, e na GPU quando este celular a oferece, com três áudios gravados (59 s de fala).</string>
     <string name="tai_bench_voice_empty_installed">Nenhum modelo de fala instalado. Obtenha um na Central de modelos, em Fala.</string>
     <string name="tai_bench_phase_voice">áudios</string>
-    <string name="tai_bench_test_voice">Transcrevendo os áudios</string>
     <string name="tai_bench_voice_result_speed">Velocidade</string>
     <string name="tai_bench_voice_result_wer">Palavras erradas</string>
     <string name="tai_bench_voice_result_ran_on">Rodou em</string>
@@ -2139,19 +2131,10 @@
     <string name="palette_category_home">Início</string>
     <string name="palette_category_linux_apps">Apps Linux</string>
     <string name="palette_category_windows">Janelas</string>
-    <string name="palette_home_open_terminal">Abrir terminal aqui</string>
-    <string name="palette_home_open_terminal_hint">Um terminal flutuando sobre esta página</string>
-    <string name="palette_home_go_to_terminal">Ir para o Terminal</string>
-    <string name="palette_home_go_to_terminal_hint">Deslize até suas janelas</string>
-    <string name="dock_drawer_tile">Todos os apps</string>
-    <string name="dock_command_palette_tile">Paleta de comandos</string>
-    <string name="dock_float_terminal_tile">Novo terminal flutuante</string>
     <string name="minimised_pills_description">Janelas minimizadas. Toque em uma para trazê-la de volta.</string>
     <string name="minimised_pill_description">Trazer %1$s de volta</string>
     <string name="minimised_pill_unnamed">janela minimizada</string>
     <string name="palette_home_add_widget_hint">Colocar um widget nesta página</string>
-    <string name="palette_jump_window">Janela %1$d</string>
-    <string name="palette_jump_window_current">Janela %1$d · atual</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · na frente</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>
@@ -2197,7 +2180,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Sobrepor</string>
     <string name="display_touchpad_keyboard_mode_resize">Redimensionar</string>
     <string name="tool_extra_keys_edit">Editar linha de teclas</string>
-    <string name="tool_desc_extra_keys_edit">Abre o editor da linha de teclas extras do terminal.</string>
+    <string name="tool_desc_extra_keys_edit">Abre o editor do Dock, onde agora ficam as teclas extras.</string>
     <string name="tool_window_new">Nova janela</string>
     <string name="tool_window_next">Próxima janela</string>
     <string name="tool_window_previous">Janela anterior</string>
@@ -2404,7 +2387,6 @@
     <string name="tool_desc_terminal_search_scrollback">Busca texto no histórico deste painel e vai até o resultado.</string>
     <string name="terminal_scrollback_search_hint">Buscar texto</string>
     <string name="terminal_find_yanked">Seleção copiada</string>
-    <string name="keybind_hint_all_shortcuts">todos os atalhos</string>
     <string name="terminal_scrollback_search_row">Linha %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d resultado</item>
@@ -2423,7 +2405,7 @@
     <string name="key_inspector_hint">Aperte teclas. Cada evento mostra a tecla do Android, o atalho que a usou e os bytes enviados.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Rola até o prompt anterior do shell. Precisa da integração com o shell.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Rola até o próximo prompt do shell. Precisa da integração com o shell.</string>
-    <string name="tool_desc_appearance_surface_editor">Ajusta o Dock, o teclado, a barra de status e o terminal.</string>
+    <string name="tool_desc_appearance_surface_editor">Ajusta o Dock, o teclado e o terminal.</string>
     <string name="tool_desc_app_open_settings">Abre as configurações do launcher.</string>
     <string name="tool_app_open_help">Ajuda</string>
     <string name="tool_desc_app_open_help">Abre a ajuda de onde você está: Início ou Terminal.</string>
@@ -2460,8 +2442,6 @@
     <string name="settings_keyboard_voice_polish_summary">Revise as correções locais antes de inserir; precisa de um modelo de limpeza.</string>
     <string name="settings_keyboard_voice_polish_model_title">Modelo de limpeza</string>
     <string name="settings_keyboard_voice_polish_level_title">Nível</string>
-    <string name="settings_keyboard_voice_polish_level_light">Leve: o que você quis dizer, em um parágrafo limpo.</string>
-    <string name="settings_keyboard_voice_polish_level_polished">Refinado: também parágrafos e listas.</string>
     <string name="settings_keyboard_voice_pause_title">Pausa entre frases</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Parar após silêncio</string>
     <string name="settings_keyboard_voice_mic_sensitivity_title">Sensibilidade do microfone</string>
@@ -2688,18 +2668,6 @@
     <string name="help_pad_one">Um dedo move e toca.</string>
     <string name="help_pad_two">Dois dedos rolam, fazem pinça ou clicam com o botão direito.</string>
     <string name="help_pad_three">Três dedos clicam com o botão do meio ou trocam de janela.</string>
-    <string name="help_key_action">Ação</string>
-    <string name="help_key_form">tipo de teclado</string>
-    <string name="help_key_mouse">Mouse</string>
-    <string name="help_key_widgets">Início</string>
-    <string name="help_key_terminal">Terminal</string>
-    <string name="help_key_display">Display</string>
-    <string name="help_key_assistant">Assistente</string>
-    <string name="help_key_split">Dividir</string>
-    <string name="help_key_window">nova janela</string>
-    <string name="help_key_overview">Visão geral</string>
-    <string name="help_key_pane">novo painel</string>
-    <string name="help_key_keyboard">Teclado</string>
     <string name="help_topic_dock_purpose">O Dock é a barra na parte de baixo de cada lugar, com seus apps. Em um Workspace, ele mostra o número do Workspace, as marcas das janelas e os itens de status, ali ou em uma linha superior abaixo da barra de status do Android.</string>
     <string name="help_topic_dock_action">Toque em um botão ou app. Segure um botão para ver o que ele faz.</string>
     <string name="help_topic_dock_reveal">No modo de edição, toque no Dock e em Editar Dock para adicionar ou mover itens.</string>
@@ -3056,7 +3024,6 @@
     <string name="help_explore_back">Voltar à ajuda</string>
     <string name="help_explore_read">Ler tópico</string>
     <string name="help_overview_guide_action">Abrir o guia</string>
-    <string name="help_key_paste">Colar</string>
     <string name="home_always_on_nothing_moved">Teclado sempre visível. Nada mudou de lugar.</string>
     <string name="home_always_on_no_rows">Teclado sempre visível. Sem espaço no Início.</string>
     <plurals name="home_always_on_moved">
@@ -3064,7 +3031,6 @@
         <item quantity="many">Teclado sempre visível. %1$d widgets mudaram de lugar.</item>
         <item quantity="other">Teclado sempre visível. %1$d widgets mudaram de lugar.</item>
     </plurals>
-    <string name="notice_windows_restored">Janelas de antes do reinício restauradas</string>
     <string name="termux_ai_share_diagnostics_title">Compartilhar registro de diagnóstico</string>
     <string name="termux_ai_share_diagnostics_summary">Carregamentos, descargas e falhas, o histórico da execução e a última falha grave, em um arquivo de texto. Sem prompts nem respostas.</string>
     <string name="termux_ai_share_diagnostics_chooser">Compartilhar diagnóstico da IA</string>
@@ -3142,16 +3108,7 @@
         <item quantity="many">%1$d não puderam ser adicionados.</item>
         <item quantity="other">%1$d não puderam ser adicionados.</item>
     </plurals>
-    <string name="setup_home_title">Como você vai usar?</string>
-    <string name="setup_home_description">Você pode mudar isso depois nas Configurações.</string>
-    <string name="setup_home_choice">Tela inicial</string>
-    <string name="setup_home_choice_summary">Apps, widgets e o terminal.</string>
-    <string name="setup_terminal_home_choice">Tela inicial com terminal</string>
-    <string name="setup_terminal_home_choice_summary">Começa no Terminal, com as páginas do Início a um passo.</string>
-    <string name="setup_terminal_choice">Só terminal</string>
-    <string name="setup_terminal_choice_summary">Começa no Terminal. Sem página do Início.</string>
     <string name="setup_continue">Continuar</string>
-    <string name="setup_finish">Concluir</string>
     <string name="setup_skip">Pular</string>
     <string name="setup_back">Voltar</string>
     <string name="setup_rerun_title">Refazer a configuração</string>
@@ -3176,7 +3133,7 @@
     <string name="setup_cards_step_done">Feito: %s</string>
     <string name="setup_cards_step_pending">Não feito: %s</string>
     <string name="setup_card_shizuku_name">Shizuku ou root</string>
-    <string name="setup_card_shizuku_description">Conecte o Shizuku ou root para o widget de CPU na barra de status e o toque duplo que bloqueia a tela.</string>
+    <string name="setup_card_shizuku_description">Conecte o Shizuku ou root para ver o uso da CPU no Dock e bloquear a tela com um toque duplo.</string>
     <string name="setup_card_shizuku_step">Inicie o Shizuku e conceda o acesso, ou permita root</string>
     <string name="setup_card_shizuku_guide">Guia do Shizuku</string>
     <string name="setup_card_accessibility_name">Serviço de acessibilidade</string>
@@ -3231,7 +3188,6 @@
     <string name="setup_display_benchmark_run">Executar teste</string>
     <string name="setup_display_benchmark_skip">Pular, usar Automático</string>
     <string name="setup_display_benchmark_done">Concluído: o melhor perfil é escolhido automaticamente.</string>
-    <string name="setup_display_benchmark_failed">O teste falhou. O modo por software é usado.</string>
     <string name="setup_display_done">Concluído</string>
     <string name="setup_card_ai_name">IA no aparelho</string>
     <string name="setup_card_ai_description">Escolha modelos e baixe-os.</string>

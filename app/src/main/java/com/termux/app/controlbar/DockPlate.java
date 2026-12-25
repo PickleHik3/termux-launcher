@@ -15,6 +15,9 @@ final class DockPlate extends RectF {
      */
     final boolean down;
 
+    /** Whether a Dock tool stands on it: an action's icon beside one goes without a cap, as the tool does. */
+    boolean holdsTool;
+
     /**
      * The pinned apps' capsule this one-line plate stands beside, which it is drawn as tall and as
      * round as ({@link #matchApps}), as the room it keeps from the plate's own edges, so that it

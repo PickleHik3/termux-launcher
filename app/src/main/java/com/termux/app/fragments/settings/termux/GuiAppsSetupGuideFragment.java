@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -99,6 +98,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     @Nullable private MaterialButton mBack;
     @Nullable private MaterialButton mNext;
     @Nullable private TextView mGraphicsSummary;
+    @Nullable private MaterialButton mGraphicsOpen;
+    /** Where the graphics add-on's card goes on the last step, once it is known to be of use; -1 when there is none to add. */
+    private int mAddonAt = -1;
     /** What the Install step was drawn for; a run that moves on redraws it. */
     @Nullable private GuiAppsSetupGuide.Stage mStage;
     private final InstallRun.Listener mRunChanged = this::updateStage;
@@ -313,29 +315,25 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (activity != null) activity.getOnBackPressedDispatcher().onBackPressed();
     }
 
-    /**
-     * Done closes the guide and goes to the home screen, where the graphics check then runs (it
-     * needs the home screen in front, and the install finished). Skip and Back run no check.
-     */
+    /** Done closes the guide and goes to the home screen, where the apps now are. */
     private void doneGuide() {
         FragmentActivity activity = getActivity();
         if (activity == null) return;
         if (mEdition == AppEdition.TERMUX) {
             Context app = activity.getApplicationContext();
-            com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
             // The launcher's own home screen, by its home intent.
             Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                 .setPackage(app.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try {
                 activity.startActivity(home);
             } catch (RuntimeException e) {
-                // Home stays where it is; the check waits for the next time it is in front.
+                // Home stays where it is.
             }
         }
         finishGuide();
     }
 
-    /** Skip closes the guide; so does Done, after arming the check. */
+    /** Skip closes the guide where it was opened from. */
     private void finishGuide() {
         FragmentActivity activity = getActivity();
         if (activity == null) return;
@@ -359,6 +357,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mBody.removeAllViews();
         mProgress.removeAllViews();
         mGraphicsSummary = null;
+        mGraphicsOpen = null;
         mInstall = null;
         List<Step> steps = steps();
         if (steps.isEmpty()) {
@@ -749,6 +748,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         MaterialButton open = new MaterialButton(context, null,
             com.google.android.material.R.attr.materialButtonOutlinedStyle);
         open.setText(R.string.settings_gui_apps_graphics_open);
+        mGraphicsOpen = open;
         open.setOnClickListener(v -> {
             Activity activity = getActivity();
             if (activity instanceof SettingsActivity) {
@@ -760,10 +760,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(context, 12);
         mBody.addView(open, lp);
-        if (com.termux.app.wayland.GraphicsAddonRow.shows(com.termux.app.wayland.WaylandSupport.available(),
-            com.termux.app.wayland.LinuxDisplayBackend.current(context), mEdition)) {
-            renderAddon(context);
-        }
+        mAddonAt = mBody.getChildCount();
         MaterialButton skip = new MaterialButton(context);
         skip.setText(R.string.settings_gui_apps_skip);
         styleText(skip);
@@ -774,11 +771,11 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     }
 
     /**
-     * The graphics add-on's card (Wayland Display on the stock edition): its state read off the
-     * main thread, and an Install button for whatever is missing (Mesa, Turnip on an Adreno
-     * phone, the add-on), run on the install screen.
+     * The graphics add-on's card (Wayland Display on the stock edition, where {@code driver}, the one
+     * Linux apps use, draws through it): its state read off the main thread, and an Install button
+     * for whatever is missing (Mesa, the driver, the add-on), run on the install screen.
      */
-    private void renderAddon(@NonNull Context context) {
+    private void renderAddon(@NonNull Context context, @NonNull X11GpuProbe.Profile driver) {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(context, 16);
@@ -808,17 +805,16 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(context, 12);
-        mBody.addView(card, lp);
+        mBody.addView(card, mAddonAt, lp);
+        mAddonAt = -1;
         if (mProbeExecutor.isShutdown()) return;
+        boolean turnip = driver == X11GpuProbe.Profile.TURNIP_ZINK;
         mProbeExecutor.execute(() -> {
             com.termux.app.wayland.MesaWaylandOverlay.Answer answer =
                 com.termux.app.wayland.MesaWaylandOverlay.check();
-            boolean listed = com.termux.app.wayland.GraphicsAddonRow.listed(
-                readText(com.termux.app.store.TlstoreInstaller.refreshedCatalogFile()),
-                readText(com.termux.app.store.TlstoreInstaller.shippedCatalogFile()));
-            boolean turnipMissing = com.termux.app.wayland.GraphicsAddonRow.turnipMissing(
-                new java.io.File(X11GpuProbe.KGSL_DEVICE).exists(),
-                X11GpuProbe.hasTurnip());
+            boolean listed = com.termux.app.store.StoreCatalogue.version(
+                com.termux.app.wayland.MesaWaylandOverlay.ITEM_ID) != null;
+            boolean turnipMissing = turnip && !X11GpuProbe.hasTurnip();
             com.termux.app.wayland.GraphicsAddonRow.Row row =
                 com.termux.app.wayland.GraphicsAddonRow.of(answer.state, listed, turnipMissing);
             mHandler.post(() -> {
@@ -829,16 +825,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                     context, InstallJob.of(InstallJob.Kind.MISSING, row.command).named("", "graphics-add-on")));
             });
         });
-    }
-
-    @Nullable
-    private static String readText(@NonNull java.io.File file) {
-        try {
-            return new String(java.nio.file.Files.readAllBytes(file.toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
-        } catch (java.io.IOException | RuntimeException e) {
-            return null;
-        }
     }
 
     /** nix has no command to build: its own advice and the page that explains it. */
@@ -1001,18 +987,25 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         Context app = context.getApplicationContext();
         mProbeExecutor.execute(() -> {
             X11GpuProbe.Result result = X11GpuProbe.probe(app);
-            X11GpuProfileStore store = new X11GpuProfileStore(app);
             // A benchmark finished in the terminal since the guide opened is news here too.
-            store.importResults(new java.io.File(X11GpuProfileStore.RESULTS_FILE_PATH));
-            String summary = GraphicsAccelerationFragment.rowSummary(app, result, store.pick(),
-                store.results());
+            com.termux.app.x11.GraphicsGuard guard = com.termux.app.x11.GraphicsGuard.get(app);
+            com.termux.app.x11.GraphicsEvidence evidence = guard.evidence(result);
+            // Nothing tested here yet: the step offers the test, which finds what suits this phone.
+            boolean test = com.termux.app.x11.GraphicsTestLeft.offerInGuide(app, result, evidence);
+            String summary = test ? app.getString(R.string.finish_setup_graphics_test_message)
+                : GraphicsAccelerationFragment.rowSummary(app, result, new X11GpuProfileStore(app).pick(), evidence);
+            X11GpuProbe.Profile driver = guard.addOnDriver();
             mHandler.post(() -> {
                 if (!isAdded() || mGraphicsSummary == null) return;
-                // Under Wayland Display the check follows Done, on the home screen.
-                boolean later = GuiAppsSetupGuide.chosenDisplay(app)
-                    == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
-                mGraphicsSummary.setText(later
-                    ? summary + "\n\n" + app.getString(R.string.settings_gui_apps_check_later) : summary);
+                mGraphicsSummary.setText(summary);
+                if (mGraphicsOpen != null) {
+                    mGraphicsOpen.setText(test ? R.string.finish_setup_graphics_test : R.string.settings_gui_apps_graphics_open);
+                }
+                if (driver != null && mAddonAt >= 0
+                    && com.termux.app.wayland.GraphicsAddonRow.shows(com.termux.app.wayland.WaylandSupport.available(),
+                        com.termux.app.wayland.LinuxDisplayBackend.current(app), mEdition)) {
+                    renderAddon(mGraphicsSummary.getContext(), driver);
+                }
             });
         });
     }

@@ -1,6 +1,5 @@
 package com.termux.app.launcher.drawer;
 
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -97,10 +96,6 @@ public final class AppDrawerCategoryDetailAdapter
         for (int i = 0; i < entries.size(); i++)
             if (stableId.equals(entries.get(i).appRef.stableId())) return i;
         return -1;
-    }
-    @Nullable public View iconAt(@NonNull RecyclerView recycler, int position) {
-        RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(position);
-        return holder instanceof Holder ? ((Holder) holder).cell.icon : null;
     }
     public static final class Holder extends RecyclerView.ViewHolder {
         @NonNull public final AppDrawerAppCellView cell;

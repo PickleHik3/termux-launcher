@@ -156,7 +156,6 @@ public final class PopupGlass {
     @NonNull private int[] mNextInks;
     /** Another view whose text stands on this glass, beside the slab ({@link #inkOver}). */
     @Nullable private View mInkRoot;
-    @Nullable private Runnable mOnInk;
 
     /**
      * @param anchor   a view in the launcher's window, through which the slab finds the recorder
@@ -251,11 +250,6 @@ public final class PopupGlass {
             if (sameRgb(mThemeInks[i], themeInk)) return withAlphaOf(mInks[i], themeInk);
         }
         return themeInk;
-    }
-
-    /** Told when {@link #ink} changes its answer (the popup was placed, or its picture came or went). */
-    public void setOnInkChanged(@Nullable Runnable onInk) {
-        mOnInk = onInk;
     }
 
     /** {@code themeInk} too is the theme's ink here (a widget's own tones), re-inked as the others. */
@@ -353,7 +347,6 @@ public final class PopupGlass {
         System.arraycopy(mNextInks, 0, mInks, 0, mInks.length);
         for (int i = mRoot.mLayers; i < mRoot.getChildCount(); i++) reinkTree(mRoot.getChildAt(i));
         if (mInkRoot != null) reinkTree(mInkRoot);
-        if (changed && mOnInk != null) mOnInk.run();
     }
 
     /** A view's colours as its owner set them, before this glass re-inked them. */

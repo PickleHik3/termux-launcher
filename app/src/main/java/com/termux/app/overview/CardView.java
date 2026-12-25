@@ -47,7 +47,7 @@ final class CardView extends android.view.View {
     private boolean mPictureFromTop;
     private final int mInk;
     private final int mAccent;
-    private final float mPad;
+    private float mPad;
     private final float mGap;
     private final float mCorner;
 
@@ -63,6 +63,13 @@ final class CardView extends android.view.View {
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeWidth(r.getDimension(R.dimen.overview_pane_stroke));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    /** The room left round the facts: a whole card's by default, none for a mark in a card's corner. */
+    void setPad(float pad) {
+        mPad = Math.max(0f, pad);
+        layoutFacts();
+        invalidate();
     }
 
     /** Gives the card its facts (null for a plain card) and draws them once. */

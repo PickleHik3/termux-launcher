@@ -9,6 +9,7 @@
     <string name="bw_clocks_description_time">Uhr, %1$s</string>
     <string name="bw_clock_face">Zifferblatt</string>
     <string name="bw_clock_face_analog">Analog</string>
+    <string name="bw_clock_face_bauhaus">Bauhaus</string>
     <string name="bw_clock_face_numerals">Ziffern</string>
     <string name="bw_clock_weight">Stärke</string>
     <string name="bw_clock_weight_thin">Dünn</string>

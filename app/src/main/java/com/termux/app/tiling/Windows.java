@@ -146,11 +146,6 @@ public final class Windows {
         }
 
         @NonNull
-        public Metrics withHeight(float height) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
-        }
-
-        @NonNull
         public Metrics withLinuxAlone(boolean linuxAlone) {
             return new Metrics(width, height, gap, density, minWidth, minHeight, bleed, framed, linuxAlone, fits, passing, least);
         }
@@ -369,14 +364,6 @@ public final class Windows {
             this.right = right;
             this.bottom = bottom;
             this.stop = stop;
-        }
-
-        public float width() {
-            return right - left;
-        }
-
-        public float height() {
-            return bottom - top;
         }
 
         /** What of {@code left..right} x {@code top..bottom} lies in this box; none wide or tall where nothing does. */

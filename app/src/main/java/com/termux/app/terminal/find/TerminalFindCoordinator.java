@@ -47,9 +47,6 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         /** The container the strip is added to, or null before layout. */
         @Nullable ViewGroup findBarHost();
 
-        /** The pane being searched, or null when there is none. */
-        @Nullable TerminalView terminalView();
-
         /**
          * The strip opens, {@code heightPx} tall: the Dock steps aside for it, and {@code strip}
          * stands in its place wearing the glass of the launcher's own search.

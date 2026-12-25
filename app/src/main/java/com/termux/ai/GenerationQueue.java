@@ -192,11 +192,6 @@ final class GenerationQueue {
         }
     }
 
-    /** Stops the lane; waiting jobs are dropped without running. */
-    void shutdownNow() {
-        lane.shutdownNow();
-    }
-
     private void runNext() {
         Entry next;
         synchronized (lock) {

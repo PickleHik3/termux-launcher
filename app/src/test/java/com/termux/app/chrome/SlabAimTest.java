@@ -91,8 +91,9 @@ public class SlabAimTest {
         frame();
         frame();
         assertEquals(first, slab.invalidations);
-        // A page sliding carries the slab: a motion its owner published, as the wall's slide.
-        GlassAnchor.setMotion(slab, 40f, 0f);
+        // A page sliding carries the slab, as the wall's slide.
+        GlassAnchor.markCarrier(slab);
+        slab.setTranslationX(40f);
         frame();
         assertEquals(first + 1, slab.invalidations);
         frame();

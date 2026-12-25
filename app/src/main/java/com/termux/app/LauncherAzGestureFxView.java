@@ -24,7 +24,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.az.AzBarFrame;
 import com.termux.app.launcher.az.AzFloatingStripPolicy;
-import com.termux.app.launcher.az.AzScrubGesture;
 import com.termux.app.launcher.icon.FocusOutlineRenderer;
 import com.termux.app.place.PlaceLayout;
 
@@ -1136,14 +1135,6 @@ public final class LauncherAzGestureFxView extends View {
         hsv[1] = Math.max(0.42f, hsv[1]);
         hsv[2] = Math.max(minValue, hsv[2]);
         return Color.HSVToColor((color >>> 24) == 0 ? 0xE8 : (color >>> 24), hsv);
-    }
-
-    private static int boostColor(int color, float satMul, float valMul) {
-        float[] hsv = new float[3];
-        Color.colorToHSV(color, hsv);
-        hsv[1] = clamp(hsv[1] * satMul, 0f, 1f);
-        hsv[2] = clamp(hsv[2] * valMul, 0f, 1f);
-        return Color.HSVToColor((color >>> 24) == 0 ? 0xFF : (color >>> 24), hsv);
     }
 
 }

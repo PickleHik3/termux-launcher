@@ -36,8 +36,8 @@ import java.util.List;
  * and Home's pages from the activity, turns them into rows ({@link ControlBarRows}) and hands them
  * to its view; a touch on the view comes back here and goes to the desktop or the activity.
  *
- * <p>The reading slot ({@link ReadingSlot}) is wired by {@link #attachReadings}: a tap on it asks for
- * the next reading and a hold opens {@link ReadingCardView}.
+ * <p>The reading slot ({@link ReadingSlot}) is wired by {@link #attachReadings}: a tap or a hold on a
+ * reading opens {@link ReadingCardView}.
  *
  * <p>A hold on the place badge opens the Workspace's menu ({@link WorkspaceMenu}, #420); a held
  * button says what it does ({@link DockHintCard}); a hold on the bar's empty room does nothing.
@@ -360,12 +360,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         };
     }
 
-    /** The tiling desktop as the bar reads it, with no Save. */
-    @NonNull
-    public static Desktop of(@NonNull TilingDesktop desktop) {
-        return of(desktop, () -> { });
-    }
-
     /** The tiling desktop as the bar reads it; the Workspace menu's Save runs {@code saveFront}. */
     @NonNull
     public static Desktop of(@NonNull TilingDesktop desktop, @NonNull Runnable saveFront) {
@@ -595,6 +589,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Whether moves jump rather than slide. */
         boolean reducedMotion();
 
+        /** The gap between the bar's place and the launcher's keyboard under it, px; -1: no keyboard hides the bar. */
+        default int keyboardGapPx() {
+            return -1;
+        }
+
+        /** The bar has come out from under the launcher's keyboard, or gone under it: the keys are dressed for what stands on them. */
+        default void onKeyboardPassed() {
+        }
+
+        /** How far a rail goes from its place to be off the screen, px; to the left below 0, 0 for none. */
+        default int railAwayPx() {
+            return 0;
+        }
+
         /** Whether a surface the bar opened that the bar does not know to close is up (the pinned app's menu). */
         boolean surfaceOpen();
     }
@@ -718,6 +726,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final KeyboardPeekView mKeyboardPeek;
     /** Whether the keyboard's handle stands here: a Workspace under a bar that rides the keyboard. */
     private boolean mKeyboardHandleShown;
+    /** Whether Home is in front, whose keyboard wears the handle while it is up and leaves no card. */
+    private boolean mHomeKeyboardHandle;
     /** Whether the peek card owns the strip on the stack's ride ({@link KeyboardHandle#peekOwnsStrip}). */
     private boolean mPeekOwns = true;
     /** Whether the keyboard is down or moving, so the card may own the strip on a frame: it keeps its glass. */
@@ -881,6 +891,31 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return true;
     }
 
+    /** How strongly the top bar is drawn: less than 1 on its way in or out, 0 where there is none. */
+    public float topBarAlpha() {
+        TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
+        return spot != null && (spot.stands() || spot.leaving()) ? mTopBar.getAlpha() : 0f;
+    }
+
+    /** Whether the top bar is on its way out: still drawn, though it stands no longer. */
+    public boolean topBarLeaving() {
+        TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
+        return spot != null && spot.leaving();
+    }
+
+    @Nullable private Runnable mTopBarFades;
+
+    /** Runs at each step of the top bar's fade, and when it has gone: what stands in it fades with it. */
+    public void setTopBarFadeListener(@Nullable Runnable listener) {
+        mTopBarFades = listener;
+    }
+
+    private void topBarFades() {
+        // Its readings run until the last of it.
+        if (topBarAlpha() == 0f) syncStatusOnScreen();
+        if (mTopBarFades != null) mTopBarFades.run();
+    }
+
     /** Whether a minimised pane's pill is waiting above the bar. */
     public boolean pillsShown() {
         return mPills.hasPills();
@@ -1011,7 +1046,25 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * it as gone until it stands whole.
      */
     public boolean steppedAside() {
-        return asideAsked() || mComingBack && !mView.form().isRail();
+        return asideAsked() || (mComingBack || mPassesKeyboard) && !mView.form().isRail();
+    }
+
+    /**
+     * The bar goes under the launcher's keyboard for full screen, or comes out from there: the keys
+     * have their own glass until it stands in its place, or its sheet would slide off them with it.
+     */
+    private boolean mPassesKeyboard;
+
+    private void passKeyboard(boolean passes) {
+        if (mPassesKeyboard == passes) return;
+        mPassesKeyboard = passes;
+        if (mShownChanged != null) mShownChanged.run();
+        if (!passes && mFullScreenHost != null) mFullScreenHost.onKeyboardPassed();
+    }
+
+    /** Whether the bar stands on the launcher's keyboard, and goes under it. */
+    private boolean onKeyboard() {
+        return mFullScreenHost != null && mView.getHeight() > 0 && mFullScreenHost.keyboardGapPx() >= 0;
     }
 
     private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then, long fadeMs) {
@@ -1094,11 +1147,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mKeyboardHandleShown && mHost.keyboardHandle().applies();
     }
 
+    /** Whether its strip stands under the bar: where the handle does, and as the two go down for full screen. */
+    public boolean keyboardStripStands() {
+        return keyboardHandleShown() || mPeekGoesDown;
+    }
+
     /**
-     * Whether the handle in the keyboard's own glass draws: the handle stands here and the peek
-     * card is not the strip's owner ({@link KeyboardHandle#gripOwnsStrip}).
+     * Whether the handle in the keyboard's own glass draws: on a Workspace where the handle stands
+     * and the peek card is not the strip's owner ({@link KeyboardHandle#peekOwnsStrip}), and on
+     * Home, which has no card, unless Home keeps its keyboard up.
      */
     public boolean keyboardGripShown() {
+        KeyboardHandle.Listener keyboard = mHost.keyboardHandle();
+        if (mHomeKeyboardHandle) return keyboard.applies() && !keyboard.homeKeepsKeyboardUp();
         return keyboardHandleShown() && !mPeekOwns;
     }
 
@@ -1137,12 +1198,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The keyboard's grip is the strip's other owner: it follows at once.
         if (changed) mHost.keyboardHandle().shownChanged();
         // The foot stands on the screen's edge: only a card that owns the strip rides.
-        float ty = (owns ? tyPx : 0f) + mPeekDropPx;
-        if (mKeyboardPeek.getTranslationY() != ty) {
-            mKeyboardPeek.setTranslationY(ty);
-            // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
-            mKeyboardPeek.invalidate();
-        }
+        mPeekRideTyPx = owns ? tyPx : 0f;
+        placePeek();
+    }
+
+    /** What the keyboard's ride moves the card by, px. */
+    private float mPeekRideTyPx;
+
+    /** The card where its ride has it, and as far below that as the bar is on its way to or from full screen. */
+    private void placePeek() {
+        float ty = mPeekRideTyPx + mPeekDropPx + raiseDownPx();
+        if (mKeyboardPeek.getTranslationY() == ty) return;
+        mKeyboardPeek.setTranslationY(ty);
+        // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
+        mKeyboardPeek.invalidate();
     }
 
     /** The keyboard's top corners the peek card fills on this frame ({@link KeyboardHandle#peekCornersTopPx}), beside {@link #ridePeek}. */
@@ -1182,7 +1251,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * glass cut follows on the same frame.
      */
     private void syncPeek() {
-        boolean handle = keyboardHandleShown() || mPeekLeaves;
+        boolean handle = keyboardStripStands() || mPeekLeaves;
         syncPeekGlass(handle && mPeekRides && !mSheetBehind);
         syncGlassCut();
         boolean draws = mPeekOwns || (mPeekRides && mPeekFootDrawnPx > 0);
@@ -1280,7 +1349,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * it with itself, as it does its handle.
      */
     public void setAzRow(@Nullable View row) {
-        if (mAzRow != null && mAzRow != row) mAzRow.setAlpha(azRestingAlpha(mAzRow));
+        if (mAzRow != null && mAzRow != row) {
+            mAzRow.setAlpha(azRestingAlpha(mAzRow));
+            mAzRow.setClipBounds(null);
+        }
         mAzRow = row;
         if (row != null) row.setAlpha(asideAsked() ? 0f : azRestingAlpha(row));
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
@@ -1334,7 +1406,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float foot = mView.getHeight() - ControlBarPlacement.PAD_DP * density - h;
         float ty = mView.getTranslationY() + item.top - foot;
         if (row.getTranslationY() != ty) row.setTranslationY(ty);
-        if (row.getTranslationX() != item.left) row.setTranslationX(item.left);
+        float tx = mView.getTranslationX() + item.left;
+        if (row.getTranslationX() != tx) row.setTranslationX(tx);
+        cutAzRow(row);
+    }
+
+    @NonNull private final android.graphics.Rect mAzCut = new android.graphics.Rect();
+
+    /** The letters show inside the bar alone: a raised bar's go under the keyboard with it, and a side Dock's scroll. */
+    private void cutAzRow(@NonNull View row) {
+        float top = mView.azItem().top;
+        cutAtKeyboard(row, top);
+        if (!mView.railScrolls()) return;
+        if (!row.getClipBounds(mAzCut)) mAzCut.set(0, 0, row.getWidth(), row.getHeight());
+        mAzCut.top = Math.max(mAzCut.top, Math.round(-top));
+        mAzCut.bottom = Math.max(mAzCut.top, Math.min(mAzCut.bottom, Math.round(mView.getHeight() - top)));
+        row.setClipBounds(mAzCut);
     }
 
     /** Who lays the bar out again when it takes the letters' row or gives it back. */
@@ -1381,19 +1468,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.paletteOpen();
     }
 
-    /** The palette's part of the bar's outline drawn on this frame, px. */
-    public float paletteDrawnPx() {
-        return mView.paletteDrawnPx();
-    }
-
     /** The bounds the morph asks the layout for, px; -1 for a rail. */
     int morphBoundsPx() {
         return mView.morphBoundsPx();
-    }
-
-    /** Whether the bar's outline is morphing on this frame. */
-    public boolean morphing() {
-        return mView.morphing();
     }
 
     /** The bar's row (its room, without the palette's part) in the view, px from its top. */
@@ -1502,9 +1579,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void ride(float tyPx) {
         mRideTyPx = tyPx;
-        float ty = ControlBarPlacement.drawnTyPx(tyPx, mRaiseOffsetPx, mEditLiftPx);
-        if (mView.getTranslationY() == ty) return;
+        float ty = ControlBarPlacement.drawnTyPx(tyPx, raiseDownPx(), mEditLiftPx);
+        float tx = raiseAsidePx();
+        if (mView.getTranslationY() == ty && mView.getTranslationX() == tx) return;
         mView.setTranslationY(ty);
+        mView.setTranslationX(tx);
         // What is drawn over the bar where it stands (the Dock editor's stage, edit mode's
         // outlines) reads its place again from this translation, once after the frame.
         mView.translationMoved();
@@ -1547,11 +1626,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Calls {@code moved} after each write of the bar's translation; null stops. */
     public void setDrawnListener(@Nullable Runnable moved) {
         mDrawnListener = moved;
-    }
-
-    /** The bar's last ride on the stack, px from where it is laid out ({@link #ride}). */
-    public float rideTyPx() {
-        return mRideTyPx;
     }
 
     /** Edit mode lifts the bar {@code px} so it stands above the strip (round 3); 0 puts it back. */
@@ -2483,11 +2557,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setEditing(editing);
     }
 
-    /** The bar is out of sight, as full screen keeps it (#426), or back. */
-    public void setHidden(boolean hidden) {
-        setFullScreen(hidden);
-    }
-
     /** Whether the pane in front is full screen: the bar is a handle or raised over it. */
     public boolean isFullScreen() {
         return mFull.fullScreen();
@@ -2506,10 +2575,113 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     void setFullScreen(boolean fullScreen) {
         boolean changed = fullScreen ? mFull.enter() : mFull.leave();
         if (!changed) return;
+        // The bar goes down as the pane grows over its place, and comes up as the pane goes back.
+        float from = mRaiseOffsetPx;
+        boolean shown = mView.getVisibility() == View.VISIBLE;
         cancelRaise();
         mHandler.removeCallbacks(mIdle);
+        boolean moves = slides() && (fullScreen ? shown && !mRaised : from > 0f || !shown);
+        mGoingDown = fullScreen && moves;
+        mPeekGoesDown = mGoingDown && keyboardHandleShown();
+        passKeyboard(moves && onKeyboard());
         showForState();
         if (mFullScreenHost != null) mFullScreenHost.onFullScreenChanged(mFull.fullScreen());
+        if (!moves) return;
+        float below = belowPx();
+        slideBar(fullScreen || shown ? from : below, fullScreen ? below : 0f,
+            com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()), moveEase());
+    }
+
+    /** The bar goes down, or a rail aside, out of sight as its pane goes full screen: drawn until it is there. */
+    private boolean mGoingDown;
+    /** The keyboard's peek card stood under it, and goes with it. */
+    private boolean mPeekGoesDown;
+
+    /** The clock of the panes' moves ({@code StackMotion}): the bar and the pane go together. */
+    @NonNull
+    private static android.animation.TimeInterpolator moveEase() {
+        float[] ease = com.termux.app.tiling.desktop.StackMotion.EASE;
+        return new android.view.animation.PathInterpolator(ease[0], ease[1], ease[2], ease[3]);
+    }
+
+    /** Whether the bar slides to its place. */
+    private boolean slides() {
+        return !(mFullScreenHost != null && mFullScreenHost.reducedMotion())
+            && android.animation.ValueAnimator.areAnimatorsEnabled()
+            && com.termux.app.tiling.desktop.StackMotion.moveMs(mView.getContext()) > 0L;
+    }
+
+    /** Where the keyboard under the bar begins, px from the top of the bar's place; -1: none is up. */
+    private float mKeyboardEdgePx = -1f;
+
+    /** Whether {@link #mRaiseOffsetPx} is sideways: a rail leaves through the side it stands at. */
+    private boolean goesAside() {
+        return mView.form().isRail();
+    }
+
+    /** How far below its place the bar is drawn on its way to or from full screen, px. */
+    private float raiseDownPx() {
+        return goesAside() ? 0f : mRaiseOffsetPx;
+    }
+
+    /** How far beside its place, px, to the left below 0. */
+    private float raiseAsidePx() {
+        return !goesAside() || mRaiseOffsetPx == 0f ? 0f : mRailLeft ? -mRaiseOffsetPx : mRaiseOffsetPx;
+    }
+
+    /** Whether the rail stands at the screen's left, as it last set off. */
+    private boolean mRailLeft;
+
+    /** How far aside the rail is out of sight. */
+    private float asidePx() {
+        mKeyboardEdgePx = -1f;
+        int away = mFullScreenHost == null ? 0 : mFullScreenHost.railAwayPx();
+        mRailLeft = away < 0;
+        return Math.abs(away);
+    }
+
+    /**
+     * How far down the bar is out of sight: its height, and what it stands on. It goes no further than the
+     * keyboard. A rail: how far aside.
+     */
+    private float belowPx() {
+        if (goesAside()) return asidePx();
+        int gap = mFullScreenHost == null || mView.getHeight() <= 0 ? -1 : mFullScreenHost.keyboardGapPx();
+        mKeyboardEdgePx = gap < 0 ? -1f : mView.getHeight() + gap;
+        if (mKeyboardEdgePx >= 0f) return mKeyboardEdgePx;
+        float height = mView.getHeight() > 0 ? mView.getHeight()
+            : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock(),
+                thicknessDp(mView.form(), mView.typing()))
+                * mView.getResources().getDisplayMetrics().density;
+        View root = mView.getRootView();
+        if (mView.getHeight() <= 0 || root == null || root.getHeight() <= 0) return height;
+        int[] at = new int[2];
+        mView.getLocationInWindow(at);
+        return Math.max(height, root.getHeight() - (at[1] - mView.getTranslationY()));
+    }
+
+    /** Moves the bar from {@code from} to {@code to} px below its place. */
+    private void slideBar(float from, float to, long durationMs, @NonNull android.animation.TimeInterpolator ease) {
+        setRaiseOffset(from);
+        android.animation.ValueAnimator animation = android.animation.ValueAnimator.ofFloat(from, to);
+        animation.setDuration(durationMs);
+        animation.setInterpolator(ease);
+        animation.addUpdateListener(a -> setRaiseOffset((float) a.getAnimatedValue()));
+        animation.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator ended) {
+                if (mRaiseAnimation != ended) return;
+                mRaiseAnimation = null;
+                if (mGoingDown) {
+                    mGoingDown = false;
+                    mPeekGoesDown = false;
+                    showForState();
+                    setRaiseOffset(0f);
+                }
+                passKeyboard(false);
+            }
+        });
+        mRaiseAnimation = animation;
+        animation.start();
     }
 
     /** Back: ends full screen; false when no pane is full screen. */
@@ -2532,6 +2704,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A slide up on the handle: the bar rises over the pane and drops back after use or idle time. */
     private void onHandleRaise() {
         if (!mFull.slideUp()) return;
+        passKeyboard(slides() && onKeyboard());
         showForState();
         startRaise();
         scheduleIdle();
@@ -2585,47 +2758,53 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void dropRaised(boolean changed) {
         if (!changed) return;
+        float from = mRaiseOffsetPx;
+        boolean moves = slides() && mView.getVisibility() == View.VISIBLE;
+        boolean peek = keyboardHandleShown();
         cancelRaise();
         mHandler.removeCallbacks(mIdle);
         closeReadingCard();
+        mGoingDown = moves;
+        mPeekGoesDown = moves && peek;
+        passKeyboard(moves && onKeyboard());
         showForState();
+        if (moves) slideBar(from, belowPx(), RAISE_MS, new android.view.animation.AccelerateInterpolator());
     }
 
-    /** The raised bar rises from its own height below; one short move, jumping with reduced motion. */
+    /** The raised bar rises from out of sight below; one short move, jumping with reduced motion. */
     private void startRaise() {
+        float from = mGoingDown ? mRaiseOffsetPx : belowPx();
         cancelRaise();
-        float height = mView.getHeight() > 0 ? mView.getHeight()
-            : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock(),
-                thicknessDp(mView.form(), mView.typing()))
-                * mView.getResources().getDisplayMetrics().density;
-        boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
-        // A rail is a column at a side: it comes in place, there is no height to rise from.
-        if (reduced || mView.form().isRail() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            setRaiseOffset(0f);
-            return;
-        }
-        setRaiseOffset(FullScreenHandle.raiseOffsetPx(height, 0f, false));
-        android.animation.ValueAnimator animation = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        animation.setDuration(RAISE_MS);
-        animation.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        animation.addUpdateListener(a -> setRaiseOffset(
-            FullScreenHandle.raiseOffsetPx(height, (float) a.getAnimatedValue(), false)));
-        mRaiseAnimation = animation;
-        animation.start();
+        if (slides()) slideBar(from, 0f, RAISE_MS, new android.view.animation.DecelerateInterpolator());
     }
 
     private void cancelRaise() {
         if (mRaiseAnimation != null) {
-            mRaiseAnimation.removeAllUpdateListeners();
-            mRaiseAnimation.cancel();
+            android.animation.ValueAnimator running = mRaiseAnimation;
             mRaiseAnimation = null;
+            running.removeAllUpdateListeners();
+            running.cancel();
         }
+        mGoingDown = false;
+        mPeekGoesDown = false;
         setRaiseOffset(0f);
+    }
+
+    /** Cuts {@code view}, {@code topPx} below the bar's top and moving with it, where the keyboard under the bar begins. */
+    private void cutAtKeyboard(@NonNull View view, float topPx) {
+        view.setClipBounds(mKeyboardEdgePx < 0f || mRaiseOffsetPx <= 0f ? null : new android.graphics.Rect(0, 0,
+            view.getWidth(), Math.max(0, Math.round(mKeyboardEdgePx - mRaiseOffsetPx - topPx))));
     }
 
     private void setRaiseOffset(float offsetPx) {
         mRaiseOffsetPx = offsetPx;
+        // It goes under the keyboard, whose glass shows what is behind it, and its letters with it.
+        cutAtKeyboard(mView, 0f);
+        if (mAzRow != null) cutAzRow(mAzRow);
+        // The title line stands on it, behind it, and goes along.
+        if (mDockLine != null && mDockLine.place() != null) mDockLine.setTranslationY(mDockLine.place().top + raiseDownPx());
         ride(mRideTyPx);
+        placePeek();
     }
 
     /** After a tool, a mark or an app of the raised bar was used it drops back to the handle. */
@@ -2690,13 +2869,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return sheetShown >= 1f;
     }
 
-    /** Whether the bar stands under the drawer's sheet now. */
-    public boolean underSheet() {
-        return mUnderSheet;
-    }
-
     private void showForState() {
-        int visibility = mFull.barShown() || mRaised
+        int visibility = mFull.barShown() || mRaised || mGoingDown
             ? (mUnderSheet || mHiddenForSearch ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) {
             mView.setVisibility(visibility);
@@ -2708,12 +2882,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The keyboard's handle stands on a Workspace under a bottom bar that rides the keyboard.
         boolean workspace = mRows != null && !mRows.home;
         boolean handle = workspace && mFull.barShown() && !mUnderSheet && mView.form().ridesKeyboard();
-        if (mKeyboardHandleShown != handle) {
+        // Home's keyboard has it wherever the Dock stands: nothing of it is left under the bar.
+        boolean homeHandle = mRows != null && mRows.home && !mUnderSheet;
+        if (mKeyboardHandleShown != handle || mHomeKeyboardHandle != homeHandle) {
             mKeyboardHandleShown = handle;
+            mHomeKeyboardHandle = homeHandle;
             mHost.keyboardHandle().shownChanged();
         }
         syncPeek();
-        int fullHandle = mFull.handleShown() && !mRaised && !mSearchShown ? View.VISIBLE : View.GONE;
+        int fullHandle = mFull.handleShown() && !mRaised && !mGoingDown && !mSearchShown ? View.VISIBLE : View.GONE;
         if (mHandle.getVisibility() != fullHandle) {
             // Dressed before it first shows: the scheme's ink now, the look's glass once it has a size.
             if (fullHandle == View.VISIBLE) mHandle.setPillInk(mHost.ink());
@@ -2782,6 +2959,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSearchShown && mSearchFront != null) mSearchFront.run();
         boolean wasFull = mFull.fullScreen();
         boolean wasNavigating = mNavigatingSeen;
+        mFrontSettling = true;
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
@@ -2813,6 +2991,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (stationsMoved) mView.placesChanged();
             // Focus moved between a terminal and a Linux app: the layout in front may change.
             syncButtonRows();
+            frontSettled();
             // Full screen or navigation mode came or went: their hints may come or go (round 3).
             if (mWatch != null && (wasFull != mFull.fullScreen() || wasNavigating != mNavigatingSeen)) {
                 mWatch.onFrontChanged();
@@ -2835,6 +3014,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         final ControlBarRows shown = rows;
         mFeed.rows.set(shown);
         syncButtonRows();
+        frontSettled();
         if (homeChanged) {
             syncAzRow();
             showForState();
@@ -2844,6 +3024,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Home in front: no window's title line. Placed once the new rows are set, so a row about
         // to be laid out again is read after its layout (placeTitleLine).
         if (frontKindChanged) placeTitleLine();
+    }
+
+    /** The front changes: whether it has a top row is only known once its layout is read. */
+    private boolean mFrontSettling;
+
+    private void frontSettled() {
+        mFrontSettling = false;
+        syncStatusOnScreen();
     }
 
     /** Runs work once the apps' catalogue has loaded (at once, later, when it already has). */
@@ -3557,12 +3745,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void attachReadings(@NonNull ReadingSlot.Host host) {
         if (mReadings != null) return;
         mReadings = new ReadingSlot(mView.getContext(), host, new ReadingSlot.Sink() {
-            @Override public void onSlot(boolean shown, @Nullable ReadingValue value) {
+            @Override public void onSlot(boolean shown) {
                 mSlotShown = shown;
                 pushReading();
             }
 
-            @Override public void onAll(@NonNull ReadingSet set) {
+            @Override public void onAll() {
                 if (mReadingCard != null && mReadingCard.isOpen() && mReadings != null) {
                     mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
                 }
@@ -3595,13 +3783,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * the slot whether the bar showing status is on screen: off screen it samples nothing (#494).
      */
     private void syncStatusOnScreen() {
-        boolean dockShown = mView.getVisibility() == View.VISIBLE;
-        // Aside for a search the Dock is only out of the way: the top bar stays.
-        mFeed.topShown.set(TopStatusBar.shown(mFrontTopHeld, dockShown
+        // On its way down for full screen it has gone already: the top bar goes with it, not after it.
+        boolean dockShown = mView.getVisibility() == View.VISIBLE && !mGoingDown;
+        // Aside for a search the Dock is only out of the way: the top bar stays. Home from full screen
+        // brings the Dock back, and not the Workspace's top bar with it.
+        if (!mFrontSettling) mFeed.topShown.set(TopStatusBar.shown(mFrontTopHeld, dockShown
             || mHiddenForSearch && !mUnderSheet && mView.getVisibility() == View.INVISIBLE));
-        // The readings sample only while a bar that holds one stands.
-        boolean onScreen = (mDockReadings && dockShown)
-            || (mTopReadings && mTopBar != null && mTopBar.standsOnTop());
+        // The readings sample only while a bar that holds one is drawn, on its way out too.
+        boolean onScreen = (mDockReadings && mView.getVisibility() == View.VISIBLE)
+            || (mTopReadings && mTopBar != null && (mTopBar.standsOnTop() || topBarLeaving()));
         if (mReadings != null) mReadings.setOnScreen(onScreen);
     }
 
@@ -3634,6 +3824,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         chromeLayer.addView(far, farParams);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        if (bar.topSpot() != null) bar.topSpot().setFadeListener(this::topBarFades);
         mTitleLine = line;
         line.setShare(mTitleLineShare);
         line.setGlassSource(new TopSpot.GlassSource() {
@@ -3650,7 +3841,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mTopBarDocked && b - t != ob - ot && mAzRowListener != null) mAzRowListener.run();
         });
         // Wherever the bar stands after a layout pass, the line stands under it, or in its place.
-        chromeLayer.getViewTreeObserver().addOnGlobalLayoutListener(this::placeTitleLine);
+        com.termux.app.window.LayoutWatch.follow(chromeLayer, this::placeTitleLine);
         bar.setPinnedApps(pinnedCopies());
         bar.setFrequentTiles(this::frequentTile);
         bar.setFrequentApps(frequentApps(true), false);
@@ -3781,6 +3972,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         TitleLineView line = mTitleLine;
         ControlBarView bar = mTopBar;
         if (line == null || bar == null || !(line.getParent() instanceof View) || mTitleLineHeightPx <= 0) return;
+        if (mFull.fullScreen() && line.place() != null) {
+            // Neither row nor line there: one on its way out draws in where it stood, and the band
+            // told stays the Workspaces', where the line comes back.
+            boolean on = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom;
+            line.show(on, mTitleLineAtOnce);
+            mLineUnderLeft &= on;
+            mLineUnderRight &= on;
+            joinRow(line, bar);
+            return;
+        }
         View layer = (View) line.getParent();
         float density = layer.getResources().getDisplayMetrics().density;
         TitleLine.Place place;
@@ -3975,14 +4176,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
             && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged();
         TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
-            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() + mView.outlineTopPx()),
+            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() - raiseDownPx() + mView.outlineTopPx()),
             mTitleLineHeightPx, mView.outlineCornerPx());
         boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
         if (place != null) {
             line.setPlace(place);
             line.setInk(mHost.ink());
             if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
-            if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+            line.setTranslationY(place.top + raiseDownPx());
             sizeLine(line, place);
         }
         line.show(shown, mTitleLineAtOnce);
@@ -3990,6 +4191,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setLineAbove(shown, line.shownPx());
         if (was != shown) dressDockGlass(mHost.cornerRadiusPx());
         else joinDock();
+        // In full screen no pane wears a line: the band told stays where it comes back.
+        if (mFull.fullScreen()) return;
         TitleLineListener listener = mTitleLineListener;
         if (place == null) {
             if (mDockLineToldNone) return;
@@ -4265,7 +4468,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return (int) Math.floor(largest * 100f + 1e-3f);
     }
 
-    /** {@code bar.reading} or {@code bar.reading_kind} changed: the slot is read again. */
+    /** {@code bar.reading} changed: the slot is read again. */
     public void onReadingSettingChanged() {
         if (mReadings == null) return;
         mReadings.refresh();
@@ -4350,7 +4553,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onReading(@NonNull ControlBarView from, @Nullable ReadingKind glyph) {
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
-        // tapped, which has the exact ones; a reading that stands alone (media) still steps on.
+        // tapped, which has the exact ones.
         onReadingHeld(from, from.readingCell(), glyph);
     }
 
@@ -4393,7 +4596,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         // One popover at a time: it opens fresh on the tab of what was touched.
         mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
-        ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind(),
+        ReadingKind tab = StatusPopoverPage.openingTab(glyph,
             com.termux.app.statusbar.TopPaneFeed.getMedia() != null);
         // The dock stands above its reading cell by its padding: the gap is kept from the dock's
         // drawn top, not the cell's.
@@ -4760,11 +4963,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (asker != null) asker.ask(shape.name, inWindow, name -> mDesktop.renameFrontWindow(pane, name));
     }
 
-    /** Opens pane {@code pane}'s menu just below {@code screen}, a rect on screen (a pane header's ⋯). */
-    public void openPaneMenuOnScreen(long pane, @NonNull android.graphics.Rect screen) {
-        openPaneMenu(mView, pane, screen, true);
-    }
-
     /** Opens pane {@code pane}'s menu over {@code cell} (bar coordinates). */
     void openPaneMenu(@NonNull ControlBarView from, long pane, @NonNull android.graphics.Rect cell) {
         openPaneMenu(from, pane, cell, false);
@@ -4777,7 +4975,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         PaneMenu.Subject subject = actions == null ? null : actions.menuOf(pane);
         if (subject == null) return;
         if (mPaneMenu == null) {
-            mPaneMenu = new PaneMenuView(mView.getContext(), sheetStyle(), new PaneMenuView.Listener() {
+            mPaneMenu = new PaneMenuView(mView.getContext(), style(), new PaneMenuView.Listener() {
                 @Override public void onRow(@NonNull PaneMenu.Row row) {
                     PaneMenuView card = mPaneMenu;
                     PaneMenu.Subject shown = card == null ? null : card.subject();
@@ -4819,40 +5017,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return PaneMenuView.paneName(mView.getContext(), null, null);
     }
 
-    /** Where a sheet the bar opens over the panes (a held mark's menu) takes its glass. */
-    public interface SheetGlass {
-        /** The sheets' glass at {@code radiusPx}, cut for {@code anchor}; null for the plain fill. */
-        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
-    }
-
-    @Nullable private SheetGlass mSheetGlass;
-
-    /** The sheets' glass (the Look's, legible over panes) for the pane menu; null keeps the bar's. */
-    public void setSheetGlass(@Nullable SheetGlass glass) {
-        mSheetGlass = glass;
-    }
-
-    /** {@link #style()} wearing the sheets' glass when the activity gave it. */
-    @NonNull
-    private ReadingCardView.Style sheetStyle() {
-        ReadingCardView.Style bar = style();
-        return new ReadingCardView.Style() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                SheetGlass sheet = mSheetGlass;
-                return sheet != null ? sheet.glass(radiusPx, anchor) : bar.glass(radiusPx, anchor);
-            }
-            @Override public float cornerRadiusPx() { return bar.cornerRadiusPx(); }
-            @Override public int ink() { return bar.ink(); }
-            @Override public int accent() { return bar.accent(); }
-        };
-    }
-
     @NonNull
     private ReadingCardView.Style style() {
         return new ReadingCardView.Style() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                return mHost.glass(radiusPx, anchor);
-            }
             @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
             @Override public int ink() { return mHost.ink(); }
             @Override public int accent() { return mHost.accent(); }

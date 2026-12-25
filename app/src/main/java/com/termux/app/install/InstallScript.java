@@ -107,11 +107,22 @@ public final class InstallScript {
     public static final String KEEP_CONFIG_FILES =
         "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold";
 
+    /** apt's option not to keep a package's file once it is installed: Termux's apt keeps each one. */
+    public static final String KEEP_NO_DOWNLOADS = "-o APT::Keep-Downloaded-Packages=false";
+
     private InstallScript() {}
 
     static final String PRELUDE =
         "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
             + "if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then TL_PM=pacman; else TL_PM=apt; fi\n"
+            // Termux's apt keeps the file of every package it installs, so an install took its
+            // download's size again. A settings file reaches the store's and the scripts' own apt
+            // too; one the user set stays theirs. Only what an install fetched itself is dropped.
+            + "if [ \"$TL_PM\" = apt ] && [ -z \"${APT_CONFIG-}\" ]; then\n"
+            + "  tl_conf=\"${TMPDIR:-$PREFIX/tmp}/tl-apt.conf\"\n"
+            + "  printf '%s\\n' 'APT::Keep-Downloaded-Packages \"false\";' 'Binary::apt::APT::Keep-Downloaded-Packages \"false\";'"
+            + " > \"$tl_conf\" 2>/dev/null && export APT_CONFIG=\"$tl_conf\"\n"
+            + "fi\n"
             // A pacman of this app's that runs now, by the name it was started with (shell built-ins:
             // Termux has no pgrep by default, and a program started through the system linker has
             // a cut path for its comm, so its command line's first word is read).

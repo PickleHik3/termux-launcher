@@ -24,7 +24,7 @@ import com.termux.app.material.M3;
  * <li>{@link Role#SHEET}: the bar, cards, Add sheets and lists wear the sheets' glass through the
  * host's {@link Glass} (TermuxActivity's {@code trmxGlass(SHEETS, ...)}, the path Overview uses;
  * the glass registers itself with the glass service for the view it is worn by and lets go when
- * that view detaches). Only when the host gives none (Trmx off, no control bar, no glass service)
+ * that view detaches). Only when the host gives none (no control bar, no glass service)
  * does a sheet wear edit mode's solid sheet fill, outlined in dark themes.</li>
  * <li>{@link Role#RAISED}: size chips, pills and notes wear the Physical surface's fill and rim
  * (flat here: no shadow, so a view's size and padding stay what its layout gave).</li>
@@ -94,15 +94,6 @@ public final class EditSurfaceLook {
     }
 
     // ---- SHEET ----
-
-    /**
-     * Dresses {@code view} as a sheet at {@code radiusPx}: the host's glass when it gives one,
-     * else the solid sheet fill. Call once the view exists; the glass asks again on its own as
-     * the view attaches.
-     */
-    public static void sheet(@NonNull View view, @Nullable Glass glass, float radiusPx) {
-        sheet(view, glass, radiusPx, false);
-    }
 
     /**
      * {@link #sheet(View, Glass, float)} for a sheet that rises from the screen's bottom edge:
@@ -198,14 +189,6 @@ public final class EditSurfaceLook {
                 e.worn = false;
                 closeSheet(e.view, mGlass, e.radiusPx, e.topOnly);
             }
-        }
-
-        /** Whether {@code view} is tracked and wearing the host's glass now. */
-        public boolean wears(@NonNull View view) {
-            for (int i = 0; i < mEntries.size(); i++) {
-                if (mEntries.get(i).view == view) return mEntries.get(i).worn;
-            }
-            return false;
         }
 
         /** VISIBLE itself and in every ancestor (a bar kept GONE hides the strip inside it). */
@@ -472,17 +455,6 @@ public final class EditSurfaceLook {
         return new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(ripple),
             new android.graphics.drawable.InsetDrawable(face, gapPx, verticalPx, gapPx, verticalPx), null);
-    }
-
-    private static final int SEARCH_FIELD_ALPHA = 0x1F;
-
-    /** A search field's fill on a raised surface: a faint wash of {@code ink} at {@code radiusPx}. */
-    @NonNull
-    public static Drawable searchField(@ColorInt int ink, float radiusPx) {
-        GradientDrawable field = new GradientDrawable();
-        field.setColor(withAlpha(ink, SEARCH_FIELD_ALPHA));
-        field.setCornerRadius(radiusPx);
-        return field;
     }
 
     // ---- STROKE ----

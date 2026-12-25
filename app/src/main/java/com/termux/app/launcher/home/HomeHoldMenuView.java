@@ -192,12 +192,6 @@ public final class HomeHoldMenuView extends FrameLayout {
         return true;
     }
 
-    /** The card, for tests: where it stands in its host. */
-    @NonNull
-    View card() {
-        return mCard;
-    }
-
     /** The rows' words in order, for tests. */
     @NonNull
     List<CharSequence> rowLabels() {

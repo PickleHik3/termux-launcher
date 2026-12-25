@@ -61,11 +61,6 @@ public final class VideoVariants {
         /** The one-line description of the source ({@link VideoHint#describe}). */
         @NonNull public final String hint;
 
-        public State(@NonNull String name, float fps, boolean gif, @NonNull boolean[] ready,
-                     @NonNull long[] sizeBytes, boolean hasOriginal, @NonNull String hint) {
-            this(name, fps, gif, true, ready, sizeBytes, hasOriginal, hint);
-        }
-
         public State(@NonNull String name, float fps, boolean gif, boolean animated, @NonNull boolean[] ready,
                      @NonNull long[] sizeBytes, boolean hasOriginal, @NonNull String hint) {
             this.name = name;
@@ -78,27 +73,6 @@ public final class VideoVariants {
             this.hint = hint;
         }
 
-        public boolean isReady(int rateHz) {
-            int i = VideoVariantRules.rateIndex(rateHz);
-            return i >= 0 && i < ready.length && ready[i];
-        }
-
-        public long sizeFor(int rateHz) {
-            int i = VideoVariantRules.rateIndex(rateHz);
-            return i >= 0 && i < sizeBytes.length ? sizeBytes[i] : 0L;
-        }
-
-        /** Rates the picker offers for this clip. */
-        @NonNull
-        public int[] availableRates() {
-            return VideoVariantRules.availableRates(fps);
-        }
-
-        /** True when choosing this rate starts an encode (available, not ready, and wants one). */
-        public boolean wantsPrepare(int rateHz) {
-            if (gif && !animated) return false;
-            return VideoVariantRules.needsEncode(fps, gif, rateHz) && !isReady(rateHz);
-        }
     }
 
     /** Outcome of {@link #prepare}: ok with the file, or an error line for the user. */
@@ -193,16 +167,6 @@ public final class VideoVariants {
             if (!made) return new Result(false, null, app.getString(R.string.video_variant_failed, rateHz));
             finishRound(app, dir, meta);
             return new Result(true, target, null);
-        } finally {
-            LOCK.unlock();
-        }
-    }
-
-    /** Removes everything in the video folder (a new import or Back to photo). */
-    public static void deleteAll(@NonNull Context context) {
-        if (!acquire(null)) return;
-        try {
-            deleteAllLocked(VideoImport.dir(context.getApplicationContext()));
         } finally {
             LOCK.unlock();
         }

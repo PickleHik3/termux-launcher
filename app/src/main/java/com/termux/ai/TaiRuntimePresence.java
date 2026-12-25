@@ -170,9 +170,4 @@ public final class TaiRuntimePresence {
                                            long publishedAtMs) {
         return new Snapshot(loaded, loading, generating, modelId, idleUnloadAtMs, publishedAtMs);
     }
-
-    /** Test seam: writes a snapshot without a runtime behind it. */
-    static boolean writeRawForTest(@NonNull Context context, @NonNull String payload) {
-        return write(context.getApplicationContext(), payload);
-    }
 }

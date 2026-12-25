@@ -97,22 +97,13 @@ public final class PageLook {
             return values[slot.ordinal()][property.ordinal()];
         }
 
-        // The 15 pair values (status bar x4, keyboard x5, dock tint and grain, app bar opacity,
-        // extra keys blur, material and intensity), named as the preference getters were.
+        // Values named as the preference getters were.
 
-        public int statusBarBlurRadius() { return value(SurfaceSlot.STATUS, SurfaceProperty.BLUR); }
         public int statusBarOpacity() { return value(SurfaceSlot.STATUS, SurfaceProperty.OPACITY); }
-        public int statusBarTintStrength() { return value(SurfaceSlot.STATUS, SurfaceProperty.TINT); }
-        public int statusBarGrain() { return value(SurfaceSlot.STATUS, SurfaceProperty.GRAIN); }
 
-        public int inAppKeyboardTintStrength() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.TINT); }
-        public int inAppKeyboardBackgroundOpacity() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.OPACITY); }
-        public int inAppKeyboardBlurRadius() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.BLUR); }
-        public int inAppKeyboardGrain() { return value(SurfaceSlot.KEYBOARD, SurfaceProperty.GRAIN); }
         /** The keyboard's whole-backdrop opacity (0..100); an unset value renders opaque (100). */
         public int inAppKeyboardBackdropOpacity() { return keyboardBackdropOpacity; }
 
-        public int dockTintStrength() { return value(SurfaceSlot.DOCK, SurfaceProperty.TINT); }
         public int dockGlassGrain() { return value(SurfaceSlot.DOCK, SurfaceProperty.GRAIN); }
         public int appBarOpacity() { return value(SurfaceSlot.DOCK, SurfaceProperty.OPACITY); }
         public int extraKeysBlurRadius() { return value(SurfaceSlot.DOCK, SurfaceProperty.BLUR); }
@@ -151,8 +142,6 @@ public final class PageLook {
         store.removeListener(storeListener);
     }
 
-    public void removeListener(@NonNull Listener listener) { listeners.remove(listener); }
-
     /** The page's resolved Look, cached until a write that touches it. */
     @NonNull
     public Snapshot of(@NonNull Page page) {
@@ -183,54 +172,6 @@ public final class PageLook {
         if (!LookKeys.OVERRIDABLE.contains(key)) return false;
         store.putInt(LookKeys.pageKey(key, scope.pageId()), value);
         return true;
-    }
-
-    /** Writes a Look string (the material) at a scope; the same rules as {@link #write}. */
-    public boolean writeString(@NonNull Scope scope, @NonNull String key, @NonNull String value) {
-        if (!LookKeys.KNOWN.contains(key)) return false;
-        if (scope.isGlobal()) {
-            store.putString(key, value);
-            return true;
-        }
-        if (!LookKeys.OVERRIDABLE.contains(key)) return false;
-        store.putString(LookKeys.pageKey(key, scope.pageId()), value);
-        return true;
-    }
-
-    /** Clears the level of the scope: the page's override, or the wall-wide value of the key. */
-    public void reset(@NonNull Scope scope, @NonNull String key) {
-        LookGrid.Key cell = LookKeys.cellOf(key);
-        if (cell != null) {
-            if (holds(scope)) grid().clear(cell.property, cell.element);
-            return;
-        }
-        if (!LookKeys.KNOWN.contains(key)) return;
-        store.remove(scope.isGlobal() ? key : LookKeys.pageKey(key, scope.pageId()));
-    }
-
-    /**
-     * Whether the level of the scope holds its own value of a Look number: the page's override
-     * under a page, the plain key under Global. The editor's dot.
-     */
-    public boolean has(@NonNull Scope scope, @NonNull String key) {
-        LookGrid.Key cell = LookKeys.cellOf(key);
-        if (cell != null)
-            return holds(scope) && grid().has(cell.property, cell.element);
-        if (!LookKeys.KNOWN.contains(key)) return false;
-        if (scope.isGlobal()) return store.has(key);
-        return LookKeys.OVERRIDABLE.contains(key)
-            && store.has(LookKeys.pageKey(key, scope.pageId()));
-    }
-
-    /** The number the level of the scope holds for {@code key}, or {@code fallback} where it holds none. */
-    public int read(@NonNull Scope scope, @NonNull String key, int fallback) {
-        if (!has(scope, key)) return fallback;
-        LookGrid.Key cell = LookKeys.cellOf(key);
-        if (cell != null)
-            return LookKeys.fromCell(cell.property,
-                grid().value(cell.property, cell.element));
-        return store.getInt(scope.isGlobal() ? key : LookKeys.pageKey(key, scope.pageId()),
-            fallback);
     }
 
     /**

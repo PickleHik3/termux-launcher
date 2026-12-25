@@ -1,6 +1,7 @@
 package com.termux.app.x11;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.FeatureInfo;
 import android.content.pm.PackageManager;
 
@@ -8,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.terminal.DebugSwitch;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -24,9 +26,10 @@ import java.util.Locale;
  * What this phone's GPU can do for Linux apps on the display, and the exact environment that
  * asks for it. The display server itself always draws in software — X apps render into their own
  * buffers and hand pixels over — so what can be accelerated is the client side, through one of
- * the profiles below. The launcher detects and ranks; the user picks on the Graphics
- * acceleration page ({@link X11GpuProfileStore}), and the benchmark script tests this class's
- * table ({@link Result#toTable}) rather than keeping one of its own.
+ * the profiles below. The ranking says which could suit this chip, by name: it is the order they
+ * are tested in, and nothing is used on it alone ({@link GraphicsEvidence}). The user picks on the
+ * Graphics acceleration page ({@link X11GpuProfileStore}), and the benchmark script tests this
+ * class's table ({@link Result#toTable}) rather than keeping one of its own.
  *
  * <p>{@link #evaluate} is pure and fixture-tested; {@link #probe} gathers the inputs from the
  * device and the prefix, once, off the main thread.
@@ -140,21 +143,53 @@ public final class X11GpuProbe {
         }
     }
 
+    /**
+     * What the graphics test needs to know about this phone beside the ways themselves
+     * ({@link Result#toTable(boolean, TestPhone)}).
+     */
+    static final class TestPhone {
+        /** The boot count and Android build, for the note that outlives a freeze ({@link GraphicsTryNote}). */
+        final int boot;
+        @NonNull final String build;
+        /** The screen's refresh rate, the frames a second worth reaching; 0 when unknown. */
+        final int refreshRate;
+        /** The ways that froze this phone: not tried again. */
+        @NonNull final java.util.Set<String> froze;
+        /** The way apps draw with now: its packages stay, whatever wins. */
+        @Nullable final Profile inUse;
+        /** The store item to install before testing in a window, or empty. */
+        @NonNull final String addOn;
+
+        TestPhone(int boot, @NonNull String build, int refreshRate, @NonNull java.util.Set<String> froze,
+                  @Nullable Profile inUse, @NonNull String addOn) {
+            this.boot = boot;
+            this.build = build;
+            this.refreshRate = refreshRate;
+            this.froze = froze;
+            this.inUse = inUse;
+            this.addOn = addOn;
+        }
+    }
+
     /** The ranked profiles for one device. */
     public static final class Result {
         @NonNull public final String gpu;
         @NonNull public final List<Recommendation> ranked;
         /** The GPU is one {@link #knownFreeze} names: the virgl profiles have frozen such phones. */
         public final boolean knownFreeze;
+        /**
+         * Keeps an app off the graphics chip's Vulkan drivers in the prefix, or null when there are
+         * none. {@link #software()}'s own lines are about OpenGL only: GTK 4 draws with Vulkan when it
+         * finds a driver, and would use one that Automatic does not.
+         */
+        @Nullable final String noVulkanDriver;
 
-        Result(@NonNull String gpu, @NonNull List<Recommendation> ranked) {
-            this(gpu, ranked, false);
-        }
-
-        Result(@NonNull String gpu, @NonNull List<Recommendation> ranked, boolean knownFreeze) {
+        Result(@NonNull String gpu, @NonNull List<Recommendation> ranked, boolean knownFreeze,
+               @Nullable String noVulkanDriver) {
             this.gpu = gpu;
             this.ranked = Collections.unmodifiableList(ranked);
             this.knownFreeze = knownFreeze;
+            this.noVulkanDriver = noVulkanDriver;
         }
 
         /** {@code profile}'s row, or null when it does not fit this GPU. */
@@ -180,23 +215,30 @@ public final class X11GpuProbe {
             return null;
         }
 
-        /** Shell-sourceable: the top profile's exports, then its helper as a comment. */
+        /**
+         * Shell-sourceable: what apps opened from the drawer are started with ({@code inUse}), its
+         * helper as a comment, and the way that fits this phone best when that is another one.
+         */
         @NonNull
-        public String toEnv() {
-            Recommendation best = recommended() != null ? recommended() : software();
+        public String toEnv(@NonNull X11LinuxAppRunner.GpuChoice inUse) {
+            Recommendation used = inUse.profile == null ? null : find(inUse.profile);
+            if (used == null) used = software();
             StringBuilder out = new StringBuilder();
-            out.append("# ").append(gpu).append(": ").append(best.profile.id).append(" — ")
-                .append(best.reason).append('\n');
-            if (!best.installed) out.append("# install first: ").append(installCommand(best.packages))
-                .append('\n');
-            for (String line : best.env) out.append("export ").append(line).append('\n');
-            if (best.serverCommand != null) out.append("# keep running in Termux: ")
-                .append(best.serverCommand).append('\n');
+            out.append("# ").append(gpu).append(": ").append(used.profile.id).append(" — ")
+                .append(used.reason).append('\n');
+            Recommendation best = recommended();
+            if (best != null && best.profile != used.profile) {
+                out.append("# ").append(best.profile.id).append(" may be faster: termux-x11-gpu-setup tests it on this phone\n");
+            }
+            for (String line : inUse.env) out.append("export ").append(line).append('\n');
+            if (used.serverCommand != null) out.append("# keep running in Termux: ")
+                .append(used.serverCommand).append('\n');
             return out.toString();
         }
 
+        /** {@code inUse} as in {@link #toEnv}. */
         @NonNull
-        public JSONObject toJson() {
+        public JSONObject toJson(@NonNull X11LinuxAppRunner.GpuChoice inUse) {
             JSONObject json = new JSONObject();
             try {
                 json.put("gpu", gpu);
@@ -214,7 +256,7 @@ public final class X11GpuProbe {
                     profiles.put(item);
                 }
                 json.put("profiles", profiles);
-                json.put("env_text", toEnv());
+                json.put("env_text", toEnv(inUse));
                 json.put("known_freeze", knownFreeze);
             } catch (JSONException ignored) {
                 // Nothing above can throw for these types.
@@ -231,22 +273,30 @@ public final class X11GpuProbe {
          * {@code SKIP} reason, so the benchmark never opens the GL path that froze such phones.
          */
         @NonNull
-        public String toTable() {
-            return toTable(false);
+        String toTable() {
+            return toTable(false, null);
         }
 
         /**
          * {@link #toTable()} with {@code ROUTE}, where Linux apps open: {@code windows} when the
          * stored choice is Windows (Wayland Display), else {@code single-screen}. The script adds
-         * its windowed pass only for Windows, and a profile that fails there cannot win.
+         * its windowed pass only for Windows, and a profile that fails there cannot win. With
+         * {@code phone}, also what the script notes, judges and leaves alone on this phone.
          */
         @NonNull
-        public String toTable(boolean windows) {
+        String toTable(boolean windows, @Nullable TestPhone phone) {
             StringBuilder out = new StringBuilder();
             out.append("# The graphics profiles that fit ").append(gpu)
                 .append(", best first; written by the launcher.\n");
             out.append("GPU_NAME=").append(ProotDistro.singleQuote(gpu)).append('\n');
             out.append("ROUTE=").append(windows ? ROUTE_WINDOWS : ROUTE_SINGLE_SCREEN).append('\n');
+            if (phone != null) {
+                if (phone.boot != GraphicsTryNote.NO_BOOT) out.append("BOOT=").append(phone.boot).append('\n');
+                out.append("BUILD=").append(ProotDistro.singleQuote(phone.build)).append('\n');
+                out.append("REFRESH=").append(phone.refreshRate).append('\n');
+                out.append("IN_USE=").append(ProotDistro.singleQuote(phone.inUse == null ? "" : phone.inUse.id)).append('\n');
+                out.append("ADD_ON=").append(ProotDistro.singleQuote(phone.addOn)).append('\n');
+            }
             StringBuilder candidates = new StringBuilder();
             for (Recommendation r : ranked) {
                 if (r.profile == Profile.SOFTWARE) continue;
@@ -266,6 +316,8 @@ public final class X11GpuProbe {
                         ? "it has frozen phones with this graphics chip"
                         : "it is untested on phones with this graphics chip, where virgl froze them"))
                         .append('\n');
+                } else if (phone != null && phone.froze.contains(r.profile.id)) {
+                    out.append("SKIP").append(key).append(ProotDistro.singleQuote("it froze this phone")).append('\n');
                 } else if (r.notTriedReason != null) {
                     out.append("SKIP").append(key).append(ProotDistro.singleQuote(r.notTriedReason))
                         .append('\n');
@@ -275,7 +327,7 @@ public final class X11GpuProbe {
         }
     }
 
-    /** The benchmark table's {@code ROUTE} values ({@link Result#toTable(boolean)}). */
+    /** The benchmark table's {@code ROUTE} values ({@link Result#toTable(boolean, TestPhone)}). */
     public static final String ROUTE_WINDOWS = "windows";
     public static final String ROUTE_SINGLE_SCREEN = "single-screen";
 
@@ -301,6 +353,17 @@ public final class X11GpuProbe {
         Inputs in = new Inputs();
         in.icdFiles = icdFiles();
         return in.hasIcd("freedreno");
+    }
+
+    /** Whether the prefix holds any driver a profile other than software draws with. File work. */
+    static boolean anyDriverInstalled() {
+        Inputs in = new Inputs();
+        in.icdFiles = icdFiles();
+        return in.hasIcd("freedreno") || in.hasIcd("wrapper") || virglServerInstalled();
+    }
+
+    private static boolean virglServerInstalled() {
+        return new File(TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/bin/virgl_test_server_android").canExecute();
     }
 
     /** Termux's Turnip, the Vulkan driver for Adreno GPUs: its own package, which {@code mesa} does not pull in. */
@@ -398,7 +461,7 @@ public final class X11GpuProbe {
                 true, Collections.singletonList("mesa"),
                 Arrays.asList("LIBGL_ALWAYS_SOFTWARE=1", "GALLIUM_DRIVER=llvmpipe"), null));
             ranked.addAll(warned);
-            return new Result(in.gpuName(), ranked, true);
+            return new Result(in.gpuName(), ranked, true, noVulkanDriver(in));
         }
         ranked.add(new Recommendation(Profile.SOFTWARE,
             emulated ? "an emulated GPU: software rendering is the dependable path"
@@ -406,7 +469,15 @@ public final class X11GpuProbe {
             in.mesaDri, Collections.singletonList("mesa"),
             Arrays.asList("LIBGL_ALWAYS_SOFTWARE=1", "GALLIUM_DRIVER=llvmpipe",
                 "MESA_LOADER_DRIVER_OVERRIDE=llvmpipe"), null));
-        return new Result(in.gpuName(), ranked);
+        return new Result(in.gpuName(), ranked, false, noVulkanDriver(in));
+    }
+
+    /** The line that leaves Mesa's software Vulkan (or none) as the only driver, where the prefix has a real one. */
+    @Nullable
+    private static String noVulkanDriver(@NonNull Inputs in) {
+        if (!in.hasIcd("freedreno") && !in.hasIcd("wrapper")) return null;
+        for (String name : in.icdFiles) if (name.startsWith("lvp_")) return "VK_ICD_FILENAMES=" + ICD_DIR + name;
+        return "VK_ICD_FILENAMES=/dev/null";
     }
 
     private static Recommendation turnipZink(Inputs in) {
@@ -474,6 +545,13 @@ public final class X11GpuProbe {
 
     // ---- Gathering ----------------------------------------------------------------------------
 
+    /**
+     * {@code adb shell setprop debug.tl.gpu 'Mali-G57'}: a debuggable build ranks the drivers, and the
+     * pages speak, as on a phone whose GL renderer is that. What is installed, and whether there is a
+     * Vulkan driver, stay this device's; so do the drivers themselves, which still meet its real chip.
+     */
+    static final String PROP_GPU = "debug.tl.gpu";
+
     /** The one expensive input, gathered once: the GL context does not change under a running app. */
     @Nullable private static volatile String cachedRenderer;
 
@@ -498,12 +576,26 @@ public final class X11GpuProbe {
         in.glRenderer = renderer;
         in.vulkanApiVersion = vulkanApiVersion(context);
         String prefix = TermuxConstants.TERMUX_PREFIX_DIR_PATH;
-        in.virglServer = new File(prefix + "/bin/virgl_test_server_android").canExecute();
+        in.virglServer = virglServerInstalled();
         in.angle = new File(prefix + "/lib/libGLESv2_angle.so").exists()
             || new File(prefix + "/lib/angle").isDirectory();
         in.icdFiles = icdFiles();
         in.mesaDri = new File(prefix + "/lib/dri").isDirectory();
+        if ((context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            pretend(in, DebugSwitch.SYSTEM_PROPERTIES.read(PROP_GPU));
+        }
         return evaluate(in);
+    }
+
+    /** Makes {@code in} the phone of {@code renderer}; null or empty leaves it as it is. */
+    static void pretend(@NonNull Inputs in, @Nullable String renderer) {
+        if (renderer == null || renderer.isEmpty()) return;
+        in.glRenderer = renderer;
+        in.eglVendor = "";
+        if (!in.vulkanVendor.isEmpty()) in.vulkanVendor = renderer;
+        in.kgsl = false;
+        in.kgslModel = "";
+        in.platform = "";
     }
 
     /** The system Vulkan version from the hardware feature, or 0 when the phone does not say. */

@@ -87,8 +87,8 @@ import java.util.Map;
  * <p>A band's rect is kept in the root container's own untransformed space, not on screen. The
  * editor shows the launcher scaled down inside a frame by scaling {@code terminal_root_container},
  * which carries the wallpaper backdrop with it, so a band drawn at three quarters size is still
- * over the wallpaper pixels it covers at full size. {@link #onGlass} and {@link #backdropUnder}
- * take the screen rects their callers have always passed and map them back through the root's
+ * over the wallpaper pixels it covers at full size. {@link #onGlass} takes the screen rects its
+ * callers have always passed and maps them back through the root's
  * scale and translation ({@link #mapIntoRoot}); the new bands pass laid-out rects, which already
  * ignore every transform. Either way the memo is keyed on the root-space rect, so a scale animation
  * does not re-sample every frame.</p>
@@ -1312,6 +1312,24 @@ public final class ChromeInk {
         return OnGlass.backdrop(read, windowDimUnder(rootRect), Color.TRANSPARENT);
     }
 
+    /**
+     * The colour the screen shows at {@code screenRect} where no surface stands (under Android's
+     * status icons), opaque: the wallpaper at that very place, whatever Adaptive legibility says,
+     * under the ground drawn there. The system's description of a wallpaper that cannot be read;
+     * {@link Color#TRANSPARENT} without one, and while a crossing holds measuring.
+     */
+    @ColorInt
+    public int bareGround(@NonNull Rect screenRect) {
+        if (measuringStopped() || screenRect.isEmpty()) return Color.TRANSPARENT;
+        readMode();
+        Rect root = new Rect();
+        toRootSpace(screenRect, root);
+        int read = sampleWallpaper(root, DEFAULT_FRAME);
+        if (Color.alpha(read) == 0) read = mHintColor;
+        return Color.alpha(read) == 0 ? Color.TRANSPARENT
+            : OnGlass.backdrop(OnGlass.opaque(read), mSurfaces.groundUnder(root), Color.TRANSPARENT);
+    }
+
     /** What {@link #wallpaperSample} stands for while it reads nothing: the fallback, under the dim. */
     @ColorInt
     public int wallpaperFallback() {
@@ -1392,19 +1410,6 @@ public final class ChromeInk {
     /** Windows remembered right now, for tests. */
     int windowAnswerCountForTests() {
         return mWindows.size();
-    }
-
-    /**
-     * The pane band's one vote: the mean of its panes' flat glass, over the panes measured under
-     * {@code tint} and the dim as they are now. Every pane wears the one tint, and every dress
-     * pass re-asks each live pane, so an answer under another tint is a rect no pane is laid out
-     * at any more (the window before the keyboard rose, the editor opened, a split closed): kept
-     * for its sample, never counted. Counted, it held the ground on the glass as it was, and a
-     * terminal taken to a white opacity 100 kept the pale ink of the opacity 0 it came from.
-     */
-    @ColorInt
-    private int meanPaneVote(@ColorInt int tint) {
-        return meanPaneVote(tint, false);
     }
 
     /** {@link #meanPaneVote(int)}, optionally of the plain mean glass rather than the band's end. */
@@ -2025,13 +2030,6 @@ public final class ChromeInk {
             (int) Math.round(blue / total));
     }
 
-    /** The user's legibility control as this answers by it. */
-    @NonNull
-    public LegibilityLevel legibility() {
-        readMode();
-        return mLevel;
-    }
-
     /**
      * {@code tier} at the user's legibility level: what a band asking at that tier is really held
      * to. For a caller that measures something on a band itself and must promise what the band
@@ -2040,21 +2038,6 @@ public final class ChromeInk {
     public double target(double tier) {
         readMode();
         return mLevel.target(tier);
-    }
-
-    /**
-     * What {@code band} is drawn on before its own glass, from a screen rect — the one-call read
-     * for a band with no glass of its own (the A&ndash;Z strip). Mapped into root space exactly as
-     * {@link #onGlass} maps it, so the two share one sample instead of taking turns.
-     *
-     * @see GlassBackdropCache#backdropUnder
-     */
-    @ColorInt
-    public int backdropUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect screenRect,
-                             @ColorInt int dim, @ColorInt int glassTint) {
-        readMode();
-        toRootSpace(screenRect, mTmpRootRect);
-        return mCache.backdropUnder(band, mTmpRootRect, dim, glassTint);
     }
 
     /**
@@ -2371,6 +2354,31 @@ public final class ChromeInk {
         }
         mPolarity = decide(mPolarity, meanVote(mVotes));
         return mPolarity;
+    }
+
+    /**
+     * The Dock's vote in the chrome's polarity. It chooses its own ink ({@code
+     * controlbar.ControlBarLegibility}), so it asks no question of its band; {@code face} is what
+     * its content stands on, transparent for none yet.
+     */
+    public void voteDock(@ColorInt int face) {
+        if (Color.alpha(face) == 0) return;
+        readMode();
+        vote(GlassBackdropCache.Band.DOCK, OnGlass.opaque(face));
+    }
+
+    /** {@code band}'s content left the chrome's glass: what it voted there no longer counts. */
+    void withdrawVote(@NonNull GlassBackdropCache.Band band) {
+        mVotes.remove(band);
+        if (mHomeVotes.remove(band) != null) decideHome();
+    }
+
+    private void decideHome() {
+        if (mHomeVotes.isEmpty()) return;
+        Polarity home = decide(mHomePolarity, meanVote(mHomeVotes));
+        if (home == mHomePolarity) return;
+        mHomePolarity = home;
+        if (mOnWidgetPolarityChanged != null) mOnWidgetPolarityChanged.run();
     }
 
     /** The hysteresis both polarities share: {@code current} holds until the other wins by the margin. */
@@ -3092,11 +3100,7 @@ public final class ChromeInk {
         if (mLegibility != null && mLegibility.crossing()) return;
         if (mFrontHome != null && mFrontHome.getAsBoolean()) {
             mHomeVotes.put(band, flatGlass);
-            Polarity home = decide(mHomePolarity, meanVote(mHomeVotes));
-            if (home != mHomePolarity) {
-                mHomePolarity = home;
-                if (mOnWidgetPolarityChanged != null) mOnWidgetPolarityChanged.run();
-            }
+            decideHome();
         }
         Integer previous = mVotes.put(band, flatGlass);
         if (previous != null && previous == flatGlass) return;

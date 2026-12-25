@@ -165,20 +165,11 @@
     <string name="settings_icon_appearance_title">Монохромные значки</string>
     <string name="settings_icon_pack_title">Набор значков</string>
     <string name="settings_pinned_icon_pack_title">Набор значков закреплённых приложений</string>
-    <string name="settings_extra_keys_preset_previous">До обновления</string>
-    <string name="settings_extra_keys_preset_launcher">Стандартные лаунчера</string>
-    <string name="settings_extra_keys_preset_classic">Классический Termux</string>
-    <string name="settings_extra_keys_preset_two_rows">Две строки</string>
-    <string name="settings_extra_keys_preset_empty">Очистить страницу</string>
-    <string name="settings_extra_keys_action_macro_title">Макрос: %1$s</string>
-    <string name="settings_extra_keys_action_types_title">Вводит «%1$s»</string>
     <string name="settings_start_in_title">Начинать с</string>
     <string name="settings_start_in_home">Главный экран</string>
     <string name="settings_start_in_terminal">Терминал</string>
     <string name="settings_start_in_display">Дисплей</string>
     <string name="settings_start_in_assistant">Ассистент</string>
-    <string name="settings_home_palette_gesture_swipe_up">Свайп вверх</string>
-    <string name="settings_home_palette_gesture_off">Выкл.</string>
     <string name="settings_home_widgets_header">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_title">Виджеты главного экрана</string>
     <string name="settings_widget_pane_enabled_summary">Показывать страницу виджетов рядом с терминалом</string>
@@ -255,11 +246,11 @@
     <string name="settings_gui_apps_display_wayland_summary">Каждое приложение открывается в своём окне и тратит меньше заряда.</string>
     <string name="settings_gui_apps_display_x11">X11 Display</string>
     <string name="settings_gui_apps_display_x11_summary">Приложения делят один экран, как раньше.</string>
-    <string name="settings_gui_apps_check_picked">Приложения Linux будут рисовать через: %1$s. %2$s.</string>
-    <string name="settings_gui_apps_check_nothing">Графика остаётся в автоматическом режиме.</string>
     <string name="settings_x11_gpu_bench_unchanged">Графика остаётся как была.</string>
+    <string name="settings_x11_gpu_bench_picked">Приложения Linux теперь рисуют через: %1$s.</string>
+    <string name="settings_x11_gpu_bench_software">Ни один драйвер не прошёл проверку, поэтому приложения Linux рисуют программно.</string>
     <string name="settings_x11_gpu_bench_interrupted">Проверка графики прервалась, когда вы ушли с главного экрана. Запустите её снова, чтобы закончить.</string>
-    <string name="settings_gui_apps_check_later">После «Готово» на главном экране пройдёт короткая проверка графики. Ненадолго может открыться тестовое окно.</string>
+    <string name="settings_x11_gpu_froze_notice">Возможно, телефон завис из-за варианта «%1$s», поэтому приложения Linux его больше не используют.</string>
     <string name="settings_gui_apps_graphics_headline">Графика</string>
     <string name="settings_gui_apps_graphics_sentence">Выберите, как приложения рисуют на этом телефоне. Можно пропустить и изменить в любой момент.</string>
     <string name="settings_gui_apps_graphics_open">Выбрать графику</string>
@@ -294,6 +285,8 @@
     <string name="install_summary_space">Занято места</string>
     <string name="install_fail_network_title">Нет подключения к интернету</string>
     <string name="install_fail_network">Подключитесь и повторите. Всё завершённое останется установленным.</string>
+    <string name="install_fail_server_title">Сервер отклонил загрузку</string>
+    <string name="install_fail_server">Подождите несколько минут и повторите. Всё завершённое останется установленным.</string>
     <string name="install_fail_space_title">Недостаточно места</string>
     <string name="install_fail_space">Освободите место на телефоне и повторите.</string>
     <string name="install_fail_locked_title">Идёт другая установка</string>
@@ -328,7 +321,7 @@
     <string name="settings_gui_apps_addon_update">Обновите, чтобы оно соответствовало графическим пакетам.</string>
     <string name="settings_gui_apps_addon_packages">Установите графические пакеты, нужные приложениям Linux для работы с графическим чипом.</string>
     <string name="settings_gui_apps_addon_installed">Установлено.</string>
-    <string name="settings_gui_apps_addon_unavailable">Пока недоступно. Появится с обновлением магазина.</string>
+    <string name="settings_gui_apps_addon_unavailable">Пока недоступно. Появится с обновлением.</string>
     <string name="settings_gui_apps_back">Назад</string>
     <string name="settings_gui_apps_next">Далее</string>
     <string name="settings_gui_apps_done">Готово</string>
@@ -467,6 +460,16 @@
     <string name="settings_x11_gpu_device_title">Графика этого телефона</string>
     <string name="settings_x11_gpu_device_reading">Проверяем возможности телефона…</string>
     <string name="settings_x11_gpu_last_run">Последний тест: %1$s</string>
+    <string name="settings_x11_gpu_not_tested">Ещё не проверено</string>
+    <string name="settings_x11_gpu_changed">С тех пор обновился драйвер или Android. Запустите тест ещё раз для проверки.</string>
+    <string name="settings_x11_gpu_share">Поделиться результатом</string>
+    <string name="settings_x11_gpu_froze_title">Возможно, этот телефон завис из-за варианта «%1$s»</string>
+    <string name="settings_x11_gpu_froze_test_body">Телефон перезагрузился во время проверки. Приложения Linux используют этот драйвер, только если выбрать его снова.</string>
+    <string name="settings_x11_gpu_froze_apps_body">Телефон перезагрузился, когда были открыты приложения Linux. Они используют этот драйвер, только если выбрать его снова.</string>
+    <string name="settings_x11_gpu_froze_pill">Возможно, вешал этот телефон</string>
+    <string name="settings_x11_gpu_froze_use_title">Использовать «%1$s»?</string>
+    <string name="settings_x11_gpu_froze_use_message">Возможно, телефон уже зависал из-за этого. Сначала сохраните работу. Если телефон снова зависнет, перезагрузите его, и приложения Linux перестанут использовать этот драйвер.</string>
+    <string name="settings_x11_gpu_froze_use">Использовать</string>
     <string name="settings_x11_gpu_hint_title">Приложения вешали телефоны с этим чипом</string>
     <string name="settings_x11_gpu_hint_body">На этом графическом чипе приложения, рисующие через OpenGL телефона, вешали весь телефон до перезагрузки. Программная отрисовка здесь безопасна, и тест проверяет только её.</string>
     <string name="settings_x11_gpu_hint_pill">Вешало такие же телефоны</string>
@@ -476,7 +479,10 @@
     <string name="settings_x11_gpu_section_advanced">Дополнительно</string>
     <string name="settings_x11_gpu_section_profiles">Чем рисовать приложения Linux</string>
     <string name="settings_x11_gpu_auto_title">Автоматически</string>
-    <string name="settings_x11_gpu_auto_summary">Лучшее из установленного на телефоне, сейчас %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary">Лучшее из прошедшего проверку на телефоне, сейчас %1$s.</string>
+    <string name="settings_x11_gpu_auto_summary_untested">Программно, пока тест не найдёт для телефона вариант лучше.</string>
+    <string name="settings_x11_gpu_auto_summary_carried">То, что телефон использовал раньше, сейчас %1$s. Запустите тест для проверки.</string>
+    <string name="settings_x11_gpu_auto_summary_safe">Безопасный вариант для этого телефона, сейчас %1$s.</string>
     <string name="settings_x11_gpu_profile_turnip_zink">Драйвер Adreno</string>
     <string name="settings_x11_gpu_profile_turnip_zink_summary">Открытый драйвер для графики Qualcomm. Обычно самый быстрый на таких телефонах.</string>
     <string name="settings_x11_gpu_profile_virgl">OpenGL телефона</string>
@@ -492,6 +498,7 @@
     <string name="settings_x11_gpu_score">Оценка %1$d</string>
     <string name="settings_x11_gpu_outcome_crashed">Не завершено</string>
     <string name="settings_x11_gpu_outcome_timed_out">Слишком долго</string>
+    <string name="settings_x11_gpu_outcome_memory">Заняло слишком много памяти</string>
     <string name="settings_x11_gpu_outcome_not_accelerated">Работало без графического чипа</string>
     <string name="settings_x11_gpu_driver_too_old">Нужен более новый графический драйвер, чем в этом телефоне</string>
     <string name="settings_x11_gpu_outcome_skipped">Не проверялось на этом чипе</string>
@@ -572,6 +579,7 @@
     <string name="settings_x11_gpu_confirm_partial">Некоторые размеры подсчитать не удалось.</string>
     <string name="settings_x11_gpu_confirm_note">Сначала обновит установленные пакеты. Занимает около 5 минут.</string>
     <string name="settings_x11_gpu_confirm_windows">Тест идёт на главном экране: оставайтесь на нём и не гасите экран до конца.</string>
+    <string name="settings_x11_gpu_confirm_freeze">Неподходящий драйвер может повесить телефон до перезагрузки. Сначала сохраните работу.</string>
     <string name="settings_x11_gpu_confirm_run">Запустить</string>
     <string name="permission_x11_display_description">Позволяет серверу дисплея, запущенному из вашей оболочки, показывать экран в лаунчере.</string>
     <string name="termux_wall_display_stop_title">Остановить дисплей?</string>
@@ -888,12 +896,6 @@
     <string name="app_drawer_category_linux_apps">Приложения Linux</string>
     <string name="app_drawer_category_other">Другое</string>
     <string name="app_drawer_category_automatic">Автоматически (рекомендуется)</string>
-    <plurals name="app_menu_notifications">
-        <item quantity="one">%d уведомление</item>
-        <item quantity="few">%d уведомления</item>
-        <item quantity="many">%d уведомлений</item>
-        <item quantity="other">%d уведомления</item>
-    </plurals>
     <string name="app_menu_more_shortcuts">Ещё ярлыки</string>
     <string name="app_menu_widgets">Виджеты</string>
     <string name="app_menu_app_info">О приложении</string>
@@ -989,7 +991,6 @@
     <string name="action_new_session_failsafe">Аварийный</string>
     <string name="title_max_terminals_reached">Достигнут предел терминалов</string>
     <string name="msg_max_terminals_reached">Закройте лишние, прежде чем создавать новые.</string>
-    <string name="title_rename_session">Имя сеанса (до 8 символов)</string>
     <string name="title_rename_pane">Имя панели</string>
     <string name="action_rename_session_confirm">Задать</string>
     <string name="action_select_url">Выбрать URL</string>
@@ -1020,7 +1021,7 @@
     <string name="action_enable_background_image">Показать обои</string>
     <string name="action_disable_background_image">Скрыть обои</string>
     <string name="title_wallpaper_read_permission">Разрешить доступ к обоям</string>
-    <string name="msg_wallpaper_read_permission">Строка состояния, Dock и клавиатура размывают обои. Разрешите доступ к хранилищу, чтобы включить размытие.</string>
+    <string name="msg_wallpaper_read_permission">Dock и клавиатура размывают обои. Разрешите доступ к хранилищу, чтобы включить размытие.</string>
     <string name="action_wallpaper_read_permission_allow">Разрешить</string>
     <string name="action_wallpaper_read_permission_dismiss">Не сейчас</string>
     <string name="termux_app_launcher_az_lock_root_unavailable">Разрешите лаунчеру root-доступ, чтобы блокировать экран.</string>
@@ -1159,8 +1160,6 @@
     <string name="notice_reply_not_sent_unknown">Не отправлено: программа больше не ждёт</string>
     <string name="notice_reply_copy">Нажмите, чтобы скопировать ответ</string>
     <string name="action_open_settings">Настройки</string>
-    <string name="msg_generating_report">Создание отчёта</string>
-    <string name="msg_add_termux_debug_info">Добавить в отчёт отладочные сведения &TERMUX_APP_NAME;?</string>
     <string name="notification_action_exit">Выйти</string>
     <string name="notification_action_wake_lock">Включить wakelock</string>
     <string name="notification_action_wake_unlock">Отпустить wakelock</string>
@@ -1223,10 +1222,9 @@
     <string name="essential_rules_section_add">Добавить правило</string>
     <string name="essential_rules_remove">Убрать</string>
     <string name="essential_rules_clears_pill">Очищает</string>
-    <string name="termux_app_launcher_empty_pinned_hint">Удерживайте здесь, чтобы закрепить приложения</string>
     <string name="termux_log_level_title">Уровень журнала</string>
     <string name="font_toggle_compact_size_title">Размер мелкого текста</string>
-    <string name="font_toggle_compact_size_summary">На какой размер переключает кнопка в строке состояния</string>
+    <string name="font_toggle_compact_size_summary">На какой размер переключает «Переключить размер текста»</string>
     <string name="font_toggle_compact_size_value">%1$d dp</string>
     <string name="font_toggle_compact_size_auto">Авто, %1$d dp</string>
     <string name="font_toggle_compact_size_reset">Авто</string>
@@ -1247,7 +1245,6 @@
     <string name="termux_top_pane_clock_style_flip">Перекидные</string>
     <string name="termux_top_pane_clock_style_lcd">LCD</string>
     <string name="termux_top_pane_clock_style_minimal">Минимальные</string>
-    <string name="termux_top_pane_clock_style_minimal_medium">Минимальные, средние</string>
     <string name="termux_top_pane_clock_style_led">Светодиодная матрица</string>
     <string name="termux_top_pane_clock_style_tape">Лента</string>
     <string name="termux_top_pane_clock_style_slab">Плита</string>
@@ -1868,12 +1865,7 @@
     <string name="tai_bench_step_stopped">остановлено</string>
     <string name="tai_bench_step_cache_rebuilt">кэш создан заново</string>
     <string name="tai_bench_token_limit">остановлено на пределе в %1$d токенов</string>
-    <string name="tai_bench_test_title">Тест %1$d из %2$d: %3$s</string>
-    <string name="tai_bench_test_chat">Чат</string>
-    <string name="tai_bench_test_long_input">Длинный ввод</string>
     <string name="tai_bench_test_sanity">Проверка здравого смысла</string>
-    <string name="tai_bench_test_loading">Загрузка модели</string>
-    <string name="tai_bench_test_warmup">Прогрев</string>
     <string name="tai_bench_live_show">Показать</string>
     <string name="tai_bench_live_hide">Скрыть</string>
     <string name="tai_bench_live_idle">Сейчас ничего не пишется.</string>
@@ -1967,7 +1959,6 @@
     <string name="tai_bench_voice_choose_hint">Каждая модель обрабатывает три записи (59 с речи) на CPU, а если телефон позволяет — и на GPU.</string>
     <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в Центре моделей, раздел «Речь».</string>
     <string name="tai_bench_phase_voice">записи</string>
-    <string name="tai_bench_test_voice">Расшифровка записей</string>
     <string name="tai_bench_voice_result_speed">Скорость</string>
     <string name="tai_bench_voice_result_wer">Ошибки в словах</string>
     <string name="tai_bench_voice_result_ran_on">Работало на</string>
@@ -2169,19 +2160,10 @@
     <string name="palette_category_home">Главный экран</string>
     <string name="palette_category_linux_apps">Приложения Linux</string>
     <string name="palette_category_windows">Окна</string>
-    <string name="palette_home_open_terminal">Открыть терминал здесь</string>
-    <string name="palette_home_open_terminal_hint">Терминал поверх этой страницы</string>
-    <string name="palette_home_go_to_terminal">Перейти в терминал</string>
-    <string name="palette_home_go_to_terminal_hint">Перейти к вашим окнам</string>
-    <string name="dock_drawer_tile">Все приложения</string>
-    <string name="dock_command_palette_tile">Палитра команд</string>
-    <string name="dock_float_terminal_tile">Новый плавающий терминал</string>
     <string name="minimised_pills_description">Свёрнутые окна. Нажмите на окно, чтобы вернуть его.</string>
     <string name="minimised_pill_description">Вернуть: %1$s</string>
     <string name="minimised_pill_unnamed">свёрнутое окно</string>
     <string name="palette_home_add_widget_hint">Поставить виджет на эту страницу</string>
-    <string name="palette_jump_window">Окно %1$d</string>
-    <string name="palette_jump_window_current">Окно %1$d · текущее</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · впереди</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>
@@ -2229,7 +2211,7 @@
     <string name="display_touchpad_keyboard_mode_overlay">Поверх</string>
     <string name="display_touchpad_keyboard_mode_resize">Изменить размер</string>
     <string name="tool_extra_keys_edit">Изменить строку клавиш</string>
-    <string name="tool_desc_extra_keys_edit">Открывает редактор дополнительной строки клавиш терминала.</string>
+    <string name="tool_desc_extra_keys_edit">Открывает редактор Dock: дополнительные клавиши теперь там.</string>
     <string name="tool_window_new">Новое окно</string>
     <string name="tool_window_next">Следующее окно</string>
     <string name="tool_window_previous">Предыдущее окно</string>
@@ -2436,7 +2418,6 @@
     <string name="tool_desc_terminal_search_scrollback">Находит текст в истории панели и переходит к совпадению.</string>
     <string name="terminal_scrollback_search_hint">Поиск текста</string>
     <string name="terminal_find_yanked">Выделение скопировано</string>
-    <string name="keybind_hint_all_shortcuts">все сочетания</string>
     <string name="terminal_scrollback_search_row">Строка %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d совпадение</item>
@@ -2456,7 +2437,7 @@
     <string name="key_inspector_hint">Нажимайте клавиши. Для каждого события видны клавиша Android, занявшее её сочетание и отправленные байты.</string>
     <string name="tool_desc_terminal_jump_previous_prompt">Прокручивает к предыдущему приглашению оболочки. Нужна интеграция с оболочкой.</string>
     <string name="tool_desc_terminal_jump_next_prompt">Прокручивает к следующему приглашению оболочки. Нужна интеграция с оболочкой.</string>
-    <string name="tool_desc_appearance_surface_editor">Настройка Dock, клавиатуры, строки состояния и терминала.</string>
+    <string name="tool_desc_appearance_surface_editor">Настройка Dock, клавиатуры и терминала.</string>
     <string name="tool_desc_app_open_settings">Открывает настройки лаунчера.</string>
     <string name="tool_app_open_help">Справка</string>
     <string name="tool_desc_app_open_help">Открывает справку по текущему месту: главный экран или терминал.</string>
@@ -2495,8 +2476,6 @@
     <string name="settings_keyboard_voice_polish_summary">Проверка местных исправлений перед вставкой; нужна модель чистки.</string>
     <string name="settings_keyboard_voice_polish_model_title">Модель чистки</string>
     <string name="settings_keyboard_voice_polish_level_title">Уровень</string>
-    <string name="settings_keyboard_voice_polish_level_light">Лёгкая: то, что вы имели в виду, одним чистым абзацем.</string>
-    <string name="settings_keyboard_voice_polish_level_polished">Полная: ещё абзацы и списки.</string>
     <string name="settings_keyboard_voice_pause_title">Пауза между фразами</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Остановка после тишины</string>
     <string name="settings_keyboard_voice_mic_sensitivity_title">Чувствительность микрофона</string>
@@ -2723,18 +2702,6 @@
     <string name="help_pad_one">Один палец двигает и нажимает.</string>
     <string name="help_pad_two">Два пальца прокручивают, масштабируют или делают правый щелчок.</string>
     <string name="help_pad_three">Три пальца делают средний щелчок или переключают окна.</string>
-    <string name="help_key_action">Действие</string>
-    <string name="help_key_form">вид клавиатуры</string>
-    <string name="help_key_mouse">Мышь</string>
-    <string name="help_key_widgets">Главный экран</string>
-    <string name="help_key_terminal">Терминал</string>
-    <string name="help_key_display">Дисплей</string>
-    <string name="help_key_assistant">Ассистент</string>
-    <string name="help_key_split">Разделить</string>
-    <string name="help_key_window">новое окно</string>
-    <string name="help_key_overview">Обзор</string>
-    <string name="help_key_pane">новая панель</string>
-    <string name="help_key_keyboard">Клавиатура</string>
     <string name="help_topic_dock_purpose">Dock — это полоса внизу каждого места с вашими приложениями. В Workspace на нём видны номер Workspace, метки окон и индикаторы — там же или в верхнем ряду под строкой состояния Android.</string>
     <string name="help_topic_dock_action">Нажмите кнопку или приложение. Удерживайте кнопку, чтобы узнать, что она делает.</string>
     <string name="help_topic_dock_reveal">В режиме правки нажмите Dock, затем «Изменить Dock», чтобы добавлять и перемещать элементы.</string>
@@ -3091,7 +3058,6 @@
     <string name="help_explore_back">Назад к справке</string>
     <string name="help_explore_read">Читать тему</string>
     <string name="help_overview_guide_action">Открыть руководство</string>
-    <string name="help_key_paste">Вставить</string>
     <string name="home_always_on_nothing_moved">Клавиатура всегда открыта. Ничего не сдвинуто.</string>
     <string name="home_always_on_no_rows">Клавиатура всегда открыта. На главном экране нет места.</string>
     <plurals name="home_always_on_moved">
@@ -3100,7 +3066,6 @@
         <item quantity="many">Клавиатура всегда открыта. Сдвинуто %1$d виджетов.</item>
         <item quantity="other">Клавиатура всегда открыта. Сдвинуто %1$d виджета.</item>
     </plurals>
-    <string name="notice_windows_restored">Окна, открытые до перезапуска, восстановлены</string>
     <string name="termux_ai_share_diagnostics_title">Отправить журнал диагностики</string>
     <string name="termux_ai_share_diagnostics_summary">Загрузки, выгрузки и ошибки, история среды и последний сбой одним текстовым файлом. Без запросов и ответов.</string>
     <string name="termux_ai_share_diagnostics_chooser">Отправить диагностику ИИ</string>
@@ -3186,16 +3151,7 @@
         <item quantity="many">Не удалось добавить: %1$d.</item>
         <item quantity="other">Не удалось добавить: %1$d.</item>
     </plurals>
-    <string name="setup_home_title">Как вы будете им пользоваться?</string>
-    <string name="setup_home_description">Это можно изменить позже в настройках.</string>
-    <string name="setup_home_choice">Главный экран</string>
-    <string name="setup_home_choice_summary">Приложения, виджеты и терминал.</string>
-    <string name="setup_terminal_home_choice">Главный экран с терминалом</string>
-    <string name="setup_terminal_home_choice_summary">Открывается терминал, а страницы главного экрана — в одном шаге.</string>
-    <string name="setup_terminal_choice">Только терминал</string>
-    <string name="setup_terminal_choice_summary">Открывается терминал. Без главного экрана.</string>
     <string name="setup_continue">Продолжить</string>
-    <string name="setup_finish">Готово</string>
     <string name="setup_skip">Пропустить</string>
     <string name="setup_back">Назад</string>
     <string name="setup_rerun_title">Пройти настройку заново</string>
@@ -3221,7 +3177,7 @@
     <string name="setup_cards_step_done">Готово: %s</string>
     <string name="setup_cards_step_pending">Не сделано: %s</string>
     <string name="setup_card_shizuku_name">Shizuku или root</string>
-    <string name="setup_card_shizuku_description">Подключите Shizuku или root для виджета CPU в строке состояния и блокировки экрана двойным касанием.</string>
+    <string name="setup_card_shizuku_description">Подключите Shizuku или root, чтобы видеть загрузку CPU в Dock и блокировать экран двойным касанием.</string>
     <string name="setup_card_shizuku_step">Запустите Shizuku и дайте доступ или разрешите root</string>
     <string name="setup_card_shizuku_guide">Как настроить Shizuku</string>
     <string name="setup_card_accessibility_name">Служба специальных возможностей</string>
@@ -3276,7 +3232,6 @@
     <string name="setup_display_benchmark_run">Запустить тест</string>
     <string name="setup_display_benchmark_skip">Пропустить, выбрать «Авто»</string>
     <string name="setup_display_benchmark_done">Готово: лучший профиль выбирается автоматически.</string>
-    <string name="setup_display_benchmark_failed">Тест не удался. Используется программный режим.</string>
     <string name="setup_display_done">Готово</string>
     <string name="setup_card_ai_name">ИИ на устройстве</string>
     <string name="setup_card_ai_description">Выберите модели и скачайте их.</string>

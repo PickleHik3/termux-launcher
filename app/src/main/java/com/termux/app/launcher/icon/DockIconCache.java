@@ -81,7 +81,15 @@ public final class DockIconCache {
         default LauncherIconStore.Artwork artworkDetailed(@NonNull LauncherAppEntry entry) {
             return LauncherIconStore.Artwork.kept(artwork(entry));
         }
+
+        /** Whether the artwork is grey, so a mark drawn onto it is too. By default not. */
+        default boolean monochrome() {
+            return false;
+        }
     }
+
+    /** The front tile of the clone badge. */
+    private static final int CLONE_TILE = 0xFF5B6CFF;
 
     @NonNull private final Resources resources;
     @NonNull private final DefaultIconSource defaultIconSource;
@@ -437,7 +445,8 @@ public final class DockIconCache {
         float corner = tile * 0.22f;
         canvas.drawRoundRect(cx - tile * 0.58f, cy - tile * 0.58f,
             cx + tile * 0.22f, cy + tile * 0.22f, corner, corner, paint);
-        paint.setColor(0xFF5B6CFF);
+        boolean grey = artworkSource != null && artworkSource.monochrome();
+        paint.setColor(grey ? GreyArtwork.of(CLONE_TILE) : CLONE_TILE);
         canvas.drawRoundRect(cx - tile * 0.20f, cy - tile * 0.20f,
             cx + tile * 0.60f, cy + tile * 0.60f, corner, corner, paint);
     }

@@ -94,30 +94,4 @@ public class DockIconSizeScaleTest {
         }
     }
 
-    /** Every icon the stretch reaches comes back from its own scale; the rest go to the nearest. */
-    @Test
-    public void theInverseRoundTripsEveryIconTheStretchReaches() {
-        for (float density : DENSITIES) {
-            for (boolean capsule : STYLES) {
-                float min = DockLayoutPolicy.minUsefulScale();
-                float max = DockLayoutPolicy.maxUsefulScale(capsule);
-                int lo = icon(capsule, min, density);
-                int hi = icon(capsule, max, density);
-                for (int px = lo - 3; px <= hi + 3; px++) {
-                    float scale = DockLayoutPolicy.scaleForIconPx(capsule, false, px, density);
-                    assertTrue("inside the stretch", scale >= min && scale <= max);
-                    int back = icon(capsule, scale, density);
-                    int target = Math.max(lo, Math.min(hi, px));
-                    assertTrue("density " + density + " capsule " + capsule + " px " + px
-                        + " came back as " + back, Math.abs(back - target) <= 1);
-                }
-                // The ends map to the ends.
-                assertEquals(lo, icon(capsule, DockLayoutPolicy.scaleForIconPx(capsule, false,
-                    lo, density), density));
-                assertEquals(hi, icon(capsule, DockLayoutPolicy.scaleForIconPx(capsule, false,
-                    hi, density), density));
-            }
-        }
-    }
-
 }

@@ -6,6 +6,11 @@ amends: the Layout canvas artwork of `project-docs/reference/launcher/appearance
 
 # One shape model decides the chrome's shapes, for the live launcher and the layout canvas alike
 
+> Amended 2026-12-24: the shape model went with the chrome it shaped (the status bar, the old Dock,
+> the A–Z capsule) and with the Layout editor's canvas. The Dock draws its own card or its joined
+> frame (ADR 0038), and `chrome/KeyboardShape` answers for the keyboard's corners. Docked and
+> Floating stay the two styles, and `docked`/`floating` the stored values.
+
 Docked and Floating were one dock preference (`app_launcher_dock_style`) that `TermuxActivity`
 consulted at about forty call sites, each piece of chrome cutting its own outline: the status bar,
 the dock plank, the off-dock plank, the A–Z capsule and the keyboard, with the pane's slab and rim

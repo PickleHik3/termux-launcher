@@ -72,11 +72,6 @@ public final class ScreenDragFinger {
         return mScreen != null;
     }
 
-    /** Whether the drag in hand goes sideways. */
-    public boolean sideways() {
-        return mSideways;
-    }
-
     /** The rest of a claimed finger's stream, to its lift; the step it landed, 0 for none yet or back. */
     public int onTouch(@NonNull MotionEvent event) {
         ScreenDrag screen = mScreen;

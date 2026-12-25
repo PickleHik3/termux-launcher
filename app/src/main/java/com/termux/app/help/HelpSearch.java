@@ -65,11 +65,6 @@ public final class HelpSearch {
         };
     }
 
-    /** The convenience the views use. */
-    public static List<Result> search(String query, PageKind place, Context context) {
-        return search(query, place, text(context));
-    }
-
     /**
      * Results best first. A blank query returns nothing — help home shows suggestions instead of
      * pretending everything matched.

@@ -10,8 +10,6 @@ import android.content.Context;
 import android.os.Build;
 
 import com.termux.app.AnimationSpeed;
-import com.termux.app.chrome.SheetLook;
-import com.termux.app.look.TrmxLooks;
 import com.termux.app.settings.EffectsPreset;
 import com.termux.app.settings.UseAsSetting;
 import com.termux.app.wall.UseAs;
@@ -45,12 +43,9 @@ public class SetupStateTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
-    public void aWeakPhoneStartsOnBalancedAndIsAsked() {
+    public void aWeakPhoneStartsOnBalanced() {
         phoneWithRam(3);
-        SetupState state = new SetupState(RuntimeEnvironment.getApplication(), false);
-        assertTrue(state.asksEffects());
-
-        state.apply();
+        new SetupState(RuntimeEnvironment.getApplication(), false).apply();
 
         assertEquals(EffectsPreset.Level.BALANCED, effects().level());
         assertFalse(prefs().isLowMemoryPresetEnabled());
@@ -63,42 +58,20 @@ public class SetupStateTest {
     public void aRunTakenUpAgainKnowsThePhoneAtOnce() {
         phoneWithRam(8);
         SetupState again = new SetupState(RuntimeEnvironment.getApplication(), false);
-        assertFalse(again.asksEffects());
         FlowPicks underWay = new FlowPicks();
         underWay.tier = DeviceTier.Tier.MID;
 
         again.setPicks(underWay);
+        again.apply();
 
-        assertTrue(again.asksEffects());
-    }
-
-    /** Leaving it later gives back everything setup took, and keeps the picked Look. */
-    @Test
-    public void lowMemoryPickedInSetupKeepsThePickedLookWhenItIsLeft() {
-        phoneWithRam(3);
-        SetupState state = new SetupState(RuntimeEnvironment.getApplication(), false);
-        state.picks().lookId = TrmxLooks.CLEAR;
-        state.picks().effects = EffectsPreset.Level.LOW_MEMORY;
-        state.apply();
-        // The flow puts the picked Look on once it has written the rest.
-        SheetLook.trmxLook(prefs()).pick(TrmxLooks.CLEAR, true);
-        assertEquals(EffectsPreset.Level.LOW_MEMORY, effects().level());
-
-        effects().pick(EffectsPreset.Level.BALANCED);
-
-        assertEquals(TrmxLooks.CLEAR, SheetLook.trmxLook(prefs()).look());
-        assertTrue("Glass refraction", prefs().isFancierGlassEnabled());
-        assertTrue("parallax", prefs().isWallpaperParallaxEnabled());
-        assertFalse("Reduce idle activity", prefs().isLazyModeEnabled());
+        assertEquals(EffectsPreset.Level.BALANCED, effects().level());
     }
 
     @Test
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
-    public void aStrongPhoneStartsOnFullWithoutBeingAsked() {
+    public void aStrongPhoneStartsOnFull() {
         phoneWithRam(12);
-        SetupState state = new SetupState(RuntimeEnvironment.getApplication(), false);
-        assertFalse(state.asksEffects());
-        state.apply();
+        new SetupState(RuntimeEnvironment.getApplication(), false).apply();
         assertEquals(EffectsPreset.Level.FULL, effects().level());
     }
 
@@ -109,9 +82,7 @@ public class SetupStateTest {
             prefs().setLiveBlurEnabled(true);
             prefs().setFancierGlassEnabled(false);
             java.util.Map<String, Object> before = effectKeys();
-            SetupState state = new SetupState(RuntimeEnvironment.getApplication(), true);
-            assertFalse(state.asksEffects());
-            state.apply();
+            new SetupState(RuntimeEnvironment.getApplication(), true).apply();
             assertEquals(before, effectKeys());
         }
     }
@@ -131,11 +102,29 @@ public class SetupStateTest {
         info.totalMem = gib * DeviceTier.GIB;
         Shadows.shadowOf(RuntimeEnvironment.getApplication().getSystemService(ActivityManager.class))
             .setMemoryInfo(info);
+        // The app reads it once: another test in this process may have read another phone's.
+        com.termux.app.chrome.LiveBlurSwitch.setRamForTest(-1L, false);
     }
 
     private static TermuxAppSharedPreferences prefs() {
         Context context = RuntimeEnvironment.getApplication();
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         return prefs;
+    }
+
+    /** A run opened again and left with Back installs nothing, and its ticks do not stay behind either. */
+    @Test
+    public void aFlowThatIsLeftPutsTheLinuxTicksBack() {
+        android.content.SharedPreferences guide = org.robolectric.RuntimeEnvironment.getApplication()
+            .getSharedPreferences("guide", 0);
+        guide.edit().clear().putBoolean("files", true).commit();
+        FlowPicks picks = new FlowPicks();
+        FirstTimeSetupSection.tick(guide, picks, "files", false);
+        FirstTimeSetupSection.tick(guide, picks, "editor", true);
+        FirstTimeSetupSection.tick(guide, picks, "files", true);
+        FirstTimeSetupSection.tick(guide, picks, "files", false);
+        FirstTimeSetupSection.untick(guide, picks);
+        assertTrue(guide.getBoolean("files", false));
+        assertFalse(guide.contains("editor"));
     }
 }

@@ -75,7 +75,6 @@ import java.util.concurrent.TimeUnit;
  */
 public class LauncherCtlApiServer {
     private static final String LOG_TAG = "LauncherCtlApiServer";
-    private static final String API_VERSION = "v1";
     private static final String LAUNCHERCTL_DIR_PATH = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.launcherctl";
     private static final String TOKEN_FILE_PATH = LAUNCHERCTL_DIR_PATH + "/token";
     private static final String ENDPOINT_FILE_PATH = LAUNCHERCTL_DIR_PATH + "/endpoint";
@@ -737,6 +736,7 @@ public class LauncherCtlApiServer {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
                 com.termux.app.x11.X11GpuProbe.Result gpu = com.termux.app.x11.X11GpuProbe.probe(context);
+                com.termux.app.x11.GraphicsGuard guard = com.termux.app.x11.GraphicsGuard.get(context);
                 Map<String, String> gpuQuery = queryParameters(request.query);
                 String format = gpuQuery.get("format");
                 if ("wayland-env".equals(format)) {
@@ -759,16 +759,13 @@ public class LauncherCtlApiServer {
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
                 if ("env".equals(format) || "table".equals(format)) {
-                    // table: the profile list termux-x11-gpu-setup benchmarks (X11GpuProbe.Result#toTable).
+                    // table: the profile list termux-x11-gpu-setup benchmarks (GraphicsGuard#testTable).
                     String text = "table".equals(format)
-                        ? gpu.toTable(com.termux.app.x11.X11GpuProfileStore.opensInWindows(context))
-                        : gpu.toEnv();
+                        ? guard.testTable(gpu) : gpu.toEnv(guard.inUse(gpu));
                     return new HttpResponse(200, "text/plain; charset=utf-8",
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
-                JSONObject json = gpu.toJson();
-                new com.termux.app.x11.X11GpuProfileStore(context).putChoice(json, gpu);
-                return jsonResponse(json);
+                return jsonResponse(guard.toJson(gpu));
             } else if ("POST".equals(request.method) && "/v1/auth/rotate".equals(request.path)) {
                 return jsonResponse(rotateAuthToken(context, false));
             } else if ("GET".equals(request.method) && "/v1/ai/status".equals(request.path)) {
@@ -3401,7 +3398,7 @@ public class LauncherCtlApiServer {
             "  launcherctl pane open --no-focus -- htop   # a new pane next to the focused one\n" +
             "  id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)\n" +
             "  launcherctl notify --title Build '42 tests passed'   # the phone's notification shade\n" +
-            "  launcherctl progress 42; launcherctl progress clear  # the ring on this window's chip\n" +
+            "  launcherctl progress error; launcherctl progress clear  # marks this pane as needing you\n" +
             "  git diff | launcherctl clipboard copy               # onto the Android clipboard\n" +
             "  launcherctl keyboard show --source focus   # a text field took focus\n" +
             "  launcherctl keyboard hide --hold            # keep it down until this asks again\n" +
@@ -3554,9 +3551,9 @@ public class LauncherCtlApiServer {
             "Usage:\n" +
             "  launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]\n" +
             "\n" +
-            "Does what the OSC 9;4 escape does. clear takes the ring away; error and paused keep the\n" +
-            "last percentage unless given one. It goes to $TERMUX_LAUNCHER_PANE when that is set, to\n" +
-            "--pane when given, else to the current pane.\n" +
+            "Does what the OSC 9;4 escape does. Only error shows, as a pane that needs you, until clear;\n" +
+            "no percentage is drawn. error and paused keep the last one unless given one. It goes to\n" +
+            "$TERMUX_LAUNCHER_PANE when that is set, to --pane when given, else to the current pane.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    clipboard) cat <<'EOF'\n" +

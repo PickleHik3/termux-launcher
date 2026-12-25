@@ -1,7 +1,9 @@
 package com.termux.app.setup;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -12,6 +14,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+
+import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -24,9 +28,11 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Proxy;
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 
 /** A run of the flow by someone who has finished it before, driven by its own buttons. */
 @RunWith(RobolectricTestRunner.class)
@@ -35,6 +41,13 @@ public class SetupRunTest {
 
     private TermuxAppSharedPreferences mPrefs;
     private boolean mPickerOpen;
+    /** What the flow last asked of Android's navigation buttons: dark, light, or null for the launcher's own. */
+    private int mGroundOverScreen;
+    /** What the flow waits to hear once the launcher stands where it opens. */
+    @Nullable private Runnable mLanded;
+    @androidx.annotation.NonNull private TerminalState mTerminal = TerminalState.READY;
+    /** Whether the first Home was asked for with its terminal; null while it was not asked for. */
+    @Nullable private Boolean mHomeWithTerminal;
 
     @Before
     public void finishedBefore() {
@@ -149,18 +162,24 @@ public class SetupRunTest {
         Activity activity = activity();
         SetupWizardController run = controller(activity);
         run.open(true);
-        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue}) {
+        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue,
+                R.string.setup_continue, R.string.setup_skip}) {
             pause();
             press(activity, label);
         }
-        View name = find(activity.findViewById(R.id.window_layers_root),
-            activity.getString(R.string.flow_wallpaper_photo));
-        ((View) name.getParent()).performClick();
+        pause();
+        View row = find(activity.findViewById(R.id.window_layers_root),
+            activity.getString(R.string.first_launch_look_picture));
+        while (!row.isClickable()) row = (View) row.getParent();
+        row.performClick();
+        pause();
+        String photo = activity.getString(R.string.flow_wallpaper_photo);
+        ((View) find(activity.findViewById(R.id.window_layers_root), photo).getParent()).performClick();
         assertTrue("the picker has the screen", run.isSuspended());
-        assertTrue(shows(activity, "3 / 5"));
+        assertTrue(shows(activity, photo));
         run.resumeFromPicker();
         assertTrue(run.isActive());
-        assertTrue(shows(activity, "3 / 5"));
+        assertTrue(shows(activity, photo));
     }
 
     /** Setting the wallpaper changes the colours, which can start a new activity under the picker. */
@@ -193,6 +212,68 @@ public class SetupRunTest {
         assertTrue(shows(activity, "3 / 5"));
     }
 
+    /** Home flashed by for a second on the way to the terminal. */
+    @Test
+    public void theLastPageStaysUntilTheLauncherHasLanded() {
+        Activity activity = activity();
+        SetupWizardController run = lastPage(activity);
+        run.onContinue();
+        assertFalse(run.isOpen());
+        assertTrue("over the launcher on its way", shows(activity, "5 / 5"));
+        assertNotNull(mLanded);
+        mLanded.run();
+        assertFalse(shows(activity, "5 / 5"));
+    }
+
+    @Test
+    public void theLastPageGoesEvenIfTheLauncherNeverSaysItLanded() {
+        Activity activity = activity();
+        lastPage(activity).onContinue();
+        ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS);
+        assertFalse(shows(activity, "5 / 5"));
+    }
+
+    /** Someone quick is done before the terminal is: Home would have stayed without the one it promised. */
+    @Test
+    public void aTerminalStillBeingSetUpHasItsWindowOnTheFirstHome() {
+        mPrefs.setSetupWizardVersion(0);
+        mTerminal = TerminalState.PREPARING;
+        lastPage(activity(), false).onContinue();
+        assertEquals(Boolean.TRUE, mHomeWithTerminal);
+    }
+
+    private SetupWizardController lastPage(Activity activity) {
+        return lastPage(activity, true);
+    }
+
+    private SetupWizardController lastPage(Activity activity, boolean updater) {
+        SetupWizardController run = controller(activity);
+        run.open(updater);
+        for (int i = 0; i < 3; i++) run.onContinue();
+        run.onSecondary();
+        assertTrue(shows(activity, "5 / 5"));
+        return run;
+    }
+
+    /** White icons and buttons on the pages' light ground could not be told from it. */
+    @Test
+    @Config(qualifiers = "notnight")
+    public void androidsIconsReadOnTheLightPagesAndGoBackAfter() {
+        SetupWizardController run = controller(activity());
+        run.open(true);
+        assertTrue(androidx.core.graphics.ColorUtils.calculateLuminance(mGroundOverScreen) > 0.5);
+        run.handleBack();
+        assertEquals(0, mGroundOverScreen);
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    public void androidsIconsReadOnTheDarkPages() {
+        controller(activity()).open(true);
+        assertTrue(mGroundOverScreen != 0
+            && androidx.core.graphics.ColorUtils.calculateLuminance(mGroundOverScreen) < 0.5);
+    }
+
     // ---- the window ---------------------------------------------------------------------------
 
     private static Activity activity() {
@@ -209,7 +290,7 @@ public class SetupRunTest {
 
     private SetupWizardController controller(Activity activity) {
         SetupWizardController.TerminalSetup terminal = new SetupWizardController.TerminalSetup() {
-            @Override public TerminalState state() { return TerminalState.READY; }
+            @Override public TerminalState state() { return mTerminal; }
             @Override public void retry() { }
             @Override public void explain() { }
         };
@@ -231,6 +312,15 @@ public class SetupRunTest {
                     case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
                     case "isWallpaperPickerOpen": return mPickerOpen;
+                    case "startHome":
+                        mHomeWithTerminal = (Boolean) args[0];
+                        return null;
+                    case "land":
+                        mLanded = (Runnable) args[1];
+                        return null;
+                    case "groundOverScreen":
+                        mGroundOverScreen = (Integer) args[0];
+                        return null;
                     default: return method.getReturnType() == boolean.class ? false : null;
                 }
             }));

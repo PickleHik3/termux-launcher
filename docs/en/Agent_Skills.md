@@ -7,7 +7,7 @@ reads skills picks them up on its own.
 
 | Skill | What your agent can do with it |
 | --- | --- |
-| `termux-launcher` | Run its work in a pane or window beside you, notify you, show progress, and answer questions about the launcher from these pages. |
+| `termux-launcher` | Run its work in a pane or window beside you, notify you, and answer questions about the launcher from these pages. |
 | `termux-launcher-speak` | Read its answers aloud on the phone when you ask. |
 
 ## Install them

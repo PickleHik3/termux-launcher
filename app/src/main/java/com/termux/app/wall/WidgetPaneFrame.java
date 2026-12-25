@@ -129,11 +129,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         syncLookWorn();
     }
 
-    // A widget's glass blurs what is beneath it at the Look's blur, the stored frame's own.
-    @Override public boolean liveBlur() {
-        return mHost != null && mHost.liveBlur();
-    }
-
     @Nullable @Override
     public com.termux.app.chrome.LivePicture attachLiveGlass(@NonNull View slab,
                                                              @Nullable Runnable redress) {
@@ -237,8 +232,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         }
         /** A wheel moved: keep the grid this size, and reflow the page onto it. */
         void setWidgetGrid(int columns, int rows);
-        /** Whether Live blur is in effect now. */
-        default boolean liveBlur() { return false; }
     }
 
     /** The buttons the page's border tab carries. */
@@ -484,22 +477,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
     PaneControlsView controlsTab() {
         return mControls;
     }
-
-    /**
-     * The ? of the tab that is up, in screen coordinates; false when no tab is showing. The tab
-     * draws its buttons rather than laying them out as views, so nothing outside can find that one.
-     */
-    public boolean helpButtonRectOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
-        if (mControls == null || !mControls.actionBounds(ACTION_HELP, mHelpButtonBounds)) return false;
-        int[] origin = new int[2];
-        mControls.getLocationOnScreen(origin);
-        out.set(Math.round(mHelpButtonBounds.left) + origin[0],
-            Math.round(mHelpButtonBounds.top) + origin[1],
-            Math.round(mHelpButtonBounds.right) + origin[0],
-            Math.round(mHelpButtonBounds.bottom) + origin[1]);
-        return !out.isEmpty();
-    }
-    private final android.graphics.RectF mHelpButtonBounds = new android.graphics.RectF();
 
     /** Where the plus sits on the resting tab; false when the tab is not out. */
     @androidx.annotation.VisibleForTesting

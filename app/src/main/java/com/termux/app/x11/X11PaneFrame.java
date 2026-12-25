@@ -56,7 +56,7 @@ import com.termux.x11.LorieView;
  * window is touchable to its rim.
  */
 public final class X11PaneFrame extends PaneContentFrame
-    implements com.termux.app.wall.DressedPage {
+    implements com.termux.app.wall.DressedPage, com.termux.app.tiling.desktop.CentredCard {
 
     /**
      * Where the empty state's guide button sends the user when the message names a missing
@@ -523,23 +523,6 @@ public final class X11PaneFrame extends PaneContentFrame
     DisplayScaleRailView scaleRail() {
         return mRail;
     }
-
-    /** Put the controls away, for a host that moved the wall on. */
-    /**
-     * The ? of the tab that is up, in screen coordinates; false when no tab is showing. The tab
-     * draws its buttons rather than laying them out as views, so nothing outside can find that one.
-     */
-    public boolean helpButtonRectOnScreen(@NonNull android.graphics.Rect out) {
-        if (mControls == null || !mControls.actionBounds(ACTION_HELP, mHelpButtonBounds)) return false;
-        int[] origin = new int[2];
-        mControls.getLocationOnScreen(origin);
-        out.set(Math.round(mHelpButtonBounds.left) + origin[0],
-            Math.round(mHelpButtonBounds.top) + origin[1],
-            Math.round(mHelpButtonBounds.right) + origin[0],
-            Math.round(mHelpButtonBounds.bottom) + origin[1]);
-        return !out.isEmpty();
-    }
-    private final android.graphics.RectF mHelpButtonBounds = new android.graphics.RectF();
 
     public void dismissControls() {
         if (mControls != null) mControls.dismiss();
@@ -1040,6 +1023,13 @@ public final class X11PaneFrame extends PaneContentFrame
             }
         });
         mEmptyGlass.setClipToOutline(true);
+    }
+
+    @Override public void setCardOffset(float dx, float dy, float movedX, float movedY) {
+        if (mEmptyState == null) return;
+        com.termux.app.chrome.GlassAnchor.carry(mEmptyState, movedX, movedY);
+        mEmptyState.setTranslationX(dx);
+        mEmptyState.setTranslationY(dy);
     }
 
     /** The empty panel's scrim alpha: about 65%, a frosted card over the blurred wallpaper. */

@@ -144,9 +144,18 @@ final class DockEditorOverlay extends View {
     private final Paint mBinFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mBinRim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mCornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mSlotText = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** The air above and under the New row slot, dp. */
-    private static final int SLOT_AIR_DP = 5;
+    /** The places for a new row: every outline, and the plus in the middle of each. */
+    private final android.graphics.Path mNewRowLines = new android.graphics.Path();
+    private final android.graphics.Path mNewRowPluses = new android.graphics.Path();
+    private final Paint mNewRowPlusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The places drawn now; empty where the Dock takes no row more. */
+    @NonNull private List<DockEditorStage.NewRow> mNewRows = java.util.Collections.emptyList();
+    private boolean mTakesRow;
+    /** The row a carry over one of them would make, or -1, and whether it may. */
+    private int mNewRowAim = -1;
+    private boolean mNewRowAimFits;
+    /** The place a press went down on, or null. */
+    @Nullable private DockEditorStage.NewRow mDownNewRow;
     private final int mInk;
     private final int mOnError;
 
@@ -236,7 +245,6 @@ final class DockEditorOverlay extends View {
     private int mDownPageDot = -1;
     /** An unselected item pressed while others are selected: a hold that long adds it. */
     @Nullable private Target mLongPressTarget;
-    private boolean mLongPressed;
     private final Runnable mLongPress = this::onLongPress;
 
     /**
@@ -325,15 +333,6 @@ final class DockEditorOverlay extends View {
     private final android.graphics.Matrix mBoardInverse = new android.graphics.Matrix();
     private final float[] mTouchPoint = new float[2];
 
-    /** The board's drawing transform, for a test. */
-    @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
-
-    /** The selected item's ring, for a test. */
-    @VisibleForTesting @NonNull RectF singleRing() { return mSingle; }
-
-    /** Whether the board is drawn, for a test. */
-    @VisibleForTesting boolean board() { return mBoard; }
-
     /** The gesture policy with this device's corner box and reading direction. */
     @NonNull
     static DockEditorGestures gesturesFor(@NonNull Context context) {
@@ -418,11 +417,10 @@ final class DockEditorOverlay extends View {
         mTopLinePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x66));
         mTopLinePaint.setPathEffect(new android.graphics.DashPathEffect(
             new float[] {TOP_DASH_DP * mDensity, TOP_DASH_DP * mDensity}, 0f));
-        mSlotText.setColor(mInk);
-        mSlotText.setAlpha(0xE6);
-        mSlotText.setTextAlign(Paint.Align.CENTER);
-        mSlotText.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f,
-            getResources().getDisplayMetrics()));
+        mNewRowPlusPaint.setStyle(Paint.Style.STROKE);
+        mNewRowPlusPaint.setStrokeCap(Paint.Cap.ROUND);
+        mNewRowPlusPaint.setStrokeWidth(NEW_ROW_PLUS_STROKE_DP * mDensity);
+        mNewRowPlusPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
         mTopLabel = getContext().getString(R.string.dock_board_top);
         mAccentText.setColor(onSurface);
         mAccentText.setTextSize(textSize);
@@ -668,8 +666,8 @@ final class DockEditorOverlay extends View {
         mHeldPlace = place;
         mHeldPlaceSet = true;
         Row row = place == null ? null : mGeometry.row(place.drop.row);
-        mGhost = place != null && place.drop.row == DockEditorGestures.Drop.NEW_ROW ? slotSpan(place.first, place.width)
-            : row == null ? null : span(row, place.first, place.width, place.drop.line, 1);
+        aimNewRow(place == null ? null : place.drop, place != null && place.valid);
+        mGhost = row == null ? null : span(row, place.first, place.width, place.drop.line, 1);
         mGhostValid = place != null && place.valid;
         sayWhileCarrying(place == null || place.why == null ? null : DockRefusals.say(getContext(), place.why));
         invalidate();
@@ -677,6 +675,7 @@ final class DockEditorOverlay extends View {
 
     void clearHold() {
         if (!mHeldPlaceSet && mGhost == null) return;
+        aimNewRow(null, false);
         sayWhileCarrying(null);
         mHeldPlace = null;
         mHeldPlaceSet = false;
@@ -697,11 +696,14 @@ final class DockEditorOverlay extends View {
         boolean pageLine = !geometry.isEmpty();
         int pages = mController.pageCount();
         int page = mController.page();
+        boolean takesRow = mController.offersNewRow();
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
-            && pages == mPageCount && page == mPageInFront && mController.layout() == mLayoutShown) {
+            && pages == mPageCount && page == mPageInFront && mController.layout() == mLayoutShown
+            && takesRow == mTakesRow) {
             return;
         }
         mLayoutShown = mController.layout();
+        mTakesRow = takesRow;
         mGeometry = geometry;
         mSelection = selection;
         mPageInFront = page;
@@ -788,6 +790,7 @@ final class DockEditorOverlay extends View {
             if (mCellRects.size() == cellsBefore) mRowRects.add(rowRect);
         }
         keepApart(geometry);
+        placeNewRows();
         mBoardOutlines.clear();
         for (int i = 0; i < mCellRects.size(); i++) if (!mCellSelected.get(i)) mBoardOutlines.add(mCellRects.get(i));
         mDots = new float[dots.size()];
@@ -796,6 +799,8 @@ final class DockEditorOverlay extends View {
         if (pageLine) {
             Row last = geometry.rows.isEmpty() ? null : geometry.rows.get(geometry.rows.size() - 1);
             float top = last == null ? geometry.card.top : last.bounds.bottom;
+            // The place for a new row under the last row comes first: the line has its room under that.
+            if (!geometry.newRows.isEmpty()) top = geometry.newRows.get(geometry.newRows.size() - 1).bounds.bottom;
             float line = PAGE_LINE_DP * mDensity;
             mPageLineY = Math.min(geometry.card.bottom - line / 2f, top + line / 2f);
             // One page has nothing to count or turn to.
@@ -829,6 +834,14 @@ final class DockEditorOverlay extends View {
             info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                 R.id.dock_editor_action_remove_row, context.getString(R.string.dock_editor_remove_row)));
         }
+        if (mController.isOpen() && mController.newRowBeside(true) >= 0) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_new_row_above, context.getString(R.string.dock_editor_new_row_above)));
+        }
+        if (mController.isOpen() && mController.newRowBeside(false) >= 0) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_new_row_below, context.getString(R.string.dock_editor_new_row_below)));
+        }
         DockEdit.Spot single = mController.selection().single();
         DockItem item = mController.itemAt(single);
         if (single == null || item == null) return;
@@ -853,6 +866,11 @@ final class DockEditorOverlay extends View {
         if (action == R.id.dock_editor_action_add_row || action == R.id.dock_editor_action_remove_row) {
             mController.stepRows(action == R.id.dock_editor_action_add_row ? 1 : -1);
             return true;
+        }
+        if (action == R.id.dock_editor_action_new_row_above || action == R.id.dock_editor_action_new_row_below) {
+            int before = mController.newRowBeside(action == R.id.dock_editor_action_new_row_above);
+            if (before >= 0) mController.tapNewRow(before);
+            return before >= 0;
         }
         DockEdit.Spot single = mController.selection().single();
         DockItem item = mController.itemAt(single);
@@ -948,14 +966,6 @@ final class DockEditorOverlay extends View {
             }
         }
     }
-
-    /** The free-cell dots as drawn. */
-    @androidx.annotation.VisibleForTesting
-    int dotCount() { return mDots.length / 2; }
-
-    /** The item outlines as drawn, one per item. */
-    @androidx.annotation.VisibleForTesting
-    @NonNull List<RectF> cellRects() { return mCellRects; }
 
     /** The plates the board stands its items on, the room each holds: every item's but a selected one's. */
     @NonNull List<RectF> boardOutlines() {
@@ -1066,7 +1076,7 @@ final class DockEditorOverlay extends View {
             float r = handle.width() / 2f;
             canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
         }
-        if (mBoard && slotShown()) drawSlot(canvas, radius);
+        if (!mNewRows.isEmpty()) drawNewRows(canvas);
         if (mBoard && gridShown()) drawGrid(canvas);
         if (mGhost != null) {
             canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsFill : mRefusedFill);
@@ -1180,47 +1190,69 @@ final class DockEditorOverlay extends View {
         canvas.drawRoundRect(mScratch, r, r, mHandlePaint);
     }
 
-    /** A whole group is picked up at its {@code plate} with the finger at ({@code x}, {@code y}): its picture rides. */
-    /**
-     * The New row slot while something is carried and the Dock has room for a row more, in this
-     * view's coordinates; empty otherwise. Asked for once per carry.
-     */
-    private final RectF mSlot = new RectF();
-    private boolean mSlotAsked;
-
-    /** Whether the New row slot shows: something is carried over a Dock with room for a row more. */
-    private boolean slotShown() {
-        boolean carried = mCarryItem != null || mController.holding();
-        if (!carried) {
-            mSlotAsked = false;
-            return false;
+    /** Works out what is drawn for the places between the rows: once per change of the geometry. */
+    private void placeNewRows() {
+        mNewRows = mTakesRow ? mGeometry.newRows : java.util.Collections.emptyList();
+        mNewRowLines.rewind();
+        mNewRowPluses.rewind();
+        float half = mTopLinePaint.getStrokeWidth() / 2f;
+        float arm = NEW_ROW_PLUS_DP * mDensity / 2f;
+        for (DockEditorStage.NewRow place : mNewRows) {
+            Box b = place.bounds;
+            float corner = b.height() / 2f;
+            mNewRowLines.addRoundRect(b.left + half, b.top + half, b.right - half, b.bottom - half, corner, corner,
+                android.graphics.Path.Direction.CW);
+            mNewRowPluses.moveTo(b.centerX() - arm, b.centerY());
+            mNewRowPluses.lineTo(b.centerX() + arm, b.centerY());
+            mNewRowPluses.moveTo(b.centerX(), b.centerY() - arm);
+            mNewRowPluses.lineTo(b.centerX(), b.centerY() + arm);
         }
-        if (!mSlotAsked) {
-            mSlotAsked = true;
-            Box box = mController.offersNewRow() ? DockEditorGestures.newRowBox(mGeometry) : null;
-            if (box == null) mSlot.setEmpty();
-            else mSlot.set(box.left, box.top, box.right, box.bottom);
-            float air = SLOT_AIR_DP * mDensity;
-            if (box != null && mSlot.height() > 4 * air) mSlot.inset(0, air);
-        }
-        return !mSlot.isEmpty();
     }
 
-    /** The New row slot shown now, for a test; null for none. */
-    @VisibleForTesting @Nullable RectF newRowSlot() { return slotShown() ? mSlot : null; }
+    /** The places for a new row: dashed outlines with a plus, the one aimed at filled at the same size. */
+    private void drawNewRows(@NonNull Canvas canvas) {
+        for (DockEditorStage.NewRow place : mNewRows) {
+            if (place.before != mNewRowAim) continue;
+            mScratch.set(place.bounds.left, place.bounds.top, place.bounds.right, place.bounds.bottom);
+            float inset = mFitsStroke.getStrokeWidth() / 2f;
+            mScratch.inset(inset, inset);
+            float corner = mScratch.height() / 2f;
+            canvas.drawRoundRect(mScratch, corner, corner, mNewRowAimFits ? mFitsFill : mRefusedFill);
+            canvas.drawRoundRect(mScratch, corner, corner, mNewRowAimFits ? mFitsStroke : mRefusedStroke);
+        }
+        canvas.drawPath(mNewRowLines, mTopLinePaint);
+        canvas.drawPath(mNewRowPluses, mNewRowPlusPaint);
+    }
 
-    /** What is carried, held {@code offset} units in, over the New row slot; null where that is not offered. */
+    /** The plus on a place for a new row: its width and its stroke, dp. */
+    private static final float NEW_ROW_PLUS_DP = 9f;
+    private static final float NEW_ROW_PLUS_STROKE_DP = 1.5f;
+
+    /** The places for a new row shown now, for a test. */
+    @VisibleForTesting @NonNull List<DockEditorStage.NewRow> newRowPlaces() { return mNewRows; }
+
+    /** The row a carry would make where it is now, or -1, for a test. */
+    @VisibleForTesting int newRowAim() { return mNewRowAim; }
+
+    /** {@code drop} lights the place it is over while it makes a row; any other, or null, puts the light out. */
+    void aimNewRow(@Nullable DockEditorGestures.Drop drop, boolean fits) {
+        int aim = drop != null && drop.row == DockEditorGestures.Drop.NEW_ROW ? drop.line : -1;
+        if (aim == mNewRowAim && fits == mNewRowAimFits) return;
+        mNewRowAim = aim;
+        mNewRowAimFits = fits;
+        invalidate();
+    }
+
+    /** What is carried, held {@code offset} units in, over a place for a new row; null over none. */
     @Nullable
     DockEditorGestures.Drop newRowDrop(int page, int width, int offset, float x, float y) {
-        return slotShown() ? DockEditorGestures.newRowDrop(mGeometry, page, width, offset, x, y) : null;
+        return mNewRows.isEmpty() ? null : DockEditorGestures.newRowDrop(mGeometry, page, width, offset, x, y);
     }
 
-    /** The part of the New row slot {@code width} units from {@code first} take. */
+    /** The place for a new row at a point of the Dock, or null: a tap there moves what is picked. */
     @Nullable
-    RectF slotSpan(int first, int width) {
-        if (!slotShown() || mGeometry.rows.isEmpty()) return null;
-        Row row = mGeometry.rows.get(0);
-        return new RectF(row.xOf(first), mSlot.top, row.xOf(first + width), mSlot.bottom);
+    DockEditorStage.NewRow newRowAt(float x, float y) {
+        return mNewRows.isEmpty() ? null : DockEditorGestures.newRowAt(mGeometry, x, y);
     }
 
     /** A keyboard on a disc: the row beside it shows only while you type. */
@@ -1241,9 +1273,6 @@ final class DockEditorOverlay extends View {
     }
 
     private final Paint mTypingDisc = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-    /** How many rows wear the keyboard, for a test. */
-    @VisibleForTesting int typingMarks() { return mTypingMarks.size(); }
 
     /**
      * The cells while something is held: bright where one is free, faint where it is taken, in every row
@@ -1315,19 +1344,7 @@ final class DockEditorOverlay extends View {
         return out;
     }
 
-    /** The slot: a quiet fill and its name, under the landing drawn in it. */
-    private void drawSlot(@NonNull Canvas canvas, float radius) {
-        float corner = Math.min(radius, mSlot.height() / 2f);
-        // It stands on the wallpaper, as the empty top bar does: a ground its name reads on.
-        canvas.drawRoundRect(mSlot, corner, corner, mTopGroundPaint);
-        canvas.drawRoundRect(mSlot, corner, corner, mCellFreeStroke);
-        // What would land there covers the words.
-        if (mGhost != null && RectF.intersects(mGhost, mSlot)) return;
-        if (mHasGroupAim && RectF.intersects(mGroupAim, mSlot)) return;
-        canvas.drawText(getContext().getString(R.string.dock_board_new_row), mSlot.centerX(),
-            mSlot.centerY() - (mSlotText.descent() + mSlotText.ascent()) / 2f, mSlotText);
-    }
-
+    /** A whole group is picked up at its {@code plate} with the finger at ({@code x}, {@code y}): its picture rides. */
     void beginGroupGhost(@NonNull DockEdit.Spot spot, @NonNull Box plate, int width, int lines, float x, float y) {
         Item item = new Item(spot, plate, width, lines);
         mCarryItem = item;
@@ -1410,6 +1427,13 @@ final class DockEditorOverlay extends View {
                 // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
                 // except on an empty cell: a tap there picks its row, a hold lifts it.
                 if (mOwnedElsewhere) {
+                    mDownNewRow = newRowAt(x, y);
+                    if (mDownNewRow != null) {
+                        mDownX = x;
+                        mDownY = y;
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    }
                     Target empty = (mBoard ? mBoardGestures : mGestures).hit(mGeometry, Selection.NONE, x, y);
                     if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
                     mDown = empty;
@@ -1441,6 +1465,11 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
+                if (mDownNewRow != null) {
+                    // A tap only: travel lets go of it.
+                    if (Math.hypot(x - mDownX, y - mDownY) >= mSlop) resetTouch();
+                    return true;
+                }
                 if (mDrag == Drag.MOVE_ROW && mDown != null) {
                     // A row lifted by a hold on one of its empty cells follows the finger.
                     mLastX = x;
@@ -1499,6 +1528,12 @@ final class DockEditorOverlay extends View {
                     resetTouch();
                     return true;
                 }
+                if (mDownNewRow != null) {
+                    int before = mDownNewRow.before;
+                    resetTouch();
+                    mController.tapNewRow(before);
+                    return true;
+                }
                 if (mDownPageDot >= 0) {
                     int dot = mDownPageDot;
                     resetTouch();
@@ -1507,17 +1542,16 @@ final class DockEditorOverlay extends View {
                 }
                 Target down = mDown;
                 boolean dragged = mDragging;
-                boolean pressed = mLongPressed;
                 boolean held = DockEditorGestures.releaseAdds(mHold);
                 float downX = mDownX;
                 float downY = mDownY;
                 if (down != null && dragged && mDrag != Drag.NONE) finishDrag(down);
                 resetTouch();
-                if (down != null && !dragged && !pressed && held && down.kind == DockEditorGestures.Kind.ITEM) {
+                if (down != null && !dragged && held && down.kind == DockEditorGestures.Kind.ITEM) {
                     // A hold released with no movement adds the item to the selection (selects it when nothing is).
                     if (mSelection.items.isEmpty()) mController.tap(down);
                     else mController.longPress(down);
-                } else if (down != null && !dragged && !pressed) {
+                } else if (down != null && !dragged) {
                     // A bar handle reaches into the next item: a tap there is a tap on what is under the finger.
                     if (down.kind == DockEditorGestures.Kind.HANDLE_LEFT || down.kind == DockEditorGestures.Kind.HANDLE_RIGHT
                         || down.kind == DockEditorGestures.Kind.HANDLE_CORNER) {
@@ -1580,6 +1614,7 @@ final class DockEditorOverlay extends View {
                     mPreviewing = true;
                     mDrop = null;
                     mGhost = null;
+                    aimNewRow(null, false);
                     mGhostValid = true;
                     sayWhileCarrying(null);
                     hostGhost(false);
@@ -1593,12 +1628,13 @@ final class DockEditorOverlay extends View {
                     // The outline stands where it lands, in the room the others make for it.
                     DockItem lands = trial.isOk()
                         ? DockEdit.itemAt(trial.layouts().of(mController.kind()), trial.spot()) : null;
-                    mGhost = drop.row == DockEditorGestures.Drop.NEW_ROW
-                        ? slotSpan(lands == null ? drop.first : lands.first(), item.width)
-                        : row == null ? null : span(row, lands == null ? drop.first : lands.first(),
+                    boolean newRow = drop.row == DockEditorGestures.Drop.NEW_ROW;
+                    aimNewRow(drop, mGhostValid);
+                    mGhost = row == null ? null : span(row, lands == null ? drop.first : lands.first(),
                         lands == null ? item.width : lands.width(),
                         drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
-                    mController.previewCarry(item.spot, trial, false);
+                    // Over a place for a new row the Dock stands as it is, less what is carried.
+                    mController.previewCarry(item.spot, newRow ? null : trial, false);
                     mPreviewing = true;
                     mCarryWords = trial.isOk() ? null : DockRefusals.say(getContext(), trial);
                 }
@@ -1752,9 +1788,10 @@ final class DockEditorOverlay extends View {
         mSpan = null;
         mRowTarget = -1;
         mDownPageDot = -1;
+        mDownNewRow = null;
+        aimNewRow(null, false);
         removeCallbacks(mLongPress);
         mLongPressTarget = null;
-        mLongPressed = false;
     }
 
     @Override

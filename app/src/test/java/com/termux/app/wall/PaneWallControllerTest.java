@@ -303,7 +303,7 @@ public class PaneWallControllerTest {
         PaneWallController recreated = newController(again);
         assertTrue(recreated.restoreInstanceState(home));
         assertEquals(PageKind.HOME, recreated.currentPage());
-        assertEquals(2, recreated.currentPageId());
+        assertEquals(2, recreated.wall().currentPageId());
         assertEquals(1, again.homePage);
         assertTrue(recreated.restoreInstanceState(assistant));
         assertEquals(PageKind.ASSISTANT, recreated.currentPage());
@@ -427,15 +427,15 @@ public class PaneWallControllerTest {
         // 11-04: groundStop <- onWidgetPageRendered).
         aiPageAndHomes(2);
         controller.goHome(false);
-        assertEquals(1, controller.currentPageId());
+        assertEquals(1, controller.wall().currentPageId());
         host.homePage = 1;
         assertEquals(1, controller.currentCellIndex());
-        assertEquals(1, controller.currentPageId());
+        assertEquals(1, controller.wall().currentPageId());
         assertEquals(PageKind.HOME, controller.kindAt(0));
         assertEquals(1, wall.boundPageId(PageKind.HOME));
         // Only the user's own swipe moves the wall with the frame.
         controller.onHomePageTurned();
-        assertEquals(2, controller.currentPageId());
+        assertEquals(2, controller.wall().currentPageId());
         assertEquals(2, controller.currentCellIndex());
     }
 
@@ -465,7 +465,7 @@ public class PaneWallControllerTest {
                 java.util.concurrent.TimeUnit.MILLISECONDS);
         }
         idle();
-        assertEquals(1, controller.currentPageId());
+        assertEquals(1, controller.wall().currentPageId());
         assertEquals(0, host.homePage);
         assertEquals(0f, wall.offsetPx(), 0f);
     }
@@ -474,9 +474,9 @@ public class PaneWallControllerTest {
         aiPageAndHomes(2);
         moving();
         controller.goHome(false);
-        assertEquals(1, controller.currentPageId());
+        assertEquals(1, controller.wall().currentPageId());
         controller.goHome(true);
-        assertEquals(1, controller.currentPageId());
+        assertEquals(1, controller.wall().currentPageId());
         assertFalse(wall.isMoving());
         assertEquals(0f, wall.offsetPx(), 0f);
     }
@@ -585,7 +585,6 @@ public class PaneWallControllerTest {
                 @Override public View frame() { return row.lendDisplayWindow(); }
                 @Override public void focus(boolean focused) { }
                 @Override public void parked() { }
-                @Override public boolean toggleMouseMode() { return false; }
                 @Override public boolean toggleKeyboard() { return false; }
             });
     }

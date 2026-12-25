@@ -19,7 +19,7 @@
     <string name="builtin_widget_notifications_description">Messages et personnes d’abord, groupés par appli.</string>
     <string name="builtin_widget_tasks_description">Vos tâches à portée de main, à cocher.</string>
     <string name="builtin_widget_notes_description">Une note sur l’accueil, à ouvrir pour la modifier.</string>
-    <string name="builtin_widget_calendar_description">Ce qui vient, puis tout le mois.</string>
+    <string name="builtin_widget_calendar_description">Le jour, la semaine ou le mois, et ce qui vient.</string>
     <string name="builtin_widget_terminal_description">Un terminal sur l’accueil, prêt pour la saisie.</string>
     <string name="bw_glance_now">maintenant</string>
     <string name="bw_glance_in_minutes">dans %1$d min</string>
@@ -29,6 +29,7 @@
     <string name="bw_glance_sample_event">Revue de design</string>
     <string name="bw_glance_cd_weather">%1$s degrés</string>
     <string name="terminal_widget_ended">Session terminée. Appuyez pour en démarrer une autre.</string>
+    <string name="terminal_widget_outline">Contour</string>
     <string name="terminal_widget_remove_title">Retirer le terminal ?</string>
     <string name="terminal_widget_remove_running_message">Quelque chose est encore en cours dans ce terminal.</string>
     <string name="terminal_widget_remove">Retirer</string>

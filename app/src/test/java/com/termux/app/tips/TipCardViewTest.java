@@ -30,6 +30,7 @@ public class TipCardViewTest {
     /** The keyboard comes up: the bar is laid out over it and rides there from below. */
     @Test public void aHintStandsOverWhereTheBarComesToRest() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         FrameLayout host = new FrameLayout(activity);
         host.setId(R.id.window_layer_chrome);
         activity.setContentView(host);
@@ -37,20 +38,26 @@ public class TipCardViewTest {
         host.addView(bar);
         host.layout(0, 0, 1080, 2400);
         bar.layout(0, 1400, 1080, 1700);
-        TipCardView card = new TipCardView(activity, new Style(), () -> {});
+        TipCardView card = new TipCardView(activity, new Style(), () -> {}, () -> {});
 
         card.show(Tip.BUTTON_HOLD, bar);
         int atRest = bottomMargin(card);
         card.close();
         bar.setTranslationY(450f);
         card.show(Tip.BUTTON_HOLD, bar);
+        assertEquals("as the bar rides with a keyboard", atRest, bottomMargin(card));
 
-        assertEquals(atRest, bottomMargin(card));
+        card.close();
+        host.setScaleX(0.5f);
+        host.setScaleY(0.5f);
+        card.show(Tip.BUTTON_HOLD, bar);
+        assertEquals("in edit mode's miniature", atRest, bottomMargin(card));
     }
 
     /** A frame of words with no glass under them flashed as a hint came. */
     @Test public void aHintsFirstFrameWearsItsGlass() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         FrameLayout host = new FrameLayout(activity);
         host.setId(R.id.window_layer_chrome);
         activity.setContentView(host);
@@ -58,7 +65,7 @@ public class TipCardViewTest {
         host.addView(bar);
         host.layout(0, 0, 1080, 2400);
         bar.layout(0, 1400, 1080, 1700);
-        TipCardView card = new TipCardView(activity, new Style(), () -> {});
+        TipCardView card = new TipCardView(activity, new Style(), () -> {}, () -> {});
         card.show(Tip.HOME_HOLD, bar);
 
         host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),

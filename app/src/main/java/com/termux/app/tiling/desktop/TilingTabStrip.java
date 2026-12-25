@@ -179,8 +179,6 @@ final class TilingTabStrip {
     static final float LABEL_PAD_DP = 6f;
     /** A label's size, in sp before the bar's font-scale cap. */
     static final float TEXT_SP = 11f;
-    /** The shown tab's lit ground inside the bar, its room above and below, in dp. */
-    static final float LIT_INSET_DP = 2f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
     /** How much more tint the bar wears than its pane's ground, an alpha step (0..255). */
@@ -403,6 +401,11 @@ final class TilingTabStrip {
     /** The bar's height in a frame of {@code density} and {@code fontScale}, px. */
     static float heightPx(float density, float fontScale) {
         return TitleBar.barPx(density, fontScale);
+    }
+
+    /** How much of the glass under it the bar's own ground covers, 0 to 1. */
+    float opacity() {
+        return (mBarColour >>> 24) / 255f;
     }
 
     /** Whether the bar lies along the pane's bottom edge. */
@@ -763,6 +766,10 @@ final class TilingTabStrip {
         if (ink == mDefaultInk) return false;
         mDefaultInk = ink;
         return rejoin();
+    }
+
+    int defaultInk() {
+        return mDefaultInk;
     }
 
     private void tintIcons() {

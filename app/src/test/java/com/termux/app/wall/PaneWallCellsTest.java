@@ -379,7 +379,7 @@ public class PaneWallCellsTest {
     @Test public void aFarJumpReadsThePageItLeftBesideTheOneItGoesTo() {
         startWithTheAiPageAndThreeHomes();
         assertTrue(controller.goToAssistantPage(false));
-        assertTrue(controller.goToPageId(2, true));
+        assertTrue(controller.goToHomePageAt(1, true));
         assertTrue(wall.isMoving());
         assertEquals(2, controller.currentCellIndex());
         assertEquals(PageKind.ASSISTANT, controller.slideCellKinds().get(1));
@@ -390,19 +390,20 @@ public class PaneWallCellsTest {
 
     // ---- binding is the landing's ----------------------------------------------------------
 
-    @Test public void aJumpToAnotherHomePageBindsTheFrameOnlyOnLanding() {
+    @Test public void theAiPagesNeighbourBindsTheFrameOnlyOnLanding() {
         startWithTheAiPageAndThreeHomes();
+        assertTrue(controller.goToHomePageAt(1, false));
         assertTrue(controller.goToAssistantPage(false));
-        assertTrue(controller.goToPageId(2, true));
+        assertTrue(controller.goTo("right"));
         assertTrue(wall.isMoving());
-        assertEquals("the frame stays on the page it was on", 1, wall.boundPageId(PageKind.HOME));
-        assertEquals(0, host.homePage);
-        assertFalse("the arriving page shows its still", wall.isLive(2));
-        assertNotNull(wall.cardOf(2));
-        idle();
-        assertEquals(2, on());
-        assertTrue(wall.isLive(2));
+        assertEquals("the frame stays on the page it was on", 2, wall.boundPageId(PageKind.HOME));
         assertEquals(1, host.homePage);
+        assertFalse("the arriving page shows its still", wall.isLive(1));
+        assertNotNull(wall.cardOf(1));
+        idle();
+        assertEquals(1, on());
+        assertTrue(wall.isLive(1));
+        assertEquals(0, host.homePage);
     }
 
     @Test public void aSlideCaughtByADragThatRestsOnThePageItLeftLeavesTheBindings() {

@@ -224,13 +224,6 @@ public final class TerminalSheetController
             return CENTERED;
         }
 
-        /** A compact menu at a touch point, clamped inside the plane. */
-        @NonNull
-        public static Placement at(@Nullable PointF screenPoint) {
-            return screenPoint == null ? CENTERED
-                : new Placement(screenPoint, false, false, false, false);
-        }
-
         /**
          * A thin strip whose bottom edge lands at the touch point, with no backdrop.
          *
@@ -472,6 +465,8 @@ public final class TerminalSheetController
     @NonNull private Placement mPendingPlacement = Placement.centered();
     /** How much of the plane's bottom is inset away, so a layout pass that changes nothing no-ops. */
     private int mPlaneBottomInset;
+    /** How far above its rest the Dock was last drawn ({@link #rideFoot}). */
+    private float mFootUpPx;
     /** Foot cards on the plane, including one still sinking back into the terminal. */
     private int mFootCards;
     /** Drawers on the plane, including one still sliding back out of the terminal. */
@@ -539,14 +534,6 @@ public final class TerminalSheetController
                         boolean coverPrevious) {
         return show(title, content, fillHeight, sink, onDismiss, coverPrevious,
             Placement.centered());
-    }
-
-    /** @param anchor screen point to open at, or null to centre. */
-    public boolean show(@NonNull CharSequence title, @NonNull View content, boolean fillHeight,
-                        @Nullable TextSink sink, @Nullable Runnable onDismiss,
-                        boolean coverPrevious, @Nullable PointF anchor) {
-        return show(title, content, fillHeight, sink, onDismiss, coverPrevious,
-            Placement.at(anchor));
     }
 
     /**
@@ -632,26 +619,6 @@ public final class TerminalSheetController
         return true;
     }
 
-    /**
-     * Drops the {@code count} oldest cards and leaves everything above them alone.
-     *
-     * <p>For a menu whose row opens a card of its own: the menu has to go, but the card the row just
-     * opened must not go with it. {@link #dismissAll()} took both down, which is how Select URL and
-     * the kill-process confirmation ended up showing nothing at all.
-     */
-    public void dismissUnder(int count) {
-        if (count <= 0) return;
-        int limit = Math.min(count, mStack.size());
-        for (int i = limit - 1; i >= 0; i--) {
-            Sheet sheet = mStack.remove(i);
-            animateOut(sheet.card, sheet.foot, sheet.leading, sheet.scrim);
-            if (sheet.onDismiss != null) sheet.onDismiss.run();
-        }
-        // Whatever is left is on top now, so nothing may still be hidden behind a card that went.
-        for (Sheet sheet : mStack) sheet.card.setVisibility(View.VISIBLE);
-        if (mStack.isEmpty()) onEmptied();
-    }
-
     /** Pops everything, for an action that has left the surfaces behind the stack meaningless. */
     public void dismissAll() {
         while (!mStack.isEmpty()) dismiss();
@@ -734,7 +701,8 @@ public final class TerminalSheetController
         mStackHost = stack;
         // The keyboard lays out after the sheet asks for it, and it can also be raised or dropped
         // while a sheet is up, so the inset is recomputed on every pass rather than only on show().
-        host.getViewTreeObserver().addOnGlobalLayoutListener(this::applyPlaneInsets);
+        com.termux.app.window.LayoutWatch.follow(host, this::applyPlaneInsets);
+        stack.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeFoot());
         applyPlaneInsets();
         return true;
     }
@@ -763,6 +731,7 @@ public final class TerminalSheetController
         // The terminal area moves under an open drawer — the keyboard rises, a split lands, the
         // dock lifts — and the drawer is laid out against that area rather than against the plane.
         if (mLeadingCards > 0) placeLeadingCards();
+        if (foot) placeFootCards();
         int inset = foot ? terminalFootInsetPx() : keyboardInsetPx();
         // The frost is one pre-blurred frame of the wallpaper stretched over the whole plane, so
         // shortening its container would rescale it and slide the wallpaper out of register with
@@ -782,6 +751,42 @@ public final class TerminalSheetController
         mPlaneBottomInset = inset;
         setBottomInset(mHost.findView(R.id.terminal_sheet_glass), inset);
         setBottomInset(mStackHost, inset);
+        placeFoot();
+    }
+
+    /**
+     * The Dock is drawn {@code upPx} above its rest, on Android's keyboard: a panel at the terminal's
+     * foot stands on the Dock and moves with it.
+     */
+    public void rideFoot(float upPx) {
+        mFootUpPx = upPx;
+        placeFoot();
+    }
+
+    /** An inset is asked for as a pass ends and laid out in the next: the frame between is drawn at it too. */
+    private void placeFoot() {
+        if (mStackHost == null) return;
+        int owed = mPlane == null || mStackHost.getHeight() <= 0 ? 0
+            : mPlaneBottomInset - (mPlane.getHeight() - mStackHost.getBottom());
+        float ty = mFootCards > 0 ? -mFootUpPx - owed : 0f;
+        if (mStackHost.getTranslationY() != ty) mStackHost.setTranslationY(ty);
+    }
+
+    /**
+     * Re-lays every open foot panel across the terminal as it is now: a Dock on the side can take
+     * more or less room as the keyboard comes or goes.
+     */
+    private void placeFootCards() {
+        for (Sheet sheet : mStack) {
+            if (!sheet.foot) continue;
+            ViewGroup.LayoutParams existing = sheet.card.getLayoutParams();
+            if (!(existing instanceof FrameLayout.LayoutParams)) continue;
+            FrameLayout.LayoutParams now = (FrameLayout.LayoutParams) existing;
+            FrameLayout.LayoutParams wanted =
+                terminalFootParams(now.height == ViewGroup.LayoutParams.MATCH_PARENT);
+            if (now.width != wanted.width || now.leftMargin != wanted.leftMargin
+                || now.topMargin != wanted.topMargin) sheet.card.setLayoutParams(wanted);
+        }
     }
 
     /** Re-lays every open drawer against the terminal area as it is now. */
@@ -791,14 +796,6 @@ public final class TerminalSheetController
             applyLeadingParams(sheet.card, leadingBounds());
             if (sheet.scrim != null) applyScrimParams(sheet.scrim);
         }
-    }
-
-    /** True while a drawer is on the plane, so a second trigger can close the one that is open. */
-    public boolean isLeadingDrawerOpen() {
-        for (Sheet sheet : mStack) {
-            if (sheet.leading) return true;
-        }
-        return false;
     }
 
     /**
@@ -1192,10 +1189,11 @@ public final class TerminalSheetController
      */
     @NonNull
     private FrameLayout.LayoutParams terminalFootParams(boolean fillHeight) {
-        int planeWidth = mStackHost.getWidth();
+        int planeWidth = mPlane.getWidth();
         Rect terminal = new Rect();
         int[] planeOnScreen = new int[2];
-        mStackHost.getLocationOnScreen(planeOnScreen);
+        // The plane's own, which stays put while the panels ride on the Dock.
+        mPlane.getLocationOnScreen(planeOnScreen);
         boolean haveTerminal = mHost.terminalFrameOnScreen(terminal) && terminal.width() > 0;
 
         int inset = dp(SIDE_INSET_DP);

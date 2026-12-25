@@ -93,11 +93,6 @@ public final class FrameGlide {
         sSource = source;
     }
 
-    /** Main thread: lets {@code source} go, if it is still the one set. */
-    public static void clearSource(@NonNull Source source) {
-        if (sSource == source) sSource = null;
-    }
-
     /**
      * Main thread, from a draw over a stored frame: this surface is redrawn at the next step of a
      * slide. Listed once; the list empties at each step and refills from the draws it causes.

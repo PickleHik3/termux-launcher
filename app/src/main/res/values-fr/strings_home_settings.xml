@@ -32,7 +32,6 @@
     <string name="settings_home_layout_locked_summary">Empêche de déplacer icônes et widgets par accident. Un appui les ouvre toujours.</string>
     <string name="home_layout_locked_refusal">L’accueil est verrouillé. Appuyez longuement sur un endroit vide pour le déverrouiller.</string>
     <string name="home_layout_locked_refusal_editing">L’accueil est verrouillé. Déverrouillez-le dans Paramètres › Accueil.</string>
-    <string name="assistant_page_added">Page Assistant ajoutée</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Supprimer tous les chats</string>
     <string name="tai_chats_none">Aucun chat</string>
@@ -48,7 +47,6 @@
         <item quantity="other">Les %d chats sont supprimés de ce téléphone. C’est irréversible.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Tout supprimer</string>
-    <string name="page_overview_undo">Annuler</string>
     <string name="page_overview_menu_set_home">Définir comme accueil</string>
     <string name="page_overview_menu_rename">Renommer</string>
     <string name="page_overview_menu_remove">Retirer</string>

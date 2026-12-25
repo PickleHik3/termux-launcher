@@ -319,6 +319,24 @@ public final class ControlBarPlacement {
     }
 
     /**
+     * How far below the host's bottom Android's keyboard is on a frame it is still coming up: the
+     * window is laid out for all of it, and {@code -imeLiftPx} of it have yet to arrive. What the
+     * stack, drawn {@code translationPx} down, still stands above the host's bottom comes off first.
+     */
+    public static float imeBelowPx(int laidOutStackPx, float translationPx, float imeLiftPx) {
+        return Math.max(0f, Math.min(-imeLiftPx, translationPx - Math.max(0, laidOutStackPx)));
+    }
+
+    /**
+     * The stack's translation with Android's keyboard going away under it: the window is laid out
+     * without that keyboard, and {@code imeLiftPx} of it still show above the host's bottom.
+     */
+    public static float onImeTranslationPx(int laidOutStackPx, float translationPx, float imeLiftPx) {
+        return imeLiftPx <= 0f ? translationPx
+            : Math.min(translationPx, Math.max(0, laidOutStackPx) - imeLiftPx);
+    }
+
+    /**
      * The bar's translation as drawn: its ride on the stack ({@link #rideTyPx}), the full-screen
      * raise, less edit mode's lift. The one formula the bar writes and what reads its place uses.
      */

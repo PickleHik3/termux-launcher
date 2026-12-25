@@ -30,8 +30,10 @@ glossary file to read for it.
 2. The developer edits this tree while you work. A compile error in a file you did not touch is
    probably theirs: retry, don't fix or revert it.
 3. Never commit a `*.zip` (bootstrap zips are gitignored; one cost a history rewrite).
-4. Ask before installing on, force-stopping or sending input to pong, and pass `-s <serial>` to
-   every adb command (bare `adb` often reaches the phone).
+4. Ask before installing on, force-stopping or sending input to pong, saying why an emulator won't do
+   ([testing](docs/agents/testing.md), "When a check needs pong"; for a check, `ad -s pong word` shows
+   whether they have given it until they take it back), and pass `-s <serial>` to every adb
+   command (bare `adb` often reaches the phone).
 5. Merging `dev` into an edition branch: read [releasing.md](docs/agents/releasing.md) first.
 
 ## Building and testing
@@ -45,9 +47,15 @@ glossary file to read for it.
   `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
 - To compare with an older version, install its APK, don't build it: `apk-store get v2-redesign^1` prints the
   path ([building](docs/agents/building.md), "An older version").
+- A fix that missed is followed by a look, not by another fix from reading: `dumpsys activity <pkg>`
+  names the views and which are hidden (a hidden parent hides them too); `launcherctl motion-log dump`
+  gives the glass route and the keyboard's owner, once Settings › System › Diagnostics › Motion log is
+  on; a perfetto trace shows what runs on the bad frames ([performance](docs/agents/performance.md));
+  `apk-store` gives an older build to measure beside this one. At the third fix to one state, list all
+  that writes and reads it and give it one owner.
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
-  (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
-  `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
+  (`scripts/touched-tests.sh v2-redesign` prints the filters); `scripts/suite-summary.py` lists what
+  failed. The full suite is `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
   (`--regenerate` after a settings declaration changes).
 - A test earns its place by going red on a regression no other test catches. A bug fix gets one,
   at the seam where the bug lived, red before the fix (that is also the failing test
@@ -55,6 +63,8 @@ glossary file to read for it.
   restatement redundant. Assert what the user or the next layer sees; wiring (a repaint, a
   listener, a refresh call), constants and source text are left to the compiler and the device
   check. A bug only motion or a device shows is proven by the log or the recording instead.
+- An existing test that reads source text stays when no other test covers what it checks, even if it
+  has never gone red. Drop one only when another test covers it, or it only watches for a deleted name.
 - Open only the doc the task needs, and within it the section you need:
   - [building](docs/agents/building.md): build variants, installs, pong's install tiers;
   - [testing](docs/agents/testing.md): test scopes, device checks, owed checks;
@@ -130,9 +140,15 @@ Raise these if you think they are wrong; don't silently undo them.
   worktree, `../wt-merge-check` (never work there), and the main checkout moves only to a merge that
   passed. Never merge there by hand. A push also carries earlier merges still waiting there;
   `--no-push` is only for a merge the developer asked to hold.
-- Don't wait for the developer's go-ahead to merge a branch whose review found nothing to fix, above
+- Don't wait for the developer's go-ahead to merge a branch whose review left nothing to fix, above
   all when it also passed its check on an emulator. Merge it (the script pushes too) and say so
-  afterwards. Ask first only when a finding or a failed check is still open.
+  afterwards, with the minor findings left as they are in one line each. Ask first only when a P0 or P1
+  finding or a failed check is still open.
+- Nor for the next step of the same work: fix a bug you met on the way that someone meets in normal use,
+  and the same mistake beside it, before calling the work done (one outside this work gets its own
+  branch); trace the oddity, draw the picture, remove code nothing reaches; then report it. Ask first
+  about what the user would see or lose (a look, behaviour, default, setting, gesture), pong (hazard 4),
+  a release or a post, and deleting what git doesn't hold; meanwhile do what the answer can't change.
 - Conventional-commit subjects, one concern per commit. A commit that changes what users of a
   released build see ends with a `Notes:` trailer (its release-notes line). One that makes an
   unreleased commit's line untrue ends with `Notes-drop: <that commit>`.

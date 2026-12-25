@@ -21,9 +21,14 @@
 #      the no-acceleration baseline. When Linux apps open in Windows, each way that passed is
 #      then tried the same way in a native window and in an X11 window, with what the launcher
 #      gives an app in a window; those windows show on screen for a few seconds each.
-#   6. Keeps the fastest that passed (in a window too, for Windows) and saves it, with every
-#      way's result for the launcher's
-#      Graphics acceleration page (~/.config/termux-launcher/x11-gpu-results.tsv).
+#      A driver that does not suit a phone can freeze it. So before each way is tried, its name
+#      is written to ~/.config/termux-launcher/x11-gpu-trying and removed afterwards: found there
+#      after a forced restart, it tells the launcher which one did it, and that one is not used
+#      or tried again. A way that keeps taking memory is stopped before the phone runs out.
+#   6. Chooses among those that passed and saves it, with every way's result for the launcher's
+#      Graphics acceleration page (~/.config/termux-launcher/x11-gpu-results.tsv). Steady frames
+#      are the aim: a way whose frames reach the screen in step with it comes first, then the
+#      first that keeps up with the screen's refresh rate, and only then the fastest.
 #   7. If a Debian container (proot-distro) is installed, repeats the test inside it.
 #   8. Removes the test program and the drivers that lost, unless you asked to keep them.
 #      Only what this run installed goes, with the dependencies nothing else needs any more;
@@ -64,8 +69,8 @@
 #
 # Which ways fit the phone, and what each needs, is the launcher's list (launcherctl x11 gpu
 # --table), not this script's. Nothing here changes the launcher's settings: with the choice on
-# Automatic the launcher runs a Linux app with the best profile whose packages are installed,
-# so after this script only the winner's packages remain and the drawer uses it on its own.
+# Automatic the launcher reads the results and chooses by the same rule (pick_winner), so the
+# drawer uses the winner on its own.
 
 set -uo pipefail
 
@@ -114,6 +119,11 @@ DISPLAY_NO=""; TEST_DISPLAY=""
 # rendering cannot keep up, five seconds each. About 20 seconds per attempt.
 TEST_CMD="glmark2-es2 --off-screen -s 1280x720 -b shadow:duration=5 -b refract:duration=5 -b terrain:duration=5"
 TEST_TIMEOUT=120
+
+# The way being tried now, for the launcher to find should the phone freeze (GraphicsTryNote reads it).
+TRY_NOTE=$OUT_DIR/x11-gpu-trying
+# What this run has added so far, for the next run to take out should this one never end.
+ADDED_FILE=$OUT_DIR/x11-gpu-added
 
 say()    { printf '\n%s\n' "$*"; }
 step()   { printf '\n== Step %s of 8: %s ==\n' "$1" "$2"; }
@@ -176,6 +186,15 @@ pacman_runs() {
 # run's (MINE): the list is read again before each try, so what another install added while this one
 # waited is never among them, and never removed at the end.
 MINE=""; INSTALLING=0; BEFORE=""
+# note_added: keeps on disk what a run that is never finished (the phone froze) leaves behind: its
+# packages, the drivers and test program among them, and the graphics add-on if it brought it.
+note_added() {
+  [ $KEEP = 0 ] && [ -n "${ALL_PKGS:-}" ] || return 0
+  mkdir -p "${ADDED_FILE%/*}" &&
+    printf '%s\n' "$MINE $LEFT_ADDED" "$ALL_PKGS $LEFT_NAMED" "${ADD_ON_NEW:-}" >"$ADDED_FILE" 2>/dev/null
+  true
+}
+LEFT_ADDED=""; LEFT_NAMED=""; ADD_ON_NEW=""
 pm_waits() {
   local own=0 err n=0 rc refused
   [ "$1" = --own ] && { own=1; shift; }
@@ -189,7 +208,10 @@ pm_waits() {
       elif grep -q 'unable to lock database' "$err"; then refused=2; fi
     fi
     # A refused try installed nothing: what appeared meanwhile is the other install's.
-    [ $own = 1 ] && [ $refused = 0 ] && [ -n "$BEFORE" ] && MINE=$(set_minus "$(installed_now)" "$BEFORE")
+    if [ $own = 1 ] && [ $refused = 0 ] && [ -n "$BEFORE" ]; then
+      MINE=$(set_minus "$(installed_now)" "$BEFORE")
+      note_added
+    fi
     INSTALLING=0
     [ $refused != 0 ] && [ $n -lt $((LOCK_WAIT / LOCK_POLL)) ] || break
     # pacman's: wait while a pacman runs, or try again when the lock went meanwhile.
@@ -666,6 +688,8 @@ cleanup_prefix() {
   [ -n "$BEFORE" ] || return 0
   local before=$BEFORE new keep_new; BEFORE=""   # once only
   KEEP_PKGS="$REPO_PKG xkeyboard-config"
+  # The way apps are started with now stays, whatever won.
+  [ "${IN_USE:-software}" != software ] && KEEP_PKGS="$KEEP_PKGS ${PKGS[$IN_USE]:-}"
   [ -n "$CHOSEN" ] && KEEP_PKGS="$KEEP_PKGS ${PKGS[$CHOSEN]}"
   [ "$PROOT_WINNER" = virgl ] && KEEP_PKGS="$KEEP_PKGS virglrenderer-android"
   # An install cut off halfway has not been added to this run's yet.
@@ -681,9 +705,25 @@ cleanup_prefix() {
   fi
   TOOK_OUT=0
   if [ -n "$new" ]; then take_out "" "$new" "$ALL_PKGS" "$KEEP_PKGS"; fi
+  # Then what a run the phone froze in left, on its own: a refusal there must not keep this run's.
+  if [ -n "$LEFT_ADDED" ]; then
+    take_out "" "$(set_and "$LEFT_ADDED" "$(installed_now)")" "$LEFT_NAMED" "$KEEP_PKGS ${PKGS[software]:-}"
+  fi
+  cleanup_add_on
+  rm -f "$ADDED_FILE"
   [ $FINISHED = 1 ] && [ $TOOK_OUT = 0 ] && detail "Nothing to remove."
   [ $FINISHED = 1 ] && detail "Kept:$( for p in $KEEP_PKGS; do printf ' %s' "$p"; done )"
   true
+}
+
+# The graphics add-on this run brought goes again unless the way chosen, or in use, draws through it.
+cleanup_add_on() {
+  local way
+  [ -n "$ADD_ON_NEW" ] || return 0
+  for way in "$CHOSEN" "${IN_USE:-}"; do case $way in turnip-zink|virgl|virgl-angle) return 0 ;; esac; done
+  detail "Removing the graphics add-on again: nothing here uses it."
+  tlstore -y remove "$ADD_ON_NEW" || detail "It could not be removed. By hand: tlstore remove $ADD_ON_NEW"
+  ADD_ON_NEW=""
 }
 
 # Runs once: at the end of step 8, or on the way out of a run that stopped early. While it
@@ -697,14 +737,29 @@ cleanup() {
   trap '' INT TERM HUP
   # A test window first (defined with step 5; a run that stopped before has none open).
   if declare -F stop_client >/dev/null; then stop_client; fi
-  stop_virgl; stop_display; drop_wrapper_download
+  stop_virgl; try_ended; stop_display; drop_wrapper_download
   if [ $FINISHED = 0 ] && { [ -n "$BEFORE" ] || [ -n "$PROOT_BEFORE" ]; }; then
     if [ $KEEP = 1 ]; then say "Stopped before the end. Leaving every installed package in place, as asked."; return 0; fi
     say "Stopped before the end. Putting back what this run installed."
   fi
-  if [ $KEEP = 1 ]; then [ $FINISHED = 1 ] && detail "Keeping every package, as asked."; return 0; fi
+  if [ $KEEP = 1 ]; then
+    [ $FINISHED = 1 ] && detail "Keeping every package, as asked."
+    return 0
+  fi
   cleanup_container
   cleanup_prefix
+}
+
+# try_begins WAY: the note that WAY is at work, on disk before it starts; fails when it cannot be
+# written, and then the way is not tried. try_ended: it did not freeze the phone.
+try_begins() {
+  [ "$1" != software ] && [ -n "${BOOT:-}" ] || return 0
+  mkdir -p "$OUT_DIR" && printf '%s\t%s\t%s\t%s\n' "$1" "$BOOT" "$$" "${BUILD:-}" >"$TRY_NOTE" 2>/dev/null &&
+    sync "$TRY_NOTE" "$OUT_DIR" 2>/dev/null
+}
+try_ended() {
+  [ -e "$TRY_NOTE" ] && rm -f "$TRY_NOTE" && sync "$OUT_DIR" 2>/dev/null
+  true
 }
 trap cleanup EXIT
 # Ctrl-C, a kill, or a closed terminal end the run through the EXIT trap above, with the usual
@@ -720,8 +775,12 @@ step 1 "Looking at the phone's graphics chip"
 # why (WHY), and, for a way known to freeze phones with this chip, why it is not tried (SKIP).
 # The launcher owns that list (X11GpuProbe); this script only measures.
 declare -A PKGS ENV HELPER WHY SKIP
-# ROUTE: where Linux apps open, windows or single-screen; a table from an older launcher has none.
+# ROUTE: where Linux apps open, windows or single-screen. About this phone: BOOT and BUILD (its boot
+# count and Android build, for the note above), REFRESH (its screen's refresh rate), IN_USE (the
+# way apps are started with now) and ADD_ON (the store's graphics add-on, when it is wanted for the
+# test in a window and not here yet).
 CANDIDATES=(); GPU_NAME=unknown; ROUTE=single-screen
+BOOT=""; BUILD=""; REFRESH=0; IN_USE=""; ADD_ON=""
 if [ -n "$PROFILES" ]; then
   TABLE=$(cat "$PROFILES" 2>/dev/null) || TABLE=""
 else
@@ -779,6 +838,10 @@ pm_upgrade || detail "Packages couldn't be updated right now, so the test uses w
 # a dependency an upgraded package newly pulled in belongs to that package, and taking it out
 # again would break it. Without this list nothing could be told apart, so nothing is removed.
 BEFORE=$(installed_now)
+if [ -f "$ADDED_FILE" ]; then
+  { read -r LEFT_ADDED; read -r LEFT_NAMED; read -r ADD_ON_NEW; } <"$ADDED_FILE"
+  detail "An earlier test was cut off by a restart. What it added is removed at the end too."
+fi
 [ -z "$BEFORE" ] && detail "Could not list the installed packages, so nothing will be removed at the end."
 if [ $PM = apt ]; then
   install_pkgs x11-repo || { say "The X11 package repository could not be added, so the drivers cannot be installed."; exit 1; }
@@ -801,6 +864,12 @@ for c in "${CANDIDATES[@]}"; do
   if install_pkgs ${PKGS[$c]}; then AVAILABLE+=("$c")
   else STATUSES[$c]=unavailable; detail "Skipping $c: its packages are not available here."; fi
 done
+# In a window the drivers draw through the store's graphics add-on, so they are tested with it.
+if [ -n "$ADD_ON" ] && [ ${#AVAILABLE[@]} -gt 0 ] && command -v tlstore >/dev/null; then
+  detail "Installing the graphics add-on."
+  if tlstore -y install "$ADD_ON"; then ADD_ON_NEW=$ADD_ON; note_added
+  else detail "It could not be installed, so the test in a window runs without it."; fi
+fi
 # With more than one Vulkan driver installed, Turnip has to be named explicitly. The launcher
 # adds the same setting when it starts an app, once it sees the second driver.
 if [ -n "${ENV[turnip-zink]:-}" ] && [ "$(ls "$ICD_DIR" 2>/dev/null | wc -l)" -gt 1 ]; then
@@ -851,17 +920,54 @@ fi
 step 5 "Trying each way with a short 3D test"
 # run_test NAME ENV-STRING HELPER  -> sets RENDERER, SCORE, STATUS (ok / crashed / timed out / not accelerated)
 run_test() {
-  local name=$1 envs=$2 helper=$3 out rc
+  local name=$1 envs=$2 helper=$3
   RENDERER=""; SCORE=0; STATUS="crashed"
+  try_begins "$name" || { STATUS=skipped; return; }
+  read_free; MEM_START=$MEM_FREE
   if [ "$helper" != "-" ]; then
     # shellcheck disable=SC2086
     $helper >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
   fi
+  CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-test.XXXXXX") || CLIENT_OUT=/dev/null
   # shellcheck disable=SC2086
-  out=$(env $envs timeout $TEST_TIMEOUT $TEST_CMD 2>&1); rc=$?
-  printf '\n### %s (exit %s)\n%s\n' "$name" "$rc" "$out" >>"$LOG"
+  env $envs timeout $TEST_TIMEOUT $TEST_CMD >"$CLIENT_OUT" 2>&1 &
+  CLIENT_PID=$!
+  client_ends
   stop_virgl
-  classify "$name" "$rc" "$out"
+  try_ended
+  printf '\n### %s (exit %s)\n%s\n' "$name" "$CLIENT_RC" "$CLIENT_TEXT" >>"$LOG"
+  classify "$name" "$CLIENT_RC" "$CLIENT_TEXT"
+}
+
+# read_free -> MEM_FREE, the memory the phone can still give, and MEM_ALL, all it has (KiB).
+read_free() {
+  local key value _
+  MEM_FREE=0
+  while read -r key value _; do
+    case $key in MemTotal:) MEM_ALL=$value ;; MemAvailable:) MEM_FREE=$value; break ;; esac
+  done </proc/meminfo
+}
+# too_much_memory FREE START ALL -> true when a test must stop: it has taken more than 1 GiB, or
+# more than 256 MiB with less than a twentieth of the phone's memory left.
+too_much_memory() {
+  local taken=$(( $2 - $1 ))
+  [ "$2" -gt 0 ] || return 1
+  [ $taken -gt 1048576 ] || { [ $taken -gt 262144 ] && [ "$1" -lt $(( $3 / 20 )) ]; }
+}
+# client_ends: waits for the test program started last (CLIENT_PID, writing to CLIENT_OUT) and stops
+# it when it takes too much memory -> CLIENT_RC (its exit code, or "memory") and CLIENT_TEXT.
+client_ends() {
+  local pid=$CLIENT_PID full=0
+  while kill -0 "$pid" 2>/dev/null; do
+    read_free
+    if too_much_memory "$MEM_FREE" "$MEM_START" "$MEM_ALL"; then full=1; stop_client_program; break; fi
+    sleep 0.5
+  done
+  wait "$pid" 2>/dev/null; CLIENT_RC=$?
+  [ $full = 1 ] && CLIENT_RC=memory
+  CLIENT_PID=""
+  CLIENT_TEXT=$(cat "$CLIENT_OUT" 2>/dev/null)
+  drop_client_output
 }
 
 # classify NAME EXIT OUTPUT -> RENDERER, SCORE, STATUS: one rule for every test, off-screen or in
@@ -872,6 +978,7 @@ classify() {
   SCORE=$(echo "$out" | sed -n 's/^ *glmark2 Score: *//p' | head -1 | tr -d ' \r'); SCORE=${SCORE:-0}
   case $SCORE in *[!0-9]*) SCORE=0 ;; esac
   if [ "$rc" = 124 ]; then STATUS="timed out"
+  elif [ "$rc" = memory ]; then STATUS="too much memory"
   elif [ "$rc" != 0 ] || [ -z "$SCORE" ] || [ "$SCORE" = 0 ]; then STATUS="crashed"
   elif [ "$name" != software ] && echo "$RENDERER" | grep -qiE 'llvmpipe|lavapipe|softpipe'; then STATUS="not accelerated"
   else STATUS="ok"; fi
@@ -892,13 +999,22 @@ WINDOW_TIMEOUT=45
 WINDOW_TEST="-s 800x600 -b shadow:duration=2 -b refract:duration=2 -b terrain:duration=2"
 # no: not tried; void: software did not finish in a window, so nothing there can be compared; yes.
 WINDOWED=no; X_CLIENT=""
-CLIENT_PID=""; CLIENT_OUT=""
+CLIENT_PID=""; CLIENT_OUT=""; CLIENT_RC=0; CLIENT_TEXT=""; MEM_FREE=0; MEM_ALL=0; MEM_START=0
 declare -A W_STATUS W_SCORE W_RENDERER X_STATUS X_SCORE X_RENDERER ROUTE_FAIL
 LENT_PROVEN=; LENT_RAN=0; LENT_UNSURE=
 
-# Stops the test window this run has open, and its program: the timeout leads a process group of
-# its own, so the group goes, then the pid alone where there is no such group.
+# Stops the test program this run has going (and with it its window): the timeout leads a process
+# group of its own, so the group goes, then the pid alone where there is no such group.
 stop_client() {
+  stop_client_program
+  drop_client_output
+}
+drop_client_output() {
+  [ -n "$CLIENT_OUT" ] && [ "$CLIENT_OUT" != /dev/null ] && rm -f "$CLIENT_OUT"
+  CLIENT_OUT=""
+  true
+}
+stop_client_program() {
   if [ -n "$CLIENT_PID" ]; then
     local pid=$CLIENT_PID
     CLIENT_PID=""
@@ -910,8 +1026,6 @@ stop_client() {
       pkill -KILL -P "$pid" 2>/dev/null
     fi
   fi
-  [ -n "$CLIENT_OUT" ] && rm -f "$CLIENT_OUT"
-  CLIENT_OUT=""
   true
 }
 
@@ -943,18 +1057,17 @@ wl_exports() {
 
 # run_window NAME native|x11 EXPORTS -> RENDERER, SCORE, STATUS, like run_test.
 run_window() {
-  local name=$1 kind=$2 exports=$3 cmd out rc
+  local name=$1 kind=$2 exports=$3 cmd
   if [ "$kind" = native ]; then cmd="glmark2-es2-wayland $WINDOW_TEST"; else cmd="$X_CLIENT $WINDOW_TEST"; fi
   CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-window.XXXXXX") || { CLIENT_OUT=""; classify "$name" 1 ""; return; }
+  read_free; MEM_START=$MEM_FREE
   # The test display's DISPLAY goes; the launcher's lines bring the shared X server's, if any.
   # shellcheck disable=SC2086
   ( unset DISPLAY; eval "$exports"; export vblank_mode=0; exec timeout $WINDOW_TIMEOUT $cmd ) >"$CLIENT_OUT" 2>&1 &
   CLIENT_PID=$!
-  wait "$CLIENT_PID"; rc=$?
-  CLIENT_PID=""
-  out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
-  printf '\n### %s in a window (%s, exit %s)\n%s\n' "$name" "$kind" "$rc" "$out" >>"$LOG"
-  classify "$name" "$rc" "$out"
+  client_ends
+  printf '\n### %s in a window (%s, exit %s)\n%s\n' "$name" "$kind" "$CLIENT_RC" "$CLIENT_TEXT" >>"$LOG"
+  classify "$name" "$CLIENT_RC" "$CLIENT_TEXT"
 }
 
 # window_fails NATIVE-STATUS NATIVE-SCORE NATIVE-BASE X-STATUS X-SCORE X-BASE -> prints 1 when a
@@ -1000,8 +1113,8 @@ interrupted() {
   [ $ON_HOME = 1 ] && touch "$HOME_INTERRUPTED_FILE" 2>/dev/null
   return 0
 }
-# windows_skipped: nobody is watching the home screen, so the windows and the less-battery check
-# are not run; the earlier results stay.
+# windows_skipped: nobody is watching the home screen, or no test window can open, so the windows
+# and the less-battery check are not run; the earlier results stay.
 windows_skipped() {
   WINDOWS_SKIPPED=1; CARRY=1; WINDOWED=no; LENT_PROVEN=""; ROUTE_FAIL=()
 }
@@ -1011,17 +1124,17 @@ windowed_pass() {
   [ "$ROUTE" = windows ] || return 0
   if [ ! -S "$WL_SOCKET" ]; then
     detail "Linux apps open in Windows, but the windows are not ready yet; skipping the test in a window."
-    return 0
+    windows_skipped; return 0
   fi
   if ! command -v glmark2-es2-wayland >/dev/null; then
     detail "The test program has no window version here; skipping the test in a window."
-    return 0
+    windows_skipped; return 0
   fi
   command -v glmark2 >/dev/null && X_CLIENT=glmark2
   xnum=$(xwayland_number) || xnum=""
   if ! exports=$(wl_exports software "$xnum"); then
     detail "Could not ask the launcher what apps in Windows get; skipping the test in a window."
-    return 0
+    windows_skipped; return 0
   fi
   wait_home; case $? in
     0) ;;
@@ -1035,8 +1148,8 @@ windowed_pass() {
   if home_left; then interrupted; return 0; fi
   W_STATUS[software]=$STATUS; W_SCORE[software]=$SCORE; W_RENDERER[software]=$RENDERER
   if [ "$STATUS" != ok ]; then
-    WINDOWED=void
-    result "software in a window: $STATUS. Nothing can be compared in a window, so the choice follows the off-screen test."
+    WINDOWED=void; CARRY=1
+    result "software in a window: $STATUS. Nothing can be compared in a window this time."
     return 0
   fi
   WINDOWED=yes; base_w=$SCORE
@@ -1058,6 +1171,7 @@ windowed_pass() {
     [ "${STATUSES[$c]:-}" = ok ] || continue
     if ! exports=$(wl_exports "$c" "$xnum"); then detail "Could not get $c's settings for a window; not tested there."; continue; fi
     detail "Trying $c in a window ..."
+    try_begins "$c" || { detail "Its name could not be noted first, so it is not tried."; ROUTE_FAIL[$c]=1; W_STATUS[$c]=skipped; continue; }
     if [ "${HELPER[$c]}" != "-" ]; then
       # shellcheck disable=SC2086
       ${HELPER[$c]} >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
@@ -1069,6 +1183,7 @@ windowed_pass() {
       X_STATUS[$c]=$STATUS; X_SCORE[$c]=$SCORE; X_RENDERER[$c]=$RENDERER
     fi
     stop_virgl
+    try_ended
     if home_left; then interrupted; return 0; fi
     ROUTE_FAIL[$c]=$(window_fails "${W_STATUS[$c]}" "${W_SCORE[$c]}" "$base_w" \
       "${X_STATUS[$c]:-}" "${X_SCORE[$c]:-0}" "$base_x")
@@ -1112,7 +1227,7 @@ lent_label() {
 # it to its own layer, then asks the window host (launcherctl x11 gpu --lent-check) what it
 # posted and what the frame on screen looks like.
 lent_check() {
-  local way=$1 label exports prog xnum="" out line posts lent pattern try proven="" need USE_RUNNING
+  local way=$1 label exports prog xnum="" line posts lent pattern try proven="" need USE_RUNNING
   # Only a way that ran well in a window here: one that crashed, failed or was too slow there is
   # not offered as the better choice for battery, whatever this check says.
   if [ $LENT_ONLY = 0 ]; then
@@ -1146,7 +1261,9 @@ lent_check() {
     fi
   fi
   detail "Checking that Linux apps using $label reach the screen without a copy ..."
-  CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; return 0; }
+  try_begins "$way" || return 0
+  CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; try_ended; return 0; }
+  read_free; MEM_START=$MEM_FREE
   if [ "${HELPER[$way]:--}" != "-" ] && [ $USE_RUNNING = 0 ]; then
     # shellcheck disable=SC2086
     ${HELPER[$way]} >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
@@ -1160,11 +1277,10 @@ lent_check() {
     posts=$(lent_field "$line" posts); lent=$(lent_field "$line" lent); pattern=$(lent_field "$line" pattern)
     [ "$(lent_verdict "$posts" "$lent" "$pattern")" = 1 ] && { proven=1; break; }
   done
-  wait "$CLIENT_PID" 2>/dev/null
-  CLIENT_PID=""
+  client_ends
   [ $USE_RUNNING = 1 ] || stop_virgl
-  out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
-  printf '\n### lent-frames check with %s (answer: %s)\n%s\n' "$way" "$line" "$out" >>"$LOG"
+  try_ended
+  printf '\n### lent-frames check with %s (answer: %s)\n%s\n' "$way" "$line" "$CLIENT_TEXT" >>"$LOG"
   if [ -n "$proven" ]; then
     LENT_PROVEN="${LENT_PROVEN:+$LENT_PROVEN }$way"
     result "$label: $lent of $posts frames reached the screen without a copy and the picture was right — less battery, same smoothness."
@@ -1195,46 +1311,91 @@ lent_pass() {
   done
 }
 
-# pick_winner -> WINNER, WINNER_SCORE: the fastest off-screen way that is at least twice software
-# (BASE) and, when Linux apps open in Windows and that was measured, did not fail in a window
-# (ROUTE_FAIL). Software when none is.
+# pick_winner -> WINNER, WINNER_SCORE: what the launcher's Automatic takes from the results just
+# written, read from that file by the launcher's own rule (GraphicsEvidence.best; keep them equal).
+# A way passes when it finished on the graphics chip at least twice as fast as software, and also
+# in a window when Linux apps open in them (not tried there: not passed). Among those, in the launcher's
+# order: the first whose frames reach the screen in step with it (a battery line, windows only);
+# the first at the screen's refresh rate or above, where apps open; the fastest there. Else software.
 pick_winner() {
-  local c
-  WINNER=software; WINNER_SCORE=$BASE
-  for c in "${AVAILABLE[@]}"; do
-    [ "${STATUSES[$c]:-}" = ok ] && [ "${SCORES[$c]:-0}" -ge $((BASE * 2)) ] || continue
-    [ "${ROUTE_FAIL[$c]:-0}" = 1 ] && continue
-    # An interrupted run has no window result of its own: an earlier one that failed still counts.
-    [ "${CARRY:-0}" = 1 ] && last_window_failed "$c" && continue
-    if [ "$WINNER" = software ] || [ "${SCORES[$c]}" -gt "$WINNER_SCORE" ]; then
-      WINNER=$c; WINNER_SCORE=${SCORES[$c]}
-    fi
+  WINNER=$(awk -F'\t' -v windows="$ROUTE" '
+    function ok(outcome, score) { return outcome == "ok" && score > 0 }
+    function passed(c) {
+      if (!ok(out["software"], own["software"]) || !ok(out[c], own[c]) || own[c] < 2 * own["software"]) return 0
+      if (windows != "windows") return 1
+      if (!ok(wout["software"], win["software"]) || !ok(wout[c], win[c]) || win[c] < 2 * win["software"]) return 0
+      if (xout[c] != "" && ok(xout["software"], xwin["software"]) &&
+          (!ok(xout[c], xwin[c]) || xwin[c] < 2 * xwin["software"])) return 0
+      return 1
+    }
+    /^#/ { next }
+    $1 == "phone" { rate = $3 + 0; next }
+    $1 == "versions" { next }
+    $1 == "battery" { if ($3 == "proven") proven[$2] = 1; next }
+    { way[++n] = $1; out[$1] = $2; own[$1] = $3 + 0
+      wout[$1] = $5; win[$1] = $6 + 0; xout[$1] = $8; xwin[$1] = $9 + 0 }
+    END {
+      for (i = 1; i <= n; i++) {
+        c = way[i]
+        if (c == "software" || !passed(c)) continue
+        if (windows == "windows" && proven[c]) { print c; exit }
+        frames = windows == "windows" ? win[c] : own[c]
+        if (steady == "" && rate > 0 && frames >= rate) steady = c
+        if (fastest == "" || frames > most) { fastest = c; most = frames }
+      }
+      print steady != "" ? steady : fastest != "" ? fastest : "software"
+    }' "$RESULTS_FILE")
+  WINNER_SCORE=${SCORES[$WINNER]:-0}
+}
+
+# way_versions WAY -> "name=version ..." of its installed packages and the graphics add-on, as the
+# launcher writes them (GraphicsGuard.versions), so it can tell when a driver has changed since.
+way_versions() {
+  local p v out=()
+  for p in ${PKGS[$1]:-}; do
+    if [ "$PM" = pacman ]; then v=$(pacman -Q "$p" 2>/dev/null | awk '{ print $2 }')
+    else v=$(dpkg-query -W -f '${Version}' "$p" 2>/dev/null); fi
+    [ -n "$v" ] && out+=("$p=$v")
   done
+  v=$(awk -F'\t' '$1 == "mesa-wayland-egl" { print $3; exit }' "$HOME/.local/share/tlstore/installed.tsv" 2>/dev/null)
+  [ -n "$v" ] && out+=("mesa-wayland-egl=$v")
+  echo "${out[*]}"
+}
+
+# own_results: the results file is this phone's: its phone line names this one, whatever its Android
+# version. Another one's may have come with a restored home folder, and an older script named none.
+own_results() {
+  [ -f "$RESULTS_FILE" ] && [ -n "$BUILD" ] && awk -F'\t' -v phone="${BUILD%%:*}" '
+    $1 == "phone" { split($2, was, ":"); same = was[1] == phone; exit }
+    END { exit same ? 0 : 1 }' "$RESULTS_FILE"
 }
 
 # write_results -> RESULTS_FILE: software first, then every way in the launcher's order, each
 # "name<TAB>outcome<TAB>score<TAB>renderer", the outcome one word (ok, crashed, timed-out,
-# not-accelerated, skipped, unavailable). When the test in a window ran, six more columns: the
+# too-much-memory, not-accelerated, skipped, unavailable). When the test in a window ran, six more columns: the
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r old= line w tail_
+  local c tab=$'\t' cr=$'\r' s r old= line w tail_ windowed=${WINDOWED:-no}
   local -A OLD_TAIL=()
   mkdir -p "$OUT_DIR"
   # An interrupted run (CARRY) has no window or less-battery result of its own, so what an earlier
   # run recorded stays: each way's window columns, and a battery proof for a way that worked in
-  # a window then (or was never run in one: a file the setup's check wrote has only proofs).
-  if [ "${CARRY:-0}" = 1 ] && [ -f "$RESULTS_FILE" ]; then
+  # a window then (or was never run in one: a file the setup's check wrote has only proofs). Only
+  # from a file this phone wrote.
+  if [ "${CARRY:-0}" = 1 ] && own_results; then
     while IFS= read -r line; do
       c=${line%%"$tab"*}
       tail_=$(printf '%s\n' "$line" | awk -F'\t' 'NF >= 8 { print $5 "\t" $6 "\t" $7 "\t" $8 "\t" $9 "\t" $10 }')
       [ -n "$tail_" ] && OLD_TAIL[$c]=$tail_
-    done < <(grep -av '^#' "$RESULTS_FILE" | grep -av '^battery'"$tab")
+    done < <(grep -avE '^(#|(battery|phone|versions)'"$tab"')' "$RESULTS_FILE")
     while IFS= read -r line; do
       c=${line#battery"$tab"}; c=${c%%"$tab"*}
       w=${OLD_TAIL[$c]:-}; w=${w%%"$tab"*}
       if [ -z "${OLD_TAIL[$c]:-}" ] || [ "$w" = ok ]; then old="${old:+$old$'\n'}$line"; fi
     done < <(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
+    # Software did not finish in its window this time: what was compared there before still holds.
+    if [ "$windowed" = void ] && [ -n "${OLD_TAIL[software]:-}" ]; then windowed=no; fi
   fi
   {
     echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME. Linux apps open in: ${ROUTE:-single-screen}."
@@ -1242,7 +1403,7 @@ write_results() {
       [ -n "${STATUSES[$c]:-}" ] || continue
       s=${STATUSES[$c]}; r=${RENDERERS[$c]:-}; r=${r//[$tab$cr]/ }
       printf '%s\t%s\t%s\t%s' "$c" "${s// /-}" "${SCORES[$c]:-0}" "$r"
-      if [ "${WINDOWED:-no}" != no ]; then
+      if [ "$windowed" != no ]; then
         s=${W_STATUS[$c]:-}; r=${W_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }
         printf '\t%s\t%s\t%s' "${s// /-}" "${W_SCORE[$c]:-}" "$r"
         s=${X_STATUS[$c]:-}; r=${X_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }
@@ -1251,6 +1412,12 @@ write_results() {
         printf '\t%s' "${OLD_TAIL[$c]}"
       fi
       printf '\n'
+    done
+    # The phone and its screen, and the versions each way was tested as.
+    printf 'phone\t%s\t%s\t%s\n' "${BUILD:-}" "${REFRESH:-0}" "$(date +%s)"
+    for c in "${CANDIDATES[@]}"; do
+      case ${STATUSES[$c]:-unavailable} in unavailable|skipped) continue ;; esac
+      printf 'versions\t%s\t%s\n' "$c" "$(way_versions "$c")"
     done
     # One line per way this phone shows without a copy of every frame (lent_pass).
     for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
@@ -1261,7 +1428,7 @@ write_results() {
 # last_window_failed WAY: the results file's last benchmark ran WAY in a window and it did not work
 # well enough there, by the rule of window_fails (finished, and at least twice software in each
 # window that has a software baseline: columns 5-6 native, 8-9 X11). A way never run in a window is
-# not held back. An interrupted run picks with this, so it holds back what a full run's window test would.
+# not held back.
 last_window_failed() {
   [ -f "$RESULTS_FILE" ] || return 1
   awk -F'\t' -v w="$1" '
@@ -1318,16 +1485,15 @@ detail "Baseline first: software rendering."
 run_test software "${ENV[software]}" -
 SCORES[software]=$SCORE; STATUSES[software]=$STATUS; RENDERERS[software]=$RENDERER
 if [ "$STATUS" != ok ]; then
-  write_results
+  # An earlier run that did compare something still holds.
+  own_results && grep -q '^software'$'\t' "$RESULTS_FILE" || write_results
   say "Even software rendering did not finish ($STATUS). The display itself is not working, so no acceleration can be chosen. See $LOG."
   exit 1
 fi
 BASE=$SCORE
 result "software: score $BASE, drawn by \"$RENDERER\""
 
-# Every way is tried, so the launcher's page can show each one's result; the fastest that is
-# clearly faster than software wins (pick_winner), unless it fails in a window where Linux apps
-# open in Windows.
+# Every way is tried, so the launcher's page can show each one's result; pick_winner chooses.
 for c in "${AVAILABLE[@]}"; do
   detail "Trying $c ..."
   run_test "$c" "${ENV[$c]}" "${HELPER[$c]}"
@@ -1350,6 +1516,7 @@ if [ $INTERRUPTED = 0 ] && [ $WINDOWS_SKIPPED = 0 ] && home_left; then interrupt
 if [ $INTERRUPTED = 1 ]; then
   say "Interrupted: the home screen was not in front for the test windows, so their results were not kept. Run the benchmark again and leave the home screen in front."
 fi
+write_results
 pick_winner
 if [ "$WINDOWED" = yes ]; then
   for c in "${AVAILABLE[@]}"; do
@@ -1357,11 +1524,12 @@ if [ "$WINDOWED" = yes ]; then
       detail "$c was faster off-screen but does not work well enough in a window, so it is not chosen."
   done
 fi
-write_results
 
 # ---------------------------------------------------------------------------------------------
 step 6 "The result"
-if [ "$WINNER" = software ]; then
+if [ "$WINNER" = software ] && [ "$ROUTE" = windows ] && [ "$WINDOWED" != yes ]; then
+  say "No accelerated way is chosen: one is used only once it has also worked in a window, and that part of the test did not finish."
+elif [ "$WINNER" = software ]; then
   say "Best choice for this phone: software rendering. None of the accelerated ways worked well enough."
 else
   say "Best choice for this phone: $WINNER (score $WINNER_SCORE against $BASE for software)."
@@ -1404,6 +1572,7 @@ else
       detail "Could not install it (see the output above); skipping the container."
   fi
   if pd sh -c 'command -v glmark2-es2' >/dev/null 2>&1; then
+    # In the foreground: the program runs behind proot, where stopping it early is not reliable.
     pd_test() { # ENV-STRING -> RENDERER SCORE STATUS
       local envs=$1 out rc
       # shellcheck disable=SC2086
@@ -1421,11 +1590,14 @@ else
       result "Debian, software: score $PROOT_BASE"
       if [ -z "${ENV[virgl]:-}" ] || [ -n "${SKIP[virgl]:-}" ]; then
         detail "virgl is not tried on this graphics chip, so software is the only option inside Debian."
-      elif command -v virgl_test_server_android >/dev/null; then
+      elif [ "${STATUSES[virgl]:-}" != ok ]; then
+        detail "virgl did not work in Termux on this phone, so it is not tried inside Debian."
+      elif command -v virgl_test_server_android >/dev/null && try_begins virgl; then
         detail "Trying virgl inside Debian ..."
         virgl_test_server_android >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
         pd_test "${ENV[virgl]} VTEST_SOCKET_NAME=/tmp/.virgl_test"
         stop_virgl
+        try_ended
         if [ "$STATUS" = ok ] && ! echo "$RENDERER" | grep -qiE 'llvmpipe|lavapipe' && [ "$SCORE" -ge $((PROOT_BASE * 2)) ]; then
           PROOT_WINNER=virgl; PROOT_SCORE=$SCORE
           result "Debian, virgl: score $SCORE, drawn by \"$RENDERER\" — works, and clearly faster."

@@ -12,7 +12,6 @@ import androidx.annotation.Nullable;
  */
 public interface DockBoard {
 
-    int TOOL_NONE = 0;
     /** The bin that stands in the bar's place while an item is carried. */
     interface Bin {
         /** An item is picked up ({@code carrying}) or let go. */
@@ -68,6 +67,12 @@ public interface DockBoard {
         return null;
     }
 
+    /** The Dock item at a point of the desktop while the miniature stands, or null for free room: a tap opens it. */
+    @Nullable
+    default com.termux.app.things.Thing itemAt(float x, float y) {
+        return null;
+    }
+
     /** Whether the Dock stands on its side (landscape), where nothing on it can be arranged. */
     default boolean railed() {
         return false;
@@ -117,9 +122,6 @@ public interface DockBoard {
 
     /** Whether the board shows the rows that appear while typing. */
     boolean typingShown();
-
-    /** Shows the rows that appear while typing ({@code typing}) or those with the keyboard down. */
-    void showTyping(boolean typing);
 
 
     /** The board's free room now, in units: the table refreshes when it changes. */

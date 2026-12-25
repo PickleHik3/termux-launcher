@@ -133,6 +133,12 @@ terminal and others only on Home), and each answer was wrong for someone.
   On the live Dock a held button (its hint up) slid along the Dock lifts the same way; up is still the
   hint card's, or Search's letters. Each such move offers Undo. With Button hints off a hold is the
   key's own and nothing lifts. On a rail and in the top bar buttons are moved in Edit Dock alone.
+- **A side Dock too short for its buttons scrolls (2026-12-25).** With the phone sideways and Android's
+  keyboard up, eight buttons were drawn over each other. They close up a little first, to
+  24 dp each at any Dock size; below that they stay full size and the Dock scrolls. (Until their icons
+  touched, 20 dp each, was too small for a thumb: the developer, the same day.) Icons never shrink or
+  overlap. What that costs: while it scrolls, up and down no longer change Workspace, and the last buttons
+  are out of sight until it is scrolled.
 - **A mode's button shows what it changed (2026-12-24, #551).** Fit panes and Auto tile are lit while on,
   as the tools are, and have an icon of their own while off. What a mode changes shows only at the next
   gesture, so the first time it changes the button plays it once as a small scene, then never again. The
@@ -160,3 +166,11 @@ terminal and others only on Home), and each answer was wrong for someone.
   is still free. The cells are a landing aid, not a saved grid: the layout keeps units. A tap adds to the
   first free place and makes a row when there is none. Icon size is a slider. In landscape the page only
   says to turn the phone.
+- **A new row goes where you point (2026-12-25, #549).** Edit Dock shows a dashed place with a plus over,
+  between and under the Dock's rows, the whole time and at one height, so nothing shifts when one lights. Let
+  a thing go on it, or pick a thing and tap it, and that thing gets a row there: one step for Undo, the row it
+  left empty gone with it. The new row shows and turns as the old one did; before, a drop above the Dock made
+  a row that was always shown. A thing alone in its row takes the row along. A Dock with every row in use
+  shows no places. They replace the New row slot, which showed above the Dock during a drag only. The board's
+  page line stands only while there are pages. In edit mode's miniature a tap on a Dock item opens it here;
+  anywhere else on the Dock it opens the Dock's card, as before.

@@ -17,7 +17,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 /**
  * The choices the first launch holds until it ends, and what this phone starts with: someone new
  * starts with every effect on a strong phone ({@link DeviceTier}), and on any other with the
- * Balanced ones, which the last page offers to change.
+ * Balanced ones; Settings › System has the choice.
  */
 final class SetupState {
 
@@ -51,9 +51,6 @@ final class SetupState {
 
         /** Opens one scene of what the launcher does. */
         void show(@NonNull FlowScene scene);
-
-        /** Goes on to the next step. */
-        void next();
 
         /** Whether there is a terminal yet: the installer's answer, asked each time. */
         @Nullable TerminalState terminal();
@@ -134,20 +131,6 @@ final class SetupState {
         mPicks.useAs = useAs;
     }
 
-    /**
-     * Whether the last page asks which effects to start on: a strong phone starts on all of them, and
-     * someone who used the app before keeps what they have.
-     */
-    boolean asksEffects() {
-        return !mUpdater && mTier != DeviceTier.Tier.HIGH;
-    }
-
-    /** The effects picked, to start on when {@link #asksEffects}. */
-    @NonNull
-    EffectsPreset.Level effects() {
-        return mPicks.effects == null ? EffectsPreset.Level.BALANCED : mPicks.effects;
-    }
-
     /** Writes every choice, as the flow's end does. */
     void apply() {
         // Only a changed Use as is written: the same value would still refresh the wall.
@@ -159,9 +142,9 @@ final class SetupState {
         boolean weak = mTier == DeviceTier.Tier.LOW;
         // Someone who used the app before keeps what they have.
         if (!mUpdater) {
-            // The picked Look goes on after this, and stays when Low memory is left.
-            if (asksEffects())
-                EffectsPreset.of(mContext, prefs).pick(effects(), mPicks.lookId != null);
+            // A strong phone starts with every effect, as the switches ship.
+            if (mTier != DeviceTier.Tier.HIGH)
+                EffectsPreset.of(mContext, prefs).pick(EffectsPreset.Level.BALANCED);
             if (!prefs.isCompatibilityModeEnabled())
                 prefs.setDwindleDefaultLayoutEnabled(true);
         }

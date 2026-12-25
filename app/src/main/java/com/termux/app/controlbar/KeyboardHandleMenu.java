@@ -37,10 +37,6 @@ public final class KeyboardHandleMenu {
         mHost = host;
     }
 
-    public boolean isShowing() {
-        return mCapsule.isShowing();
-    }
-
     /** The pill's label. */
     @StringRes
     public static int labelOf(@NonNull KeyboardHandle.Action action) {
@@ -78,9 +74,5 @@ public final class KeyboardHandleMenu {
             pills.add(new PillCapsule.Pill(labelOf(action), glyphOf(action), () -> mHost.onAction(action)));
         }
         mCapsule.show(owner, 0, 0, owner.getWidth(), bandPx, pills);
-    }
-
-    public void dismiss() {
-        mCapsule.dismiss();
     }
 }

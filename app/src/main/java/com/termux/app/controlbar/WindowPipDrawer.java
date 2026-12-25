@@ -56,30 +56,6 @@ final class WindowPipDrawer {
         else out.set(alongFrom, acrossFrom, alongTo, acrossTo);
     }
 
-    /**
-     * The pips, from the strip the view placed: from {@code stripStart} along it, in the band from
-     * {@code bandFrom} to {@code bandTo} across it; down the rail ({@code rail}) the strip runs in y
-     * and the band is in x, the miniatures still upright. {@code carried} is the held pip's window,
-     * or -1.
-     */
-    void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
-              float stripStart, float bandFrom, float bandTo, boolean rail, long carried) {
-        draw(canvas, rows, strip, stripStart, bandFrom, bandTo, rail, carried, true, 1f);
-    }
-
-    /**
-     * {@link #draw(Canvas, ControlBarRows, MarkStrip, float, float, float, boolean, long)}; the
-     * plate behind the pips is the capsule's ({@link WorkspaceCapsuleDrawer}). Without
-     * {@code chrome} the focused pip's accent disc is left to the caller (the dock's move between
-     * Home and a Workspace draws one pill and one travelling thumb, {@link PlaceMorph}) and the
-     * focused pip's content takes {@code litInk} (0..1) of the ink on the accent.
-     */
-    void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
-              float stripStart, float bandFrom, float bandTo, boolean rail, long carried, boolean chrome,
-              float litInk) {
-        draw(canvas, rows, strip, rows.pipFirst, stripStart, bandFrom, bandTo, rail, carried, chrome, litInk, Float.NaN);
-    }
-
     /** The plate of the focused pip on its way between two, scratch. */
     @NonNull private final float[] mGlide = new float[2];
 

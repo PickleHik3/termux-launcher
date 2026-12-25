@@ -119,7 +119,7 @@ final class DockButtonDrawer {
             DockButton button = items.get(i).button();
             RectF span = faceSpan(cells.get(i), pills, plateHeight, gapHalf, mSpan);
             DockButtonLook.Face face = DockButtonLook.face(button);
-            int width = Math.max(1, Math.round(span.width() - 2f * capInsetPx(face)));
+            int width = Math.max(1, Math.round(span.width() - 2f * capInsetPx(face, cells.get(i), pills)));
             // An app's label is capped when it shows, so it is laid out inside the cap too.
             int legendWidth = face == DockButtonLook.Face.APP_ICON
                 ? Math.max(1, Math.round(span.width() - 2f * gapHalf)) : width;
@@ -176,14 +176,24 @@ final class DockButtonDrawer {
         return number < 0 ? null : String.valueOf(number);
     }
 
-    /** Whether a button with {@code face} sits on a faint cap: every face but an app's icon. */
-    static boolean capped(@NonNull DockButtonLook.Face face) {
+    /**
+     * Whether a button with {@code face} over {@code cell} sits on a faint cap: every face but an
+     * app's icon, and an action's icon on a plate that holds a Dock tool, which wears none.
+     */
+    static boolean capped(@NonNull DockButtonLook.Face face, @NonNull RectF cell, @NonNull List<RectF> pills) {
+        if (face == DockButtonLook.Face.ACTION_ICON)
+            // By index: this runs for each button of each frame.
+            for (int i = 0; i < pills.size(); i++) {
+                RectF pill = pills.get(i);
+                if (pill instanceof DockPlate && ((DockPlate) pill).holdsTool
+                    && pill.contains(cell.centerX(), cell.centerY())) return false;
+            }
         return face != DockButtonLook.Face.APP_ICON;
     }
 
     /** How far a cap stands in from each side of its cells: half the gap between the bar's chips. */
-    private float capInsetPx(@NonNull DockButtonLook.Face face) {
-        return capped(face) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f;
+    private float capInsetPx(@NonNull DockButtonLook.Face face, @NonNull RectF cell, @NonNull List<RectF> pills) {
+        return capped(face, cell, pills) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f;
     }
 
     /**
@@ -287,7 +297,7 @@ final class DockButtonDrawer {
         if (part >= 0f) return part;
         DockButton button = item.button();
         DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
-        boolean cap = capped(face) || (face == DockButtonLook.Face.APP_ICON && button != null
+        boolean cap = capped(face, cell, pills) || (face == DockButtonLook.Face.APP_ICON && button != null
             && appArt.icon(button.tap()) == null && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
         return capShape(cell, plateHeight, cap ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
             dp(DockButtonLook.PLATE_CORNER_DP), out);
@@ -475,6 +485,30 @@ final class DockButtonDrawer {
         }
     }
 
+    /** The scale every button's name fits at, 1 for none: names side by side are one size. */
+    float namesScale(@NonNull List<DockItem> items, @NonNull List<RectF> cells, @NonNull List<RectF> pills) {
+        float plateHeight = dp(DockButtonLook.PLATE_DP);
+        float names = 1f;
+        for (int i = 0; i < items.size() && i < cells.size() && i < mNames.size() && i < mFaces.size(); i++) {
+            NameLine name = mNames.get(i);
+            DockButtonLook.Face face = mFaces.get(i);
+            if (name == null || face != DockButtonLook.Face.TOOL_GLYPH && face != DockButtonLook.Face.ACTION_ICON) continue;
+            RectF cell = cells.get(i);
+            float corner = capShapeIn(cell, pills, plateHeight, capped(face, cell, pills) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
+                dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
+            names = Math.min(names, mTools.nameScale(cell, dp(ToolDrawer.TOOL_ICON_DP), name, pills,
+                capped(face, cell, pills) ? mPlate : null, corner));
+        }
+        return names;
+    }
+
+    /** The most the names are drawn at: what the tools beside the buttons have room for. */
+    private float mMostNames = 1f;
+
+    void setMostNames(float scale) {
+        mMostNames = scale;
+    }
+
     /**
      * The button rows' buttons as placed ({@link #drawPills} drew their pills): each button in {@code cells} in the
      * state {@code modifiers} gives it ({@link DockAct#MODIFIERS}' order), dimmed when it acts on
@@ -489,17 +523,7 @@ final class DockButtonDrawer {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         int ink = mKit.ink;
         int accent = mKit.litInk();
-        float names = 1f;
-        for (int i = 0; i < items.size() && i < cells.size() && i < mNames.size() && i < mFaces.size(); i++) {
-            NameLine name = mNames.get(i);
-            DockButtonLook.Face face = mFaces.get(i);
-            if (name == null || face != DockButtonLook.Face.TOOL_GLYPH && face != DockButtonLook.Face.ACTION_ICON) continue;
-            RectF cell = cells.get(i);
-            float corner = capShapeIn(cell, pills, plateHeight, capped(face) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
-                dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
-            names = Math.min(names, mTools.nameScale(cell, dp(ToolDrawer.TOOL_ICON_DP), name, pills,
-                capped(face) ? mPlate : null, corner));
-        }
+        float names = Math.min(mMostNames, namesScale(items, cells, pills));
         for (int i = 0; i < items.size() && i < cells.size(); i++) {
             DockButton button = items.get(i).button();
             RectF cell = cells.get(i);
@@ -513,10 +537,10 @@ final class DockButtonDrawer {
             // An app's label stands in for a missing or over-budget icon: it sits on a cap like any legend.
             // While the icon loads, or once it shows, the app button stays bare.
             Drawable appIcon = face == DockButtonLook.Face.APP_ICON ? appArt.icon(button.tap()) : null;
-            boolean cap = capped(face) || (face == DockButtonLook.Face.APP_ICON && appIcon == null
+            boolean cap = capped(face, cell, pills) || (face == DockButtonLook.Face.APP_ICON && appIcon == null
                 && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
             float gapHalf = dp(ControlBarView.INNER_GAP_DP) / 2f;
-            float inset = capInsetPx(face);
+            float inset = capInsetPx(face, cell, pills);
             RectF span = faceSpan(cell, pills, plateHeight, gapHalf, mSpan);
             float corner = capShapeIn(cell, pills, plateHeight, cap ? gapHalf : 0f,
                 dp(DockButtonLook.PLATE_CORNER_DP), mPlate);

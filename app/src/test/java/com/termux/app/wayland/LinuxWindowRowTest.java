@@ -20,7 +20,9 @@ public class LinuxWindowRowTest {
     @Test
     public void theChipIsTheAppsNameNeverTheTitle() {
         assertEquals("GTK Demo", LinuxWindowRow.chipLabel("GTK Demo", "org.gtk.Demo3", "Linux app"));
-        assertEquals("org.gtk.Demo3", LinuxWindowRow.chipLabel(" ", "org.gtk.Demo3", "Linux app"));
+        assertEquals("Demo3", LinuxWindowRow.chipLabel(" ", "org.gtk.Demo3", "Linux app"));
+        assertEquals("Mousepad", LinuxWindowRow.chipLabel(null, "org.xfce.mousepad", "Linux app"));
+        assertEquals("Gimp-2.10", LinuxWindowRow.chipLabel(null, "gimp-2.10", "Linux app"));
         assertEquals("Linux app", LinuxWindowRow.chipLabel(null, "", "Linux app"));
     }
 

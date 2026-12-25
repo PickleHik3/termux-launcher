@@ -82,6 +82,18 @@ public final class PaneLook {
         }
 
         /**
+         * What pane {@code paneId}, a Float, wears in full screen: a tile's glass once it has {@code landed}, and
+         * its own over that on its way there and back ({@link com.termux.app.chrome.GlassBetween}), {@code flat}
+         * for a tile that wears no glass. Null as {@link #glass}.
+         */
+        @Nullable
+        default android.graphics.drawable.Drawable fullScreenGlass(float radiusPx, @NonNull android.view.View anchor,
+                                                                   int tintPercent, long paneId, boolean landed,
+                                                                   @Nullable android.graphics.drawable.Drawable flat) {
+            return glass(radiusPx, anchor, tintPercent, paneId, false);
+        }
+
+        /**
          * The glass tint the panes wear (the Trmx Tint's hue name and amount) as text; equal when
          * it did not change, so a Tint change restyles open panes.
          */
@@ -147,10 +159,6 @@ public final class PaneLook {
         }
     }
 
-    /** The rim's colour names (the theme's three roles). A test holds the list to the declaration's. */
-    public static final java.util.List<String> RIM_COLOURS = java.util.Collections.unmodifiableList(
-        java.util.Arrays.asList(RimColour.PRIMARY, RimColour.SECONDARY, RimColour.TERTIARY));
-
     /** What the panes wear before any setting is read: 4dp gap, 4dp corners, titlebar on top, a rim, no dim, whole Linux windows. */
     public static final Source DEFAULT = new Source() {
         @Override public int gapDp() { return 4; }
@@ -215,6 +223,17 @@ public final class PaneLook {
         if (navigating <= 0f) return dim;
         float light = (1f - dim / 255f) * (1f - (1f - NAVIGATION_BRIGHTNESS) * navigating);
         return Math.round((1f - light) * 255f);
+    }
+
+    /**
+     * How much of a ground, 0 to 1, shows behind something of {@code opacity} that shows by {@code shown}, so
+     * that one turns into the other with no dip to what lies under both: with a ground as opaque as it is, the
+     * two together cover the same all the way. None behind what shows whole.
+     */
+    public static float groundBehind(float shown, float opacity) {
+        if (shown >= 1f) return 0f;
+        if (shown <= 0f) return 1f;
+        return (1f - shown) / (1f - Math.min(1f, opacity) * shown);
     }
 
     /** The rim's width in px: nothing when off or unfocused, else {@code rimDp} (at least 1px). */

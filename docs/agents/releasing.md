@@ -57,6 +57,8 @@ is the one on `main`, `nix-edition` and `io-vaj-package`, or the latest tag; nev
    `project-docs/developer-checks.md` to the developer. Cut only when both are empty or the developer
    accepts what is left. Record each accepted item as an `Accepted owed: <item>` line in the body of
    the `main` `release:` commit, and delete it from the checks file in the same pass.
+   `scripts/pin-bootstrap.sh` moves the Termux base of a fresh install to Termux's newest release; run
+   it in time for the fresh-install check on the emulator.
 2. A minor cut first promotes from `pre` ("Promoting from `pre` to a stable"). **For 2.0.0 only**,
    raise `AppearanceReset.NUMBER` by one on `pre` before the promotion; never raise it for any
    other release without the developer's say. Number 1 also covers the one-look model (ADR 0031):
@@ -92,7 +94,8 @@ Work reaches the channel only after all of these:
    an on-device AI load is admitted at its intended context with no `oom_guard` stop in `tai logs`.
 4. **The developer says it goes in the next drop.**
 
-Before each drop, two checks run on the emulator (a long-lived phone cannot show either):
+When a drop changes what a first install or an upgrade runs, two checks run on the emulator first (a
+long-lived phone cannot show either). `cut-prerelease.sh` lists the files and holds `--publish`:
 
 - **Fresh install**, no network until the bootstrap step: download-and-verify and first-run come up.
 - **Upgrade install** over the previous stable's APK, with customised surfaces (Home dock height,
@@ -124,10 +127,21 @@ when all of these hold:
 | P9 | All editions | It was in the `nix-` and `vaj-` drops; anything touching packages, bootstrap, tlstore or the companions ran on the Nix edition once. |
 | P10 | Developer | The developer says yes for this line. |
 
-**2.0 exceptions (2026-12-12), 2.0 only.** 2.0 reaches `dev` by merging `v2-redesign` whole after a
-pre-release drop has run on pong, not by cherry-picking, so the steps below do not apply to it.
-Trmx replaces Classic with no off switch (an exception to P7); installs from v1 get a one-time
-upgrade at start-up (ADR 0037).
+**2.0 exceptions (2026-12-12), 2.0 only.** 2.0 reaches `dev` whole after a pre-release drop has run on
+pong, not by cherry-picking, so the steps below do not apply to it. Trmx replaces Classic with no
+off switch (an exception to P7); installs from v1 get a one-time upgrade at start-up (ADR 0037).
+
+A plain merge of `v2-redesign` into `dev` conflicts in about 150 files, because 1.3.0 was picked from
+it. Record `dev` as merged instead, and only at the 2.0 cut: done earlier, it makes the next drop's
+edition merges conflict in about 40 files each. All of it starts from `B`, the commit the last drop
+was cut from (`git tag -l --format='%(contents:body)' v2.0.0-pre.N`), with nothing merged on top:
+
+1. A branch at `B`: `git merge -s ours origin/dev`. Bring over what only `dev` has: the `## v1.3.0`
+   section of `project-docs/release-notes.md`, and anything `git log B..origin/dev` shows that was
+   not picked from here. `dev` then fast-forwards to that branch.
+2. Each edition branch fast-forwards to its last drop tag (`nix-v2.0.0-pre.N`), which holds it, then
+   merges `dev`: no conflict, and the tree stays the tag's, plus those notes.
+3. `main` merges `dev`: one conflict, `versionName`. Then set `2.0.0` and cut as above.
 
 - **Stays on `pre`** when any check fails, when it depends on an item that stays (promote both or
   neither), or while it is still being changed.
@@ -162,10 +176,9 @@ end to end, printing `device-checks.md` and `developer-checks.md` first. These a
 encodes; keep them if it changes.
 
 - **`pre` is the channel's persistent branch.** Channel work targets `pre`; nothing is force-pushed.
-  A drop brings `pre` level with `dev` (`--no-ff`), merges any extra branches named on the command
-  line, then adds one `release: vX.Y.Z-pre.N` commit setting `versionName`. Promotion cherry-picks
-  onto `dev`, never merges `pre` whole. A fix for the current stable lands on `dev` and the next drop
-  merges it into `pre`.
+  A drop brings `pre` level with `v2-redesign` (`--no-ff`), merges any extra branches named on the
+  command line, then adds one `release: vX.Y.Z-pre.N` commit setting `versionName`. Promotion
+  cherry-picks onto `dev`, never merges `pre` whole.
 - **`pre-nix` and `pre-vaj` are disposable build branches**, rebuilt per drop in worktrees from the
   edition's previous drop tag with `origin/nix-edition` or `origin/io-vaj-package` and then `pre`
   merged in (the previous tag already holds `pre`, so the merge is clean). The first drop of a new
@@ -174,9 +187,10 @@ encodes; keep them if it changes.
   and prints the edition's difference from `pre`; if it lists any line, `--publish` stops until each
   was read, then takes `--edition-diff-ok`. They are never pushed or merged anywhere; their tags
   carry the commits.
-- **The base's unit tests gate the cut.** CI runs the whole suite on `v2-redesign` nightly, not per
-  push (`.github/workflows/unit_tests.yml`, started by `main`'s `nightly_unit_tests.yml`); the script
-  reads the result for the base commit (`scripts/unit-tests-status.sh`). Red stops it
+- **The base's unit tests and lint gate the cut.** CI runs the whole suite, then Android lint, on
+  `v2-redesign` nightly, not per push (`.github/workflows/unit_tests.yml`, started by `main`'s
+  `nightly_unit_tests.yml`); the script reads the result for the base commit
+  (`scripts/unit-tests-status.sh`). Red stops it
   (`--suite-red-ok` only on the developer's word); none or still running is a warning to settle
   before `--publish`: a base merged since the last night has no run until one is started with
   `gh workflow run unit_tests.yml --repo PickleHik3/termux-launcher --ref v2-redesign`.
@@ -217,13 +231,16 @@ encodes; keep them if it changes.
   in its status comment), then a closing `## Editions` list of what is exclusive to Nix or VAJ. The
   whole file is every drop's release body (guidance sits in HTML comments, which GitHub does not
   render). When a stable ships, the lines that shipped move into `release-notes-v<version>.md`.
-- **tlstore** compares `min-launcher` numerically, so `min-launcher=1.1.0` is satisfied on
-  `1.1.0-pre.N`; on `1.0.x` the item stays hidden.
-- Bug reports from the channel: ask for the About version string (ends in `-pre.N`); the fix goes to
-  `pre`, or to `dev` when the current stable has the bug too.
+- **tlstore** orders launcher versions as semver.org does, so an item a pre-release may have names that
+  pre-release: `min-launcher=2.0.0-pre.13` is met from there on, `2.0.0` included, and
+  `min-launcher=2.0.0` by no `2.0.0-pre.N` (until tlstore 0.31 the other way round).
+- **Reports from the channel.** Before a cut, read Discord #general and the open support threads back to
+  the last drop's post (100 messages a call), not only the newest. Each crash, lock-out or loss of
+  data is fixed, answered or filed as an issue. Ask for the About version string (ends in `-pre.N`);
+  the fix goes to `v2-redesign`, and to `dev` as well when the current stable has the bug too.
 
-The cut: `scripts/cut-prerelease.sh X.Y.Z-pre.N [branch ...]` opens `pre` in a worktree, merges `dev`
-and the named branches, sets `versionName`, commits and tags, builds the two edition branches the same
+The cut: `scripts/cut-prerelease.sh X.Y.Z-pre.N [branch ...]` opens `pre` in a worktree, merges
+`v2-redesign` and the named branches, sets `versionName`, commits and tags, builds the two edition branches the same
 way, and prints what it would publish. `--publish` also pushes `pre` and the three tags, creates each
 release as a draft (`gh release create --draft --prerelease --latest=false --notes-file
 project-docs/prerelease-notes.md`), dispatches `attach_debug_apks_to_release.yml` on each tag, waits

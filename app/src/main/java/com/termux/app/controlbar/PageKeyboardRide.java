@@ -11,30 +11,35 @@ package com.termux.app.controlbar;
  */
 public final class PageKeyboardRide {
 
+    /** The inset of a page not laid out yet. */
+    public static final int NOT_LAID_OUT = Integer.MIN_VALUE;
+
     private PageKeyboardRide() {}
 
     /**
      * Where the page is laid out above the wall's bottom: its rest's inset, or while the bar rides
      * ({@code riding}) no higher than the lowest the bar's drawn top goes on the way
-     * ({@code rideFloorPx}), so the cut alone carries its bottom.
+     * ({@code rideFloorPx}), so the cut alone carries its bottom. Below 0 the page reaches past the
+     * wall's bottom: Android's keyboard has shortened the wall already and the bar is still on its
+     * way up to it.
      */
     public static int laidOutInsetPx(int restInsetPx, boolean riding, int rideFloorPx) {
         int rest = Math.max(0, restInsetPx);
-        return riding ? Math.min(rest, Math.max(0, rideFloorPx)) : rest;
+        return riding ? Math.min(rest, rideFloorPx) : rest;
     }
 
     /**
-     * How far above its laid-out bottom ({@code laidOutInsetPx} above the wall's bottom; negative
-     * before its first layout) the page's shape ends on a frame whose bar top is drawn
+     * How far above its laid-out bottom ({@code laidOutInsetPx} above the wall's bottom, or
+     * {@link #NOT_LAID_OUT}) the page's shape ends on a frame whose bar top is drawn
      * {@code barTopAbovePx} up: to the bar's top, 0 where the page already ends above it.
      */
     public static int cutPx(int laidOutInsetPx, float barTopAbovePx) {
-        if (laidOutInsetPx < 0 || Float.isNaN(barTopAbovePx)) return 0;
+        if (laidOutInsetPx == NOT_LAID_OUT || Float.isNaN(barTopAbovePx)) return 0;
         return Math.max(0, Math.round(barTopAbovePx) - laidOutInsetPx);
     }
 
     /** Where the page's shape is drawn to end above the wall's bottom: its layout and its cut. */
     public static int drawnInsetPx(int laidOutInsetPx, int cutPx) {
-        return Math.max(0, laidOutInsetPx) + Math.max(0, cutPx);
+        return laidOutInsetPx + Math.max(0, cutPx);
     }
 }

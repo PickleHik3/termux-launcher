@@ -141,7 +141,6 @@ public class CommandPaletteCardGlassTest {
     public void theFirstCardIsAsWideAsTheNext() {
         Fixture f = new Fixture();
         f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
-        f.trmx.desktop = true;
         f.trmx.bar.set(0, f.trmx.bar.top, f.host.viewRoot.getWidth(), f.trmx.bar.top + 60);
         f.palette.toggle();
         android.graphics.RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
@@ -220,9 +219,6 @@ public class CommandPaletteCardGlassTest {
         final android.graphics.drawable.Drawable glass =
             new android.graphics.drawable.ColorDrawable(0x40FFFFFF);
         int released;
-        boolean desktop;
-
-        @Override public boolean desktopOn() { return desktop; }
 
         @Override public boolean barOnScreen(@NonNull Rect out) {
             out.set(bar);

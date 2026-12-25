@@ -44,6 +44,19 @@ public class TaiFeatureCheckStoreTest {
         assertEquals(9.0, latest.get(1).getDouble("speed"), 1e-9);
     }
 
+    /** Gemma had no checksum in the catalogue when phones measured it: an update keeps those results. */
+    @Test
+    public void whatAPhoneMeasuredWithGemmaOutlivesTheChecksumItGotLater() {
+        TaiModelRegistry registry = new TaiModelRegistry();
+        for (String id : new String[] {TaiModelRegistry.MODEL_GEMMA_4_E2B_IT, TaiModelRegistry.MODEL_GEMMA_4_E4B_IT}) {
+            TaiModelSpec spec = registry.getModel(id);
+            String measuredBefore = TaiFeatureCheck.stalenessKey(
+                TaiFeatureCheck.fileKey(null, TaiResidency.fileBytes(spec), 0L),
+                TaiFeatureCheckStore.runtimeVersion(spec.backend));
+            assertFalse(id, TaiFeatureCheck.isStale(measuredBefore, TaiFeatureCheckStore.stalenessKey(spec)));
+        }
+    }
+
     private static JSONObject stopped(String accelerator, long timestamp) throws Exception {
         return record(accelerator, 0.0, timestamp).put("status", "stopped:cancelled");
     }

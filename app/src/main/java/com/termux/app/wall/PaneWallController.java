@@ -26,7 +26,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     @NonNull private final PaneWallLayout mWall;
     @NonNull private WallLanding mLanding = WallLanding.NONE;
-    /** The wall's needs-only reads; {@link WallFacts#NONE} until the constructor or {@link #setFacts}. */
+    /** The wall's needs-only reads; {@link WallFacts#NONE} until the constructor sets them. */
     @NonNull private WallFacts mFacts = WallFacts.NONE;
     @NonNull private WallKeyboardSwipe mKeyboardSwipe = WallKeyboardSwipe.NONE;
     @Nullable private WidgetPaneFrame mWidgetsPage;
@@ -88,11 +88,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     /** The seam told where the wall commits and where it rests. */
     public void setLanding(@Nullable WallLanding landing) {
         mLanding = landing == null ? WallLanding.NONE : landing;
-    }
-
-    /** Replace the needs-only reads the constructor was given. */
-    public void setFacts(@Nullable WallFacts facts) {
-        mFacts = facts == null ? WallFacts.NONE : facts;
     }
 
     /** The keyboard swipe's seam. */
@@ -295,11 +290,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         return mAssistant.view();
     }
 
-    /** Go to page {@code pageId}'s cell; false when the wall has no such page. */
-    public boolean goToPageId(int pageId, boolean animate) {
-        return goToPage(pageId, animate);
-    }
-
     /** Whether the wall lays the AI page out now. */
     public boolean laysOutAssistant() {
         return assistantCellId() != PaneWallLayout.NO_PAGE;
@@ -328,12 +318,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     private int assistantCellId() {
         WallPages pages = mKnownPages;
         return pages != null && aiPageLaidOut() ? TrmxWall.aiPageId(pages) : PaneWallLayout.NO_PAGE;
-    }
-
-    /** The id of the page the wall is on; -1 while the wall's pages are not known. */
-    public int currentPageId() {
-        int id = mWall.currentPageId();
-        return id < 0 ? -1 : id;
     }
 
     /**

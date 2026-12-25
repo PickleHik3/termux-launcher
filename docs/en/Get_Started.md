@@ -74,40 +74,37 @@ not carry over.
 ## First launch
 <!-- asked: how do I finish the first launch setup | do I need termux-setup-storage | first launch setup -->
 
-The first start of a build shows a short guide once, on a fresh install and after an update, when
-the shell files have finished installing. Each step has **Skip**; skipping passes that step and your
-earlier picks still count.
+The first start shows five short pages once. Nothing on them has to be picked: the button at the
+bottom goes on, and Back goes to the page before. The terminal installs while you read; a line at the
+top says when it is ready.
 
-1. **Welcome**: a short video of the launcher. **Skip** or **Get started**.
-2. **Layout**: pick **Home screen** (apps, widgets and the terminal), **Terminal Home screen**
-   (starts in the terminal, with your Home pages a step away) or **Terminal only** (no Home page).
-   The launcher above the card changes as you tap. The same choice is **Settings → System → Use
-   Trmx as**.
-3. **Terminal**: pick **Trmx setup** (Fish with a prompt and file colours that follow your
-   wallpaper's palette) or **Start fresh** (Bash, as in Termux). Fish installs after the guide;
-   terminals already open stay as they are, and new ones open in Fish once it is ready. Your own
-   `config.fish` is kept.
-4. **First time setup**: pick what to download and install: Linux apps, Android integration, Voice
-   Dictate, Read aloud, Coding agents, the Assistant and fastfetch. Nothing is picked for you. A row
-   the phone cannot run says why. **Linux apps** lists the starter apps and about how much they
-   download; **More choices** opens the full guide, with desktops, a full Linux and the display. The
-   downloads start after the guide ends.
-5. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
-   is allowed.
-6. **Appearance**: pick a Look (**Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**), the
-   terminal's font and its text size, and see each on a sample terminal. **Wallpaper** opens the
-   wallpaper picker. A font you do not have yet downloads after setup. This step has no **Skip**.
-   If you are updating, it replaces your current look: each surface's Opacity and Blur and Global's
-   corners, tint and grain go back to what ships. Your wallpaper, pages and layouts stay.
-7. **Getting around**: a few moves to try on a practice Dock and keys, with **Show me** if you want
-   to watch first, and where the everyday things are. You can open it again, with short demos, from
-   **Settings → System → About & help → Getting around**.
-8. **Review**: what you can use now, what still needs you (such as a key), what installs when
-   you finish and about how much it downloads, and your choices. Tap one to change it. **Finish** goes to your launcher; **Finish and
-   show progress** opens the installs. The terminal already open stays in Bash; open a new one once
-   Fish is installed.
+1. **Your phone. Your terminal.** Your Home page as it will be. Swipe up on its Dock to see a
+   Workspace, where your terminals are.
+2. **Choose where to start.** **Home first** opens on your Home page, **Terminal first** opens on a
+   terminal with Home a swipe away, and **Terminal only** has no Home page. The picture changes as you
+   tap. Later it is **Settings → System → Use Trmx as**, where the first two are called **Home
+   screen** and **Terminal Home screen**.
+3. **What it can do.** Tap a name to watch it: tiling, floating terminals, the CRT and TFT screens,
+   pictures in the terminal, Linux apps, and voice and AI on phones that can run them.
+4. **Getting around.** Three moves to try on a practice Dock: going between places, Overview, and a
+   key shortcut. **Show me** plays the move first; **Skip** leaves the page. It opens again, with short
+   demos, from **Settings → System → About & help → Getting around**.
+5. **Ready when you are.** What was picked for you, and what installs when you finish. Tap a row to
+   change it: the terminal's prompt, the look, the wallpaper, the pinned apps, and **Extras** (Linux
+   apps, Voice Dictate, Read aloud, coding agents and the Assistant). **Default home app** makes the
+   phone's Home button open Trmx.
 
-Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md). Hint cards on Home
+A new install starts with this:
+
+- **Home**: today's date, the weather (a clock until Trmx may know where you are) and a floating
+  terminal. Drag the terminal by its top edge, or hold a card to move or remove it.
+- **A Workspace**: one row of buttons in the Dock for **New terminal**, **Float pane**, **Overview**,
+  **Navigation**, **Search** and **Keyboard**, with your pinned apps above it while the keyboard is
+  down. The Workspace numbers, CPU, memory and battery stand at the top.
+
+An update keeps the Dock, Home and look you have.
+
+Everything can be changed later, in Settings or in [edit mode](Edit_Mode.md). Hint cards on Home
 teach a gesture each and leave once you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
 
 Then run these in your first terminal:

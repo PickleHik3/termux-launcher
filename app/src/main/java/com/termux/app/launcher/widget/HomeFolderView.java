@@ -112,8 +112,6 @@ final class HomeFolderView extends ViewGroup implements
         setContentDescription(name);
     }
 
-    @NonNull CharSequence labelText() { return label.getText(); }
-
     /**
      * How Home draws its icons and labels (Settings › Home › Icons and labels). Set when the
      * style changes, never from a measure.

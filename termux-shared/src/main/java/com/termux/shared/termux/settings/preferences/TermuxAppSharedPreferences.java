@@ -242,7 +242,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         float keyboardHeightScale();
         void setKeyboardHeightScale(float value);
         int keyboardChinDp();
-        void setKeyboardChinDp(int value);
     }
 
     @Nullable private PlaceSizes mPlaceSizes;
@@ -622,18 +621,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 : Math.min(TERMUX_APP.MAX_STATUS_BAR_CORNER_RADIUS, value));
     }
 
-    /**
-     * Shape of the status row's two chips — the sessions indicator and the window pills — in dp, or
-     * {@code -1} while they still follow the bar's own shape.
-     */
-    public int getStatusIndicatorCornerRadius() {
-        int value = SharedPreferenceUtils.getInt(mSharedPreferences,
-            TERMUX_APP.KEY_STATUS_INDICATOR_CORNER_RADIUS,
-            TERMUX_APP.DEFAULT_STATUS_INDICATOR_CORNER_RADIUS);
-        return value < 0 ? -1
-            : Math.min(TERMUX_APP.MAX_STATUS_INDICATOR_CORNER_RADIUS, value);
-    }
-
     /** Wallpaper blur radius (dp) of the terminal's bordered glass pane; 0 disables. */
     /**
      * Docked terminal frame corner radius (dp). Deliberately outside the surface cascade — see
@@ -779,11 +766,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_STATUS_BAR_HORIZONTAL_INSET, TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET, sTerminalPageId));
     }
 
-    public void setStatusBarHorizontalInset(int value) {
-        writeSurfaceValue(SurfaceSlot.STATUS, SurfaceProperty.SIDE_GAP,
-            TERMUX_APP.KEY_STATUS_BAR_HORIZONTAL_INSET, clampSurfaceHorizontalInset(value));
-    }
-
     /**
      * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WORKSPACES_PLACE}: the stored word,
      * {@code below} for anything unknown.
@@ -881,15 +863,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING);
-    }
-
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING_KIND}. */
-    @NonNull
-    public String getTrmxBarReadingKind() {
-        String kind = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_KIND,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_KIND, true);
-        return kind == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_KIND : kind;
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING_DETAIL}: glyphs or values. */
@@ -1224,27 +1197,10 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE, on, false);
     }
 
-    /** Whether the AI page's one-time tip was shown ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_AI_PAGE_NUDGED}). */
-    public boolean isTrmxAiPageNudged() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE_NUDGED, false);
-    }
-
-    public void setTrmxAiPageNudged() {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE_NUDGED, true, false);
-    }
-
     /** Writes the control bar's Drawer item ({@link #isTrmxDrawerToolShown}). */
     public void setTrmxDrawerToolShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL, on, false);
-    }
-
-    /** Writes the extra-keys row's switch under Trmx ({@link #isTrmxExtraKeysRowShown}). */
-    public void setTrmxExtraKeysRowShown(boolean on) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_EXTRA_KEYS, on, false);
     }
 
     /** Writes the focused window's rim switch ({@link #isTrmxWindowsRimShown}). */
@@ -1364,12 +1320,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setTrmxDockCuesShown(@Nullable String shown) {
         SharedPreferenceUtils.setString(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CUES_SHOWN, shown, false);
-    }
-
-    /** Remembers the reading the slot shows ({@link #getTrmxBarReadingKind}). */
-    public void setTrmxBarReadingKind(@NonNull String kind) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_KIND, kind, false);
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_LAZY_MODE}. */
@@ -1970,17 +1920,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.DEFAULT_APP_LAUNCHER_PINNED_ITEMS_V2, true);
     }
 
-    public void setAppLauncherPinnedItemsV2(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_V2, value, true);
-    }
-
     public int getAppLauncherPinnedItemsSchemaVersion() {
         return SharedPreferenceUtils.getInt(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_SCHEMA_VERSION,
             TERMUX_APP.DEFAULT_APP_LAUNCHER_PINNED_ITEMS_SCHEMA_VERSION);
-    }
-
-    public void setAppLauncherPinnedItemsSchemaVersion(int version) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_SCHEMA_VERSION, version, true);
     }
 
     /** Commits the normalized launcher payload and its schema marker as one durable transaction. */
@@ -2311,27 +2253,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             false);
     }
 
-    /** Whether the keyboard swipe up on a Home page opens the palette. */
-    public boolean isHomePaletteGestureEnabled() {
-        return !TERMUX_APP.HOME_PALETTE_GESTURE_OFF.equals(getHomePaletteGesture());
-    }
-
     /** Whether the user has ever set the display's text size; unset reads as the default 0. */
     public boolean hasX11DisplayDpi() {
         return mSharedPreferences != null && mSharedPreferences.contains(TERMUX_APP.KEY_X11_DISPLAY_DPI);
-    }
-
-    /** One of termux, arch, ubuntu, debian, fedora; anything else reads as termux. */
-    public String getX11RuntimeBadge() {
-        String value = SharedPreferenceUtils.getString(mSharedPreferences,
-            TERMUX_APP.KEY_X11_RUNTIME_BADGE, TERMUX_APP.DEFAULT_X11_RUNTIME_BADGE, false);
-        return value == null || value.trim().isEmpty()
-            ? TERMUX_APP.DEFAULT_X11_RUNTIME_BADGE : value.trim();
-    }
-
-    public void setX11RuntimeBadge(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_X11_RUNTIME_BADGE,
-            value == null ? TERMUX_APP.DEFAULT_X11_RUNTIME_BADGE : value.trim(), false);
     }
 
 
@@ -2341,10 +2265,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_APP_LAUNCHER_NOTIFICATION_DOTS,
             TERMUX_APP.DEFAULT_APP_LAUNCHER_NOTIFICATION_DOTS
         );
-    }
-
-    public void setAppLauncherNotificationDotsEnabled(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_NOTIFICATION_DOTS, value, false);
     }
 
     /**
@@ -2910,39 +2830,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return normalizeInAppKeyboardExtraKeys(value);
     }
 
-    /** The id of the search engine web queries go to; the engine table owns the fallback. */
-    public String getWebSearchEngine() {
-        return SharedPreferenceUtils.getString(
-            mSharedPreferences,
-            TERMUX_APP.KEY_WEB_SEARCH_ENGINE,
-            TERMUX_APP.DEFAULT_WEB_SEARCH_ENGINE,
-            true
-        );
-    }
-
-    public void setWebSearchEngine(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TERMUX_APP.KEY_WEB_SEARCH_ENGINE,
-            value == null || value.isEmpty() ? TERMUX_APP.DEFAULT_WEB_SEARCH_ENGINE : value,
-            false);
-    }
-
-    /** A search URL template with one {@code %s}, used only while the engine is {@code custom}. */
-    public String getWebSearchCustomUrl() {
-        return SharedPreferenceUtils.getString(
-            mSharedPreferences,
-            TERMUX_APP.KEY_WEB_SEARCH_CUSTOM_URL,
-            TERMUX_APP.DEFAULT_WEB_SEARCH_CUSTOM_URL,
-            true
-        );
-    }
-
-    public void setWebSearchCustomUrl(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TERMUX_APP.KEY_WEB_SEARCH_CUSTOM_URL,
-            value == null ? TERMUX_APP.DEFAULT_WEB_SEARCH_CUSTOM_URL : value, false);
-    }
-
     /** Comma-joined layout ids of the hot-swap ring, unvalidated; the keyboard host owns the catalog. */
     public String getInAppKeyboardLayouts() {
         return SharedPreferenceUtils.getString(
@@ -3487,12 +3374,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_TOP_PANE_CLOCK_AM_PM, value, false);
     }
 
-    public boolean isTopPaneClockCollapsed() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TERMUX_APP.KEY_TOP_PANE_CLOCK_COLLAPSED,
-            TERMUX_APP.DEFAULT_TOP_PANE_CLOCK_COLLAPSED);
-    }
-
     public String getEssentialNotificationRules() {
         return SharedPreferenceUtils.getString(mSharedPreferences,
             TERMUX_APP.KEY_ESSENTIAL_NOTIFICATION_RULES,
@@ -3681,52 +3562,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     public void setWallpaperReadPermissionPrompted(boolean value) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_WALLPAPER_READ_PERMISSION_PROMPTED, value, false);
-    }
-
-    public boolean isDisplayEnablePrompted() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_DISPLAY_ENABLE_PROMPTED, TERMUX_APP.DEFAULT_VALUE_DISPLAY_ENABLE_PROMPTED);
-    }
-
-    public void setDisplayEnablePrompted(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_DISPLAY_ENABLE_PROMPTED, value, false);
-    }
-
-    /** Whether this release's "take the new key row?" card has been answered. */
-    public boolean isExtraKeysDefaultOffered() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_EXTRA_KEYS_DEFAULT_OFFERED, TERMUX_APP.DEFAULT_VALUE_EXTRA_KEYS_DEFAULT_OFFERED);
-    }
-
-    public void setExtraKeysDefaultOffered(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_EXTRA_KEYS_DEFAULT_OFFERED, value, false);
-    }
-
-    /** The key row this toolbar page held before the new row was taken, or an empty string. */
-    @NonNull
-    public String getPreviousExtraKeys(int page) {
-        if (page < 0 || page >= TERMUX_APP.KEY_PREVIOUS_EXTRA_KEYS.length) return TERMUX_APP.DEFAULT_VALUE_PREVIOUS_EXTRA_KEYS;
-        String value = SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_PREVIOUS_EXTRA_KEYS[page], TERMUX_APP.DEFAULT_VALUE_PREVIOUS_EXTRA_KEYS, false);
-        return value == null ? TERMUX_APP.DEFAULT_VALUE_PREVIOUS_EXTRA_KEYS : value;
-    }
-
-    public void setPreviousExtraKeys(int page, @NonNull String value) {
-        if (page < 0 || page >= TERMUX_APP.KEY_PREVIOUS_EXTRA_KEYS.length) return;
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_PREVIOUS_EXTRA_KEYS[page], value, false);
-    }
-
-    public boolean isFirstRunChainDone() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_FIRST_RUN_CHAIN_DONE, TERMUX_APP.DEFAULT_VALUE_FIRST_RUN_CHAIN_DONE);
-    }
-
-    public void setFirstRunChainDone(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_FIRST_RUN_CHAIN_DONE, value, false);
-    }
-
-    public boolean isFirstRunPermissionsCardSeen() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_FIRST_RUN_PERMISSIONS_CARD_SEEN, TERMUX_APP.DEFAULT_VALUE_FIRST_RUN_PERMISSIONS_CARD_SEEN);
-    }
-
-    public void setFirstRunPermissionsCardSeen(boolean value) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_FIRST_RUN_PERMISSIONS_CARD_SEEN, value, false);
     }
 
     /**
@@ -3945,6 +3780,14 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             setGlassShine(GlassMaterial.SHINE_DEFAULT);
             // The one Margin opens at its shipped 8dp; the old pane gap matches it.
             setTerminalPaneGap(FRESH_INSTALL_MARGIN);
+            // Laid out like a tiling desktop: the Dock floats, and the windows stand as far from
+            // each other as from the edges, with corners tight enough for a small tile.
+            setAppLauncherDockStyle(TERMUX_APP.APP_LAUNCHER_DOCK_STYLE_FLOATING);
+            setTrmxWindowsTileGapDp(FRESH_INSTALL_MARGIN);
+            setTrmxWindowsCornersDp(FRESH_INSTALL_WINDOW_CORNERS);
+            // The Docks drawn for that look come with it, and only with it.
+            SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TRMX_DOCK_SETS_SHIPPED,
+                FRESH_INSTALL_DOCK_SETS, false);
             // Applying a wallpaper restores the glass it remembers for wallpaper mode; it has to
             // remember Clear's, or the first wallpaper would put the old look back.
             setWallpaperEnabledAppBarOpacity(FRESH_INSTALL_BASE_OPACITY);
@@ -3986,6 +3829,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     private static final int FRESH_INSTALL_BASE_GRAIN = 7;
     private static final int FRESH_INSTALL_GLASS_BEND = GlassMaterial.REALISTIC_BEND_DP;
     private static final int FRESH_INSTALL_MARGIN = 8;
+    private static final int FRESH_INSTALL_WINDOW_CORNERS = 14;
+    /** DockLayoutDefaults.TILED_SETS, out of reach here. */
+    private static final int FRESH_INSTALL_DOCK_SETS = 2;
 
     /**
      * Whether this install has never run. The logger writes the log level before anything else on
@@ -4281,11 +4127,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return sTerminalPageId;
     }
 
-    /** Whether the Terminal page is one the preferences know (so it can hold its own values). */
-    public static boolean hasTerminalPage() {
-        return sTerminalPageId >= 0;
-    }
-
     /** Tells the preferences which page the Terminal is (ADR 0015); -1 for none. */
     public static void setTerminalPageId(int pageId) {
         sTerminalPageId = pageId;
@@ -4331,16 +4172,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             this.globalKey = globalKey;
             this.globalDefault = globalDefault;
             this.grid = grid;
-        }
-
-        /** The property whose Global value a preference key holds, or null for any other key. */
-        @Nullable
-        public static SurfaceProperty forGlobalKey(@Nullable String key) {
-            for (SurfaceProperty property : values()) {
-                if (property.globalKey.equals(key))
-                    return property;
-            }
-            return null;
         }
     }
 
@@ -4710,45 +4541,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public int getSurfaceOverrideValue(SurfaceSlot slot, SurfaceProperty property,
                                        int pageId) {
         return getSurfaceValue(slot, property, pageId);
-    }
-
-    /** The shipped value behind {@link #surfaceOverrideKey}, cell for cell. */
-    private static int surfaceOverrideDefault(SurfaceSlot slot, SurfaceProperty property) {
-        switch (slot) {
-            case KEYBOARD:
-                switch (property) {
-                    case BLUR: return TERMUX_APP.DEFAULT_SURFACE_GLOBAL_BLUR;
-                    case OPACITY: return TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BACKGROUND_OPACITY;
-                    case GRAIN: return TERMUX_APP.DEFAULT_SURFACE_GLOBAL_GRAIN;
-                    case TINT: return TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
-                    default: return TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_HORIZONTAL_INSET;
-                }
-            case STATUS:
-                switch (property) {
-                    case BLUR: return TERMUX_APP.DEFAULT_STATUS_BAR_BLUR_RADIUS;
-                    case OPACITY: return TERMUX_APP.DEFAULT_STATUS_BAR_OPACITY;
-                    case GRAIN: return TERMUX_APP.DEFAULT_STATUS_BAR_GRAIN;
-                    case TINT: return TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
-                    case CORNER_RADIUS: return TERMUX_APP.DEFAULT_STATUS_BAR_CORNER_RADIUS;
-                    default: return TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET;
-                }
-            case CANVAS:
-                switch (property) {
-                    case BLUR: return TERMUX_APP.DEFAULT_TERMINAL_GLASS_BLUR_RADIUS;
-                    case GRAIN: return TERMUX_APP.DEFAULT_TERMINAL_GLASS_GRAIN;
-                    case TINT: return TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
-                    default: return TERMUX_APP.DEFAULT_VALUE_TERMINAL_BACKGROUND_OPACITY;
-                }
-            default:
-                switch (property) {
-                    case BLUR: return TERMUX_APP.DEFAULT_VALUE_EXTRAKEYS_BLUR_RADIUS;
-                    case OPACITY: return TERMUX_APP.DEFAULT_VALUE_APP_BAR_OPACITY;
-                    case GRAIN: return TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;
-                    case TINT: return TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
-                    case CORNER_RADIUS: return TERMUX_APP.DEFAULT_APP_LAUNCHER_DOCK_CORNER_RADIUS;
-                    default: return TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET;
-                }
-        }
     }
 
     /** What {@code getExtraKeysBlurRadius} answers for one page, a negative id for the wall (ADR 0015). */

@@ -18,13 +18,9 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
-import androidx.core.content.ContextCompat;
-
-import com.google.android.material.color.MaterialColors;
 
 import com.termux.R;
 import com.termux.app.chrome.ChromeInk;
-import com.termux.app.chrome.ChromeShade;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.folder.FolderPanelInk;
@@ -37,8 +33,6 @@ import com.termux.app.launcher.popup.AnchoredMenuTheme;
 import com.termux.app.launcher.popup.MenuRow;
 import com.termux.app.launcher.popup.MenuRowFactory;
 import com.termux.app.launcher.popup.MenuSpec;
-import com.termux.app.material.M3;
-import com.termux.app.terminal.FloatTitlebarPolicy;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -164,9 +158,6 @@ final class HomeFolderPopup {
     }
 
     boolean isShowing() { return overlay != null && overlay.isOpen(); }
-
-    /** The folder on screen, while the popup is. */
-    int folderId() { return isShowing() ? folderId : 0; }
 
     /** Opens {@code folder}'s popup against {@code anchor}, replacing any one open. */
     void show(@NonNull LauncherWidgetRecord folder, @NonNull View anchor) {
@@ -301,9 +292,6 @@ final class HomeFolderPopup {
     private int resolveInk() {
         return FolderPanelInk.resolve(host.getContext(), theme, TINT_BASE);
     }
-
-    /** The title view of the popup on screen, for a rename that ended to draw the name again. */
-    @Nullable FolderRenameTitleView title() { return title; }
 
     void dismiss() {
         appMenu.dismiss();

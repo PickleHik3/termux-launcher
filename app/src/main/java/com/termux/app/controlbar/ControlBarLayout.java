@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import android.animation.ValueAnimator;
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RelativeLayout;
@@ -209,10 +210,14 @@ public final class ControlBarLayout {
     /** {@link #keyboardGoingDown} as {@link #ride} last saw it. */
     private boolean mGoingDownSeen;
     private boolean mSyncPosted;
+    private boolean mReleased;
     /** A pane is full screen (#426): the Workspaces reach over the bar's room. */
     private boolean mFullScreen;
     /** The stack's translation on the last frame it was drawn: what the bar rides on. */
     private float mStackTranslationPx;
+    /** Android's keyboard on that frame, from where the host is laid out for it, and what the host is shorter by. */
+    private float mImeLiftPx;
+    private int mImeTakePx;
     /** The bar's last ride, px from where it is laid out. */
     private float mRideTyPx;
     /** How far edit mode lifts the bar above its strip, px; 0 at rest. */
@@ -250,7 +255,7 @@ public final class ControlBarLayout {
         View.OnLayoutChangeListener relaid = (v, l, t, r, b, ol, ot, or, ob) -> {
             if (t != ot || b != ob) mRelaid = true;
         };
-        bar.view().getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        com.termux.app.window.LayoutWatch.follow(bar.view(), () -> {
             if (!mRelaid) return;
             mRelaid = false;
             rideAgain();
@@ -359,11 +364,51 @@ public final class ControlBarLayout {
         rideAgain();
     }
 
-    /** How much taller the Workspaces will be once a pane is full screen, px; 0 beside a rail, which gives width too. */
-    public int fullScreenGrowthPx() {
-        if (mFullScreen || mWorkspaces == null || mWorkspaces.getHeight() <= 0 || mBar.form().isRail()) return 0;
-        return Math.max(0, hostBottom() - ControlBarPlacement.workspacesBottomPx(true, stoodOnPx(), 0)
-            - mWorkspaces.getBottom());
+    /** How far above the host's bottom the Workspaces end once laid out as last asked for, px. */
+    public int workspacesFootPx() {
+        if (mWorkspaces == null
+            || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return 0;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
+        View room = roomAnchor();
+        if (params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0 || room == null)
+            return params.bottomMargin;
+        ViewGroup.MarginLayoutParams stand = (ViewGroup.MarginLayoutParams) room.getLayoutParams();
+        return stand.bottomMargin + stand.height + params.bottomMargin;
+    }
+
+    /**
+     * What the bar gives the Workspaces as a pane goes full screen, px at each side, into {@code out}. A
+     * rail's width is also what it takes again as the pane comes back; a row's height is told on the way in only.
+     */
+    public void fullScreenGrowth(@NonNull Rect out) {
+        out.setEmpty();
+        if (mWorkspaces == null || mWorkspaces.getHeight() <= 0) return;
+        if (mBar.form().isRail()) {
+            if (railLeft()) out.left = railRoomPx();
+            else out.right = railRoomPx();
+        } else if (!mFullScreen) {
+            out.bottom = Math.max(0, hostBottom() - ControlBarPlacement.workspacesBottomPx(true, stoodOnPx(), 0)
+                - mWorkspaces.getBottom());
+        }
+    }
+
+    /** What a rail takes of the pages' width, px; 0 for a row. */
+    private int railRoomPx() {
+        ControlBarForm form = mBar.form();
+        return form.isRail() ? railInsetPx(thicknessPx(form)) : 0;
+    }
+
+    /** How far the rail goes from its place to be off the screen, px; to the left below 0, 0 for a row. */
+    public int railAwayPx() {
+        int room = railRoomPx();
+        if (room == 0) return 0;
+        boolean left = railLeft();
+        return left ? -room - hostEdgeGapPx(true) : room + hostEdgeGapPx(false);
+    }
+
+    /** The gap between the bar's place and the launcher's keyboard, px; -1 where no keyboard as tall as the bar is up. */
+    public int keyboardGapPx() {
+        return mLauncher.launcherKeyboardShown() && stackDrawnPx() >= mBar.view().getHeight() ? marginPx() : -1;
     }
 
     /**
@@ -462,7 +507,7 @@ public final class ControlBarLayout {
         int bandHeight = peekTopPx() - mLauncher.keptBottomPx();
         boolean leaves = glides && !peekUnder() && !mLauncher.launcherKeyboardShown();
         mBar.glidePeek(leaves, shortPx, bandHeight <= 0 ? 1f : 1f - Math.min(1f, shortPx / (float) bandHeight));
-        boolean rides = KeyboardHandle.peekShown(mBar.keyboardHandleShown() || leaves,
+        boolean rides = KeyboardHandle.peekShown(mBar.keyboardStripStands() || leaves,
             mLauncher.launcherKeyboardShown(), translationPx);
         float ty = 0f;
         float above = -1f;
@@ -748,6 +793,14 @@ public final class ControlBarLayout {
         strip.setLayoutParams(params);
     }
 
+    /**
+     * The bar's activity is going. {@code recreate()} keeps the window, so a pass still posted would
+     * find the next activity's views in it, and dress that keyboard for this one.
+     */
+    public void release() {
+        mReleased = true;
+    }
+
     /** Asks for {@link #sync} after this frame, once. */
     public void post() {
         if (mSyncPosted) return;
@@ -841,6 +894,7 @@ public final class ControlBarLayout {
     /** Lays the bar, the Workspaces and the pages out for the form now; only what changed. */
     public void sync() {
         mSyncPosted = false;
+        if (mReleased) return;
         // What this pass lays out for: ride() posts the next pass only when going down flips.
         mGoingDownSeen = keyboardGoingDown();
         if (mGoingDownSeen) mBar.onKeyboardLeaving();
@@ -888,13 +942,25 @@ public final class ControlBarLayout {
         if (moved || before != form) mLauncher.barMoved();
     }
 
+    /** {@link #ride(float, float, int)} with Android's keyboard away. */
+    @androidx.annotation.VisibleForTesting
+    void ride(float translationPx) {
+        ride(translationPx, 0f, 0);
+    }
+
     /**
      * The stack was drawn {@code translationPx} from where it is laid out: a row rides on it. A
      * change of the launcher's keyboard, or a rest the bar is not laid out for yet, lays the bar
      * out after this frame; the ride draws it right meanwhile.
+     *
+     * <p>While Android's keyboard moves the host is laid out for the keyboard's end from the
+     * first frame, {@code imeTakePx} shorter with it up, and the keyboard is drawn {@code imeLiftPx}
+     * above that: less than 0 as it comes, more as it goes. The bar stands on it either way.
      */
-    public void ride(float translationPx) {
+    public void ride(float translationPx, float imeLiftPx, int imeTakePx) {
         mStackTranslationPx = translationPx;
+        mImeLiftPx = imeLiftPx;
+        mImeTakePx = imeTakePx;
         if (mLauncher.launcherKeyboardShown() != mTypingSeen) {
             mTypingSeen = mLauncher.launcherKeyboardShown();
             post();
@@ -919,6 +985,12 @@ public final class ControlBarLayout {
             rideSheet(restTranslationPx());
             ridePeek(translationPx);
             ridePills();
+            // What rode along with it hears once that it rides no more: a turn can come mid-ride.
+            if (mToldTopAbovePx != Integer.MIN_VALUE) {
+                mToldTopAbovePx = Integer.MIN_VALUE;
+                mToldOutlineTopAbovePx = Integer.MIN_VALUE;
+                mLauncher.barRode();
+            }
             tellDockCover();
             return;
         }
@@ -942,15 +1014,23 @@ public final class ControlBarLayout {
             drawn = drawnStack - Math.max(held, floor);
         }
         int floor = drawnFloorPx();
+        float lift = mLauncher.stack().held() ? 0f : mImeLiftPx;
+        float below = ControlBarPlacement.imeBelowPx(drawnStack, drawn, lift);
+        // It sinks no further than where it stands with that keyboard away: the host's own bottom then.
+        float sunk = Math.min(below, mImeTakePx);
+        float stood = ControlBarPlacement.onImeTranslationPx(drawnStack, drawn, lift);
         mDrawnBottomAbovePx = ControlBarPlacement.bottomAbovePx(floor,
-            ControlBarPlacement.drawnStackPx(drawnStack, drawn), gap);
-        syncFoot(mDrawnBottomAbovePx, ControlBarPlacement.drawnStackPx(drawnStack, drawn));
+            ControlBarPlacement.drawnStackPx(drawnStack, stood), gap) - sunk;
+        // From there down to the keyboard, which is lower yet as it starts.
+        syncFoot(mDrawnBottomAbovePx + below, ControlBarPlacement.drawnStackPx(drawnStack, stood));
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
-            floor, drawnStack, drawn, gap);
+            floor, drawnStack, stood, gap) + sunk;
         mBar.ride(mRideTyPx);
         View handle = mBar.handleView();
+        // It keeps clear of Android's gesture, and as far above Android's keyboard wherever that is drawn.
+        int clear = mLauncher.gestureBottomPx() + Math.round(Math.max(0f, lift) - below);
         mBar.rideHandle(handle.getHeight() <= 0 ? 0f : FullScreenHandle.rideTyPx(hostBottom() - handle.getBottom(),
-            mDrawnBottomAbovePx, mLauncher.gestureBottomPx()));
+            mDrawnBottomAbovePx, clear));
         rideSearch(drawn);
         ridePeek(translationPx);
         // The same frame's keyboard share folds Home's top row: one number for both.
@@ -975,9 +1055,12 @@ public final class ControlBarLayout {
     private void rideSearch(float drawn) {
         View strip = mSearch;
         if (strip == null) return;
+        int stack = stackDrawnPx();
+        float lift = mLauncher.stack().held() ? 0f : mImeLiftPx;
         float ty = !mBar.form().ridesKeyboard() || strip.getHeight() <= 0 ? 0f
-            : ControlBarPlacement.rideTyPx(hostBottom() - strip.getBottom(), floorPx(),
-                stackDrawnPx(), drawn, mSearchGapPx);
+            : ControlBarPlacement.rideTyPx(hostBottom() - strip.getBottom(), floorPx(), stack,
+                ControlBarPlacement.onImeTranslationPx(stack, drawn, lift), mSearchGapPx)
+                + Math.min(ControlBarPlacement.imeBelowPx(stack, drawn, lift), mImeTakePx);
         if (strip.getTranslationY() != ty) strip.setTranslationY(ty);
     }
 
@@ -1063,11 +1146,12 @@ public final class ControlBarLayout {
     /**
      * The lowest the bar's drawn top goes while it rides the keyboard, above the host's bottom:
      * standing on Android's navigation (or the pill's band) at its gap, at its thinnest rows (the
-     * one row the fold ends on). A page laid out this low never ends above the bar mid-ride.
+     * one row the fold ends on). A page laid out this low never ends above the bar mid-ride. With
+     * Android's keyboard on its way up the host is shorter already, and the bar starts below it.
      */
     public int rideFloorAbovePx() {
         ControlBarForm form = mBar.form();
-        return floorPx() + marginPx()
+        return floorPx() + marginPx() - (mImeLiftPx < 0f ? mImeTakePx : 0)
             + Math.min(thicknessPx(form), thicknessPx(ControlBarForm.ONE_ROW, true));
     }
 
@@ -1102,10 +1186,16 @@ public final class ControlBarLayout {
         return Math.round(mDrawnBottomAbovePx) + roomPx(mBar.form());
     }
 
+    /** How far above its rest Android's keyboard has the bar on this frame, px; below 0 while that comes up. */
+    public float imeRidePx() {
+        return mImeLiftPx == 0f || !mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx) ? 0f
+            : mDrawnBottomAbovePx - settledBottomPx(marginPx());
+    }
+
     /** The bar, the stack or the host was laid out again: the bar rides the stack's last frame from there. */
     private void rideAgain() {
         if (mBar.view().getHeight() <= 0 && mSearch == null) return;
-        ride(mStackTranslationPx);
+        ride(mStackTranslationPx, mImeLiftPx, mImeTakePx);
     }
 
     /**
@@ -1672,10 +1762,10 @@ public final class ControlBarLayout {
 
     /**
      * Whether the keyboard's peek card stands under the bar: a Workspace's row with the handle
-     * shown. Home counts as soon as the desktop has it in front ({@link #homeAnywhere}).
+     * shown, or on its way down with the bar. Home counts as soon as the desktop has it in front ({@link #homeAnywhere}).
      */
     private boolean peekUnder() {
-        return !homeAnywhere() && !mBar.form().isRail() && mBar.keyboardHandleShown();
+        return !homeAnywhere() && !mBar.form().isRail() && mBar.keyboardStripStands();
     }
 
     /** The bar's drawn bottom and the stack drawn under it the foot was last told, above the host's bottom. */

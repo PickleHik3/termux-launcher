@@ -182,7 +182,6 @@ public final class ReadingGlyphs {
     @Nullable public com.termux.app.statusbar.TopPaneMediaState mediaState() { return mMediaState; }
 
     public int gpu() { return mGpu; }
-    public int gpuStep() { return mGpuStep; }
     @NonNull public String gpuText() { return mGpuText; }
     @NonNull public String mediaTitle() { return mMediaTitle; }
 

@@ -32,7 +32,6 @@
     <string name="settings_home_layout_locked_summary">Evita mover ícones e widgets sem querer. Os toques ainda os abrem.</string>
     <string name="home_layout_locked_refusal">O Início está travado. Toque em um ponto vazio e segure para destravar.</string>
     <string name="home_layout_locked_refusal_editing">O Início está travado. Destrave em Configurações › Início.</string>
-    <string name="assistant_page_added">Página do Assistente adicionada</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Excluir todos os chats</string>
     <string name="tai_chats_none">Nenhum chat</string>
@@ -48,7 +47,6 @@
         <item quantity="other">Todos os %d chats são removidos deste celular. Isso não pode ser desfeito.</item>
     </plurals>
     <string name="tai_delete_all_chats_confirm">Excluir tudo</string>
-    <string name="page_overview_undo">Desfazer</string>
     <string name="page_overview_menu_set_home">Definir como inicial</string>
     <string name="page_overview_menu_rename">Renomear</string>
     <string name="page_overview_menu_remove">Remover</string>

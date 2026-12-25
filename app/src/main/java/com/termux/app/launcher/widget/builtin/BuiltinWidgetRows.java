@@ -14,7 +14,6 @@ import com.termux.app.chrome.wallpaper.CardRows;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -39,8 +38,9 @@ public final class BuiltinWidgetRows {
     private static final String[] KEYS = {BuiltinWidgetGlass.CONFIG_KEY, ClockWidgetSettings.KEY_FACE,
         ClockWidgetSettings.KEY_WEIGHT, ClockWidgetSettings.KEY_SECONDS, ClockWidgetSettings.KEY_SHOW_DATE,
         ClockWidgetSettings.KEY_SHOW_ALARM, ClockWidgetSettings.KEY_24_HOUR, ClockWidgetSettings.KEY_ZONE1,
-        ClockWidgetSettings.KEY_ZONE2, CalendarWidgetSupport.KEY_VIEW, NotesWidgetView.KEY_PATH,
-        NotesWidgetView.KEY_FILES, TerminalWidgetView.KEY_EFFECT};
+        ClockWidgetSettings.KEY_ZONE2, CalendarDesign.KEY_SQUARE, CalendarDesign.KEY_WIDE,
+        NotesWidgetView.KEY_PATH, NotesWidgetView.KEY_FILES, TerminalWidgetView.KEY_EFFECT,
+        TerminalWidgetView.KEY_OUTLINE};
 
     @NonNull private final CardRows mKit;
     @NonNull private final Widget mWidget;
@@ -135,8 +135,8 @@ public final class BuiltinWidgetRows {
     private void addSwitch(@NonNull Context context, @NonNull LinearLayout group,
                            @NonNull BuiltinWidgetView.ConfigField field) {
         CompoundButton toggle = mKit.switchRow(context, group, field.label);
-        CompoundButton.OnCheckedChangeListener changed = (button, checked) -> mWidget.set(field.key,
-            checked ? BuiltinWidgetView.ConfigField.ON : BuiltinWidgetView.ConfigField.OFF);
+        CompoundButton.OnCheckedChangeListener changed = (button, checked) ->
+            mWidget.set(field.key, switched(field, checked, mWidget.settings()));
         toggle.setOnCheckedChangeListener(changed);
         mShow.add(() -> {
             boolean on = BuiltinWidgetView.ConfigField.ON.equals(value(field));
@@ -145,6 +145,16 @@ public final class BuiltinWidgetRows {
             toggle.setChecked(on);
             toggle.setOnCheckedChangeListener(changed);
         });
+    }
+
+    /**
+     * What a switch put {@code on} stores among {@code settings}: its answer, or nothing where that
+     * is what it holds by itself and that moves with another setting, so it follows that again.
+     */
+    @NonNull
+    static String switched(@NonNull BuiltinWidgetView.ConfigField field, boolean on, @NonNull Bundle settings) {
+        String answer = on ? BuiltinWidgetView.ConfigField.ON : BuiltinWidgetView.ConfigField.OFF;
+        return field.fallbackMoves() && answer.equals(field.fallbackIn(settings)) ? "" : answer;
     }
 
     private void addChoice(@NonNull Context context, @NonNull LinearLayout group,

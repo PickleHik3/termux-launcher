@@ -52,7 +52,7 @@ public final class AzFloatingStripPolicy {
 
     /**
      * How far past a slot's boundary the finger must travel before the focus moves on. Mirrors
-     * {@code AzScrubRowView.LETTER_SLOT_HYSTERESIS_RATIO}, because it is the same thumb.
+     * {@link AzLetterTrack#SLOT_HYSTERESIS_RATIO}, because it is the same thumb.
      */
     public static final float SLOT_HYSTERESIS_RATIO = 0.22f;
 
@@ -127,10 +127,6 @@ public final class AzFloatingStripPolicy {
         public float slotCenterX(int slot) {
             int bounded = Math.max(0, Math.min(Math.max(0, slotCount - 1), slot));
             return left + (iconSizePx * 0.5f) + (slotPitchPx() * bounded);
-        }
-
-        public float slotLeft(int slot) {
-            return slotCenterX(slot) - (iconSizePx * 0.5f);
         }
 
         public boolean isEmpty() {

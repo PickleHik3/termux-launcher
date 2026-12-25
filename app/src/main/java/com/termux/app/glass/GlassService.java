@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.view.View;
+import android.view.ViewTreeObserver;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -29,15 +30,26 @@ import java.util.Set;
  *
  * <p>Kinds change only on a policy event ({@link #setLiveOn}, {@link #setMemoryShort}, a Live slot
  * freeing), applied at once: the change books a frame, and that frame's glass commit, the frame
- * table's last step, re-dresses each surface whose kind moved, back to front. The same commit then records the Live layers ({@link LiveCore}); while a Live
- * picture is held it is armed to run on every drawn frame, so at rest, with nothing drawing, it
- * costs nothing.</p>
+ * table's last step, re-dresses each surface whose kind moved: those that lost Live first, so the
+ * recorder has their room, then the rest, each back to front. The same commit then records the Live
+ * layers ({@link LiveCore}); while a Live picture is held it is armed to run on every drawn frame,
+ * so at rest, with nothing drawing, it costs nothing.</p>
  */
 public final class GlassService {
 
     /** A surface putting up the kind it was granted: its picture, or its stored frame. */
     public interface Redress {
         void onGranted(@NonNull GlassKind kind);
+    }
+
+    /**
+     * A surface shown at another size than it is laid out at while something moves it (a pane on its
+     * way): what stands beneath other glass is the box shown, from its own top left corner.
+     */
+    public interface ShownBox {
+        int shownWidthPx();
+
+        int shownHeightPx();
     }
 
     /** The Live core: records the Live surfaces' layers for the frame being drawn. */
@@ -187,12 +199,21 @@ public final class GlassService {
             : mInk.face(screenRect, opacity, tintRgb);
     }
 
-    /** Makes {@code service} the glass service of every surface in {@code decor}'s window. */
+    /**
+     * Makes {@code service} the glass service of every surface in {@code decor}'s window. A recreated
+     * activity gets the window of the one before, whose service the layouts stop telling here.
+     */
     public static void install(@NonNull View decor, @Nullable GlassService service) {
+        ViewTreeObserver layouts = decor.getViewTreeObserver();
+        Object before = decor.getTag(R.id.glass_service);
+        if (before instanceof GlassService)
+            layouts.removeOnGlobalLayoutListener(((GlassService) before).mOnLayout);
         decor.setTag(R.id.glass_service, service);
-        // A layout may put glass beneath glass, or take it away: looked at once the window rests.
-        if (service != null) decor.getViewTreeObserver().addOnGlobalLayoutListener(service::beneathMayMove);
+        if (service != null) layouts.addOnGlobalLayoutListener(service.mOnLayout);
     }
+
+    /** A layout may put glass beneath glass, or take it away: looked at once the window rests. */
+    private final ViewTreeObserver.OnGlobalLayoutListener mOnLayout = this::beneathMayMove;
 
     /** The glass service of the window {@code view} is in; null before one is installed or off a window. */
     @Nullable
@@ -520,7 +541,8 @@ public final class GlassService {
      * At rest: every surface whose route follows what is beneath it is told whether only the ground
      * is there, a policy event when any moved. Only while Live is on (routes matter to a Live grant
      * alone) and never while the wall moves; a surface not shown or not laid out is not looked at,
-     * and keeps its own route.
+     * and keeps the route it has: the Dock comes back from full screen as it went, and goes live
+     * only where glass has come beneath it ({@link #promoteEntering}).
      */
     @androidx.annotation.VisibleForTesting
     void checkBeneath() {
@@ -535,7 +557,10 @@ public final class GlassService {
             GlassRegistry.Routing routing = mRegistry.routingAt(i);
             if (!routing.followsBeneath) continue;
             View surface = mRegistry.entryAt(i).view;
-            if (!surface.isShown() || !surface.isLaidOut()) continue;
+            if (!surface.isShown() || !surface.isLaidOut()) {
+                if (mRegistry.clearBeneathAt(i)) clear.add(mRegistry.entryAt(i).element);
+                continue;
+            }
             if (!glassBeneath(surface, routing.marginPx, core, null)) clear.add(mRegistry.entryAt(i).element);
         }
         mRegistry.setClearBeneath(clear);
@@ -622,9 +647,12 @@ public final class GlassService {
             if (layer != null && mRegistry.entryAt(j).layer.ordinal() > layer.ordinal()) continue;
             if (other.getRootView() != surface.getRootView() || isWithin(other, surface)) continue;
             other.getLocationInWindow(mBeneathAt);
+            ShownBox box = other instanceof ShownBox ? (ShownBox) other : null;
+            int width = box == null ? other.getWidth() : box.shownWidthPx();
+            int height = box == null ? other.getHeight() : box.shownHeightPx();
             View window = surface.getRootView();
             if (!GlassRoutePolicy.reads(left, top, right, bottom, marginPx, mBeneathAt[0],
-                    mBeneathAt[1], mBeneathAt[0] + other.getWidth(), mBeneathAt[1] + other.getHeight(),
+                    mBeneathAt[1], mBeneathAt[0] + width, mBeneathAt[1] + height,
                     window.getWidth(), window.getHeight())) {
                 continue;
             }
@@ -837,6 +865,7 @@ public final class GlassService {
     void commit() {
         lookForEntering();
         redressMoved(null);
+        mRegistry.settled();
         // Surfaces that need a word every drawn frame, back to front: after the re-dress, so a
         // surface put up this frame is the one visited.
         for (int i = 0; i < mRegistry.size(); i++) {

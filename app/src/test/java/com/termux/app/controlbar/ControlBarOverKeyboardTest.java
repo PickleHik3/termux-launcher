@@ -63,6 +63,9 @@ public class ControlBarOverKeyboardTest {
     private int barMoves;
     private int barRides;
     private Place front = Place.workspace(1);
+    private boolean homeKeepsKeyboardUp;
+    /** The handle in the keyboard's glass, as the keyboard was last told of it. */
+    private boolean gripShown;
     /** Docked, the launcher's keyboard wearing plain glass the bar's sheet can stand for. */
     private boolean dockedOnSheet;
     private final List<Runnable> posted = new ArrayList<>();
@@ -435,7 +438,14 @@ public class ControlBarOverKeyboardTest {
         }
     }
 
-    private static final class FakeHost implements ControlBar.Host {
+    private final class FakeHost implements ControlBar.Host {
+        @NonNull @Override public KeyboardHandle.Listener keyboardHandle() {
+            return new KeyboardHandle.Listener() {
+                @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
+                @Override public boolean homeKeepsKeyboardUp() { return homeKeepsKeyboardUp; }
+                @Override public void shownChanged() { gripShown = bar != null && bar.keyboardGripShown(); }
+            };
+        }
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }
         @Override public void showHomePage(int page) { }
@@ -450,6 +460,43 @@ public class ControlBarOverKeyboardTest {
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { }
+    }
+
+    /** Turned sideways as Android's keyboard moved, the search strip on the Dock kept the ride's last offset. */
+    @Test public void aBarTurnedToARailMidRideSaysOnceThatItRidesNoMore() {
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setForm(ControlBarForm.ONE_ROW);
+        settle();
+        layout.ride(KEYBOARD, 120f, 0);
+        assertTrue(layout.imeRidePx() > 0f);
+
+        bar.setForm(ControlBarForm.RAIL);
+        int rides = barRides;
+        layout.ride(KEYBOARD, 100f, 0);
+        assertEquals(rides + 1, barRides);
+        assertEquals(0f, layout.imeRidePx(), 0f);
+        layout.ride(KEYBOARD, 80f, 0);
+        assertEquals("a rail has nothing more to say", rides + 1, barRides);
+    }
+
+    /** Typing in a terminal on Home, the keyboard had nothing on it to swipe down. */
+    @Test public void homesKeyboardHasItsHandleAndLeavesNoCard() {
+        for (ControlBarForm form : new ControlBarForm[] {ControlBarForm.ONE_ROW, ControlBarForm.RAIL}) {
+            front = Place.workspace(1);
+            bar.setForm(form);
+            bar.onFrontChanged();
+            front = Place.home(0);
+            bar.onFrontChanged();
+            assertTrue(form + ": the keyboard is told of its handle", gripShown);
+            assertFalse(form + ": no card is left for a keyboard put away", bar.keyboardStripStands());
+        }
+        bar.setUnderSheet(true);
+        assertFalse("the drawer's sheet has its own", gripShown);
+        bar.setUnderSheet(false);
+        assertTrue(gripShown);
+        homeKeepsKeyboardUp = true;
+        assertFalse("nothing to put away with where Home keeps it up", bar.keyboardGripShown());
     }
 
     @Test public void theKeyboardHandleFollowsTheFormBothWays() {

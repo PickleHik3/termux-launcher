@@ -125,6 +125,15 @@ ends stay, and the A–Z letters stop at 80%. Stored as `bar.rail_size`, 60 to 1
 shipped. Code: `RailSize`, `BarDrawKit.setScale`.
 _Avoid_: rail scale, landscape icon size
 
+**Side Dock that scrolls** (decided 2026-12-25):
+What a side Dock does when a keyboard leaves it too short: its buttons close up while each keeps
+24 dp, room for a thumb, and below that it scrolls, the last button in view cut in half. Then up and down
+on it scroll and never move the screen, from the window marks too; sideways still moves windows, and a
+button's own swipe-up works once the last button is in view. The A–Z letters keep every touch, so they leave
+one button's room beside them. Code: `DockButtonRows.railGrid`, `RailScroll`,
+`DockSwipePolicy.scrolls`.
+_Avoid_: overflow, rail paging
+
 **Page line** (decided 2026-12-23):
 How the **Apps** item marks its pages: its own bottom border, the page in front's stretch lit in the
 accent and travelling with the swipe. With Background off it stands on a thin line where that border would
@@ -193,10 +202,11 @@ Code: `KeyboardOwner`.
 _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 
 **Keyboard handle** (replaced the keyboard pill 2026-12-03):
-On a **Workspace**, a short hairline at the top centre of the launcher keyboard's own glass, in a
-thin band above its keys. A press thickens it and lights it in the accent; a tap hides the
+On a **Workspace** and on **Home** (there since 2026-12-25), a short hairline at the top centre of the
+launcher keyboard's own glass, in a thin band above its keys. A press thickens it and lights it in the accent; a tap hides the
 keyboard, a drag moves the keyboard with the finger and settles it up or down. Only a touch that starts on the handle is
-the handle's; the top row's keys keep theirs. Not on Home, nor on a floating keyboard. Code:
+the handle's; the top row's keys keep theirs. Not on a Home that keeps its keyboard up, nor on a
+floating keyboard, which has its own; only a Workspace leaves the **peek card**. Code:
 `KeyboardHandle`, `KeyboardGrip` (`com.termux.app.controlbar`).
 _Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
 

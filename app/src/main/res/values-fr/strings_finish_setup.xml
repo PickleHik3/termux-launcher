@@ -8,5 +8,7 @@
     </plurals>
     <string name="finish_setup_linux_message">À installer : %1$s.</string>
     <string name="finish_setup_graphics_add_on">module graphique</string>
+    <string name="finish_setup_graphics_test">Tester le mode graphique des applis Linux</string>
+    <string name="finish_setup_graphics_test_message">Le test trouve le mode graphique le plus fluide pour les applis Linux sur ce téléphone. Environ 5 minutes.</string>
     <string name="finish_setup_hide">Ne plus afficher</string>
 </resources>

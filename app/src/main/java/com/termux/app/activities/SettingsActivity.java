@@ -19,21 +19,14 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
-import androidx.preference.ListPreference;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
-import androidx.preference.PreferenceGroup;
-import androidx.preference.PreferenceManager;
-import androidx.preference.PreferenceScreen;
 import com.termux.R;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsMotion;
 import com.termux.app.fragments.settings.SettingsMotionPolicy;
 import com.termux.app.fragments.settings.SettingsTransitions;
-import com.termux.app.fragments.settings.SettingsMaterialDialogs;
 import com.termux.app.fragments.settings.SettingsRowRing;
-import com.termux.app.fragments.settings.SettingsSearchPreference;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.fragments.settings.SettingsUnsavedChanges;
 import com.termux.app.fragments.settings.trmx.TrmxSettings;
@@ -248,6 +241,13 @@ public class SettingsActivity extends AppCompatActivity implements
         } else {
             updateTitleForCurrentStack();
         }
+    }
+
+    @Override
+    protected void onTitleChanged(CharSequence title, int color) {
+        super.onTitleChanged(title, color);
+        androidx.appcompat.widget.Toolbar toolbar = findViewById(com.termux.shared.R.id.toolbar);
+        if (toolbar != null) ToolbarTitleFit.apply(toolbar);
     }
 
     @Override
@@ -532,77 +532,14 @@ public class SettingsActivity extends AppCompatActivity implements
             SettingsMotionPolicy.Move.JUMP, null, shown);
     }
 
-    /**
-     * A search result: its page opens in the tree (the path from its section down, so Back walks
-     * up), scrolled to the row, which rings once. Whatever was open, the search screen included,
-     * gives way to it.
-     */
-    public void openSearchResult(@NonNull String screenClass, @Nullable String key) {
-        List<SettingsTree.Screen> path = SettingsTree.path(screenClass);
-        if (path.isEmpty()) return;
-        hideKeyboard();
-        if (path.get(path.size() - 1).door) {
-            // A row edit mode holds: the editor opens over the launcher on its card.
-            startActivity(com.termux.app.fragments.settings.termux.SettingsEditorDoors.editorIntent(
-                this, com.termux.app.fragments.settings.termux.SettingsEditorDoors.cardForSearchKey(key),
-                com.termux.app.surfaces.EditorDoor.SETTINGS_SEARCH));
+    private void updateTitleForCurrentStack() {
+        Fragment shown = getSupportFragmentManager().findFragmentById(R.id.settings);
+        CharSequence own = shown instanceof com.termux.app.fragments.settings.SettingsPageTitle
+            ? ((com.termux.app.fragments.settings.SettingsPageTitle) shown).settingsPageTitle() : null;
+        if (own != null) {
+            setTitle(own);
             return;
         }
-        jumpTo(path, key);
-    }
-
-    /**
-     * Replaces whatever is open with {@code path} (a section's page down to one of its screens),
-     * the last one scrolled to {@code key}. The screen on show fades through to the last one; the
-     * screens between are pushed paired with shared-axis motion, so Back walks up the tree as if
-     * the reader had come down it. One batch: nothing in between is drawn.
-     */
-    private void jumpTo(@NonNull List<SettingsTree.Screen> path, @Nullable String key) {
-        if (askAboutUnsavedChanges()) return;
-        FragmentManager fm = getSupportFragmentManager();
-        boolean instant = SettingsMotion.isInstant(this);
-        Fragment visible = fm.findFragmentById(R.id.settings);
-        // The base stays under the new stack: paired with its first screen, it slides back in
-        // when Back reaches it.
-        Fragment out = fm.getBackStackEntryCount() == 0 ? visible : fm.findFragmentByTag(screenTag(0));
-        mPushedScreens.clear();
-        fm.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
-        for (int i = 0; i < path.size(); i++) {
-            SettingsTree.Screen screen = path.get(i);
-            Bundle args = null;
-            if (i == path.size() - 1 && key != null) {
-                args = new Bundle();
-                args.putString(EXTRA_SCROLL_TO_KEY, key);
-            }
-            out = pushScreen(loadScreenClass(screen.className), screen.titleRes, null, args,
-                SettingsMotionPolicy.Move.PUSH, null, out);
-        }
-        // After the pairing above, which may have given the base (when it is the visible one)
-        // a slide: the screen on show fades through.
-        if (visible != null) SettingsTransitions.leaveByJump(this, visible, instant);
-        if (out != null) SettingsTransitions.arriveByJump(this, out, instant);
-        fm.executePendingTransactions();
-    }
-
-    @SuppressWarnings("unchecked")
-    @NonNull
-    private Class<? extends Fragment> loadScreenClass(@NonNull String className) {
-        try {
-            return (Class<? extends Fragment>) getClassLoader().loadClass(className);
-        } catch (ClassNotFoundException e) {
-            // SettingsTreeTest holds every name in the tree to an existing class.
-            throw new IllegalStateException(className, e);
-        }
-    }
-
-    private void hideKeyboard() {
-        android.view.inputmethod.InputMethodManager ime = (android.view.inputmethod.InputMethodManager)
-            getSystemService(Context.INPUT_METHOD_SERVICE);
-        View focus = getCurrentFocus();
-        if (ime != null && focus != null) ime.hideSoftInputFromWindow(focus.getWindowToken(), 0);
-    }
-
-    private void updateTitleForCurrentStack() {
         if (mPushedScreens.isEmpty()) {
             setTitle(R.string.title_activity_termux_settings);
             return;

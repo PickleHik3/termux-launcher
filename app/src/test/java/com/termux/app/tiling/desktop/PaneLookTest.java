@@ -12,6 +12,19 @@ public class PaneLookTest {
         assertEquals(28f, PaneLook.cornerPx(14, 2f, 400, 600), 0f);
     }
 
+    /** Halves of two fades laid over each other let the wallpaper through: the middle of the way was darker than its ends. */
+    @Test public void aGroundComingInBehindWhatFadesCoversTheSameAllTheWay() {
+        for (float opacity : new float[] {0f, 0.4f, 0.8f, 1f}) {
+            for (float shown = 1f; shown > 0f; shown -= 0.125f) {
+                float ground = opacity * PaneLook.groundBehind(shown, opacity);
+                assertEquals("opacity " + opacity + " at " + shown, opacity,
+                    1f - (1f - ground) * (1f - opacity * shown), 1e-4f);
+            }
+            assertEquals("none behind what shows whole", 0f, PaneLook.groundBehind(1f, opacity), 0f);
+            assertEquals("whole once it is gone", 1f, PaneLook.groundBehind(0f, opacity), 0f);
+        }
+    }
+
     @Test public void aPaneWithNoSizeYetHasNoRadius() {
         assertEquals(0f, PaneLook.cornerPx(14, 2f, 0, 0), 0f);
     }
@@ -52,11 +65,6 @@ public class PaneLookTest {
         assertEquals(0, PaneLook.glassAlpha(0));
         assertEquals(255, PaneLook.glassAlpha(100));
         assertEquals(255, PaneLook.glassAlpha(300));
-    }
-
-    @Test public void theRimColourNamesAreTheDeclarations() {
-        assertEquals(com.termux.shared.termux.settings.registry.SettingDeclarations.WINDOWS_RIM_COLOUR.choices,
-            PaneLook.RIM_COLOURS);
     }
 
     @Test public void theFingerprintChangesWithAnythingTheFramesWear() {

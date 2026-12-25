@@ -3,7 +3,6 @@ package com.termux.app.chrome.wallpaper;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
-import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.ViewConfiguration;
@@ -36,11 +35,7 @@ import com.termux.app.things.ThingProvider;
 import com.termux.shared.logger.Logger;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.util.Collections;
 import java.util.List;
@@ -347,7 +342,6 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
     /** The highest step number and share this make has shown: neither goes back within a make. */
     private int mStepHigh;
     private float mShareHigh;
-    @NonNull private final Rect mBox = new Rect();
     @NonNull private final float[] mPoint = new float[2];
     @NonNull private final float[] mPhotoPoint = new float[2];
 
@@ -432,12 +426,6 @@ public final class DepthEffects implements ThingProvider, AddTarget, EditWallpap
 
     public DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper) {
         this(context, host, wallpaper, realMaker(context.getApplicationContext()), realPlanes(), TAPS, REAL_WRITES);
-    }
-
-    @VisibleForTesting
-    DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
-                 @NonNull Maker maker, @NonNull Planes planes, @NonNull Executor taps) {
-        this(context, host, wallpaper, maker, planes, taps, REAL_WRITES);
     }
 
     @VisibleForTesting

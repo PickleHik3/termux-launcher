@@ -22,8 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Clock (ticket #112, spec #101): one widget on eight clock faces — the station dial, the
- * Libron numerals, and the status bar's six through the shared renderer. It grows by span: the
+ * The Clock (ticket #112, spec #101): one widget on nine clock faces — the station dial, the
+ * Bauhaus dial, the Libron numerals, and the status bar's six through the shared renderer. It grows by span: the
  * time at 1×1, the date from 2×1, the next alarm from 2×2. The face, Minimal's weight, the seconds
  * and 24-hour time are set in its gear; a new Clock starts on the bar's face and 12/24-hour
  * setting ({@link ClockWidgetSettings#initial}), and the two are independent after that. The old
@@ -140,11 +140,6 @@ public class ClockWidgetView extends BuiltinWidgetView {
             ClockWidgetSettings.is24Hour(settings, DateFormat.is24HourFormat(context)), false, true,
             ZonedDateTime.now());
         return face;
-    }
-
-    /** The date as the Clock writes it under the time. */
-    @NonNull public static CharSequence stillDate() {
-        return ClockWidgetSupport.date("EEEdMMM", ZonedDateTime.now());
     }
 
     // ----- layouts --------------------------------------------------------------------------

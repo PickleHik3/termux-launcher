@@ -321,20 +321,6 @@ public final class AppDrawerCategoryList {
         return new AppDrawerCategoryList(list, nextDescriptions, pending, nextRemoved);
     }
 
-    /** Moves a category to just before {@code beforeSlug} (null: last, above Other). */
-    @NonNull
-    public AppDrawerCategoryList moved(@NonNull String slug, @Nullable String beforeSlug) {
-        AppDrawerCategory current = fromSlug(slug);
-        if (current == null || slug.equals(beforeSlug)) return this;
-        List<AppDrawerCategory> list = new ArrayList<>(categories);
-        list.remove(current);
-        AppDrawerCategory before = fromSlug(beforeSlug == null ? AppDrawerCategory.OTHER.slug : beforeSlug);
-        int at = before == null ? -1 : list.indexOf(before);
-        if (at < 0) list.add(current);
-        else list.add(at, current);
-        return new AppDrawerCategoryList(list, descriptions, pending, removed);
-    }
-
     /**
      * The slug a name is stored under: lower-case letters and digits in any script, with every run
      * of anything else one underscore. "Kuwait services" is {@code kuwait_services}.

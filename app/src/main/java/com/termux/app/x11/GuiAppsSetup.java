@@ -308,7 +308,8 @@ public final class GuiAppsSetup {
         @NonNull
         String install(@NonNull String packages) {
             return this == APT
-                ? "DEBIAN_FRONTEND=noninteractive apt-get install -y " + packages
+                ? "DEBIAN_FRONTEND=noninteractive apt-get install -y "
+                    + com.termux.app.install.InstallScript.KEEP_NO_DOWNLOADS + " " + packages
                 : "pacman -S --needed --noconfirm " + packages;
         }
     }
@@ -777,11 +778,5 @@ public final class GuiAppsSetup {
     @NonNull
     static String singleQuote(@NonNull String value) {
         return "'" + value.replace("'", "'\\''") + "'";
-    }
-
-    /** Every starter app, in the order the screen lists them. */
-    @NonNull
-    public static List<StarterApp> starterApps() {
-        return Collections.unmodifiableList(Arrays.asList(StarterApp.values()));
     }
 }

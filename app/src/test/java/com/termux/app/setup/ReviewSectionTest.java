@@ -1,13 +1,12 @@
 package com.termux.app.setup;
 
-import android.app.ActivityManager;
-import com.termux.app.settings.EffectsPreset;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
+import android.os.Looper;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +15,8 @@ import android.widget.TextView;
 import com.termux.R;
 import com.termux.app.chrome.wallpaper.SetupWallpaper;
 import com.termux.app.chrome.wallpaper.TrmxWallpapers;
+import com.termux.app.install.PackageEstimate;
+import com.termux.app.install.PackageEstimates;
 import com.termux.app.look.TrmxLooks;
 import com.termux.app.wall.UseAs;
 
@@ -79,6 +80,28 @@ public class ReviewSectionTest {
         says(true, R.string.first_setup_shell_stock_title);
     }
 
+    /** The Trmx setup is nearly all of a first download, and it was the one row without a size. */
+    @Test
+    public void theTrmxSetupSaysItsSize() {
+        PackageEstimates.Source real = PackageEstimates.source;
+        PackageEstimates.source = (app, packages) -> new PackageEstimate(PackageEstimate.State.SIZED,
+            20_000_000L, 100_000_000L);
+        PackageEstimates.get().forget();
+        try {
+            state.picks().trmxShell = true;
+            long until = System.currentTimeMillis() + 5_000;
+            while (!review().contains("19 MB") && System.currentTimeMillis() < until) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                Thread.yield();
+            }
+            String said = review();
+            assertTrue(said, said.contains("19 MB"));
+        } finally {
+            PackageEstimates.source = real;
+            PackageEstimates.get().forget();
+        }
+    }
+
     @Test
     public void goingBackToChangeAChoiceUpdatesTheSummary() {
         state.picks().trmxShell = true;
@@ -110,30 +133,6 @@ public class ReviewSectionTest {
         says(false, R.string.first_launch_review_key);
         says(false, R.string.first_launch_perm_microphone);
         says(false, R.string.first_launch_perm_home_app);
-    }
-
-    @Test
-    public void aWeakPhoneIsAskedWhichEffectsToStartOnAndNobodyElseIs() {
-        phoneWithRam(3);
-        state = new SetupState(context, false);
-        says(true, R.string.effects_title);
-        says(true, R.string.effects_balanced_line_no_glass);
-        says(false, R.string.effects_full);
-
-        state.picks().effects = EffectsPreset.Level.LOW_MEMORY;
-        says(true, R.string.effects_low_memory_line);
-
-        state = new SetupState(context, true);
-        says(false, R.string.effects_title);
-        phoneWithRam(12);
-        state = new SetupState(context, false);
-        says(false, R.string.effects_title);
-    }
-
-    private void phoneWithRam(int gib) {
-        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-        info.totalMem = gib * DeviceTier.GIB;
-        Shadows.shadowOf(context.getSystemService(ActivityManager.class)).setMemoryInfo(info);
     }
 
     /** Setup used to end with the old launcher still on the Home button: nobody scrolled to the row. */

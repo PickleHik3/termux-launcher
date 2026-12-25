@@ -50,7 +50,7 @@
         app:title="@string/settings_full_screen_title"
         app:summary="@string/termux_fullscreen_summary" />
 
-    <!-- From the Home card (SettingsEditorDoors.cardForSearchKey). -->
+    <!-- From the Home card. -->
     <Preference
         app:key="app_launcher_home_icon_scale"
         app:persistent="false"
@@ -83,7 +83,7 @@
         app:key="wallpaper_parallax"
         app:persistent="false"
         app:title="@string/settings_wallpaper_parallax_title" />
-    <!-- From the Status bar card (SettingsEditorDoors.cardForSearchKey). -->
+    <!-- From the Status bar card. -->
     <Preference
         app:key="top_pane_clock_am_pm"
         app:persistent="false"
@@ -124,7 +124,7 @@
         app:key="status_widget_weather_fahrenheit"
         app:persistent="false"
         app:title="@string/settings_weather_fahrenheit_title" />
-    <!-- From the Terminal card (SettingsEditorDoors.cardForSearchKey). -->
+    <!-- From the Terminal card. -->
     <Preference
         app:key="terminal_cursor_trail_style"
         app:persistent="false"
@@ -161,7 +161,7 @@
         app:key="pane_focus_grows"
         app:persistent="false"
         app:title="@string/settings_pane_focus_grows_title" />
-    <!-- From the Keyboard card (SettingsEditorDoors.cardForSearchKey). -->
+    <!-- From the Keyboard card. -->
     <Preference
         app:key="in_app_keyboard_floating_width"
         app:persistent="false"

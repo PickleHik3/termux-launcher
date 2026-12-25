@@ -5,7 +5,6 @@ import android.app.Application;
 import android.os.Build;
 import android.os.Looper;
 
-import com.termux.app.launcher.home.HomePageTransition;
 import com.termux.app.wall.FirstDrawGate;
 
 import org.junit.Test;
@@ -32,7 +31,7 @@ public class WidgetPaneArrivalClockTest {
         activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         WidgetPaneView pane = new WidgetPaneView(activity);
         activity.setContentView(pane);
-        pane.setPageMotion(HomePageTransition.SLIDE, 1f);
+        pane.setPageMotion(1f);
         shadowOf(Looper.getMainLooper()).idle();
         assertTrue(pane.getWidth() > 0);
         return pane;

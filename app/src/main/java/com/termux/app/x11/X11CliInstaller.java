@@ -1,6 +1,7 @@
 package com.termux.app.x11;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -46,17 +47,12 @@ public final class X11CliInstaller {
 
     private static final String LOG_TAG = "X11CliInstaller";
 
-    /** Bumped whenever the written files change, so an upgrade rewrites them once. */
-    @VisibleForTesting static final int VERSION = 40;
-
     private static final String PREFIX = TermuxConstants.TERMUX_PREFIX_DIR_PATH;
     private static final String BIN_DIR = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
     private static final String LIBEXEC_DIR = PREFIX + "/libexec/termux-launcher/x11";
     private static final String LOADER_ASSET = "x11/loader.apk";
     private static final String GPU_SETUP_ASSET = "x11/x11-gpu-setup.sh";
 
-    static final String SERVER_SCRIPT_PATH = BIN_DIR + "/termux-x11";
-    static final String PREFERENCE_SCRIPT_PATH = BIN_DIR + "/termux-x11-preference";
     /** The script that tries every GPU profile on this phone and keeps the best. */
     public static final String GPU_SETUP_SCRIPT_PATH = BIN_DIR + "/termux-x11-gpu-setup";
     /**
@@ -98,7 +94,7 @@ public final class X11CliInstaller {
     public enum Result {
         /** The scripts are in place and ours. */
         INSTALLED,
-        /** Nothing to do: the same version is already written. */
+        /** Nothing to do: this APK has written them already. */
         UP_TO_DATE,
         /** Another {@code termux-x11} is installed; left alone. */
         FOREIGN_COMMAND,
@@ -118,6 +114,8 @@ public final class X11CliInstaller {
     @NonNull private final AssetSource assets;
     /** The window manager the user has configured, as the wrapper has to run it; may be empty. */
     @NonNull private final String windowManager;
+    /** The APK whose files these are, for the marker: see {@link #release}. */
+    @NonNull private final String release;
 
     @VisibleForTesting
     X11CliInstaller(@NonNull File binDir, @NonNull File libexecDir, @NonNull String applicationId,
@@ -128,21 +126,39 @@ public final class X11CliInstaller {
     @VisibleForTesting
     X11CliInstaller(@NonNull File binDir, @NonNull File libexecDir, @NonNull String applicationId,
                     @NonNull AssetSource assets, @NonNull String windowManager) {
+        this(binDir, libexecDir, applicationId, assets, windowManager, "test");
+    }
+
+    @VisibleForTesting
+    X11CliInstaller(@NonNull File binDir, @NonNull File libexecDir, @NonNull String applicationId,
+                    @NonNull AssetSource assets, @NonNull String windowManager, @NonNull String release) {
         this.binDir = binDir;
         this.libexecDir = libexecDir;
         this.applicationId = applicationId;
         this.assets = assets;
         this.windowManager = windowManager;
+        this.release = release;
     }
 
-    /** The installer for this launcher's own prefix. */
+    /** The installer for this launcher's own prefix. {@code release} matters to {@link #install} only. */
     @NonNull
-    static X11CliInstaller forPrefix(@NonNull Context context) {
+    private static X11CliInstaller forPrefix(@NonNull Context context, @NonNull String release) {
         Context app = context.getApplicationContext();
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app);
         return new X11CliInstaller(new File(BIN_DIR), new File(LIBEXEC_DIR), app.getPackageName(),
             name -> app.getAssets().open(name),
-            preferences == null ? "" : preferences.getX11WindowManager());
+            preferences == null ? "" : preferences.getX11WindowManager(), release);
+    }
+
+    /** Which APK wrote the files: any install or update rewrites them once, a rebuilt one included. */
+    @NonNull
+    private static String release(@NonNull Context app) {
+        try {
+            PackageInfo info = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+            return info.versionName + "/" + info.lastUpdateTime;
+        } catch (Exception e) {
+            return "unknown";
+        }
     }
 
     // ---- The static face the launcher uses -------------------------------------------------
@@ -152,18 +168,12 @@ public final class X11CliInstaller {
      * and report on it. Safe to call on every app start: an up-to-date install is one file read.
      */
     public static void installAsync(@NonNull Context context, @NonNull Consumer<Result> onResult) {
-        X11CliInstaller installer = forPrefix(context);
+        Context app = context.getApplicationContext();
         Handler main = new Handler(Looper.getMainLooper());
         EXECUTOR.execute(() -> {
-            Result result = installer.install();
+            Result result = forPrefix(app, release(app)).install();
             main.post(() -> onResult.accept(result));
         });
-    }
-
-    /** Take the commands back out, for a user who switches the display off. */
-    public static void uninstallAsync(@NonNull Context context) {
-        X11CliInstaller installer = forPrefix(context);
-        EXECUTOR.execute(installer::uninstall);
     }
 
     /**
@@ -400,7 +410,7 @@ public final class X11CliInstaller {
 
     /** True once this launcher's own commands are in place. */
     public static boolean isInstalled(@NonNull Context context) {
-        X11CliInstaller installer = forPrefix(context);
+        X11CliInstaller installer = forPrefix(context, "");
         return installer.serverScript().exists() && !installer.isForeignCommand();
     }
 
@@ -421,7 +431,7 @@ public final class X11CliInstaller {
         linkKeyboardData();
         writeWindowManagerScript();
         ensureDiversions();
-        String marker = MARKER_PREAMBLE + " v" + VERSION + " " + applicationId + "\n";
+        String marker = MARKER_PREAMBLE + " " + release + " " + applicationId + "\n";
         if (marker.equals(read(markerFile()))) {
             // The marker only says what we once wrote; a package that overwrote the script
             // after that must not go unnoticed.
@@ -462,28 +472,6 @@ public final class X11CliInstaller {
         } catch (Exception e) {
             Logger.logErrorExtended(LOG_TAG, "Failed to install the X11 commands: " + e.getMessage());
             return Result.FAILED;
-        }
-    }
-
-    void uninstall() {
-        removeDiversions();
-        if (isForeignCommand()) return;
-        File prefixDir = binDir.getParentFile();
-        if (prefixDir != null && isOurKeyboardDataLink(prefixDir)) {
-            File link = keyboardDataLink(prefixDir);
-            try {
-                Files.delete(link.toPath());
-            } catch (IOException e) {
-                Logger.logWarn(LOG_TAG, "Failed to remove " + link);
-            }
-        }
-        for (File file : new File[]{serverScript(), preferenceScript(), gpuSetupScript(),
-                imFocusScript(), wmScript(), loaderFile(), openboxRc(), markerFile()}) {
-            if (!file.exists() && !Files.isSymbolicLink(file.toPath())) continue;
-            file.setWritable(true, true);
-            if (!file.delete()) {
-                Logger.logWarn(LOG_TAG, "Failed to remove " + file);
-            }
         }
     }
 
@@ -541,27 +529,6 @@ public final class X11CliInstaller {
         }
     }
 
-    /** Remove exactly our two diversion entries; every other entry stays. */
-    private void removeDiversions() {
-        if (!isAptPrefix()) return;
-        File file = diversionsFile();
-        try {
-            List<String> lines = readDiversionLines(file);
-            boolean changed = false;
-            for (File command : divertedCommands()) {
-                String path = command.getAbsolutePath();
-                int at = diversionIndex(lines, path);
-                if (at >= 0 && DIVERSION_PACKAGE.equals(lines.get(at + 2))) {
-                    for (int i = 0; i < 3; i++) lines.remove(at);
-                    changed = true;
-                }
-            }
-            if (changed) writeDiversions(file, lines);
-        } catch (IOException e) {
-            Logger.logWarn(LOG_TAG, "Failed to remove our diversions: " + e.getMessage());
-        }
-    }
-
     /** The index of the entry that diverts {@code path}, or -1. Entries come in threes. */
     private static int diversionIndex(@NonNull List<String> lines, @NonNull String path) {
         for (int i = 0; i + 2 < lines.size(); i += 3) {
@@ -602,16 +569,6 @@ public final class X11CliInstaller {
         if (!script.exists()) return false;
         String content = read(script);
         return content == null || !content.contains(MARKER_PREAMBLE);
-    }
-
-    /**
-     * Upstream's {@code termux-x11.in} with our ids. The environment dance is upstream's and
-     * matters: the X server must not inherit the shell's linker environment, and an xstartup
-     * command has to be able to get it back.
-     */
-    @NonNull
-    static String serverScript(@NonNull String applicationId) {
-        return serverScript(applicationId, BIN_DIR + "/bash");
     }
 
     /**
@@ -784,16 +741,6 @@ public final class X11CliInstaller {
             + "done\n"
             + "TERMUX_X11_NICE_NAME=\"termux-x11 " + applicationId + " $*\"\n"
             + "[ -z \"$TERMUX_X11_FONT_PATH\" ] || set -- -fp \"$TERMUX_X11_FONT_PATH\" \"$@\"\n";
-    }
-
-    /**
-     * Upstream's {@code termux-x11-preference.in}, kept to its {@code app_process} path only. The
-     * {@code am broadcast} fallback it uses below sdk 34 cannot reach a receiver that is not
-     * exported, and the launcher's is not.
-     */
-    @NonNull
-    static String preferenceScript(@NonNull String applicationId) {
-        return preferenceScript(applicationId, BIN_DIR + "/bash");
     }
 
     /** {@link #preferenceScript(String)} with the shell spelled out; see the server script's. */

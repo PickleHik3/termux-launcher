@@ -14,10 +14,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.service.notification.StatusBarNotification;
 import android.text.Editable;
-import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.TextWatcher;
-import android.text.format.DateFormat;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -55,7 +53,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
@@ -406,8 +403,8 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        // Under Trmx the composer holds the system keyboard (AGENTS.md: the system IME), taken
-        // only once it shows and given back when it goes; with Trmx off nothing is taken.
+        // The composer holds the system keyboard (AGENTS.md: the system IME), taken only once it
+        // shows and given back when it goes.
         final boolean[] held = new boolean[1];
         popup.setOnDismissListener(() -> {
             if (replyPopup == popup) replyPopup = null;

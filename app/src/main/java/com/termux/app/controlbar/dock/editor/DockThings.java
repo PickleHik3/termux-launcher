@@ -26,7 +26,6 @@ import com.termux.app.controlbar.dock.editor.DockEditorGestures.Target;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
 import com.termux.app.journal.EditJournal;
-import com.termux.app.launcher.widget.WidgetEditChrome;
 import com.termux.app.things.AddItem;
 import com.termux.app.things.AddTarget;
 import com.termux.app.things.Thing;
@@ -543,6 +542,17 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Nullable
     @Override
+    public Thing itemAt(float x, float y) {
+        DockEditorController controller = mController;
+        DockEditorGestures gestures = mGestures;
+        if (controller == null || gestures == null || !controller.isOpen()) return null;
+        origin();
+        Target target = gestures.withoutRowGrips().hit(geometry(), Selection.NONE, x - mAt[0], y - mAt[1]);
+        return target.kind == Kind.ITEM && target.item != null ? itemThing(target.item.spot) : null;
+    }
+
+    @Nullable
+    @Override
     public Handle handleAt(float x, float y, @NonNull com.termux.app.things.Selection selection) {
         DockEditorController controller = mController;
         DockEditorGestures gestures = mGestures;
@@ -774,25 +784,26 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             mGroupToRow = -1;
             mGroupFits = false;
             overlay.setGroupAim(null, false);
+            overlay.aimNewRow(null, false);
             controller.previewCarry(first, null, true);
             overlay.moveGroupGhost(lx, ly, false);
             return;
         }
         DockEditorGestures.Drop own = overlay.newRowDrop(first.page, group.width(), mGroupGrabCells, lx, ly);
         if (own != null) {
-            if (mGroupToRow != own.row || mGroupToFirst != own.first) {
+            if (mGroupToRow != own.row || mGroupToLine != own.line || mGroupToFirst != own.first) {
                 mGroupToRow = own.row;
-                mGroupToLine = 0;
+                mGroupToLine = own.line;
                 mGroupToFirst = own.first;
-                mGroupFits = controller.trialMoveGroup(first, own.row, 0, own.first).isOk();
-                android.graphics.RectF slot = overlay.slotSpan(own.first, group.width());
-                overlay.setGroupAim(slot == null ? null : new DockEditorStage.Box(Math.round(slot.left),
-                    Math.round(slot.top), Math.round(slot.right), Math.round(slot.bottom)), mGroupFits);
+                mGroupFits = controller.trialMoveGroup(first, own.row, own.line, own.first).isOk();
+                overlay.setGroupAim(null, false);
+                overlay.aimNewRow(own, mGroupFits);
                 controller.previewCarry(first, null, true);
             }
             overlay.moveGroupGhost(lx, ly, !mGroupFits);
             return;
         }
+        overlay.aimNewRow(null, false);
         // The provider's point is the Dock's own already, as for one item: no board transform.
         Target under = DockEditorGestures.nearestCell(geometry, lx, ly);
         DockEditorStage.Row row = under == null ? null : DockEditorGestures.rowOfLine(geometry,
@@ -828,7 +839,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mGroupCarried = null;
         boolean binned = mOverlay != null && mOverlay.overBin();
         float[] by = mOverlay == null ? null : mOverlay.endGroupGhost();
-        if (mOverlay != null) mOverlay.setGroupAim(null, false);
+        if (mOverlay != null) {
+            mOverlay.setGroupAim(null, false);
+            mOverlay.aimNewRow(null, false);
+        }
         DockEditorController controller = mController;
         if (first == null || controller == null) return;
         if (binned) {
@@ -927,6 +941,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         Item item = spot == null ? null : geometry().item(spot);
         if (overlay == null || item == null || mController == null) return false;
         origin();
+        mSizeDownX = x;
+        mSizeDownY = y;
+        // The top edge's touch box reaches over the place for a new row above it.
+        mSizeOnNewRow = overlay.newRowAt(x - mAt[0], y - mAt[1]);
         if (HANDLE_CORNER.equals(handle.handle)) {
             return overlay.beginDriven(new Target(Kind.HANDLE_CORNER, spot.row, spot.first, item),
                 Drag.RESIZE_CORNER, x - mAt[0], y - mAt[1]);
@@ -942,13 +960,26 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Override
     public void size(float x, float y) {
+        if (mSizeOnNewRow != null) {
+            float slop = android.view.ViewConfiguration.get(mOverlay.getContext()).getScaledTouchSlop();
+            if (Math.hypot(x - mSizeDownX, y - mSizeDownY) < slop) return;
+            mSizeOnNewRow = null;
+        }
         move(x, y);
     }
 
     @Override
     public void endSize(boolean canceled) {
-        endDrag(canceled);
+        DockEditorStage.NewRow tapped = mSizeOnNewRow;
+        mSizeOnNewRow = null;
+        endDrag(canceled || tapped != null);
+        if (tapped != null && !canceled && mController != null) mController.tapNewRow(tapped.before);
     }
+
+    /** Where a pull on an edge went down, and the place for a new row there: with no travel it is a tap on that. */
+    private float mSizeDownX;
+    private float mSizeDownY;
+    @Nullable private DockEditorStage.NewRow mSizeOnNewRow;
 
     private void endDrag(boolean canceled) {
         if (mOverlay == null) return;
@@ -1065,6 +1096,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             case NO_EMPTY_ROW: words = R.string.dock_editor_no_empty_row; break;
             case BUTTON_GONE: words = R.string.dock_editor_button_gone; break;
             case NOT_ALLOWED: words = R.string.dock_editor_not_allowed; break;
+            case PICK_FIRST: words = R.string.dock_editor_pick_first; break;
             case NO_ROW_SHOWS: words = R.string.dock_editor_no_row_shows; break;
             case NO_ROW_FOR_PAGE:
             default: words = R.string.dock_editor_no_turning_row; break;
@@ -1373,7 +1405,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return controller != null && controller.isOpen() && controller.typing();
     }
 
-    @Override
     public void showTyping(boolean typing) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
@@ -1465,12 +1496,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @VisibleForTesting
     public void closeItemForTest() {
         closeItem();
-    }
-
-    /** Whether the board is drawn, for a test. */
-    @VisibleForTesting
-    boolean arranging() {
-        return mArranging;
     }
 
     // ------------------------------------------------------------------------------ cards
@@ -1948,24 +1973,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 }
             }
         }
-    }
-
-    /**
-     * An item's added width in units, its range from its least to the whole line, and its lines: a
-     * block's from {@link DockBlock#leastWidth}, a button's from {@link DockLayout#LEAST_WIDTH}.
-     */
-    @Override
-    public boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
-        DockPickerCatalogue.Entry entry = entryOf(item);
-        if (entry == null) return false;
-        DockBlock block = blockOf(item);
-        out[0] = block == null ? DockEdit.DEFAULT_BUTTON_WIDTH : block.addWidth();
-        out[1] = 1;
-        out[2] = com.termux.app.controlbar.dock.DockLayout.UNITS;
-        out[3] = block == null ? 1 : com.termux.app.controlbar.dock.DockLimits.mostLines(block);
-        out[4] = block == null ? com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH : block.leastWidth();
-        out[5] = 1;
-        return true;
     }
 
     @Override

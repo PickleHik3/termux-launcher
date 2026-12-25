@@ -108,10 +108,11 @@ final class GettingAroundSection implements SetupSection {
         DockLayout workspace = FlowDock.layout(context, state.useAs(), DockLayoutKind.TERMINAL);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         DockRow number = numberRow(workspace);
+        List<DockAct> buttons = buttons(workspace);
         GesturePractice practice = new GesturePractice(GettingAroundRows.hasHome(state.useAs()),
             prefs == null || prefs.isTrmxDockSwipeNavigates(),
             prefs == null || prefs.isTrmxDockSwipeFollows(), bindings.leader(), paneKey != null,
-            number != null);
+            number != null || buttons.contains(GesturePracticeView.OVERVIEW));
         // A Dock and keys changed until none of the moves is left: nothing to practise.
         if (practice.exercises().isEmpty()) {
             mPractice = null;
@@ -123,8 +124,7 @@ final class GettingAroundSection implements SetupSection {
         }
         while (practice.at() < mAt && practice.next()) { /* back where the page was left */ }
         mPractice = new GesturePracticeView(context, practice, paneKey == null ? "" : paneKey,
-            number != null && number.isTop(), hasTool(workspace, ControlBarTool.NEW_TERMINAL),
-            mGuide);
+            number != null && number.isTop(), buttons, mGuide);
         LinearLayout.LayoutParams params = SetupUi.matchWrap(mGuide ? SetupUi.dp(context, 14) : 0);
         if (!mGuide) {
             params.height = 0;
@@ -136,19 +136,58 @@ final class GettingAroundSection implements SetupSection {
     /** The row that holds the Workspace number, or null when this layout shows it nowhere. */
     @Nullable
     static DockRow numberRow(@NonNull DockLayout workspace) {
-        return rowWith(workspace, item -> item.isBlock() && item.block() == DockBlock.PLACE);
+        return rowWith(workspace, true, item -> item.isBlock() && item.block() == DockBlock.PLACE);
+    }
+
+    /**
+     * The launcher's actions on the Dock's row that has the most of them, as many as the practice draws.
+     * The two it is tried with are there wherever the Dock has them.
+     */
+    @NonNull
+    static List<DockAct> buttons(@NonNull DockLayout workspace) {
+        List<DockAct> most = new ArrayList<>();
+        for (DockRow row : workspace.rows()) {
+            if (row.isTop()) continue;
+            List<DockAct> here = new ArrayList<>();
+            for (DockItem item : row.itemsOf(0))
+                if (!item.isBlock() && item.button().tap().kind() == DockAct.Kind.ACTION)
+                    here.add(item.button().tap());
+            if (here.size() > most.size()) most = here;
+        }
+        List<DockAct> tried = new ArrayList<>();
+        for (DockAct act : new DockAct[] {GesturePracticeView.NEW_TERMINAL, GesturePracticeView.OVERVIEW})
+            if (rowWith(workspace, false, act) != null) tried.add(act);
+        List<DockAct> drawn = new ArrayList<>();
+        int room = GesturePracticeView.MOST_BUTTONS - tried.size();
+        for (DockAct act : most) {
+            boolean keep = tried.remove(act);
+            if (!keep && room <= 0) continue;
+            if (!keep) room--;
+            drawn.add(act);
+        }
+        drawn.addAll(tried);
+        return drawn;
     }
 
     /** Whether a tap somewhere on this Dock is {@code tool}. */
     static boolean hasTool(@NonNull DockLayout workspace, @NonNull ControlBarTool tool) {
-        DockAct act = DockAct.action(ControlBarToolOrder.id(tool));
-        return rowWith(workspace, item -> !item.isBlock() && item.button().tap().equals(act)) != null;
+        return has(workspace, DockAct.action(ControlBarToolOrder.id(tool)));
+    }
+
+    private static boolean has(@NonNull DockLayout workspace, @NonNull DockAct act) {
+        return rowWith(workspace, true, act) != null;
+    }
+
+    /** The row with a button for {@code act}, the top bar's too when {@code top}. */
+    @Nullable
+    private static DockRow rowWith(@NonNull DockLayout workspace, boolean top, @NonNull DockAct act) {
+        return rowWith(workspace, top, item -> !item.isBlock() && item.button().tap().equals(act));
     }
 
     @Nullable
-    private static DockRow rowWith(@NonNull DockLayout layout, @NonNull Predicate<DockItem> wanted) {
+    private static DockRow rowWith(@NonNull DockLayout layout, boolean top, @NonNull Predicate<DockItem> wanted) {
         for (DockRow row : layout.rows())
-            for (int page = 0; page < row.pageCount(); page++)
+            if (top || !row.isTop()) for (int page = 0; page < row.pageCount(); page++)
                 for (DockItem item : row.itemsOf(page)) if (wanted.test(item)) return row;
         return null;
     }

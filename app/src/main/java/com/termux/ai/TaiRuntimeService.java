@@ -27,7 +27,6 @@ import androidx.annotation.StringRes;
 import androidx.core.app.NotificationCompat;
 
 import com.termux.R;
-import com.termux.app.activities.SettingsActivity;
 
 import org.json.JSONException;
 import org.json.JSONObject;

@@ -183,8 +183,8 @@ public interface PaneSurfaceStyle {
     @Nullable default com.termux.app.chrome.LookGlassStyle lookGlass() { return null; }
 
     /**
-     * The style a Home float is dressed with: this one, except under Trmx, where a float looks like
-     * a Workspace pane ({@link HomeFloatStyle}).
+     * The style a Home float is dressed with: the app's gives a Workspace pane's
+     * ({@link HomeFloatStyle}), any other this one.
      */
     @NonNull default PaneSurfaceStyle forHomeFloat() { return this; }
 }

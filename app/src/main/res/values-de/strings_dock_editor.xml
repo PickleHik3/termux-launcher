@@ -156,7 +156,6 @@
     <string name="dock_refusal_top_one_page">Die obere Reihe zeigt eine Seite.</string>
     <string name="dock_refusal_too_big_for_top">Oben passt nur eine Reihe mit einer Zeile und einer Seite.</string>
     <string name="dock_refusal_button_twice">Diese Taste ist schon im Dock.</string>
-    <string name="dock_things_height">Höhe</string>
     <string name="dock_things_row">Reihe %1$d</string>
     <string name="dock_things_layout">Anordnung: %1$s</string>
     <string name="dock_things_form">Form</string>
@@ -178,7 +177,9 @@
     <string name="dock_editor_add_row">Reihe hinzufügen</string>
     <string name="dock_editor_remove_row">Leere Reihe entfernen</string>
     <string name="dock_board_drop_bin">Zum Entfernen hier loslassen</string>
-    <string name="dock_board_new_row">Neue Reihe</string>
+    <string name="dock_editor_pick_first">Tippe etwas im Dock an und dann hier, um es in eine neue Reihe zu verschieben.</string>
+    <string name="dock_editor_new_row_above">In eine neue Reihe darüber verschieben</string>
+    <string name="dock_editor_new_row_below">In eine neue Reihe darunter verschieben</string>
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>

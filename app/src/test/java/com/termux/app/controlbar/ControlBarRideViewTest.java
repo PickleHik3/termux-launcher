@@ -170,6 +170,81 @@ public class ControlBarRideViewTest {
     }
 
     /**
+     * Office emulator, 12-25: the window is laid out for all of Android's keyboard before the first of
+     * it shows, and the Dock jumped to its place over it and waited there while the keyboard slid up.
+     */
+    @Test public void androidsKeyboardCarriesTheDockUpFromWhereItStood() {
+        accessory.setVisibility(View.GONE);
+        // The host now ends on the keyboard's top, 300 px up; without it the Dock stood on the pill's band.
+        int keyboard = 300;
+        int pill = 24;
+        settle();
+        layout.ride(0f, 0f, keyboard - pill);
+        float up = drawnBottom();
+        for (int shown : new int[] {0, 10, pill, 100, 200, keyboard}) {
+            float coming = keyboard - shown;
+            layout.ride(coming, -coming, keyboard - pill);
+            float below = drawnBottom() - up;
+            assertEquals("on the keyboard, or the band while that is higher, at " + shown,
+                keyboard - Math.max(shown, pill), below, 0.5f);
+            assertTrue("a page laid out for the ride reaches the Dock at " + shown,
+                layout.rideFloorAbovePx() <= layout.drawnTopAbovePx());
+            settle();
+            assertEquals("a layout on the way moves nothing", below, drawnBottom() - up, 0.5f);
+        }
+    }
+
+    /** A full-screen window's handle was at its raised place before that keyboard showed, and fell on its edge as it went. */
+    @Test public void androidsKeyboardCarriesTheFullScreenHandle() {
+        accessory.setVisibility(View.GONE);
+        // Nothing of the launcher's keyboard peeks here: the handle stands clear of the gesture alone.
+        handleApplies = false;
+        int pill = 24;
+        gesture = 60;
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        handle.setVisibility(View.VISIBLE);
+        int keyboard = 300;
+        settle();
+        layout.ride(0f, 0f, keyboard - pill);
+        float up = handle.getBottom() + handle.getTranslationY();
+        for (int shown : new int[] {0, 100, keyboard}) {
+            float coming = keyboard - shown;
+            layout.ride(coming, -coming, keyboard - pill);
+            assertEquals("coming, with the keyboard at " + shown,
+                coming, handle.getBottom() + handle.getTranslationY() - up, 1f);
+        }
+        // Going, the host reaches the screen's bottom from the first frame.
+        layout.ride(0f, 0f, 0);
+        float down = handle.getBottom() + handle.getTranslationY();
+        for (int shown : new int[] {keyboard, 100, 0}) {
+            layout.ride(0f, shown, 0);
+            assertEquals("going, with the keyboard at " + shown,
+                -shown, handle.getBottom() + handle.getTranslationY() - down, 1f);
+        }
+    }
+
+    /** The same emulator: as that keyboard went, the Dock was at its rest at once, behind it. */
+    @Test public void androidsKeyboardCarriesTheDockDown() {
+        accessory.setVisibility(View.GONE);
+        // The host is laid out to the screen's bottom from the first frame; the Dock rests BAND above it.
+        settle();
+        layout.ride(0f, 0f, 0);
+        float screen = drawnBottom() + BAND;
+        for (int shown : new int[] {300, 200, 100, 10, 0}) {
+            layout.ride(0f, shown, 0);
+            float stands = Math.max(shown, BAND);
+            assertEquals("on the keyboard at " + shown, stands, screen - drawnBottom(), 0.5f);
+            settle();
+            assertEquals("a layout on the way moves nothing", stands, screen - drawnBottom(), 0.5f);
+        }
+    }
+
+    private float drawnBottom() {
+        return bar.view().getBottom() + bar.view().getTranslationY();
+    }
+
+    /**
      * Emulator, 12-22: the panes ended on the Dock's top line while it sank, so its round corners
      * showed bare wallpaper until the slide landed. What slides beneath reaches past the corners.
      */

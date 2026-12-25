@@ -214,6 +214,25 @@ public class WorkspaceGroundTest {
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
     }
 
+    /** A window that fades: the ground comes in where it stands, and not under the window over it. */
+    @Test
+    public void behindAWindowThatFadesTheTintComesIn() {
+        float[] ground = {0.5f};
+        strip.setStackHoles(into -> {
+            into[0] = 20f; into[1] = 20f; into[2] = 80f; into[3] = 120f; into[4] = 10f; into[5] = ground[0];
+            into[6] = 40f; into[7] = 40f; into[8] = 60f; into[9] = 60f; into[10] = 0f; into[11] = 0f;
+            return 2;
+        });
+        strip.setStackPosition(1f, false);
+        Bitmap drawn = draw();
+        assertEquals("half of it", 0x66, alphaAt(drawn, 50, 90), 1);
+        assertEquals("the window over it shows the wallpaper", 0, alphaAt(drawn, 50, 50));
+        assertEquals("round it the tint is laid once", 0xCC, alphaAt(drawn, 10, 70));
+        ground[0] = 0.75f;
+        strip.followHoles();
+        assertEquals("more as the window goes on fading", 0x99, alphaAt(draw(), 50, 90), 1);
+    }
+
     /**
      * More windows than the GPU clips by itself are erased from the tint's layer, not clipped:
      * each is still a hole with its round corners, and the gaps between them keep the tint.
@@ -257,7 +276,7 @@ public class WorkspaceGroundTest {
         // Two windows in the stack (0..160), three chrome cards below it.
         screen.strip.setStackHoles(into -> {
             into[0] = 5f; into[1] = 5f; into[2] = 45f; into[3] = 150f; into[4] = 6f;
-            into[5] = 55f; into[6] = 5f; into[7] = 95f; into[8] = 150f; into[9] = 6f;
+            into[6] = 55f; into[7] = 5f; into[8] = 95f; into[9] = 150f; into[10] = 6f;
             return 2;
         });
         for (int i = 0; i < 3; i++) screen.strip.setChromeCard(screen.add(5 + i * 32, 170, 28, 20), 4f, true);
@@ -279,7 +298,7 @@ public class WorkspaceGroundTest {
     public void overlappingWindowsAreOneHole() {
         strip.setStackHoles(into -> {
             into[0] = 10f; into[1] = 10f; into[2] = 60f; into[3] = 100f; into[4] = 0f;
-            into[5] = 40f; into[6] = 50f; into[7] = 90f; into[8] = 140f; into[9] = 0f;
+            into[6] = 40f; into[7] = 50f; into[8] = 90f; into[9] = 140f; into[10] = 0f;
             return 2;
         });
         strip.setStackPosition(1f, false);
@@ -502,7 +521,7 @@ public class WorkspaceGroundTest {
         // Two framed windows, a margin between them at y 70..80, the Dock below the Workspaces' view.
         screen.strip.setStackHoles(into -> {
             into[0] = 0f; into[1] = 0f; into[2] = 100f; into[3] = 70f; into[4] = 0f;
-            into[5] = 0f; into[6] = 80f; into[7] = 100f; into[8] = 150f; into[9] = 0f;
+            into[6] = 0f; into[7] = 80f; into[8] = 100f; into[9] = 150f; into[10] = 0f;
             return 2;
         });
         View dock = screen.add(10, 165, 80, 30);
@@ -907,6 +926,35 @@ public class WorkspaceGroundTest {
         assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
     }
 
+    /** The glass round a window that is framed again is thinned away, not switched to a flat picture first. */
+    @Test
+    public void aBareWindowsGlassBendsAsFarAsItStandsBare() {
+        float[] bend = {-1f};
+        strip.setBareGlass(new CurvedGlass(bend), 0, 0);
+        strip.setBareCurve(0.08f, new float[] {0f, 20f, 100f, 160f});
+        strip.setStackPosition(1f, false);
+        strip.setStackBare(true);
+        draw();
+        assertEquals(0.08f, bend[0], 0.0001f);
+        strip.setStackBareAmount(0.25f);
+        draw();
+        assertEquals(0.02f, bend[0], 0.0001f);
+    }
+
+    private static final class CurvedGlass extends android.graphics.drawable.ColorDrawable
+        implements ScreenCurve.Curved {
+        private final float[] bend;
+
+        CurvedGlass(float[] bend) {
+            super(0xFF00FF00);
+            this.bend = bend;
+        }
+
+        @Override public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            this.bend[0] = bend;
+        }
+    }
+
     /**
      * Part way between Home and a Workspace the glass is drawn in parts, each in a layer of its own
      * size: they meet with no line between them, wherever the edge stands.
@@ -982,6 +1030,66 @@ public class WorkspaceGroundTest {
         Bitmap frosted = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
         screen.strip.drawUnder(new Canvas(frosted), dock, 0f, 0f, 100f, 40f, 255, false, 30);
         assertEquals("a blurrier Dock keeps its own frost", 0, alphaAt(frosted, 50, 20));
+    }
+
+    /**
+     * The Dock goes from its stored frame to a Live picture and back as panes pass beneath it. Over a
+     * bare window's glass the two are one: the picture holds what is laid over the stored frame.
+     */
+    @Test
+    public void aLivePictureHoldsTheGroundAsTheStoredFramesGlassShowsIt() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        LoneWindow window = new LoneWindow(screen, 160f);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackGround(0x40000000);
+        screen.strip.setStackBare(true);
+        int tint = 0x80102030;
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, tint);
+        screen.strip.followHoles();
+        for (int blur : new int[] {10, 30}) {
+            Bitmap stored = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
+            screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 100f, 40f, 255, false, blur, blur);
+            Bitmap live = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+            screen.strip.drawAs(new Canvas(live), screen.strip.shown(dock, blur));
+            assertEquals("blurred at " + blur, Integer.toHexString(stored.getPixel(50, 20)),
+                Integer.toHexString(live.getPixel(50, 180)));
+        }
+        assertEquals("a clearer Dock sees through the window", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(dock, 0));
+        assertEquals("a sheet over the window too shows one picture", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(screen.add(0, 100, 100, 100), 10));
+        window.bottom = 162f;
+        screen.strip.followHoles();
+        assertEquals("the window's edge a px past the Dock's on its way", GroundStripView.Shown.TINT,
+            screen.strip.shown(dock, 10));
+    }
+
+    /**
+     * Going Home and back slides the lone window under the Dock, where it does not stand at rest: the
+     * Dock's glass keeps one look all the way, or its colour changed at once as the window came near.
+     */
+    @Test
+    public void theDocksGlassKeepsOneLookWhileALoneWindowSlidesUnderIt() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        LoneWindow window = new LoneWindow(screen, 160f);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackBare(true);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0x80102030);
+        screen.strip.followHoles();
+        View sheet = screen.add(0, 100, 100, 100);
+        for (float slide : new float[] {120f, 60f, 20f, 3f, 0f}) {
+            window.slide = slide;
+            screen.strip.setStackPosition(1f - slide / 160f, false);
+            screen.strip.followHoles();
+            assertEquals(slide + " px short of its place", GroundStripView.Shown.TINT, screen.strip.shown(dock, 10));
+            assertEquals("blurrier, " + slide + " px short", GroundStripView.Shown.NONE, screen.strip.shown(dock, 30));
+        }
+        assertEquals("a sheet the window stands under at rest", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(sheet, 10));
     }
 
     /**

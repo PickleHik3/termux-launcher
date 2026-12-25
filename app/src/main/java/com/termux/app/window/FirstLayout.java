@@ -1,5 +1,7 @@
 package com.termux.app.window;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
@@ -57,9 +59,7 @@ public final class FirstLayout {
     @NonNull
     public static Handle afterNextDraw(@NonNull View view, @NonNull Runnable action) {
         Handle handle = new Handle(view, Handle.AFTER_DRAW, action, null);
-        ViewTreeObserver observer = view.getViewTreeObserver();
-        handle.mObserver = observer;
-        observer.addOnDrawListener(handle);
+        handle.follow().addOnDrawListener(handle);
         return handle;
     }
 
@@ -112,7 +112,7 @@ public final class FirstLayout {
     /** One wait; {@link #cancel} drops it. */
     public static final class Handle implements ViewTreeObserver.OnPreDrawListener,
         ViewTreeObserver.OnDrawListener, View.OnLayoutChangeListener,
-        ViewTreeObserver.OnWindowFocusChangeListener {
+        ViewTreeObserver.OnWindowFocusChangeListener, View.OnAttachStateChangeListener {
 
         static final int BEFORE_DRAW = 0;
         static final int UNTIL = 1;
@@ -124,6 +124,7 @@ public final class FirstLayout {
         private final int mKind;
         @Nullable private Runnable mAction;
         @Nullable private final BooleanSupplier mDone;
+        /** The observer this is on. */
         @Nullable private ViewTreeObserver mObserver;
         private boolean mFinished;
         private final Runnable mFire = this::fire;
@@ -145,9 +146,27 @@ public final class FirstLayout {
         }
 
         private void listenPreDraw() {
+            follow().addOnPreDrawListener(this);
+        }
+
+        /** The view's observer. One taken before the view is attached goes into the window's as it is. */
+        @NonNull
+        private ViewTreeObserver follow() {
             ViewTreeObserver observer = mView.getViewTreeObserver();
             mObserver = observer;
-            observer.addOnPreDrawListener(this);
+            if (!mView.isAttachedToWindow()) mView.addOnAttachStateChangeListener(this);
+            return observer;
+        }
+
+        @Override
+        public void onViewAttachedToWindow(@NonNull View view) {
+            // Known from here on: once the view has left, nothing leads from it to that observer.
+            view.removeOnAttachStateChangeListener(this);
+            if (mObserver != null) mObserver = view.getViewTreeObserver();
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(@NonNull View view) {
         }
 
         public boolean isActive() {
@@ -205,8 +224,9 @@ public final class FirstLayout {
             Runnable action = mAction;
             mFinished = true;
             mAction = null;
-            // A draw listener cannot be removed during the draw: the next turn does it.
-            mView.post(mDetach);
+            // A draw listener cannot be removed during the draw: the next turn does it, the loop's
+            // own, as the queue of a view that has left its window never runs.
+            new Handler(Looper.getMainLooper()).post(mDetach);
             if (action != null) action.run();
         }
 
@@ -235,17 +255,14 @@ public final class FirstLayout {
         private void detach() {
             mView.removeCallbacks(mFire);
             mView.removeCallbacks(mFireBackstop);
-            mView.removeCallbacks(mDetach);
             ViewTreeObserver observer = mObserver;
             mObserver = null;
             if (mKind == AFTER_LAYOUT) {
                 mView.removeOnLayoutChangeListener(this);
                 return;
             }
+            mView.removeOnAttachStateChangeListener(this);
             if (observer != null && observer.isAlive()) remove(observer);
-            // An observer taken before the view was attached is merged into the window's on attach.
-            ViewTreeObserver current = mView.getViewTreeObserver();
-            if (current != observer && current.isAlive()) remove(current);
         }
 
         private void remove(@NonNull ViewTreeObserver observer) {

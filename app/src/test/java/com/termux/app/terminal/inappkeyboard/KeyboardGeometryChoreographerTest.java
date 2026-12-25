@@ -191,7 +191,7 @@ public class KeyboardGeometryChoreographerTest {
         assertEquals("down is the scene's translation, not GONE", View.VISIBLE,
             mSurface.keyboardContainer.getVisibility());
         assertEquals("the stack's renderer is asked for the rest", rests + 1, mSurface.stackRests);
-        assertEquals(List.of("invalidateTransitionCrops", "onKeyboardClosed",
+        assertEquals(List.of("invalidateTransitionCrops",
             "requestAccessoryRenderSync"), mSurface.log);
 
         // A second hide while down changes nothing and arms nothing again.
@@ -549,11 +549,6 @@ public class KeyboardGeometryChoreographerTest {
         @Override
         public void invalidateTransitionCrops() {
             log.add("invalidateTransitionCrops");
-        }
-
-        @Override
-        public void onKeyboardClosed() {
-            log.add("onKeyboardClosed");
         }
 
         @Override

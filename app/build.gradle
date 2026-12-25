@@ -165,8 +165,14 @@ android {
         // than any translation carries and Android falls back to the default resource. Baselining
         // this one would put the build back in the red on the next string anybody adds.
         disable 'MissingTranslation'
-        // Everything else that was already here is recorded in the baseline rather than silenced,
-        // so a new finding of any kind still fails the build.
+        // Material's own colour maths and shapes are used on purpose.
+        disable 'RestrictedApi'
+        // A text or picture nothing names is kept in six languages for nobody.
+        error 'UnusedResources'
+        // Errors alone count: hundreds of warnings hid them. What was already here is recorded in the
+        // baseline (gradle-slot updateLintBaselineDebug), so a new error fails lintDebug, which CI
+        // runs every night (.github/workflows/unit_tests.yml).
+        ignoreWarnings = true
         baseline = file('lint-baseline.xml')
     }
 
@@ -304,13 +310,6 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:1.2.1"
     androidTestImplementation "androidx.test:rules:1.6.1"
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.2"
-}
-
-android.sourceSets.test.java {
-    // Pre-existing broken tests: com.sun.net.httpserver is hidden by the android.jar
-    // bootclasspath, and SuggestionBarView.setSearchTolerance no longer exists.
-    exclude 'com/termux/ai/TaiModelDownloaderStateTest.java'
-    exclude 'com/termux/app/SuggestionBarFuzzySearchTest.java'
 }
 
 tasks.withType(JavaCompile) {
@@ -837,6 +836,19 @@ tasks.withType(Test).configureEach {
     // The test JVM runs in this module's directory, so a relative default would land in app/app/.
     if (System.getProperty('voice.replay.out') == null && project.findProperty('voice.replay.out') == null) {
         systemProperty 'voice.replay.out', new File(buildDir, 'voice-replay').absolutePath
+    }
+}
+
+// Gradle packs a build cache entry under one lock for the whole machine, and a build that waits 60 s for that lock
+// fails. These four made 86% of the packing, and 2 to 9% of their entries were ever read again. So a checkout uses the
+// cache for them once, to start from the merge gate's build, and then keeps its own output. The gate (SHARE_BUILD=1)
+// always shares.
+def bigOutputs = [compileDebugJavaWithJavac: 'javac/debug', compileDebugUnitTestJavaWithJavac: 'javac/debugUnitTest',
+                  dexBuilderDebug: 'project_dex_archive/debug', mergeProjectDexDebug: 'dex/debug/mergeProjectDexDebug']
+if (System.getenv('SHARE_BUILD') != '1') {
+    tasks.matching { bigOutputs.containsKey(it.name) }.configureEach { task ->
+        if (new File(buildDir, "intermediates/${bigOutputs[task.name]}").exists())
+            task.outputs.doNotCacheIf('this checkout has its own output already') { true }
     }
 }
 

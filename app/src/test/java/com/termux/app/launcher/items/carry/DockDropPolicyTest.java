@@ -4,8 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.launcher.widget.WidgetPaneController;
-
 import org.junit.Test;
 
 /** Where an icon carried onto the dock's row lands, and what the row does around it. */
@@ -73,13 +71,6 @@ public class DockDropPolicyTest {
     @Test
     public void aRowTooNarrowForTwoBandsNeverTurns() {
         assertEquals(0, DockDropPolicy.edgeDirection(10f, 100f, 60f, 1, 3));
-    }
-
-    @Test
-    public void theRowHoldsTwiceAsLongAsHomeOnItsBand() {
-        assertEquals(700L, DockDropPolicy.EDGE_HOLD_MS);
-        assertEquals(350L, WidgetPaneController.EDGE_FLIP_DELAY_MS);
-        assertEquals(24, DockDropPolicy.EDGE_BAND_DP);
     }
 
     // ---- leaving the row for Home

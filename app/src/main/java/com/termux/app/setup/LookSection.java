@@ -106,6 +106,7 @@ final class LookSection implements SetupSection {
         LinearLayout page = FlowRows.page(context);
         SetupUi.headline(page, R.string.first_launch_look_name, 32f);
         FlowPreview preview = new FlowPreview(context, state, FlowPreview.Place.WORKSPACE);
+        preview.showFont();
         mPreview = preview;
         page.addView(preview, WelcomeSection.preview(context));
 
@@ -318,7 +319,7 @@ final class LookSection implements SetupSection {
         mWallpaper = FlowRows.row(section, R.string.first_launch_look_wallpaper,
             R.string.first_launch_look_wallpaper_line);
         mWallpaper.withTick(false);
-        mWallpaper.onTap(() -> {
+        mWallpaper.opens(() -> {
             if (PermissionActions.wallpaperGranted(context)) return;
             boolean asked = mWallpaperAsked;
             mWallpaperAsked = true;

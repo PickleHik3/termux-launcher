@@ -123,6 +123,12 @@ against 11.1 ms. A scenario's coordinates match one layout: re-measure them from
 the layout or device changes, and add a scenario file for any gesture a change touches. Put `lands`
 after each slide in it: a swipe that moved nothing still gives numbers, and `lands` fails the run.
 
+#### A glitch on some frames
+
+`perfetto -o /data/misc/perfetto-traces/glitch.pftrace -t 6s gfx view sched -a <pkg>` in the device's
+shell while it happens; pull the file and read it with the `perfetto` Python package: look for work that
+runs only on the bad frames. Counting that work before and after a fix is a check that needs no eye.
+
 #### Heavy mix round
 
 `DEVICE=<serial> LABEL=<build/engine> scripts/perf-heavy-mix.sh out/ && scripts/perf-heavy-mix-report.py out/`

@@ -1,6 +1,5 @@
 package com.termux.app.launcher.items.carry;
 
-import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.drawer.DrawerHandOverPolicy;
 import com.termux.app.launcher.widget.WidgetPaneController;

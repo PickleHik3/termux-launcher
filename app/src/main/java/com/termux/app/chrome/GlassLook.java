@@ -30,9 +30,6 @@ public final class GlassLook {
     @ColorInt public static final int OBSIDIAN_LIGHT = GlassTokens.OBSIDIAN_LIGHT;
     /** White 0.05, out of 255. */
     public static final int WASH_ALPHA = GlassTokens.WASH_ALPHA;
-    @ColorInt public static final int RIM_START = GlassTokens.RIM_START;
-    @ColorInt public static final int RIM_END = GlassTokens.RIM_END;
-
     /** The accents the amount can mix in: the primary, secondary or tertiary pair. */
     public enum Hue {
         PRIMARY, SECONDARY, TERTIARY;
@@ -63,8 +60,6 @@ public final class GlassLook {
 
     /** M3 tonal elevation level 5: the surface tint's share of the wash, the Tint Look's. */
     public static final float MATERIAL_WASH = 0.14f;
-    /** How far the Tint Look moves the ink toward the accent's container. */
-    public static final float MATERIAL_BLEND = 0.35f;
     /**
      * How far the full amount moves the ink toward the container: all the way, to the accent's
      * own tonal surface, so Tint 100 is a strong accent wherever the face shows.
@@ -72,7 +67,7 @@ public final class GlassLook {
     public static final float FULL_BLEND = 1f;
     /**
      * The amount, percent, that draws the Material blend the Tint Look wears (0.35 toward the
-     * container, a 0.14 wash): {@link #MATERIAL_BLEND} over {@link #FULL_BLEND}. Below it the
+     * container, a 0.14 wash): 0.35 over {@link #FULL_BLEND}. Below it the
      * blend and the wash grow together, as the old Material strength did, so an old amount s is
      * this new one at s times 35 over 100 ({@link #amountForLegacyPercent}). Above it only the
      * blend grows: the wash pulls toward the accent role, which on dark glass is pale, and more

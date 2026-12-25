@@ -3,12 +3,10 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockRow;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -64,11 +62,6 @@ final class DockPlacement {
     static float rowDp(@NonNull DockRow row, @NonNull DockLayout layout,
                        @NonNull ControlBarPlacement.Place place) {
         return DockBands.bandDp(row, layout, place);
-    }
-
-    /** The height a one-line row holding {@code block} takes, dp ({@link DockBands#blockRowDp}). */
-    static float blockRowDp(@NonNull DockBlock block, @NonNull ControlBarPlacement.Place place) {
-        return DockBands.blockRowDp(block, place);
     }
 
     /**

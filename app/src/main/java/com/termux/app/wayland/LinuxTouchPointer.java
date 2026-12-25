@@ -97,10 +97,6 @@ final class LinuxTouchPointer {
         lastTapUp = Long.MIN_VALUE / 2;
     }
 
-    boolean isTrackpad() {
-        return trackpad;
-    }
-
     /** Whether there is a trackpad pointer to draw. */
     boolean pointerShown() {
         return trackpad && placed;

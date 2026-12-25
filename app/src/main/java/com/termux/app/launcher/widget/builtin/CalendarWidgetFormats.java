@@ -119,19 +119,28 @@ public final class CalendarWidgetFormats {
         return first;
     }
 
-    /** The colour of the first event on each day from {@code from} up to {@code until}. */
-    @NonNull public static Map<LocalDate, Integer> dayColors(@NonNull List<CalendarEvent> events,
-                                                             @NonNull LocalDate from,
-                                                             @NonNull LocalDate until,
-                                                             @NonNull ZoneId zone, int fallback) {
-        Map<LocalDate, Integer> out = new HashMap<>();
+    /**
+     * The colours of the first events on each day from {@code from} up to {@code until}, at most
+     * {@code most} a day; an event with none of its own takes {@code fallback}.
+     */
+    @NonNull public static Map<LocalDate, int[]> dayMarks(@NonNull List<CalendarEvent> events,
+                                                          @NonNull LocalDate from,
+                                                          @NonNull LocalDate until,
+                                                          @NonNull ZoneId zone, int fallback,
+                                                          int most) {
+        Map<LocalDate, int[]> out = new HashMap<>();
         for (CalendarEvent event : events) {
             LocalDate first = day(event.startMs, zone);
             long lastMs = event.endMs > event.startMs ? event.endMs - 1 : event.startMs;
             LocalDate last = day(lastMs, zone);
             if (first.isBefore(from)) first = from;
             for (LocalDate d = first; !d.isAfter(last) && d.isBefore(until); d = d.plusDays(1)) {
-                if (!out.containsKey(d)) out.put(d, event.color != 0 ? event.color : fallback);
+                int[] had = out.get(d);
+                int count = had == null ? 0 : had.length;
+                if (count >= most) continue;
+                int[] marks = had == null ? new int[1] : java.util.Arrays.copyOf(had, count + 1);
+                marks[count] = event.color != 0 ? event.color : fallback;
+                out.put(d, marks);
             }
         }
         return out;
@@ -187,6 +196,17 @@ public final class CalendarWidgetFormats {
             + clock(event.startMs, zone, twentyFourHour, locale);
     }
 
+    /** From when to when an event of today is, "15:00–16:00", or {@link #slot} where one end is not today. */
+    @NonNull public static String range(@NonNull CalendarEvent event, long now, @NonNull ZoneId zone,
+                                        boolean twentyFourHour, @NonNull Locale locale,
+                                        @NonNull Words words) {
+        String slot = slot(event, now, zone, twentyFourHour, locale, words);
+        LocalDate today = day(now, zone);
+        if (event.allDay || event.endMs <= event.startMs || !day(event.startMs, zone).equals(today)
+            || !day(event.endMs - 1, zone).equals(today)) return slot;
+        return slot + "\u2013" + clock(event.endMs, zone, twentyFourHour, locale);
+    }
+
     @NonNull private static String dayName(@NonNull LocalDate day, @NonNull LocalDate today,
                                            @NonNull Locale locale, @NonNull Words words) {
         return day.equals(today.plusDays(1)) ? words.tomorrow
@@ -204,9 +224,21 @@ public final class CalendarWidgetFormats {
         return day.getDisplayName(TextStyle.NARROW, locale);
     }
 
+    /** {@code day}'s whole name, standing alone. */
+    @NonNull public static String weekdayLong(@NonNull DayOfWeek day, @NonNull Locale locale) {
+        return day.getDisplayName(TextStyle.FULL_STANDALONE, locale);
+    }
+
     /** The month on its own, as a heading: "October". */
     @NonNull public static String monthName(@NonNull Month month, @NonNull Locale locale) {
         return month.getDisplayName(TextStyle.FULL_STANDALONE, locale);
+    }
+
+    /** A weekday's or month's name standing alone, where a language that writes it small has a capital. */
+    @NonNull public static String heading(@NonNull String name, @NonNull Locale locale) {
+        if (name.isEmpty()) return name;
+        int first = name.offsetByCodePoints(0, 1);
+        return name.substring(0, first).toUpperCase(locale) + name.substring(first);
     }
 
     // ----- weeks and months -----------------------------------------------------------------
@@ -247,77 +279,5 @@ public final class CalendarWidgetFormats {
 
     public static boolean isWeekend(@NonNull DayOfWeek day) {
         return day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
-    }
-
-    // ----- the stepped month ----------------------------------------------------------------
-
-    /** The first moment of {@code month} in {@code zone}; the next month's is where it ends. */
-    public static long monthStart(@NonNull YearMonth month, @NonNull ZoneId zone) {
-        return startOfDay(month.atDay(1), zone);
-    }
-
-    /** The month the grid shows: the one it was stepped to, or today's when {@code anchor} is null. */
-    @NonNull public static YearMonth shownMonth(@Nullable YearMonth anchor, @NonNull LocalDate today) {
-        return anchor != null ? anchor : YearMonth.from(today);
-    }
-
-    /**
-     * The anchor after stepping {@code step} months from what is shown: null again when the step
-     * lands on today's month, so the grid goes back to following the day.
-     */
-    @Nullable public static YearMonth stepMonth(@Nullable YearMonth anchor, @NonNull LocalDate today,
-                                                int step) {
-        YearMonth next = shownMonth(anchor, today).plusMonths(step);
-        return next.equals(YearMonth.from(today)) ? null : next;
-    }
-
-    // ----- the month heading ----------------------------------------------------------------
-
-    /** How the month heading fits its row: whether the year shows, the steppers' gap, the name's room. */
-    public static final class HeadingFit {
-        public final boolean showYear;
-        public final int stepperGap;
-        /** The name's width; less than it asked for only when even the tightest gap is short. */
-        public final int nameWidth;
-
-        HeadingFit(boolean showYear, int stepperGap, int nameWidth) {
-            this.showYear = showYear; this.stepperGap = stepperGap; this.nameWidth = nameWidth;
-        }
-    }
-
-    /**
-     * Fits "October 2026 ‹ ›" into {@code room}: the name, {@code yearGap}, the year, {@code
-     * textGap}, two {@code disc}s {@code gap} apart. When short, the year goes first, whole; then
-     * the gap between the discs closes towards {@code minGap}; only past that is the name cut.
-     */
-    @NonNull public static HeadingFit fitHeading(int room, int name, int year, int yearGap,
-                                                 int textGap, int disc, int gap, int minGap) {
-        int steppers = textGap + 2 * disc;
-        if (name + yearGap + year + steppers + gap <= room) return new HeadingFit(true, gap, name);
-        if (name + steppers + gap <= room) return new HeadingFit(false, gap, name);
-        int tight = Math.max(minGap, room - name - steppers);
-        return new HeadingFit(false, tight, Math.max(0, Math.min(name, room - steppers - tight)));
-    }
-
-    /** The narrowest row {@link #fitHeading} keeps a {@code name} of this width whole in. */
-    public static int headingNeed(int name, int textGap, int disc, int minGap) {
-        return name + textGap + 2 * disc + minGap;
-    }
-
-    /**
-     * Where two side-by-side steppers answer touches along their row, as {@code {aStart, aEnd,
-     * bStart, bEnd}} for discs {@code disc} wide starting at {@code a} and, later, {@code b}:
-     * each disc grown by {@code grow}, the two met at the middle of the gap between them, and
-     * clear of the text that ends at {@code textEdge} before {@code a} ({@code textBefore}) or
-     * starts there after {@code b}.
-     */
-    @NonNull public static int[] stepperSpans(int a, int b, int disc, int grow, int textEdge,
-                                              boolean textBefore) {
-        int middle = (a + disc + b) / 2;
-        int aStart = a - grow, aEnd = Math.min(a + disc + grow, middle);
-        int bStart = Math.max(b - grow, middle), bEnd = b + disc + grow;
-        if (textBefore) aStart = Math.min(a, Math.max(aStart, textEdge));
-        else bEnd = Math.max(b + disc, Math.min(bEnd, textEdge));
-        return new int[] {aStart, aEnd, bStart, bEnd};
     }
 }

@@ -46,10 +46,14 @@ public final class SetupStatusCard extends FrameLayout {
         /** The Dock, or the rail in landscape. */
         @NonNull View bar();
         boolean homeInFront();
-        /** Whether the place in front has no room for it: full screen, the AI page. */
+        /** Whether the place in front has no room for it: full screen, the AI page, search or edit mode over Home. */
         boolean away();
         /** The widest free room in the top bar, in window px; false when no top bar shows. */
         boolean topRoom(@NonNull Rect out);
+        /** How strongly the top bar is drawn: less than 1 on its way in or out, 0 where there is none. */
+        float topAlpha();
+        /** Whether the top bar is on its way out. */
+        boolean topLeaving();
     }
 
     @NonNull private final TipCardView.Style mStyle;
@@ -62,6 +66,8 @@ public final class SetupStatusCard extends FrameLayout {
     @Nullable private SetupStatus mStatus;
     @Nullable private ViewGroup mHost;
     @Nullable private View mBar;
+    /** Whether the pill stands in the top bar, which it comes and goes with. */
+    private boolean mInTopBar;
     private final int[] mAt = new int[2];
     private final Rect mRoom = new Rect();
     private final Runnable mPlaceAgain = this::place;
@@ -131,9 +137,17 @@ public final class SetupStatusCard extends FrameLayout {
         post(mPlaceAgain);
     }
 
-    /** Whether the pill stands on screen now. */
-    public boolean stands() {
-        return getParent() != null && mCard.getVisibility() == VISIBLE;
+    /** The top bar drew a step of its fade, or has gone. */
+    public void topBarFades() {
+        if (!mInTopBar) return;
+        float alpha = mPlace.topAlpha();
+        if (alpha > 0f) mCard.setAlpha(alpha);
+        else place();
+    }
+
+    /** Whether there is a status to show, on screen now or making way: its place is taken. */
+    public boolean hasStatus() {
+        return mStatus != null;
     }
 
     private boolean open() {
@@ -164,6 +178,11 @@ public final class SetupStatusCard extends FrameLayout {
         ViewGroup host = mHost;
         View bar = mBar;
         if (host == null || bar == null || mStatus == null || host.getWidth() <= 0) return;
+        boolean home = mPlace.homeInFront();
+        // It goes with the top bar it stands in.
+        if (mInTopBar && !home && mPlace.topLeaving()) return;
+        mInTopBar = false;
+        mCard.setAlpha(1f);
         if (mPlace.away()) {
             mCard.setVisibility(GONE);
             return;
@@ -172,23 +191,24 @@ public final class SetupStatusCard extends FrameLayout {
         int hostLeft = mAt[0];
         int hostTop = mAt[1];
         int gap = dp(GAP_DP);
-        boolean home = mPlace.homeInFront();
         mText.setTextSize(home ? 15f : 13f);
-        String text = home ? SetupProgress.text(getContext(), mStatus) : SetupProgress.shortText(getContext(), mStatus);
-        if (!TextUtils.equals(mText.getText(), text)) mText.setText(text);
         int close = dp(home ? HOME_HEIGHT_DP : TOP_BAR_HEIGHT_DP);
         int bare = dp(PAD_DP) + dp(GLYPH_DP) + close;
-        int full = Math.min(dp(MAX_WIDTH_DP),
-            bare + mText.getPaddingLeft() + (int) Math.ceil(mText.getPaint().measureText(text)) + 1);
+        boolean inRoom = !home && mPlace.topRoom(mRoom);
+        // What it is about, wherever that fits; the top bar's short words where it does not.
+        String text = SetupProgress.text(getContext(), mStatus);
+        if (!home && (!inRoom || widthOf(text, bare) > mRoom.width() - 2 * gap))
+            text = SetupProgress.shortText(getContext(), mStatus);
+        if (!TextUtils.equals(mText.getText(), text)) mText.setText(text);
+        int full = widthOf(text, bare);
         int width;
         int height;
         int left;
         int top;
         if (home) {
-            bar.getLocationInWindow(mAt);
-            int barLeft = mAt[0] - hostLeft;
-            // Where the bar comes to rest: it rides there by its translation as a keyboard moves.
-            int barTop = mAt[1] - hostTop - Math.round(bar.getTranslationY());
+            Rect rest = TipCardView.restIn(host, bar);
+            int barLeft = rest.left;
+            int barTop = rest.top;
             boolean rail = bar.getHeight() > bar.getWidth();
             height = Math.max(dp(HOME_HEIGHT_DP), mText.getLineHeight() + gap);
             width = Math.min(full, host.getWidth() - 2 * gap);
@@ -201,8 +221,12 @@ public final class SetupStatusCard extends FrameLayout {
                 left = Math.max(gap, Math.min(host.getWidth() - width - gap, barLeft + (bar.getWidth() - width) / 2));
                 top = barTop - gap - height;
             }
-        } else if (mPlace.topRoom(mRoom) && mRoom.width() - 2 * gap >= bare) {
-            // In the top bar's free room: the words where they fit, the sign alone where not.
+        } else if (inRoom && mRoom.width() - 2 * gap
+                >= (mStatus.kind == SetupStatus.Kind.READY ? full : bare)) {
+            // In the top bar's free room: the words where they fit, the sign alone where not. Good
+            // news is its words: a tick on its own says nothing, so it waits for Home.
+            mInTopBar = true;
+            mCard.setAlpha(mPlace.topAlpha());
             width = full <= mRoom.width() - 2 * gap ? full : bare;
             height = Math.min(mRoom.height(), dp(TOP_BAR_HEIGHT_DP));
             left = mRoom.centerX() - width / 2 - hostLeft;
@@ -226,6 +250,12 @@ public final class SetupStatusCard extends FrameLayout {
         at.leftMargin = left;
         at.topMargin = top;
         mCard.requestLayout();
+    }
+
+    /** The pill's width with {@code text} beside its {@code bare} sign and ×. */
+    private int widthOf(@NonNull String text, int bare) {
+        return Math.min(dp(MAX_WIDTH_DP),
+            bare + mText.getPaddingLeft() + (int) Math.ceil(mText.getPaint().measureText(text)) + 1);
     }
 
     /** The size the glass was last cut for. */

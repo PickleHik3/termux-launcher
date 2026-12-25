@@ -89,10 +89,6 @@ final class TitleLineView extends View
         invalidate();
     }
 
-    boolean hasContents() {
-        return !mContents.isEmpty();
-    }
-
     /** The row's ink: the line's parts and its hairline wear it. */
     void setInk(int ink) {
         if (ink == mInk) return;
@@ -234,6 +230,16 @@ final class TitleLineView extends View
         if (source != null && mGlassWorn) source.letGo(this);
         mGlassWorn = false;
         FadingView.wearNothing(this);
+    }
+
+    /** Its glass, its hairline and what stands on it go as one where its window's bar fades. */
+    @Override
+    public void draw(@NonNull Canvas canvas) {
+        float fade = mContents.isEmpty() ? 1f : mContents.get(0).lineFade();
+        if (fade <= 0f) return;
+        int saved = fade >= 1f ? canvas.save() : canvas.saveLayerAlpha(null, Math.round(255f * fade));
+        super.draw(canvas);
+        canvas.restoreToCount(saved);
     }
 
     @Override

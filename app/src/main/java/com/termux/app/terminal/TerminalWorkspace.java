@@ -75,19 +75,6 @@ public final class TerminalWorkspace {
         }
     }
 
-    /**
-     * The window of session 0 that session {@code s} waits behind, or -1 when it waits behind
-     * none: a valid {@code behind} on a session of one window that is not session 0 itself.
-     */
-    public static int placeBehind(@NonNull List<Session> sessions, int s) {
-        if (s <= 0 || s >= sessions.size()) return -1;
-        Session session = sessions.get(s);
-        if (session.windows.size() != 1 || session.windows.get(0).homeFloat != null) return -1;
-        int behind = session.behind;
-        return behind >= 0 && behind < sessions.get(0).windows.size()
-            && sessions.get(0).windows.get(behind).homeFloat == null ? behind : -1;
-    }
-
     public static final class Window {
         /** Index into the window's panes: tiled tree leaves in order, then floats in order. */
         public final int activePane;
@@ -108,11 +95,6 @@ public final class TerminalWorkspace {
 
         public Window(int activePane, @NonNull Node root, @Nullable List<FloatingPane> floats) {
             this(activePane, root, floats, null, null);
-        }
-
-        public Window(int activePane, @NonNull Node root, @Nullable List<FloatingPane> floats,
-                      @Nullable String name) {
-            this(activePane, root, floats, name, null);
         }
 
         public Window(int activePane, @NonNull Node root, @Nullable List<FloatingPane> floats,
@@ -211,18 +193,6 @@ public final class TerminalWorkspace {
                     @Nullable String agent, @Nullable String agentSessionId) {
             this.cwd = cwd;
             this.title = title;
-            this.command = command == null ? Collections.emptyList() : immutable(command);
-            this.agent = agent;
-            this.agentSessionId = agentSessionId;
-        }
-
-        /**
-         * Fills in what a snapshot left for later: the program and agent of a pane whose /proc
-         * reading is taken off the main thread. Called once, by the thread that then publishes
-         * the workspace (the writer's executor hands it on), never on a workspace already in use.
-         */
-        public void completeCapture(@Nullable List<String> command, @Nullable String agent,
-                                    @Nullable String agentSessionId) {
             this.command = command == null ? Collections.emptyList() : immutable(command);
             this.agent = agent;
             this.agentSessionId = agentSessionId;
@@ -360,36 +330,8 @@ public final class TerminalWorkspace {
         return json;
     }
 
-    /**
-     * The Home pages a v4 file's Home float positions are read against: the Home page ids in
-     * order and the id of home. A position names the page at that place; past the last, home,
-     * else the first Home page. Without one ({@code null}) a position {@code i} reads as id
-     * {@code i + 1}, the ids a fresh wall's Home pages are given.
-     */
-    public static final class HomePages {
-        @NonNull public final List<Integer> ids;
-        public final int homeId;
-
-        public HomePages(@NonNull List<Integer> ids, int homeId) {
-            this.ids = new ArrayList<>(ids);
-            this.homeId = homeId;
-        }
-
-        int idAtPosition(int position) {
-            if (position >= 0 && position < ids.size()) return ids.get(position);
-            if (ids.contains(homeId)) return homeId;
-            return ids.isEmpty() ? Math.max(0, position) + 1 : ids.get(0);
-        }
-    }
-
     @NonNull
     public static TerminalWorkspace fromJson(@NonNull JSONObject json) throws WorkspaceException {
-        return fromJson(json, null);
-    }
-
-    @NonNull
-    public static TerminalWorkspace fromJson(@NonNull JSONObject json, @Nullable HomePages pages)
-        throws WorkspaceException {
         try {
             int version = requiredInt(json, "version");
             String name = requiredString(json, "name");
@@ -424,7 +366,7 @@ public final class TerminalWorkspace {
                     }
                     windows.add(new Window(requiredInt(windowJson, "activePane"),
                         nodeFromJson(requiredObject(windowJson, "root"), 1), floats,
-                        optionalString(windowJson, "name"), homeFloatFromJson(windowJson, version, pages)));
+                        optionalString(windowJson, "name"), homeFloatFromJson(windowJson, version)));
                 }
                 sessions.add(new Session(sessionName, currentWindow, windows,
                     sessionJson.optInt("behind", -1)));
@@ -467,8 +409,7 @@ public final class TerminalWorkspace {
      * so the window comes back as a tiled window.
      */
     @Nullable
-    private static HomeFloat homeFloatFromJson(@NonNull JSONObject windowJson, int version,
-                                               @Nullable HomePages pages) {
+    private static HomeFloat homeFloatFromJson(@NonNull JSONObject windowJson, int version) {
         JSONObject json = windowJson.optJSONObject("homeFloat");
         if (json == null) return null;
         try {
@@ -478,7 +419,8 @@ public final class TerminalWorkspace {
             } else {
                 int position = requiredInt(json, "page");
                 if (position < 0) return null;
-                page = pages != null ? pages.idAtPosition(position) : position + 1;
+                // The ids a fresh wall's Home pages are given.
+                page = position + 1;
             }
             if (page < 0) return null;
             boolean minimised = false;
@@ -673,29 +615,6 @@ public final class TerminalWorkspace {
 
     private static <T> List<T> immutable(List<T> values) {
         return Collections.unmodifiableList(new ArrayList<>(values));
-    }
-
-    /**
-     * Result summary returned by the durable workspace loader.
-     *
-     * <p>Lives here rather than on the activity so a caller can report a load without naming the
-     * activity type.
-     */
-    public static final class LoadResult {
-        public final int sessions;
-        public final int windows;
-        public final int panes;
-        public final int commandsRun;
-        public final boolean replaced;
-
-        public LoadResult(int sessions, int windows, int panes, int commandsRun,
-                          boolean replaced) {
-            this.sessions = sessions;
-            this.windows = windows;
-            this.panes = panes;
-            this.commandsRun = commandsRun;
-            this.replaced = replaced;
-        }
     }
 
     public static final class WorkspaceException extends Exception {

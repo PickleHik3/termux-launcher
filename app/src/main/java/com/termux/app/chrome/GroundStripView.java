@@ -89,8 +89,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     public interface Holes {
         /**
          * Writes each window's rounded outline on screen ({@link WorkspaceGround#HOLE_STRIDE}
-         * values: left, top, right, bottom, radius, in px) up to {@code into}'s room; returns how
-         * many. Allocates nothing.
+         * values: left, top, right, bottom, radius, in px, and how much of the ground stands in it)
+         * up to {@code into}'s room; returns how many. Allocates nothing.
          */
         int outlines(@NonNull float[] into);
 
@@ -321,6 +321,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             into[at + 2] = mChromeAt[0] + right * card.getScaleX();
             into[at + 3] = mChromeAt[1] + Math.max(top, bottom) * card.getScaleY();
             into[at + 4] = mChromeRadius[i];
+            into[at + 5] = 0f;
             n++;
         }
         return n;
@@ -375,7 +376,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /**
      * The bare window's picture is curved by {@code bend} over {@code rect} on screen, 0 for a flat
-     * one: its glass here is curved by the same map, so the two meet with no seam.
+     * one: its glass here is curved by the same map, so the two meet with no seam. It bends as far
+     * as the window stands bare ({@link #setStackBareAmount}), so the bend comes and goes with it.
      */
     public void setBareCurve(float bend, @NonNull float[] rect) {
         if (bend == mBareCurve && (bend == 0f || java.util.Arrays.equals(rect, mBareCurveRect))) return;
@@ -430,11 +432,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** The bare window's glass Blur, dp, as {@link #setBareGlass} set it; 0 without one. */
     public int bareGlassBlurDp() {
         return mBareGlass == null ? 0 : mBareGlassBlurDp;
-    }
-
-    /** Whether a bare window's glass is set, at whatever Blur ({@link #bareGlassBlurDp}). */
-    public boolean wearsBareGlass() {
-        return mBareGlass != null;
     }
 
     /** {@link #setBareGlassAlpha} as it stands. */
@@ -920,20 +917,10 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return glassLeftInWall;
     }
 
-    /** The ground at {@code wallX} in the wall's px, as {@link #drawUnder} draws it there. */
-    public int groundAtWallX(float wallX) {
-        return GlassGround.faded(GlassGround.groundAt(mBands, wallX), pageAlpha());
-    }
-
     /** Whether the strip is showing and has a ground for a glass to draw ({@link #drawUnder}). */
     boolean groundInSight() {
         return getVisibility() == View.VISIBLE
             && (mBands.count() > 0 || tintInSight() || belowInSight());
-    }
-
-    /** How many bands the strip holds now: 1 at rest, more while a seam is in view. */
-    public int bandCount() {
-        return mBands.count();
     }
 
     /**
@@ -1065,11 +1052,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mChromeSeesWindow ? 255 : mBareGlassAlpha * chrome / 255;
     }
 
-    /** Cuts the tint's bands along the stack's axis; returns the view's length along it. */
-    private float stackBands(@NonNull View stack) {
-        return stackBands(stack, mStackColor);
-    }
-
     /** {@link #stackBands(View)} with {@code color} where the Workspace stands. */
     private float stackBands(@NonNull View stack, int color) {
         float extent = mStackSideways ? stack.getWidth() : stackReach(stack);
@@ -1087,8 +1069,103 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mWallAt[0];
     }
 
+    /** How a glass that stands over the ground shows a bare window's glass there ({@link #drawUnder}). */
+    enum Shown {
+        /** As this view draws it. */
+        PICTURE,
+        /** The tint it lays alone: the glass's own frame holds that picture already. */
+        TINT,
+        /** None of it: a blurrier glass keeps its own frost. */
+        NONE
+    }
+
+    /** How far a window may reach under a glass that ends at its edge, dp: their edges meet on the way, a px apart. */
+    private static final float MEETS_DP = 4f;
+
+    /**
+     * How a glass at {@code glass}, blurred at {@code blurDp}, whose frame bends, shows a bare
+     * window's glass: what {@link #drawUnder} lays into one on the stored frame. A glass over a
+     * window as well as the ground round it takes the picture, which is one with the window's. One
+     * that stands below where the lone window ends at rest (the Dock, the keyboard) never does: a
+     * window sliding past under it would change its colour at once, and back.
+     */
+    @NonNull
+    Shown shown(@NonNull View glass, int blurDp) {
+        if (mBareGlass == null || blurDp < mBareGlassBlurDp) return Shown.PICTURE;
+        glass.getLocationOnScreen(mGlassAt);
+        float meets = MEETS_DP * getResources().getDisplayMetrics().density;
+        Shown ground = blurDp == mBareGlassBlurDp ? Shown.TINT : Shown.NONE;
+        if (mGlassAt[1] >= mBelowTop - meets) return ground;
+        for (int i = 0; i < mWindowHoleCount; i++) {
+            int at = i * WorkspaceGround.HOLE_STRIDE;
+            if (mHoleNow[at] < mGlassAt[0] + glass.getWidth() - meets
+                && mHoleNow[at + 2] > mGlassAt[0] + meets
+                && mHoleNow[at + 1] < mGlassAt[1] + glass.getHeight() - meets
+                && mHoleNow[at + 3] > mGlassAt[1] + meets) return Shown.PICTURE;
+        }
+        return ground;
+    }
+
+    /** This view as {@link Shown#TINT} and {@link Shown#NONE} have it, for the Live pictures over it; made when one asks. */
+    @Nullable private RenderNode mShownTint;
+    @Nullable private RenderNode mShownNone;
+
+    @Nullable
+    @RequiresApi(Build.VERSION_CODES.Q)
+    @Override
+    public RenderNode shownTo(@NonNull View glass, float blurRadiusPx) {
+        Shown shown = shown(glass, Math.round(blurRadiusPx / getResources().getDisplayMetrics().density));
+        if (shown == Shown.PICTURE) return null;
+        RenderNode node = shown == Shown.TINT ? mShownTint : mShownNone;
+        if (node == null) {
+            node = new RenderNode("GroundStrip.shown");
+            // The strip draws its cover, which reaches past its own bounds.
+            node.setClipToBounds(false);
+            if (shown == Shown.TINT) mShownTint = node;
+            else mShownNone = node;
+        }
+        if (!node.hasDisplayList()) recordShown(node, shown);
+        return node;
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private void recordAgain(@Nullable RenderNode node, @NonNull Shown shown) {
+        if (node != null && node.hasDisplayList()) recordShown(node, shown);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private void recordShown(@NonNull RenderNode node, @NonNull Shown shown) {
+        node.setPosition(0, 0, getWidth(), getHeight());
+        android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), getHeight());
+        try {
+            drawAs(canvas, shown);
+        } finally {
+            node.endRecording();
+        }
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
+        drawAs(canvas, Shown.PICTURE);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        // The Live pictures hold these: they move with the view, not recorded again themselves. One no
+        // picture holds has lost its list, and is recorded when the next asks (shownTo).
+        recordAgain(mShownTint, Shown.TINT);
+        recordAgain(mShownNone, Shown.NONE);
+    }
+
+    /** Draws the strip with a bare window's glass as {@code shown} has it. */
+    void drawAs(@NonNull Canvas canvas, @NonNull Shown shown) {
+        mBareGlassAsTint = shown == Shown.TINT;
+        try {
+            drawStrip(canvas, shown == Shown.PICTURE
+                || shown == Shown.TINT && (mBareGlassInk >>> 24) != 0);
+        } finally {
+            mBareGlassAsTint = false;
+        }
+    }
+
+    private void drawStrip(@NonNull Canvas canvas, boolean bareGlass) {
         int count = mBands.count();
         getLocationOnScreen(mOwn);
         float wallLeft = wallLeftOnScreen() - mOwn[0];
@@ -1110,7 +1187,22 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         if (tintInSight()) {
             drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
-                bottom + mOwn[1], mStackColor, 255, true, mBareGlassAlpha);
+                bottom + mOwn[1], mStackColor, 255, true, bareGlass ? mBareGlassAlpha : 0);
+            // A window that fades: the ground comes in behind it.
+            for (int i = 0; i < mWindowHoleCount; i++) {
+                float shown = mHoleNow[i * WorkspaceGround.HOLE_STRIDE + 5];
+                if (shown <= 0f) continue;
+                tintPath();
+                canvas.save();
+                canvas.translate(-mOwn[0], -mOwn[1]);
+                canvas.clipPath(mHolePaths[i]);
+                for (int j = 0; j < mHoleCount; j++) if (j != i) canvas.clipOutPath(mHolePaths[j]);
+                canvas.translate(mOwn[0], mOwn[1]);
+                drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
+                    bottom + mOwn[1], mStackColor, Math.round(255f * shown), false,
+                    bareGlass ? Math.round(mBareGlassAlpha * shown) : 0);
+                canvas.restore();
+            }
             // The chrome cards are holes; part way from Home, or under a bare window's ground,
             // they still show the part their glass lays (chromeTintAlpha), as a stored one does.
             // Standing on the front window, they show its glass and ground where the Workspace does.
@@ -1127,7 +1219,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
                     for (int j = mWindowHoleCount; j < i; j++) canvas.clipOutPath(mHolePaths[j]);
                     canvas.translate(mOwn[0], mOwn[1]);
                     drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
-                        bottom + mOwn[1], chromeColor(), chrome, false, chromeGlassAlpha(chrome), true);
+                        bottom + mOwn[1], chromeColor(), chrome, false,
+                        bareGlass ? chromeGlassAlpha(chrome) : 0, true);
                     canvas.restore();
                 }
             }
@@ -1378,7 +1471,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (bounds.left != l || bounds.top != t || bounds.right != r || bounds.bottom != b)
             glass.setBounds(l, t, r, b);
         for (int i = 0; i < 4; i++) mBareCurveOwn[i] = mBareCurveRect[i] - mBareAt[i & 1];
-        ScreenCurve.apply(glass, mBareCurve, mBareCurveOwn);
+        ScreenCurve.apply(glass, mBareCurve * mStackBare, mBareCurveOwn);
         glass.draw(canvas);
         canvas.restoreToCount(save);
     }

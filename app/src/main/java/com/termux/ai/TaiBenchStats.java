@@ -118,10 +118,6 @@ public final class TaiBenchStats {
             values.add(value);
         }
 
-        int count() {
-            return values.size();
-        }
-
         boolean isEmpty() {
             return values.isEmpty();
         }

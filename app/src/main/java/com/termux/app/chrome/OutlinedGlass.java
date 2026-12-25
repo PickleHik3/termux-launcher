@@ -18,9 +18,9 @@ import androidx.annotation.NonNull;
  * as a hardware one, where a view's clip to outline would not. The path is rebuilt only when the
  * bounds change; drawing allocates nothing.
  */
-public final class OutlinedGlass extends DrawableWrapper {
+public final class OutlinedGlass extends DrawableWrapper implements GlassCorner.Rounded {
 
-    private final float mRadiusPx;
+    private float mRadiusPx;
     @NonNull private final Path mShape = new Path();
     @NonNull private final RectF mShapeRect = new RectF();
 
@@ -34,14 +34,23 @@ public final class OutlinedGlass extends DrawableWrapper {
         return Math.max(0f, Math.min(radiusPx, Math.min(width, height) / 2f));
     }
 
-    /** The radius asked for, before it is fitted to the bounds. */
-    float radiusPx() {
-        return mRadiusPx;
+    /** Cut at another corner: a pane's box on its way rounds or squares off. */
+    @Override
+    public void setCornerRadiusPx(float radiusPx) {
+        GlassCorner.apply(getDrawable(), radiusPx);
+        if (mRadiusPx == radiusPx) return;
+        mRadiusPx = radiusPx;
+        shape(getBounds());
+        invalidateSelf();
     }
 
     @Override
     protected void onBoundsChange(@NonNull Rect bounds) {
         super.onBoundsChange(bounds);
+        shape(bounds);
+    }
+
+    private void shape(@NonNull Rect bounds) {
         float r = fittedRadiusPx(mRadiusPx, bounds.width(), bounds.height());
         mShapeRect.set(bounds);
         mShape.rewind();

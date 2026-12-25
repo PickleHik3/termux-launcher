@@ -1063,11 +1063,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     @androidx.annotation.VisibleForTesting
-    void shelfPickForTest(@NonNull AddItem item) {
-        shelfPick(item);
-    }
-
-    @androidx.annotation.VisibleForTesting
     @Nullable
     AddItem carriedForTest() {
         return mCarried;

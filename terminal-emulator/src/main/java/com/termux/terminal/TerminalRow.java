@@ -273,11 +273,6 @@ public final class TerminalRow {
         return KittyTextSizing.scaleOf(getTextSizeRecord(column));
     }
 
-    /** How many cells wide the block's text is before scaling, or 1 for a plain cell. */
-    public int getTextCellWidth(int column) {
-        return KittyTextSizing.widthOf(getTextSizeRecord(column));
-    }
-
     /** How far right of its block's anchor this cell sits. */
     public int getTextSizeOffsetX(int column) {
         return KittyTextSizing.offsetXOf(getTextSizeRecord(column));
@@ -286,26 +281,6 @@ public final class TerminalRow {
     /** How far below its block's anchor this cell sits. */
     public int getTextSizeOffsetY(int column) {
         return KittyTextSizing.offsetYOf(getTextSizeRecord(column));
-    }
-
-    /** The {@code n} of the block's {@code n/d} height fraction; 0 means the whole height. */
-    public int getTextFractionNumerator(int column) {
-        return KittyTextSizing.numeratorOf(getTextSizeRecord(column));
-    }
-
-    /** The {@code d} of the block's {@code n/d} height fraction; 0 means the whole height. */
-    public int getTextFractionDenominator(int column) {
-        return KittyTextSizing.denominatorOf(getTextSizeRecord(column));
-    }
-
-    /** Where in the block's height the text sits: 0 top, 1 bottom, 2 centre. */
-    public int getTextVerticalAlign(int column) {
-        return KittyTextSizing.verticalAlignOf(getTextSizeRecord(column));
-    }
-
-    /** Where in the block's width the text sits: 0 left, 1 right, 2 centre. */
-    public int getTextHorizontalAlign(int column) {
-        return KittyTextSizing.horizontalAlignOf(getTextSizeRecord(column));
     }
 
     /** Whether the block was too wide for the screen and sits on one row at normal size. */

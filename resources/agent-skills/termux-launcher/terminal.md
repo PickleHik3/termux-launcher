@@ -9,7 +9,7 @@ Your shell tool captures stdout/stderr into a pipe — it does **not** write to 
 terminal device. A bare `printf '\033]99;...'` from a tool call goes nowhere. Two different
 answers follow, depending on what the escape does:
 
-- **Things that don't draw** — a notification, the progress ring, the clipboard — are not
+- **Things that don't draw** — a notification, a progress report, the clipboard — are not
   escapes for you at all. `launcherctl notify`, `launcherctl progress` and
   `launcherctl clipboard copy` run the very same code OSC 99, OSC 9;4 and OSC 52 run inside the
   app, over the local HTTP API, so they work from **any** process: Claude Code's tools, opencode
@@ -65,19 +65,19 @@ use the command.
 There is no separate "toast" route worth reaching for by hand: OSC 9 and OSC 777 are one-line
 in-app notices, shown only while the launcher is visible, and are strictly weaker than OSC 99.
 
-## Progress ring
+## Progress
 
 ```sh
-launcherctl progress 42            # 0-100, on the window chip (or scripts/progress.sh 42)
-launcherctl progress error         # keeps the last percentage; `error 87` sets one
-launcherctl progress indeterminate
+launcherctl progress error         # marks the pane as needing the user until they go to it
+launcherctl progress 42            # 0-100, kept with the pane (or scripts/progress.sh 42)
 launcherctl progress clear         # done — always clear when you're finished
-launcherctl progress 70 --pane ID  # another window's chip
+launcherctl progress error --pane ID  # another pane
 ```
 
-The same ring ConEmu-style `OSC 9;4;state;pct` sets. Clear it yourself when the task ends; a
-killed or forgotten process otherwise leaves the ring spinning for work that's actually over
-(the shell's own prompt mark, OSC 133;D, also clears it when a command finishes).
+The same state ConEmu-style `OSC 9;4;state;pct` sets. **2.0 draws no progress ring or bar**: only
+`error` shows, so never tell the user to watch a percentage. To say how a long task is going, use
+`launcherctl notify`. Clear it yourself when the task ends (the shell's own prompt mark, OSC 133;D,
+also clears it when a command finishes).
 
 ## Clipboard
 

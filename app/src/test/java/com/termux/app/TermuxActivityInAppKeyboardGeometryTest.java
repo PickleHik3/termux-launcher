@@ -419,6 +419,61 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertNull("the launcher is behind another app", host.shellInFront());
     }
 
+    /** The wall says Home under every Workspace, so dictation goes by the pane in front, not by it. */
+    @Test
+    public void dictatedTextIsTypedIntoTheTerminalInFrontOfAWorkspace() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertFalse("Home has no terminal to type into", typeDictated("ls"));
+
+        assertTrue(desktop.adoptShell(runningShell(), true));
+
+        assertEquals(PageKind.HOME, ReflectionHelpers.callInstanceMethod(mActivity, "currentWallPage"));
+        assertTrue(typeDictated("ls"));
+    }
+
+    /**
+     * A Float on Home keeps the desktop's focus while the AI page is in front, and after a Home
+     * press took the keys from it: dictated text goes to it only while it has them.
+     */
+    @Test
+    public void dictatedTextGoesToAHomeFloatOnlyWhileItHasTheKeys() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        com.termux.terminal.TerminalSession shell = runningShell();
+        com.termux.app.terminal.TerminalPaneController panes = new com.termux.app.terminal.TerminalPaneController(
+            ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+            mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
+        ReflectionHelpers.setField(mActivity, "mPaneController", panes);
+        com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
+        long id = stack.openIn(com.termux.app.tiling.Place.home(0),
+            com.termux.app.tiling.PaneSpec.shell(null), true);
+        java.util.Map<Long, String> shells = ReflectionHelpers.getField(desktop, "mShells");
+        shells.put(id, shell.mHandle);
+        commitPage(PageKind.HOME);
+        assertSame("the desktop names the Float", shell, desktop.frontShell());
+        assertFalse("without the keys", typeDictated("ls"));
+
+        com.termux.app.terminal.HostedOwner owner = com.termux.app.terminal.HostedOwner.workspacePane(id);
+        panes.openHostedFloat(shell, owner);
+        // focusHomeFloat() itself wants the Float laid out on screen.
+        com.termux.app.terminal.TerminalFocus focus = ReflectionHelpers.getField(panes, "mFocus");
+        focus.focus(com.termux.app.terminal.TerminalFocus.Target.hosted(owner),
+            com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        assertTrue("with them", typeDictated("ls"));
+
+        commitPage(PageKind.ASSISTANT);
+        assertFalse("the AI page is in front of it", typeDictated("ls"));
+    }
+
+    private boolean typeDictated(String text) {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "typeVoiceText",
+            ReflectionHelpers.ClassParameter.from(String.class, text));
+    }
+
+    private void commitPage(PageKind kind) {
+        com.termux.app.page.Pages pages = ReflectionHelpers.getField(mActivity, "mPages");
+        pages.recordCommit(1, kind);
+    }
+
     /** Mouse mode's touchpad, Back to the app and the display's return after a stop all ask this. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test
@@ -902,6 +957,66 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         ReflectionHelpers.callInstanceMethod(mActivity, "createPaneWallController",
             ReflectionHelpers.ClassParameter.from(View.class, paneHost));
         return ReflectionHelpers.getField(mActivity, "mPaneWallController");
+    }
+
+    /**
+     * A light/dark switch builds the window again with the keyboard up, and the keyboard's top was read
+     * before the first layout, at the screen's top: every pane opened from then on was lifted clear of
+     * it, over the pane above.
+     */
+    @Test
+    public void theKeyboardsTopIsReadOnceTheWindowIsLaidOut() {
+        com.termux.app.terminal.TerminalPaneController panes = homeInAWindowJustBuilt(View.VISIBLE);
+        ReflectionHelpers.setField(mActivity, "mHomeFloatKeyboardShown", true);
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
+        assertEquals("nothing to read yet", -1, keyboardTopOf(panes));
+
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        int[] stack = new int[2];
+        mActivity.findViewById(R.id.docked_keyboard_host).getLocationOnScreen(stack);
+        assertTrue("read off the stack where it stands: " + keyboardTopOf(panes) + " from " + stack[1],
+            keyboardTopOf(panes) >= stack[1] && stack[1] > 0);
+    }
+
+    /** With the launcher keyboard off its stack is hidden and never laid out; the phone's keyboard still covers Home. */
+    @Test
+    public void thePhonesKeyboardIsReadWithTheLaunchersSwitchedOff() {
+        com.termux.app.terminal.TerminalPaneController panes = homeInAWindowJustBuilt(View.GONE);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        ReflectionHelpers.setField(mActivity, "mHomeFloatImePushPx", 200);
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
+        assertTrue("its top is known: " + keyboardTopOf(panes), keyboardTopOf(panes) > 0);
+    }
+
+    /** Home in front, in a window on a screen whose Dock and keyboard stack is new in it: no place yet. */
+    private com.termux.app.terminal.TerminalPaneController homeInAWindowJustBuilt(int stackVisibility) {
+        prepareActivity(true);
+        ReflectionHelpers.setField(mActivity, "mTermuxActivityRootView",
+            mActivity.findViewById(R.id.activity_termux_root_view));
+        com.termux.app.terminal.TerminalPaneController panes = new com.termux.app.terminal.TerminalPaneController(
+            ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+            mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
+        panes.setHomeFloatLayer(new com.termux.app.terminal.HomeFloatLayer(mActivity));
+        ReflectionHelpers.setField(mActivity, "mPaneController", panes);
+        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
+        View built = mActivity.findViewById(R.id.docked_keyboard_host);
+        ViewGroup window = (ViewGroup) built.getParent();
+        int at = window.indexOfChild(built);
+        window.removeView(built);
+        View fresh = mActivity.getLayoutInflater().inflate(R.layout.activity_termux, null)
+            .findViewById(R.id.docked_keyboard_host);
+        ((ViewGroup) fresh.getParent()).removeView(fresh);
+        fresh.setVisibility(stackVisibility);
+        window.addView(fresh, at, built.getLayoutParams());
+        Robolectric.buildActivity(android.app.Activity.class).setup().get()
+            .setContentView(mActivity.getWindow().getDecorView());
+        return panes;
+    }
+
+    private static int keyboardTopOf(com.termux.app.terminal.TerminalPaneController panes) {
+        return ReflectionHelpers.getField(panes, "mHomeKeyboardTopOnScreenPx");
     }
 
     private TermuxAppSharedPreferences prepareActivity(boolean keyboardEnabled) {

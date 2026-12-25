@@ -42,8 +42,31 @@ public class X11GpuProbeTest {
         assertEquals(Arrays.asList("MESA_LOADER_DRIVER_OVERRIDE=zink", "TU_DEBUG=noconform"), best.env);
         assertNull("nothing to keep running for Turnip", best.serverCommand);
         assertEquals("Adreno 730", result.gpu);
-        assertTrue(result.toEnv(), result.toEnv().startsWith("# Adreno 730: turnip-zink"));
-        assertTrue(result.toEnv().contains("export MESA_LOADER_DRIVER_OVERRIDE=zink\n"));
+        String env = result.toEnv(new X11LinuxAppRunner.GpuChoice(best));
+        assertTrue(env, env.startsWith("# Adreno 730: turnip-zink"));
+        assertTrue(env, env.contains("export MESA_LOADER_DRIVER_OVERRIDE=zink\n"));
+    }
+
+    /** {@code debug.tl.gpu}: nothing of the real chip may show through, or an Adreno phone cannot stand in for a Mali. */
+    @Test public void aPretendedChipReplacesTheRealOne() {
+        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
+        in.eglVendor = "adreno";
+        in.vulkanVendor = "adreno";
+        in.kgsl = true;
+        in.kgslModel = "Adreno730v2";
+        in.glRenderer = "Adreno (TM) 730";
+        in.platform = "taro qcom";
+
+        X11GpuProbe.pretend(in, "");
+        assertEquals("Adreno 730", X11GpuProbe.evaluate(in).gpu);
+
+        X11GpuProbe.pretend(in, "Mali-G57");
+        X11GpuProbe.Result result = X11GpuProbe.evaluate(in);
+        assertEquals("Mali-G57", result.gpu);
+        assertEquals(Arrays.asList("virgl-angle", "vulkan-wrapper", "virgl", "software"), order(result));
+
+        X11GpuProbe.pretend(in, "Adreno (TM) 830");
+        assertEquals("turnip-zink", order(X11GpuProbe.evaluate(in)).get(0));
     }
 
     /** virgl needs a helper alive in Termux, and the exports have to say so. */
@@ -52,7 +75,8 @@ public class X11GpuProbeTest {
         in.eglVendor = "mali";
         in.glRenderer = "Mali-G78";
 
-        String env = X11GpuProbe.evaluate(in).toEnv();
+        X11GpuProbe.Result result = X11GpuProbe.evaluate(in);
+        String env = result.toEnv(new X11LinuxAppRunner.GpuChoice(result.recommended()));
 
         assertTrue(env, env.contains("# keep running in Termux: virgl_test_server_android --angle-gl &"));
     }
@@ -68,7 +92,6 @@ public class X11GpuProbeTest {
         assertEquals(X11GpuProbe.Profile.TURNIP_ZINK, best.profile);
         assertFalse(best.installed);
         assertTrue(best.packages.contains("mesa-vulkan-icd-freedreno"));
-        assertTrue(X11GpuProbe.evaluate(in).toEnv().contains("pkg install mesa mesa-vulkan-icd-freedreno\n"));
     }
 
     @Test public void theNewestAdrenoGetsTheConservativeSyncFlagsAndAPinnedIcd() {
@@ -127,7 +150,6 @@ public class X11GpuProbeTest {
 
         assertEquals(Arrays.asList("software"), order(result));
         assertNull(result.recommended());
-        assertTrue(result.toEnv().contains(": software"));
         assertEquals(Arrays.asList("LIBGL_ALWAYS_SOFTWARE=1", "GALLIUM_DRIVER=llvmpipe",
             "MESA_LOADER_DRIVER_OVERRIDE=llvmpipe"), result.ranked.get(0).env);
     }
@@ -151,11 +173,12 @@ public class X11GpuProbeTest {
         X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
         in.kgsl = true;
         in.vulkanVendor = "adreno";
-        org.json.JSONObject json = X11GpuProbe.evaluate(in).toJson();
+        X11GpuProbe.Result result = X11GpuProbe.evaluate(in);
+        org.json.JSONObject json = result.toJson(new X11LinuxAppRunner.GpuChoice(result.software()));
 
         assertEquals("turnip-zink", json.getString("recommended"));
         assertEquals(4, json.getJSONArray("profiles").length());
-        assertTrue(json.getString("env_text").startsWith("# "));
+        assertTrue("a shell gets what apps get, not the untested best", json.getString("env_text").contains(": software"));
     }
 
     @Test public void aKnownFreezeGpuRanksSoftwareFirstAndWarnsOnVirgl() {

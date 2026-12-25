@@ -104,7 +104,6 @@ public final class AppDrawerFolderCellView extends AppDrawerAppCellView {
             // Grid-size render on purpose: the cache key carries the pixel size, so asking at
             // miniPx would mint a second entry per member; the view downscales the shared one.
             shelf.bindRenderedIcon(mini, entry, iconPx);
-            shelf.applyIconColorFilter(mini);
             mini.setVisibility(VISIBLE);
             shown++;
         }

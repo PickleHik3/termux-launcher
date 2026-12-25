@@ -166,6 +166,72 @@ public class GlassServiceBeneathTest {
         assertEquals("live at the frame it enters, mid-gesture", GlassRoute.EFFECT, glass.route("dock"));
     }
 
+    /** Full screen takes the Dock away and gives it back: it comes back as it went. */
+    @Test
+    public void aDockThatWasHiddenComesBackOnTheStoredFrameTillGlassReachesIt() {
+        View dock = dock();
+        View pane = surface("pane", GlassEntry.PRIORITY_TILE, 0, 0, 800, 700 - BLUR);
+        under(dock, pane);
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+
+        dock.setVisibility(View.INVISIBLE);
+        rest();
+        dock.setVisibility(View.VISIBLE);
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("nothing beneath it", GlassRoute.PARITY, glass.route("dock"));
+
+        dock.setVisibility(View.INVISIBLE);
+        rest();
+        pane.setTranslationY(BLUR);
+        dock.setVisibility(View.VISIBLE);
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("the pane reaches it now", GlassRoute.EFFECT, glass.route("dock"));
+    }
+
+    /** A pane on its way is shown in a box smaller than it is laid out: only that box is there to see. */
+    @Test
+    public void aPaneShownShortOfTheDockLeavesItOnTheStoredFrameHoweverTallItIsLaidOut() {
+        View dock = dock();
+        int[] shown = {300};
+        View pane = new BoxedView(root.getContext(), shown);
+        root.addView(pane, new FrameLayout.LayoutParams(800, 600));
+        glass.register(new GlassEntry("pane", pane, GlassKind.LIVE, GlassEntry.PRIORITY_TILE), null);
+        under(dock, pane);
+        rest();
+        assertEquals(GlassRoute.PARITY, glass.route("dock"));
+
+        // Moved down, it is laid out behind the Dock and shown to end above it.
+        pane.setTranslationY(350);
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("nothing of it shows there", GlassRoute.PARITY, glass.route("dock"));
+
+        shown[0] = 700 - BLUR / 2 - 350;
+        root.getViewTreeObserver().dispatchOnPreDraw();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("grown into the blur's reach", GlassRoute.EFFECT, glass.route("dock"));
+    }
+
+    private static final class BoxedView extends View implements GlassService.ShownBox {
+        private final int[] shown;
+
+        BoxedView(android.content.Context context, int[] shown) {
+            super(context);
+            this.shown = shown;
+        }
+
+        @Override public int shownWidthPx() {
+            return getWidth();
+        }
+
+        @Override public int shownHeightPx() {
+            return shown[0];
+        }
+    }
+
     @Test
     public void glassOffTheScreenBesideTheDockLeavesItOnTheStoredFrame() {
         View dock = dock();
@@ -216,5 +282,18 @@ public class GlassServiceBeneathTest {
         route("palette", new GlassRegistry.Routing(GlassRoute.EFFECT, 320_000L, true));
         rest();
         assertEquals(GlassRoute.EFFECT, glass.route("palette"));
+    }
+
+    @Test
+    public void theLayoutsOfAWindowHandedOnNoLongerTellTheServiceBefore() {
+        View dock = dock();
+        under(dock, surface("card", GlassEntry.PRIORITY_DOCK, 0, 700, 800, 100));
+        rest();
+        assertEquals(GlassRoute.EFFECT, glass.route("dock"));
+        // recreate() keeps the window: the next activity installs its own service in it.
+        GlassService.install(root.getRootView(), new GlassService(null));
+        beneath.clear();
+        rest();
+        assertEquals("the replaced service still looks at the window", GlassRoute.EFFECT, glass.route("dock"));
     }
 }

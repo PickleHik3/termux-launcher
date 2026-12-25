@@ -176,13 +176,12 @@ public class WallpaperPickerSurfaceTest {
     }
 
     @Test public void androidsStatusIconsReadOnThePickerAndGoBackWithIt() {
-        View decor = activity.getWindow().getDecorView();
-        int dark = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        assertEquals("a wallpaper under them", 0, decor.getSystemUiVisibility() & dark);
+        assertEquals("a wallpaper under them", 0, host.underStatusBar);
         open();
-        assertEquals("the picker's light ground", dark, decor.getSystemUiVisibility() & dark);
+        assertTrue("the picker's light ground",
+            androidx.core.graphics.ColorUtils.calculateLuminance(host.underStatusBar) > 0.5);
         picker.closeNow();
-        assertEquals(0, decor.getSystemUiVisibility() & dark);
+        assertEquals(0, host.underStatusBar);
     }
 
     private void open() {
@@ -247,6 +246,7 @@ public class WallpaperPickerSurfaceTest {
         /** The build answers only on {@link #answer}. */
         boolean hold;
         int closes;
+        int underStatusBar;
         boolean undoneWhenTold;
         FakePage page;
         PickerNavigator navigator;
@@ -255,6 +255,7 @@ public class WallpaperPickerSurfaceTest {
         @NonNull @Override public Context context() { return activity; }
         @Override public ViewGroup content() { return activity.findViewById(android.R.id.content); }
         @Override public void holdPaneWall(boolean held) { }
+        @Override public void groundUnderStatusBar(int ground) { underStatusBar = ground; }
         @Override public void onClosed() {
             closes++;
             undoneWhenTold = page != null && page.undone;

@@ -189,12 +189,6 @@ public final class PaneControlsView extends View implements com.termux.app.glass
             return description;
         }
 
-        /** A short read-out — the grid's size, or the help question mark — as wide as its text. */
-        @NonNull
-        public static Action label(int id, @NonNull String text) {
-            return new Action(id, text, false, null, TINT_PRIMARY, text);
-        }
-
         /** A short read-out that a screen reader should name differently, such as the ? as Help. */
         @NonNull
         public static Action label(int id, @NonNull String text,
@@ -655,14 +649,6 @@ public final class PaneControlsView extends View implements com.termux.app.glass
     /** Out, or on its way out: a retracting tab is already gone to a tap, and show() brings it back. */
     public boolean isControlsShown() {
         return mShown && !mRetracting;
-    }
-
-    /**
-     * Slide out at the top-trailing corner, for a tab nobody aimed — a mode's own chrome coming
-     * out on its own, rather than a finger asking for it somewhere in particular.
-     */
-    public void show() {
-        show(defaultCorner());
     }
 
     /**

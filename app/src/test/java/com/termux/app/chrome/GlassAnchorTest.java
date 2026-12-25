@@ -163,12 +163,11 @@ public class GlassAnchorTest {
     /** Home's widget pane, as the anchor sees it: a layout whose children are posed pages. */
     private static final class HomePages extends FrameLayout implements GlassPose.Pages {
         HomePages(android.content.Context context) { super(context); }
-        @Override public float glassPoseScale(View page) { return page.getScaleX(); }
     }
 
     /**
-     * A widget's slab on a Home page mid-swipe, with Live blur off: the Home page slides (and,
-     * under a turning transition, scales and turns) inside Home, which itself stands still on the
+     * A widget's slab on a Home page mid-swipe, with Live blur off: the Home page slides (here it
+     * is scaled and turned too) inside Home, which itself stands still on the
      * wall. The slab's placement is where the framework draws it, so the aim (which maps a screen
      * pixel to the wallpaper under it, as the wall's test above holds) shows the wallpaper on the
      * screen under the widget, not a picture of where it was laid out carried along with it.
@@ -298,19 +297,6 @@ public class GlassAnchorTest {
         mPaneFrame.setTranslationY(-8f);
         mPaneFrame.setRotationY(1.1f);
         mPaneFrame.setScaleX(0.99f);
-        assertEquals(rest, place().toScreen);
-    }
-
-    @Test
-    public void aPublishedMotionIsFollowedToTheSubPixel() {
-        Matrix rest = new Matrix(place().toScreen);
-        GlassAnchor.setMotion(mPaneFrame, -300.5f, 120.25f);
-        Matrix moving = place().toScreen;
-        float[] before = map(rest, 0f, 0f);
-        float[] after = map(moving, 0f, 0f);
-        assertEquals(before[0] - 300.5f, after[0], 0f);
-        assertEquals(before[1] + 120.25f, after[1], 0f);
-        GlassAnchor.clearMotion(mPaneFrame);
         assertEquals(rest, place().toScreen);
     }
 

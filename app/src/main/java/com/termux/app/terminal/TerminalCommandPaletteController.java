@@ -52,8 +52,8 @@ import juloo.keyboard2.KeyValue;
  * The command palette: one in-activity overlay, opened by every door, that finds apps, windows,
  * contacts and registry actions and runs them ({@link TerminalActionDispatcher}, or the place's
  * own host, {@link CommandPaletteTrmxHost}). It floats on a card of its own above the Dock and
- * the keys: under Trmx the card wears the glass the host gives it ({@link CommandPaletteGlass}),
- * off Trmx a glass of its own.
+ * the keys, wearing the glass the host gives it ({@link CommandPaletteGlass}), or a glass of its
+ * own before the look is up.
  *
  * <p>It is deliberately not a {@code Dialog}. A dialog window takes focus, which summons the
  * system IME — the very thing the fork suppresses while the in-app keyboard is up. Instead the
@@ -85,9 +85,6 @@ public final class TerminalCommandPaletteController
         // ---------------------------------------------------------- views
 
         @Nullable <T extends View> T findView(int viewId);
-
-        /** The window's decor view, for a post that waits for the next layout. */
-        @NonNull View decorView();
 
         // ---------------------------------------------------------- keyboard
 
@@ -184,9 +181,6 @@ public final class TerminalCommandPaletteController
     private static final int BAR_TILE_COUNT = 8;
     private static final float SEED_WIDTH = 161f;
     private static final float SEED_HEIGHT = 52f;
-    /** Lift of the glass pane at full sprout; the platform casts the shadow from its outline. */
-    private static final float SHADOW_ELEVATION = 10f;
-
     // Content reads well before the sprout settles: the rectangle is recognisable from about a
     // fifth of the way in, and an end of exactly 1 would leave the content waiting on the
     // spring's last, invisible millimetres.
@@ -373,7 +367,7 @@ public final class TerminalCommandPaletteController
     private boolean mRaisedKeyboard;
     /** What a door typed already, put in once the palette opens. */
     @Nullable private String mInitialQuery;
-    /** Global's look for this show under Trmx, else null (v1's: the keyboard's glass). */
+    /** Global's look for this show, or null before the look is up (then the keyboard's glass). */
     @Nullable private CommandPaletteTrmxHost.Material mTrmxMaterial;
     /** The keyboard's glass, the palette's own without Trmx's material. */
     @Nullable private CommandPaletteView.GlassBaseSource mKeyboardGlass;
@@ -400,23 +394,6 @@ public final class TerminalCommandPaletteController
 
     public boolean isOpen() {
         return mOpen;
-    }
-
-    /**
-     * The glass the palette is actually painting, in screen coordinates.
-     *
-     * <p>For the first-boot run, which stands its card against the palette. The host fills the
-     * window and the palette is an animated rect inside it, so the host's own bounds would put the
-     * card against the whole screen.
-     *
-     * @return false while the palette is shut or has never been built
-     */
-    public boolean frameOnScreen(@NonNull android.graphics.Rect out) {
-        if (!mOpen || mHost == null || mFrame.isEmpty()) return false;
-        mHost.getLocationOnScreen(mLocation);
-        out.set(Math.round(mFrame.left) + mLocation[0], Math.round(mFrame.top) + mLocation[1],
-            Math.round(mFrame.right) + mLocation[0], Math.round(mFrame.bottom) + mLocation[1]);
-        return !out.isEmpty();
     }
 
     /** The query line as typed so far. */
@@ -472,14 +449,14 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Under Trmx, the one Margin ({@code windows.gap}) in px, read once per open: the glass's side
-     * gap ({@link CommandPaletteBarRoom#sideInsetPx}). NaN off Trmx.
+     * The one Margin ({@code windows.gap}) in px, read once per open: the glass's side gap
+     * ({@link CommandPaletteBarRoom#sideInsetPx}). NaN when it cannot be read.
      */
     private float mTrmxMarginPx = Float.NaN;
 
     private float readTrmxMarginPx() {
         View host = mHost;
-        if (host == null || !mTrmxHost.desktopOn()) return Float.NaN;
+        if (host == null) return Float.NaN;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
                 host.getContext());
@@ -532,7 +509,7 @@ public final class TerminalCommandPaletteController
         // Same rule for the sheet plane, which owns the same interceptor slot: the palette is the
         // one surface summonable over anything, so the modal sheets are the ones that yield.
         mPaletteHost.dismissTerminalSheets();
-        // Read once per show: Global's look, worn whole (tint, blur, Corners), under Trmx.
+        // Read once per show: Global's look, worn whole (tint, blur, Corners).
         mTrmxMaterial = mTrmxHost.material();
         mEntries.clear();
         // The apps lead (CommandPaletteTrmxSet, built per query); then the place's own rows (Home's,
@@ -878,8 +855,8 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * The glass this show wears: under Trmx, from the control bar, Global's material at the
-     * sheets' floor (ADR 0031 section 2); otherwise the keyboard's, as the palette always has.
+     * The glass this show wears: Global's material at the sheets' floor (ADR 0031 section 2), or
+     * the keyboard's before the look is up.
      */
     private void applyGlassSource() {
         CommandPaletteTrmxHost.Material material = trmxMaterial();
@@ -892,22 +869,22 @@ public final class TerminalCommandPaletteController
             });
     }
 
-    /** Global's material for this show under Trmx, else null. */
+    /** Global's material for this show, or null before the look is up. */
     @Nullable
     private CommandPaletteTrmxHost.Material trmxMaterial() {
         return mTrmxMaterial;
     }
 
-    /** The blur of what is beneath the glass: Global's under Trmx, the stored frame's otherwise. */
+    /** The blur of what is beneath the glass: Global's, or the stored frame's before the look is up. */
     private int glassBlurDp() {
         CommandPaletteTrmxHost.Material material = trmxMaterial();
         return material != null ? material.blurDp : mPaletteHost.glassBlurDp();
     }
 
     /**
-     * Under Trmx the glass is the glass service's panel, always: it opens at Global's blur and
+     * The glass is the glass service's panel, always: it opens at Global's blur and
      * keeps its entry whatever it is granted (a policy event that grants Live puts its layers up).
-     * Not granted Live, the stored wallpaper frame stands beneath it at that same blur; v1's frost
+     * Not granted Live, the stored wallpaper frame stands beneath it at that same blur and
      * never closes the panel or brings its own radius.
      */
     private void applyTrmxBackdrop(@NonNull CommandPaletteTrmxHost.Material trmx,
@@ -1463,7 +1440,7 @@ public final class TerminalCommandPaletteController
         }
         Map<String, com.termux.app.launcher.model.LauncherAppEntry> appsByKey = new java.util.HashMap<>();
         List<CommandPaletteFilter.Entry> found = CommandPaletteTrmxSet.rankSearch(mUiContext,
-            mAppProvider.getAllApps(), query.text, mTrmxHost.desktopOn(), restCandidates(query),
+            mAppProvider.getAllApps(), query.text, restCandidates(query),
             mAppUsage, mRowUsage, mQueryMemory.picksFor(mQuery, System.currentTimeMillis()),
             mTrmxHost::windowOpen, mAppShortcuts, TerminalCommandPalette.SEARCH_ROWS, appsByKey);
         for (CommandPaletteFilter.Entry entry : found) {

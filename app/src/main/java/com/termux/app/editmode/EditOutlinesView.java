@@ -224,12 +224,6 @@ final class EditOutlinesView extends View {
         return mOutlines;
     }
 
-    /** Each label's pill as placed, {left, top, right, bottom} per outline (NaN left: none), for tests. */
-    @NonNull
-    float[] labelBoxes() {
-        return mLabelBoxes;
-    }
-
     /** Whether {@code outline}'s line would cover the thing its card edits: a lit pane's rim. */
     static boolean hidesItsRim(@NonNull EditOutlines.Outline outline) {
         return outline.lit && outline.surface == EditOutlines.Surface.PANE;
@@ -335,12 +329,6 @@ final class EditOutlinesView extends View {
             default:
                 return mChipDown;
         }
-    }
-
-    /** The Wallpaper chip's rect as last drawn, for tests; empty before a draw. */
-    @NonNull
-    RectF chipRect() {
-        return mChip;
     }
 
 }

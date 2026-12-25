@@ -20,7 +20,6 @@ import com.termux.ai.MakeFailure;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.ai.LayeredStore;
 import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;

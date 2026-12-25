@@ -226,9 +226,6 @@ public final class EditModeController {
      * stands at its method cap). Its sizes and extra-keys row are {@link PanesHost#panes}'s.
      */
     public interface KeyboardHost extends Host {
-        /** Opens Settings' extra-keys editor. */
-        void openExtraKeys();
-
         /** Opens Settings' keyboard style page: theme, per-key colours and typeface. */
         void openKeyboardStyle();
     }
@@ -252,16 +249,6 @@ public final class EditModeController {
          * layout (a Workspace's columns scrolled, a move between places); null stops.
          */
         void onPanesAtRest(@Nullable Runnable atRest);
-    }
-
-    /**
-     * Where edit mode's bar and cards take their glass (a sub-interface: Host stands at its method
-     * cap). A host that is not a GlassHost leaves them on the solid sheet fill.
-     */
-    public interface GlassHost extends Host {
-        /** The sheets' glass for a sheet's view, or null for the solid fill (Trmx off). */
-        @Nullable
-        com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass();
     }
 
     /**
@@ -381,7 +368,6 @@ public final class EditModeController {
     private static final float KEYBOARD_OUTLINE_RADIUS_DP = 16f;
 
     private static final int OUTLINE_STROKE_DP = 2;
-    private static final int OUTLINE_RADIUS_DP = 12;
     private static final int CARD_RADIUS_DP = 24;
     private static final int GAP_DP = 12;
     /** The space above a card's first control: its filmstrip, tabs, effects header and row labels. */
@@ -3050,15 +3036,6 @@ public final class EditModeController {
         }
     }
 
-    public void unregisterProvider(@NonNull ThingProvider provider) {
-        if (provider == mBuiltIn) return;
-        if (isOpen()) {
-            provider.listen(null);
-            provider.attach(null);
-        }
-        mThings.unregister(provider);
-    }
-
     /**
      * The card for things with id {@code idOrKind}, or of that kind; null takes it away. A registered
      * card wins over edit mode's own (a slice replacing the Wallpaper card registers under
@@ -3616,12 +3593,14 @@ public final class EditModeController {
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        shelfScroll.setVerticalFadingEdgeEnabled(true);
+        shelfScroll.setFadingEdgeLength(gap);
         // The table, then what ends the page: the offer of the extra keys, and Reset this Dock.
         LinearLayout table = new LinearLayout(context);
         table.setOrientation(LinearLayout.VERTICAL);
         View shelf = mAddSheet == null ? null : mAddSheet.shelf(context);
         if (shelf != null) {
-            shelf.setPadding(gap, gap / 2, gap, gap);
+            shelf.setPadding(gap, gap / 2, gap, 0);
             table.addView(shelf, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -3680,10 +3659,6 @@ public final class EditModeController {
             mPicturesFor = board.picturesKey();
             mAddSheet.refreshShelfPictures();
         }
-    }
-
-    private static void setTextIfChanged(@Nullable TextView view, @NonNull String words) {
-        if (view != null && !words.contentEquals(view.getText())) view.setText(words);
     }
 
     /**
@@ -4250,8 +4225,8 @@ public final class EditModeController {
             ThingRegistry.Hit hit = mThings.hitTest(desktopX, desktopY, mSelection);
             // A selected thing's handle first; then the surfaces edit mode names itself (the status
             // row, the keyboard, the Dock), each at least a target's size on screen, over anything
-            // smaller standing in them. Dock rows and items are not targets in the miniature: the
-            // press falls to the Dock (spec "Touch on the miniature").
+            // smaller standing in them. A Dock item in the miniature takes a tap, which opens it in Edit
+            // Dock; nothing else of the Dock's does there, so the rest of the press is the Dock's.
             if (hit != null && hit.handle != null) return hit;
             // Arrange's board: the Dock's rows and items are the targets, at full size.
             // The Dock's own thing stands under the whole board, and in Arrange its parent reads as
@@ -4260,7 +4235,11 @@ public final class EditModeController {
             // A key of the keyboard (offered only while the keyboard or a key is selected) is the
             // keyboard's own target: its card edits that key.
             if (hit != null && ThingIds.KEYBOARD.equals(hit.thing.parentId)) return hit;
-            Thing own = mMiniature != null && mMiniature.shown() ? mBuiltIn.hitTest(desktopX, desktopY) : null;
+            boolean small = mMiniature != null && mMiniature.shown();
+            Thing own = small ? mBuiltIn.hitTest(desktopX, desktopY) : null;
+            DockBoard board = small && (own == null || ThingIds.DOCK.equals(own.id)) ? board() : null;
+            Thing item = board == null ? null : board.itemAt(desktopX, desktopY);
+            if (item != null) return new ThingRegistry.Hit(mBuiltIn, item, null);
             if (own != null) return new ThingRegistry.Hit(mBuiltIn, own, null);
             if (hit != null && ThingIds.DOCK.equals(hit.thing.parentId)) return null;
             return hit;
@@ -4391,7 +4370,11 @@ public final class EditModeController {
             return null;
         }
 
-        /** The status bar on top while it shows, else null (in the Dock the status row is the Dock's blocks). */
+        /** A Dock item in the miniature is only tapped: a finger that slides off it opens nothing. */
+        @Override public boolean carriesOnHold(@NonNull Thing thing) {
+            return ThingIds.DOCK.equals(thing.parentId) && !ThingIds.DOCK.equals(thing.id);
+        }
+
         /** The status row wherever it stands: the bar on top, else its pieces in the Dock; null when hidden. */
         @Nullable private Thing.Box statusBox() {
             if (!(mHost instanceof BarHost)) return null;
@@ -5186,13 +5169,6 @@ public final class EditModeController {
         return mSheetRaised;
     }
 
-    /** The room as last placed, for a test; null before the first layout. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable
-    MiniatureGeometry.Room room() {
-        return mRoom;
-    }
-
     /** The screen as last placed, for a test; null before the first layout. */
     @androidx.annotation.VisibleForTesting
     @Nullable
@@ -5219,13 +5195,6 @@ public final class EditModeController {
     @Nullable
     View previewKeyboardButton() {
         return mShowKeyboard;
-    }
-
-    /** The bar's Help button (shown while the board stands), for a test. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable
-    View helpButton() {
-        return mStrip == null ? null : mStrip.helpButton();
     }
 
     /** The Layout tab's table's scroll (its search and tiles), for a test. */
@@ -6916,12 +6885,6 @@ public final class EditModeController {
         int wanted = visible ? View.VISIBLE : View.GONE;
         if (view.getVisibility() != wanted) view.setVisibility(wanted);
         if (mLook != null) mLook.sync(view);
-    }
-
-    private static void setEnabled(@NonNull View view, boolean enabled) {
-        if (view.isEnabled() != enabled) view.setEnabled(enabled);
-        float alpha = enabled ? 1f : DISABLED_ALPHA;
-        if (view.getAlpha() != alpha) view.setAlpha(alpha);
     }
 
     private static int withAlpha(int color, int alpha) {

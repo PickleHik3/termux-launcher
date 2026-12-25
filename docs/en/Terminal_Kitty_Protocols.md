@@ -14,7 +14,7 @@ Programs negotiate the protocols themselves; there is no compatibility switch to
 - The kitty keyboard protocol and the kitty multiple-cursors protocol (below).
 - Pictures through kitty graphics, Sixel and iTerm inline images (below).
 - Text sizing (OSC 66), colour-scheme reports, OSC 52 and OSC 5522 clipboard access, OSC 99
-  notifications and the OSC 9;4 progress ring.
+  notifications and OSC 9;4 progress reports.
 
 `timg -pk` (PNG), `chafa -f kitty` (raw RGBA) and yazi image previews work with no configuration.
 Programs that do not negotiate the keyboard protocol keep the normal Termux key encoding.
@@ -271,7 +271,7 @@ Programs can tell whether their pane can be seen and draw less when it cannot. T
   mode is on it is sent once each time the answer changes.
 - `CSI ? 2033 $ p` (DECRQM) answers `; 1 $ y` (on) or `; 2 $ y` (off).
 - A pane is not visible when another Home page or Workspace is in front, its Trmx column is wholly
-  off screen, a Linux window covers the Terminal page, or the launcher is in the background or the
+  off screen, a Linux window covers it, or the launcher is in the background or the
   screen is off. A pane that is partly covered (keyboard, sheet, notice, a
   float) or only unfocused is visible: focus is its own mode, 1004. A pane that becomes visible is
   reported at once; one that becomes hidden is reported after it has stayed hidden for 200 ms.
@@ -311,7 +311,8 @@ the scrollback.
 - **OSC 99** posts a notification in the phone's shade: named, replaceable, with an urgency. Its
   buttons become Android notification actions, and pressing one reports back to the program by
   number. Tapping the notification returns to the pane.
-- **OSC 9;4;state;pct** sets the progress ring on the window's title.
+- **OSC 9;4;state;pct** reports a command's progress. An error marks the pane as needing you; 2.0
+  draws no ring for the percentage.
 - **OSC 52** writes the Android clipboard, and with `?` reads it. A write from a pane needs the
   launcher on screen; a read also needs **Settings → Workspace → Clipboard → Let programs read the
   clipboard**.
@@ -321,7 +322,7 @@ write an escape into, such as a coding agent's tool runner: `launcherctl notify`
 `notify --close` to remove one), `launcherctl progress`, and `launcherctl clipboard copy|paste`.
 They attribute to the current pane unless `--pane` says otherwise. `launcherctl clipboard copy`
 writes even while the launcher is off screen. See [LauncherCtl](LauncherCtl.md) and
-[LauncherCtl API](LauncherCtl_API.md#notifications-the-progress-ring-and-the-clipboard).
+[LauncherCtl API](LauncherCtl_API.md#notifications-progress-and-the-clipboard).
 
 ## Extended clipboard (OSC 5522)
 <!-- asked: how do I copy an image to clipboard from terminal | kitten clipboard paste is not working | extended clipboard protocol -->

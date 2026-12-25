@@ -255,16 +255,6 @@ final class GridSizeWheelView extends View {
         if (mListener != null) mListener.onValueChanged(mValue);
     }
 
-    /** Set from outside — the popup opening on the grid the page is already showing. */
-    void setValue(int value) {
-        int clamped = mPolicy.clamp(value);
-        if (clamped == mValue) return;
-        mValue = clamped;
-        mDragStartValue = clamped;
-        announce();
-        invalidate();
-    }
-
     private void announce() {
         CharSequence label = getContentDescription();
         String number = textFor(mValue);

@@ -191,12 +191,6 @@ public final class LauncherCtlNotificationStore {
         pruneNow(database, retentionDays, nowMs);
     }
 
-    /** Deletes rows recorded before the retention window, then anything past the row ceiling. */
-    synchronized void pruneNow(int retentionDays, long nowMs) {
-        SQLiteDatabase database = getDb();
-        if (database != null) pruneNow(database, retentionDays, nowMs);
-    }
-
     private void pruneNow(SQLiteDatabase database, int retentionDays, long nowMs) {
         try {
             long cutoff = nowMs - TimeUnit.DAYS.toMillis(Math.max(1, retentionDays));
@@ -423,14 +417,6 @@ public final class LauncherCtlNotificationStore {
         } catch (Exception e) {
             Log.w(LOG_TAG, "Failed to delete " + file.getName() + ": " + e.getMessage());
         }
-    }
-
-    /**
-     * Waits for queued async writes to finish. Exposed for unit tests.
-     */
-    public void awaitWritesForTesting(long timeoutMs) throws InterruptedException {
-        executor.shutdown();
-        executor.awaitTermination(timeoutMs, TimeUnit.MILLISECONDS);
     }
 
     /**

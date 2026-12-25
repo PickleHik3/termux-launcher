@@ -29,7 +29,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The Effects presets of Settings › System and the first launch: Low memory, Balanced and Full.
+ * The Effects presets of Settings › System: Low memory, Balanced and Full.
  *
  * <p>A preset is a name for where the switches stand, never a mode over them: picking one writes
  * the switches of its column in {@link Effect}, and {@link #level} reads the name back from the
@@ -191,16 +191,8 @@ public final class EffectsPreset {
 
     /** Puts every switch where {@code level} has it. */
     public void pick(@NonNull Level level) {
-        pick(level, false);
-    }
-
-    /**
-     * {@link #pick(Level)}, leaving the Look alone when {@code keepLook}: the first launch puts the
-     * Look its user picked on beside the preset, and leaving Low memory must not take it off again.
-     */
-    public void pick(@NonNull Level level, boolean keepLook) {
         if (level == Level.LOW_MEMORY) {
-            enterLowMemory(keepLook);
+            enterLowMemory();
         } else {
             leaveLowMemory();
             setAll(level);
@@ -260,14 +252,14 @@ public final class EffectsPreset {
      * Sets Low memory and records every stored key it changed, with what it held and what it holds
      * now, so {@link #leaveLowMemory} can put back what the user has not changed since.
      */
-    private void enterLowMemory(boolean keepLook) {
+    private void enterLowMemory() {
         SharedPreferences store = mPrefs.getSharedPreferences();
         if (store == null) return;
         Record record = Record.read(mPrefs.getLowMemoryPresetSnapshot());
         // A Look put on by hand since is the one to come back to.
         if (record.lookChanged(store.getAll())) record.forgetLook();
         Map<String, ?> before = new HashMap<>(store.getAll());
-        if (!keepLook) wearLook();
+        wearLook();
         Map<String, ?> dressed = new HashMap<>(store.getAll());
         record.add(before, dressed, true);
         // What the editor's Terminal Opacity slider writes: the terminal's own key, and the copy

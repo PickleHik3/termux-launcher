@@ -15,7 +15,7 @@ setup() { # a repo on `main` with an origin and the branches a, b, bad (own file
     cat > scripts/contract-tests.sh <<'S'
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.." || exit 1
-mkdir -p build; head=$(git rev-parse HEAD); echo "check $head" | tee -a build/contract-tests.log
+mkdir -p build; head=$(git rev-parse HEAD); echo "check $head share=${SHARE_BUILD:-0}" | tee -a build/contract-tests.log
 sleep "${STUB_SLEEP:-0}"
 [ "$(git rev-parse HEAD)" = "$head" ] || { echo "the tree moved under the build"; exit 1; }
 [ ! -e bad ]
@@ -41,6 +41,7 @@ until_checking() {
 case_push() {
     out=$(mg a); is "exit" $? 0; is "origin has it" "$(subjects origin/main)" "Merge a,base"
     is "so has the checkout" "$(at main) $(cat a)" "$(at origin/main) a"
+    has "its build is shared through the cache" "$(cat "$C/build/contract-tests.log")" "share=1"
     out=$(mg a); is "again: exit" $? 0; has "again: nothing to do" "$out" "already in main"
 }
 case_two_at_once() {
@@ -127,6 +128,18 @@ case_hold_outlives_another_branch() {
 case_no_python() {
     mkdir ../bin; local t; for t in bash git sed basename dirname timeout; do ln -s "$(command -v $t)" ../bin/; done
     out=$(PATH=$PWD/../bin timeout 5 scripts/merge-gated.sh a 2>&1); is "exit" $? 64; has "says what is missing" "$out" "python3 is missing"
+}
+case_into_itself() {
+    git worktree add -q ../wa a; before=$(at main); out=$(../wa/scripts/merge-gated.sh a 2>&1); is "exit" $? 64
+    has "says where to run it" "$out" "Run the script of the checkout it goes into"; is "nothing merged" "$(at main)" "$before"
+}
+case_review_stamp() {
+    git config claude.mainBranch main; git config --add claude.noReviewBranch b
+    export CX_STATE=$T/$CASE/cx; mkdir -p "$CX_STATE/stamps"; before=$(at main)
+    out=$(mg a); is "none: exit" $? 5; is "none: nothing merged" "$(at main)" "$before"
+    echo '{"kind": "review", "verdict": "fix-first"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "fix-first: exit" $? 5
+    echo '{"kind": "review", "verdict": "merge"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "merge: exit" $? 0
+    out=$(mg b); is "a branch that needs none" $? 0
 }
 case_detached() { git checkout -q --detach; out=$(mg a); is "exit" $? 64; is "no branch called HEAD" "$(git ls-remote origin refs/heads/HEAD)" ""; }
 

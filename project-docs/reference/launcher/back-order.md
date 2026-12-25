@@ -1,24 +1,24 @@
-# Back order under Terl
+# Back order
 
 Back closes one thing per press: the topmost thing open, and nothing under it. The developer
 decided the order on 2026-12-02: the keyboard first, then search, then the open sheet (the
 drawer, a menu, a popup, edit mode's cards in their own order), then the page.
 
-This list is the source. `TerlBackPolicy.ORDER` is the same list, and
+This list is the source. `TrmxBackPolicy.ORDER` is the same list, and
 `TermuxActivity.createOverlayRegistry` registers the layers in it, each tagged
-`// terl-back: NAME`. `TerlBackOrderSourceTest` reads the numbered list below and fails when the
+`// terl-back: NAME`. `TrmxBackOrderSourceTest` reads the numbered list below and fails when the
 policy or the registry disagrees with it. To change the order, change this list first.
 
 ## The order, top first
 
-1. **Keyboard** (`KEYBOARD`): the launcher's keyboard goes down, and nothing else moves. Search,
-   a sheet, a rename or a Linux app it was typing into stays open for the next press. On Home with
-   the keyboard always on, Back leaves the keyboard up and goes on down the list. Under the
-   Appearance editor's wallpaper picker, which covers it, the keyboard is passed over too.
+1. **Keyboard** (`KEYBOARD`): the launcher's keyboard goes down (its own hold menu with it), and
+   nothing else moves. Search, a sheet, a rename or a Linux app it was typing into stays open for
+   the next press. On Home with the keyboard always on, Back leaves the keyboard up and goes on
+   down the list. Under the wallpaper picker, which covers it, the keyboard is passed over too.
 2. **Popup** (`POPUP`): the newest popup in the layer closes (a menu card, a status card, the
    reply composer). A popup opened from another layer, the palette or the drawer, closes before
    that layer.
-3. **Hint card** (`HINT_CARD`): the Terl key's hint card goes away.
+3. **Hint card** (`HINT_CARD`): the Trmx key's hint card goes away.
 4. **Search** (`SEARCH`): the bar's search (the command palette) closes.
 5. **Dock editor** (`DOCK_EDITOR`): one level per press: the sheet or a card closes, then the
    selection clears, then the editor. Every step is saved already.
@@ -46,8 +46,7 @@ policy or the registry disagrees with it. To change the order, change this list 
 - **Before any window hears Back.** The keyboard and popup steps run in the key route itself
   (`takeBackBeforeWindows`), before a Linux window, the Display or a terminal is offered the key,
   so neither reaches an app underneath. The release of a press they took is swallowed too.
-- **Layers between Overview and the drawer** keep the order they had before Terl: the page bar's
-  popup, the setup wizard, help, the dictation card's edit, a terminal rename, find in scrollback,
-  Home's and the terminal's action sheets, the terminal sheet (a row's unfolded actions fold
-  first), then after the drawer the Appearance editor. They are not tagged because Terl does not
-  open most of them; they are still one layer per press.
+- **Layers with no place in the list** are registered between the ones above, still one per press:
+  the setup wizard and help before Overview; the dictation card's edit, a terminal rename, find in
+  scrollback, the terminal's action sheet and the terminal sheet (a row's unfolded actions fold
+  first) before the drawer; and the first launch's wallpaper picker after it.

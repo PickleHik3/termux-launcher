@@ -344,6 +344,18 @@ public final class GuiAppsSetupGuide {
         com.termux.app.wayland.WaylandAppRunner.shared(context).setWaylandChosen(wayland);
     }
 
+    /**
+     * The display an install is about to prepare: {@link #chosenDisplay(Context)}, with an untouched
+     * default (Wayland Display, recommended) stored now, so Linux apps open on the display whose
+     * parts were installed.
+     */
+    @NonNull
+    public static com.termux.app.wayland.LinuxDisplayBackend settleDisplay(@NonNull Context context) {
+        com.termux.app.wayland.LinuxDisplayBackend display = chosenDisplay(context);
+        if (com.termux.app.wayland.WaylandSupport.available() && !displayStored(context)) chooseDisplay(context, display);
+        return display;
+    }
+
     /** The command for what is picked, or null when the edition builds none (nix). */
     @Nullable
     public static String command(@NonNull SharedPreferences prefs, @NonNull AppEdition edition) {
@@ -396,8 +408,7 @@ public final class GuiAppsSetupGuide {
         com.termux.app.wayland.LinuxDisplayBackend display = chosenDisplay(context);
         String command = command(prefs, edition, installed, display, user, password);
         if (command == null) return null;
-        // An untouched default (Wayland Display, recommended) is stored now.
-        if (com.termux.app.wayland.WaylandSupport.available() && !displayStored(context)) chooseDisplay(context, display);
+        settleDisplay(context);
         asked(prefs, edition, display);
         // Starting the setup answers the Display place's offer, so the place stops making it.
         try {
@@ -405,8 +416,7 @@ public final class GuiAppsSetupGuide {
         } catch (RuntimeException e) {
             // Nothing the user asked for depends on this.
         }
-        return LinuxAppsNeeds.setupJob(command, needsAccount(prefs, edition) ? password : null, edition, display,
-            hasAdreno());
+        return LinuxAppsNeeds.setupJob(command, needsAccount(prefs, edition) ? password : null, edition);
     }
 
     /** Whether the picks install a full Linux, which asks for a username and a password first. */
@@ -425,14 +435,10 @@ public final class GuiAppsSetupGuide {
         return names;
     }
 
-    private static boolean hasAdreno() {
-        return new java.io.File(X11GpuProbe.KGSL_DEVICE).exists();
-    }
-
-    /** {@link #packages(SharedPreferences, AppEdition, com.termux.app.wayland.LinuxDisplayBackend, boolean)} for this phone. */
+    /** {@link #packages(SharedPreferences, AppEdition, com.termux.app.wayland.LinuxDisplayBackend)} for this phone. */
     @Nullable
     public static List<String> packages(@NonNull Context context) {
-        return packages(preferences(context), AppEdition.of(context.getPackageName()), chosenDisplay(context), hasAdreno());
+        return packages(preferences(context), AppEdition.of(context.getPackageName()), chosenDisplay(context));
     }
 
     /**
@@ -442,12 +448,11 @@ public final class GuiAppsSetupGuide {
      */
     @Nullable
     public static List<String> packages(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
-                                        @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
-                                        boolean adreno) {
+                                        @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
         Choices choices = read(prefs, edition);
         if (choices.route != GuiAppsSetup.Route.X11_REPO || edition != AppEdition.TERMUX) return null;
         List<String> packages = GuiAppsSetup.termuxPackages(choices.starters, edition, display, choices.desktop);
-        for (String name : LinuxAppsNeeds.graphicsPackages(edition, adreno)) {
+        for (String name : LinuxAppsNeeds.graphicsPackages(edition, null)) {
             if (!packages.contains(name)) packages.add(name);
         }
         return packages;

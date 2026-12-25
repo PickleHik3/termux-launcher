@@ -24,7 +24,22 @@
     <string name="flow_layout_terminal">Terminal only</string>
     <string name="flow_layout_terminal_line">Opens a terminal. There is no Home.</string>
 
-    <string name="flow_customize_title">Make it <i>yours.</i></string>
+    <string name="flow_features_name">What it can do</string>
+    <string name="flow_features_title">What it can <i>do.</i></string>
+    <string name="flow_feature_tiling">Tiling</string>
+    <string name="flow_feature_tiling_line">New terminals take their place by themselves. Drag an edge to resize them.</string>
+    <string name="flow_feature_floating">Floating terminals</string>
+    <string name="flow_feature_floating_line">A terminal can float over Home or over other terminals. Drag it where you like.</string>
+    <string name="flow_feature_screens">CRT and TFT</string>
+    <string name="flow_feature_screens_line">Give your terminals the look of an old CRT or a TFT screen.</string>
+    <string name="flow_feature_pictures">Pictures</string>
+    <string name="flow_feature_pictures_line">Pictures open right in the terminal, with kitty graphics on libghostty.</string>
+    <string name="flow_feature_linux">Linux apps</string>
+    <string name="flow_feature_linux_line">Desktop Linux apps open in windows beside your terminals.</string>
+    <string name="flow_feature_on_device">Voice and AI</string>
+    <string name="flow_feature_on_device_line">Speak instead of typing, hear text read aloud and sort your apps, all on this phone.</string>
+    <string name="flow_feature_add">Add it under Extras.</string>
+    <string name="flow_scene_play_named">Play: %1$s</string>
     <string name="flow_look_value">%1$s · %2$d dp</string>
     <string name="flow_look_own">Your own</string>
     <!-- The pictures that come with the app; their names are the same in every language. -->
@@ -41,8 +56,8 @@
 
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">No pinned apps</string>
-    <string name="flow_dock_clock">Clock and date</string>
-    <string name="flow_dock_clock_line">On your first Home page. You can move or remove it there.</string>
+    <string name="flow_dock_home">Cards and a terminal</string>
+    <string name="flow_dock_home_line">The date, the weather or a clock, and a floating terminal on your first Home page. You can move or remove them there.</string>
     <string name="flow_dock_pinned">Pinned apps</string>
     <string name="flow_dock_add">Add an app</string>
     <string name="flow_dock_earlier">Move %1$s earlier</string>
@@ -80,25 +95,6 @@
     <string name="flow_review_open_anyway">Open anyway</string>
     <string name="setup_progress_waits_terminal">%1$s waits for the terminal</string>
 
-    <string name="flow_scene_play">Play</string>
-    <string name="flow_scene_home_line">Swipe on the Dock, then sideways for the next window.</string>
-    <string name="flow_scene_room_title">Room to work</string>
-    <string name="flow_scene_room_line">Keep several terminals side by side. The outlined one takes what you type.</string>
-    <string name="flow_scene_linux_title">A little more Linux</string>
-    <string name="flow_scene_linux_line">Linux apps with windows open beside your terminals. Add them under Extras.</string>
-    <string name="flow_scene_linux_files">Files\n\nnotes.txt\nphotos\nprojects</string>
-    <string name="flow_scene_linux_note">Things to try\n\nOpen a file from the file manager. Write here. Save it, and read it in the terminal.</string>
-    <string name="flow_scene_fish_title">A quick look at Fish</string>
-    <string name="flow_fish_offer">See what the Trmx setup adds.</string>
-    <string name="flow_scene_fish_line">The same commands, with more help while you type.</string>
-    <string name="flow_fish_prompt">The prompt</string>
-    <string name="flow_fish_prompt_line">Shows the folder you are in, the Git branch, and whether the last command failed.</string>
-    <string name="flow_fish_cd">Moving around</string>
-    <string name="flow_fish_cd_line">cd Music opens a folder. After that, cd music goes back to it from anywhere.</string>
-    <string name="flow_fish_list">Listing files</string>
-    <string name="flow_fish_list_line">ls shows folders first, with icons and colours.</string>
-    <string name="flow_fish_suggest">Suggestions</string>
-    <string name="flow_fish_suggest_line">Commands you used before appear in grey as you type. The right arrow takes one.</string>
     <string name="flow_scene_store_title">Find more tools</string>
     <string name="flow_store_offer">See what you can install.</string>
     <string name="flow_scene_store_line">Type tlstore in a terminal to browse and install them.</string>

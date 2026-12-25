@@ -31,8 +31,8 @@ Holding a widget picks it up where it stands without opening edit mode; see
 - **Tap** a surface in the miniature to select it: a widget, Home, a window, the Dock or the keyboard.
   **Drag** a widget to move it, and use its handles to size it. **Hold** a second one to add it to the
   selection.
-- The miniature is for picking what to change, not for using: apps, buttons and windows in it do
-  nothing, and a swipe does not turn the page. Switch between Home and your Workspaces with the
+- The miniature is for picking what to change, not for using: apps and windows in it do nothing, a
+  tap on something in the Dock opens it in Edit Dock, and a swipe does not turn the page. Switch between Home and your Workspaces with the
   buttons beside it; tap the lit one again for the next page. Its dots show which page you see.
 - To add, move, rename or remove Home pages and Workspaces, use
   [Overview](Panes_Windows_And_Sessions.md#overview).

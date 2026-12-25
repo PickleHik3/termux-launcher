@@ -40,7 +40,6 @@ public final class VideoImport {
     static final long MAX_BYTES = 150L * 1000L * 1000L;
     private static final String TAG = "VideoImport";
     private static final String STAGED = "import.tmp";
-    private static final String CONVERTED = "convert.tmp";
     private static final int MAX_NAME = 100;
 
     private VideoImport() {}

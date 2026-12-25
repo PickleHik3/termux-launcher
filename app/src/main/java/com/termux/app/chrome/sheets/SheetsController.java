@@ -84,7 +84,7 @@ public final class SheetsController {
 
         /** A new activity half of each sheet's seam, made when that sheet is first built. */
         @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost();
-        /** What the palette asks of the Trmx desktop; the no-op one off Trmx and in tests. */
+        /** What the palette asks of the desktop; the no-op one in tests. */
         @NonNull default com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() {
             return com.termux.app.terminal.CommandPaletteTrmxHost.NONE;
         }
@@ -124,8 +124,8 @@ public final class SheetsController {
         /** The chrome renderer's glass builder ({@code mChrome.glass()}). */
         @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass();
         /**
-         * A sheet card's glass under Trmx (the sheets' glass of the worn Look) at
-         * {@code cornerRadiusPx}; null with Trmx off, where the card wears v1's sheet glass.
+         * A sheet card's glass (the sheets' glass of the worn Look) at {@code cornerRadiusPx};
+         * null where there is none to give, and the card wears the solid sheet fill.
          */
         @Nullable android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx);
         float dpToPx(float dp);
@@ -149,19 +149,6 @@ public final class SheetsController {
      * sees the result of the split on screen already, so the whole operation runs silent.
      */
     private int mNoticeSuppressionDepth;
-    /** A rebuild put the arrangement back and its notice waits for the window to be in front. */
-    private boolean mWindowsRestoredNoticeOwed;
-
-    /** Height the notice pill occupies now, px; 0 while none is up. */
-    public int appNoticeOccupancyPx() {
-        return mAppNoticeOccupancyPx;
-    }
-
-    /** A rebuild put the arrangement back: its notice is owed. */
-    public void oweWindowsRestoredNotice() {
-        mWindowsRestoredNoticeOwed = true;
-    }
-
     /**
      * Creates the notice pill up front, hands it the terminal it will be floating over, and joins
      * it to the column below, so the background-process stack moves down under it while a notice is
@@ -177,24 +164,6 @@ public final class SheetsController {
         host.setOccupancyListener(height -> {
             mAppNoticeOccupancyPx = height;
         });
-    }
-
-    /**
-     * Shows the "Windows restored" notice a rebuild owes, once the activity is in front
-     * ({@link com.termux.app.terminal.ArrangementRecovery#restoredNoticeDue}); called again when
-     * the window gains the focus. Posted, so it goes up after the frame the wall's start page and
-     * the rebuilt row are laid out in, on whichever half is in front, for its ordinary hold.
-     */
-    public void showWindowsRestoredNoticeIfDue() {
-        Activity activity = mHost.activity();
-        if (!com.termux.app.terminal.ArrangementRecovery.restoredNoticeDue(
-                mWindowsRestoredNoticeOwed, mHost.isActivityVisible(), activity.hasWindowFocus())) return;
-        mWindowsRestoredNoticeOwed = false;
-        View content = activity.findViewById(android.R.id.content);
-        Runnable show = () -> com.termux.app.notice.AppNotice.show(activity,
-            R.drawable.ic_rl_restore, activity.getString(R.string.notice_windows_restored), false);
-        if (content != null) content.post(show);
-        else show.run();
     }
 
     /** The one line always on says about the grid: what moved, or that nothing could. */
@@ -525,7 +494,7 @@ public final class SheetsController {
         if (mCommandPalette == null) {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
                 mHost.newCommandPaletteHost());
-            // Installed from the start: what the palette opens over (the Trmx desktop or v1's wall).
+            // Installed from the start: what the palette opens over.
             mCommandPalette.setTrmxHost(mHost.newPaletteTrmxHost());
         }
         return mCommandPalette;

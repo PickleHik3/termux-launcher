@@ -431,9 +431,6 @@ public final class TerminalView extends View {
     @Nullable
     private TerminalRenderer mScrollGridRenderer;
 
-    /** Mirrors {@link TerminalRenderer#setRowCacheBypassed}: a frozen copy is drawing this view. */
-    private boolean mRowCacheBypassed;
-
     private static final int SCROLL_SETTLE_DURATION_MS = 120;
 
     /**
@@ -1437,12 +1434,6 @@ public final class TerminalView extends View {
         updateSize();
     }
 
-    /** See {@link TerminalRenderer#setRowCacheBypassed}: for a frozen copy of this view. */
-    public void setRowCacheBypassed(boolean bypassed) {
-        mRowCacheBypassed = bypassed;
-        if (mRenderer != null) mRenderer.setRowCacheBypassed(bypassed);
-    }
-
     private int mUrlUnderlineColor;
 
     /** See {@link TerminalRenderer#setUrlUnderlineColor}; survives a renderer rebuild. */
@@ -1465,10 +1456,6 @@ public final class TerminalView extends View {
         mContrastBackdrop = color;
         if (mRenderer != null) mRenderer.setContrastBackdrop(color);
         invalidate();
-    }
-
-    public int getContrastBackdrop() {
-        return mContrastBackdrop;
     }
 
     private double mContrastFloor = ContrastFloor.TEXT;
@@ -1828,20 +1815,6 @@ public final class TerminalView extends View {
             requestLayout();
     }
 
-    /**
-     * The cursor cell's centre in this view's own pixels, written to {@code out[0..1]}. False
-     * before an emulator and a renderer exist. Allocation-free; a reaction that starts at the cursor
-     * (the wallpaper scene's spark) reads it.
-     */
-    public boolean getCursorCenter(float[] out) {
-        if (mEmulator == null || mRenderer == null) return false;
-        int row = mEmulator.getCursorRow() - mTopRow;
-        out[0] = getHorizontalContentOffset() + (mEmulator.getCursorCol() + 0.5f) * mRenderer.mFontWidth;
-        out[1] = getVerticalContentOffset() - mScrollOffsetPixels + mRenderer.mFontLineSpacingAndAscent
-            + (row + 0.5f) * mRenderer.mFontLineSpacing;
-        return true;
-    }
-
     private int getColumnForX(float x) {
         return (int) (textAreaOffsetX(x) / mRenderer.mFontWidth);
     }
@@ -1958,12 +1931,6 @@ public final class TerminalView extends View {
         mRequestedPointerShape = shape;
         setPointerIcon(shape == null ? null : PointerIcon.getSystemIcon(getContext(),
             pointerIconType(shape)));
-    }
-
-    /** The pointer a running program last asked for, or null for the usual one. */
-    @Nullable
-    public String getRequestedPointerShape() {
-        return mRequestedPointerShape;
     }
 
     /**
@@ -3797,6 +3764,7 @@ public final class TerminalView extends View {
             // Held (ADR 0019): the grid is what it was, so its recording stays good and this
             // redraw does not count as new content; the resize that ends the hold retires it.
             holdGridAtTop(oldh > 0 ? oldh : h);
+            if (mTravelLands) placeLanded(h);
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
         } else {
@@ -3831,6 +3799,7 @@ public final class TerminalView extends View {
         if (mTerminalSizeUpdatesPaused) {
             takeRunningGrid();
             holdGridAtTop(getHeight());
+            if (mTravelLands) placeLanded(getHeight());
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
             return;
@@ -3979,6 +3948,7 @@ public final class TerminalView extends View {
      * while a travel runs; {@link #setTravelDisplacement} begins one itself when none has.
      */
     public void beginTravelDisplacement() {
+        mTravelLands = false;
         if (mTravelActive) return;
         mTravelActive = true;
         mTravelAnchorOffsetPx = getVerticalContentOffset();
@@ -4018,6 +3988,42 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /** The view is laid out where it stays, under a grid still held: see {@link #landHeldGrid}. */
+    private boolean mTravelLands;
+
+    /**
+     * This view gets the size it stays at while its grid is held: from that layout to the resize
+     * that ends the hold the rows are drawn where the resize puts them, not where the held grid
+     * stands. Nothing with no hold: the layout resizes the grid itself.
+     */
+    public void landHeldGrid() {
+        if (!mTerminalSizeUpdatesPaused) return;
+        endTravelDisplacement(false);
+        beginTravelDisplacement();
+        mTravelLands = true;
+    }
+
+    /** {@link #landHeldGrid}, laid out {@code heightPx} tall. */
+    private void placeLanded(int heightPx) {
+        if (!canPredictResize(heightPx, heightPx)) return;
+        int rows = rowsForHeight(heightPx);
+        // Scrolled back the rows stay, as rowsMovePx has it: the resize goes to the last line.
+        int shift = mTopRow != 0 ? 0 : mEmulator.predictRowsOnlyResizeShift(rows);
+        // From the held grid's own place, whatever inset and slack it kept.
+        mTravelAnchorOffsetPx = getVerticalContentOffset();
+        mTravelHeadroomChangePx = verticalContentOffsetPx(gridHeightPx(heightPx), mTextTopInsetPx,
+            rows * mRenderer.mFontLineSpacing + mRenderer.mFontLineSpacingAndAscent) - mTravelAnchorOffsetPx;
+        mTravelDisplacementPx = mTravelHeadroomChangePx + shift * (float) mRenderer.mFontLineSpacing;
+        mTravelRevealRows = Math.max(0, shift);
+        mTravelProgress = 1f;
+        notifyCursorTrailSnap();
+    }
+
+    /** Ends a travel that comes to nothing: the rows stand where the grid has them, held or not. */
+    public void dropTravelDisplacement() {
+        endTravelDisplacement(false);
+    }
+
     /**
      * How far down {@link #setTravelDisplacement} puts the grid by the end of that change of height.
      * A caller that moves this whole view along the way holds the grid at one end of it instead, so
@@ -4026,11 +4032,6 @@ public final class TerminalView extends View {
     public float travelDisplacementFor(int futureHeightDeltaPx) {
         if (!mTravelActive) return 0f;
         return predictResizeDisplacementPx(mTravelAnchorHeightPx, mTravelAnchorHeightPx + futureHeightDeltaPx);
-    }
-
-    /** How far down from its laid-out place the grid is drawn right now; 0 outside a travel. */
-    public float getTravelDisplacementPx() {
-        return mTravelActive ? mTravelDisplacementPx : 0f;
     }
 
     /**
@@ -4081,6 +4082,7 @@ public final class TerminalView extends View {
     private void endTravelDisplacement(boolean reflowed) {
         if (!mTravelActive) return;
         mTravelActive = false;
+        mTravelLands = false;
         mTravelDisplacementPx = 0f;
         mTravelRevealRows = 0;
         mTravelHeadroomChangePx = 0f;
@@ -4312,6 +4314,9 @@ public final class TerminalView extends View {
             // Run after the final split layout pass so only the settled geometry reaches the PTY.
             new Handler(Looper.getMainLooper()).post(
                 () -> updateSize(allowZeroHeightOnResume, resumeCause));
+        } else if (!paused && mTravelLands) {
+            // Landed at the size it had: no resize comes to end it.
+            endTravelDisplacement(false);
         }
     }
 
@@ -4479,11 +4484,6 @@ public final class TerminalView extends View {
         return textTopInsetPx <= 0 ? -drawOffset : firstRowTopPx;
     }
 
-    /** The text's top inset now; see {@link #setTextTopInsetPx}. */
-    public int getTextTopInsetPx() {
-        return mTextTopInsetPx;
-    }
-
     /**
      * Keeps the grid {@code px} above this view's bottom edge (see {@link #mTextBottomInsetPx}):
      * fewer rows, the grid centred in what is left, so the prompt never stands in that room. A
@@ -4496,11 +4496,6 @@ public final class TerminalView extends View {
         retireScrollCache();
         updateSize(false, "text-inset");
         invalidate();
-    }
-
-    /** The text's bottom inset now; see {@link #setTextBottomInsetPx}. */
-    public int getTextBottomInsetPx() {
-        return mTextBottomInsetPx;
     }
 
     /** The height the grid is sized and centred in, of a view {@code heightPx} tall: above the bottom inset. */
@@ -4699,7 +4694,7 @@ public final class TerminalView extends View {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 && ScrollRenderCache.applies(canvas.isHardwareAccelerated(), Build.VERSION.SDK_INT,
                     isSmoothScrollMoving() || mHeldGridSlackPx >= 0, mTravelActive, fillRows,
-                    isSelectingText() || !selectorsAtRest(sel), mRowCacheBypassed)) {
+                    isSelectingText() || !selectorsAtRest(sel))) {
                 drawGridThroughScrollCache(canvas, drawTopRow, sel, extraRows);
             } else {
                 // This frame's recording no longer draws the cached grid, so it can go. A software
@@ -4879,10 +4874,6 @@ public final class TerminalView extends View {
         mCursorTrailEnabled = enabled;
         if (mCursorTrailListener != null)
             mCursorTrailListener.onCursorTrailEnabledChanged(this, enabled);
-    }
-
-    public boolean isCursorTrailEnabled() {
-        return mCursorTrailEnabled;
     }
 
     /**
@@ -5264,8 +5255,11 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeLeftColors[runEnd] == leftColor) runEnd++;
                 if (leftColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    // Into a corner only where the edge row runs on into its padding too: beside a
+                    // row that does not, the strip's end stood under it as a tab of its own.
+                    final float top = r == 0 && mEdgeTopColors[0] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[0] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(leftColor);
                     canvas.drawRect(0f, top, leftSlackRight, bottom, mPaddingFillPaint);
@@ -5278,8 +5272,9 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeRightColors[runEnd] == rightColor) runEnd++;
                 if (rightColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    final float top = r == 0 && mEdgeTopColors[mEdgeColorsColumns - 1] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[mEdgeColorsColumns - 1] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(rightColor);
                     canvas.drawRect(rightSlackLeft, top, viewWidth, bottom, mPaddingFillPaint);
@@ -5342,27 +5337,27 @@ public final class TerminalView extends View {
         return Math.round((cy - mTopRow) * mRenderer.mFontLineSpacing + getVerticalContentOffset());
     }
 
-    /**
-     * The columns this view's present size holds, whatever the session is sized to now: during a
-     * held resize, the columns the resize will give it. 0 before a font is set.
-     */
-    public int getColumnsForViewSize() {
-        if (mRenderer == null) return 0;
-        return Math.max(4, (int) (getWidth() / mRenderer.mFontWidth));
-    }
-
-    /** As {@link #getColumnsForViewSize}, for rows. */
+    /** The rows this view's height holds at the current text size. */
     public int getRowsForViewSize() {
         if (mRenderer == null) return 0;
         return rowsFor(gridHeightPx(getHeight()), mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
             mRenderer.mFontLineSpacing);
     }
 
+    /**
+     * The columns this view's present size holds, whatever the session is sized to now: during a
+     * held resize, the columns the resize will give it.
+     */
+    private int columnsForViewSize() {
+        return Math.max(4, (int) (getWidth() / mRenderer.mFontWidth));
+    }
+
     public float getHorizontalContentOffset() {
         if (mEmulator == null || mRenderer == null) {
             return 0f;
         }
-        float contentWidth = mEmulator.mColumns * mRenderer.mFontWidth;
+        // Landed (landHeldGrid), as wide as the resize it waits for makes it.
+        float contentWidth = (mTravelLands ? columnsForViewSize() : mEmulator.mColumns) * mRenderer.mFontWidth;
         return Math.max(0f, (getWidth() - contentWidth) / 2f);
     }
 
@@ -5472,11 +5467,6 @@ public final class TerminalView extends View {
         }
         mFindOverlay = overlay;
         invalidate();
-    }
-
-    @Nullable
-    public TerminalFindOverlay getFindOverlay() {
-        return mFindOverlay;
     }
 
     /**

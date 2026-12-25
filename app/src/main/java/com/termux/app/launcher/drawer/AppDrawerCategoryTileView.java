@@ -169,11 +169,6 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         }
     }
 
-    public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
-        this.metrics = metrics;
-        requestLayout();
-    }
-
     public void bind(@Nullable AppShelf shelf, @NonNull AppDrawerCategoryBucket bucket,
         @NonNull AppDrawerCategoryGridMetrics metrics, @NonNull ExpansionListener listener,
         @NonNull AppDrawerAppCellView.ClickGate clickGate,
@@ -227,7 +222,6 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
             } else {
                 shelf.bindRenderedIcon(icon, entry, iconPx);
             }
-            if (shelf != null) shelf.applyIconColorFilter(icon);
             icon.setVisibility(VISIBLE);
             if (i < LAUNCH_ICON_COUNT && shelf != null) {
                 // The three large slots are shortcuts: a tap launches that app instead of opening
@@ -463,10 +457,6 @@ public final class AppDrawerCategoryTileView extends ViewGroup {
         if (editOutline == on) return;
         editOutline = on;
         invalidate();
-    }
-
-    public boolean hasEditOutline() {
-        return editOutline;
     }
 
     @Override protected void onAttachedToWindow() {

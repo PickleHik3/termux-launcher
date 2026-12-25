@@ -21,10 +21,7 @@ public final class HomeSettings {
 
     private HomeSettings() {}
 
-    /**
-     * Page transition, which no page offers now: a {@link HomePageTransition} value, for Home's pages
-     * and the wall's. The key is the one it had when the row was Home's.
-     */
+    /** Page transition: Home's pages slide, always (#513). A stored value is kept and changes nothing. */
     public static final String KEY_PAGE_TRANSITION = "app_launcher_home_page_transition";
 
     /**
@@ -70,24 +67,6 @@ public final class HomeSettings {
             if (gesture.key.equals(key) || gesture.appKey().equals(key)) return true;
         }
         return false;
-    }
-
-    /**
-     * The page set as home (Overview's Set as home): the Home page the Home press (and a cold start on Home) lands on,
-     * counting from 0. Page 1, as Home always did, until one is chosen.
-     */
-    public static final String KEY_DEFAULT_PAGE = "app_launcher_home_default_page";
-
-    public static int defaultPage(@NonNull Context context) {
-        try {
-            return Math.max(0, preferences(context).getInt(KEY_DEFAULT_PAGE, 0));
-        } catch (RuntimeException e) {
-            return 0;
-        }
-    }
-
-    public static void setDefaultPage(@NonNull Context context, int page) {
-        preferences(context).edit().putInt(KEY_DEFAULT_PAGE, Math.max(0, page)).apply();
     }
 
     @NonNull
@@ -147,15 +126,6 @@ public final class HomeSettings {
     @Nullable
     public static String gestureApp(@NonNull Context context, @NonNull HomeGestures.Gesture gesture) {
         return getString(context, gesture.appKey(), null);
-    }
-
-    /**
-     * How a page turns: Slide, always (#513). Depth, Fade and Stack are no longer offered, and a
-     * stored choice of one of them is read as Slide.
-     */
-    @NonNull
-    public static HomePageTransition pageTransition(@NonNull Context context) {
-        return HomePageTransition.SLIDE;
     }
 
     @Nullable

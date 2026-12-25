@@ -26,7 +26,8 @@ import androidx.annotation.NonNull;
  *   <li>{@link Layer#LOCAL}: everything else beneath the surface, drawn from the views' own
  *       display lists and blurred, so whatever redraws beneath (a terminal printing, a clock)
  *       reaches the glass without a new recording. It is recorded again only when its views
- *       change or the surface moves against a view that stands still ({@link Holder#FIXED}).</li>
+ *       change or the surface moves against them: a view that stands still ({@link Holder#FIXED}),
+ *       or, for a surface moved about on its page, the page's own.</li>
  * </ul>
  *
  * <p>Each layer keeps its own refresh trigger ({@link #plan}); there is no other picture to fall
@@ -367,8 +368,9 @@ public final class BackdropLayers {
     /**
      * Whether a surface's local layer is recorded again this frame: it holds no local recording
      * yet, or it was recorded from other views, at another extent, or holding the ground or not
-     * ({@code recordedGround} against {@code ground}), or it stands elsewhere off the wall
-     * ({@code offWallDisplaced}), or a live scene was out then and is not now, or the other way,
+     * ({@code recordedGround} against {@code ground}), or it stands elsewhere over them
+     * ({@code movedOver}: anywhere else, off the wall; elsewhere on its page, for one that rides a
+     * page), or a live scene was out then and is not now, or the other way,
      * or what recordings leave out changed since ({@code sameSkips} false,
      * {@link com.termux.app.glass.BackdropRecording#generation}): a Linux window back on its view from its own layer is
      * a hole in a recording made while it was away.
@@ -387,10 +389,10 @@ public final class BackdropLayers {
                                      boolean recordedGround, boolean ground,
                                      boolean recordedSceneLive, boolean sceneLive,
                                      int recordedSceneGen, int sceneGen,
-                                     boolean offWallDisplaced, boolean sameSkips) {
+                                     boolean movedOver, boolean sameSkips) {
         return !recorded || !sameViews || !sameExtent || recordedGround != ground
             || recordedSceneLive != sceneLive || (ground && sceneLive && recordedSceneGen != sceneGen)
-            || offWallDisplaced || !sameSkips;
+            || movedOver || !sameSkips;
     }
 
     /**
@@ -451,7 +453,10 @@ public final class BackdropLayers {
         GROUND,
         /** The pages layer: the view that holds the wall, beneath a surface that does not ride it. */
         PAGES,
-        /** The local layer, recorded once and moved with the surface. */
+        /**
+         * The local layer, recorded once and moved with the surface, until the surface is moved
+         * over the view ({@link #localStale}).
+         */
         LOCAL,
         /**
          * The local layer too, but it stands still where the surface may move against it: the

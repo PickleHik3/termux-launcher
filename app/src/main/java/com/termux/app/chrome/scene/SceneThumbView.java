@@ -54,11 +54,6 @@ public final class SceneThumbView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    /** The shader text to show the still of (null for blank), its iChannel0 image and its depth image. */
-    public void setShader(@Nullable String source, @Nullable File channel0, @Nullable File channel1) {
-        setShader(source, channel0, channel1, ShaderKnobs.DEFAULT);
-    }
-
     /** As above, drawn with the shader's knobs. */
     public void setShader(@Nullable String source, @Nullable File channel0, @Nullable File channel1,
                           @NonNull ShaderKnobs knobs) {

@@ -19,7 +19,7 @@
     <string name="builtin_widget_notifications_description">Mensagens e pessoas primeiro, agrupadas por app.</string>
     <string name="builtin_widget_tasks_description">Suas tarefas abertas à mão, prontas para marcar.</string>
     <string name="builtin_widget_notes_description">Uma nota no Início, que abre para editar.</string>
-    <string name="builtin_widget_calendar_description">O que vem a seguir e o mês inteiro.</string>
+    <string name="builtin_widget_calendar_description">O dia, a semana ou o mês, e o que vem a seguir.</string>
     <string name="builtin_widget_terminal_description">Um terminal no Início, para digitar nele.</string>
     <string name="bw_glance_now">agora</string>
     <string name="bw_glance_in_minutes">em %1$d min</string>
@@ -29,6 +29,7 @@
     <string name="bw_glance_sample_event">Revisão de design</string>
     <string name="bw_glance_cd_weather">%1$s graus</string>
     <string name="terminal_widget_ended">Sessão encerrada. Toque para iniciar outra.</string>
+    <string name="terminal_widget_outline">Contorno</string>
     <string name="terminal_widget_remove_title">Remover o Terminal?</string>
     <string name="terminal_widget_remove_running_message">Ainda há algo em execução neste terminal.</string>
     <string name="terminal_widget_remove">Remover</string>

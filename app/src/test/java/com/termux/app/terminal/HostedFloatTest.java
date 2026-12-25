@@ -388,6 +388,32 @@ public class HostedFloatTest {
         assertEquals("unfocused: back where the grid put it", 0f, mCell.getTranslationY(), 0f);
     }
 
+    /** Android's keyboard shortened a Workspace's pane, and for a frame it jumped up over the one above. */
+    @Test
+    public void aTerminalMadeToEndOverTheKeyboardIsNotLiftedForItsOldRows() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        TerminalView view = mController.getViewForSession(shell);
+        mController.beginHostSurfaceResize();
+        view.setTextSize(20);
+        int rows = Math.max(2, (int) (view.getHeight() / view.getTerminalCellHeightPixels()));
+        view.mEmulator = new TerminalEmulator(new SilentOutput(), false, 40, rows, 10,
+            (int) view.getTerminalCellHeightPixels(), 100, null);
+        byte[] toLastRow = ("\033[" + rows + ";1H").getBytes();
+        view.mEmulator.append(toLastRow, toLastRow.length);
+        mController.focusSession(shell);
+
+        mCell.getLayoutParams().height = mCell.getHeight() / 2;
+        mCell.requestLayout();
+        idle();
+        int cellBottom = onScreen(mCell) + mCell.getHeight();
+        int page = onScreen(mGrid);
+        mController.setHomeFloatObstructions(page + 80, page + 880, cellBottom);
+        assertEquals("it ends on the keyboard already", 0f, mCell.getTranslationY(), 0f);
+    }
+
     @Test
     public void aWidgetsTerminalResizedWhileTheGridIsHeldIsSizedWhenTheHoldEnds() {
         // The system keyboard holds the grid while the window resizes; the widget's cell is laid
@@ -472,6 +498,46 @@ public class HostedFloatTest {
         assertNull(mController.focusedHomeFloat());
         assertEquals("nothing left in the widget", 0, mSlot.paneFrame.getChildCount());
         assertEquals("and no Home float came or went", 0, mHost.floatsChanged);
+    }
+
+    /** Pong, 12-24: typing `exit` filled the pane with static, which is for a shell something killed. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aShellLeftWithExitSwitchesItsPaneOffBeforeItGoes() throws Exception {
+        ViewGroup page = (ViewGroup) mGrid.getParent();
+        page.addView(org.robolectric.util.ReflectionHelpers.<FrameLayout>getField(mController, "mHostView"));
+        mController.setRetroEffectPreference("crt");
+        TerminalSession shell = terminal();
+        mController.attachHostedFloat(mController.openHostedFloat(shell, HostedOwner.workspacePane(1)), mSlot);
+        FakeTerminalHost host = new FakeTerminalHost(context(), FakeTerminalHost.testProperties()) {
+            @Override public TerminalPaneController paneController() { return mController; }
+        };
+        com.termux.shared.termux.shell.TermuxShellManager.init(context());
+        host.service = Robolectric.buildService(com.termux.app.TermuxService.class).create().get();
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class,
+            "setDurationScale", org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 1f));
+        try {
+            new TermuxTerminalSessionActivityClient(context(), host).onSessionFinished(shell);
+
+            assertEquals(PaneScreenEvent.Kind.POWER_OFF, playingOn(shell));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+                java.time.Duration.ofMillis(PaneScreenEvent.Kind.POWER_OFF.durationMs));
+            assertNull("and then it goes", mController.windowOf(shell));
+        } finally {
+            org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class,
+                "setDurationScale", org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, 0f));
+        }
+    }
+
+    /** The screen event playing on {@code shell}'s pane, or null. */
+    @Nullable
+    private PaneScreenEvent.Kind playingOn(@NonNull TerminalSession shell) {
+        java.util.Map<TerminalSession, PaneContentFrame> frames =
+            org.robolectric.util.ReflectionHelpers.getField(mController, "mPaneFrames");
+        Object effect = org.robolectric.util.ReflectionHelpers.getField(frames.get(shell), "mRetroEffect");
+        PaneScreenEvent.Slot slot = org.robolectric.util.ReflectionHelpers.getField(effect, "mEvent");
+        PaneScreenEvent live = slot.live(android.os.SystemClock.uptimeMillis());
+        return live == null ? null : live.kind;
     }
 
     @Test

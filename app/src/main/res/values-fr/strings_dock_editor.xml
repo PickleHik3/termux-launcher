@@ -158,7 +158,6 @@
     <string name="dock_refusal_top_one_page">La rangée du haut montre une seule page.</string>
     <string name="dock_refusal_too_big_for_top">Seule une rangée d’une ligne sur une page tient en haut.</string>
     <string name="dock_refusal_button_twice">Ce bouton est déjà dans le Dock.</string>
-    <string name="dock_things_height">Hauteur</string>
     <string name="dock_things_row">Rangée %1$d</string>
     <string name="dock_things_layout">Disposition %1$s</string>
     <string name="dock_things_form">Forme</string>
@@ -180,7 +179,9 @@
     <string name="dock_editor_add_row">Ajouter une rangée</string>
     <string name="dock_editor_remove_row">Supprimer la rangée vide</string>
     <string name="dock_board_drop_bin">Déposer ici pour retirer</string>
-    <string name="dock_board_new_row">Nouvelle rangée</string>
+    <string name="dock_editor_pick_first">Touchez un élément du Dock, puis ici pour le déplacer dans une nouvelle rangée.</string>
+    <string name="dock_editor_new_row_above">Déplacer dans une nouvelle rangée au-dessus</string>
+    <string name="dock_editor_new_row_below">Déplacer dans une nouvelle rangée en dessous</string>
     <string name="dock_board_home">Accueil</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>

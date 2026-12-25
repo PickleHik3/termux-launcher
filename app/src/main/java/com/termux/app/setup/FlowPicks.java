@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.model.PinnedItem;
-import com.termux.app.settings.EffectsPreset;
 import com.termux.app.wall.UseAs;
 
 import java.util.LinkedHashSet;
@@ -28,12 +27,14 @@ final class FlowPicks {
     boolean pinsReading;
     /** The flow ended before the pins were read: they are stored when they are. */
     boolean pinsSaveWhenRead;
-    /** A fresh install's Home gets the clock and date widget. */
-    boolean homeClock;
+    /** A new Home starts with {@link FirstHome}'s cards and a floating terminal. */
+    boolean homeStart;
     /** The terminal engine a fresh install starts on, libghostty when true; Settings changes it. */
     boolean fastEngine = true;
     /** Linux apps; which ones is the Linux guide's own pick ({@code GuiAppsSetupGuide}). */
     boolean guiApps;
+    /** The guide's ticks as they were before the flow moved them, by their key; null for one never set. */
+    @NonNull final java.util.Map<String, Boolean> linuxTicksBefore = new java.util.HashMap<>();
     boolean androidIntegration;
     /** Voice Dictate; the Permissions card shows Microphone when this is on. */
     boolean voiceDictate;
@@ -76,8 +77,6 @@ final class FlowPicks {
     @Nullable Boolean doubleTapSleep;
     /** What the phone was found to be once its GPU was named; null until then. */
     @Nullable DeviceTier.Tier tier;
-    /** The effects to start on; null while nobody chose ({@link SetupState#effects}). */
-    @Nullable EffectsPreset.Level effects;
     /** The card has set its starting picks; a card built again keeps what the person chose. */
     boolean seeded;
     /** The flow's end has started these picks; a second end of the same run starts nothing more. */

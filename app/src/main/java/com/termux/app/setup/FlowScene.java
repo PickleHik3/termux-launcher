@@ -9,16 +9,16 @@ import com.termux.R;
 
 /**
  * The scenes the first launch can show, one slot each: an id that never changes, the picture's
- * shape, and its words. A scene stands on its own with a drawn still; a poster at {@link #poster}
- * takes the still's place, and a clip at {@link #clip} plays over either, at a tap only.
+ * shape, and its words. A still at {@link #poster} stands for it, and a clip at {@link #clip}
+ * plays over that, at a tap only.
  */
 enum FlowScene {
-    HOME_TO_WORKSPACE("home-to-workspace", 9, 20, R.string.practice_places_title, R.string.flow_scene_home_line),
-    ROOM_TO_WORK("room-to-work", 9, 16, R.string.flow_scene_room_title, R.string.flow_scene_room_line),
-    LINUX_APPS("linux-apps", 9, 16, R.string.flow_scene_linux_title, R.string.flow_scene_linux_line),
-    FISH_GUIDE("fish-guide", 4, 3, R.string.flow_scene_fish_title, R.string.flow_scene_fish_line),
-    OVERVIEW("overview", 9, 20, R.string.practice_overview_title, R.string.practice_tap_number),
-    LEADER("leader", 9, 20, R.string.practice_leader_title, R.string.practice_leader_done_key),
+    TILING("tiling", 9, 16, R.string.flow_feature_tiling, R.string.flow_feature_tiling_line),
+    FLOATING("floating", 9, 16, R.string.flow_feature_floating, R.string.flow_feature_floating_line),
+    SCREENS("screens", 9, 16, R.string.flow_feature_screens, R.string.flow_feature_screens_line),
+    PICTURES("pictures", 9, 16, R.string.flow_feature_pictures, R.string.flow_feature_pictures_line),
+    LINUX_APPS("linux-apps", 9, 16, R.string.flow_feature_linux, R.string.flow_feature_linux_line),
+    ON_DEVICE("on-device", 9, 16, R.string.flow_feature_on_device, R.string.flow_feature_on_device_line),
     STORE("store", 4, 3, R.string.flow_scene_store_title, R.string.flow_scene_store_line);
 
     private static final String ROOT = "first-launch/scenes/";

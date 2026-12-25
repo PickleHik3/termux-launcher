@@ -52,16 +52,16 @@ final class DockSection implements SetupSection {
         // As tall as it needs: filling the page, it would push the rows down under the finger as the
         // list gets shorter.
         page.addView(preview, SetupUi.matchWrap(SetupUi.dp(context, 16)));
-        // Someone's own Home is theirs to arrange there; only a new one starts with the clock.
+        // Someone's own Home is theirs to arrange there; only a new one starts with these.
         if (state.newHome() && state.useAs().showsHomePage()) {
-            FlowRows.Row clock = FlowRows.row(FlowRows.section(page, 0), R.string.flow_dock_clock,
-                R.string.flow_dock_clock_line);
-            clock.withSwitch(picks.homeClock, (button, on) -> {
-                picks.homeClock = on;
+            FlowRows.Row start = FlowRows.row(FlowRows.section(page, 0), R.string.flow_dock_home,
+                R.string.flow_dock_home_line);
+            start.withSwitch(picks.homeStart, (button, on) -> {
+                picks.homeStart = on;
                 preview.refresh();
             });
-            clock.onTap(() -> {
-                if (clock.toggle != null) clock.toggle.toggle();
+            start.onTap(() -> {
+                if (start.toggle != null) start.toggle.toggle();
             });
         }
         LinearLayout list = FlowRows.section(page, R.string.flow_dock_pinned);

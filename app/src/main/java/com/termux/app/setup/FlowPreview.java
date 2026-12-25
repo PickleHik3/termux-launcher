@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -24,7 +23,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.fonts.TerminalSampleView;
 import com.termux.app.launcher.popup.PopupGlass;
 import com.termux.app.launcher.popup.PopupGlassPolicy;
-import com.termux.app.launcher.widget.builtin.ClockWidgetSettings;
+import com.termux.app.launcher.widget.builtin.CalendarWidgetView;
 import com.termux.app.launcher.widget.builtin.ClockWidgetView;
 import com.termux.app.look.TrmxLookSource;
 import com.termux.app.look.TrmxLooks;
@@ -43,8 +42,9 @@ final class FlowPreview extends LinearLayout {
     enum Place { HOME, WORKSPACE }
 
     private static final int TERMINAL_MIN_DP = 132;
-    private static final int CLOCK_MIN_DP = 124;
-    private static final int CLOCK_DP = 76;
+    private static final int HOME_MIN_DP = 230;
+    private static final int CARD_DP = 116;
+    private static final int FLOAT_DP = 96;
     private static final long TURN_MS = 220L;
 
     @NonNull private final SetupState mState;
@@ -53,6 +53,7 @@ final class FlowPreview extends LinearLayout {
     @NonNull private Place mPlace;
     @Nullable private TerminalSampleView mSample;
     @Nullable private Runnable mOnMoved;
+    private boolean mShowsFont;
 
     FlowPreview(@NonNull Context context, @NonNull SetupState state, @NonNull Place place) {
         super(context);
@@ -99,6 +100,12 @@ final class FlowPreview extends LinearLayout {
         mPlaceHost.animate().translationY(0f).alpha(1f).setDuration(TURN_MS).start();
     }
 
+    /** The page is about the terminal's font: the sample also shows how it joins code symbols. */
+    void showFont() {
+        mShowsFont = true;
+        refresh();
+    }
+
     /** Lets a swipe on the Dock's empty part move between Home and the Workspace. */
     void setSwipes(@Nullable Runnable onMoved) {
         mOnMoved = onMoved;
@@ -140,22 +147,34 @@ final class FlowPreview extends LinearLayout {
     private View home() {
         LinearLayout home = new LinearLayout(getContext());
         home.setOrientation(VERTICAL);
-        home.setMinimumHeight(dp(CLOCK_MIN_DP));
         home.setContentDescription(getContext().getString(R.string.practice_home));
         // Someone's own Home holds their own things; only a new one is known to start with this.
-        if (!mState.picks().homeClock) return home;
+        if (!mState.picks().homeStart) return home;
+        home.setMinimumHeight(dp(HOME_MIN_DP));
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(getContext());
-        LinearLayout clock = new LinearLayout(getContext());
-        clock.setOrientation(VERTICAL);
-        clock.setPadding(dp(14), dp(10), dp(14), dp(10));
-        clock.addView(ClockWidgetView.still(getContext(), ClockWidgetSettings.initialBundle(
-                prefs == null ? null : prefs.getTopPaneClockStyle(),
-                prefs != null && prefs.isTopPaneClockAmPmEnabled())),
-            new LayoutParams(LayoutParams.MATCH_PARENT, dp(CLOCK_DP)));
-        TextView date = SetupUi.text(getContext(), 14f, false, SetupUi.onSurface(this));
-        date.setText(ClockWidgetView.stillDate());
-        clock.addView(date, SetupUi.matchWrap(dp(4)));
-        home.addView(glass(clock, 20), SetupUi.matchWrap(0));
+        LinearLayout cards = new LinearLayout(getContext());
+        cards.setBaselineAligned(false);
+        FrameLayout date = new FrameLayout(getContext());
+        date.addView(CalendarWidgetView.stillDate(getContext(), SetupUi.onSurface(this), SetupUi.accent(this)));
+        cards.addView(glass(date, 20), new LayoutParams(0, dp(CARD_DP), 1f));
+        FrameLayout clock = new FrameLayout(getContext());
+        clock.setPadding(dp(12), dp(12), dp(12), dp(12));
+        clock.addView(ClockWidgetView.still(getContext(), FirstHome.clock(prefs)));
+        LayoutParams beside = new LayoutParams(0, dp(CARD_DP), 1f);
+        beside.setMarginStart(dp(8));
+        cards.addView(glass(clock, 20), beside);
+        home.addView(cards, SetupUi.matchWrap(0));
+        // The floating terminal stands over the cards' lower edge, off to the side, as it does on Home.
+        TerminalSampleView sample = new TerminalSampleView(getContext());
+        sample.setTextColor(SetupUi.onSurface(this));
+        if (!mShowsFont) sample.showPlain();
+        sample.setPadding(dp(12), dp(10), dp(12), dp(10));
+        mSample = sample;
+        dressText(sample);
+        LayoutParams under = new LayoutParams(LayoutParams.MATCH_PARENT, dp(FLOAT_DP));
+        under.topMargin = dp(8);
+        under.setMarginStart(dp(36));
+        home.addView(glass(sample, 14), under);
         return home;
     }
 
@@ -167,6 +186,7 @@ final class FlowPreview extends LinearLayout {
         if (top != null) workspace.addView(top, SetupUi.matchWrap(0));
         TerminalSampleView sample = new TerminalSampleView(getContext());
         sample.setTextColor(SetupUi.onSurface(this));
+        if (!mShowsFont) sample.showPlain();
         sample.setPadding(dp(16), dp(14), dp(16), dp(14));
         sample.setMinHeight(dp(TERMINAL_MIN_DP));
         mSample = sample;

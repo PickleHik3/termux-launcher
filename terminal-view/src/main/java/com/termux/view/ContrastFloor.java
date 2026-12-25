@@ -229,10 +229,6 @@ public final class ContrastFloor {
             Arrays.fill(mKeys, 0L);
         }
 
-        public int backdrop() {
-            return mBackdrop;
-        }
-
         /** {@code color} as normal text: held to the text floor ({@link #TEXT} by default). */
         public int text(int color) {
             return lookup(color, false);

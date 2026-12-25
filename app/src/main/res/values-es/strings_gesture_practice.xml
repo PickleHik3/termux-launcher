@@ -12,8 +12,10 @@
     <string name="practice_swipe_right">Desliza hacia la derecha en el Dock para ir a la ventana siguiente. También sirve tocar su marca.</string>
     <string name="practice_places_done">Estás en la ventana siguiente. Desliza al revés para volver.</string>
     <string name="practice_tap_number">Toca el número del Workspace para abrir Vista general.</string>
+    <string name="practice_tap_overview">Toca Vista general en el Dock para ver todas las páginas y ventanas.</string>
     <string name="practice_tap_window">Aquí están todas las páginas y ventanas. Toca una para ir a ella.</string>
     <string name="practice_overview_done">Ahí es donde tocaste. El número abre Vista general cuando quieras.</string>
+    <string name="practice_overview_done_button">Ahí es donde tocaste. Vista general, en el Dock, la abre cuando quieras.</string>
     <string name="practice_leader_trmx">Desliza hacia arriba a la derecha en Ctrl y suelta, o toca Ctrl y Alt. En un teclado físico, mantén Ctrl+Alt y pulsa %1$s.</string>
     <string name="practice_leader_keys">Pulsa %1$s y luego %2$s.</string>
     <string name="practice_leader_key">Ahora pulsa %1$s.</string>

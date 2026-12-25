@@ -208,10 +208,6 @@ public final class DockReorderPolicy {
         return kind;
     }
 
-    public Kind kind() {
-        return kind;
-    }
-
     /** For INSERT the insertion position in L, for MERGE the item. */
     public int index() {
         return index;

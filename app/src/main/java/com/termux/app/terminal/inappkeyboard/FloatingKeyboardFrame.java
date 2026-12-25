@@ -293,12 +293,6 @@ public final class FloatingKeyboardFrame extends FrameLayout {
         return mHandle;
     }
 
-    /** The handle drawn in that strip, for tests. */
-    @NonNull
-    View grabPill() {
-        return mHandleBar;
-    }
-
     /** The handle as it is drawn now, for tests; null until the host dressed the frame. */
     @Nullable
     Drawable handleDrawable() {
@@ -685,8 +679,7 @@ public final class FloatingKeyboardFrame extends FrameLayout {
             getResources().getDisplayMetrics().density, CornerBracket.color(getContext()));
     }
 
-    /** {@link R.drawable#floating_keyboard_grab_handle}'s colour at rest, the accent under a
-     *  finger. */
+    /** The handle's colour at rest, the accent under a finger. */
     private int gripColor() {
         if (mResizing)
             return MaterialColors.getColor(getContext(),

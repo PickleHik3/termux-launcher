@@ -55,9 +55,9 @@ public interface DockEditorStage {
      * clamped to the layout's pages; a row marked every page shows its only page). Takes the Dock's
      * touch away until {@link #clear}. Calling it again while shown changes what is placed.
      *
-     * <p>While shown, the card keeps an empty line under the last row, 28 dp tall
-     * ({@code DockEditorOverlay.PAGE_LINE_DP}), where the editor draws "Page 1 of 2", the page dots
-     * and "+ Add page"; {@link Geometry#card} includes it.
+     * <p>While shown with pages to turn, the card keeps an empty line under the last row, 28 dp tall
+     * ({@code DockEditorOverlay.PAGE_LINE_DP}), where the editor draws "Page 1 of 2" and the page
+     * dots; {@link Geometry#card} includes it, and the places for a new row round the Dock's own rows.
      */
     void show(@NonNull DockLayoutKind kind, boolean typing, int page);
 
@@ -238,11 +238,6 @@ public interface DockEditorStage {
             this.drawnRadius = drawnRadius;
         }
 
-        /** Whether it covers unit {@code unit} on its first line. */
-        public boolean covers(int unit) {
-            return covers(spot.line, unit);
-        }
-
         /** Whether it covers unit {@code unit} on line {@code line}. */
         public boolean covers(int line, int unit) {
             return unit >= spot.first && unit < spot.first + width && line >= spot.line && line < spot.line + height;
@@ -324,6 +319,29 @@ public interface DockEditorStage {
         }
     }
 
+    /** A place for a new row: over, between or under the Dock's own rows. */
+    final class NewRow {
+        /** The index in {@code DockLayout.rows()} the row made here gets. */
+        public final int before;
+        /** Its outline. */
+        @NonNull public final Box bounds;
+
+        public NewRow(int before, @NonNull Box bounds) {
+            this.before = before;
+            this.bounds = bounds;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof NewRow && ((NewRow) other).before == before && ((NewRow) other).bounds.equals(bounds);
+        }
+
+        @Override
+        public int hashCode() {
+            return before * 31 + bounds.hashCode();
+        }
+    }
+
     /** Where the Dock stands while the editor is open. */
     final class Geometry {
         /** Nothing shown, or not laid out yet: the editor draws nothing on the Dock. */
@@ -338,12 +356,19 @@ public interface DockEditorStage {
         @NonNull public final Box dock;
         /** The shown rows, top to bottom. */
         @NonNull public final List<Row> rows;
+        /** The places for a new row, top to bottom; none on a Dock with no room for one. */
+        @NonNull public final List<NewRow> newRows;
 
         public Geometry(@NonNull Box card, @NonNull List<Row> rows) {
             this(card, card, rows);
         }
 
         public Geometry(@NonNull Box card, @NonNull Box dock, @NonNull List<Row> rows) {
+            this(card, dock, rows, Collections.<NewRow>emptyList());
+        }
+
+        public Geometry(@NonNull Box card, @NonNull Box dock, @NonNull List<Row> rows, @NonNull List<NewRow> newRows) {
+            this.newRows = Collections.unmodifiableList(new ArrayList<>(newRows));
             this.card = card;
             this.dock = dock;
             this.rows = Collections.unmodifiableList(new ArrayList<>(rows));

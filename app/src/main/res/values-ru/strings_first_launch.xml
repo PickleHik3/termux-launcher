@@ -7,7 +7,6 @@
     <string name="first_launch_getting_around_name">Как перемещаться</string>
     <string name="first_launch_look_name">Внешний вид</string>
     <string name="first_launch_done">Готово</string>
-    <string name="first_launch_look_title">На ваш вкус</string>
     <string name="first_launch_look_line_updater">Это заменит текущий вид. Стекло, углы и оттенок начнутся с выбранного Look. Обои, страницы и раскладки останутся.</string>
     <string name="first_launch_look_wallpaper">Размытие обоев</string>
     <string name="first_launch_look_wallpaper_line">Сначала Android запросит доступ к хранилищу. Без него панели останутся сплошными.</string>
@@ -31,5 +30,5 @@
     <string name="first_launch_review_total_at_least">Загрузка не менее %1$s</string>
     <string name="first_launch_review_follow_line">Во время установки можно пользоваться Trmx.</string>
     <string name="first_launch_review_choices">Ваш выбор</string>
-    <string name="first_launch_review_shell_installs">Настройка Trmx с Fish. Открытый сейчас терминал останется прежним, а новые откроются в Fish, когда он установится.</string>
+    <string name="first_launch_review_shell_installs">Открытый сейчас терминал останется прежним, а новые получат её после установки.</string>
 </resources>

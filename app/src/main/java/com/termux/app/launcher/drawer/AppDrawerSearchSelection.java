@@ -19,10 +19,6 @@ public final class AppDrawerSearchSelection {
         return mIndex;
     }
 
-    public int count() {
-        return mCount;
-    }
-
     /**
      * A new result list. A fresh query highlights the first result; the same query over a changed
      * list (a package install) keeps its place, clamped.

@@ -19,7 +19,7 @@
     <string name="builtin_widget_notifications_description">Сначала сообщения и люди, по приложениям.</string>
     <string name="builtin_widget_tasks_description">Открытые задачи под рукой: отмечайте выполненное.</string>
     <string name="builtin_widget_notes_description">Заметка на главном экране, открывается для правки.</string>
-    <string name="builtin_widget_calendar_description">Ближайшие события и весь месяц.</string>
+    <string name="builtin_widget_calendar_description">День, неделя или месяц и ближайшие события.</string>
     <string name="builtin_widget_terminal_description">Терминал на главном экране, в нём можно печатать.</string>
     <string name="bw_glance_now">сейчас</string>
     <string name="bw_glance_in_minutes">через %1$d мин</string>
@@ -29,6 +29,7 @@
     <string name="bw_glance_sample_event">Обзор дизайна</string>
     <string name="bw_glance_cd_weather">%1$s градусов</string>
     <string name="terminal_widget_ended">Сеанс завершён. Нажмите, чтобы начать новый.</string>
+    <string name="terminal_widget_outline">Контур</string>
     <string name="terminal_widget_remove_title">Убрать терминал?</string>
     <string name="terminal_widget_remove_running_message">В этом терминале ещё что-то работает.</string>
     <string name="terminal_widget_remove">Убрать</string>

@@ -186,7 +186,6 @@ public class AppDrawerAppCellView extends LinearLayout
             AsyncIconBinder.cancel(icon);
             icon.setImageDrawable(entry.icon);
         }
-        if (shelf != null) shelf.applyIconColorFilter(icon);
         CharSequence described = describe(entry);
         icon.setContentDescription(described);
 

@@ -703,11 +703,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
-    /** The veil this slab is drawn with right now, for tests and the departure card. */
-    public int veilColor() {
-        return mVeilColor;
-    }
-
     /**
      * Re-asks the veil for where this slab is laid out now. The rect is the laid-out one, which
      * ignores every transform — the root's editor scale among them — and the wall page's slide
@@ -781,9 +776,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * Where this slab rests on screen: the laid-out position, without the wall page's slide and
-     * without any motion an owner published ({@link GlassAnchor#setMotion}: a window sliding in,
-     * a FLIP move). The veil and the even-out matrix belong to the resting rect, so a slide asks
+     * Where this slab rests on screen: the laid-out position, without the wall page's slide
+     * and without any carrier's ({@link GlassAnchor#markCarrier}). The veil and the even-out matrix belong to the resting rect, so a slide asks
      * once and draws with that answer on every frame, rather than treating each position as a new
      * pane and sampling the wallpaper for it.
      */
@@ -940,11 +934,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private boolean movesWithPose() {
         GlassRefraction.Look look = mLook;
         return look == null || !look.concave;
-    }
-
-    /** True while the frame is drawn through the refraction program rather than plain. */
-    public boolean refracts() {
-        return mPrograms.drawn();
     }
 
     /** The refraction look this slab bends with now, or null for none; for tests. */
@@ -1308,42 +1297,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         canvas.drawRect(0f, 0f, width, height, mSoftPaint);
     }
 
-    // DIAG(slab-route): the route each slab draws, logged once per change; reverted before merge.
-    private int mDiagRoute = -1;
-
-    private void diagRoute(boolean live, @NonNull Canvas canvas) {
-        LivePicture picture = mLivePicture;
-        int pageLayer = -1;
-        android.view.View current = this;
-        while (current.getParent() instanceof android.view.View) {
-            android.view.View parent = (android.view.View) current.getParent();
-            if (parent instanceof com.termux.app.wall.PaneWallLayout) {
-                pageLayer = current.getLayerType();
-                break;
-            }
-            current = parent;
-        }
-        int route = (live ? 1 : 0) | (drawsLive() ? 2 : 0) | (picture != null ? 4 : 0)
-            | (picture != null && picture.released() ? 8 : 0)
-            | (picture != null && picture.ready() ? 16 : 0)
-            | (mFrame != null && !mFrame.isRecycled() ? 32 : 0)
-            | (canvas.isHardwareAccelerated() ? 64 : 0)
-            | (canvas instanceof android.graphics.RecordingCanvas ? 128 : 0)
-            | ((pageLayer + 1) << 8)
-            | (LiveSceneFrame.current() != null ? 1 << 12 : 0)
-            | (mLook != null ? 1 << 13 : 0);
-        if (route == mDiagRoute) return;
-        mDiagRoute = route;
-        com.termux.app.chrome.MotionLog.log("slab-route", "id=" + Integer.toHexString(
-            System.identityHashCode(this)) + " w=" + getWidth() + " live=" + live
-            + " drawsLive=" + drawsLive() + " pic=" + (picture != null) + " released="
-            + (picture != null && picture.released()) + " ready="
-            + (picture != null && picture.ready()) + " frame=" + (mFrame != null)
-            + " hw=" + canvas.isHardwareAccelerated() + " recording="
-            + (canvas instanceof android.graphics.RecordingCanvas) + " pageLayer=" + pageLayer
-            + " scene=" + (LiveSceneFrame.current() != null) + " look=" + (mLook != null));
-    }
-
     /**
      * Whether the frame is left out of this draw: the live scene frame is a hardware bitmap,
      * which a software canvas (the departure card's) refuses. Pure.
@@ -1478,7 +1431,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             kind = source.select(false, liveFrame, mFrame, mFrameShader, mFrameRect, storedParallax,
                 storedParallaxY);
         }
-        if (com.termux.app.chrome.MotionLog.enabled) diagRoute(live, canvas); // DIAG(slab-route)
         if (!live) retireLiveNode(canvas);
         // Any frame the paint may sample held in GPU memory keeps a software canvas off the paint.
         boolean hardwareFrame = isHardware(mFrame) || isHardware(mPreviousFrame)

@@ -1,6 +1,7 @@
 package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -63,6 +64,23 @@ public class SetupWallpaperTest {
         assertEquals(1, told);
         wear(TrmxWallpapers.RIDGE);
         assertEquals("once is enough", 1, told);
+    }
+
+    /** Back before the wallpaper was read: what that read found was the next run's answer too. */
+    @Test
+    public void aReadTheFlowDidNotWaitForIsNotTheNextRunsAnswer() throws InterruptedException {
+        CountDownLatch held = new CountDownLatch(1);
+        EditWallpaper.onWorker(() -> {
+            try {
+                held.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+            }
+        });
+        SetupWallpaper.begin(context, false);
+        SetupWallpaper.finish(context, null, () -> { });
+        held.countDown();
+        settle();
+        assertNull(SetupWallpaper.now());
     }
 
     @Test

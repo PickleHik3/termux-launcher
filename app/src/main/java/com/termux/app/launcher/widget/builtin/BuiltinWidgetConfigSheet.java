@@ -451,7 +451,18 @@ public final class BuiltinWidgetConfigSheet {
             card.addView(group, groupParams);
             return card;
         }
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
+        HorizontalScrollView scroll = new HorizontalScrollView(context) {
+            /**
+             * As tall as the strip filled out to the card: its tiles are measured at their least
+             * width first, where a name may take one line more.
+             */
+            @Override protected void onMeasure(int width, int height) {
+                super.onMeasure(width, height);
+                if (getChildCount() > 0 && MeasureSpec.getMode(height) != MeasureSpec.EXACTLY) {
+                    setMeasuredDimension(getMeasuredWidth(), getChildAt(0).getMeasuredHeight());
+                }
+            }
+        };
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setFillViewport(true);
         LinearLayout strip = new LinearLayout(context);
@@ -871,7 +882,7 @@ public final class BuiltinWidgetConfigSheet {
             String stored = current.getString(field.key);
             boolean answered = BuiltinWidgetView.ConfigField.ON.equals(stored)
                 || BuiltinWidgetView.ConfigField.OFF.equals(stored);
-            if (answered || !field.fallback.equals(chosen.get(field.key))) continue;
+            if (answered || !field.fallbackIn(current).equals(chosen.get(field.key))) continue;
             values.remove(field.key);
             if (stored != null) values.put(field.key, stored);
         }
@@ -887,18 +898,12 @@ public final class BuiltinWidgetConfigSheet {
         if (field.type == BuiltinWidgetView.ConfigField.Type.SWITCH) {
             if (BuiltinWidgetView.ConfigField.ON.equals(stored)
                 || BuiltinWidgetView.ConfigField.OFF.equals(stored)) return stored;
-            return field.fallback;
+            return field.fallbackIn(current);
         }
         for (BuiltinWidgetView.ConfigField.Option option : field.options) {
             if (option.value.equals(stored)) return stored;
         }
-        return field.fallback;
+        return field.fallbackIn(current);
     }
 
-
-    /** True when {@code value} parses as a positive number. */
-    public static boolean isPositiveNumber(@Nullable String value) {
-        if (value == null) return false;
-        try { return Integer.parseInt(value.trim()) > 0; } catch (NumberFormatException e) { return false; }
-    }
 }

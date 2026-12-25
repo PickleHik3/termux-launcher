@@ -127,8 +127,6 @@ and in the source files' own headers. The same texts are in the app's
   terminal font config. The icon sets Nerd Fonts aggregates — Material Design Icons, Font Awesome,
   Octicons, Weather Icons, Devicons, Codicons, Powerline and others — remain under their own
   licenses; the upstream license audit and glyph notices are reproduced in THIRD_PARTY_LICENSES.txt.
-  The glyph names in
-  `app/src/main/res/raw/nerd_font_glyphs.csv` are generated from that font's own name table.
 - **[Libron](https://github.com/nicoverbruggen/libron)** — SIL OFL 1.1, with Reserved Font Name
   "Libron" — Copyright 2026 Nico Verbruggen; Libron is a modified version of Readerly (Copyright
   2026 Nico Verbruggen), itself based on Newsreader (Copyright 2020 The Newsreader Project
@@ -141,6 +139,14 @@ and in the source files' own headers. The same texts are in the app's
   down to the letters of first launch's font sample, ship as
   `app/src/main/assets/fonts/sample/jetbrains-mono.ttf` and `fira-code.ttf`. The license texts are
   reproduced in THIRD_PARTY_LICENSES.txt.
+- **[League Gothic](https://github.com/theleagueof/league-gothic)**,
+  **[Google Sans Flex](https://github.com/googlefonts/googlesans-flex)** and
+  **[Gloock](https://github.com/duartp/gloock)** — SIL OFL 1.1 — Copyright 2010 The League Gothic
+  Project Authors; Copyright 2015 The Google Sans Flex Authors; Copyright 2022 The Gloock Project
+  Authors. One style of each, cut down to the characters the Calendar widget draws (digits; for
+  Gloock also Latin letters) and renamed, ships as
+  `app/src/main/assets/fonts/calendar/date-condensed.ttf`, `date-rounded.ttf` and
+  `date-serif.ttf`. The license texts are reproduced in THIRD_PARTY_LICENSES.txt.
 - **[Silero VAD](https://github.com/snakers4/silero-vad) v5.1.2** — MIT — Copyright 2020-present
   Silero Team. The voice key's speech detector, `app/src/main/assets/vad/silero_vad_v5.tflite`, is
   the 16 kHz graph of the upstream `silero_vad.onnx` rebuilt for LiteRT with its weights unchanged

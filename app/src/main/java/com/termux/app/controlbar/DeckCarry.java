@@ -95,10 +95,6 @@ final class DeckCarry implements DockFolderDeck {
         mHost = host;
     }
 
-    boolean carrying() {
-        return mCarry != null;
-    }
-
     /**
      * Lifts pinned app {@code index}: {@code picture}, {@code sizePx} square, its corner at
      * ({@code dx}, {@code dy}) from the finger at ({@code rawX}, {@code rawY}). The app's menu goes.

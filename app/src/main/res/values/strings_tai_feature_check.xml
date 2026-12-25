@@ -31,9 +31,7 @@
         <item quantity="one">Runs %d feature the way you use it.</item>
         <item quantity="other">Runs %d features the way you use them.</item>
     </plurals>
-    <string name="tai_check_run_label">Feature benchmarks</string>
     <string name="tai_check_phase_feature">real use</string>
-    <string name="tai_check_now">Checking %1$s</string>
 
     <string name="tai_fn_check_offer">Check how it runs on this phone</string>
     <string name="tai_fn_check_offer_dismiss">Not now</string>

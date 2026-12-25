@@ -26,7 +26,6 @@ import com.termux.app.terminal.TerminalClipboard;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.shared.view.KeyboardUtils;
-import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 
 import java.io.File;
@@ -172,7 +171,6 @@ public final class TermuxInAppKeyboard {
     private TerminalKeyEventHandler mKeyEventHandler;
     private Keyboard2View mKeyboardView;
     @Nullable private KeyPopupController mKeyPopup;
-    private TerminalSession mAttachedSession;
     private KeyboardData mMainKeyboardData;
     private KeyboardData mNumericKeyboardData;
     private KeyboardData mGreekMathKeyboardData;
@@ -530,7 +528,6 @@ public final class TermuxInAppKeyboard {
         mGreekMathKeyboardData = null;
         mTextLayoutCache.clear();
         mSystemImeFocusListener = null;
-        mAttachedSession = null;
         mLayoutLoader = null;
         mPreferences = null;
         mHost = null;
@@ -1098,13 +1095,6 @@ public final class TermuxInAppKeyboard {
         applyKeyboardForm();
     }
 
-    public void attachSession(TerminalSession session) {
-        if (mAttachedSession == session)
-            return;
-        resetInputPipeline();
-        mAttachedSession = session;
-    }
-
     /** Enters activity-owned keyboard geometry adjustment in the terminal foreground. */
     public void beginHeightAdjustment() {
         if (!mEnabled || mDestroyed)
@@ -1139,13 +1129,6 @@ public final class TermuxInAppKeyboard {
         if (!mHeightAdjusting || mDestroyed)
             return;
         applyKeyCornerRadiusDp(radiusDp, true);
-    }
-
-    /** Lightweight live previews used by the unified surface editor. */
-    public void previewSurfaceEditorHeightScale(float heightScale) {
-        if (!mEnabled || mDestroyed)
-            return;
-        applyHeightScale(heightScale, true);
     }
 
     public void previewSurfaceEditorKeyMarginScale(float keyMarginScale) {
@@ -1540,28 +1523,6 @@ public final class TermuxInAppKeyboard {
         return interceptor != null && interceptor.interceptKeyValue(value, ctrl, alt, shift);
     }
 
-    /**
-     * Whether something other than the terminal — the Display place, an overlay — has claimed
-     * typing. Voice input cleans transcripts for a shell only when nothing has.
-     */
-    public boolean hasKeyValueInterceptor() {
-        return mKeyValueInterceptor != null;
-    }
-
-    /**
-     * Act on a value as though a key of the keyboard had produced it, under Ctrl when asked: the
-     * interceptor gets first refusal, then the terminal. Spoken "enter" and "control c" land where
-     * the keyboard's own keys would. False when the keyboard has never been shown, so there is no
-     * handler to route through.
-     */
-    public boolean dispatchKeyValue(@NonNull KeyValue value, boolean ctrl) {
-        TerminalKeyEventHandler handler = mKeyEventHandler;
-        if (handler == null)
-            return false;
-        handler.dispatchKeyValue(value, ctrl);
-        return true;
-    }
-
     /** Draws the voice key as pressed while voice input is listening. */
     public void setVoiceTypingActive(boolean active) {
         Keyboard2View view = mKeyboardView;
@@ -1569,9 +1530,11 @@ public final class TermuxInAppKeyboard {
             view.setVoiceTypingActive(active);
     }
 
-    /** On-screen bounds of the rendered space bar, or false when there is none to seed from. */
-    public boolean getSpaceBarRectOnScreen(@NonNull Rect out) {
-        return getKeyRectOnScreen("space", out);
+    /** The launcher is taking the touch stream for its own popup: the keys held now type nothing. */
+    public void dropPresses() {
+        Keyboard2View view = mKeyboardView;
+        if (view != null)
+            view.dropPresses();
     }
 
     /**
@@ -1617,17 +1580,6 @@ public final class TermuxInAppKeyboard {
         androidx.core.view.WindowCompat.getInsetsController(activity.getWindow(),
                 activity.getWindow().getDecorView())
             .hide(androidx.core.view.WindowInsetsCompat.Type.ime());
-    }
-
-    /**
-     * Whether the place on screen owns the system IME. The home place does: its widgets carry
-     * their own text fields, and a tap in one has to reach a keyboard. While it is on screen and
-     * this keyboard is down, the suppression is lifted so the IME can open over the place — the
-     * window is never given room for it, so the widget field keeps its cell. Showing this
-     * keyboard, from the extra keys or anywhere else, takes the IME straight back.
-     */
-    public void setPlaceOwnsSystemIme(boolean owns) {
-        setPlaceOwnsSystemIme(owns, false);
     }
 
     /**
@@ -1915,7 +1867,7 @@ public final class TermuxInAppKeyboard {
         Objects.requireNonNull(mHost.getTerminalView(), "terminalView");
         // Supplier so the handler always targets the currently focused pane.
         mKeyEventHandler = new TerminalKeyEventHandler(mHost::getTerminalView,
-            () -> mAttachedSession != null ? mAttachedSession : mHost.getCurrentSession(),
+            mHost::getCurrentSession,
             mHost, new Handler(Looper.getMainLooper()));
         mKeyEventHandler.setKeyValueInterceptor(mKeyValueInterceptor);
         Config.Builder configBuilder = new Config.Builder(
@@ -2608,143 +2560,6 @@ public final class TermuxInAppKeyboard {
         requestIntrinsicSizeGeometrySync();
     }
 
-    /**
-     * Lights the keys bound under the latched Ctrl+Alt(+Shift) prefix directly on the visible
-     * keyboard, each in its legend group's colour: a bound primary key takes the group colour
-     * as its chip tint and border, a key whose corner/edge slot is bound takes a faint tint
-     * with just that slot's label group set alight. Null or empty clears the lighting.
-     *
-     * <p>The overrides ride {@link Keyboard2View#setKeybindHintOverrides}'s transient layer,
-     * so the user's color scheme underneath is never touched and returns untouched on clear.
-     *
-     * @param litTokens binding suffix token (see
-     *        {@link com.termux.app.terminal.TerminalKeyBindingResolver#keyToken}) to colour
-     */
-    public void setKeybindHintHighlights(@Nullable java.util.Map<String, Integer> litTokens) {
-        if (mDestroyed || mKeyboardView == null)
-            return;
-        KeyboardData layout = getSelectedLayoutData();
-        if (litTokens == null || litTokens.isEmpty() || layout == null) {
-            mKeyboardView.setKeybindHintOverrides(null);
-            return;
-        }
-        juloo.keyboard2.Theme.Palette palette = createPalette();
-        java.util.Map<String, Keyboard2View.KeyColorOverride> overrides =
-            new java.util.HashMap<>();
-        for (int rowIndex = 0; rowIndex < layout.rows.size(); rowIndex++) {
-            KeyboardData.Row row = layout.rows.get(rowIndex);
-            for (int keyIndex = 0; keyIndex < row.keys.size(); keyIndex++) {
-                Keyboard2View.KeyColorOverride override =
-                    hintOverrideForKey(row.keys.get(keyIndex), litTokens, palette);
-                if (override != null)
-                    overrides.put(rowIndex + ":" + keyIndex, override);
-            }
-        }
-        mKeyboardView.setKeybindHintOverrides(overrides);
-    }
-
-    /**
-     * Marks the cap that carries {@code token} — the {@code ?} that opens the full keymap — as the
-     * invitation, so it breathes harder than the bound caps lit around it. Null clears it.
-     *
-     * <p>Resolved here rather than in the view for the same reason the lighting is: only this side
-     * knows which position on the live layout a binding token sits on.
-     */
-    public void setKeybindHintPulse(@Nullable String token) {
-        if (mDestroyed || mKeyboardView == null)
-            return;
-        KeyboardData layout = getSelectedLayoutData();
-        if (token == null || layout == null) {
-            mKeyboardView.setKeybindHintPulseToken(null);
-            return;
-        }
-        for (int rowIndex = 0; rowIndex < layout.rows.size(); rowIndex++) {
-            KeyboardData.Row row = layout.rows.get(rowIndex);
-            for (int keyIndex = 0; keyIndex < row.keys.size(); keyIndex++) {
-                if (!keyCarriesToken(row.keys.get(keyIndex), token))
-                    continue;
-                mKeyboardView.setKeybindHintPulseToken(rowIndex + ":" + keyIndex);
-                return;
-            }
-        }
-        mKeyboardView.setKeybindHintPulseToken(null);
-    }
-
-    /** Whether any of a key's nine slots sends {@code token}. */
-    private static boolean keyCarriesToken(KeyboardData.Key key, @NonNull String token) {
-        for (int slot = 0; slot < 9; slot++) {
-            juloo.keyboard2.KeyValue value = key.getKeyValue(slot);
-            if (value != null && token.equals(keybindHintToken(value)))
-                return true;
-        }
-        return false;
-    }
-
-    @Nullable
-    private static Keyboard2View.KeyColorOverride hintOverrideForKey(
-            KeyboardData.Key key, java.util.Map<String, Integer> litTokens,
-            juloo.keyboard2.Theme.Palette palette) {
-        juloo.keyboard2.KeyValue center = key.getKeyValue(0);
-        String centerToken = center == null ? null : keybindHintToken(center);
-        Integer primary = centerToken == null ? null : litTokens.get(centerToken);
-        if (primary != null) {
-            int glyph = InAppKeyboardPaletteFactory.ensureContrast(0xFF14171A, primary);
-            int slotGlyph = androidx.core.graphics.ColorUtils.setAlphaComponent(glyph, 153);
-            return new Keyboard2View.KeyColorOverride(primary, glyph, slotGlyph, slotGlyph,
-                primary);
-        }
-        Integer slotColor = null;
-        boolean bottomHit = false;
-        boolean otherHit = false;
-        for (int slot = 1; slot < 9; slot++) {
-            juloo.keyboard2.KeyValue value = key.getKeyValue(slot);
-            if (value == null)
-                continue;
-            String token = keybindHintToken(value);
-            Integer color = token == null ? null : litTokens.get(token);
-            if (color == null)
-                continue;
-            slotColor = color;
-            // Sublabel overrides come in two groups: sw/se (bottom) and the rest.
-            if (slot == 3 || slot == 4) bottomHit = true;
-            else otherHit = true;
-        }
-        if (slotColor == null)
-            return null;
-        // The fill override only keeps the hue (the glass chip's own alpha and gradient stay),
-        // so a light blend toward the group colour reads as a faint tint of the cap.
-        int tint = androidx.core.graphics.ColorUtils.blendARGB(
-            palette.keyBackground | 0xFF000000, slotColor | 0xFF000000, 0.35f);
-        return new Keyboard2View.KeyColorOverride(tint, null,
-            otherHit ? slotColor : null, bottomHit ? slotColor : null,
-            androidx.core.graphics.ColorUtils.setAlphaComponent(slotColor, 128));
-    }
-
-    /**
-     * The stroke token a root-keymap binding would use for this key value, mirroring
-     * {@link com.termux.app.terminal.TerminalKeyBindingResolver#keyToken}; null for values a
-     * binding cannot name.
-     */
-    @Nullable
-    private static String keybindHintToken(juloo.keyboard2.KeyValue value) {
-        switch (value.getKind()) {
-            case Char:
-                return com.termux.app.terminal.TerminalKeyBindingResolver
-                    .tokenForChar(value.getChar());
-            case Keyevent:
-                return com.termux.app.terminal.TerminalKeyBindingResolver
-                    .keyToken(value.getKeyevent());
-            case Editing:
-                if (value.getEditing() == juloo.keyboard2.KeyValue.Editing.SPACE_BAR)
-                    return "space";
-                if (value.getEditing() == juloo.keyboard2.KeyValue.Editing.BACKSPACE)
-                    return "backspace";
-                return null;
-            default:
-                return null;
-        }
-    }
-
     private KeyboardData getParsedLayoutData(String layoutId) {
         switch (layoutId) {
             case LAYOUT_NUMERIC:
@@ -2847,8 +2662,10 @@ public final class TermuxInAppKeyboard {
         if (mWatchedClipboard != null || mStopped || mHost == null)
             return;
         View container = requireContainer();
-        ClipboardManager clipboard =
-            (ClipboardManager) container.getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        // The application's: Android keeps hold of a manager listened to after the listener is gone,
+        // and an activity's own manager keeps the activity.
+        ClipboardManager clipboard = (ClipboardManager) container.getContext().getApplicationContext()
+            .getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null)
             return;
         clipboard.addPrimaryClipChangedListener(mClipChangedListener);

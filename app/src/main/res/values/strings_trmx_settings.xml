@@ -2,7 +2,6 @@
 <!-- Trmx's Settings (spec "Edit mode and Settings", ADR 0040; round 3 of 2026-11-28): five groups,
      opening on search, with a Changed filter. Shown only while the Trmx desktop switch is on. -->
 <resources>
-
     <!-- Groups: each place and everything about it (decided 2026-11-28, round 3). -->
     <string name="trmx_settings_group_home">Home</string>
     <string name="trmx_settings_group_home_summary">Home pages, icons, drawer, notifications and AI page</string>
@@ -41,7 +40,6 @@
     <string name="trmx_settings_bindings_clash_row">%1$s is %2$s. Not saved</string>
     <string name="trmx_settings_heading_launcher_keyboard">Launcher keyboard</string>
     <string name="trmx_settings_heading_hardware_keyboard">Hardware keyboard</string>
-    <string name="trmx_settings_heading_display">Display</string>
     <string name="trmx_settings_heading_battery">Battery &amp; performance</string>
     <string name="trmx_settings_heading_app">This app</string>
     <string name="trmx_settings_heading_home_pages">Home pages</string>

@@ -4,8 +4,8 @@ import androidx.annotation.NonNull;
 
 /**
  * The circle behind today's number: centred on the number's drawn ink and sized to contain it,
- * then held inside its cell's column and its row's pitch so it never touches a neighbour. Pure,
- * in whatever unit the caller measures in.
+ * then held clear of the numbers beside it, above and below. Pure, in whatever unit the caller
+ * measures in.
  */
 final class CalendarTodayDisc {
     /** Breathing room around the ink, as a share of the ink's height. */
@@ -15,21 +15,27 @@ final class CalendarTodayDisc {
 
     /**
      * Writes {@code out = {centreX, centreY, radius}}. The ink is {@code inkW} by {@code inkH}
-     * centred on ({@code inkCx}, {@code inkCy}). The disc is the circle round that rectangle plus
-     * padding, no wider than {@code cellW - gap} nor taller than {@code pitch - gap}. Its centre
-     * follows the ink, moving only as far as keeping the disc inside the cell's columns
-     * ({@code cellLeft}..{@code cellLeft + cellW}) requires.
+     * centred on ({@code inkCx}, {@code inkCy}); the numbers around it are as large and stand
+     * {@code pitchX} and {@code pitchY} away. The disc is the circle round the ink plus padding,
+     * ending at least {@code gap} short of any of them.
      */
-    static void fit(float inkCx, float inkCy, float inkW, float inkH, float cellLeft,
-                    float cellW, float pitch, float gap, @NonNull float[] out) {
-        float pad = PAD_OF_INK_HEIGHT * inkH;
-        float wanted = (float) Math.hypot(inkW, inkH) + 2f * pad;
-        float limit = Math.max(0f, Math.min(cellW - gap, pitch - gap));
-        float half = Math.min(wanted, limit) / 2f;
-        float lo = cellLeft + half;
-        float hi = cellLeft + cellW - half;
-        out[0] = lo <= hi ? Math.max(lo, Math.min(hi, inkCx)) : inkCx;
+    static void fit(float inkCx, float inkCy, float inkW, float inkH, float pitchX, float pitchY,
+                    float gap, @NonNull float[] out) {
+        float wanted = (float) Math.hypot(inkW, inkH) / 2f + PAD_OF_INK_HEIGHT * inkH;
+        float clear = Math.min(pitchX - inkW / 2f, pitchY - inkH / 2f) - gap;
+        out[0] = inkCx;
         out[1] = inkCy;
-        out[2] = half;
+        out[2] = Math.max(0f, Math.min(wanted, clear));
+    }
+
+    /**
+     * How far down the middle of today's mark goes, wanted at {@code y}: wholly on today's shape,
+     * {@code gap} from its foot, or wholly under it where the number leaves no room; never across
+     * its edge.
+     */
+    static float markY(float y, float radius, float inkBottom, float shapeBottom, float gap) {
+        if (y - radius >= shapeBottom) return y;
+        float on = Math.min(y, shapeBottom - gap - radius);
+        return on - radius >= inkBottom ? on : shapeBottom + gap + radius;
     }
 }

@@ -221,11 +221,6 @@ final class QuickReplyView extends FrameLayout {
         return mField;
     }
 
-    @NonNull
-    View card() {
-        return mCard;
-    }
-
     /** Puts the card at {@code box}; nothing is touched when it already stands there. */
     void place(@NonNull QuickReplyGeometry.Box box) {
         LayoutParams lp = (LayoutParams) mCard.getLayoutParams();
@@ -286,11 +281,6 @@ final class QuickReplyView extends FrameLayout {
         mField.setHintTextColor(subtle);
         mNoticeText.setTextColor(ink);
         if (mScrim) mCard.setBackgroundColor(scrim(ink));
-    }
-
-    /** The ink the text wears now. */
-    int ink() {
-        return mInk;
     }
 
     /** Shows {@code c}, with the app's {@code icon} and {@code label}; the field is emptied. */

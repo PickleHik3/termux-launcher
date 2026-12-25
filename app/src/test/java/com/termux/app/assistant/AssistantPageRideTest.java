@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
@@ -66,9 +67,13 @@ public class AssistantPageRideTest {
         assertEquals("the composer stands on the cut", -300f, composer.getTranslationY(), 0f);
         assertEquals("nothing was laid out", top, composer.getTop());
         assertEquals("the thread stays", 0f, chat.thread().getTranslationY(), 0f);
+        View room = (View) chat.thread().getParent();
+        assertEquals("and ends where the lifted foot starts, so none of it shows under the composer",
+            room.getHeight() - 300, room.getClipBounds().bottom);
 
         view.setKeyboardRidePx(0);
         assertEquals(0f, composer.getTranslationY(), 0f);
+        assertNull(room.getClipBounds());
     }
 
     @Test public void theBandChangesOncePerRideAndNeverOnAFrameOfIt() {
@@ -90,9 +95,11 @@ public class AssistantPageRideTest {
         // The ride's start: the first frame's cut asks the chat once for a layout with the keyboard
         // up (the page itself stays where it was), and the face is at its new pitch from it.
         keyboard[0] = true;
-        view.setKeyboardRidePx(1);
+        view.setKeyboardRidePx(0);
         shadowOf(Looper.getMainLooper()).idle();
         relayout(view);
+        // Android's keyboard moves some frames later: until it does, the face keeps its old size.
+        view.setKeyboardRidePx(0);
         assertEquals(cellDown / 2f, chat.botCellDp(), 0.25f);
         assertEquals(true, chat.bandHeightPx() < tall);
         float small = chat.bandHeightPx();
@@ -119,6 +126,24 @@ public class AssistantPageRideTest {
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, WIDTH, 1800);
+    }
+
+    @Test public void aStripWithNoRoomOverTheKeyboardComesAndGoesWithTheRide() {
+        AssistantPageView view = page();
+        AssistantChatView chat = first(view, AssistantChatView.class);
+        assertNotNull(chat);
+        chat.notice().setVisibility(View.VISIBLE);
+        chat.notice().setMinimumHeight(290);
+        relayout(view);
+        int spare = chat.thread().getHeight();
+
+        view.setKeyboardRidePx(spare);
+        assertEquals("it has room as far as the face", 1f, chat.notice().getAlpha(), 0f);
+        view.setKeyboardRidePx(spare + 290);
+        assertEquals("not over the face", 0f, chat.notice().getAlpha(), 0f);
+        assertEquals("the composer always stands", 1f, chat.composer().getAlpha(), 0f);
+        view.setKeyboardRidePx(0);
+        assertEquals(1f, chat.notice().getAlpha(), 0f);
     }
 
     @Test public void aShortRoomKeepsTheComposerWholeAndTheStripsGiveWay() {
