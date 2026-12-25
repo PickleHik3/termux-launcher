@@ -35,11 +35,10 @@ final class WelcomeSection implements SetupSection {
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
-        LinearLayout page = FlowRows.page(context);
-        SetupUi.headline(page, R.string.flow_welcome_title, 42f);
-        SetupUi.lead(page, context.getString(R.string.flow_welcome_line));
         FlowPreview preview = new FlowPreview(context, state, mPlace);
-        page.addView(preview, preview(context));
+        FlowPicturePage page = new FlowPicturePage(context, preview);
+        SetupUi.headline(page.head, R.string.flow_welcome_title, 42f);
+        SetupUi.lead(page.head, context.getString(R.string.flow_welcome_line));
 
         TextView hint = SetupUi.text(context, 14f, false, SetupUi.onSurface(page));
         hint.setGravity(Gravity.CENTER);
@@ -62,8 +61,7 @@ final class WelcomeSection implements SetupSection {
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT);
         at.gravity = Gravity.CENTER_HORIZONTAL;
-        at.topMargin = SetupUi.dp(context, 10);
-        page.addView(hint, at);
+        page.foot.addView(hint, at);
 
         return page;
     }

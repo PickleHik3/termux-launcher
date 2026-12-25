@@ -65,11 +65,10 @@ final class FeaturesSection implements SetupSection {
         List<FlowScene> features = features(FirstTimeSetupFacts.read(context, state.updater()));
         if (!features.contains(mPicked)) mPicked = features.get(0);
 
-        LinearLayout page = FlowRows.page(context);
-        SetupUi.headline(page, R.string.flow_features_title, 38f);
         SceneStage stage = new SceneStage(context);
         mStage = stage;
-        page.addView(stage, WelcomeSection.preview(context));
+        FlowPicturePage page = new FlowPicturePage(context, stage);
+        SetupUi.headline(page.head, R.string.flow_features_title, 38f);
 
         // Every sentence has its place at once, so the recording keeps its size from one to the next.
         FrameLayout lines = new FrameLayout(context);
@@ -80,7 +79,7 @@ final class FeaturesSection implements SetupSection {
             lines.addView(line, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-        page.addView(lines, SetupUi.matchWrap(SetupUi.dp(context, 12)));
+        page.foot.addView(lines, SetupUi.matchWrap(0));
 
         LinearLayout names = new LinearLayout(context);
         List<TextView> pills = new ArrayList<>();
@@ -90,7 +89,7 @@ final class FeaturesSection implements SetupSection {
         strip.setHorizontalFadingEdgeEnabled(true);
         strip.setFadingEdgeLength(SetupUi.dp(context, 24));
         strip.addView(names);
-        page.addView(strip, SetupUi.matchWrap(SetupUi.dp(context, 8)));
+        page.foot.addView(strip, SetupUi.matchWrap(SetupUi.dp(context, 8)));
 
         for (int i = 0; i < features.size(); i++) {
             FlowScene feature = features.get(i);

@@ -33,26 +33,22 @@ final class LayoutSection implements SetupSection {
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {
-        LinearLayout page = FlowRows.page(context);
-        SetupUi.headline(page, R.string.flow_layout_title, 36f);
-        FlowPreview[] preview = {new FlowPreview(context, state, FlowPreview.opensOn(state.useAs()))};
-        page.addView(preview[0], WelcomeSection.preview(context));
-        int previewAt = page.indexOfChild(preview[0]);
+        FlowPicturePage page = new FlowPicturePage(context,
+            new FlowPreview(context, state, FlowPreview.opensOn(state.useAs())));
+        SetupUi.headline(page.head, R.string.flow_layout_title, 36f);
         Map<UseAs, View> cards = new EnumMap<>(UseAs.class);
         for (UseAs useAs : new UseAs[] {UseAs.HOME, UseAs.TERMINAL_HOME, UseAs.TERMINAL}) {
-            View card = card(context, page, useAs);
+            View card = card(context, page.foot, useAs);
             card.setOnClickListener(view -> {
                 if (state.useAs() == useAs) return;
                 state.setUseAs(useAs);
                 for (Map.Entry<UseAs, View> entry : cards.entrySet())
                     dress(entry.getValue(), entry.getKey() == useAs);
-                page.removeView(preview[0]);
-                preview[0] = new FlowPreview(context, state, FlowPreview.opensOn(useAs));
-                page.addView(preview[0], previewAt, WelcomeSection.preview(context));
+                page.setPicture(new FlowPreview(context, state, FlowPreview.opensOn(useAs)));
             });
             dress(card, state.useAs() == useAs);
             cards.put(useAs, card);
-            page.addView(card, SetupUi.matchWrap(SetupUi.dp(context, cards.size() == 1 ? 14 : 8)));
+            page.foot.addView(card, SetupUi.matchWrap(SetupUi.dp(context, cards.size() == 1 ? 0 : 8)));
         }
         return page;
     }

@@ -147,10 +147,10 @@ final class FlowPreview extends LinearLayout {
     private View home() {
         LinearLayout home = new LinearLayout(getContext());
         home.setOrientation(VERTICAL);
-        home.setMinimumHeight(dp(HOME_MIN_DP));
         home.setContentDescription(getContext().getString(R.string.practice_home));
         // Someone's own Home holds their own things; only a new one is known to start with this.
         if (!mState.picks().homeStart) return home;
+        home.setMinimumHeight(dp(HOME_MIN_DP));
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(getContext());
         LinearLayout cards = new LinearLayout(getContext());
         cards.setBaselineAligned(false);
