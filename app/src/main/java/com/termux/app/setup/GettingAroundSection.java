@@ -108,10 +108,11 @@ final class GettingAroundSection implements SetupSection {
         DockLayout workspace = FlowDock.layout(context, state.useAs(), DockLayoutKind.TERMINAL);
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         DockRow number = numberRow(workspace);
+        List<DockAct> buttons = buttons(workspace);
         GesturePractice practice = new GesturePractice(GettingAroundRows.hasHome(state.useAs()),
             prefs == null || prefs.isTrmxDockSwipeNavigates(),
             prefs == null || prefs.isTrmxDockSwipeFollows(), bindings.leader(), paneKey != null,
-            number != null);
+            number != null || buttons.contains(GesturePracticeView.OVERVIEW));
         // A Dock and keys changed until none of the moves is left: nothing to practise.
         if (practice.exercises().isEmpty()) {
             mPractice = null;
@@ -123,8 +124,7 @@ final class GettingAroundSection implements SetupSection {
         }
         while (practice.at() < mAt && practice.next()) { /* back where the page was left */ }
         mPractice = new GesturePracticeView(context, practice, paneKey == null ? "" : paneKey,
-            number != null && number.isTop(), hasTool(workspace, ControlBarTool.NEW_TERMINAL),
-            mGuide);
+            number != null && number.isTop(), buttons, mGuide);
         LinearLayout.LayoutParams params = SetupUi.matchWrap(mGuide ? SetupUi.dp(context, 14) : 0);
         if (!mGuide) {
             params.height = 0;
@@ -137,6 +137,21 @@ final class GettingAroundSection implements SetupSection {
     @Nullable
     static DockRow numberRow(@NonNull DockLayout workspace) {
         return rowWith(workspace, item -> item.isBlock() && item.block() == DockBlock.PLACE);
+    }
+
+    /** The launcher's actions on the Dock's row that has the most of them, as many as the practice draws. */
+    @NonNull
+    static List<DockAct> buttons(@NonNull DockLayout workspace) {
+        List<DockAct> most = new ArrayList<>();
+        for (DockRow row : workspace.rows()) {
+            if (row.isTop()) continue;
+            List<DockAct> here = new ArrayList<>();
+            for (DockItem item : row.itemsOf(0))
+                if (!item.isBlock() && item.button().tap().kind() == DockAct.Kind.ACTION
+                    && here.size() < GesturePracticeView.MOST_BUTTONS) here.add(item.button().tap());
+            if (here.size() > most.size()) most = here;
+        }
+        return most;
     }
 
     /** Whether a tap somewhere on this Dock is {@code tool}. */

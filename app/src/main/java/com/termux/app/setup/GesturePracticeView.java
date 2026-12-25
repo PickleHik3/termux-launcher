@@ -23,14 +23,19 @@ import androidx.core.graphics.ColorUtils;
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
+import com.termux.app.controlbar.ControlBarTool;
+import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.DockActionFace;
 import com.termux.app.controlbar.DockSwipePolicy;
 import com.termux.app.controlbar.JoystickSteps;
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.setup.GesturePractice.Exercise;
 import com.termux.app.setup.GesturePractice.Move;
 import com.termux.app.setup.GesturePractice.Place;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -57,9 +62,14 @@ final class GesturePracticeView extends LinearLayout {
     @NonNull private final FrameLayout mScene;
     @NonNull private final DockView mDock;
     /** The top bar, where the layout puts the Workspace number and the windows' marks there. */
+    static final DockAct OVERVIEW = DockAct.action("overview.toggle");
+    static final DockAct NEW_TERMINAL = DockAct.action(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL));
+    /** What a narrow phone's Dock has room for beside each other. */
+    static final int MOST_BUTTONS = 6;
+
     @NonNull private final LinearLayout mTop;
     private final boolean mStatusOnTop;
-    private final boolean mNewTerminal;
+    @NonNull private final List<DockAct> mButtons;
     @NonNull private final LinearLayout mKeys;
     @NonNull private final View mFinger;
     @NonNull private final MaterialButton mShow;
@@ -72,17 +82,17 @@ final class GesturePracticeView extends LinearLayout {
     /**
      * @param paneKey New pane's key after the leader, as the bindings spell it
      * @param statusOnTop the Workspace number and the marks stand in the top bar, not on the Dock
-     * @param newTerminal the Dock has the New terminal button
+     * @param dockButtons the actions on the Workspace's Dock, drawn as they stand there
      * @param ownNext     the practice carries its own Next move button
      */
     GesturePracticeView(@NonNull Context context, @NonNull GesturePractice practice,
-                        @NonNull String paneKey, boolean statusOnTop, boolean newTerminal,
-                        boolean ownNext) {
+                        @NonNull String paneKey, boolean statusOnTop,
+                        @NonNull List<DockAct> dockButtons, boolean ownNext) {
         super(context);
         mPractice = practice;
         mPaneKey = paneKey;
         mStatusOnTop = statusOnTop;
-        mNewTerminal = newTerminal;
+        mButtons = dockButtons;
         setOrientation(VERTICAL);
         mCount = SetupUi.text(context, 13f, false, SetupUi.accent(this));
         addView(mCount, SetupUi.matchWrap(0));
@@ -236,7 +246,8 @@ final class GesturePracticeView extends LinearLayout {
             case SWIPE_DOWN: return context.getString(R.string.practice_swipe_down);
             case SWIPE_LEFT: return context.getString(R.string.practice_swipe_left);
             case SWIPE_RIGHT: return context.getString(R.string.practice_swipe_right);
-            case TAP_NUMBER: return context.getString(R.string.practice_tap_number);
+            case TAP_NUMBER: return context.getString(mButtons.contains(OVERVIEW)
+                ? R.string.practice_tap_overview : R.string.practice_tap_number);
             case TAP_WINDOW: return context.getString(R.string.practice_tap_window);
             case LEADER:
                 return mPractice.leaderKeys().isEmpty()
@@ -247,8 +258,9 @@ final class GesturePracticeView extends LinearLayout {
         }
         switch (mPractice.exercise()) {
             case PLACES: return context.getString(R.string.practice_places_done);
-            case OVERVIEW: return context.getString(R.string.practice_overview_done);
-            default: return context.getString(mNewTerminal ? R.string.practice_leader_done
+            case OVERVIEW: return context.getString(mButtons.contains(OVERVIEW)
+                ? R.string.practice_overview_done_button : R.string.practice_overview_done);
+            default: return context.getString(mButtons.contains(NEW_TERMINAL) ? R.string.practice_leader_done
                 : R.string.practice_leader_done_key);
         }
     }
@@ -496,14 +508,10 @@ final class GesturePracticeView extends LinearLayout {
                 addView(glyph(R.drawable.ic_symbol_search, 0, false), square());
             } else {
                 if (!mStatusOnTop) drawStatus(this);
-                if (mNewTerminal) {
-                    View add = glyph(R.drawable.ic_symbol_add, R.string.practice_new_terminal, false);
-                    tappable(add, mPractice::openPane);
-                    addView(add, square());
-                }
-                addView(room, across());
-                addView(glyph(R.drawable.ic_symbol_search, 0, false), square());
-                addView(glyph(R.drawable.ic_symbol_keyboard, 0, false), square());
+                for (DockAct act : mButtons) addView(button(act), across());
+                // With no button to swipe over, the bare Dock is what the finger is shown on.
+                if (mButtons.isEmpty()) addView(room, across());
+                else room = this;
             }
             for (Move swipe : new Move[] {Move.SWIPE_UP, Move.SWIPE_DOWN, Move.SWIPE_LEFT, Move.SWIPE_RIGHT})
                 mTargets.put(swipe, room);
@@ -548,6 +556,22 @@ final class GesturePracticeView extends LinearLayout {
 
     // ------------------------------------------------------------------------------- pieces
 
+    /** A button of the Workspace's Dock. New terminal and Overview answer; the rest are looked at. */
+    @NonNull
+    private View button(@NonNull DockAct act) {
+        boolean overview = act.equals(OVERVIEW);
+        boolean terminal = act.equals(NEW_TERMINAL);
+        View button = glyph(DockActionFace.icon(act), overview ? R.string.overview_title
+            : terminal ? R.string.practice_new_terminal : 0, overview && mPractice.move() == Move.TAP_NUMBER);
+        if (overview) {
+            tappable(button, mPractice::tapNumber);
+            mTargets.put(Move.TAP_NUMBER, button);
+        } else if (terminal) {
+            tappable(button, mPractice::openPane);
+        }
+        return button;
+    }
+
     /** The Workspace's number, then a mark for each window. */
     private void drawStatus(@NonNull LinearLayout bar) {
         TextView number = SetupUi.text(getContext(), 16f, true, SetupUi.onSurface(this));
@@ -557,7 +581,7 @@ final class GesturePracticeView extends LinearLayout {
         number.setContentDescription(getContext().getString(R.string.practice_workspace));
         tappable(number, mPractice::tapNumber);
         bar.addView(number, square());
-        mTargets.put(Move.TAP_NUMBER, number);
+        mTargets.putIfAbsent(Move.TAP_NUMBER, number);
         Place at = mPractice.place();
         View first = glyph(R.drawable.ic_symbol_terminal, R.string.practice_terminal, at == Place.FIRST);
         tappable(first, () -> mPractice.tapPlace(Place.FIRST));
