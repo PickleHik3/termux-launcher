@@ -244,6 +244,13 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     @Override
+    protected void onTitleChanged(CharSequence title, int color) {
+        super.onTitleChanged(title, color);
+        androidx.appcompat.widget.Toolbar toolbar = findViewById(com.termux.shared.R.id.toolbar);
+        if (toolbar != null) ToolbarTitleFit.apply(toolbar);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         // The launcher's app-only picture can be set, replaced or ended while this page sits
