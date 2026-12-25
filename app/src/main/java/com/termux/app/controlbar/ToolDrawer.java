@@ -102,7 +102,13 @@ final class ToolDrawer {
         mFit.begin(cell);
         if (cap != null) mFit.keepIn(cap, capCorner, baseline, dp(NAME_AIR_DP));
         float plate = DockButtonDrawer.plateOf(cell, plates, dp(DockButtonLook.PLATE_DP), mNamePlate);
-        if (plate >= 0f) mFit.keepIn(mNamePlate, plate, baseline, dp(NAME_AIR_DP));
+        if (plate >= 0f) {
+            // On a case the key ends inside its well, and its name with it.
+            com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+            float gap = plastic == null ? 0f : dp(KEY_GAP_DP) * plastic.share();
+            mNamePlate.inset(gap, gap);
+            mFit.keepIn(mNamePlate, Math.max(0f, plate - gap), baseline, dp(NAME_AIR_DP));
+        }
         return baseline;
     }
 
