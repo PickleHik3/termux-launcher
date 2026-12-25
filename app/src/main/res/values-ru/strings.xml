@@ -2766,7 +2766,7 @@
     <string name="help_topic_places_summary">На главном экране — приложения и виджеты; в Workspace под ним — терминалы и приложения Linux.</string>
     <string name="help_topic_places_action">На главном экране проведите вверх по Dock, чтобы попасть в Workspace ниже. В Workspace тяните номер в верхнем ряду вверх или вниз либо проведите по Dock. Нажмите номер, чтобы открыть Обзор.</string>
     <string name="help_topic_places_step1">Дисплей и страница ИИ — тоже места, когда вы их добавите.</string>
-    <string name="help_topic_places_step2">Задержите палец на краю панели, чтобы перейти к следующей панели или Workspace.</string>
+    <string name="help_topic_places_step2">Проведите по Dock вбок, чтобы перейти к следующему окну. Это работает везде, даже поверх приложений Linux.</string>
     <string name="help_topic_places_back">Нажмите кнопку «Домой», чтобы вернуться на главный экран.</string>
     <string name="help_topic_places_aliases">места, главный экран, домой, home, workspace, рабочее пространство, переключить, перемещение, навигация, обзор, номера dock, свайп, виджеты, терминал, дисплей</string>
     <string name="help_topic_corners_aliases">справка, помощь, найти помощь, руководство, документация, поддержка, советы, научиться, как сделать, о приложении</string>
@@ -3025,8 +3025,6 @@
     <string name="help_term_mouse_definition">Передаёт касания программе как действия мыши. В окне дисплея открывает тачпад.</string>
     <string name="help_term_editors_title">Режим правки</string>
     <string name="help_term_editors_definition">Удерживайте пустое место на главном экране, нажмите «Изменить», затем то, что хотите поменять.</string>
-    <string name="help_term_border_drag_title">Удержание у края</string>
-    <string name="help_term_border_drag_definition">Задержите палец на краю панели, чтобы перейти к следующей панели или Workspace.</string>
     <string name="help_term_keyboard_swipe_title">Ручка клавиатуры</string>
     <string name="help_term_keyboard_swipe_definition">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; потяните вверх выглядывающий край, чтобы вернуть.</string>
     <string name="help_term_look_title">Look</string>

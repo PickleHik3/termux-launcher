@@ -31,10 +31,10 @@ public class HelpGlossaryTest {
     @Test public void theRetiredAppearanceWordsAreNotDefined() {
         for (String gone : new String[] {"surface", "base", "independent_value", "docked_floating",
             "session", "status_swipe", "minimal_mode", "hidden_elements", "keyboard_form",
-            "pinned_notification", "corner_tab"}) {
+            "pinned_notification", "corner_tab", "border_drag"}) {
             assertNull(gone, HelpGlossary.term(gone));
         }
-        for (String now : new String[] {"look", "style", "border_drag", "keyboard_swipe",
+        for (String now : new String[] {"look", "style", "keyboard_swipe",
             "dictation", "editors"}) {
             assertNotNull(now, HelpGlossary.term(now));
         }
@@ -42,7 +42,6 @@ public class HelpGlossaryTest {
             text.get(HelpGlossary.term("style").titleRes));
         assertEquals("Edit mode", text.get(HelpGlossary.term("editors").titleRes));
         assertEquals("Keyboard handle", text.get(HelpGlossary.term("keyboard_swipe").titleRes));
-        assertEquals("Edge hold", text.get(HelpGlossary.term("border_drag").titleRes));
     }
 
     @Test public void everyTermHasATitleADefinitionAndOneRealTopic() {

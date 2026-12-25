@@ -55,7 +55,6 @@ import com.termux.app.tiling.PaneDrop;
 import com.termux.app.tiling.LandingPlan;
 import com.termux.app.tiling.navigation.NavigationDrop;
 import com.termux.app.tiling.navigation.NavigationSettle;
-import com.termux.app.wall.BorderDrag;
 import com.termux.shared.logger.Logger;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalSession;
@@ -3287,98 +3286,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     // ---- the view's listener ---------------------------------------------------------------------
 
-    @Override
-    public void onEdgeHold(@NonNull TilingInput.Zone zone) {
-        if (zone.kind == TilingInput.Zone.Kind.EDGE) {
-            holdOnGap(zone);
-            return;
-        }
-        stepToward(zone.side);
-    }
-
-    private void stepToward(@NonNull BorderDrag.Border side) {
-        switch (side) {
-            case LEFT: run(TilingInput.Command.LEFT); break;
-            case RIGHT: run(TilingInput.Command.RIGHT); break;
-            case TOP: run(TilingInput.Command.UP); break;
-            case BOTTOM: run(TilingInput.Command.DOWN); break;
-            default: break;
-        }
-    }
-
-    /**
-     * A hold on an edge acts on it: the pane beside it on the held side takes the focus; once it
-     * has it, the hold goes on stepping that way.
-     */
-    private void holdOnGap(@NonNull TilingInput.Zone zone) {
-        long target = edgeTarget(zone);
-        if (target == Windows.NONE) return;
-        if (target != mStack.focusedPaneId()) {
-            if (mStack.focusPane(target)) focusChanged();
-        } else {
-            stepToward(zone.side);
-        }
-    }
-
-    /** The pane on the held side of edge {@code zone} that touches it, or {@link Windows#NONE}. */
-    private long edgeTarget(@NonNull TilingInput.Zone zone) {
-        if (zone.kind != TilingInput.Zone.Kind.EDGE) return Windows.NONE;
-        TilingDesktopView.Page page = isWorkspaceInFront() ? mView.pageAt(currentLevel()) : null;
-        if (page == null || zone.column < 0 || zone.column >= page.mEdges.size()) return Windows.NONE;
-        Windows.Edge edge = page.mEdges.get(zone.column);
-        boolean firstSide = zone.side == BorderDrag.Border.LEFT || zone.side == BorderDrag.Border.TOP;
-        long focused = mStack.focusedPaneId();
-        if (edge.touches(focused) && edge.onFirstSide(focused) == firstSide) return focused;
-        Windows.State state = mWindows.get(mStack.workspace(currentLevel()));
-        if (state == null) return Windows.NONE;
-        long[] ids = state.windows.get(edge.window).panes();
-        // The nearest of that side: the last of the first side, the first of the second.
-        long pick = Windows.NONE;
-        for (long id : ids) {
-            if (!edge.touches(id) || edge.onFirstSide(id) != firstSide) continue;
-            pick = id;
-            if (!firstSide) break;
-        }
-        return pick;
-    }
-
-    @Override
-    public boolean canStep(@NonNull TilingInput.Zone zone) {
-        if (zone.kind == TilingInput.Zone.Kind.EDGE) {
-            long target = edgeTarget(zone);
-            if (target == Windows.NONE) return false;
-            return target != mStack.focusedPaneId() || canStep(zone.side);
-        }
-        return canStep(zone.side);
-    }
-
-    private boolean canStep(@NonNull BorderDrag.Border side) {
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        Windows.State state = workspace == null ? null : mWindows.get(workspace);
-        long id = mStack.focusedPaneId();
-        int level = currentLevel();
-        int direction;
-        switch (side) {
-            case TOP: direction = Windows.UP; break;
-            case BOTTOM: direction = Windows.DOWN; break;
-            case LEFT: direction = Windows.LEFT; break;
-            case RIGHT: direction = Windows.RIGHT; break;
-            default: return false;
-        }
-        if (foldedStepsPlace(direction)) {
-            // Folded, up and down are the Workspaces' (moveFocus): promise only what it does.
-            int step = mAxis.stepOf(direction, level);
-            return step != 0 && canStepPlace(step);
-        }
-        long to = state == null || state.windowOf(id) < 0 ? Windows.EDGE
-            : Windows.neighbour(state, id, direction, metrics(), mAxis, level);
-        if (to == Windows.EDGE) {
-            int step = mAxis.stepOf(direction, level);
-            return step != 0 && canStepPlace(step);
-        }
-        return to != Windows.NONE;
-    }
-
     /** A press with no touch for a pane's content to read ({@link #onPanePressed}). */
     public static final long NO_TOUCH = -1L;
 
@@ -4071,8 +3978,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * Whether {@code direction} goes to the Workspace above or below because the one in front is
-     * folded: up and down never focus a hidden pane. One rule for {@link #moveFocus} and what a
-     * border hold promises ({@code canStep}), so a hold is accepted only where a move follows.
+     * folded: up and down never focus a hidden pane.
      */
     private boolean foldedStepsPlace(int direction) {
         return (direction == Windows.UP || direction == Windows.DOWN) && !frontFoldTabs().isEmpty();

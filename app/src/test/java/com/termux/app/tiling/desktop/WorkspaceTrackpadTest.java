@@ -157,14 +157,6 @@ public class WorkspaceTrackpadTest {
         assertFalse(trackpad.carrying());
     }
 
-    @Test public void aRightClickOnAGapStepsAsAHoldThereDoes() {
-        trackpad.warpForTest(GAP_X, GAP_Y);
-        trackpad.button(TrackpadGesture.RIGHT, true, 100L);
-        trackpad.button(TrackpadGesture.RIGHT, false, 100L);
-
-        assertEquals(Arrays.asList("longPress 412,500"), calls);
-    }
-
     @Test public void aSidewaysScrollOverAGapPansTheColumnsAndAnUpAndDownOneDoesNothing() {
         trackpad.warpForTest(GAP_X, GAP_Y);
         trackpad.scroll(0f, 30f, 100L);
@@ -215,10 +207,6 @@ public class WorkspaceTrackpadTest {
             String name = action == MotionEvent.ACTION_DOWN ? "down" : action == MotionEvent.ACTION_MOVE ? "move"
                 : action == MotionEvent.ACTION_UP ? "up" : action == MotionEvent.ACTION_CANCEL ? "cancel" : "?";
             calls.add("touch " + name + " " + Math.round(x) + "," + Math.round(y));
-        }
-
-        @Override public void longPressAt(float x, float y) {
-            calls.add("longPress " + Math.round(x) + "," + Math.round(y));
         }
 
         @Override public void panColumns(float dx, long time) {

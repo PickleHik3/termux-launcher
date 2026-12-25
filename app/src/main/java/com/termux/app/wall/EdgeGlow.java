@@ -9,20 +9,18 @@ import android.graphics.RectF;
 import androidx.annotation.NonNull;
 
 /**
- * The glow of the tiling desktop's border hold: the held window's whole edge on the held side, as a
- * stroke following its rounded outline, lit in the accent from the finger outward along the edge
- * in both directions and full exactly when the hold fires. One instance per owner; it keeps its
+ * The glow of the edge a carried pane is held at: the whole edge, as a stroke following a rounded
+ * outline, lit in the accent from the finger outward along the edge in both directions and full
+ * exactly when the view moves on. One instance per owner; it keeps its
  * paints, path and measure, so drawing allocates nothing. The extent and the finger's place on the
  * outline are pure functions, tested without a canvas.
  */
-public final class HoldEdgeGlow {
+public final class EdgeGlow {
 
     /** The bright core's breadth, in dp. */
     static final float CORE_DP = 3f;
     /** The soft halo's breadth, in dp. */
     static final float HALO_DP = 9f;
-    /** How strong a refused hold's dim, unfilled edge shows, as a share of full. */
-    public static final float REFUSED_ALPHA = 0.3f;
 
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path mOutline = new Path();
@@ -31,7 +29,7 @@ public final class HoldEdgeGlow {
     private final RectF mOval = new RectF();
     private final float[] mSpan = new float[2];
 
-    public HoldEdgeGlow() {
+    public EdgeGlow() {
         mPaint.setStyle(Paint.Style.STROKE);
         mPaint.setStrokeCap(Paint.Cap.ROUND);
     }

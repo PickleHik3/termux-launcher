@@ -458,17 +458,6 @@ public class TilingDesktopTest {
         };
     }
 
-    /** Review round 3: a border hold while folded promises only what a move does, on every axis. */
-    @Test public void foldedBesideAHoldOnTheTopBorderIsNotAcceptedWhereNothingFollows() {
-        TilingDesktop desktop = twoRows();
-        desktop.setPaneLook(foldingLook());
-        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
-        idle();
-        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
-        assertFalse("no hidden pane above is promised", desktop.canStep(
-            TilingInput.withSide(TilingInput.zoneNone(), com.termux.app.wall.BorderDrag.Border.TOP)));
-    }
-
     /**
      * Review of feat/fold-mode-capsules: folded, up focused the hidden pane above in the same window
      * and swapped the capsule. Up and down stay the Workspaces'.
@@ -1608,7 +1597,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = twoRows();
         landSlides();
         int before = bounds(frame(desktop, 1))[3];
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, 100f);
         desktop.onGapDragEnd();
@@ -1857,7 +1846,7 @@ public class TilingDesktopTest {
             fill(pane.terminal());
         }
         float below = lastLineBottom(bottom);
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         desktop.onGapDragBegin(edge);
         for (float down : new float[] {1f, 37f, 100f, 60f, -80f}) {
             desktop.onGapDrag(edge, 0f, down);
@@ -5076,7 +5065,7 @@ public class TilingDesktopTest {
         assertFalse(desktop.isFitPanes(1));
         assertTrue("the others keep theirs", desktop.isFitPanes(2));
         assertTrue(desktop.stack().toJson().toString().contains("\"fitPanes\":false"));
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         for (boolean fits : new boolean[] {false, true}) {
             desktop.onGapDragBegin(edge);
             desktop.onGapDrag(edge, 0f, 100f);
@@ -5101,7 +5090,7 @@ public class TilingDesktopTest {
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
         int[] topBefore = bounds(top);
         int[] bottomBefore = bounds(bottom);
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
 
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, 100f);
@@ -5123,7 +5112,7 @@ public class TilingDesktopTest {
 
     /** The bottom pane of {@link #twoRows} pushed down as far as the top one's edge goes, under its window's bottom. */
     private static void pushTheBottomPaneDown(@NonNull TilingDesktop desktop) {
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, 3000f);
         desktop.onGapDragEnd();
@@ -5157,7 +5146,7 @@ public class TilingDesktopTest {
         int band = inRoot(view)[1] + Math.round(120 * density);
         desktop.setTopBarBandPx(band);
         idle();
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, -3000f);
         desktop.onGapDragEnd();
@@ -5264,7 +5253,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         assertTrue(desktop.setFitPanes(1, false));
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.LEFT);
+        TilingInput.Zone edge = TilingInput.edge(0, true);
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 100f, 0f);
         desktop.onGapDragEnd();
@@ -5281,7 +5270,7 @@ public class TilingDesktopTest {
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
         TilingDesktop desktop = pushingRows();
         int topBefore = bounds(frame(desktop, 1))[3];
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         // Down first: the top pane is behind the finger and stays the one that changes.
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, 10f);
@@ -6008,7 +5997,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         assertTrue(desktop.setFitPanes(1, false));
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.LEFT);
+        TilingInput.Zone edge = TilingInput.edge(0, true);
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 100f, 0f);
         desktop.onGapDragEnd();

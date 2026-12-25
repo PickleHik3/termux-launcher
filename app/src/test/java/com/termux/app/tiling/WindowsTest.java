@@ -1141,7 +1141,7 @@ public class WindowsTest {
         Windows.Arranged pushed = Windows.arrange(state, wide);
         Windows.Edge hidden = Windows.edgeBetween(state, 3, 6, wide);
         assertTrue("under the window beside", hidden.handleX() > at(pushed, 4).left);
-        TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.handleX(), 400f, 1000f, -50f, 850f,
+        TilingInput.Zone zone = TilingInput.edgeZoneAt(hidden.handleX(), 400f, -50f, 850f,
             0f, 0f, 1000f, 800f, pushed.edges, 0f, 24f);
         assertTrue(zone.kind != TilingInput.Zone.Kind.EDGE);
     }

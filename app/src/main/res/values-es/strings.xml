@@ -2732,7 +2732,7 @@
     <string name="help_topic_places_summary">Inicio tiene tus apps y widgets; los Workspaces, debajo, tienen tus terminales y apps de Linux.</string>
     <string name="help_topic_places_action">Desde Inicio, desliza hacia arriba en el Dock para ir al Workspace de abajo. En un Workspace, arrastra el número de la fila superior arriba o abajo, o desliza en el Dock. Toca el número para abrir Vista general.</string>
     <string name="help_topic_places_step1">Display y la página de IA también son lugares, cuando los añades.</string>
-    <string name="help_topic_places_step2">Deja un dedo quieto en el borde de un panel para pasar al panel o Workspace siguiente.</string>
+    <string name="help_topic_places_step2">Desliza hacia los lados en el Dock para ir a la ventana siguiente. Funciona en cualquier pantalla, también sobre las apps de Linux.</string>
     <string name="help_topic_places_back">Pulsa el botón de inicio para volver a Inicio.</string>
     <string name="help_topic_places_aliases">lugares, inicio, workspace, workspaces, espacio de trabajo, cambiar de workspace, moverse, navegar, vista general, números del dock, deslizar, widgets, terminal, display, pantalla</string>
     <string name="help_topic_corners_aliases">ayuda, encontrar ayuda, guía, documentación, docs, soporte, consejos, aprender, cómo, acerca de</string>
@@ -2991,8 +2991,6 @@
     <string name="help_term_mouse_definition">Envía tus toques al programa como si fueran del ratón. En la ventana de Display abre el panel táctil.</string>
     <string name="help_term_editors_title">Modo de edición</string>
     <string name="help_term_editors_definition">Mantén pulsado un hueco de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
-    <string name="help_term_border_drag_title">Dedo en el borde</string>
-    <string name="help_term_border_drag_definition">Deja un dedo quieto en el borde de un panel para pasar al panel o Workspace siguiente.</string>
     <string name="help_term_keyboard_swipe_title">Tirador del teclado</string>
     <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; tira del borde que asoma para recuperarlo.</string>
     <string name="help_term_look_title">Look</string>
