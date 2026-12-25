@@ -134,9 +134,9 @@ final class DockClockArt {
         return mDrawer;
     }
 
-    /** Paints the face into {@code box} in the ink at rest. */
-    void drawFace(@NonNull Canvas canvas, @NonNull RectF box) {
-        int ink = mInk;
+    /** Paints the face into {@code box} in {@code glow}, or in the ink at rest for 0. */
+    void drawFace(@NonNull Canvas canvas, @NonNull RectF box, @ColorInt int glow) {
+        int ink = glow == 0 ? mInk : glow;
         int width = Math.round(box.width());
         int height = Math.round(box.height());
         if (width <= 0 || height <= 0) return;

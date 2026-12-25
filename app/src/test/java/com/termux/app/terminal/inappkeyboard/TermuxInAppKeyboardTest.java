@@ -109,6 +109,18 @@ public class TermuxInAppKeyboardTest {
         assertEquals(KeyValue.Editing.PASTE, intercepted.get(0).getEditing());
     }
 
+    /** The app started with a CRT on: the keyboard is made after its colours were told. */
+    @Test
+    public void aKeyboardMadeUnderACrtHasRaisedKeys() {
+        mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4)), false);
+        mController.applyScreenColours();
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+
+        assertTrue(((Keyboard2View) mHost.attachedView).getKeyFoot() > 0f);
+    }
+
     @Test
     public void withNothingClaimingTypingThePasteGoesBackToTheCaller() {
         assertFalse(mController.pasteThroughKeyboard());

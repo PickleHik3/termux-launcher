@@ -274,7 +274,8 @@ final class DockButtonDrawer {
         // breadth is the width: the plate runs from its first cell to its last, top to bottom.
         boolean down = pill instanceof DockPlate && ((DockPlate) pill).down;
         float line = ((down ? pill.width() : pill.height()) - (lines - 1) * gap) / lines;
-        float half = Math.min(plateHeightPx, line) / 2f;
+        boolean fills = pill instanceof DockPlate && ((DockPlate) pill).fillsColumn;
+        float half = Math.min(fills ? line - gap : plateHeightPx, line) / 2f;
         float inset = line / 2f - half;
         if (down) out.set(pill.left + inset, pill.top, pill.right - inset, pill.bottom);
         else out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
@@ -464,13 +465,15 @@ final class DockButtonDrawer {
      * The rows' groups' plates, the capsule glass behind what they hold: drawn
      * before everything else in the card, so a pill holding a block or a tool stands behind it too.
      */
-    void drawPills(@NonNull Canvas canvas, @NonNull List<RectF> pills) {
+    void drawPills(@NonNull Canvas canvas, @NonNull List<RectF> pills,
+                   @NonNull java.util.function.Predicate<RectF> readings) {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         for (int i = 0; i < pills.size(); i++) {
             RectF pill = pills.get(i);
             // Every group wears the one piece corner on all four corners, wherever it stands.
             float corner = pillShape(pill, plateHeight, mPlate);
-            mKit.capsule.draw(canvas, mPlate, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            mKit.capsule.draw(canvas, mPlate, corner, mKit.capsuleBacking, mKit.ink,
+                readings.test(pill) ? CapsuleLook.Role.STATUS : CapsuleLook.Role.TOOLS);
         }
     }
 
@@ -547,8 +550,10 @@ final class DockButtonDrawer {
             mEndCorner = endOfPlate(cell, pills, plateHeight, mPlate, mEndPlate);
             // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
             float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
+            com.termux.app.chrome.RetroCaseSkin plastic = face == DockButtonLook.Face.APP_ICON && !cap ? null : mKit.plastic();
+            boolean glass = plastic == null || !plastic.hides();
             // A mode that is on wears a lit tool's plate, with no cap under it to darken it.
-            if (cap && state != DockButtonLook.State.ON) {
+            if (glass && cap && state != DockButtonLook.State.ON) {
                 mPlatePaint.setStyle(Paint.Style.FILL);
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
                 // A cap at a capsule's end down a rail is cut to its round end; one in the card's
@@ -557,11 +562,25 @@ final class DockButtonDrawer {
                 else if (mKit.card.corners(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
                 else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
             }
-            drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
-            if (i == pressed && state == DockButtonLook.State.ON) {
-                drawPlate(canvas, DockButtonLook.Plate.INK_FAINT, ink, accent);
+            if (glass) {
+                drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
+                if (i == pressed && state == DockButtonLook.State.ON) {
+                    drawPlate(canvas, DockButtonLook.Plate.INK_FAINT, ink, accent);
+                }
             }
             int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
+            if (plastic != null) {
+                boolean lit = DockButtonLook.plate(state) != DockButtonLook.Plate.NONE
+                    && DockButtonLook.plate(state) != DockButtonLook.Plate.INK_FAINT;
+                mKeyCorner = corner;
+                float gap = dp(ToolDrawer.KEY_GAP_DP);
+                mPlate.inset(gap, gap);
+                plastic.drawKey(canvas, mPlate, lit, i == pressed, mKeyShape);
+                mPlate.inset(-gap, -gap);
+                if (lit) legendInk = ColorUtils.blendARGB(legendInk, plastic.worn().litInk, plastic.share());
+            }
+            int printed = canvas.save();
+            if (plastic != null) canvas.translate(0f, plastic.printShiftPx(i == pressed));
             switch (face) {
                 case TOOL_GLYPH:
                 case ACTION_ICON:
@@ -620,6 +639,7 @@ final class DockButtonDrawer {
                 canvas.drawRect(cell.centerX() - w, bottom - dp(DockButtonLook.LOCK_LINE_HEIGHT_DP),
                     cell.centerX() + w, bottom, mPlatePaint);
             }
+            canvas.restoreToCount(printed);
         }
     }
 
@@ -651,6 +671,17 @@ final class DockButtonDrawer {
         mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.pageLight(), Math.round(255f * alpha)));
         mPlate.set(active, top, active + w, top + h);
         canvas.drawRoundRect(mPlate, h / 2f, h / 2f, mPlatePaint);
+    }
+
+    /** The cap in {@link #mPlate} with this corner, cut as {@link #drawPlate} cuts it. */
+    private float mKeyCorner;
+    @NonNull private final com.termux.app.chrome.RetroCaseSkin.Shape mKeyShape = this::drawCap;
+
+    private void drawCap(@NonNull Canvas canvas, @NonNull Paint paint) {
+        float corner = Math.min(mKeyCorner, mPlate.height() / 2f);
+        if (mEndCorner >= 0f) drawInEnd(canvas, corner, dp(ToolDrawer.KEY_GAP_DP), paint);
+        else if (mKit.card.corners(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, paint);
+        else canvas.drawRoundRect(mPlate, corner, corner, paint);
     }
 
     private void drawPlate(@NonNull Canvas canvas, @NonNull DockButtonLook.Plate plate, int ink, int accent) {
@@ -704,6 +735,10 @@ final class DockButtonDrawer {
      * {@code insetPx} in, for a stroke.
      */
     private void drawInEnd(@NonNull Canvas canvas, float corner, float insetPx) {
+        drawInEnd(canvas, corner, insetPx, mPlatePaint);
+    }
+
+    private void drawInEnd(@NonNull Canvas canvas, float corner, float insetPx, @NonNull Paint paint) {
         mCapPath.rewind();
         mCapPath.addRoundRect(mPlate, corner, corner, android.graphics.Path.Direction.CW);
         mEndInset.set(mEndPlate);
@@ -712,7 +747,7 @@ final class DockButtonDrawer {
         mEndPath.rewind();
         mEndPath.addRoundRect(mEndInset, end, end, android.graphics.Path.Direction.CW);
         mCapPath.op(mEndPath, android.graphics.Path.Op.INTERSECT);
-        canvas.drawPath(mCapPath, mPlatePaint);
+        canvas.drawPath(mCapPath, paint);
     }
 
     private void drawApp(@NonNull Canvas canvas, @NonNull Drawable icon, @NonNull RectF cell, boolean dimmed) {

@@ -327,6 +327,12 @@ public final class ChromeRenderer {
             return null;
         }
 
+        /** The equipment a screen effect dresses the chrome as; null for a window without one. */
+        @Nullable
+        default RetroCaseSkin retroCase() {
+            return null;
+        }
+
         /** The glass service the chrome's glass joins; null before the window has one. */
         @Nullable
         default com.termux.app.glass.GlassService glassService() {

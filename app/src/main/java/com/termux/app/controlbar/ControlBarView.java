@@ -1008,6 +1008,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx, this::setTopInsetPx) : null;
         if (mTopSpot != null) mTopSpot.setGapSink(this::setCameraGap);
         mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
+        mRestInk = mKit.ownInk;
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
         mGesture = new BarGesture(mTouchSlop);
@@ -1810,7 +1811,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     void setClockFace(@NonNull String face) {
         if (mClockArt == null) {
             mClockArt = new DockClockArt(getContext());
-            mClockArt.setInk(mKit.ink);
+            mClockArt.setInk(mKit.keptInk(mRestInk));
             mReadingDrawer.setClockArt(mClockArt);
         }
         if (mClockArt.face() == com.termux.app.launcher.widget.builtin.ClockFace.fromKey(face)) return;
@@ -3206,6 +3207,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             // Placed after the apps, whose capsule a plate on their line wears: its corner is known now.
             mStatusItems.padOnPlates(itemsBefore, mButtonPills, pillsBefore, dp(DockButtonLook.PLATE_DP));
+            if (mKit.dressed() && !rows.home) {
+                mStatusItems.placeWindows(itemsBefore, mButtonPills, pillsBefore, dp(DockButtonRows.ITEM_AIR_DP), gap, false);
+            }
             y = bottom;
             if (!row.holdsOnlyAz()) pressEnd = y;
             if (apart && i == 0) {
@@ -3324,6 +3328,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             x = right;
         }
+        if (mKit.dressed() && !rows.home) {
+            mStatusItems.placeWindows(0, mButtonPills, 0, 0f, gap, true);
+            for (int i = 0; i < mButtonPills.size(); i++) {
+                RectF plate = mButtonPills.get(i);
+                if (plate instanceof DockPlate) ((DockPlate) plate).fillsColumn = holdsReadingsOnly(plate);
+            }
+        }
         // The columns' band is where buttons take a press, all along the rail.
         if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
         if (mAzPlaced != null) mAzPlaced.run();
@@ -3372,9 +3383,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         for (int p = Math.max(0, pillsFrom); p < mButtonPills.size(); p++) {
             RectF pill = mButtonPills.get(p);
             if (!pill.contains(centreX, centreY)) continue;
-            float end = start ? pill.left : pill.right;
-            if (Math.abs(edgePx - end) >= 0.5f) return 0f;
-            return DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, dp(DockButtonLook.PLATE_DP), mPillEndShape));
+            float past = start ? pill.left - edgePx : edgePx - pill.right;
+            return DockPlate.padAtEnd(past,
+                DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, dp(DockButtonLook.PLATE_DP), mPillEndShape)));
         }
         return 0f;
     }
@@ -4505,7 +4516,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int save = canvas.save();
             canvas.clipRect(mTurnLeft, 0f, mTurnRight, getHeight());
             canvas.translate((mDockPage - mTurnPos) * mTurnSpanPx, 0f);
-            mButtonDrawer.drawPills(canvas, mTurnPills);
+            mButtonDrawer.drawPills(canvas, mTurnPills, plate -> false);
             mButtonDrawer.drawDividers(canvas, mTurnDividers);
             mTurnDrawer.draw(canvas, mTurnItems, mTurnCells, mTurnPills, mModifierLooks, mKeyTarget, mDisplayOpen,
                 mButtonArt, -1);
@@ -4919,36 +4930,67 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTint;
     }
 
-    /** The bar's inks: {@code ink} for marks and tools, {@code accent} for what is lit. */
-    /** The ink alone, the accent kept: a crossing's blend, set on its frames, allocating nothing. */
-    public void setInk(int ink) {
-        if (mKit.ink == ink) return;
-        mKit.ink = ink;
-        mKit.capsuleBacking = ReadingPill.backingColor(ink);
-        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
+    /** The bar's parts are pieces of {@code skin}'s plastic as far as it has come in. */
+    void setRetroCase(@Nullable com.termux.app.chrome.RetroCaseSkin skin) {
+        mKit.setSkin(skin);
+        if (skin == null) return;
+        skin.follow(this);
+        // The pills draw their content in the kit's ink from the row, a sibling of the bar.
+        skin.follow(mFoldRow);
+    }
+
+    /** The skin put on or took off its case: the readings' own displays come and go with it. */
+    void retroCaseChanged() {
+        place();
         invalidate();
     }
 
+    /** The ink the bar was given at a page's rest, never a crossing's blend. */
+    private int mRestInk;
+
+    /** The ink alone, the accent kept: a crossing's blend, set on its frames, allocating nothing. */
+    public void setInk(int ink) {
+        if (mKit.ownInk == ink) return;
+        mKit.ownInk = ink;
+        inksChanged();
+    }
+
+    /** The bar's inks on its glass: {@code ink} for marks and tools, {@code accent} for what is lit. */
     public void setInks(int ink, int accent) {
         refreshSchemeRoles();
-        // The clock's face takes the ink at rest only: a crossing's blended inks would remake it each frame.
-        if (mClockArt != null && mClockArt.setInk(ink)) invalidate();
-        if (mKit.ink == ink && mKit.accent == accent) return;
-        boolean accentChanged = mKit.accent != accent;
-        mKit.ink = ink;
-        mKit.accent = accent;
+        mRestInk = ink;
+        if (mClockArt != null && mClockArt.setInk(mKit.keptInk(ink))) invalidate();
+        if (mKit.ownInk == ink && mKit.ownAccent == accent) return;
+        mKit.ownInk = ink;
+        mKit.ownAccent = accent;
         // The pills draw their content in this ink from the row, a sibling of the bar.
         if (mFoldRow != null) mFoldRow.invalidate();
-        mKit.capsuleBacking = ReadingPill.backingColor(ink);
-        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
-        if (accentChanged) {
-            // The bead and the plain dot wear the accent: the deck is recorded again.
-            askBead();
-            mFrequent.askBead();
-            mDeckDrawer.invalidateContent();
-            mFrequent.invalidateContent();
-        }
+        inksChanged();
+    }
+
+    private void inksChanged() {
+        followCase();
+        // The capsules' backing is the glass's, under the plastic where there is any.
+        mKit.capsuleBacking = ReadingPill.backingColor(mKit.ownInk);
+        mPlaceBacking = PlacePill.backingColor(mKit.ownInk, mKit.ownAccent, PLACE_TARGET);
         invalidate();
+    }
+
+    /** The accent the deck's bead and dots were last drawn in. */
+    private int mDeckAccent;
+
+    /** The inks as far as the plastic has come in; the clock's face and the deck, which are kept drawn, take theirs once. */
+    private void followCase() {
+        mKit.followCase();
+        if (mClockArt != null) mClockArt.setInk(mKit.keptInk(mRestInk));
+        int kept = mKit.keptAccent();
+        if (kept == mDeckAccent) return;
+        mDeckAccent = kept;
+        // The bead and the plain dot wear the accent: the deck is recorded again.
+        askBead();
+        mFrequent.askBead();
+        mDeckDrawer.invalidateContent();
+        mFrequent.invalidateContent();
     }
 
     /**
@@ -5824,9 +5866,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return topCornerPx();
     }
 
-    /** The bar's ink. */
+    /** The bar's ink for a part of it that is a view of its own ({@link BarDrawKit#keptInk}). */
     int inkColour() {
-        return mKit.ink;
+        return mKit.keptInk(mKit.ownInk);
     }
 
     /**
@@ -5909,6 +5951,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 changed = true;
             }
         }
+        changed |= mStatusItems.shapeWindows(dp(DockButtonLook.PLATE_DP), plates, dp(DISPLAY_EDGE_DP));
         // The window tabs' lit fill stands inside the Windows piece: its corner less their gap.
         changed |= mPips.setPieceCornerPx(plates);
         // The Workspaces capsule takes the card's corner less its gap, like every piece.
@@ -6307,10 +6350,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        followCase();
         // The tint correction layer: one fill over the glass, under the parts, inside the outline
-        // the view clips to (the morph's, flush or floating).
-        if ((mTint >>> 24) != 0) {
+        // the view clips to (the morph's, flush or floating). It corrects the glass: over plastic there is none.
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        int tintAlpha = Math.round((mTint >>> 24) * (plastic == null ? 1f : 1f - plastic.share()));
+        if (tintAlpha != 0) {
             mTintPaint.setColor(mTint);
+            mTintPaint.setAlpha(tintAlpha);
             if (mTopSpot != null && mGapToPx > mGapFromPx && (mCardBefore || mCardAfter)) {
                 // Split round the camera: the tint lies on the cards only, as their glass does.
                 float corner = topCornerPx();
@@ -6441,7 +6488,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void drawParts(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         if (!mGlide.running()) {
-            mButtonDrawer.drawPills(canvas, mButtonPills);
+            mButtonDrawer.drawPills(canvas, mButtonPills, mReadingsOnly);
             mButtonDrawer.drawDividers(canvas, mButtonDividers);
             int whole = canvas.save();
             if (!mItemHole.isEmpty()) canvas.clipOutRect(mItemHole);
@@ -6450,7 +6497,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             drawCarried(canvas);
             return;
         }
-        mGlide.drawOnWay(mButtonPills, true, () -> mButtonDrawer.drawPills(canvas, mButtonPills));
+        mGlide.drawOnWay(mButtonPills, true, () -> mButtonDrawer.drawPills(canvas, mButtonPills, mReadingsOnly));
         mGlide.drawOnWay(mButtonDividers, false, () -> mButtonDrawer.drawDividers(canvas, mButtonDividers));
         // Each item is the Dock's drawing cut to that item, where it is on its way.
         for (DockGlide.Piece piece : mGlide.pieces()) {
@@ -6676,8 +6723,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mReadingDrawer.fitLines(mStatusItems, mGlyphs, mDotPackages.size());
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
+                com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+                boolean glows = plastic != null && (cell.window.isEmpty() ? onDisplay(cell.drawn)
+                    : mReadingDrawer.shows(cell.block, cell.widthDp, cell.lines, mGlyphs));
+                if (glows) {
+                    plastic.drawDisplay(canvas, cell.window, cell.windowCorner);
+                    mKit.beginDisplay(plastic);
+                }
                 mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
                     mDotPackages.size(), cell.paired ? cell.line : null);
+                if (glows) mKit.endDisplay();
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
             mReadingDrawer.endItems();
@@ -6686,6 +6741,36 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
+    }
+
+    /** What a tall reading keeps from the edge of its own display, dp. */
+    private static final float DISPLAY_EDGE_DP = 6f;
+
+    /** Whether a group's plate holds readings and nothing to press: the equipment's small display. */
+    @NonNull private final java.util.function.Predicate<RectF> mReadingsOnly = this::holdsReadingsOnly;
+
+    private boolean holdsReadingsOnly(@NonNull RectF plate) {
+        boolean reads = false;
+        for (int i = 0; i < mStatusItems.count() && !reads; i++) reads = inside(plate, mStatusItems.get(i).drawn);
+        return reads && holdsNone(plate, mToolCells) && holdsNone(plate, mButtonCells) && !inside(plate, mBadge);
+    }
+
+    private static boolean holdsNone(@NonNull RectF plate, @NonNull List<RectF> cells) {
+        for (int i = 0; i < cells.size(); i++) if (inside(plate, cells.get(i))) return false;
+        return true;
+    }
+
+    private static boolean inside(@NonNull RectF plate, @NonNull RectF cell) {
+        return !cell.isEmpty() && plate.contains(cell.centerX(), cell.centerY());
+    }
+
+    /** Whether a reading at {@code cell} stands on such a display. */
+    private boolean onDisplay(@NonNull RectF cell) {
+        for (int i = 0; i < mButtonPills.size(); i++) {
+            RectF plate = mButtonPills.get(i);
+            if (inside(plate, cell)) return holdsReadingsOnly(plate);
+        }
+        return false;
     }
 
     /** What the Notifications item lists beyond the bell, as last read. */
@@ -8644,7 +8729,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (mDotPackages.isEmpty()) return;
         for (PinnedApp app : mPinned) {
             if (app.entry != null && NotificationDots.shows(true, app.packageName, mDotPackages)) {
-                mArtFeed.askBead(mKit.accent);
+                mArtFeed.askBead(mKit.keptAccent());
                 return;
             }
         }

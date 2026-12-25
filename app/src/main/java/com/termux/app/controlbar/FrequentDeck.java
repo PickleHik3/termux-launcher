@@ -321,7 +321,7 @@ final class FrequentDeck {
         if (mDots.isEmpty()) return;
         for (ControlBarView.PinnedApp app : mShown) {
             if (!NotificationDots.shows(true, app.packageName, mDots)) continue;
-            mFeed.askBead(mKit.accent);
+            mFeed.askBead(mKit.keptAccent());
             return;
         }
     }

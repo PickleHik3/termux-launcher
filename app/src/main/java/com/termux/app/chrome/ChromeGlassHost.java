@@ -121,7 +121,10 @@ public final class ChromeGlassHost {
         boolean samples = SheetGlass.asksLive(opacityPercent);
         // A floored sheet stands on the stored wallpaper frame, never Live (Wearer#standsOnFrame).
         boolean liveAllowed = !floored;
-        return wear().wear(anchor, wearer, blurDp * density, samples, liveAllowed,
+        // The Dock and the keyboard are the equipment's plastic under a CRT.
+        final RetroCaseSkin retroCase = !onFrame && (wearer == Wearer.DOCK || wearer == Wearer.DOCKED_KEYBOARD
+            || wearer == Wearer.FLOATING_KEYBOARD) ? mSurfaces.retroCase() : null;
+        Drawable dressed = wear().wear(anchor, wearer, blurDp * density, samples, liveAllowed,
             new TrmxGlassWear.Builder() {
                 @Nullable @Override
                 public Drawable build(@Nullable LivePicture live) {
@@ -144,6 +147,11 @@ public final class ChromeGlassHost {
                     return mChrome.blurCache().isPending(blurDp);
                 }
             });
+        if (retroCase != null && dressed instanceof TrmxGlassWear.SwappingGlass) {
+            ((TrmxGlassWear.SwappingGlass) dressed).setCase(retroCase, radiusPx);
+            retroCase.follow(anchor);
+        }
+        return dressed;
     }
 
     /** Trmx's glass as {@link #glass} builds it: over {@code live}, else over the stored frame. */

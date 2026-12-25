@@ -259,25 +259,33 @@ final class WorkspaceReelDrawer {
             mShape.radius, half, mDir);
     }
 
+    @NonNull private final com.termux.app.chrome.RetroCaseSkin.Shape mKeyShape =
+        (canvas, paint) -> canvas.drawRoundRect(mReel, cornerPx(), cornerPx(), paint);
+
     /** The container (the badge's own glass over {@code backing}, so the scheme and the ink follow), then the stations. */
     void draw(@NonNull Canvas canvas, @NonNull WorkspaceReelMotion motion, int backing) {
         if (mReel.isEmpty()) return;
         float corner = cornerPx();
-        mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
         // The reel wears the bar's piece corner on all four corners, wherever it stands.
-        mKit.capsule.drawFill(canvas, mReel, corner, backing);
-        canvas.drawRoundRect(mReel, corner, corner, mKit.fill);
-        mKit.capsule.drawFinish(canvas, mReel, corner, mKit.ink, CapsuleLook.Role.PLACE);
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        if (plastic == null || !plastic.hides()) {
+            mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
+            mKit.capsule.drawFill(canvas, mReel, corner, backing);
+            canvas.drawRoundRect(mReel, corner, corner, mKit.fill);
+            mKit.capsule.drawFinish(canvas, mReel, corner, mKit.ink, CapsuleLook.Role.PLACE);
+        }
+        if (plastic != null) plastic.drawKey(canvas, mReel, false, false, mKeyShape);
         if (mShape.flat()) {
             drawFlat(canvas, motion);
             return;
         }
-        if (mShader == null || mShaderInk != mKit.ink) {
-            int opaque = mKit.ink | 0xFF000000;
-            int clear = mKit.ink & 0x00FFFFFF;
+        int kept = mKit.keptInk(mKit.ownInk);
+        if (mShader == null || mShaderInk != kept) {
+            int opaque = kept | 0xFF000000;
+            int clear = kept & 0x00FFFFFF;
             mShader = new LinearGradient(0f, 0f, 1f, 0f, new int[] {clear, opaque, opaque, clear}, MASK_STOPS,
                 Shader.TileMode.CLAMP);
-            mShaderInk = mKit.ink;
+            mShaderInk = kept;
         }
         float position = motion.position();
         int last = motion.count() - 1;
