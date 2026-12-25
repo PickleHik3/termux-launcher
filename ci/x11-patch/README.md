@@ -6,7 +6,7 @@ checkout of `termux/termux-x11` (at the commit pinned in `x11-server/UPSTREAM.md
 
 Almost nothing needs to change in the X server core to run it inside the launcher. Add a patch
 here only for something that genuinely has to, and say in its header why the Java side could not
-do it instead. Seven things are here:
+do it instead. Eight things are here:
 
 - `0001-look-up-the-host-class-as-LorieHost.patch` — a rename on the JNI surface, which names a
   host class the launcher does not have.
@@ -31,6 +31,9 @@ do it instead. Seven things are here:
 - `0007-flush-only-the-drawn-lines.patch` — keeps the root buffer locked and cleans only the drawn
   lines from the CPU's caches. Unlocking and locking it cost a walk over the whole buffer, over 3 ms a
   frame on a phone.
+- `0008-stop-the-renderer-with-its-view.patch` — stops the renderer thread also when its view goes
+  before EGL is up, and releases the view with it. The thread was left running on freed memory, and the
+  next view's teardown waited for it on the main thread for good.
 
 A patch belongs in lorie's own sources. The sixteen freedesktop trees under
 `lorie/src/main/cpp/` are submodules that termux-x11's CMake patches itself at configure time, so
@@ -42,7 +45,7 @@ Order matters: 0002 extends the same `nativeInit` block 0001 renames, so it appl
 and 0003 edits the file 0002 has just added to. 0004 extends the event enum, `nativeInit` and the
 event loops after all three. 0005 appends its event after 0004's and edits functions 0002 and
 0004 changed, so it applies after them, 0006 edits the tick and the drawing 0005 left, and
-0007 the tick 0006 left.
+0007 the tick 0006 left. 0008 edits the renderer 0006 left.
 
 A patch that adds a JNI call also needs its Java method in the same commit — the native side
 resolves methods with `FindMethodOrDie`, which kills the process when one is missing.
