@@ -236,8 +236,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 <!-- asked: how do I enable voice dictation | the microphone permission is missing for voice input | install speech model -->
 
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
-  system**, either because you chose it or because no speech model is installed yet. Install one,
-  or choose **On-device** in **Settings → Keyboard & input → Dictation**.
+  system**: you chose it, there or when the first dictation asked. Choose **On-device** in
+  **Settings → Keyboard & input → Dictation**.
 - **"No speech model installed".** Install one from **Settings → AI features → On-device AI → Model centre → Get
   models → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
@@ -265,9 +265,10 @@ More in [Dictation](Voice_Input.md).
 ## Text to speech is silent or refuses
 <!-- asked: how do I install a voice output model | text to speech is completely silent | voice model missing -->
 
-- **No Read aloud in the selection toolbar.** Install the voice model from **Model centre → Get
-  models → Read aloud**.
-- **`tts_model_not_installed`.** The same: no voice model is installed.
+- **No Read aloud in the selection toolbar.** This phone cannot run the voice model. Where it can,
+  Read aloud is always there, and offers the download the first time.
+- **`tts_model_not_installed`.** No voice model is installed. Get it from **Model centre → Get models
+  → Read aloud**.
 - **`tts_audio_busy`.** A call or another app holds the phone's audio. Try again in a moment.
 - **`tts_voice_not_found`.** Use one of the four voices or an OpenAI voice name.
 - **`tts_input_too_long`.** `/v1/audio/speech` takes up to 4,096 characters; split the text, or use
