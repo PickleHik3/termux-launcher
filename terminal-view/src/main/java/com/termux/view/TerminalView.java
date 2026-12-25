@@ -338,6 +338,9 @@ public final class TerminalView extends View {
      */
     int mTopRow;
 
+    /** A finger or the wheel put {@link #mTopRow} where it is, not a jump to a line; see {@link #followsOutput}. */
+    private boolean mTopRowByHand;
+
     int[] mDefaultSelectors = new int[] { -1, -1, -1, -1 };
 
     /** Find-session highlights, copy-mode cursor and selection, or null when no find is running. */
@@ -1202,12 +1205,13 @@ public final class TerminalView extends View {
             clearScrollOffset();
         }
         boolean findShown = mFindOverlay != null && mFindOverlay.showsOn(mEmulator);
+        boolean held = isSelectingText() || findShown || mEmulator.isAutoScrollDisabled();
         // A program that takes the mouse takes the finger too: nothing could bring the last lines out again.
-        if (mTopRow < 0 && mTopRow >= -behindRows() && mEmulator.isMouseTrackingActive()) {
+        if (!held && standsBehindInset() && mEmulator.isMouseTrackingActive()) {
             mTopRow = 0;
             clearScrollOffset();
         }
-        if (isSelectingText() || findShown || mEmulator.isAutoScrollDisabled() || !followsOutput()) {
+        if (held || !followsOutput()) {
             // Do not scroll when selecting text, while a search has something lit, or when the user
             // has scrolled up in the transcript: keep the viewport pinned to the same content
             // while output arrives.
@@ -1346,7 +1350,7 @@ public final class TerminalView extends View {
             // because TalkBack might omit speaking out whitespace or punctuation,
             // get the character under cursor to get a better idea what "column 24" means...
             // in conjunction with "speak line", it should give you a good idea where you are
-            Character charAtCursor = mEmulator.getChar(mEmulator.getCursorCol(), mTopRow + mEmulator.getCursorRow());
+            Character charAtCursor = mEmulator.getChar(mEmulator.getCursorCol(), mEmulator.getCursorRow());
             // get the unicode name of the character; The screen reader may be configured to not
             // speak out punctuation, and it will probably not say " "
             String namedCharAtCursor = charAtCursor != null
@@ -1373,7 +1377,7 @@ public final class TerminalView extends View {
             announceForAccessibility(text);
             return true;
         } else if (action == R.id.a11y_speak_cursor_line && mEmulator != null) {
-            CharSequence lineText = mEmulator.getContent().text(0, mTopRow + mEmulator.getCursorRow(), mEmulator.mColumns, mTopRow + mEmulator.getCursorRow());
+            CharSequence lineText = mEmulator.getContent().text(0, mEmulator.getCursorRow(), mEmulator.mColumns, mEmulator.getCursorRow());
             announceForAccessibility(lineText);
             return true;
         }
@@ -2148,6 +2152,7 @@ public final class TerminalView extends View {
             } else {
                 mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()),
                     mTopRow + (down ? 1 : -1)));
+                mTopRowByHand = true;
                 if (!wakeScrollBar(true)) invalidate();
             }
         }
@@ -2277,6 +2282,7 @@ public final class TerminalView extends View {
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
                 mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()), mTopRow + (up ? -1 : 1)));
+                mTopRowByHand = true;
                 if (!wakeScrollBar(true))
                     invalidate();
             }
@@ -2335,6 +2341,7 @@ public final class TerminalView extends View {
             offset = 0f;
         }
         mTopRow = newTopRow;
+        mTopRowByHand = true;
         mScrollOffsetPixels = offset;
         invalidateScrollPosition();
     }
@@ -2433,12 +2440,18 @@ public final class TerminalView extends View {
 
     /**
      * Whether new output and typing leave the view where it stands: at the bottom, or scrolled back
-     * by no more lines than fit in the bottom inset, behind what floats over it. A finger puts them
-     * there and takes them out again; from further back typing returns to the bottom.
+     * by no more lines than fit in the bottom inset, behind what floats over it. Only a finger or the
+     * wheel puts them there, and takes them out again; from further back, or where a search or a jump
+     * left the view, typing returns to the bottom.
      */
     private boolean followsOutput() {
-        return mTopRow == 0 || mTopRow < 0 && mTopRow >= -behindRows() && !mEmulator.isMouseTrackingActive()
+        return mTopRow == 0 || standsBehindInset() && !mEmulator.isMouseTrackingActive()
             && !mEmulator.isAlternateBufferActive();
+    }
+
+    /** Whether the last lines were scrolled behind what floats over the bottom inset, and no further. */
+    private boolean standsBehindInset() {
+        return mTopRowByHand && mTopRow < 0 && mTopRow >= -behindRows();
     }
 
     /** The lines the bottom inset has room for, one that is half in it counted: 0 without an inset. */
@@ -4527,6 +4540,8 @@ public final class TerminalView extends View {
             mTopRow = -behindRows();
             clearScrollOffset();
         }
+        // Scrolled back with nothing over these lines yet: nobody put them behind it.
+        if (!follows) mTopRowByHand = false;
         retireScrollCache();
         updateSize(false, "text-inset");
         invalidate();
@@ -5482,6 +5497,7 @@ public final class TerminalView extends View {
     }
 
     public void setTopRow(int mTopRow) {
+        if (mTopRow != this.mTopRow) mTopRowByHand = false;
         this.mTopRow = mTopRow;
         clearScrollOffset();
     }
@@ -5523,6 +5539,7 @@ public final class TerminalView extends View {
         // Past the live screen's top there is nothing to scroll: the grid is drawn higher instead.
         mFindLiftRows = Math.max(0, target);
         mTopRow = Math.min(0, target);
+        mTopRowByHand = false;
         clearScrollOffset();
         notifyCursorTrailSnap();
         invalidate();
@@ -5570,6 +5587,7 @@ public final class TerminalView extends View {
         int newTopRow = Math.max(lowest, Math.min(0, row));
         if (newTopRow == mTopRow) return false;
         mTopRow = newTopRow;
+        mTopRowByHand = false;
         clearScrollOffset();
         notifyCursorTrailSnap();
         if (isSelectingText()) stopTextSelectionMode();
@@ -5597,6 +5615,7 @@ public final class TerminalView extends View {
             return false;
         }
         mTopRow = newTopRow;
+        mTopRowByHand = false;
         clearScrollOffset();
         // A jump is a discontinuity, so do not streak the cursor across it.
         notifyCursorTrailSnap();
