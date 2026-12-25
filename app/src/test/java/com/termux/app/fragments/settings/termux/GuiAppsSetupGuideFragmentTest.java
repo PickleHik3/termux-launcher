@@ -111,6 +111,15 @@ public class GuiAppsSetupGuideFragmentTest {
             GuiAppsSetupGuide.stage(prefs, AppEdition.TERMUX, display, false));
     }
 
+    /** With nothing chosen before, Linux apps then open on the display whose parts were installed. */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void anInstallLeavesLinuxAppsOnTheDisplayItPrepared() {
+        Context context = themed(1f);
+        assertFalse(GuiAppsSetupGuide.displayStored(context));
+        com.termux.app.wayland.LinuxDisplayBackend prepared = GuiAppsSetupGuide.settleDisplay(context);
+        assertEquals(prepared, com.termux.app.wayland.LinuxDisplayBackend.current(context));
+    }
+
     @Test public void termuxsRoutePicksItsDesktopFromTheCatalogue() {
         SharedPreferences prefs = prefs();
         assertNull(GuiAppsSetupGuide.read(prefs, AppEdition.TERMUX).desktop);

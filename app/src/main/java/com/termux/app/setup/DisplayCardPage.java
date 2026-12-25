@@ -469,7 +469,10 @@ final class DisplayCardPage implements SetupCardPage {
         }
         Context app = mContext.getApplicationContext();
         String password = distro ? mPassword : null;
-        com.termux.app.wayland.LinuxDisplayBackend display = com.termux.app.wayland.LinuxDisplayBackend.current(app);
+        // Linux apps already set up stay on the display they open on; the first set-up takes the guide's.
+        com.termux.app.wayland.LinuxDisplayBackend display = GuiAppsSetup.markerFile().exists()
+            ? com.termux.app.wayland.LinuxDisplayBackend.current(app)
+            : com.termux.app.x11.GuiAppsSetupGuide.settleDisplay(app);
         String command = DisplayCardLogic.command(route, mDistro, edition(), distro ? mUser : null, password, display);
         InstallRunFragment.run(mContext, LinuxAppsNeeds.setupJob(command, password, edition()));
         render();
