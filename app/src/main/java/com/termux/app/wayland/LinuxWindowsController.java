@@ -180,7 +180,7 @@ public final class LinuxWindowsController implements WallLinux {
         /** Its tile's frame is on screen. */
         boolean paneShown;
         @Nullable LinuxWindowPageView paneFrame;
-        /** The solid colour of its app's last row, 0 for none or a window shown at its own size. */
+        /** The colour its app's last row had when it was last one colour, 0 for none or a window shown at its own size. */
         int bottomRow;
         /** Its TextureView; while promoted a SurfaceView stands below it ({@link LinuxLayers}). */
         @Nullable View view;
@@ -587,8 +587,10 @@ public final class LinuxWindowsController implements WallLinux {
             main.post(() -> {
                 Win w = windows.get(id);
                 if (w == null) return;
-                // A window shown at its own size leaves its glass round it.
-                w.bottomRow = w.isFixed() ? 0 : bottom;
+                // A window shown at its own size leaves its glass round it. A row that is not one
+                // colour (a cursor on a terminal's last line) leaves the colour it had.
+                if (w.isFixed()) w.bottomRow = 0;
+                else if (bottom != 0) w.bottomRow = bottom;
                 if (w.paneFrame != null) w.paneFrame.setBottomRow(w.bottomRow);
                 EdgeRowListener listener = edgeRowListener;
                 if (listener != null) listener.edgeRowsChanged(id, top, bottom);

@@ -6657,6 +6657,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mGround == GROUND_SHELL && Color.alpha(mDragGround.getColor()) == 0) {
                 mDragGround.setColor(beside.dragGroundColour());
             }
+            if (mGround == GROUND_LINUX) mDragGround.setColor(grownGroundColour());
         }
 
         /** How bright the line of a pane that switched off still is, 0 for a pane that did not. */
@@ -6945,10 +6946,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * {@link #dragGroundColour}, and for a Linux window its app's own ({@link AppGround}), at the
-         * window's opacity: the app draws the room it grew into only once it is told of it.
+         * window's opacity: the app draws the room it grew into only once it is told of it. One that
+         * has closed draws nothing more.
          */
         private int grownGroundColour() {
-            View app = mGround == GROUND_LINUX && getChildCount() > 0 ? getChildAt(0) : null;
+            View app = mGround == GROUND_LINUX && !mLeaving && getChildCount() > 0 ? getChildAt(0) : null;
             int ground = app instanceof AppGround ? ((AppGround) app).appGround() : 0;
             return ground == 0 ? dragGroundColour() : androidx.core.graphics.ColorUtils.setAlphaComponent(ground,
                 Math.round(Color.alpha(ground) * app.getAlpha()));

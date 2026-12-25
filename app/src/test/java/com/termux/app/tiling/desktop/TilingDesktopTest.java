@@ -1676,6 +1676,26 @@ public class TilingDesktopTest {
         assertEquals("under what it drew", 0xFF445566, drawn.getPixel(drawn.getWidth() / 2, (drew + shown) / 2));
     }
 
+    /** A closing app's view may stay in its pane: the pane slides shut in its glass, not as a slab of the app's colour. */
+    @Test public void aClosingLinuxWindowGoesInItsGlass() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        DrawnApp app = new DrawnApp();
+        host.linux.views.put(70L, app);
+        host.linux.keepsParked = true;
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        landSlides();
+        TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
+        app.setBackground(null);
+
+        desktop.linuxWindowGone(70);
+        assertEquals("on its way out", 1, slides(desktop).get(0).leaving().size());
+        holdAt(desktop, 0.3f);
+        for (int colour : columnOf(window)) assertNotEquals(0xFF445566, colour);
+    }
+
     /** An app that draws its whole view, and the room it grows into in the colour of its last row. */
     private final class DrawnApp extends View implements AppGround {
         DrawnApp() {
@@ -9916,8 +9936,10 @@ public class TilingDesktopTest {
             attached = true;
             return true;
         }
+        /** As the real one: an app's own view stays in its frame as its window goes. */
+        boolean keepsParked;
         @Override public void park(long paneId, long contentId) {
-            TilingPaneContent.unplace(views.get(contentId));
+            if (!keepsParked) TilingPaneContent.unplace(views.get(contentId));
             attached = false;
         }
         @Override public void focus(long paneId, long contentId, boolean on) {
