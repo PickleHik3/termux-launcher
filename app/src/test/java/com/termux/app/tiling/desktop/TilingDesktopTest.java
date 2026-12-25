@@ -3873,6 +3873,36 @@ public class TilingDesktopTest {
         besideADock(120, 0, true);
     }
 
+    /** For a frame the ground left out the panes where the desktop had moved to, not where they showed: beside the Dock. */
+    @Test public void onTheFrameTheDesktopTakesTheDocksRoomItsHolesAreWhereThePanesShow() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int screen = view.getWidth();
+        desktop.setFullScreenGrowth(out -> out.set(120, 0, 0, 0));
+        keepBeside(view, 120, screen);
+        landSlides();
+        idle();
+        float[] place = shownBox(frame(desktop, desktop.stack().focusedPaneId()));
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        int[] count = {0};
+        // The ground asks first: its listener was there before the desktop's.
+        android.view.ViewTreeObserver.OnPreDrawListener ground = () -> {
+            count[0] = desktop.windowOutlinesOnScreen(outlines);
+            return true;
+        };
+        view.getViewTreeObserver().addOnPreDrawListener(ground);
+        layBeside(view, 0, screen);
+        view.getViewTreeObserver().removeOnPreDrawListener(ground);
+        assertTrue("holes", count[0] > 0);
+        for (int i = 0; i < count[0]; i++) {
+            assertEquals("hole " + i, place[0], outlines[i * TilingDesktopView.OUTLINE_STRIDE], 1f);
+        }
+    }
+
     private void besideADock(int left, int right, boolean fromTheOtherSide) {
         host.motion = true;
         TilingDesktop desktop = twoRows();
@@ -3967,11 +3997,15 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
+        List<Boolean> told = new ArrayList<>();
         for (int dp : new int[] {24, 0}) {
             blur[0] = dp;
             desktop.setPaneLook(look);
             landSlides();
             idle();
+            desktop.setBareGroundSink((ground, bare) -> told.add(bare));
+            assertTrue("bare at rest", told.get(told.size() - 1));
+            told.clear();
             assertEquals("both at rest, Blur " + dp, 2, desktop.windowOutlinesOnScreen(outlines));
             assertTrue(desktop.setFrontFullScreen(true));
             holdAt(desktop, 0.5f);
@@ -3986,6 +4020,9 @@ public class TilingDesktopTest {
             idle();
             assertEquals("holes on the way back, Blur " + dp, dp == 0 ? 2 : 1,
                 desktop.windowOutlinesOnScreen(outlines));
+            landSlides();
+            idle();
+            assertFalse("the window behind is bare all the way: " + told, told.contains(false));
         }
     }
 

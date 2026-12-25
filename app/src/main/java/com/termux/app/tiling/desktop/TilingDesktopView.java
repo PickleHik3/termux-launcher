@@ -907,6 +907,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     public int windowOutlinesOnScreen(@NonNull float[] into) {
         if (getVisibility() != View.VISIBLE || !isShown()) return 0;
+        // Asked before the frames on their way heard that this view moved, on the frame it did.
+        if (mMovedPx != 0 && !isInLayout()) tellMoved();
         mShownLeft = Float.NEGATIVE_INFINITY;
         mShownRight = Float.POSITIVE_INFINITY;
         getLocationOnScreen(mOutlineAt);

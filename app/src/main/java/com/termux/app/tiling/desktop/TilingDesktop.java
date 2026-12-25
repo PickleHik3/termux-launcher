@@ -4830,7 +4830,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             } else if (number == current && !fills) {
                 frontWindow = state.focused;
                 Long last = mLastFocusedTile.get(number);
-                if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)) frontWindow = last;
+                // A Float landing from full screen is held as a pane till it floats: it is not the one behind it.
+                if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)
+                    && !(lands && last == mFloatLands)) frontWindow = last;
                 if (frontWindow == TilingStack.NO_PANE) {
                     // The windows beside the one on screen are held too: the nearest is it.
                     float nearest = Float.MAX_VALUE;
