@@ -7,6 +7,9 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class DesktopInstallScriptTest {
+    /** The install, which keeps none of the files it downloads. */
+    private static final String APT = "apt-get install -y -o APT::Keep-Downloaded-Packages=false ";
+
     private static final DesktopCatalogue.Desktop LXQT = DesktopCatalogue.LXQT;
     private static final DesktopCatalogue.Desktop XFCE = DesktopCatalogue.XFCE;
 
@@ -27,7 +30,7 @@ public class DesktopInstallScriptTest {
     public void everyPackageOfTheDesktopIsInstalledInOrder() {
         String text = body(XFCE);
         String all = String.join(" ", XFCE.packages());
-        assertTrue(text, text.contains("apt-get install -y " + all));
+        assertTrue(text, text.contains(APT + all));
         assertTrue(text, text.contains("pacman -S --needed --noconfirm " + all));
     }
 
@@ -62,7 +65,7 @@ public class DesktopInstallScriptTest {
     @Test
     public void aFailedInstallStopsTheScriptWithAFailure() {
         String text = body(LXQT);
-        assertTrue(text, text.contains("apt-get install -y lxqt gvfs || { echo \"Could not install lxqt gvfs.\"; exit 1; }"));
+        assertTrue(text, text.contains(APT + "lxqt gvfs || { echo \"Could not install lxqt gvfs.\"; exit 1; }"));
         assertTrue(text, text.contains("pacman -S --needed --noconfirm lxqt gvfs || { echo \"Could not install lxqt gvfs.\"; exit 1; }"));
     }
 
@@ -91,7 +94,7 @@ public class DesktopInstallScriptTest {
         assertTrue(text, text.contains("'output * scale 2'"));
         // After the install, so the stock file is the package's.
         assertTrue(text, text.indexOf("apt-get install") < text.indexOf("CONFIG="));
-        assertTrue(text, text.contains("apt-get install -y sway foot"));
+        assertTrue(text, text.contains(APT + "sway foot"));
     }
 
     @Test
@@ -99,7 +102,7 @@ public class DesktopInstallScriptTest {
         String text = DesktopInstallScript.body(DesktopCatalogue.LABWC, 1.75f);
         assertTrue(text, text.contains("CONFIG=\"$HOME/.config/labwc/autostart\""));
         assertTrue(text, text.contains("--scale 1.75 >/dev/null 2>&1 &"));
-        assertTrue(text, text.contains("install -y labwc wlr-randr foot"));
+        assertTrue(text, text.contains(APT + "labwc wlr-randr foot"));
     }
 
     @Test
