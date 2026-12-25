@@ -433,11 +433,13 @@ final class AssistantChatView extends LinearLayout {
 
     /** How far the foot (offers, notice, answer line, composer) is lifted over the thread, px. */
     private int footLiftPx;
+    private final android.graphics.Rect threadShown = new android.graphics.Rect();
 
     /**
      * Lifts the foot {@code px} above where it is laid out, over the thread's bottom, so it stays
      * on the pane's drawn bottom while the keyboard and the bar ride under it
-     * ({@code PageKeyboardRide}); 0 puts it back. A translation only: nothing is laid out.
+     * ({@code PageKeyboardRide}); 0 puts it back. The thread ends where the foot starts, so none of
+     * it shows between the strips or under them. A translation and a cut: nothing is laid out.
      */
     void setFootLiftPx(int px) {
         int lift = Math.max(0, px);
@@ -447,6 +449,23 @@ final class AssistantChatView extends LinearLayout {
         for (int i = indexOfChild(threadFrame) + 1; i < getChildCount(); i++) {
             getChildAt(i).setTranslationY(-lift);
         }
+        cutThread();
+    }
+
+    /** The thread as far as the lifted foot; a layout under the lift moves its bottom. */
+    private void cutThread() {
+        if (footLiftPx == 0) {
+            threadFrame.setClipBounds(null);
+            return;
+        }
+        threadShown.set(0, 0, threadFrame.getWidth(), Math.max(0, threadFrame.getHeight() - footLiftPx));
+        threadFrame.setClipBounds(threadShown);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (footLiftPx != 0) cutThread();
     }
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
