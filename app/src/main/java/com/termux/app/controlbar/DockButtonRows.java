@@ -426,6 +426,8 @@ public final class DockButtonRows {
         final float appIcon;
         /** A cell of a rail that scrolls: so long that the last one in view is cut in half, which says there is more. */
         final float scrolled;
+        /** The most the A–Z letters take of a rail that scrolls: they keep every touch, so a button shows beside them to scroll by. */
+        final float letters;
 
         RailFit(float room, float full, float glyph, float appIcon) {
             this.room = room;
@@ -434,6 +436,7 @@ public final class DockButtonRows {
             this.appIcon = Math.min(full, appIcon);
             int whole = full > 0f ? (int) Math.floor(room / full - 0.5f) : 0;
             this.scrolled = whole > 0 ? room / (whole + 0.5f) : full;
+            this.letters = Math.max(this.glyph, room - this.scrolled);
         }
     }
 
@@ -500,9 +503,10 @@ public final class DockButtonRows {
                 || item.block() == DockBlock.MARKS;
             if (gives && room != RailRoom.SCROLLED) continue;
             // The place chip stays whole (the marks give way first); any other block keeps a glyph's room too.
-            boolean whole = gives || item.block() == DockBlock.PLACE
-                || item.block() == DockBlock.AZ && room == RailRoom.SCROLLED;
-            need(needs, item, full * (whole ? DockCellLayouts.cellsOf(item.width()) : 1));
+            boolean letters = item.block() == DockBlock.AZ && room == RailRoom.SCROLLED;
+            boolean whole = gives || letters || item.block() == DockBlock.PLACE;
+            float asks = full * (whole ? DockCellLayouts.cellsOf(item.width()) : 1);
+            need(needs, item, letters ? Math.min(asks, fit.letters) : asks);
         }
         return needs;
     }

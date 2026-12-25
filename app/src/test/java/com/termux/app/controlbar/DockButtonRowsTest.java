@@ -387,4 +387,23 @@ public class DockButtonRowsTest {
         assertEquals(length, rows.railLength(true, 0, -1, rail(82f)), 0.01f);
         assertEquals(5 * cell, rows.railGrid(row, 0, 0f, length, 0f, rail(82f)).span(6 * width, 6 * width).length(), 0.01f);
     }
+
+    /** The letters keep every touch: filling a Dock that scrolls, they left nothing to scroll it back by. */
+    @Test
+    public void theLettersLeaveAButtonInViewWhereARailScrolls() {
+        int width = DockLayout.UNITS / 12;
+        List<DockItem> items = new ArrayList<>();
+        for (int i = 0; i < 5; i++) items.add(DockItem.button(DockButton.of(DockAct.key("esc")), i * width, width));
+        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 5 * width, 7 * width));
+        DockButtonRows rows = DockButtonRows.of(DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, items))));
+        DockRow row = rows.gridRows(true).get(0);
+        for (float room : new float[] {82f, 110f}) {
+            DockButtonRows.RailFit fit = rail(room);
+            float length = rows.railLength(true, 0, -1, fit);
+            assertTrue("it scrolls in " + room, length > room);
+            float letters = rows.railGrid(row, 0, 0f, length, 0f, fit).span(5 * width, 7 * width).length();
+            assertEquals("all but a button of " + room, room - fit.scrolled, letters, 0.1f);
+        }
+    }
 }
