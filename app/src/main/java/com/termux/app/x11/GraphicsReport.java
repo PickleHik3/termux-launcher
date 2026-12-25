@@ -26,7 +26,7 @@ public final class GraphicsReport {
                               @NonNull X11GpuProbe.Result gpu, @NonNull String pick, @NonNull X11GpuProbe.Profile now,
                               @NonNull GraphicsEvidence evidence, @NonNull Map<String, GraphicsGuard.Freeze> froze) {
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
-        StringBuilder out = new StringBuilder("Termux Launcher graphics test\n");
+        StringBuilder out = new StringBuilder("Trmx Launcher graphics test\n");
         out.append("Phone: ").append(phone).append(", Android ").append(android).append('\n');
         out.append("Launcher: ").append(launcher).append('\n');
         out.append("Graphics chip: ").append(gpu.gpu).append('\n');
