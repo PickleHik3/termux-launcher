@@ -2410,7 +2410,7 @@ public final class EditModeController {
         if (home == null) return scroll;
         mHomeCardOn = home.available();
         if (!mHomeCardOn) {
-            // Use Trmx as Terminal: there is no Home to edit.
+            // Use as Terminal only: there is no Home to edit.
             LinearLayout off = new LinearLayout(context);
             off.setOrientation(LinearLayout.HORIZONTAL);
             off.setGravity(Gravity.CENTER_VERTICAL);

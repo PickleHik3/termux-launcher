@@ -18,7 +18,7 @@ features you do not use.
 | --- | --- |
 | Default home app | Trmx Launcher as the home screen. Set it in Android's settings (**Apps → Default apps → Home app**). |
 | Approximate location | The Dock's Weather item and the Weather widget, and only while no location is picked. Tap the Dock's weather, then **Allow location**. To do without the permission, tap the Weather widget and pick a city. |
-| Microphone | [Voice input](Voice_Input.md): the Enter-key swipe on the built-in keyboard and the **Dictate** action, while a dictation listens. |
+| Microphone | [Dictation](Voice_Input.md): the Enter-key swipe on the built-in keyboard and the **Dictation** action, while a dictation listens. |
 | Notification access | Notification dots, media controls, pinned notifications and, if you choose apps for it, **Settings → Home → Notification history**, which `launcherctl notifications` reads. See [Notifications](Notifications.md). |
 | Notifications (app notifications) | The launcher's own notices, and messages and progress sent from the shell (`launcherctl notify`, `launcherctl progress`, the OSC 99 escape). |
 | Wallpaper access | Lets the glass bars blur the system wallpaper; without it they render flat. Setup offers it beside the Look you pick; Solid does not need it. |

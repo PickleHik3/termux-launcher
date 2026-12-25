@@ -232,12 +232,12 @@ To report a problem, use **Settings → AI features → On-device AI → Share d
 failures, the runtime history and the last crash, with no prompts or replies. More in
 [On-device AI](On_Device_AI.md) and [LauncherCtl API](LauncherCtl_API.md).
 
-## Voice input does not hear or type
+## Dictation does not hear or type
 <!-- asked: how do I enable voice dictation | the microphone permission is missing for voice input | install speech model -->
 
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
   system**, either because you chose it or because no speech model is installed yet. Install one,
-  or choose **On-device** in **Settings → Keyboard & input → Voice input**.
+  or choose **On-device** in **Settings → Keyboard & input → Dictation**.
 - **"No speech model installed".** Install one from **Settings → AI features → On-device AI → Model centre → Get
   models → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
@@ -248,25 +248,25 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   **Small** Whisper model.
 - **Phrases appear that you did not say.** On **Mic sensitivity: High**, a TV or people nearby can
   be heard. Set it back to **Normal**.
-- **Media playing.** Voice input does not pause music or videos, and the microphone hears them, so
+- **Media playing.** Dictation does not pause music or videos, and the microphone hears them, so
   **Stop after silence** may never fire. Pause the media while you dictate.
 - **The dictation stops when the keyboard hides.** A dictation from the voice key belongs to the
-  keyboard. Use the **Dictate** key to dictate with the keyboard down.
+  keyboard. Use the **Dictation** key to dictate with the keyboard down.
 - **Memory.** A speech model and a cleanup model can be loaded at once. If the runtime runs short,
-  the dictation stops with **Voice input stopped: …**. Close other apps, use a **Base** Whisper
+  the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
   model, or turn **Clean up dictation** off. **Unload after idle** frees the speech model between
   dictations.
 - **The text is "Kept as heard" every time.** Check that **Clean up dictation** is on and that the
   **Cleanup model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
   text**). Dictations under four words are always kept as heard, and commands follow fixed rules.
 
-More in [Voice input](Voice_Input.md).
+More in [Dictation](Voice_Input.md).
 
 ## Text to speech is silent or refuses
 <!-- asked: how do I install a voice output model | text to speech is completely silent | voice model missing -->
 
 - **No Read aloud in the selection toolbar.** Install the voice model from **Model centre → Get
-  models → Voice output**.
+  models → Read aloud**.
 - **`tts_model_not_installed`.** The same: no voice model is installed.
 - **`tts_audio_busy`.** A call or another app holds the phone's audio. Try again in a moment.
 - **`tts_voice_not_found`.** Use one of the four voices or an OpenAI voice name.

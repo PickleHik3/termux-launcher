@@ -3,7 +3,7 @@
     <string name="tai_welcome_title">Modelle für dieses Handy</string>
     <string name="tai_welcome_header">Stufe %1$d · %2$d GB · %3$s · Android %4$s</string>
     <string name="tai_welcome_header_no_chip">Stufe %1$d · %2$d GB · Android %3$s</string>
-    <string name="tai_welcome_row_voice_title">Spracheingabe</string>
+    <string name="tai_welcome_row_voice_title">Diktat</string>
     <string name="tai_welcome_row_voice_line">Macht aus dem, was du sagst, Text, offline.</string>
     <string name="tai_welcome_row_read_aloud_title">Vorlesen</string>
     <string name="tai_welcome_row_read_aloud_line">Liest Text vor, offline.</string>

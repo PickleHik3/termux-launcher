@@ -52,7 +52,7 @@
     <string name="settings_keyboard_sub_layout_summary">Touches supplémentaires et documentation</string>
     <string name="settings_keyboard_sub_typing_title">Saisie et retour</string>
     <string name="settings_keyboard_sub_typing_summary">Précision des appuis, son et aperçu des touches</string>
-    <string name="settings_keyboard_sub_voice_title">Saisie vocale</string>
+    <string name="settings_keyboard_sub_voice_title">Dictée</string>
     <string name="settings_keyboard_sub_voice_summary">Parole et nettoyage de la dictée</string>
     <string name="settings_keyboard_sub_hardware_title">Clavier physique</string>
     <string name="settings_keyboard_sub_hardware_summary">Visibilité et raccourci de langue</string>

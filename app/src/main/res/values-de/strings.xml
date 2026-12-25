@@ -1581,7 +1581,7 @@
     <string name="tai_centre_kind_chat">Chat</string>
     <string name="tai_centre_kind_speech">Sprache</string>
     <string name="tai_centre_kind_from_link">per Link</string>
-    <string name="tai_centre_meta_voice_input">Spracheingabe</string>
+    <string name="tai_centre_meta_voice_input">Diktat</string>
     <string name="tai_centre_pill_waiting">Wartet</string>
     <bool name="tai_centre_ordinal_is_english">false</bool>
     <string name="tai_centre_pill_waiting_at">Wartet · Platz %1$s</string>
@@ -1625,7 +1625,7 @@
     <string name="tai_centre_installed_banner">%1$s installiert</string>
     <string name="tai_centre_use_default">Als Standard verwenden</string>
     <string name="tai_centre_use_voice">Für Sprache verwenden</string>
-    <string name="tai_centre_now_voice">Die Spracheingabe nutzt jetzt %1$s</string>
+    <string name="tai_centre_now_voice">Das Diktat nutzt jetzt %1$s</string>
     <string name="tai_centre_install_queued">%1$s wartet auf den Download</string>
     <string name="tai_centre_empty_installed_title">Noch nichts installiert</string>
     <string name="tai_centre_kind_embeddings">Embeddings</string>
@@ -1909,7 +1909,7 @@
     <string name="tai_bench_voice_result_reference">Was gesagt wurde</string>
     <string name="tai_bench_voice_use">Dieses verwenden</string>
     <string name="tai_bench_voice_in_use">In Verwendung</string>
-    <string name="tai_bench_voice_use_done">Die Spracheingabe nutzt jetzt %1$s auf der %2$s.</string>
+    <string name="tai_bench_voice_use_done">Das Diktat nutzt jetzt %1$s auf der %2$s.</string>
     <string name="termux_ai_parameters_model_configs_title">Modellkonfigurationen</string>
     <string name="termux_ai_caps_title">Modalitäten &amp; Fähigkeiten</string>
     <string name="termux_ai_caps_vision">Bildeingabe (Vision)</string>
@@ -2159,7 +2159,7 @@
     <string name="tool_keyboard_hide">Tastatur ausblenden</string>
     <string name="tool_keyboard_clipboard">Verlauf der Zwischenablage</string>
     <string name="tool_keyboard_toggle_enabled">Tastatur an/aus</string>
-    <string name="tool_voice_dictate">Diktieren</string>
+    <string name="tool_voice_dictate">Diktat</string>
     <string name="tool_desc_voice_dictate">Startet oder beendet das Diktat. Der Text wartet in der Karte, bis du ihn einfügst oder kopierst.</string>
     <string name="tool_desc_keyboard_clipboard">Öffnet oder schließt die Liste der Dinge, die du kopiert hast.</string>
     <string name="tool_desc_keyboard_toggle_enabled">Schaltet die Tastatur aus, damit sie beim Tippen auf das Terminal zu bleibt, oder wieder ein.</string>
@@ -2400,7 +2400,7 @@
     <string name="settings_keyboard_voice_engine_title">Sprach-Engine</string>
     <string name="settings_keyboard_voice_engine_system">Android-System</string>
     <string name="settings_keyboard_voice_engine_on_device">Auf dem Gerät</string>
-    <string name="settings_keyboard_voice_language_title">Sprache der Spracheingabe</string>
+    <string name="settings_keyboard_voice_language_title">Diktatsprache</string>
     <string name="settings_keyboard_voice_language_auto">Automatisch erkennen</string>
     <string name="settings_keyboard_voice_polish_title">Diktat glätten</string>
     <string name="settings_keyboard_voice_polish_summary">Lokale Korrekturen vor dem Einfügen prüfen; braucht ein Modell zum Glätten.</string>
@@ -2416,7 +2416,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Spielt einen Ton, wenn das Zuhören beginnt oder endet.</string>
     <string name="settings_keyboard_voice_model_title">Sprachmodell</string>
     <string name="speech_model_empty_title">Kein Sprachmodell installiert</string>
-    <string name="speech_model_empty_summary">Die Spracheingabe nutzt die Android-Erkennung, bis du eines in der Modellzentrale holst.</string>
+    <string name="speech_model_empty_summary">Das Diktat nutzt die Android-Erkennung, bis du eines in der Modellzentrale holst.</string>
     <string name="speech_model_in_use">In Verwendung</string>
     <string name="speech_model_window_summary">%1$d-Sekunden-Fenster</string>
     <string name="speech_model_size_label">Größe</string>
@@ -2432,8 +2432,8 @@
     <string name="speech_model_ready">%1$s ist bereit und in Verwendung</string>
     <string name="speech_model_failed_notice">%1$s konnte nicht heruntergeladen werden</string>
     <string name="speech_model_delete_title">%1$s löschen?</string>
-    <string name="speech_model_delete_message_other">Die Spracheingabe nutzt stattdessen %1$s.</string>
-    <string name="speech_model_delete_message_none">Die Spracheingabe nutzt die Android-Erkennung, bis ein anderes Modell heruntergeladen ist.</string>
+    <string name="speech_model_delete_message_other">Das Diktat nutzt stattdessen %1$s.</string>
+    <string name="speech_model_delete_message_none">Das Diktat nutzt die Android-Erkennung, bis ein anderes Modell heruntergeladen ist.</string>
     <string name="speech_model_delete_message_plain">Die heruntergeladenen Dateien werden entfernt.</string>
     <string name="speech_model_window_change_title">Fenster ändern</string>
     <string name="speech_model_window_change_message">%1$s auf ein %2$d-Sekunden-Fenster umstellen? Zuerst wird die %2$d-Sekunden-Version (~%3$s) heruntergeladen; die %4$d-Sekunden-Version wird entfernt, sobald sie da ist.</string>
@@ -2512,14 +2512,14 @@
     <string name="read_aloud_resume">Vorlesen fortsetzen</string>
     <string name="read_aloud_stop">Vorlesen stoppen</string>
     <string name="read_aloud_voice">Stimme: %1$s. Andere wählen</string>
-    <string name="voice_input_no_model">Kein Sprachmodell installiert – die Android-Erkennung wird verwendet</string>
     <string name="voice_input_fallback">%1$s – die Android-Erkennung wird verwendet</string>
-    <string name="voice_input_stopped">Spracheingabe gestoppt: %1$s</string>
+    <string name="voice_input_no_model">Kein Sprachmodell installiert – die Android-Erkennung wird verwendet</string>
+    <string name="voice_input_stopped">Diktat gestoppt: %1$s</string>
     <string name="voice_input_runtime_closed">das Sprachmodell wurde geschlossen</string>
     <string name="voice_input_mic_unavailable">Mikrofon nicht verfügbar</string>
     <string name="voice_input_permission_denied">Mikrofonzugriff verweigert</string>
-    <string name="voice_input_permission_title">Mikrofon für die Spracheingabe</string>
-    <string name="voice_input_permission_message">Die Spracheingabe auf dem Gerät hört nur zu, während das Diktat läuft, von der Sprachtaste oder der Taste „Diktieren“ bis zum Ende. Nichts verlässt das Handy.</string>
+    <string name="voice_input_permission_title">Mikrofon für das Diktat</string>
+    <string name="voice_input_permission_message">Das Diktat auf diesem Handy hört nur vom Start bis zum Ende zu. Nichts verlässt das Handy.</string>
     <string name="voice_input_permission_allow">Erlauben</string>
     <string name="voice_input_permission_dismiss">Nicht jetzt</string>
     <string name="voice_input_language_fallback">Zu diesem Tastaturlayout ist keine Sprache bekannt – Englisch wird verwendet</string>
@@ -2840,9 +2840,9 @@
     <string name="help_topic_kswipe_step1">Den Griff und den hervorschauenden Rand gibt es auf Workspaces.</string>
     <string name="help_topic_kswipe_back">Ziehe den hervorschauenden Rand wieder hoch, um die Tastatur zurückzuholen.</string>
     <string name="help_topic_kswipe_aliases">tastaturgriff, griff, rand, tastatur ausblenden, tastatur zeigen, tastatur wegräumen, tastatur zurückholen, tastatur öffnen, tastatur schließen, wischen</string>
-    <string name="help_topic_voice_title">Spracheingabe</string>
+    <string name="help_topic_voice_title">Diktat</string>
     <string name="help_topic_voice_summary">Diktiere statt zu tippen; deine Sprache wird auf dem Handy in Text umgewandelt.</string>
-    <string name="help_topic_voice_action">Wische auf der Eingabetaste nach oben oder tippe auf die Taste „Diktieren“ und sprich.</string>
+    <string name="help_topic_voice_action">Wische auf der Eingabetaste nach oben oder tippe im Dock auf „Diktat“ und sprich.</string>
     <string name="help_topic_voice_step1">Nichts wird getippt, bis du auf das Häkchen tippst.</string>
     <string name="help_topic_voice_step2">„Kopieren“ legt den Text in die Zwischenablage, und × verwirft ihn.</string>
     <string name="help_topic_voice_aliases">sprache, diktieren, diktat, spracheingabe, mikrofon, mikro, sprechen</string>
@@ -2911,7 +2911,7 @@
     <string name="help_fix_running_action">Lass sie stehen, solange etwas läuft. Sie verschwindet, wenn du zurückkommst oder das letzte Programm endet.</string>
     <string name="help_fix_running_step1">Sie erscheint wenige Sekunden, nachdem du den Launcher verlassen oder den Bildschirm ausgeschaltet hast, solange in einem Terminal ein Programm läuft.</string>
     <string name="help_fix_running_step2">Du kannst sie in den Android-Benachrichtigungseinstellungen ausblenden; deine Programme laufen weiter.</string>
-    <string name="help_fix_running_step3">Wird Trmx nur als Terminal verwendet, ist sie immer da.</string>
+    <string name="help_fix_running_step3">Steht „Verwenden als“ auf „Nur Terminal“, ist sie immer da.</string>
     <string name="help_fix_running_aliases">dauerhafte benachrichtigung, ständige benachrichtigung, hält deine programme am laufen, hintergrund, beendet, build bricht ab, bildschirm aus, cpu, vordergrunddienst, wakelock</string>
     <string name="process_limit_title">Android hat deine Linux-Apps beendet</string>
     <string name="process_limit_body">Android begrenzt, wie viele Programme der Launcher am Laufen hält. Hebe das Limit auf, damit Shells und Desktops offen bleiben.</string>

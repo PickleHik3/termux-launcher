@@ -42,7 +42,7 @@ public final class TilingLivePolicy {
      * above Workspace 1 as the stack slides, so the Workspaces' see-through air never shows it.
      * Home moves by its own height times this, so nothing of it jumps at the end of the slide
      * (review of round 3). Below 0 it has been pulled past its rest and gives that much the other way.
-     * Without Home (Use Trmx as Terminal) it is always away.
+     * Without Home (Use as Terminal only) it is always away.
      */
     public static float homeTravel(boolean hasHome, float position) {
         if (!hasHome) return 1f;

@@ -738,7 +738,7 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/completions` | Legacy text completions, SSE streaming |
 | POST | `/v1/embeddings` | Embeddings for models advertising `text_embeddings` |
 | POST | `/v1/tokenize` | `{model, input}` in, `{tokens: n}` out, using the model's own tokenizer |
-| POST | `/v1/audio/transcriptions` | Speech to text with the voice input speech model: multipart `file` (WAV or raw 16 kHz PCM16), `model`, `language`, `prompt`, `response_format` `json`\|`text`\|`verbose_json`; see [Voice input](Voice_Input.md) |
+| POST | `/v1/audio/transcriptions` | Speech to text with the dictation speech model: multipart `file` (WAV or raw 16 kHz PCM16), `model`, `language`, `prompt`, `response_format` `json`\|`text`\|`verbose_json`; see [Dictation](Voice_Input.md) |
 | POST | `/v1/audio/speech` | Speech output with the voice model (KittenTTS): `wav` whole, `pcm` streamed per sentence; see [Text to speech](Text_To_Speech.md) |
 | POST | `/v1/ai/speak` | `tai speak`: plays the text on the phone (JSON or plain-text body; `?voice=&speed=`; `?format=wav` returns audio instead) |
 | POST | `/v1/ai/speak/stop` | Stops whatever the phone is reading aloud |

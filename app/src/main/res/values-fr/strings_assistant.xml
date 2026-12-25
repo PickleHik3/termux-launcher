@@ -14,7 +14,7 @@
     <string name="assistant_composer_hint">Posez une question</string>
     <string name="assistant_send">Envoyer</string>
     <string name="assistant_stop">Arrêter</string>
-    <string name="assistant_dictate">Dicter</string>
+    <string name="assistant_dictate">Dictée</string>
     <string name="assistant_you">Vous : %1$s</string>
     <string name="assistant_status_loading">Chargement de %1$s</string>
     <string name="assistant_status_waiting">En file d’attente</string>

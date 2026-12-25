@@ -3,7 +3,7 @@
     <string name="tai_welcome_title">Modèles pour ce téléphone</string>
     <string name="tai_welcome_header">Niveau %1$d · %2$d Go · %3$s · Android %4$s</string>
     <string name="tai_welcome_header_no_chip">Niveau %1$d · %2$d Go · Android %3$s</string>
-    <string name="tai_welcome_row_voice_title">Saisie vocale</string>
+    <string name="tai_welcome_row_voice_title">Dictée</string>
     <string name="tai_welcome_row_voice_line">Transforme vos paroles en texte, hors ligne.</string>
     <string name="tai_welcome_row_read_aloud_title">Lire à voix haute</string>
     <string name="tai_welcome_row_read_aloud_line">Lit du texte à voix haute, hors ligne.</string>
