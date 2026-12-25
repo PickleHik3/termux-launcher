@@ -6342,16 +6342,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int sideInset = terminalFrameInsetPx(false);
         int verticalInset = terminalFrameInsetPx(true);
         int left = location[0];
+        int right = left + host.getWidth();
         int top = location[1];
         int bottom = top + host.getHeight() - frontPageRoomPx();
         if (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()) {
-            // The Workspaces' own view ends where their windows do, on the Dock.
+            // The Workspaces' own view ends where their windows do: on the Dock, or beside it.
             View workspaces = mTilingDesktop.view();
             workspaces.getLocationOnScreen(location);
+            left = location[0];
+            right = left + workspaces.getWidth();
             bottom = location[1] + workspaces.getHeight();
         }
-        out.set(left + sideInset, top + verticalInset, left + host.getWidth() - sideInset,
-            bottom - verticalInset);
+        out.set(left + sideInset, top + verticalInset, right - sideInset, bottom - verticalInset);
         return out.width() > 0 && out.height() > 0;
     }
 
