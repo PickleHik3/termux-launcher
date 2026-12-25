@@ -116,9 +116,9 @@ Overview. Then tap the thing you want to change and its card rises from the bott
 ## The keyboard
 <!-- asked: how do I bring up the keyboard | the keyboard will not appear when I tap terminal | hide keyboard -->
 
-Tap a terminal to bring the keyboard up. On a Workspace the keyboard has a short handle at its top:
-tap it to put the keyboard away, or drag it. With the keyboard down, its top edge peeks from the
-bottom of the screen; tap it or pull it up to bring the keyboard back.
+Tap a terminal to bring the keyboard up. The keyboard has a short handle at its top: swipe it down,
+or tap it, to put the keyboard away. On a Workspace with the keyboard down, its top edge peeks from
+the bottom of the screen; tap it or pull it up to bring the keyboard back.
 
 **Settings → Keyboard & input → Keyboard** chooses **Trmx's** (the default), **Your phone's** or
 **None**. Swipe up on Enter to dictate; see [Voice input](Voice_Input.md). Everything else about

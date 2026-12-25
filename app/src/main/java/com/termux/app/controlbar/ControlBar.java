@@ -726,6 +726,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final KeyboardPeekView mKeyboardPeek;
     /** Whether the keyboard's handle stands here: a Workspace under a bar that rides the keyboard. */
     private boolean mKeyboardHandleShown;
+    /** Whether Home is in front, whose keyboard wears the handle while it is up and leaves no card. */
+    private boolean mHomeKeyboardHandle;
     /** Whether the peek card owns the strip on the stack's ride ({@link KeyboardHandle#peekOwnsStrip}). */
     private boolean mPeekOwns = true;
     /** Whether the keyboard is down or moving, so the card may own the strip on a frame: it keeps its glass. */
@@ -1151,10 +1153,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Whether the handle in the keyboard's own glass draws: the handle stands here and the peek
-     * card is not the strip's owner ({@link KeyboardHandle#gripOwnsStrip}).
+     * Whether the handle in the keyboard's own glass draws: on a Workspace where the handle stands
+     * and the peek card is not the strip's owner ({@link KeyboardHandle#peekOwnsStrip}), and on
+     * Home, which has no card, unless Home keeps its keyboard up.
      */
     public boolean keyboardGripShown() {
+        KeyboardHandle.Listener keyboard = mHost.keyboardHandle();
+        if (mHomeKeyboardHandle) return keyboard.applies() && !keyboard.homeKeepsKeyboardUp();
         return keyboardHandleShown() && !mPeekOwns;
     }
 
@@ -2877,8 +2882,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The keyboard's handle stands on a Workspace under a bottom bar that rides the keyboard.
         boolean workspace = mRows != null && !mRows.home;
         boolean handle = workspace && mFull.barShown() && !mUnderSheet && mView.form().ridesKeyboard();
-        if (mKeyboardHandleShown != handle) {
+        // Home's keyboard has it wherever the Dock stands: nothing of it is left under the bar.
+        boolean homeHandle = mRows != null && mRows.home && !mUnderSheet;
+        if (mKeyboardHandleShown != handle || mHomeKeyboardHandle != homeHandle) {
             mKeyboardHandleShown = handle;
+            mHomeKeyboardHandle = homeHandle;
             mHost.keyboardHandle().shownChanged();
         }
         syncPeek();

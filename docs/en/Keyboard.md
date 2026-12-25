@@ -15,10 +15,10 @@ your system keyboard in other apps is unchanged.
 
 - **Tap a terminal** to bring the keyboard up. A text field in a Linux app raises it too, and a
   program can raise and lower it with `launcherctl`.
-- On a Workspace the keyboard has a short **handle** at its top: tap it to put the keyboard away,
-  or drag it up or down.
-- With the keyboard down, its top edge **peeks** from the bottom of the screen: tap it, or pull it
-  up, to bring the keyboard back.
+- The keyboard has a short **handle** at its top: swipe it down, or tap it, to put the keyboard
+  away. On Home, a swipe down on an empty spot does the same.
+- On a Workspace with the keyboard down, its top edge **peeks** from the bottom of the screen: tap
+  it, or pull it up, to bring the keyboard back.
 - Whatever raised the keyboard lowers it: leaving a page puts away the keyboard its search, palette
   or text field raised.
 
