@@ -39,6 +39,8 @@ public class SystemImeAnimationTest {
     /** A view that keeps the platform callback registered on it. */
     private static final class CapturingView extends View {
         WindowInsetsAnimation.Callback callback;
+        /** What was posted for after the frame. */
+        final List<Runnable> posted = new ArrayList<>();
 
         CapturingView(Context context) {
             super(context);
@@ -47,6 +49,15 @@ public class SystemImeAnimationTest {
         @Override
         public void setWindowInsetsAnimationCallback(WindowInsetsAnimation.Callback callback) {
             this.callback = callback;
+        }
+
+        @Override
+        public boolean post(Runnable action) {
+            return posted.add(action);
+        }
+
+        void frameDone() {
+            while (!posted.isEmpty()) posted.remove(0).run();
         }
     }
 
@@ -125,6 +136,36 @@ public class SystemImeAnimationTest {
         assertTrue(mRide.owns());
         assertEquals(-400, mRide.offsetPx());
         assertEquals(Collections.singletonList(-400), mHost.writes);
+    }
+
+    /** Android reports the start from a pre-draw the Dock's own may have run before: one frame showed the end. */
+    @Test
+    public void theFrameLaidOutForTheEndIsHeldBeforeTheStartIsReported() {
+        SystemImeAnimation animation = SystemImeAnimation.install(mView, mRide, mHost);
+        mRide.onAnimationStart();
+        mHost.laidForImePx = 0;
+        mView.callback.onPrepare(mIme);
+        mHost.laidForImePx = 400;
+        animation.laidOut();
+        assertEquals(Collections.singletonList(-400), mHost.writes);
+        mView.callback.onStart(mIme, bounds());
+        mView.frameDone();
+        assertEquals("its start keeps it", -400, mHost.lastWrite());
+    }
+
+    /** An animation given up before its start reports no end; the stack must not stay held. */
+    @Test
+    public void anAnimationThatNeverStartsLetsTheStackGo() {
+        SystemImeAnimation animation = SystemImeAnimation.install(mView, mRide, mHost);
+        mRide.onAnimationStart();
+        mView.callback.onPrepare(mIme);
+        mHost.laidForImePx = 400;
+        animation.laidOut();
+        mView.frameDone();
+        assertEquals(0, mHost.lastWrite());
+        mHost.laidForImePx = 0;
+        animation.laidOut();
+        assertEquals("nor is a later layout held", 2, mHost.writes.size());
     }
 
     @Test

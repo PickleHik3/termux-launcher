@@ -452,6 +452,24 @@ public class ControlBarOverKeyboardTest {
         @Override public void openOverview() { }
     }
 
+    /** Turned sideways as Android's keyboard moved, the search strip on the Dock kept the ride's last offset. */
+    @Test public void aBarTurnedToARailMidRideSaysOnceThatItRidesNoMore() {
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setForm(ControlBarForm.ONE_ROW);
+        settle();
+        layout.ride(KEYBOARD, 120f, 0);
+        assertTrue(layout.imeRidePx() > 0f);
+
+        bar.setForm(ControlBarForm.RAIL);
+        int rides = barRides;
+        layout.ride(KEYBOARD, 100f, 0);
+        assertEquals(rides + 1, barRides);
+        assertEquals(0f, layout.imeRidePx(), 0f);
+        layout.ride(KEYBOARD, 80f, 0);
+        assertEquals("a rail has nothing more to say", rides + 1, barRides);
+    }
+
     @Test public void theKeyboardHandleFollowsTheFormBothWays() {
         front = Place.workspace(1);
         bar.onFrontChanged();

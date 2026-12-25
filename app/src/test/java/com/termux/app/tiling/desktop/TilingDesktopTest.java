@@ -564,6 +564,10 @@ public class TilingDesktopTest {
         view.setBottom(view.getTop() + 1200);
         assertTrue("the window is still tall", frame(desktop, desktop.stack().focusedPaneId()).getHeight() > 1200);
         assertEquals(room[1] + 1200, desktop.loneBottomOnScreen(), 1f);
+        // Office emulator, 12-25: nor does the glass round it leave the wallpaper bare where the window was.
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        assertEquals(1, desktop.windowOutlinesOnScreen(outlines));
+        assertEquals(room[1] + 1200, outlines[3], 1f);
     }
 
     /**
@@ -3386,6 +3390,23 @@ public class TilingDesktopTest {
             desktop.setSearchGrowthPx(growth, true);
             layTall(view, height + growth);
             assertEquals(bottom + growth, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight());
+        }
+    }
+
+    /** Android's keyboard shortened the room, and for a frame the lower window lay over the upper one. */
+    @Test public void theRoomAndroidsKeyboardTakesIsLeftInThePassThatTakesIt() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        for (int growth : new int[] {-300, 300}) {
+            desktop.roomGrowsInNextPass(growth);
+            layTall(view, view.getHeight() + growth);
+            int[] upper = inRoot(frame(desktop, 1));
+            int[] lower = inRoot(frame(desktop, 2));
+            assertEquals(bottom + view.getHeight() - height, lower[1] + frame(desktop, 2).getHeight());
+            assertTrue("the lower window starts under the upper one",
+                upper[1] + frame(desktop, 1).getHeight() <= lower[1]);
         }
     }
 

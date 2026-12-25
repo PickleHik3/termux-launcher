@@ -32,9 +32,10 @@ public final class AssistantPageRide {
      * off the bar.
      *
      * @param standsOnRowBar the page is in front on a row-form bar (false: uncut)
-     * @param crossing a page crossing runs: never a ride
+     * @param crossing a page crossing runs: never a ride. It writes no room either, so a page a ride
+     *     left reaching past the wall's bottom is still cut to the bar until the crossing lands
      * @param barRides the bar is off its rest on the keyboard's travel
-     * @param laidOutInsetPx the page's inset as last laid out, -1 before its first layout
+     * @param laidOutInsetPx the page's inset as last laid out ({@link PageKeyboardRide#NOT_LAID_OUT} before)
      * @param barTopAbovePx the bar outline's drawn top above the wall's bottom
      */
     public void step(boolean standsOnRowBar, boolean crossing, boolean barRides,
@@ -43,7 +44,8 @@ public final class AssistantPageRide {
         boolean nowRiding = rides && barRides;
         writeRoom = nowRiding != riding;
         riding = nowRiding;
-        cutPx = rides ? PageKeyboardRide.cutPx(laidOutInsetPx, barTopAbovePx) : 0;
+        cutPx = rides || standsOnRowBar && laidOutInsetPx < 0
+            ? PageKeyboardRide.cutPx(laidOutInsetPx, barTopAbovePx) : 0;
     }
 
     /** Whether the last {@link #step} flipped the ride: the room stands for another now. */

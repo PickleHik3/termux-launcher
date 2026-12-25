@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
@@ -66,9 +67,13 @@ public class AssistantPageRideTest {
         assertEquals("the composer stands on the cut", -300f, composer.getTranslationY(), 0f);
         assertEquals("nothing was laid out", top, composer.getTop());
         assertEquals("the thread stays", 0f, chat.thread().getTranslationY(), 0f);
+        View room = (View) chat.thread().getParent();
+        assertEquals("and ends where the lifted foot starts, so none of it shows under the composer",
+            room.getHeight() - 300, room.getClipBounds().bottom);
 
         view.setKeyboardRidePx(0);
         assertEquals(0f, composer.getTranslationY(), 0f);
+        assertNull(room.getClipBounds());
     }
 
     @Test public void theBandChangesOncePerRideAndNeverOnAFrameOfIt() {

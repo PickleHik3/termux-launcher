@@ -2252,7 +2252,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxActivityBottomSpaceView = findViewById(R.id.activity_termux_bottom_space_view);
         mTermuxActivityRootView.setOnApplyWindowInsetsListener(new TermuxActivityRootView.WindowInsetsListener());
         View content = findViewById(android.R.id.content);
-        com.termux.app.place.SystemImeAnimation.install(content, mImeRide,
+        com.termux.app.place.SystemImeAnimation imeAnimation = com.termux.app.place.SystemImeAnimation.install(content, mImeRide,
             new com.termux.app.place.SystemImeAnimation.Host() {
                 @Override public int laidForImePx() { return mLastDispatchedImeBottomPx; }
                 @Override public void writeRide(int offsetPx) { applyDockImeOffset(offsetPx); }
@@ -2262,6 +2262,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             WindowInsetsCompat insetsCompat = WindowInsetsCompat.toWindowInsetsCompat(insets, v);
             mNavBarHeight = insetsCompat.getInsets(Type.systemBars()).bottom;
             noteNavigationSides(insetsCompat.getInsets(Type.navigationBars()));
+            int workspacesFootPx = workspacesFootPx();
             noteRootFitBottom(insetsCompat);
             applyBottomKept(insetsCompat);
             applyAppDrawerEdgeBleed(insetsCompat);
@@ -2303,6 +2304,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mImeRide.owns(), imeBottomPx));
             if (imeBottomPx != mLastDispatchedImeBottomPx) {
                 mLastDispatchedImeBottomPx = imeBottomPx;
+                // Written now, ahead of this traversal's layout: the AI page is laid out for the ride.
+                if (imeAnimation.laidOut()) {
+                    mKeyboardRenderer.apply();
+                    // The windows take their new room in this layout too, not a pass or two later.
+                    if (mControlBarLayout != null) mControlBarLayout.sync();
+                    if (mTilingDesktop != null)
+                        mTilingDesktop.roomGrowsInNextPass(workspacesFootPx - workspacesFootPx());
+                }
                 // The popups in the layer stand above the keyboard; placed after this dispatch.
                 com.termux.app.launcher.popup.LayerPopups popups =
                     com.termux.app.launcher.popup.LayerPopups.of(v);
@@ -6332,9 +6341,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.getLocationOnScreen(location);
         int sideInset = terminalFrameInsetPx(false);
         int verticalInset = terminalFrameInsetPx(true);
-        out.set(location[0] + sideInset, location[1] + verticalInset,
-            location[0] + host.getWidth() - sideInset,
-            location[1] + host.getHeight() - frontPageRoomPx() - verticalInset);
+        int left = location[0];
+        int right = left + host.getWidth();
+        int top = location[1];
+        int bottom = top + host.getHeight() - frontPageRoomPx();
+        if (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()) {
+            // The Workspaces' own view ends where their windows do: on the Dock, or beside it.
+            View workspaces = mTilingDesktop.view();
+            workspaces.getLocationOnScreen(location);
+            left = location[0];
+            right = left + workspaces.getWidth();
+            bottom = location[1] + workspaces.getHeight();
+        }
+        out.set(left + sideInset, top + verticalInset, right - sideInset, bottom - verticalInset);
         return out.width() > 0 && out.height() > 0;
     }
 
@@ -8841,7 +8860,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mLastWallPage == com.termux.app.page.PageKind.HOME;
         }
         @Override public void drawn(float translationPx) {
-            if (mControlBarLayout != null) mControlBarLayout.ride(translationPx);
+            if (mControlBarLayout != null)
+                mControlBarLayout.ride(translationPx, mDockImeLiftPx, systemImeTakePx());
         }
         @Override public boolean othersOwnContainer() {
             return mSheets.isAppDrawerEngaged() || mPicker.isOpen();
@@ -8919,6 +8939,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A side Dock and the windows beside it do not ride the keyboard, so they take the band in
         // this layout: a pass later, they stood a band short, or long, for a frame.
         if (changed && mControlBarLayout != null && mControlBarLayout.isRail()) mControlBarLayout.sync();
+    }
+
+    /**
+     * Where the Workspaces end as last asked for, Android's keyboard counted; only its change says
+     * anything. The host gives up the kept band with the keyboard's take: the root's padding holds it then.
+     */
+    private int workspacesFootPx() {
+        return systemImeTakePx() - mBottomKeptPx
+            + (mControlBarLayout == null ? 0 : mControlBarLayout.workspacesFootPx());
     }
 
     /** How much shorter the system keyboard leaves the root ({@link KeyboardOverlayPolicy#systemImeTakePx}). */
@@ -15020,7 +15049,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // landing lays it out no more.
         int laidOutRoomPx = Integer.MAX_VALUE;
         for (com.termux.app.page.PageKind kind : ROOM_KINDS)
-            laidOutRoomPx = Math.min(laidOutRoomPx, wall.pageBottomInsetPx(kind));
+            laidOutRoomPx = Math.min(laidOutRoomPx, Math.max(0, wall.pageBottomInsetPx(kind)));
         mKeyboardRenderer.setRooms(wall.pageBottomInsetPx(com.termux.app.page.PageKind.HOME),
             home ? wall.pageBottomInsetPx(com.termux.app.page.PageKind.TERMINAL)
                 : frontRoomPx);
@@ -15060,7 +15089,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.assistant.AssistantRideAdapter mAssistantRide =
         new com.termux.app.assistant.AssistantRideAdapter(new AssistantRideBar(),
             new com.termux.app.assistant.AssistantRideSeat(
-                () -> mPaneWallController == null ? null : mPaneWallController.wall()));
+                () -> mPaneWallController == null ? null : mPaneWallController.wall(),
+                () -> (ViewGroup) hotView(R.id.terminal_canvas_band)));
 
     /** What the AI page's ride reads of the bar and the window. */
     private final class AssistantRideBar implements com.termux.app.assistant.AssistantRideAdapter.Bar {
@@ -25970,6 +26000,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.terminal.TerminalCommandPaletteController palette =
                 mSheets.commandPaletteIfBuilt();
             if (palette != null) palette.onBarMoved();
+            com.termux.app.terminal.TerminalSheetController sheet = mSheets.terminalSheetIfBuilt();
+            if (sheet != null && mControlBarLayout != null) sheet.rideFoot(mControlBarLayout.imeRidePx());
         }
     }
 
