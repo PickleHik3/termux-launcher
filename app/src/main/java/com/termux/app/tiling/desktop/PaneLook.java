@@ -213,6 +213,17 @@ public final class PaneLook {
         return Math.round((1f - light) * 255f);
     }
 
+    /**
+     * How much of a ground, 0 to 1, shows behind something of {@code opacity} that shows by {@code shown}, so
+     * that one turns into the other with no dip to what lies under both: with a ground as opaque as it is, the
+     * two together cover the same all the way. None behind what shows whole.
+     */
+    public static float groundBehind(float shown, float opacity) {
+        if (shown >= 1f) return 0f;
+        if (shown <= 0f) return 1f;
+        return (1f - shown) / (1f - Math.min(1f, opacity) * shown);
+    }
+
     /** The rim's width in px: nothing when off or unfocused, else {@code rimDp} (at least 1px). */
     public static int rimWidthPx(boolean focused, boolean rimOn, float rimDp, float density) {
         if (!focused || !rimOn) return 0;

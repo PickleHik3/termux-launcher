@@ -890,8 +890,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return mPosition;
     }
 
-    /** Values {@link #windowOutlinesOnScreen} writes per window: left, top, right, bottom, radius. */
-    public static final int OUTLINE_STRIDE = 5;
+    /** Values {@link #windowOutlinesOnScreen} writes per window: a hole's, as the ground strip reads them. */
+    public static final int OUTLINE_STRIDE = com.termux.app.chrome.WorkspaceGround.HOLE_STRIDE;
 
     @NonNull private final int[] mOutlineAt = new int[2];
     @NonNull private final Outline mOutlineScratch = new Outline();
@@ -994,10 +994,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (count * OUTLINE_STRIDE + OUTLINE_STRIDE > into.length) return count;
             View child = group.getChildAt(i);
             if (child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0f) continue;
-            if (child instanceof PaneFrame && ((PaneFrame) child).fadesOverItsGround()) continue;
+            float ground = child instanceof PaneFrame ? ((PaneFrame) child).groundBehind() : 0f;
+            if (ground >= 1f) continue;
             if (child instanceof PaneFrame || child instanceof FloatFrame) {
                 int at = count * OUTLINE_STRIDE;
-                if (outlineOnScreen(child, into, at) && cutToShown(into, at)) count++;
+                if (outlineOnScreen(child, into, at) && cutToShown(into, at)) {
+                    into[at + 5] = ground;
+                    count++;
+                }
             } else if (child instanceof ViewGroup) {
                 float left = mShownLeft;
                 float right = mShownRight;
@@ -1041,6 +1045,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         into[at + 2] = mOutlineAt[0] + mOutlineRect.right * scaleX;
         into[at + 3] = mOutlineAt[1] + mOutlineRect.bottom * scaleY;
         into[at + 4] = radius * Math.min(scaleX, scaleY);
+        into[at + 5] = 0f;
         return true;
     }
 
@@ -5901,11 +5906,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private int mFlatGround;
 
         /**
-         * Whether this pane fades and the screen's ground shows through as the same glass: a bare window's, with a
-         * picture of its own. At no Blur the ground's tint would be laid twice.
+         * How much of the screen's ground stands behind this pane, 0 to 1. A bare window wears what the screen
+         * round it wears, so as it fades the ground comes in and the two together stay as they were: whole
+         * behind a glass picture, which covers it; by {@link PaneLook#groundBehind} behind a tint, never laid twice.
+         * None behind one that is picked up: it dims to the wallpaper.
          */
-        private boolean fadesOverItsGround() {
-            return mBare && getAlpha() < 1f && mGlass == null && mGlassBlur > 0;
+        private float groundBehind() {
+            float shown = getAlpha();
+            if (!mBare || shown >= 1f || mPaneId == mCarried || mPaneId == mUnfading) return 0f;
+            if (wearsGlassPicture()) return 1f;
+            return PaneLook.groundBehind(shown, Color.alpha(mGround == GROUND_SHELL ? mWornGround : mFlatGround) / 255f);
         }
 
         /** The Blur this frame's glass wears: a Float's raised, a tile's the panes' own. */
@@ -7478,6 +7488,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float roomTop = roomTopPx();
             float roomRight = mDragWidth - getPaddingRight();
             float roomBottom = mDragHeight - roomBottomPx();
+            // Under a bar that fades it comes in as the bar goes.
+            float underBar = hasTabBar() && mBarLine == null ? PaneLook.groundBehind(mBarShown, mTabBar.opacity()) : 0f;
+            if (underBar > 0f && roomRight > roomLeft) {
+                int ground = mDragGround.getColor();
+                mDragGround.setAlpha(Math.round(Color.alpha(ground) * underBar));
+                if (mTabBar.atBottom()) canvas.drawRect(roomLeft, roomBottom, roomRight, mDragHeight, mDragGround);
+                else canvas.drawRect(roomLeft, 0f, roomRight, roomTop, mDragGround);
+                mDragGround.setColor(ground);
+            }
             // Over a bar on its way to or from its title line the pane reaches under the top row.
             float over = topBarOnItsWay() ? barTopNowPx() : 0f;
             if (over > 0f) {

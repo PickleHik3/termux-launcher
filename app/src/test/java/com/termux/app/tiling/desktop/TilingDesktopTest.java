@@ -3971,7 +3971,7 @@ public class TilingDesktopTest {
     /**
      * A bare pane going out of sight behind a Float on its way to full screen left bare wallpaper where it stood,
      * and frosted ground under the bars: a hard edge across the screen. It wears the ground's own glass, so the
-     * ground stands there while it fades. A see-through Look lays its tint once: there the pane stays a hole.
+     * ground stands there while it fades. In a see-through Look, which lays its tint once, it comes in as the pane goes.
      */
     @Test public void aBarePaneFadingBehindAFloatShowsTheGroundItWears() {
         host.motion = true;
@@ -4013,6 +4013,7 @@ public class TilingDesktopTest {
             float alpha = slides(desktop).get(0).leaving().get(0).getAlpha();
             assertTrue("the pane behind fades, " + alpha, alpha > 0.02f && alpha < 0.98f);
             assertEquals("holes, Blur " + dp, dp == 0 ? 2 : 1, desktop.windowOutlinesOnScreen(outlines));
+            if (dp == 0) assertGroundBehind(alpha, outlines[5]);
             landSlides();
             idle();
             assertTrue(desktop.setFrontFullScreen(false));
@@ -4020,9 +4021,40 @@ public class TilingDesktopTest {
             idle();
             assertEquals("holes on the way back, Blur " + dp, dp == 0 ? 2 : 1,
                 desktop.windowOutlinesOnScreen(outlines));
+            if (dp == 0) assertGroundBehind(frame(desktop, 1).getAlpha(), outlines[5]);
             landSlides();
             idle();
             assertFalse("the window behind is bare all the way: " + told, told.contains(false));
+            desktop.windowOutlinesOnScreen(outlines);
+            assertEquals("at rest it wears its own", 0f, outlines[5], 0f);
+        }
+    }
+
+    private static void assertGroundBehind(float alpha, float ground) {
+        assertTrue("ground behind a pane at " + alpha + ": " + ground, ground >= 1f - alpha - 0.01f && ground < 1f);
+    }
+
+    /** The bar thinned out before anything lay under it: a dark strip along the pane's top as it went to full screen. */
+    @Test public void aBarThatFadesLeavesThePanesTintUnderIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        assertTrue(desktop.setFrontFullScreen(true));
+        int tint = 0x99FFFFFF;
+        ((android.graphics.Paint) fieldOf(pane, "mDragGround")).setColor(tint);
+        ((ViewGroup) pane).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        for (float t : new float[] {0.2f, 0.4f, 0.6f}) {
+            holdAt(desktop, t);
+            float shown = pane.barShown();
+            assertTrue("the bar fades: " + shown, shown > 0.05f && shown < 0.95f);
+            android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+                Math.round(pane.shownWidth()), Math.round(pane.shownHeight()), android.graphics.Bitmap.Config.ARGB_8888);
+            pane.draw(new android.graphics.Canvas(drawn));
+            int least = Math.min(0x99, Math.round(255f * pane.mTabBar.opacity()));
+            for (int y = 4; y < pane.getPaddingTop() + 20; y++) {
+                assertTrue("row " + y + " at " + t + ", bar " + shown, android.graphics.Color.alpha(
+                    drawn.getPixel(drawn.getWidth() / 2, y)) >= least - 2);
+            }
         }
     }
 

@@ -214,6 +214,25 @@ public class WorkspaceGroundTest {
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
     }
 
+    /** A window that fades: the ground comes in where it stands, and not under the window over it. */
+    @Test
+    public void behindAWindowThatFadesTheTintComesIn() {
+        float[] ground = {0.5f};
+        strip.setStackHoles(into -> {
+            into[0] = 20f; into[1] = 20f; into[2] = 80f; into[3] = 120f; into[4] = 10f; into[5] = ground[0];
+            into[6] = 40f; into[7] = 40f; into[8] = 60f; into[9] = 60f; into[10] = 0f; into[11] = 0f;
+            return 2;
+        });
+        strip.setStackPosition(1f, false);
+        Bitmap drawn = draw();
+        assertEquals("half of it", 0x66, alphaAt(drawn, 50, 90), 1);
+        assertEquals("the window over it shows the wallpaper", 0, alphaAt(drawn, 50, 50));
+        assertEquals("round it the tint is laid once", 0xCC, alphaAt(drawn, 10, 70));
+        ground[0] = 0.75f;
+        strip.followHoles();
+        assertEquals("more as the window goes on fading", 0x99, alphaAt(draw(), 50, 90), 1);
+    }
+
     /**
      * More windows than the GPU clips by itself are erased from the tint's layer, not clipped:
      * each is still a hole with its round corners, and the gaps between them keep the tint.
@@ -257,7 +276,7 @@ public class WorkspaceGroundTest {
         // Two windows in the stack (0..160), three chrome cards below it.
         screen.strip.setStackHoles(into -> {
             into[0] = 5f; into[1] = 5f; into[2] = 45f; into[3] = 150f; into[4] = 6f;
-            into[5] = 55f; into[6] = 5f; into[7] = 95f; into[8] = 150f; into[9] = 6f;
+            into[6] = 55f; into[7] = 5f; into[8] = 95f; into[9] = 150f; into[10] = 6f;
             return 2;
         });
         for (int i = 0; i < 3; i++) screen.strip.setChromeCard(screen.add(5 + i * 32, 170, 28, 20), 4f, true);
@@ -279,7 +298,7 @@ public class WorkspaceGroundTest {
     public void overlappingWindowsAreOneHole() {
         strip.setStackHoles(into -> {
             into[0] = 10f; into[1] = 10f; into[2] = 60f; into[3] = 100f; into[4] = 0f;
-            into[5] = 40f; into[6] = 50f; into[7] = 90f; into[8] = 140f; into[9] = 0f;
+            into[6] = 40f; into[7] = 50f; into[8] = 90f; into[9] = 140f; into[10] = 0f;
             return 2;
         });
         strip.setStackPosition(1f, false);
@@ -502,7 +521,7 @@ public class WorkspaceGroundTest {
         // Two framed windows, a margin between them at y 70..80, the Dock below the Workspaces' view.
         screen.strip.setStackHoles(into -> {
             into[0] = 0f; into[1] = 0f; into[2] = 100f; into[3] = 70f; into[4] = 0f;
-            into[5] = 0f; into[6] = 80f; into[7] = 100f; into[8] = 150f; into[9] = 0f;
+            into[6] = 0f; into[7] = 80f; into[8] = 100f; into[9] = 150f; into[10] = 0f;
             return 2;
         });
         View dock = screen.add(10, 165, 80, 30);
