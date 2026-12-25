@@ -29,6 +29,7 @@
     <string name="bw_glance_sample_event">Revisión de diseño</string>
     <string name="bw_glance_cd_weather">%1$s grados</string>
     <string name="terminal_widget_ended">La sesión terminó. Toca para empezar otra.</string>
+    <string name="terminal_widget_outline">Contorno</string>
     <string name="terminal_widget_remove_title">¿Quitar Terminal?</string>
     <string name="terminal_widget_remove_running_message">Todavía hay algo en marcha en esta terminal.</string>
     <string name="terminal_widget_remove">Quitar</string>

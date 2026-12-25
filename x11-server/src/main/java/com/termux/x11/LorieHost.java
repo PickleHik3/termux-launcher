@@ -92,9 +92,18 @@ public class LorieHost extends ContextWrapper {
         if (instance == this) instance = null;
         // The preferences stay: the page's view outlives its host (the wall keeps the Display
         // place whether or not a display can run there) and measures itself through them.
+        dropInputHandler();
+        view = null;
+    }
+
+    /**
+     * Upstream's MainActivity destroys its handler with itself. Android's InputManager holds a handler
+     * until then, and the handler this host and the activity it calls back.
+     */
+    private void dropInputHandler() {
+        if (mInputHandler != null) mInputHandler.onDestroy();
         mInputHandler = null;
         mInjector = null;
-        view = null;
     }
 
     /**
@@ -134,11 +143,10 @@ public class LorieHost extends ContextWrapper {
     public void setLorieView(@Nullable LorieView view) {
         LorieView previous = this.view;
         this.view = view;
+        // The page may have gone, but its view may still get window-focus and preference
+        // callbacks; they must find no handler, because the handler reaches for the view.
+        dropInputHandler();
         if (view == null) {
-            // The page went away but its view may still get window-focus and preference
-            // callbacks; they must find no handler, because the handler reaches for the view.
-            mInputHandler = null;
-            mInjector = null;
             if (previous != null) {
                 previous.setOnTouchListener(null);
                 previous.setOnHoverListener(null);

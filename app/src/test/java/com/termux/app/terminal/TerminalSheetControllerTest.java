@@ -311,7 +311,7 @@ public class TerminalSheetControllerTest {
     /** As Android's keyboard went, the search strip was drawn over the Dock's buttons for a frame. */
     @Test
     public void aFootPanelIsDrawnAtTheTerminalsNewFootBeforeItIsLaidOutThere() {
-        FakeSheetHost host = new FakeSheetHost();
+        FakeSheetHost host = new FakeSheetHost().inWindow();
         TerminalSheetController sheet = new TerminalSheetController(host);
         ViewGroup stack = host.findView(R.id.terminal_sheet_stack);
         sheet.show("", new TextView(host.context()), false, null, null, false,
@@ -329,7 +329,7 @@ public class TerminalSheetControllerTest {
     /** A Dock on the side with a column for one state of the keyboard: the open search strip kept its width, across it. */
     @Test
     public void anOpenFootPanelTakesTheTerminalsNewWidth() {
-        FakeSheetHost host = new FakeSheetHost();
+        FakeSheetHost host = new FakeSheetHost().inWindow();
         TerminalSheetController sheet = new TerminalSheetController(host);
         sheet.show("", new TextView(host.context()), false, null, null, false,
             TerminalSheetController.Placement.terminalFoot());
@@ -411,7 +411,7 @@ public class TerminalSheetControllerTest {
     @Test
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void aDrawerScrimFollowsTheTerminalCorners() {
-        FakeSheetHost host = new FakeSheetHost();
+        FakeSheetHost host = new FakeSheetHost().inWindow();
         host.terminalCornerRadiusPx = 30f;
         TerminalSheetController sheet = new TerminalSheetController(host);
 
@@ -555,6 +555,13 @@ public class TerminalSheetControllerTest {
             plane.addView(stack);
             root.addView(plane);
             layout();
+        }
+
+        /** Puts the sheet in a window, whose layouts it follows. */
+        FakeSheetHost inWindow() {
+            Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(root);
+            layout();
+            return this;
         }
 
         void layout() {

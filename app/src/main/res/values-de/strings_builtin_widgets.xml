@@ -29,6 +29,7 @@
     <string name="bw_glance_sample_event">Design-Review</string>
     <string name="bw_glance_cd_weather">%1$s Grad</string>
     <string name="terminal_widget_ended">Sitzung beendet. Tippe, um eine neue zu starten.</string>
+    <string name="terminal_widget_outline">Umriss</string>
     <string name="terminal_widget_remove_title">Terminal entfernen?</string>
     <string name="terminal_widget_remove_running_message">In diesem Terminal läuft noch etwas.</string>
     <string name="terminal_widget_remove">Entfernen</string>

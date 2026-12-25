@@ -701,7 +701,7 @@ public final class TerminalSheetController
         mStackHost = stack;
         // The keyboard lays out after the sheet asks for it, and it can also be raised or dropped
         // while a sheet is up, so the inset is recomputed on every pass rather than only on show().
-        host.getViewTreeObserver().addOnGlobalLayoutListener(this::applyPlaneInsets);
+        com.termux.app.window.LayoutWatch.follow(host, this::applyPlaneInsets);
         stack.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeFoot());
         applyPlaneInsets();
         return true;

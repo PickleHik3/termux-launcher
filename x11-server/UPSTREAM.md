@@ -11,7 +11,8 @@ build from the same steps exports the same symbols as the CI one), so 32-bit pho
 The four were rebuilt locally on 2026-11-21 with the workflow's exact steps and NDK r29
 (29.0.14206865) for the chunked clipboard-picture change to 0004, and again the same way on
 2026-12-09 for 0005 (the frame tick at rest) and on 2026-12-23 for 0006 (drawing only what
-changed) and 0007 (flushing only the drawn lines), with the pin unchanged.
+changed) and 0007 (flushing only the drawn lines), and on 2026-12-25 for 0008 (stopping the
+renderer with its view), with the pin unchanged.
 
 - upstream: <https://github.com/termux/termux-x11> (GPLv3, the licence this app already ships under)
 - upstream commit: `9df8b767645aa0d0a2f2576767449df55b41962f` (2026-09-04)
@@ -57,7 +58,8 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   generic-motion and captured-pointer listeners on the view, sets the view's `Callback` so the
   handler learns the input transform as the viewport changes, and reloads the handler's
   preferences; `handleKey` hands hardware keys to the sender. Both were missing in the first
-  vendoring — the display drew but nothing on it could be touched.
+  vendoring — the display drew but nothing on it could be touched. It destroys the handler it had,
+  as `release()` does: Android's `InputManager` holds a handler until its `onDestroy()`.
 - **`LorieView`**: `MainActivity` → `LorieHost`, and its `activity` field is nullable and no
   longer final. Upstream can never see a null host — its activity exists for the life of its
   process — but the launcher inflates this view as a page of the pane wall, which can happen
@@ -116,6 +118,8 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   drops it. Both it and `requestClipboard` return early when `connected()` is false, and
   `connected()` itself now checks the pointer — a wall page is asked after it has left its
   window, where upstream's view is already gone with its activity.
+- **`LorieView.clipboard` comes from the application**, not the view's activity: Android keeps hold
+  of a manager that was listened to, and an activity's own manager keeps the activity.
 - **`LorieView.lastClipboardTimestamp` starts at 0**, not at `System.currentTimeMillis()`.
   `checkForClipboardChange` announces a clip only when its timestamp is newer than the last
   one announced, and upstream's initial value of "now" silently excludes every clip copied
@@ -150,12 +154,14 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   connection always hears the size (`triggerCallback` follows every connect). The cost: a size
   an X client sets for itself (`xrandr`) is no longer put back by the next unrelated measure,
   only by a real change of the view's size.
-- **`LorieView.onAttachedToWindow` makes a new native context when it finds none** (and
+- **`LorieView.onAttachedToWindow` makes the native context, and nothing else does** (and
   `NativeContextState`, new, holds the two pure decisions so a JVM test can pin them). Upstream
   builds the context in the initializer and `onDetachedFromWindow` destroys it, which is fine for
   a view made per activity. The launcher reuses one view (closing the Display tile parks it, the
   wall hands it to a tile), so after the first detach the context stayed zero: surface and
-  connection went nowhere and the tile drew black. The attach now calls `nativeInit()` again, hands
+  connection went nowhere and the tile drew black. And a view that never reached a window (its
+  activity was relaunched first) was never detached either, so its renderer thread and its activity
+  stayed. The attach calls `nativeInit()`, hands
   over a surface the holder already has, and forgets the last window change; the controller
   connects and reloads preferences as on a first connect. Native calls the view makes with a zero
   context are skipped with one warning (`live()`), and `canTakeConnection()` lets the controller
@@ -232,6 +238,13 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   merge: a new GPU write to the root must set that flag and go through that queue, or hold the flag
   itself until its fence fires.
   Native only, like 0005.
+- **`ci/x11-patch/0008-stop-the-renderer-with-its-view.patch`** makes `Renderer::init()` and
+  `destroy()` go by `thread`, set by the caller, where upstream goes by `ctx`, set by the renderer
+  thread once EGL is up. A view detached before that was freed under its running thread, and the next
+  one hung Android's main thread (a reload of the look attaches the page's view twice within
+  milliseconds). The loop also holds `stateLock` from its first check, and `destroy()` releases the
+  view, its class and the `ImageReader`, which upstream keeps. On a nightly merge: whatever `init()`
+  makes is released after the join in `destroy()`, not at the end of the thread. Native only, like 0005.
 
 ## `loader/`
 
@@ -295,6 +308,9 @@ stays off so the two fingers belong to the X client.
   `InputMode` itself, the preference and its stored values are untouched: the mode a user picks is
   still 2. `SimulatedTouchInputStrategy` is kept in `InputStrategyInterface`, unused, so the file
   stays diffable against upstream.
+- **`input/TouchInputHandler.GestureListener.clearPinchZoomFocus`** (new) is what both timers at the end
+  of a pinch call: the page can go, and its view with it, before they run. Upstream's view lasts as
+  long as its activity.
 - **`input/TouchInputHandler.handleTouchEvent`** logs one line per `ACTION_DOWN` under the tag
   `X11TouchMode` — the event's source, its tool type and the strategy about to read it. It is a
   diagnostic for a reported landscape bug where the display behaves as if it were in Trackpad

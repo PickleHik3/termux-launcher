@@ -210,6 +210,7 @@ public final class ControlBarLayout {
     /** {@link #keyboardGoingDown} as {@link #ride} last saw it. */
     private boolean mGoingDownSeen;
     private boolean mSyncPosted;
+    private boolean mReleased;
     /** A pane is full screen (#426): the Workspaces reach over the bar's room. */
     private boolean mFullScreen;
     /** The stack's translation on the last frame it was drawn: what the bar rides on. */
@@ -254,7 +255,7 @@ public final class ControlBarLayout {
         View.OnLayoutChangeListener relaid = (v, l, t, r, b, ol, ot, or, ob) -> {
             if (t != ot || b != ob) mRelaid = true;
         };
-        bar.view().getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        com.termux.app.window.LayoutWatch.follow(bar.view(), () -> {
             if (!mRelaid) return;
             mRelaid = false;
             rideAgain();
@@ -792,6 +793,14 @@ public final class ControlBarLayout {
         strip.setLayoutParams(params);
     }
 
+    /**
+     * The bar's activity is going. {@code recreate()} keeps the window, so a pass still posted would
+     * find the next activity's views in it, and dress that keyboard for this one.
+     */
+    public void release() {
+        mReleased = true;
+    }
+
     /** Asks for {@link #sync} after this frame, once. */
     public void post() {
         if (mSyncPosted) return;
@@ -885,6 +894,7 @@ public final class ControlBarLayout {
     /** Lays the bar, the Workspaces and the pages out for the form now; only what changed. */
     public void sync() {
         mSyncPosted = false;
+        if (mReleased) return;
         // What this pass lays out for: ride() posts the next pass only when going down flips.
         mGoingDownSeen = keyboardGoingDown();
         if (mGoingDownSeen) mBar.onKeyboardLeaving();

@@ -41,8 +41,8 @@ final class FlowDock {
     private static final int ROW_DP = 52;
     private static final int LETTERS_DP = 26;
     private static final int STATUS_DP = 36;
-    /** The most pins drawn: a sixth of a phone's width each is the least that reads as an app. */
-    static final int MOST_PINS = 6;
+    /** The most pins drawn: what the Dock itself shows on one page of a narrow phone. */
+    static final int MOST_PINS = 7;
 
     private FlowDock() {}
 

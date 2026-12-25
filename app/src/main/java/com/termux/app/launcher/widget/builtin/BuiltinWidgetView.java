@@ -89,6 +89,10 @@ public abstract class BuiltinWidgetView extends FrameLayout
         @androidx.annotation.DrawableRes public int icon;
         /** A muted line under the field's title, or null for none. */
         @Nullable public CharSequence summary;
+        /** While the setting {@link #whileKey} holds {@link #whileValue}, this is the fallback. */
+        @Nullable private String whileKey;
+        @Nullable private String whileValue;
+        @Nullable private String whileFallback;
 
         /** This field with a leading glyph in its card. */
         @NonNull public ConfigField withIcon(@androidx.annotation.DrawableRes int icon) {
@@ -149,8 +153,34 @@ public abstract class BuiltinWidgetView extends FrameLayout
 
         /** This field, shown only while the field {@code key} holds {@code value}. */
         @NonNull public ConfigField shownWhen(@NonNull String key, @NonNull String value) {
-            return new ConfigField(this.key, label, type, fallback, options, tiles, key, value,
-                secondKey).withIcon(icon).withSummary(summary);
+            ConfigField shown = new ConfigField(this.key, label, type, fallback, options, tiles, key,
+                value, secondKey).withIcon(icon).withSummary(summary);
+            shown.whileKey = whileKey;
+            shown.whileValue = whileValue;
+            shown.whileFallback = whileFallback;
+            return shown;
+        }
+
+        /**
+         * This field, with {@code fallback} where none is stored while the setting {@code key}
+         * holds {@code value}: a switch that starts elsewhere on another kind of card.
+         */
+        @NonNull public ConfigField fallbackWhile(@NonNull String key, @NonNull String value,
+                                                  @NonNull String fallback) {
+            whileKey = key;
+            whileValue = value;
+            whileFallback = fallback;
+            return this;
+        }
+
+        /** Whether the fallback moves with another setting ({@link #fallbackWhile}). */
+        public boolean fallbackMoves() { return whileKey != null; }
+
+        /** What the field holds where none is stored, among {@code settings}. */
+        @NonNull public String fallbackIn(@NonNull android.os.Bundle settings) {
+            return whileKey != null && whileFallback != null
+                && java.util.Objects.equals(settings.getString(whileKey), whileValue)
+                ? whileFallback : fallback;
         }
 
         /** Whether the field shows while the sheet's fields hold {@code values}. */

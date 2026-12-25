@@ -447,6 +447,12 @@ public final class X11WindowList {
         in = null;
         if (s != null) {
             try {
+                // Closing alone leaves the worker in its read, holding its listener and the connection.
+                s.shutdownInput();
+            } catch (IOException ignored) {
+                // The display ended it first.
+            }
+            try {
                 s.close();
             } catch (IOException ignored) {
                 // Already gone.

@@ -85,3 +85,8 @@ Bare, it draws a hairline at its edge in its measured ink, at the least alpha th
 the wallpaper: with no card, and a palette ground that may be see-through, an idle prompt would
 leave nothing to show where the widget is. The hairline is drawn over the pane, which fills the
 card with its own ground.
+
+**Amended 2026-12-25.** The Terminal's hairline is a switch of its own, Outline, on its edit card, for
+the card and for Bare. Until it is moved it follows the background (on while Bare, off on a card), and
+put back where that stands it follows it again. It is measured on the terminal's ground as worn, not
+on the wallpaper alone: a dark palette on a light card would swallow the card's ink.

@@ -283,4 +283,17 @@ public class GlassServiceBeneathTest {
         rest();
         assertEquals(GlassRoute.EFFECT, glass.route("palette"));
     }
+
+    @Test
+    public void theLayoutsOfAWindowHandedOnNoLongerTellTheServiceBefore() {
+        View dock = dock();
+        under(dock, surface("card", GlassEntry.PRIORITY_DOCK, 0, 700, 800, 100));
+        rest();
+        assertEquals(GlassRoute.EFFECT, glass.route("dock"));
+        // recreate() keeps the window: the next activity installs its own service in it.
+        GlassService.install(root.getRootView(), new GlassService(null));
+        beneath.clear();
+        rest();
+        assertEquals("the replaced service still looks at the window", GlassRoute.EFFECT, glass.route("dock"));
+    }
 }

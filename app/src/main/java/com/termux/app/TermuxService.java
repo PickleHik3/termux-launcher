@@ -850,6 +850,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         mAppShellExitListeners.put(shell, onExit);
     }
 
+    /** Drops what {@link #notifyOnAppShellExit} registered for {@code shell}: whoever asked is going. */
+    public void forgetAppShellExit(@NonNull AppShell shell) {
+        mAppShellExitListeners.remove(shell);
+    }
+
     /**
      * Callback received when a TermuxTask finishes.
      */

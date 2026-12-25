@@ -54,8 +54,8 @@ glossary file to read for it.
   `apk-store` gives an older build to measure beside this one. At the third fix to one state, list all
   that writes and reads it and give it one owner.
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
-  (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
-  `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
+  (`scripts/touched-tests.sh v2-redesign` prints the filters); `scripts/suite-summary.py` lists what
+  failed. The full suite is `scripts/full-suite.sh`. Before asking for a review, run `scripts/contract-tests.sh`
   (`--regenerate` after a settings declaration changes).
 - A test earns its place by going red on a regression no other test catches. A bug fix gets one,
   at the seam where the bug lived, red before the fix (that is also the failing test

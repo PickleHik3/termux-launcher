@@ -19,6 +19,10 @@
 #                   edit mode, on a card of its strip (global wallpaper home workspace dock keyboard)
 #                   and the page named on its tab: edit workspace Shape
 #   shot NAME       screenshot to $OUT/NAME.png, prints the path
+#   film NAME 'CMD' run CMD as sh does ('launcherctl pane open', 'launcherctl action run overview.toggle') with
+#                   animations 4 times slower and film it: a sheet of the motion in $OUT/NAME/sheet.png,
+#                   every frame beside it. A file instead of CMD is touches for `ad play`. This is for how
+#                   motion looks; frame times are pong's to tell
 #   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (1-2 min)
 #   smoke edit [light|dark|large]
 #                   the same for edit mode: every page of every card on its strip, top and end, in
@@ -29,7 +33,7 @@
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
 # ad). The default APK is this checkout's debug x86_64 build (gradle-slot :app:assembleDebug).
 set -u
-usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -gt 0 ] || usage
 SLOT=${SLOT:?name the emulator slot you leased: SLOT=omen scripts/app-driver.sh ...}
 PKG=${PKG:-com.termux} OUT=${OUT:-/tmp/trmx-shots/$SLOT}
@@ -119,6 +123,16 @@ term() {
 }
 # Fails when the log could not be read, too.
 no_crash() { local o; o=$(a shell 'logcat -d -b crash && echo read-ok' 2>/dev/null); [[ $o == *read-ok* && $o != *"$PKG"* ]]; }
+film() { # <name> <command or file of touches>
+    local was said how=(runas "$PKG" "$2")
+    [ ! -f "$2" ] || how=(play "$2")
+    was=$(a shell settings get global animator_duration_scale) || die "could not read the animation speed"
+    # Whatever ends the film, the speed goes back to what it was.
+    trap 'a shell settings '"$([ "$was" = null ] && echo delete global animator_duration_scale || echo put global animator_duration_scale "$was")"' >/dev/null' EXIT
+    a shell settings put global animator_duration_scale 4 || die "could not slow the animations"
+    said=$(a frames 5 "$OUT/$1" -- "${how[@]}" 2>&1) || die "no film: $said"
+    tail -1 <<<"$said"
+}
 smoke() {
     a logclear >/dev/null 2>&1
     home; step "home" $?; shot 1-home
@@ -219,6 +233,7 @@ ready|home|drawer|settings) "$1" ;;
 edit)   edit "${2:-}" "${3:-}" ;;
 run)    : "${2:?ID}"; run "$(printf '%q ' "${@:2}")" ;;
 sh)     tshell "${2:?CMD}" ;;
+film)   : "${2:?NAME}" "${3:?CMD}"; film "$2" "$3" ;;
 term)   term "${2:?CMD}" ;;
 shot)   shot "${2:?NAME}" ;;
 done)
