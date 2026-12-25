@@ -1131,6 +1131,12 @@ public final class ControlBarLayout {
         return Math.round(mDrawnBottomAbovePx) + roomPx(mBar.form());
     }
 
+    /** How far above its rest Android's keyboard has the bar on this frame, px; below 0 while that comes up. */
+    public float imeRidePx() {
+        return mImeLiftPx == 0f || !mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx) ? 0f
+            : mDrawnBottomAbovePx - settledBottomPx(marginPx());
+    }
+
     /** The bar, the stack or the host was laid out again: the bar rides the stack's last frame from there. */
     private void rideAgain() {
         if (mBar.view().getHeight() <= 0 && mSearch == null) return;

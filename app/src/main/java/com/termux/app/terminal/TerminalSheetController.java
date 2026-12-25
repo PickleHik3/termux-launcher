@@ -749,6 +749,16 @@ public final class TerminalSheetController
         setBottomInset(mStackHost, inset);
     }
 
+    /**
+     * The Dock is drawn {@code upPx} above its rest, on Android's keyboard: a panel at the terminal's
+     * foot stands on the Dock and moves with it.
+     */
+    public void rideFoot(float upPx) {
+        if (mStackHost == null) return;
+        float ty = mFootCards > 0 ? -upPx : 0f;
+        if (mStackHost.getTranslationY() != ty) mStackHost.setTranslationY(ty);
+    }
+
     /** Re-lays every open drawer against the terminal area as it is now. */
     private void placeLeadingCards() {
         for (Sheet sheet : mStack) {

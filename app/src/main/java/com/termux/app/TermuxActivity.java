@@ -6333,9 +6333,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.getLocationOnScreen(location);
         int sideInset = terminalFrameInsetPx(false);
         int verticalInset = terminalFrameInsetPx(true);
-        out.set(location[0] + sideInset, location[1] + verticalInset,
-            location[0] + host.getWidth() - sideInset,
-            location[1] + host.getHeight() - frontPageRoomPx() - verticalInset);
+        int left = location[0];
+        int top = location[1];
+        int bottom = top + host.getHeight() - frontPageRoomPx();
+        if (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()) {
+            // The Workspaces' own view ends where their windows do, on the Dock.
+            View workspaces = mTilingDesktop.view();
+            workspaces.getLocationOnScreen(location);
+            bottom = location[1] + workspaces.getHeight();
+        }
+        out.set(left + sideInset, top + verticalInset, left + host.getWidth() - sideInset,
+            bottom - verticalInset);
         return out.width() > 0 && out.height() > 0;
     }
 
@@ -25972,6 +25980,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.terminal.TerminalCommandPaletteController palette =
                 mSheets.commandPaletteIfBuilt();
             if (palette != null) palette.onBarMoved();
+            com.termux.app.terminal.TerminalSheetController sheet = mSheets.terminalSheetIfBuilt();
+            if (sheet != null && mControlBarLayout != null) sheet.rideFoot(mControlBarLayout.imeRidePx());
         }
     }
 

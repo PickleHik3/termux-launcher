@@ -285,6 +285,28 @@ public class TerminalSheetControllerTest {
         assertEquals(Gravity.BOTTOM | Gravity.LEFT, card.gravity);
     }
 
+    /** Android's keyboard carries the Dock past it: the panel standing on the Dock goes along, a card does not. */
+    @Test
+    public void aFootPanelRidesWithTheDock() {
+        FakeSheetHost host = new FakeSheetHost();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        ViewGroup stack = host.findView(R.id.terminal_sheet_stack);
+
+        sheet.show("", new TextView(host.context()), false, null, null, false,
+            TerminalSheetController.Placement.terminalFoot());
+        sheet.rideFoot(120f);
+        assertEquals(-120f, stack.getTranslationY(), 0f);
+        sheet.rideFoot(0f);
+        assertEquals(0f, stack.getTranslationY(), 0f);
+
+        host = new FakeSheetHost();
+        sheet = new TerminalSheetController(host);
+        sheet.show("Name", new TextView(host.context()));
+        sheet.rideFoot(120f);
+        assertEquals("a card keeps its place", 0f,
+            host.findView(R.id.terminal_sheet_stack).getTranslationY(), 0f);
+    }
+
     /** A list panel has no height of its own to wrap, so it takes the terminal's. */
     @Test
     public void aFillHeightFootPanelTakesTheWholeTerminal() {
