@@ -25,7 +25,9 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
    - *Display*: what is read. Dark glass, everything on it in the tube's one colour.
    - *Cabinet*: the frame round a pane.
 3. **It follows the slide.** `RetroCaseSkin#share` is 0 on Home and 1 on a Workspace, from the same
-   place the veil's fade came from, and the pieces fade over the glass by it. Home's Dock and
+   place the veil's fade came from, and the pieces fade over the glass by it. `RetroStage`, one per
+   window, holds the skin and both veils and moves them together; the activity tells it when the
+   stack moves and when the setting or the theme may have changed, and is told what to ink again. Home's Dock and
    widgets stay glass; a Float there keeps its cabinet.
    The Dock's ink is chosen on its glass, which says nothing of the plastic: a pale ink over a dark
    wallpaper is unreadable on a light case. So `BarDrawKit#followCase` turns the bar's own ink and

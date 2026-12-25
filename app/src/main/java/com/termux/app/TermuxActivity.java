@@ -1963,7 +1963,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.chrome.RetroCaseSkin retroCase() {
-            return TermuxActivity.this.retroCase();
+            return mRetro.skin();
         }
 
         @Nullable @Override public com.termux.app.glass.GlassService glassService() {
@@ -2092,8 +2092,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // The window made room for the keyboard: the Dock stands under it only now.
                 if (belowBar() != mGroundInkBelowBar) syncGroundInk();
             }
-            if (mRetroVeil != null) mRetroVeil.followBehind();
-            if (mRetroGround != null) mRetroGround.followBehind();
+            mRetro.followBehind();
         });
         mPages.setHomeDefault(() -> mPaneWallController != null
             && mPaneWallController.goToHomePageOne(isVisible()));
@@ -5368,8 +5367,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void armWorkspaceGround() {
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         boolean on = (strip != null && strip.getVisibility() == View.VISIBLE && strip.followsHoles())
-            || (mRetroVeil != null && mRetroVeil.followsBehind())
-            || (mRetroGround != null && mRetroGround.followsBehind());
+            || mRetro.followsBehind();
         if (mFrames.isArmed(com.termux.app.window.FrameStep.WORKSPACE_GROUND) != on) {
             mFrames.arm(com.termux.app.window.FrameStep.WORKSPACE_GROUND, on);
         }
@@ -5484,7 +5482,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             strip.setBareGlassAlpha(Math.round(glassFrom + (glassTo - glassFrom) * t));
             // The bars across the top lay the ground whole for a bare window, lighter otherwise.
             strip.setStackBareAmount(barsFrom + (barsTo - barsFrom) * t);
-            syncRetroGround();
+            mRetro.syncBare();
         });
         fade.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
@@ -5528,7 +5526,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setBareGlassAlpha(bare != null ? 255 : 0);
         strip.setChromeSeesWindow(window != null, window != null ? window.ground : 0);
         dressBareGlass(strip);
-        syncRetroGround();
+        mRetro.syncBare();
         // The holes follow the windows on every frame while the strip draws around them: a bare
         // window's glass is drawn even at no Wallpaper tint, so a split's frames moving show it.
         armWorkspaceGround();
@@ -7146,10 +7144,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return mTilingLinuxContent.focusedLinuxId();
                 }
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
-                    com.termux.app.chrome.RetroCase worn = retroCase().worn();
-                    if (worn == null || mDrawerTypes || mTilingDesktop == null
-                        || !mTilingDesktop.isWorkspaceInFront()) return null;
-                    return com.termux.app.terminal.inappkeyboard.ScreenColours.of(worn);
+                    boolean front = !mDrawerTypes && mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront();
+                    return front ? mRetro.keyboardColours() : null;
                 }
                 @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
                 @Override public boolean keyboardStands() {
@@ -9533,8 +9529,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
         if (carry != null) carry.drop();
         mChrome.onTrimMemory();
-        if (mRetroVeil != null) mRetroVeil.followBehind();
-        if (mRetroGround != null) mRetroGround.followBehind();
+        mRetro.followBehind();
         clearInAppKeyboardBackdrop();
         // Under this pressure the kept keyboard glass goes too, and the frame it still points at.
         mInAppKeyboardBackdropDrawable = null;
@@ -11346,7 +11341,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A row of the control bar's card wears the bar's ink, on the bar's glass.
         boolean onBar = mAzScrubRowView == mAzJoinedRowView && mControlBar != null;
         if (onBar) {
-            letterInk = joinedLettersInk();
+            letterInk = mRetro.skin().inkOn(controlBarInk());
             glass = null;
         }
         if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
@@ -14673,16 +14668,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         forgetPageLayouts();
     }
 
-    /** The ink of the letters on the bar's card: the bar's own, or the print of the case it is dressed as. */
-    @androidx.annotation.ColorInt
-    private int joinedLettersInk() {
-        return retroCase().inkOn(controlBarInk());
-    }
-
-    /** The joined letters wear the bar's ink, chosen on the page's face as the bar's own is. */
+    /** The joined letters wear the bar's ink, chosen on the page's face as the bar's own is, or its case's print. */
     private void syncAzJoinedRowInk() {
         if (mAzJoinedRowView == null || mControlBar == null || mAzScrubRowView != mAzJoinedRowView) return;
-        int ink = joinedLettersInk();
+        int ink = mRetro.skin().inkOn(controlBarInk());
         if (mAzJoinedRowView.getCurrentTextColor() != ink) mAzJoinedRowView.setTextColor(ink);
         mAzJoinedRowView.setGlassBackdrop(Color.TRANSPARENT);
     }
@@ -19429,123 +19418,49 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Push the cursor trail style and the terminal effect into the pane controller (kitty.conf
      * {@code custom_shaders} still wins for the trail inside it), and the effect's screen over the
-     * whole Workspace ({@link com.termux.app.chrome.RetroVeilView}). Called when the controller is
+     * whole Workspace ({@link com.termux.app.chrome.RetroStage}). Called when the controller is
      * created, from edit mode's live preview and from {@link #reloadActivityStyling}.
      */
     private void applyTrailStyleAndRetroEffect() {
         if (mPreferences == null)
             return;
-        // Before Android 13 no effect is drawn, so nothing is dressed for one either.
-        String retroEffect = com.termux.app.terminal.PaneRetroEffect.available()
-            ? mPreferences.getTerminalRetroEffect() : com.termux.app.terminal.PaneRetroStyle.NONE.id();
-        // The Material CRT glows in the theme's primary: read before any screen is built with it.
-        com.termux.app.terminal.PaneRetroStyle.setMaterialPrimary(
-            com.google.android.material.color.MaterialColors.getColor(this,
-                androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4));
-        com.termux.app.chrome.RetroVeilView veil = findViewById(R.id.retro_veil);
-        if (veil != null) {
-            veil.setLook(com.termux.app.terminal.PaneRetroStyle.fromId(retroEffect),
-                com.termux.app.terminal.RetroTuning.amount(mPreferences.getTerminalRetroStrength()));
-            syncRetroVeil();
-        }
-        com.termux.app.chrome.RetroVeilView ground = findViewById(R.id.retro_ground);
-        if (ground != null) {
-            ground.setLook(com.termux.app.terminal.PaneRetroStyle.fromId(retroEffect),
-                com.termux.app.terminal.RetroTuning.amount(mPreferences.getTerminalRetroStrength()));
-        }
-        if (mTilingDesktop != null) mTilingDesktop.setRetroLines(veil);
-        dressRetroCase(com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.fromId(retroEffect),
-            getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh, R.color.termux_surface_panel_high),
-            resolveAzGestureAccentColor()));
+        mRetro.wear(mPreferences, getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
+            R.color.termux_surface_panel_high), resolveAzGestureAccentColor());
         if (mPaneController == null)
             return;
         mPaneController.setCursorTrailStylePreference(mPreferences.getTerminalCursorTrailStyle());
-        mPaneController.setRetroEffectPreference(retroEffect);
+        mPaneController.setRetroEffectPreference(mRetro.style().id());
     }
 
-    /** The equipment the chrome is dressed as while a screen effect is on ({@link com.termux.app.chrome.RetroCase}). */
-    @Nullable private com.termux.app.chrome.RetroCaseSkin mRetroCase;
-
-    @NonNull
-    private com.termux.app.chrome.RetroCaseSkin retroCase() {
-        if (mRetroCase == null) mRetroCase = new com.termux.app.chrome.RetroCaseSkin(getResources().getDisplayMetrics().density);
-        return mRetroCase;
-    }
-
-    /** The chrome turns into {@code worn}, or back into its Look for null: the glass draws it by itself, the rest is told. */
-    private void dressRetroCase(@Nullable com.termux.app.chrome.RetroCase worn) {
-        boolean changed = retroCase().setCase(worn);
-        if (mTilingDesktop != null) mTilingDesktop.setRetroCase(retroCase());
-        if (!changed) return;
-        syncRetroVeil();
-        if (mControlBar != null) mControlBar.retroCaseChanged();
-        syncAzJoinedRowInk();
-        syncKeyboardColours();
-    }
-
-    @Nullable private com.termux.app.chrome.RetroVeilView mRetroVeil;
-
-    /** What stands behind the window's clear pixels, for the effect's tint there. */
-    private final com.termux.app.chrome.RetroVeilView.Behind mRetroBehind =
-        new com.termux.app.chrome.RetroVeilView.Behind() {
+    /** The terminal effect across the window: its lines, and what the chrome is dressed as. */
+    private final com.termux.app.chrome.RetroStage mRetro = new com.termux.app.chrome.RetroStage(this,
+        new com.termux.app.chrome.RetroStage.Host() {
             @Nullable @Override public Bitmap frame() {
-                if (mChrome == null || !wallpaperSampleable()) return null;
-                return mChrome.blurCache().peekSharpest();
+                return mChrome == null || !wallpaperSampleable() ? null : mChrome.blurCache().peekSharpest();
             }
-
-            @NonNull @Override public Rect frameRect() {
-                return mChrome.blurCache().frameRectRef();
-            }
-
-            @NonNull @Override public com.termux.app.chrome.WallpaperParallax parallax() {
-                return mWallpaperParallax;
-            }
-
+            @NonNull @Override public Rect frameRect() { return mChrome.blurCache().frameRectRef(); }
+            @NonNull @Override public com.termux.app.chrome.WallpaperParallax parallax() { return mWallpaperParallax; }
             @Override public int surfaces(@NonNull float[] into) {
                 return mTilingDesktop == null ? 0 : mTilingDesktop.surfaceWindowsOnScreen(into);
             }
-
             @Override public int screens(@NonNull float[] into) {
                 return mTilingDesktop == null ? 0 : mTilingDesktop.bareScreens(into);
             }
-        };
-
-    /** The effect's screen comes in with the Workspace as the stack leaves Home; per frame of a move. */
-    private void syncRetroVeil() {
-        if (mRetroVeil == null) {
-            mRetroVeil = findViewById(R.id.retro_veil);
-            if (mRetroVeil == null) return;
-            mRetroVeil.setBehind(mRetroBehind);
-        }
-        // A set's lines are its screen's own: over plastic there are none.
-        mRetroVeil.setShare(retroCase().worn() != null ? 0f
-            : com.termux.app.chrome.WorkspaceGround.share(mStackPosition));
-        com.termux.app.chrome.RetroCaseSkin skin = retroCase();
-        com.termux.app.chrome.RetroCase before = skin.inFront();
-        skin.setShare(com.termux.app.chrome.WorkspaceGround.share(mStackPosition));
-        if (skin.inFront() != before) {
-            if (mControlBar != null) mControlBar.retroCaseTurned();
-            syncAzJoinedRowInk();
-        }
-        syncRetroGround();
-        armWorkspaceGround();
-    }
-
-    @Nullable private com.termux.app.chrome.RetroVeilView mRetroGround;
-
-    /** A bare window's picture runs on round the screen, and so do its lines, as far as it stands bare. */
-    private void syncRetroGround() {
-        if (mRetroGround == null) {
-            mRetroGround = findViewById(R.id.retro_ground);
-            if (mRetroGround == null) return;
-            mRetroGround.setUnderPanes(true);
-            mRetroGround.setBehind(mRetroBehind);
-        }
-        com.termux.app.chrome.RetroCaseSkin skin = retroCase();
-        mRetroGround.setShare(skin.worn() == null || mGroundStrip == null ? 0f
-            : skin.share() * mGroundStrip.stackBareAmount());
-    }
+            @Override public float workspaceShare() { return com.termux.app.chrome.WorkspaceGround.share(mStackPosition); }
+            @Override public float bareAmount() { return mGroundStrip == null ? 0f : mGroundStrip.stackBareAmount(); }
+            @Override public void onWorn(boolean changed) {
+                if (mTilingDesktop != null) mTilingDesktop.setRetro(mRetro);
+                if (!changed) return;
+                if (mControlBar != null) mControlBar.retroCaseChanged();
+                syncAzJoinedRowInk();
+                syncKeyboardColours();
+            }
+            @Override public void onCaseTurned() {
+                if (mControlBar != null) mControlBar.retroCaseTurned();
+                syncAzJoinedRowInk();
+            }
+            @Override public void onLinesMoved() { armWorkspaceGround(); }
+        });
 
     /**
      * Opens the editor through {@code door}, on the card its row of the door table names (a
@@ -25162,8 +25077,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             useAs().showsHomePage(), trmxStartIn());
         mTilingDesktop.setFailedSetup(() -> TermuxInstaller.hasFailed() ? this::explainFailedSetup : null);
         mTilingDesktop.setMarkSource(new TrmxMarks());
-        mTilingDesktop.setRetroLines(findViewById(R.id.retro_veil));
-        mTilingDesktop.setRetroCase(retroCase());
+        mTilingDesktop.setRetro(mRetro);
         mTilingDesktop.setLinuxLeastWidth(id -> mLinuxWindows == null ? 0f : mLinuxWindows.leastWidthPx(id));
         mTilingDesktop.setHomePages(() -> {
             if (mHomePagesDrag == null && mPaneWallController != null) {
@@ -25183,7 +25097,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             else syncWallpaperStackPan();
             if (mControlBarLayout != null) mControlBarLayout.tellDockCover();
             syncWorkspaceGround();
-            syncRetroVeil();
+            mRetro.sync();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
             mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace()));
@@ -25593,7 +25507,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
             }));
-        mControlBar.setRetroCase(retroCase());
+        mControlBar.setRetroCase(mRetro.skin());
         mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(() -> controlBarTint(false));
