@@ -16,6 +16,7 @@ import java.nio.file.Files;
 public final class StoreCatalogueTest {
 
     private static final String EGL = "mesa-wayland-egl", ARM = "aarch64", X86 = "x86_64";
+    private static final String TERMUX = "com.termux";
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
@@ -33,18 +34,27 @@ public final class StoreCatalogueTest {
         String[] older = {"1.3.0", "2.0.0-pre.2", "2.0.0-pre.12", "2.0.0-beta.99", "2.0.0-pre.1+hotfix1",
             "1.0.6+dev.08eaf5741"};
         for (String launcher : newer)
-            assertEquals(launcher, "26.4.0+tl.1", StoreCatalogue.version(list, launcher, ARM, EGL));
+            assertEquals(launcher, "26.4.0+tl.1", StoreCatalogue.version(list, TERMUX, launcher, ARM, EGL));
         for (String launcher : older)
-            assertEquals(launcher, "26.3.1+tl.4", StoreCatalogue.version(list, launcher, ARM, EGL));
-        assertNull(StoreCatalogue.version(row(EGL, "26.4.0+tl.1", "min-launcher=2.0.0"), "2.0.0-pre.12", ARM, EGL));
-        assertNull(StoreCatalogue.version(list, "2.0.0", ARM, "mesa"));
+            assertEquals(launcher, "26.3.1+tl.4", StoreCatalogue.version(list, TERMUX, launcher, ARM, EGL));
+        assertNull(StoreCatalogue.version(row(EGL, "26.4.0+tl.1", "min-launcher=2.0.0"), TERMUX, "2.0.0-pre.12", ARM, EGL));
+        assertNull(StoreCatalogue.version(list, TERMUX, "2.0.0", ARM, "mesa"));
     }
 
     @Test public void anItemWithoutABuildForThisProcessorIsNotListed() {
         String list = row(EGL, "26.4.0+tl.1", "host=launcher") + row(EGL, "26.3.1+tl.4", "host=launcher;x86_64:digest=ab");
-        assertEquals("26.4.0+tl.1", StoreCatalogue.version(list, "2.0.0", ARM, EGL));
-        assertEquals("26.3.1+tl.4", StoreCatalogue.version(list, "2.0.0", X86, EGL));
-        assertNull(StoreCatalogue.version(list, "2.0.0", "armv8l", EGL));
+        assertEquals("26.4.0+tl.1", StoreCatalogue.version(list, TERMUX, "2.0.0", ARM, EGL));
+        assertEquals("26.3.1+tl.4", StoreCatalogue.version(list, TERMUX, "2.0.0", X86, EGL));
+        assertNull(StoreCatalogue.version(list, TERMUX, "2.0.0", "armv8l", EGL));
+    }
+
+    /** Else the app tries again and again to install what the store refuses it. */
+    @Test public void anItemBuiltForAnotherAppIsNotListed() {
+        assertNull(StoreCatalogue.version(row(EGL, "26.4.0+tl.1", "-"), "io.trmx.tl", "2.0.0", ARM, EGL));
+        String both = row(EGL, "26.4.0+tl.1", "-").replace("\tcom.termux\t", "\tcom.termux,io.trmx.tl\t");
+        assertEquals("26.4.0+tl.1", StoreCatalogue.version(both, "io.trmx.tl", "2.0.0", ARM, EGL));
+        String any = row(EGL, "26.4.0+tl.1", "-").replace("\tcom.termux\t", "\t*\t");
+        assertEquals("26.4.0+tl.1", StoreCatalogue.version(any, "io.trmx.tl", "2.0.0", ARM, EGL));
     }
 
     /** After an app update the list that came with it can be newer than the one downloaded before. */
@@ -63,7 +73,7 @@ public final class StoreCatalogueTest {
     }
 
     private static String version(File shipped, File refreshed) {
-        return StoreCatalogue.version(StoreCatalogue.current(shipped, refreshed), "2.0.0", ARM, EGL);
+        return StoreCatalogue.version(StoreCatalogue.current(shipped, refreshed), TERMUX, "2.0.0", ARM, EGL);
     }
 
     private File list(String name, String head, String version) throws IOException {

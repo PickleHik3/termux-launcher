@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.BuildConfig;
+import com.termux.shared.termux.TermuxConstants;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -21,7 +22,7 @@ import java.nio.file.Files;
  */
 public final class StoreCatalogue {
 
-    private static final int NAME = 0, KIND = 1, VERSION = 2, OPTIONS = 8;
+    private static final int NAME = 0, KIND = 1, VERSION = 2, PACKAGES = 3, OPTIONS = 8;
     private static final String MIN_LAUNCHER = "min-launcher=";
 
     private StoreCatalogue() {}
@@ -31,7 +32,7 @@ public final class StoreCatalogue {
     public static String version(@NonNull String item) {
         String list = current(TlstoreInstaller.shippedCatalogFile(), TlstoreInstaller.refreshedCatalogFile());
         // The kernel's name for the processor, as uname -m gives it to the script.
-        return list == null ? null : version(list, BuildConfig.VERSION_NAME, System.getProperty("os.arch", ""), item);
+        return list == null ? null : version(list, TermuxConstants.TERMUX_PACKAGE_NAME, BuildConfig.VERSION_NAME, System.getProperty("os.arch", ""), item);
     }
 
     /**
@@ -91,14 +92,21 @@ public final class StoreCatalogue {
 
     @VisibleForTesting
     @Nullable
-    static String version(@NonNull String list, @NonNull String launcher, @NonNull String processor, @NonNull String item) {
+    static String version(@NonNull String list, @NonNull String packageName, @NonNull String launcher,
+                          @NonNull String processor, @NonNull String item) {
         for (String line : list.split("\n")) {
             if (!line.startsWith(item + "\t")) continue;
             String[] row = line.split("\t", -1);
             if (row.length > OPTIONS && row[NAME].equals(item) && !row[VERSION].trim().isEmpty()
-                && builtFor(processor, row[KIND], row[OPTIONS]) && newEnough(launcher, row[OPTIONS])) return row[VERSION].trim();
+                && forPackage(packageName, row[PACKAGES]) && builtFor(processor, row[KIND], row[OPTIONS])
+                && newEnough(launcher, row[OPTIONS])) return row[VERSION].trim();
         }
         return null;
+    }
+
+    /** A row names the apps its build is for, or {@code *} for any: its files have their paths in them. */
+    private static boolean forPackage(@NonNull String packageName, @NonNull String packages) {
+        return packages.equals("*") || ("," + packages + ",").contains("," + packageName + ",");
     }
 
     /** A row's own columns are its aarch64 build; the x86_64 one is named among the options. */
