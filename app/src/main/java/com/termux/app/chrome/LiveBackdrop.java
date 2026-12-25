@@ -1251,7 +1251,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * go, not by the strip of it that happens to stand beneath (the developer, 2026-12-20: the Dock
      * stayed dark through a slide's slow end after the rest of the screen was Home). The stack is
      * recorded into its own node whose alpha the strip moves per frame, since the local layer is
-     * not recorded again while the stack slides.
+     * not recorded again while the stack slides, but for a pane it draws piece by piece
+     * ({@link com.termux.app.glass.BackdropRecording#standing}).
      */
     @Nullable private View mWeighedStack;
     @Nullable private WallGround mWeighedStrip;

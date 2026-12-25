@@ -122,7 +122,9 @@ public class LiveBackdropPaneWithSurfaceTest {
         mCard.setTranslationY(3f);
         drawn = recordedAgain("its card keeps the middle of a box that grows", drawn);
         mPane.setClipBounds(new Rect(0, 0, 40, 15));
-        recordedAgain("it is cut", drawn);
+        drawn = recordedAgain("it is cut", drawn);
+        mPane.setBottom(30);
+        recordedAgain("it is laid out shorter", drawn);
     }
 
     private int recordedAgain(@NonNull String why, int drawn) {
@@ -135,7 +137,7 @@ public class LiveBackdropPaneWithSurfaceTest {
     }
 
     @Test
-    public void aGlassOnTheMovingPaneItselfRecordsNothingForIt() {
+    public void aPaneThatMovesWithTheGlassOverItStandsStillToIt() {
         // The strip carries both: what lies beneath the glass stays where it was to it.
         LiveBackdropFrameLayout strip = (LiveBackdropFrameLayout) mPane.getParent();
         View over = new View(strip.getContext());

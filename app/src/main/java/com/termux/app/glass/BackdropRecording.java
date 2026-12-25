@@ -171,8 +171,8 @@ public final class BackdropRecording {
 
     /**
      * Where everything drawn piece by piece in a recording of {@code drawn} stands: another number
-     * once a container that holds a SurfaceView, or a view such a container holds, moved, was cut,
-     * faded or hid. What is drawn by reference is followed by the picture itself; these are in it
+     * once a container that holds a SurfaceView, or a view such a container holds, moved, took another
+     * size, was cut, faded or hid. What is drawn by reference is followed by the picture itself; these are in it
      * where they stood when it was recorded, so it is recorded again at another number. 0 with
      * none. Main thread; allocates nothing.
      */
@@ -199,6 +199,7 @@ public final class BackdropRecording {
         if (view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0f) return 31L * hash;
         long h = 31L * hash + Float.floatToIntBits(view.getAlpha());
         h = 31L * (31L * h + view.getLeft()) + view.getTop();
+        h = 31L * (31L * h + view.getRight()) + view.getBottom();
         android.graphics.Matrix own = view.getMatrix();
         if (!own.isIdentity()) {
             own.getValues(mMatrixValues);
