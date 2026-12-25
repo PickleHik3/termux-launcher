@@ -30,9 +30,10 @@ import java.util.Set;
  *
  * <p>Kinds change only on a policy event ({@link #setLiveOn}, {@link #setMemoryShort}, a Live slot
  * freeing), applied at once: the change books a frame, and that frame's glass commit, the frame
- * table's last step, re-dresses each surface whose kind moved, back to front. The same commit then records the Live layers ({@link LiveCore}); while a Live
- * picture is held it is armed to run on every drawn frame, so at rest, with nothing drawing, it
- * costs nothing.</p>
+ * table's last step, re-dresses each surface whose kind moved: those that lost Live first, so the
+ * recorder has their room, then the rest, each back to front. The same commit then records the Live
+ * layers ({@link LiveCore}); while a Live picture is held it is armed to run on every drawn frame,
+ * so at rest, with nothing drawing, it costs nothing.</p>
  */
 public final class GlassService {
 
