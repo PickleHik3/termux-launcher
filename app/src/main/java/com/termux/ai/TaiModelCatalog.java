@@ -10,8 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 public final class TaiModelCatalog {
     /** The one Parakeet speech-to-text entry; the speech model picker's "Parakeet" engine. */
@@ -37,20 +35,12 @@ public final class TaiModelCatalog {
     public static final String SAM2_TINY_DECODER_ID = "sam2.1-tiny-mask-decoder";
     /** The constant prompt tensor that comes with the decoder, saved beside it. */
     public static final String SAM2_TINY_DECODER_PROMPT_FILE = "prompt_encode_const.bin";
-    private static final Map<String, CatalogEntry> BUILT_IN_ENTRIES = buildEntries();
-    private static volatile Map<String, CatalogEntry> entries = BUILT_IN_ENTRIES;
-    private static volatile Map<String, CatalogEntry> listed = withoutTools(BUILT_IN_ENTRIES);
+    private static final Map<String, CatalogEntry> ENTRIES = buildEntries();
+    private static final Map<String, CatalogEntry> LISTED = withoutTools(ENTRIES);
     private TaiModelCatalog() {}
 
-    /** Drops a remote overlay a test applied, so the next test sees the built-in catalogue. */
-    @androidx.annotation.VisibleForTesting
-    public static synchronized void resetForTesting() {
-        entries = BUILT_IN_ENTRIES;
-        listed = withoutTools(BUILT_IN_ENTRIES);
-    }
-
     /** The catalogue every list reads: model entries only. The depth tool models are found by {@link #get}. */
-    @NonNull public static Map<String, CatalogEntry> entries() { return listed; }
+    @NonNull public static Map<String, CatalogEntry> entries() { return LISTED; }
 
     private static Map<String, CatalogEntry> withoutTools(@NonNull Map<String, CatalogEntry> all) {
         LinkedHashMap<String, CatalogEntry> out = new LinkedHashMap<>();
@@ -59,7 +49,7 @@ public final class TaiModelCatalog {
         }
         return Collections.unmodifiableMap(out);
     }
-    @Nullable public static CatalogEntry get(@Nullable String modelId) { return modelId == null ? null : entries.get(modelId); }
+    @Nullable public static CatalogEntry get(@Nullable String modelId) { return modelId == null ? null : ENTRIES.get(modelId); }
 
     /** {@link #entries()} minus speech models (speech-to-text and speech output) and embedding-only
      *  models — the chat catalog screen, the installed chat-model list, and the default-assistant
@@ -69,7 +59,7 @@ public final class TaiModelCatalog {
     @NonNull
     public static Map<String, CatalogEntry> chatEntries() {
         LinkedHashMap<String, CatalogEntry> chat = new LinkedHashMap<>();
-        for (Map.Entry<String, CatalogEntry> entry : entries.entrySet()) {
+        for (Map.Entry<String, CatalogEntry> entry : ENTRIES.entrySet()) {
             if (entry.getValue().endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)) continue;
             if (entry.getValue().endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)) continue;
             if (TaiModelSpec.isVisionTool(entry.getValue().endpointCapabilities)) continue;
@@ -84,7 +74,7 @@ public final class TaiModelCatalog {
     @NonNull
     public static Map<String, CatalogEntry> embeddingEntries() {
         LinkedHashMap<String, CatalogEntry> embeddings = new LinkedHashMap<>();
-        for (Map.Entry<String, CatalogEntry> entry : entries.entrySet()) {
+        for (Map.Entry<String, CatalogEntry> entry : ENTRIES.entrySet()) {
             if (isEmbeddingOnly(entry.getValue())) embeddings.put(entry.getKey(), entry.getValue());
         }
         return embeddings;
@@ -104,7 +94,7 @@ public final class TaiModelCatalog {
     @NonNull
     public static Map<String, CatalogEntry> ttsEntries() {
         LinkedHashMap<String, CatalogEntry> tts = new LinkedHashMap<>();
-        for (Map.Entry<String, CatalogEntry> entry : entries.entrySet()) {
+        for (Map.Entry<String, CatalogEntry> entry : ENTRIES.entrySet()) {
             if (entry.getValue().endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_TO_SPEECH)) {
                 tts.put(entry.getKey(), entry.getValue());
             }
@@ -116,57 +106,12 @@ public final class TaiModelCatalog {
     @NonNull
     public static Map<String, CatalogEntry> speechEntries() {
         LinkedHashMap<String, CatalogEntry> speech = new LinkedHashMap<>();
-        for (Map.Entry<String, CatalogEntry> entry : entries.entrySet()) {
+        for (Map.Entry<String, CatalogEntry> entry : ENTRIES.entrySet()) {
             if (entry.getValue().endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)) {
                 speech.put(entry.getKey(), entry.getValue());
             }
         }
         return speech;
-    }
-
-    static synchronized void applyRemotePayload(@NonNull JSONObject payload, boolean allowEqualVersion) {
-        JSONArray remoteEntries = payload.optJSONArray("entries");
-        if (remoteEntries == null) return;
-        LinkedHashMap<String, CatalogEntry> merged = new LinkedHashMap<>(BUILT_IN_ENTRIES);
-        for (int i = 0; i < remoteEntries.length(); i++) {
-            JSONObject item = remoteEntries.optJSONObject(i);
-            if (item == null) continue;
-            try {
-                LinkedHashSet<String> capabilities = new LinkedHashSet<>();
-                JSONArray values = item.optJSONArray("capabilities");
-                if (values != null) for (int j = 0; j < values.length(); j++) capabilities.add(values.getString(j));
-                LinkedHashSet<String> sourceCapabilities = new LinkedHashSet<>();
-                JSONArray sourceValues = item.optJSONArray("sourceCapabilities");
-                if (sourceValues != null) for (int j = 0; j < sourceValues.length(); j++) sourceCapabilities.add(sourceValues.getString(j));
-                if (sourceCapabilities.isEmpty()) sourceCapabilities.addAll(capabilities);
-                LinkedHashSet<String> endpointCapabilities = new LinkedHashSet<>();
-                JSONArray endpointValues = item.optJSONArray("endpointCapabilities");
-                if (endpointValues != null) for (int j = 0; j < endpointValues.length(); j++) endpointCapabilities.add(endpointValues.getString(j));
-                CatalogEntry entry = new CatalogEntry(item.getString("modelId"), item.getString("displayName"),
-                    item.optString("roleHint", "Curated model"), item.getString("repositoryId"),
-                    item.getString("revision"), item.isNull("artifactPath") ? null : item.optString("artifactPath"),
-                    item.getString("license"), item.getLong("sizeBytes"), item.optBoolean("gated", false),
-                    item.getString("backend"), item.getString("format"), item.optString("architecture", ""),
-                    item.isNull("quantization") ? null : item.optString("quantization"),
-                    item.optInt("endpointContextWindow", item.optInt("contextWindow", 4096)),
-                    item.optInt("sourceContextWindow", item.optInt("contextWindow", 4096)),
-                    item.optInt("defaultMaxOutputTokens", TaiModelSpec.defaultMaxOutputTokensFor(item.getString("modelId"), item.getString("backend"))),
-                    item.optInt("recommendedRamGb", 0), item.isNull("sha256") ? null : item.optString("sha256"),
-                    sourceCapabilities, endpointCapabilities.isEmpty() ? null : endpointCapabilities,
-                    item.isNull("toolMode") ? null : item.optString("toolMode", null),
-                    item.optString("jobGroup", "remote"), item.optString("priority", "remote"),
-                    displayTags(item.optJSONArray("displayCapabilityTags")), item.optString("sizeEstimate", ""),
-                    item.optString("ramTier", ""), item.optBoolean("recommended", false),
-                    item.optBoolean("downloadAvailable", true), item.optString("unavailableReason", ""));
-                if (!TaiModelSpec.isSupportedBackendFormat(entry.backend, entry.format)) continue;
-                // Remote payloads never add image models: they install through the importer, and a
-                // remote entry would have nowhere to download an MNN diffusion directory to yet.
-                if (TaiModelSpec.BACKEND_MNN_DIFFUSION.equals(entry.backend)) continue;
-                merged.put(entry.modelId, entry);
-            } catch (Exception ignored) {}
-        }
-        entries = Collections.unmodifiableMap(merged);
-        listed = withoutTools(merged);
     }
 
     @NonNull
@@ -564,11 +509,6 @@ public final class TaiModelCatalog {
 
     private static LinkedHashSet<String> setOf(String... values) { return new LinkedHashSet<>(Arrays.asList(values)); }
     private static LinkedHashSet<String> tags(String... values) { return setOf(values); }
-    private static LinkedHashSet<String> displayTags(@Nullable JSONArray values) throws Exception {
-        LinkedHashSet<String> tags = new LinkedHashSet<>();
-        if (values != null) for (int i = 0; i < values.length(); i++) tags.add(values.getString(i));
-        return tags;
-    }
     private static int ramGb(String ramTier) {
         if (ramTier == null || ramTier.isEmpty()) return 0;
         StringBuilder digits = new StringBuilder();

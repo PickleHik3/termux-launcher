@@ -6,7 +6,6 @@ import androidx.test.core.app.ApplicationProvider;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -23,13 +22,6 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class TaiModelSchemaTest {
-
-    // The overlay these tests apply lives in a process-wide static; leaving it in place made later
-    // tests see the extra entries.
-    @After
-    public void dropRemoteOverlay() {
-        TaiModelCatalog.resetForTesting();
-    }
 
     @Test
     public void oldLiteRtJson_deserializesWithExistingBackendAndFormat() throws Exception {
@@ -78,19 +70,6 @@ public class TaiModelSchemaTest {
     }
 
     @Test
-    public void duplicateModelIds_lastRecordWins() throws Exception {
-        JSONObject payload = new JSONObject().put("entries", new JSONArray()
-            .put(catalogEntry("duplicate-model", "First", TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM))
-            .put(catalogEntry("duplicate-model", "Second", TaiModelSpec.BACKEND_MNN_LLM, TaiModelSpec.FORMAT_MNN)));
-
-        TaiModelCatalog.applyRemotePayload(payload, true);
-
-        TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get("duplicate-model");
-        assertEquals("Second", entry.displayName);
-        assertEquals(TaiModelSpec.BACKEND_MNN_LLM, entry.backend);
-    }
-
-    @Test
     public void unsupportedBackendAndFormat_throwDeterministicErrors() throws Exception {
         assertIllegalArgument("unsupported_backend",
             baseModelJson("bad-backend", "/models/bad/model.litertlm").put("backend", "custom-backend"));
@@ -134,21 +113,6 @@ public class TaiModelSchemaTest {
     }
 
     @Test
-    public void catalogMerge_preservesLiteRtAndMnnEntries() throws Exception {
-        JSONObject payload = new JSONObject().put("entries", new JSONArray()
-            .put(catalogEntry("remote-litert", "Remote LiteRT", TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM))
-            .put(catalogEntry("remote-mnn", "Remote MNN", TaiModelSpec.BACKEND_MNN_LLM, TaiModelSpec.FORMAT_MNN))
-            .put(catalogEntry("remote-bad", "Remote Bad", "custom-backend", TaiModelSpec.FORMAT_LITERTLM)));
-
-        TaiModelCatalog.applyRemotePayload(payload, true);
-
-        assertEquals(TaiModelSpec.BACKEND_LITERT_LM, TaiModelCatalog.get("remote-litert").backend);
-        assertEquals(TaiModelSpec.BACKEND_MNN_LLM, TaiModelCatalog.get("remote-mnn").backend);
-        assertEquals(null, TaiModelCatalog.get("remote-bad"));
-        assertTrue(TaiModelCatalog.entries().containsKey(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT));
-    }
-
-    @Test
     public void userModelStore_persistsAndReloadsMnnModels() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences(TaiSettings.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit();
@@ -181,24 +145,6 @@ public class TaiModelSchemaTest {
             .put("localPath", localPath)
             .put("license", "test")
             .put("sizeBytes", 123L)
-            .put("capabilities", new JSONArray().put(TaiModelSpec.CAPABILITY_TEXT_CHAT));
-    }
-
-    private static JSONObject catalogEntry(String id, String displayName, String backend, String format) throws Exception {
-        return new JSONObject()
-            .put("modelId", id)
-            .put("displayName", displayName)
-            .put("roleHint", "Catalog model")
-            .put("repositoryId", "example/" + id)
-            .put("revision", "main")
-            .put("artifactPath", id + ".bin")
-            .put("license", "test")
-            .put("sizeBytes", 456L)
-            .put("backend", backend)
-            .put("format", format)
-            .put("architecture", "gemma")
-            .put("contextWindow", 4096)
-            .put("recommendedRamGb", 6)
             .put("capabilities", new JSONArray().put(TaiModelSpec.CAPABILITY_TEXT_CHAT));
     }
 
