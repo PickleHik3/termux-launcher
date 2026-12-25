@@ -3077,9 +3077,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void openWallpaperPicker() {
                         openWallpaperPickerForSetup();
                     }
-                    @Override public void navigationIcons(@Nullable Boolean dark) {
-                        mSetupNavigationIcons = dark;
+                    @Override public void groundOverScreen(@androidx.annotation.ColorInt int ground) {
+                        mSetupNavigationIcons = ground == 0 ? null
+                            : androidx.core.graphics.ColorUtils.calculateLuminance(ground) > 0.5d;
                         syncNavigationIcons();
+                        mStatusIcons.cover(com.termux.app.chrome.StatusIcons.Cover.SETUP, ground);
                     }
                     @Override public void requestNotificationPermission() {
                         androidx.core.app.ActivityCompat.requestPermissions(TermuxActivity.this,
@@ -4263,6 +4265,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mControlBar.reink();
             syncAzJoinedRowInk();
         }
+        syncStatusIcons();
         Trace.endSection();
         if (mPaneController == null) return;
         com.termux.app.terminal.PaneSurfaceStyle style = paneSurfaceStyle();
@@ -5176,6 +5179,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
             if (belowMoved && mControlBar != null) mControlBar.reink();
+            syncStatusIcons();
         }
         syncNavigationIcons();
         // The keyboard's frame follows a blurrier bare window in and out (inAppKeyboardFrameBlurDp):
@@ -5225,6 +5229,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mNavigationIconsDark = dark;
         WindowCompat.getInsetsController(getWindow(), root)
             .setAppearanceLightNavigationBars(dark);
+    }
+
+    private final com.termux.app.chrome.StatusIcons mStatusIcons = new com.termux.app.chrome.StatusIcons(dark -> {
+        View root = mTermuxActivityRootView;
+        if (root != null) WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(dark);
+    });
+
+    @NonNull private final Rect mStatusBarRect = new Rect();
+
+    /** The launcher at rest: Android's status icons read on what it shows under them now. */
+    private void syncStatusIcons() {
+        View root = mTermuxActivityRootView;
+        androidx.core.view.WindowInsetsCompat insets = root == null || mChrome == null ? null
+            : androidx.core.view.ViewCompat.getRootWindowInsets(root);
+        if (insets == null) return;
+        mStatusBarRect.set(0, 0, root.getRootView().getWidth(), insets.getInsetsIgnoringVisibility(
+            androidx.core.view.WindowInsetsCompat.Type.statusBars()).top);
+        mStatusIcons.ground(mChrome.ink().bareGround(mStatusBarRect));
     }
 
     @NonNull private final Rect mBelowBarRect = new Rect();
@@ -12350,6 +12372,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (held) endFindAtOnce();
             // A Linux window promoted to its own surface would not scale with the miniature.
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
+            mStatusIcons.cover(com.termux.app.chrome.StatusIcons.Cover.EDIT_MODE,
+                held ? com.termux.app.surfaces.EditSurfaceLook.stage(TermuxActivity.this) : 0);
             // An icon dragged on the miniature is not dropped on the Dock.
             if (mControlBar != null) mControlBar.setEditing(held);
             // Every blur level the person tries while choosing a Look stays until they leave.
@@ -16023,6 +16047,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // re-read does not fire; the drawer opening is the moment the new apps are wanted.
             // Cheap when nothing changed: a signature compare, no listing.
             if (open) refreshLinuxApps(false);
+            mStatusIcons.dim(open ? GlassBackdropTint.colorFor(1f) : 0);
         }
 
         @Nullable @Override public com.termux.app.chrome.DrawerCardGlassStyle drawerSwitchGlass(boolean wanted) {
@@ -18944,6 +18969,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPaneWallController != null) mPaneWallController.setGesturesEnabled(!held);
         }
 
+        @Override public void groundUnderStatusBar(@androidx.annotation.ColorInt int ground) {
+            mStatusIcons.cover(com.termux.app.chrome.StatusIcons.Cover.WALLPAPER_PICKER, ground);
+        }
+
         @Override public void onClosed() {
             mPickerRestore = null;
             syncTrackpadSheet();
@@ -20068,6 +20097,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mControlBar.reink();
             syncAzJoinedRowInk();
         }
+        syncStatusIcons();
         if (mTilingDesktop != null) mTilingDesktop.onHomePagesChanged(false);
         if (mLastWallPage != com.termux.app.page.PageKind.HOME) {
             mHomeKeyboardPageId = -1;
@@ -21937,6 +21967,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the desktop is not built yet.
      */
     private boolean openTrmxTerminal() {
+        return openTrmxTerminal(false);
+    }
+
+    /** {@link #openTrmxTerminal()}, with {@code failsafe} one that runs Android's own shell. */
+    private boolean openTrmxTerminal(boolean failsafe) {
         if (mTilingDesktop == null) return false;
         closeAppDrawerForLinuxLaunch();
         if (failsafe) mTilingDesktop.newFailsafeTerminalHere();
@@ -21968,11 +22003,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * view, born a window inside the room between the status bar and the dock, focused, with the
      * keyboard overlay up and the float ending above it. It is a window of the current
      * session but not of the row: the Terminal neither gains it nor is needed for it.
-        return openTrmxTerminal(false);
-    }
-
-    /** {@link #openTrmxTerminal()}, with {@code failsafe} one that runs Android's own shell. */
-    private boolean openTrmxTerminal(boolean failsafe) {
      */
     boolean openHomeFloatHere() {
         return openHomeFloatHere(null);
@@ -24587,6 +24617,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName) {
+        return createShellForCwd(cwd, sessionName, false);
+    }
+
+    @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
+                                                        boolean failsafe) {
         if (mTermuxService == null) return null;
         if (mTermuxService.getTermuxSessionsSize()
                 >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS) {
@@ -24616,11 +24651,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean shellsReady() {
             // Before the start is settled an empty service is still deciding what to rebuild, and
             // a widget's shell would make it look busy.
-        return createShellForCwd(cwd, sessionName, false);
-    }
-
-    @Nullable private TerminalSession createShellForCwd(@Nullable String cwd, @Nullable String sessionName,
-                                                        boolean failsafe) {
             return mTermuxService != null
                 && (mArrangementAutosaveArmed || !mTermuxService.isTermuxSessionsEmpty());
         }
@@ -27462,6 +27492,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null);
         }
 
+        @Override @Nullable public TerminalSession createFailsafeShell(@Nullable String cwd) {
+            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
+        }
+
         @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,
                                                                        @Nullable String cwd, @Nullable String title,
                                                                        boolean stayBehind) {
@@ -27492,10 +27526,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         // Home pages' Floats (#421) stand in v1's own float layer, carried with Home's pages.
-        @Override @Nullable public TerminalSession createFailsafeShell(@Nullable String cwd) {
-            return createShellForCwd(cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, null, true);
-        }
-
         @Override @Nullable public ViewGroup homeFloatLayer() {
             return mPaneController == null ? null : mPaneController.homeFloatLayer();
         }

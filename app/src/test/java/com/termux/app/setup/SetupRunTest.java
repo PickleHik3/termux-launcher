@@ -42,7 +42,7 @@ public class SetupRunTest {
     private TermuxAppSharedPreferences mPrefs;
     private boolean mPickerOpen;
     /** What the flow last asked of Android's navigation buttons: dark, light, or null for the launcher's own. */
-    @Nullable private Boolean mNavigationIcons;
+    private int mGroundOverScreen;
     /** What the flow waits to hear once the launcher stands where it opens. */
     @Nullable private Runnable mLanded;
     @androidx.annotation.NonNull private TerminalState mTerminal = TerminalState.READY;
@@ -255,22 +255,23 @@ public class SetupRunTest {
         return run;
     }
 
-    /** White buttons on the pages' light ground could not be told from it. */
+    /** White icons and buttons on the pages' light ground could not be told from it. */
     @Test
     @Config(qualifiers = "notnight")
-    public void theNavigationButtonsReadOnTheLightPagesAndGoBackAfter() {
+    public void androidsIconsReadOnTheLightPagesAndGoBackAfter() {
         SetupWizardController run = controller(activity());
         run.open(true);
-        assertEquals(Boolean.TRUE, mNavigationIcons);
+        assertTrue(androidx.core.graphics.ColorUtils.calculateLuminance(mGroundOverScreen) > 0.5);
         run.handleBack();
-        assertNull(mNavigationIcons);
+        assertEquals(0, mGroundOverScreen);
     }
 
     @Test
     @Config(qualifiers = "night")
-    public void theNavigationButtonsStayLightOnTheDarkPages() {
+    public void androidsIconsReadOnTheDarkPages() {
         controller(activity()).open(true);
-        assertEquals(Boolean.FALSE, mNavigationIcons);
+        assertTrue(mGroundOverScreen != 0
+            && androidx.core.graphics.ColorUtils.calculateLuminance(mGroundOverScreen) < 0.5);
     }
 
     // ---- the window ---------------------------------------------------------------------------
@@ -317,8 +318,8 @@ public class SetupRunTest {
                     case "land":
                         mLanded = (Runnable) args[1];
                         return null;
-                    case "navigationIcons":
-                        mNavigationIcons = (Boolean) args[0];
+                    case "groundOverScreen":
+                        mGroundOverScreen = (Integer) args[0];
                         return null;
                     default: return method.getReturnType() == boolean.class ? false : null;
                 }
