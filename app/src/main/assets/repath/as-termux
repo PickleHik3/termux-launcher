@@ -24,10 +24,19 @@ say() { [ ! -t 2 ] || printf '\033[2m%s\033[0m\n' "$1" >&2; }
 if ! proot=$(command -v proot); then
     say 'Getting proot, needed once'
     get() { DEBIAN_FRONTEND=noninteractive apt-get install -y proot; }
-    { get || { apt-get update && get; }; } </dev/null >/dev/null 2>&1
+    # Setup installs packages of its own in its first minutes, and only one install runs at a time.
+    for ((tries = 0; tries < 150; tries++)); do
+        busy=
+        said=$({ get || { apt-get update && get; }; } </dev/null 2>&1) && break
+        case "$said" in *'get lock '*|*'lock directory '*) ;; *) break ;; esac
+        [ "$tries" -gt 0 ] || say 'Waiting for another install to finish'
+        busy=1
+        sleep 2
+    done
     hash -r
     if ! proot=$(command -v proot); then
-        echo "as-termux could not get proot. Check your connection, then run: pkg install proot" >&2
+        if [ -n "$busy" ]; then echo "as-termux could not get proot: another install is still running. Try again after it." >&2
+        else echo "as-termux could not get proot. Check your connection, then run: pkg install proot" >&2; fi
         [ -n "$auto" ] || exit 127
         exec "$@"
     fi
