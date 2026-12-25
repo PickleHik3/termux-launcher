@@ -449,12 +449,16 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
             return;
         if (mCards != null)
             layoutCards();
-        else if (mFlow != null) {
-            Insets covered = covered();
-            if (covered == null) return;
-            FlowResume.covered(covered);
-            mFlow.setInsets(covered);
-        }
+        else if (mFlow != null)
+            keepClear(mFlow);
+    }
+
+    /** Keeps {@code flow} clear of what the system covers, and has a rebuilt one start from that. */
+    private void keepClear(@NonNull SetupFlowView flow) {
+        Insets covered = covered();
+        if (covered == null) return;
+        FlowResume.covered(covered);
+        flow.setInsets(covered);
     }
 
     /** What the system covers of the window at each edge: its bars, a cutout, its keyboard; null before the window has a size. */
@@ -637,8 +641,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         page.secondary = section.secondary(context, state);
         page.primary = primary(section, state);
         page.primaryEnabled = section.primaryEnabled(state);
-        Insets covered = covered();
-        if (covered != null) flow.setInsets(covered);
+        keepClear(flow);
         flow.setTerminal(mGuideOnly ? TerminalState.READY : state.terminal());
         flow.bind(page, again);
         mShown = section;
