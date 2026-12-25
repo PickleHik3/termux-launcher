@@ -3269,8 +3269,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Home came to the front: the Appearance reset card first when it is due (settling it asks for
-     * the extra-keys notice), else the glass nudge, else the extra-keys notice, so none waits for
-     * another resume.
+     * the extra-keys notice), else the glass nudge, else the extra-keys notice.
      */
     private void showNoticesOnHomeArrival() {
         View bar = mControlBar == null ? null : mControlBar.view();
@@ -17910,13 +17909,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The shell dictated text goes to now, or null. A recogniser answers before the launcher counts
-     * as visible again, so that is not asked. On Home a Float has the keys only while it is focused:
-     * a Home press takes them, and the desktop still names the Float.
+     * as visible again, so that is not asked. On Home it is the terminal that has the keys, a
+     * Float's or a widget's: the desktop still names a Float after a Home press took them.
      */
     @Nullable
     private TerminalSession dictationShell() {
-        if (homeInFrontNow() && (mPaneController == null || mPaneController.focusedHomeFloat() == null)) return null;
-        return shellOnScreen();
+        if (!homeInFrontNow()) return shellOnScreen();
+        return mPaneController == null || !mPages.isCommitted(com.termux.app.page.PageKind.HOME)
+            ? null : mPaneController.getActiveSession();
     }
 
     /**
