@@ -80,7 +80,13 @@ final class BarDrawKit {
         return mSkin == null ? glassInk : mSkin.inkOn(glassInk);
     }
 
-    /** The accent for the same; on a display, the display's. */
+    /** What a mark's halo is made of, so it stands off what it lies on: the capsules' backing, or the case. */
+    int haloBacking() {
+        com.termux.app.chrome.RetroCase front = mSkin == null ? null : mSkin.inFront();
+        return ColorUtils.setAlphaComponent(front == null ? capsuleBacking : front.bed, 255);
+    }
+
+    /** The accent for what {@link #keptInk} inks; on a display, the display's. */
     int keptAccent() {
         if (mOnDisplay) return accent;
         return mSkin == null ? ownAccent : mSkin.lampOn(ownAccent);

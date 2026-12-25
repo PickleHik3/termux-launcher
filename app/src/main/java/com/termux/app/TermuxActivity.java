@@ -11263,7 +11263,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A row of the control bar's card wears the bar's ink, on the bar's glass.
         boolean onBar = mAzScrubRowView == mAzJoinedRowView && mControlBar != null;
         if (onBar) {
-            letterInk = retroCase().inkOn(controlBarInk());
+            letterInk = joinedLettersInk();
             glass = null;
         }
         if (mAzScrubRowView.getCurrentTextColor() != letterInk) {
@@ -14586,10 +14586,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         forgetPageLayouts();
     }
 
+    /** The ink of the letters on the bar's card: the bar's own, or the print of the case it is dressed as. */
+    @androidx.annotation.ColorInt
+    private int joinedLettersInk() {
+        return retroCase().inkOn(controlBarInk());
+    }
+
     /** The joined letters wear the bar's ink, chosen on the page's face as the bar's own is. */
     private void syncAzJoinedRowInk() {
         if (mAzJoinedRowView == null || mControlBar == null || mAzScrubRowView != mAzJoinedRowView) return;
-        int ink = new ControlBarHost().ink();
+        int ink = joinedLettersInk();
         if (mAzJoinedRowView.getCurrentTextColor() != ink) mAzJoinedRowView.setTextColor(ink);
         mAzJoinedRowView.setGlassBackdrop(Color.TRANSPARENT);
     }
@@ -19349,15 +19355,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!changed) return;
         syncRetroVeil();
         if (mControlBar != null) mControlBar.retroCaseChanged();
-        inkLettersOnBar();
+        syncAzJoinedRowInk();
         syncKeyboardColours();
-    }
-
-    /** The A to Z letters on the bar's card are printed on it as its own marks are. */
-    private void inkLettersOnBar() {
-        if (mControlBar == null || mAzScrubRowView == null || mAzScrubRowView != mAzJoinedRowView) return;
-        int ink = retroCase().inkOn(controlBarInk());
-        if (mAzScrubRowView.getCurrentTextColor() != ink) mAzScrubRowView.setTextColor(ink);
     }
 
     @Nullable private com.termux.app.chrome.RetroVeilView mRetroVeil;
@@ -19402,7 +19401,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         skin.setShare(com.termux.app.chrome.WorkspaceGround.share(mStackPosition));
         if (skin.inFront() != before) {
             if (mControlBar != null) mControlBar.retroCaseTurned();
-            inkLettersOnBar();
+            syncAzJoinedRowInk();
         }
         syncRetroGround();
         armWorkspaceGround();
