@@ -1,7 +1,9 @@
 package com.termux.app.setup;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -12,6 +14,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+
+import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -24,9 +28,11 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Proxy;
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 
 /** A run of the flow by someone who has finished it before, driven by its own buttons. */
 @RunWith(RobolectricTestRunner.class)
@@ -35,6 +41,10 @@ public class SetupRunTest {
 
     private TermuxAppSharedPreferences mPrefs;
     private boolean mPickerOpen;
+    /** What the flow last asked of Android's navigation buttons: dark, light, or null for the launcher's own. */
+    @Nullable private Boolean mNavigationIcons;
+    /** What the flow waits to hear once the launcher stands where it opens. */
+    @Nullable private Runnable mLanded;
 
     @Before
     public void finishedBefore() {
@@ -193,6 +203,54 @@ public class SetupRunTest {
         assertTrue(shows(activity, "3 / 5"));
     }
 
+    /** Home flashed by for a second on the way to the terminal. */
+    @Test
+    public void theLastPageStaysUntilTheLauncherHasLanded() {
+        Activity activity = activity();
+        SetupWizardController run = lastPage(activity);
+        run.onContinue();
+        assertFalse(run.isOpen());
+        assertTrue("over the launcher on its way", shows(activity, "5 / 5"));
+        assertNotNull(mLanded);
+        mLanded.run();
+        assertFalse(shows(activity, "5 / 5"));
+    }
+
+    @Test
+    public void theLastPageGoesEvenIfTheLauncherNeverSaysItLanded() {
+        Activity activity = activity();
+        lastPage(activity).onContinue();
+        ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS);
+        assertFalse(shows(activity, "5 / 5"));
+    }
+
+    private SetupWizardController lastPage(Activity activity) {
+        SetupWizardController run = controller(activity);
+        run.open(true);
+        for (int i = 0; i < 3; i++) run.onContinue();
+        run.onSecondary();
+        assertTrue(shows(activity, "5 / 5"));
+        return run;
+    }
+
+    /** White buttons on the pages' light ground could not be told from it. */
+    @Test
+    @Config(qualifiers = "notnight")
+    public void theNavigationButtonsReadOnTheLightPagesAndGoBackAfter() {
+        SetupWizardController run = controller(activity());
+        run.open(true);
+        assertEquals(Boolean.TRUE, mNavigationIcons);
+        run.handleBack();
+        assertNull(mNavigationIcons);
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    public void theNavigationButtonsStayLightOnTheDarkPages() {
+        controller(activity()).open(true);
+        assertEquals(Boolean.FALSE, mNavigationIcons);
+    }
+
     // ---- the window ---------------------------------------------------------------------------
 
     private static Activity activity() {
@@ -231,6 +289,12 @@ public class SetupRunTest {
                     case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
                     case "isWallpaperPickerOpen": return mPickerOpen;
+                    case "land":
+                        mLanded = (Runnable) args[1];
+                        return null;
+                    case "navigationIcons":
+                        mNavigationIcons = (Boolean) args[0];
+                        return null;
                     default: return method.getReturnType() == boolean.class ? false : null;
                 }
             }));

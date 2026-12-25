@@ -23,9 +23,10 @@ can choose is taken from them, on any phone, and an update never moves anyone's 
    it restores the keys that still hold what it wrote; what was changed by hand since stays. The Look
    goes back whole or not at all. An older build's record lacks what it wrote, but that never varied, so a
    change made by hand is still told apart; its Look counts as changed once another one is worn.
-5. **The first launch starts gently, and asks.** A phone with 8 GB or more and a strong GPU
-   (`DeviceTier`) starts on Full. Any other starts on Balanced, with the choice on the last page.
-   Nobody is started on Low memory.
+5. **The first launch starts gently.** A phone with 8 GB or more and a strong GPU (`DeviceTier`)
+   starts on Full. Any other starts on Balanced. Nobody is started on Low memory. Setup's last page
+   asked for the choice at first; the developer took the question off it on 2026-12-25, and Settings
+   has it.
 
 A new glass, battery or motion setting gets a line in the table, or a reason in `EffectsPresetTest`
 why it has none. The Settings rows make room for a switch; `launcherctl config set` and a settings

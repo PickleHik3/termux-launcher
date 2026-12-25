@@ -33,6 +33,11 @@ public final class FirstRunTips {
         /** Whether there is more than one mark to slide between. */
         boolean canSlide();
 
+        /** Whether to offer to be the phone's home app ({@link HomeAppOffer}). */
+        default boolean homeAppDue() {
+            return false;
+        }
+
         /** Whether the window in front is full screen. */
         default boolean fullScreenInFront() {
             return false;
@@ -88,10 +93,11 @@ public final class FirstRunTips {
     public void refresh() {
         TipsDone done = TipsDone.parse(mStore.read());
         boolean canSlide = mSurface.canSlide();
+        boolean homeAppDue = mSurface.homeAppDue();
         boolean home = mSurface.homeInFront() && !mSurface.aiPageInFront();
         boolean busy = mSurface.busy();
         // A layer a gesture opened holds the screen: look again once it has closed.
-        if (home && busy && done.anyLeft(canSlide)) mSurface.refreshSoon();
+        if (home && busy && done.anyLeft(canSlide, homeAppDue)) mSurface.refreshSoon();
         boolean fullScreen = mSurface.fullScreenInFront();
         boolean navigating = mSurface.navigating();
         // A situation's hint is shown once: when its situation ends it is gone for good.
@@ -101,7 +107,7 @@ public final class FirstRunTips {
             mStore.write(done.format());
         }
         Tip situational = done.situational(fullScreen, navigating);
-        Tip next = situational != null ? situational : done.next(home, busy, canSlide);
+        Tip next = situational != null ? situational : done.next(home, busy, canSlide, homeAppDue);
         if (next == mShown && (next == null || mSurface.showing())) return;
         mShown = next;
         if (next == null) mSurface.hide();

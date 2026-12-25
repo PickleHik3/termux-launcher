@@ -1,7 +1,5 @@
 package com.termux.app.setup;
 
-import android.app.ActivityManager;
-import com.termux.app.settings.EffectsPreset;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -24,7 +22,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
-import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.lang.reflect.Proxy;
@@ -110,30 +107,6 @@ public class ReviewSectionTest {
         says(false, R.string.first_launch_review_key);
         says(false, R.string.first_launch_perm_microphone);
         says(false, R.string.first_launch_perm_home_app);
-    }
-
-    @Test
-    public void aWeakPhoneIsAskedWhichEffectsToStartOnAndNobodyElseIs() {
-        phoneWithRam(3);
-        state = new SetupState(context, false);
-        says(true, R.string.effects_title);
-        says(true, R.string.effects_balanced_line_no_glass);
-        says(false, R.string.effects_full);
-
-        state.picks().effects = EffectsPreset.Level.LOW_MEMORY;
-        says(true, R.string.effects_low_memory_line);
-
-        state = new SetupState(context, true);
-        says(false, R.string.effects_title);
-        phoneWithRam(12);
-        state = new SetupState(context, false);
-        says(false, R.string.effects_title);
-    }
-
-    private void phoneWithRam(int gib) {
-        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-        info.totalMem = gib * DeviceTier.GIB;
-        Shadows.shadowOf(context.getSystemService(ActivityManager.class)).setMemoryInfo(info);
     }
 
     /** Setup used to end with the old launcher still on the Home button: nobody scrolled to the row. */

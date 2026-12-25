@@ -2,6 +2,8 @@
 <resources>
     <string name="tips_full_screen">Полный экран · проведите снизу вверх, чтобы увидеть панель</string>
     <string name="tips_navigation">Тяните, чтобы осмотреться · удерживайте окно, чтобы переместить</string>
+    <string name="tips_home_app">Кнопка «Домой» открывает другой лаунчер.</string>
+    <string name="tips_home_app_action">Выбрать главный экран</string>
     <string name="tips_button_hold">Удерживайте кнопку Dock, чтобы узнать, что она делает.</string>
     <string name="tips_mark_slide">Ведите пальцем по меткам, чтобы переходить между ними.</string>
     <string name="tips_home_hold">Удерживайте пустое место главного экрана, чтобы открыть меню: правка, виджеты, обои или плавающий терминал.</string>

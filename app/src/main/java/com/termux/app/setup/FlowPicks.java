@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.model.PinnedItem;
-import com.termux.app.settings.EffectsPreset;
 import com.termux.app.wall.UseAs;
 
 import java.util.LinkedHashSet;
@@ -76,8 +75,6 @@ final class FlowPicks {
     @Nullable Boolean doubleTapSleep;
     /** What the phone was found to be once its GPU was named; null until then. */
     @Nullable DeviceTier.Tier tier;
-    /** The effects to start on; null while nobody chose ({@link SetupState#effects}). */
-    @Nullable EffectsPreset.Level effects;
     /** The card has set its starting picks; a card built again keeps what the person chose. */
     boolean seeded;
     /** The flow's end has started these picks; a second end of the same run starts nothing more. */

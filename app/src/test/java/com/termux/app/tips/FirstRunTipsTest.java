@@ -22,6 +22,7 @@ public class FirstRunTipsTest {
         boolean slide = true;
         boolean fullScreen;
         boolean navigating;
+        boolean homeApp;
         int soon;
         final List<String> calls = new ArrayList<>();
 
@@ -32,6 +33,7 @@ public class FirstRunTipsTest {
         @Override public boolean aiPageInFront() { return aiPage; }
         @Override public boolean busy() { return busy; }
         @Override public boolean canSlide() { return slide; }
+        @Override public boolean homeAppDue() { return homeApp; }
         @Override public boolean fullScreenInFront() { return fullScreen; }
         @Override public boolean navigating() { return navigating; }
         final List<Runnable> later = new ArrayList<>();
@@ -67,6 +69,22 @@ public class FirstRunTipsTest {
         tips.refresh();
         assertEquals(Tip.BUTTON_HOLD, tips.shown());
         assertNull(fake.stored);
+    }
+
+    /** Setup was left without choosing it, and the first press of Home opened the old launcher. */
+    @Test public void theHomeAppIsOfferedOnceBeforeAnyGesture() {
+        Fake fake = new Fake();
+        FirstRunTips tips = new FirstRunTips(fake, fake);
+        tips.refresh();
+        assertEquals(Tip.BUTTON_HOLD, tips.shown());
+        fake.homeApp = true;
+        tips.refresh();
+        assertEquals(Tip.HOME_APP, tips.shown());
+        tips.dismiss();
+        assertEquals("the gesture it stood before", Tip.BUTTON_HOLD, tips.shown());
+        FirstRunTips later = new FirstRunTips(fake, fake);
+        later.refresh();
+        assertEquals("never again", Tip.BUTTON_HOLD, later.shown());
     }
 
     @Test public void theGestureDoneSendsItAwayAndTheNextComes() {
@@ -198,8 +216,8 @@ public class FirstRunTipsTest {
 
     @Test public void theSituationsHintsAreNeverInHomesSequence() {
         TipsDone done = TipsDone.none().with(Tip.BUTTON_HOLD).with(Tip.MARK_SLIDE).with(Tip.HOME_HOLD);
-        assertNull(done.next(true, false, true));
-        assertFalse(done.anyLeft(true));
+        assertNull(done.next(true, false, true, false));
+        assertFalse(done.anyLeft(true, false));
     }
 
     /** Round 4: hints stood for good; full screen's is the prototype's toast and goes after its time. */

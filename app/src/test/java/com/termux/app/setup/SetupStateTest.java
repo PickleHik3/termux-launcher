@@ -2,7 +2,6 @@ package com.termux.app.setup;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import android.app.ActivityManager;
 import android.app.Application;
@@ -10,8 +9,6 @@ import android.content.Context;
 import android.os.Build;
 
 import com.termux.app.AnimationSpeed;
-import com.termux.app.chrome.SheetLook;
-import com.termux.app.look.TrmxLooks;
 import com.termux.app.settings.EffectsPreset;
 import com.termux.app.settings.UseAsSetting;
 import com.termux.app.wall.UseAs;
@@ -45,12 +42,9 @@ public class SetupStateTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
-    public void aWeakPhoneStartsOnBalancedAndIsAsked() {
+    public void aWeakPhoneStartsOnBalanced() {
         phoneWithRam(3);
-        SetupState state = new SetupState(RuntimeEnvironment.getApplication(), false);
-        assertTrue(state.asksEffects());
-
-        state.apply();
+        new SetupState(RuntimeEnvironment.getApplication(), false).apply();
 
         assertEquals(EffectsPreset.Level.BALANCED, effects().level());
         assertFalse(prefs().isLowMemoryPresetEnabled());
@@ -63,42 +57,20 @@ public class SetupStateTest {
     public void aRunTakenUpAgainKnowsThePhoneAtOnce() {
         phoneWithRam(8);
         SetupState again = new SetupState(RuntimeEnvironment.getApplication(), false);
-        assertFalse(again.asksEffects());
         FlowPicks underWay = new FlowPicks();
         underWay.tier = DeviceTier.Tier.MID;
 
         again.setPicks(underWay);
+        again.apply();
 
-        assertTrue(again.asksEffects());
-    }
-
-    /** Leaving it later gives back everything setup took, and keeps the picked Look. */
-    @Test
-    public void lowMemoryPickedInSetupKeepsThePickedLookWhenItIsLeft() {
-        phoneWithRam(3);
-        SetupState state = new SetupState(RuntimeEnvironment.getApplication(), false);
-        state.picks().lookId = TrmxLooks.CLEAR;
-        state.picks().effects = EffectsPreset.Level.LOW_MEMORY;
-        state.apply();
-        // The flow puts the picked Look on once it has written the rest.
-        SheetLook.trmxLook(prefs()).pick(TrmxLooks.CLEAR, true);
-        assertEquals(EffectsPreset.Level.LOW_MEMORY, effects().level());
-
-        effects().pick(EffectsPreset.Level.BALANCED);
-
-        assertEquals(TrmxLooks.CLEAR, SheetLook.trmxLook(prefs()).look());
-        assertTrue("Glass refraction", prefs().isFancierGlassEnabled());
-        assertTrue("parallax", prefs().isWallpaperParallaxEnabled());
-        assertFalse("Reduce idle activity", prefs().isLazyModeEnabled());
+        assertEquals(EffectsPreset.Level.BALANCED, effects().level());
     }
 
     @Test
     @Config(sdk = Build.VERSION_CODES.TIRAMISU)
-    public void aStrongPhoneStartsOnFullWithoutBeingAsked() {
+    public void aStrongPhoneStartsOnFull() {
         phoneWithRam(12);
-        SetupState state = new SetupState(RuntimeEnvironment.getApplication(), false);
-        assertFalse(state.asksEffects());
-        state.apply();
+        new SetupState(RuntimeEnvironment.getApplication(), false).apply();
         assertEquals(EffectsPreset.Level.FULL, effects().level());
     }
 
@@ -109,9 +81,7 @@ public class SetupStateTest {
             prefs().setLiveBlurEnabled(true);
             prefs().setFancierGlassEnabled(false);
             java.util.Map<String, Object> before = effectKeys();
-            SetupState state = new SetupState(RuntimeEnvironment.getApplication(), true);
-            assertFalse(state.asksEffects());
-            state.apply();
+            new SetupState(RuntimeEnvironment.getApplication(), true).apply();
             assertEquals(before, effectKeys());
         }
     }

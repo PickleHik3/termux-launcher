@@ -2338,6 +2338,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         registerHelpScreenLauncher();
         mLastLaunchWasLauncherEntry = isLauncherHomeIntent(getIntent());
         mFreshHomeLaunch = savedInstanceState == null && mLastLaunchWasLauncherEntry;
+        if (savedInstanceState == null) noteHomeAppOffer(getIntent());
         setTermuxTerminalViewAndClients();
         createWidgetPaneController();
         installPageAdds();
@@ -2535,6 +2536,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isLauncherHomeIntent(intent)) {
             mLastLaunchWasLauncherEntry = true;
         }
+        noteHomeAppOffer(intent);
         if (mLauncherTransitionController != null) {
             mLauncherTransitionController.maybeHandleGestureContract(intent,
                 getWindow().getDecorView(), isAppDrawerOpen());
@@ -3066,8 +3068,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void addHomeClock() {
                         addFirstLaunchClock();
                     }
-                    @Override public void land(boolean home) {
-                        landFromFirstLaunch(home);
+                    @Override public void land(boolean home, @NonNull Runnable landed) {
+                        landFromFirstLaunch(home, landed);
                     }
                     @Override public com.termux.app.setup.SetupWizardController.TerminalSetup terminalSetup() {
                         return mTerminalSetup;
@@ -3078,6 +3080,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     @Override public void openWallpaperPicker() {
                         openWallpaperPickerForSetup();
+                    }
+                    @Override public void navigationIcons(@Nullable Boolean dark) {
+                        mSetupNavigationIcons = dark;
+                        syncNavigationIcons();
                     }
                     @Override public void requestNotificationPermission() {
                         androidx.core.app.ActivityCompat.requestPermissions(TermuxActivity.this,
@@ -3166,12 +3172,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.getTopPaneClockStyle(), mPreferences.isTopPaneClockAmPmEnabled()));
     }
 
-    /** The first launch is over: Home or Workspace 1 comes up. */
-    private void landFromFirstLaunch(boolean home) {
-        if (isFinishing() || isDestroyed()) return;
+    /** The first launch is over: Home or Workspace 1 comes up; {@code landed} runs once it stands. */
+    private void landFromFirstLaunch(boolean home, @NonNull Runnable landed) {
         View root = findViewById(R.id.activity_termux_root_view);
+        if (root == null || isFinishing() || isDestroyed()) {
+            landed.run();
+            return;
+        }
         // The layout just written is heard first; it turns the wall by itself.
-        Runnable land = () -> {
+        root.post(() -> {
             if (isFinishing() || isDestroyed()) return;
             if (home) {
                 // Home comes forward through the desktop, which keeps a Workspace in front
@@ -3179,15 +3188,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTilingDesktop != null) mTilingDesktop.home();
                 else if (mPaneWallController != null)
                     mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
-                return;
+            } else if (mTilingDesktop != null) {
+                mTilingDesktop.unseen(() -> {
+                    mTilingDesktop.goTo(com.termux.app.tiling.Place.workspace(1));
+                    if (!mTilingDesktop.showTerminal()) openTrmxTerminal();
+                });
             }
-            if (mTilingDesktop == null) return;
-            mTilingDesktop.goTo(com.termux.app.tiling.Place.workspace(1));
-            if (!mTilingDesktop.showTerminal()) openTrmxTerminal();
-            returnFocusToTerminalQuietly();
-        };
-        if (root != null) root.post(land);
-        else land.run();
+            com.termux.app.setup.LandingWatch.await(root,
+                () -> mTilingDesktop != null && mTilingDesktop.pagesAreMoving(), () -> {
+                    landed.run();
+                    // The launcher takes no focus until the page over it has lifted.
+                    if (!home && mTilingDesktop != null && !isFinishing() && !isDestroyed())
+                        returnFocusToTerminalQuietly();
+                });
+        });
     }
 
     /**
@@ -5195,19 +5209,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncNavigationIcons();
     }
 
+    /** Whether the first launch, over the whole screen, wants the navigation buttons dark; null while it is away. */
+    @Nullable private Boolean mSetupNavigationIcons;
+
     /**
-     * Android's navigation buttons read on a light keyboard's screen: dark while the colour they
-     * stand on is a light Linux window's, the one under a lone window or, in Docked, the
-     * keyboard's own sheet, which runs to the screen's edge. Else white as ever.
+     * Android's navigation buttons read on what they stand on: as setup's pages ask while those are
+     * up; on a light keyboard's screen dark while the colour under them is a light Linux window's, the
+     * one under a lone window or, in Docked, the keyboard's own sheet, which runs to the screen's
+     * edge. Else white as ever.
      */
     private void syncNavigationIcons() {
         int on = mGroundStrip == null || mNavigationAtSide ? 0 : mGroundStrip.below();
         if (on == 0 && !mNavigationAtSide && !isFloatingStyle() && mKeyboardColours.under() >= 0.5f)
             on = mKeyboardColours.underInk();
-        boolean dark = on != 0 && androidx.core.graphics.ColorUtils.calculateLuminance(on) > 0.5d;
-        if (dark == mNavigationIconsDark || mGroundStrip == null) return;
+        boolean dark = mSetupNavigationIcons != null ? mSetupNavigationIcons
+            : on != 0 && androidx.core.graphics.ColorUtils.calculateLuminance(on) > 0.5d;
+        View root = mTermuxActivityRootView;
+        if (dark == mNavigationIconsDark || root == null) return;
         mNavigationIconsDark = dark;
-        WindowCompat.getInsetsController(getWindow(), mGroundStrip).setAppearanceLightNavigationBars(dark);
+        WindowCompat.getInsetsController(getWindow(), root)
+            .setAppearanceLightNavigationBars(dark);
     }
 
     @NonNull private final Rect mBelowBarRect = new Rect();
@@ -25638,6 +25659,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.wall.PagesDrag mHomePagesDrag;
     @Nullable private com.termux.app.tips.FirstRunTips mFirstRunTips;
     @Nullable private com.termux.app.tips.TipCardView mTipCard;
+    private final com.termux.app.tips.HomeAppOffer mHomeAppOffer = new com.termux.app.tips.HomeAppOffer();
+
+    private void noteHomeAppOffer(@Nullable Intent intent) {
+        mHomeAppOffer.onStarted(intent, mPreferences != null && mPreferences.getSetupWizardVersion()
+            >= com.termux.app.setup.SetupWizardGate.CURRENT);
+    }
+
     /** A hint waiting for a layer to close looks again; only while one is pending and the layer is up. */
     private final Runnable mTipsRefresh = () -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); };
 
@@ -25676,6 +25704,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;
                 }
+                @Override public boolean homeAppDue() {
+                    return mHomeAppOffer.due(isDefaultHomeApp(),
+                        com.termux.app.settings.UseAsSetting.read(TermuxActivity.this));
+                }
                 @Override public boolean fullScreenInFront() { return bar.isFullScreen(); }
                 @Override public void postDelayed(@NonNull Runnable action, long delayMs) {
                     bar.view().postDelayed(action, delayMs);
@@ -25703,6 +25735,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                     return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
                                 }
                                 @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
+                            }, () -> {
+                                HomeAppChooser.open(TermuxActivity.this);
+                                if (mFirstRunTips != null) mFirstRunTips.dismiss();
                             }, () -> { if (mFirstRunTips != null) mFirstRunTips.dismiss(); });
                     }
                     mTipCard.show(tip, bar.view());
