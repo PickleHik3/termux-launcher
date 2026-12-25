@@ -818,28 +818,6 @@
     <issue
         id="NewApi"
         message="Class requires API level 29 (current min is 26): `android.graphics.RecordingCanvas`"
-        errorLine1="            | (canvas instanceof android.graphics.RecordingCanvas ? 128 : 0)"
-        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/PaneGlassBackdropView.java"
-            line="1320"
-            column="34"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Class requires API level 29 (current min is 26): `android.graphics.RecordingCanvas`"
-        errorLine1="            + (canvas instanceof android.graphics.RecordingCanvas) + &quot; pageLayer=&quot; + pageLayer"
-        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/termux/app/terminal/PaneGlassBackdropView.java"
-            line="1332"
-            column="34"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Class requires API level 29 (current min is 26): `android.graphics.RecordingCanvas`"
         errorLine1="        boolean liveShown = liveHere &amp;&amp; canvas instanceof android.graphics.RecordingCanvas;"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
