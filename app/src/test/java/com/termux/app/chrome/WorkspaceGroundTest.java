@@ -907,6 +907,35 @@ public class WorkspaceGroundTest {
         assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
     }
 
+    /** The glass round a window that is framed again is thinned away, not switched to a flat picture first. */
+    @Test
+    public void aBareWindowsGlassBendsAsFarAsItStandsBare() {
+        float[] bend = {-1f};
+        strip.setBareGlass(new CurvedGlass(bend), 0, 0);
+        strip.setBareCurve(0.08f, new float[] {0f, 20f, 100f, 160f});
+        strip.setStackPosition(1f, false);
+        strip.setStackBare(true);
+        draw();
+        assertEquals(0.08f, bend[0], 0.0001f);
+        strip.setStackBareAmount(0.25f);
+        draw();
+        assertEquals(0.02f, bend[0], 0.0001f);
+    }
+
+    private static final class CurvedGlass extends android.graphics.drawable.ColorDrawable
+        implements ScreenCurve.Curved {
+        private final float[] bend;
+
+        CurvedGlass(float[] bend) {
+            super(0xFF00FF00);
+            this.bend = bend;
+        }
+
+        @Override public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            this.bend[0] = bend;
+        }
+    }
+
     /**
      * Part way between Home and a Workspace the glass is drawn in parts, each in a layer of its own
      * size: they meet with no line between them, wherever the edge stands.
@@ -982,6 +1011,66 @@ public class WorkspaceGroundTest {
         Bitmap frosted = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
         screen.strip.drawUnder(new Canvas(frosted), dock, 0f, 0f, 100f, 40f, 255, false, 30);
         assertEquals("a blurrier Dock keeps its own frost", 0, alphaAt(frosted, 50, 20));
+    }
+
+    /**
+     * The Dock goes from its stored frame to a Live picture and back as panes pass beneath it. Over a
+     * bare window's glass the two are one: the picture holds what is laid over the stored frame.
+     */
+    @Test
+    public void aLivePictureHoldsTheGroundAsTheStoredFramesGlassShowsIt() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        LoneWindow window = new LoneWindow(screen, 160f);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackGround(0x40000000);
+        screen.strip.setStackBare(true);
+        int tint = 0x80102030;
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, tint);
+        screen.strip.followHoles();
+        for (int blur : new int[] {10, 30}) {
+            Bitmap stored = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
+            screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 100f, 40f, 255, false, blur, blur);
+            Bitmap live = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+            screen.strip.drawAs(new Canvas(live), screen.strip.shown(dock, blur));
+            assertEquals("blurred at " + blur, Integer.toHexString(stored.getPixel(50, 20)),
+                Integer.toHexString(live.getPixel(50, 180)));
+        }
+        assertEquals("a clearer Dock sees through the window", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(dock, 0));
+        assertEquals("a sheet over the window too shows one picture", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(screen.add(0, 100, 100, 100), 10));
+        window.bottom = 162f;
+        screen.strip.followHoles();
+        assertEquals("the window's edge a px past the Dock's on its way", GroundStripView.Shown.TINT,
+            screen.strip.shown(dock, 10));
+    }
+
+    /**
+     * Going Home and back slides the lone window under the Dock, where it does not stand at rest: the
+     * Dock's glass keeps one look all the way, or its colour changed at once as the window came near.
+     */
+    @Test
+    public void theDocksGlassKeepsOneLookWhileALoneWindowSlidesUnderIt() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        LoneWindow window = new LoneWindow(screen, 160f);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackBare(true);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0x80102030);
+        screen.strip.followHoles();
+        View sheet = screen.add(0, 100, 100, 100);
+        for (float slide : new float[] {120f, 60f, 20f, 3f, 0f}) {
+            window.slide = slide;
+            screen.strip.setStackPosition(1f - slide / 160f, false);
+            screen.strip.followHoles();
+            assertEquals(slide + " px short of its place", GroundStripView.Shown.TINT, screen.strip.shown(dock, 10));
+            assertEquals("blurrier, " + slide + " px short", GroundStripView.Shown.NONE, screen.strip.shown(dock, 30));
+        }
+        assertEquals("a sheet the window stands under at rest", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(sheet, 10));
     }
 
     /**

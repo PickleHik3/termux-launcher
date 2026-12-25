@@ -266,6 +266,26 @@ final class LandingSlide {
         if (look != null) look.takeBar();
     }
 
+    /**
+     * The box {@code frame}'s terminal fills once it lands as a bare window (left, top, right,
+     * bottom, in the frame's own px then), into {@code out}; false when it does not land as one.
+     */
+    boolean bareBoxAtEnd(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] out) {
+        int at = mFrames.indexOf(frame);
+        if (!mSplit || mEnded || at < 0) return false;
+        EndLook look = mBareAtEnd.get(frame);
+        if (!(look == null ? frame.bare() : look.bare())) return false;
+        float[] room = new float[2];
+        if (look != null) look.roomIn(room);
+        else frame.roomLaid(room);
+        float[] r = mRects.get(at);
+        out[0] = 0f;
+        out[1] = room[0];
+        out[2] = r[6];
+        out[3] = r[7] - room[1];
+        return true;
+    }
+
     /** The page's room narrows from a bare window's, or full screen's, at the end: until then the frames slide in from its edges. */
     private boolean mNarrowsAtEnd;
     /** Whether it narrows to a bare window's. */

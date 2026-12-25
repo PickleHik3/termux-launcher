@@ -1428,6 +1428,49 @@ public class TilingDesktopTest {
         assertEquals("told once, framed now", Collections.singletonList(worn), grounds);
     }
 
+    /**
+     * Under a screen effect the glass round a bare window bends as one with the window's picture. It
+     * comes in as the last other pane closes, so it is told the box the window lands in, not the
+     * smaller one it still has: bent over that, the screen went dark round it on the way.
+     */
+    @Test public void theGlassRoundAWindowTurningBareBendsOverTheBoxItLandsIn() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame stays = frame(desktop, 1);
+        stays.curved(0.05f, new float[] {0f, 0f, stays.getWidth(), stays.getHeight()});
+        List<float[]> told = new ArrayList<>();
+        desktop.setBareGroundSink(new TilingDesktop.BareGroundSink() {
+            @Override public void wear(@Nullable BareGround ground, boolean bare) {}
+
+            @Override public void curve(float bend, @NonNull float[] rect) {
+                told.add(new float[] {bend, rect[2] - rect[0], rect[3] - rect[1]});
+            }
+        });
+        assertTrue("nothing told of a framed window", told.isEmpty());
+        int small = stays.getWidth() * stays.getHeight();
+
+        desktop.focusPane(2);
+        desktop.run(TilingInput.Command.CLOSE);
+        assertFalse(slides(desktop).isEmpty());
+        assertFalse("told as the glass starts to come in", told.isEmpty());
+        float[] first = told.get(0);
+        landSlides();
+        idle();
+        assertTrue("it grew", stays.getWidth() * stays.getHeight() > small);
+        int terminal = stays.getHeight() - stays.getPaddingTop() - stays.getPaddingBottom();
+        org.junit.Assert.assertArrayEquals(new float[] {0.05f, stays.getWidth(), terminal}, first, 1f);
+
+        // Framed again, the glass still thins away: it keeps its bend meanwhile.
+        told.clear();
+        desktop.split();
+        assertTrue("told nothing", told.isEmpty());
+    }
+
     /** A short pane's corner is smaller, as its room below the title bar says: its grid still lands in place. */
     @Test public void aShortPanesGridLandsWhereItWillStand() {
         host.motion = true;
@@ -2950,6 +2993,85 @@ public class TilingDesktopTest {
         desktop.keyboardMoveFrame(400f);
         assertEquals("on their way", down - 400f, shownRows(bottom)[1], 1f);
         assertEquals("cut on the Dock's top as well", 1600f, view.cutBelowPx(1), 1f);
+    }
+
+    /**
+     * Emulator, 2026-12-25: Home puts the keyboard away and the Workspaces keep the room they had over
+     * it. Taken for the room without one, the way back cut every pane a keyboard's height above the Dock.
+     */
+    @Test public void aWorkspaceComesBackFromHomeWithItsKeyboardCutOnTheDocksTop() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        float[] raised = shownRows(frame(desktop, 2));
+        List<Integer> heights = heightsOf(frame(desktop, 2));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.beginKeyboardMove(true, 840, 0);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("on the Dock's top, 400 from its rest", 1200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("and at its rest", 1200f, view.cutBelowPx(1), 1f);
+        desktop.endKeyboardMove(true);
+        idle();
+        assertArrayEquals("the panes lie as they were left", raised, shownRows(frame(desktop, 2)), 1f);
+        assertTrue("and were not resized on the trip: " + heights, heights.isEmpty());
+    }
+
+    /** The same trip, the keyboard staying away: the panes go from the one room to the other, once. */
+    @Test public void aWorkspaceComesBackFromHomeWithoutItsKeyboardAndIsLaidOutOnce() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        float[] down = shownRows(frame(desktop, 2));
+        keyboardUp(desktop, up);
+        List<Integer> heights = heightsOf(frame(desktop, 2));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        desktop.goTo(Place.workspace(1));
+        idle();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        assertArrayEquals(down, shownRows(frame(desktop, 2)), 1f);
+        assertEquals("laid out once: " + heights, 1, heights.size());
+    }
+
+    /** The same with the keyboard up since the start: the room without it has not been seen at all. */
+    @Test public void aWorkspaceComesBackWithAKeyboardThatWasUpFromTheStart() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {true};
+        desktop.setKeyboardUp(() -> up[0]);
+        // At this width the keyboard has never been down.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(900, 1200));
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.beginKeyboardMove(true, 840, 0);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("not above the Dock", 1200f, view.cutBelowPx(1), 1f);
     }
 
     /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
