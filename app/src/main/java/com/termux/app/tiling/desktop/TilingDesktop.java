@@ -5403,6 +5403,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
+     * Where {@code view} is laid out in the window, across and down: not where a swipe, or another page
+     * in front, has slid it or what holds it.
+     */
+    @NonNull
+    private static int[] laidOutAt(@NonNull View view) {
+        int[] at = {view.getLeft(), view.getTop()};
+        for (android.view.ViewParent up = view.getParent(); up instanceof View; up = up.getParent()) {
+            at[0] += ((View) up).getLeft();
+            at[1] += ((View) up).getTop();
+        }
+        return at;
+    }
+
+    /**
      * {@code room} (the Workspaces') as it stands in Home's float layer {@code layer}: the same
      * place on screen in the layer's own coordinates, as Home rests.
      */
@@ -5412,14 +5426,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         int height = layer.getHeight();
         if (width <= 0 || height <= 0 || room.width <= 0f || room.height <= 0f)
             return FloatGeometry.Room.of(0f, 0f, 0f, 0f, 0f, 0f);
-        int[] view = new int[2];
-        mView.getLocationInWindow(view);
-        int[] at = new int[2];
-        layer.getLocationInWindow(at);
+        int[] view = laidOutAt(mView);
+        int[] at = laidOutAt(layer);
         float d = mDensity;
-        // The layer rides with Home's swipe; its resting place is where its Floats are measured from.
-        float left = (view[0] - (at[0] - layer.getTranslationX())) / d + room.left;
-        float top = (view[1] - (at[1] - layer.getTranslationY())) / d + room.top;
+        float left = (view[0] - at[0]) / d + room.left;
+        float top = (view[1] - at[1]) / d + room.top;
         return FloatGeometry.Room.of(width / d, height / d, left, top,
             width / d - left - room.width, height / d - top - room.height);
     }

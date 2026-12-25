@@ -10985,6 +10985,29 @@ public class TilingDesktopTest {
         assertFalse("nothing was focused to switch from", desktop.touchMovedFocus(100L));
     }
 
+    /** The AI page in front slides Home's page aside: what holds the float layer moves, not the layer. */
+    @Test public void aHomeFloatStaysWhereItStandsWhileAnotherPageIsInFront() {
+        FrameLayout homePage = new FrameLayout(activity);
+        root.addView(homePage, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeLayer = new FrameLayout(activity);
+        homePage.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        assertEquals(1, host.homeLayer.getChildCount());
+        ViewGroup.LayoutParams before = host.homeLayer.getChildAt(0).getLayoutParams();
+        int width = before.width;
+
+        homePage.setTranslationX(1000f);
+        desktop.onRoomChanged();
+        idle();
+
+        assertEquals("the Float is still Home's to show on the way back", 1, host.homeLayer.getChildCount());
+        assertEquals(width, host.homeLayer.getChildAt(0).getLayoutParams().width);
+    }
+
     @Test public void withoutHomeNoFrameStaysInHomesFloatLayer() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
