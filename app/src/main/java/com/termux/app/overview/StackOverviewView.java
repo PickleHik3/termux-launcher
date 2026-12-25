@@ -1562,6 +1562,8 @@ final class StackOverviewView extends FrameLayout {
         // A tap (and TalkBack's) places it where it goes by default; a drag where it is let go.
         glyph.setOnClickListener(v -> mListener.onPlaceGlyph(kind, PlaceGlyphs.DISPLAY_AT_END));
         glyph.setOnTouchListener((v, ev) -> onGlyphTouch(v, kind, ev));
+        // Two round signs with no words under them: a hold says which is which.
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(glyph, glyph.getContentDescription());
         return glyph;
     }
 
