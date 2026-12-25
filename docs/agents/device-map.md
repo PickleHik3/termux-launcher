@@ -141,11 +141,10 @@ file it, and link the issue here.
   stale frame; `adb exec-out screencap -p` is reliable. Dock crop: `ad zoom 0,1455,1080,1650`.
 - `ad logcat com.termux` prints the last 300 lines and ends (`--out FILE` for all, `--follow` to stream);
   a crash is `ad crash`. `ad -s emu stop PKG` force-stops a package.
-- Rotation: `ad adb shell settings put system user_rotation N` with `accelerometer_rotation 0`
-  (restore `accelerometer_rotation 1`). Dark mode: `cmd uimode night yes`; set it before entering
-  Edit mode. Two-pane Settings: `wm size 1600x2560` + `wm density 320`.
-- Gesture nav's back edge eats touches at x < 30: enable the three-button overlay
-  (`cmd overlay enable com.android.internal.systemui.navbar.threebutton`, disable afterwards).
+- `app-driver.sh in side dark buttons -- CMD` turns the screen, sets dark and three-button navigation
+  (gesture navigation's back edge eats touches at x < 30), then puts each back. By hand, write
+  `accelerometer_rotation` before `user_rotation`: written last, a 1 is a 0 again within 0.3 s.
+  Two-pane Settings: `wm size 1600x2560` + `wm density 320`.
 - Swipes near the dock toggle the Ctrl/Alt/Fn latches and the F-key layer; a force-stop clears them.
 - `gradle-slot :app:connectedDebugAndroidTest` installs its own copy and **uninstalls it when the run
   ends**: the launcher's data is gone and the next `ad install` is a first run. Run device checks

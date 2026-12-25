@@ -27,7 +27,7 @@ sibling. Go through every line; each miss is a fix and a new picture.
   screen already says.
 - **Every state.** Pressed, selected, disabled, empty, one item, many items, long names.
 - **Every setting.** Light and dark, large text, turned on its side, three-button navigation,
-  keyboard up.
+  keyboard up (`app-driver.sh in dark large side buttons -- shot NAME`, one at a time or together).
 - **Motion.** It starts and ends exactly where the still screen stands (`ad frames`).
 - **As approved.** When the developer said yes to a picture or mock-up, put it beside the build in
   one picture (`magick approved.png built.png -resize x1200 +append sheet.png`; screenshot a mock-up
