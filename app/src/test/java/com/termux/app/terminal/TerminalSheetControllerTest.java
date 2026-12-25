@@ -294,6 +294,7 @@ public class TerminalSheetControllerTest {
 
         sheet.show("", new TextView(host.context()), false, null, null, false,
             TerminalSheetController.Placement.terminalFoot());
+        host.layout();
         sheet.rideFoot(120f);
         assertEquals(-120f, stack.getTranslationY(), 0f);
         sheet.rideFoot(0f);
@@ -305,6 +306,24 @@ public class TerminalSheetControllerTest {
         sheet.rideFoot(120f);
         assertEquals("a card keeps its place", 0f,
             host.findView(R.id.terminal_sheet_stack).getTranslationY(), 0f);
+    }
+
+    /** As Android's keyboard went, the search strip was drawn over the Dock's buttons for a frame. */
+    @Test
+    public void aFootPanelIsDrawnAtTheTerminalsNewFootBeforeItIsLaidOutThere() {
+        FakeSheetHost host = new FakeSheetHost();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        ViewGroup stack = host.findView(R.id.terminal_sheet_stack);
+        sheet.show("", new TextView(host.context()), false, null, null, false,
+            TerminalSheetController.Placement.terminalFoot());
+        host.layout();
+
+        host.terminalRect.bottom -= 63;
+        host.plane.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("before the pass", host.terminalRect.bottom, stack.getBottom() + stack.getTranslationY(), 0f);
+        host.layout();
+        assertEquals("after it", host.terminalRect.bottom, stack.getBottom() + stack.getTranslationY(), 0f);
+        assertEquals(0f, stack.getTranslationY(), 0f);
     }
 
     /** A list panel has no height of its own to wrap, so it takes the terminal's. */
@@ -519,6 +538,10 @@ public class TerminalSheetControllerTest {
             plane.addView(blur);
             plane.addView(stack);
             root.addView(plane);
+            layout();
+        }
+
+        void layout() {
             root.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
             root.layout(0, 0, 400, 800);

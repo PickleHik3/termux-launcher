@@ -465,6 +465,8 @@ public final class TerminalSheetController
     @NonNull private Placement mPendingPlacement = Placement.centered();
     /** How much of the plane's bottom is inset away, so a layout pass that changes nothing no-ops. */
     private int mPlaneBottomInset;
+    /** How far above its rest the Dock was last drawn ({@link #rideFoot}). */
+    private float mFootUpPx;
     /** Foot cards on the plane, including one still sinking back into the terminal. */
     private int mFootCards;
     /** Drawers on the plane, including one still sliding back out of the terminal. */
@@ -700,6 +702,7 @@ public final class TerminalSheetController
         // The keyboard lays out after the sheet asks for it, and it can also be raised or dropped
         // while a sheet is up, so the inset is recomputed on every pass rather than only on show().
         host.getViewTreeObserver().addOnGlobalLayoutListener(this::applyPlaneInsets);
+        stack.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeFoot());
         applyPlaneInsets();
         return true;
     }
@@ -747,6 +750,7 @@ public final class TerminalSheetController
         mPlaneBottomInset = inset;
         setBottomInset(mHost.findView(R.id.terminal_sheet_glass), inset);
         setBottomInset(mStackHost, inset);
+        placeFoot();
     }
 
     /**
@@ -754,8 +758,16 @@ public final class TerminalSheetController
      * foot stands on the Dock and moves with it.
      */
     public void rideFoot(float upPx) {
+        mFootUpPx = upPx;
+        placeFoot();
+    }
+
+    /** An inset is asked for as a pass ends and laid out in the next: the frame between is drawn at it too. */
+    private void placeFoot() {
         if (mStackHost == null) return;
-        float ty = mFootCards > 0 ? -upPx : 0f;
+        int owed = mPlane == null || mStackHost.getHeight() <= 0 ? 0
+            : mPlaneBottomInset - (mPlane.getHeight() - mStackHost.getBottom());
+        float ty = mFootCards > 0 ? -mFootUpPx - owed : 0f;
         if (mStackHost.getTranslationY() != ty) mStackHost.setTranslationY(ty);
     }
 
