@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.shared.termux.TermuxConstants;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -77,6 +79,16 @@ public class RepathToolTest {
             }
         }
         assertEquals("these would run in the disguise", Collections.emptyList(), taken);
+    }
+
+    /** The id is compiled into them: one changed without repath/build.sh fails every setup and install. */
+    @Test
+    public void theCompiledToolsAreForThisApp() throws IOException {
+        String folder = "/data/data/" + TermuxConstants.TERMUX_PACKAGE_NAME + "/";
+        for (String abi : new String[]{"arm64-v8a", "x86_64"}) for (String tool : new String[]{"tl-repath", "libtl-as-termux.so"}) {
+            byte[] file = Files.readAllBytes(Paths.get("src/main/assets/repath", abi, tool));
+            assertTrue(abi + "/" + tool, new String(file, StandardCharsets.ISO_8859_1).contains(folder));
+        }
     }
 
     private static byte[] bytes(String text) { return text.getBytes(StandardCharsets.UTF_8); }

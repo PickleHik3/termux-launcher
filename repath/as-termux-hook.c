@@ -58,6 +58,7 @@ static int script(const char *path, int any) {
     return found;
 }
 
+enum { SHELL = 1, OTHER };
 static int interpreter(const char *path) {
     static const char *const names[] = { "sh", "bash", "dash", "zsh", "ksh", "mksh", "fish", "python", "perl", "ruby", "node", 0 };
     const char *base = strrchr(path, '/');
@@ -65,7 +66,7 @@ static int interpreter(const char *path) {
     for (int i = 0; names[i]; i++) {
         size_t n = strlen(names[i]);
         // python3.14 too, but not python3-config.
-        if (!strncmp(base, names[i], n) && base[n + strspn(base + n, "0123456789.")] == 0) return 1;
+        if (!strncmp(base, names[i], n) && base[n + strspn(base + n, "0123456789.")] == 0) return i < 7 ? SHELL : OTHER;
     }
     return 0;
 }
@@ -73,11 +74,15 @@ static int interpreter(const char *path) {
 static int made_for_termux(const char *path, char *const argv[]) {
     int kind = script(path, 0);
     if (kind) return kind == 2;
-    if (!argv || !argv[0] || !interpreter(path)) return 0;
+    int which = argv && argv[0] ? interpreter(path) : 0;
+    if (!which) return 0;
     for (int i = 1; argv[i]; i++) {
         if (argv[i][0] != '-') return script(argv[i], 1) == 2;
         // bash -c "$(curl ...)": the program is the argument after the option.
-        if (argv[i][1] != '-' && strpbrk(argv[i], "ce") && argv[i + 1]) return names_old(argv[i + 1], strlen(argv[i + 1]));
+        // A shell's -e only stops it at an error, and its -o takes a word: bash -eo pipefail install.sh.
+        if (argv[i][1] == '-' || !argv[i + 1]) continue;
+        if (strpbrk(argv[i], which == SHELL ? "c" : "ce")) return names_old(argv[i + 1], strlen(argv[i + 1]));
+        if (which == SHELL && argv[i][strlen(argv[i]) - 1] == 'o') i++;
     }
     return 0;
 }

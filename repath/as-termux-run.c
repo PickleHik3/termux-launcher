@@ -358,6 +358,16 @@ static int child(char **argv) {
     if (!pid) {
         signal(SIGINT, interrupt);
         signal(SIGQUIT, quit);
+        // Through env, which loads termux-exec: a script's "#!/bin/bash" or "#!/usr/bin/env node" is
+        // found under the prefix by it, and this program is static.
+        int count = 0;
+        while (argv[count]) count++;
+        char *env = OLD "/files/usr/bin/env", **run = calloc(count + 2, sizeof(char *));
+        if (run) {
+            run[0] = env;
+            memcpy(run + 1, argv, count * sizeof(char *));
+            execv(env, run);
+        }
         exec_or_exit(argv);
     }
     struct result result = { wait_for(pid), 1 };

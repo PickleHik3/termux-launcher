@@ -35,8 +35,8 @@ fi
 
 stamp=$(mktemp) || exit 1
 trap 'rm -f "$stamp"' EXIT
-# Ctrl+C is for the command; what it already installed still gets moved.
-trap : INT
+# Ctrl+C is for the command; what it already installed still gets moved, also when its terminal closes.
+trap : INT HUP
 
 run=()
 for a in "$@"; do a=${a//"$new/"/"$old/"}; run+=("${a//"$new_user/"/"$old_user/"}"); done

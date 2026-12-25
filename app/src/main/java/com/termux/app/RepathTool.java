@@ -76,8 +76,19 @@ final class RepathTool {
             + (android.os.SystemClock.elapsedRealtime() - started) + " ms");
     }
 
-    /** The bootstrap's checksum lists describe its files as shipped, before they were rewritten. */
-    static void recordChecksums(@NonNull String prefixPath) throws Exception {
+    /**
+     * The bootstrap's checksum lists describe its files as shipped, before they were rewritten. Only
+     * {@code dpkg --verify} reads them, so failing here does not fail a setup that is complete.
+     */
+    static void recordChecksums(@NonNull String prefixPath) {
+        try {
+            writeChecksums(prefixPath);
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Recording the bootstrap's checksums", e);
+        }
+    }
+
+    private static void writeChecksums(@NonNull String prefixPath) throws Exception {
         run(prefixPath + "/bin/bash", "-c", "export PATH=" + prefixPath + "/bin; cd \"$PATH/../var/lib/dpkg/info\" || exit 1; "
             + "for f in *.md5sums; do cut -c35- \"$f\" | (cd / && xargs -r -d '\\n' md5sum) > \"$f.new\" && mv \"$f.new\" \"$f\" || exit 1; done");
     }
