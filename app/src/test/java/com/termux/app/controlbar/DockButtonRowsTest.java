@@ -321,7 +321,7 @@ public class DockButtonRowsTest {
         }
     }
 
-    /** A rail showing {@code room} px at mdpi: a cell 28 at its size, a glyph 20, an App button's icon 28. */
+    /** A rail showing {@code room} px at mdpi: a cell 28 at its size, closed up 20, an App button's icon 28. */
     private static DockButtonRows.RailFit rail(float room) {
         return new DockButtonRows.RailFit(room, 28f, 20f, 28f);
     }
