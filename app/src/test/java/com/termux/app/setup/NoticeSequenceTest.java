@@ -10,11 +10,12 @@ import org.junit.Test;
 public class NoticeSequenceTest {
 
     @Test
-    public void homeArrivalWithBothNoticesDue() {
-        assertEquals(NoticeSequence.Next.RESET_CARD, NoticeSequence.onHomeArrival(true, true));
-        // The card settled by Dismiss: the notice follows with no second resume.
-        assertEquals(NoticeSequence.Next.EXTRA_KEYS_NOTICE, NoticeSequence.onHomeArrival(false, true));
-        assertEquals(NoticeSequence.Next.NONE, NoticeSequence.onHomeArrival(false, false));
+    public void homeArrivalWithEveryNoticeDue() {
+        assertEquals(NoticeSequence.Next.RESET_CARD, NoticeSequence.onHomeArrival(true, true, true));
+        assertEquals(NoticeSequence.Next.GLASS_NUDGE, NoticeSequence.onHomeArrival(false, true, true));
+        // The cards settled by Dismiss: the notice follows with no second resume.
+        assertEquals(NoticeSequence.Next.EXTRA_KEYS_NOTICE, NoticeSequence.onHomeArrival(false, false, true));
+        assertEquals(NoticeSequence.Next.NONE, NoticeSequence.onHomeArrival(false, false, false));
     }
 
     @Test

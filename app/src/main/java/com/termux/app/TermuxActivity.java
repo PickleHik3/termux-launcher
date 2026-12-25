@@ -3269,16 +3269,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Home came to the front: the Appearance reset card first when it is due (settling it asks for
-     * the extra-keys notice), else the extra-keys notice, so neither waits for another resume.
+     * the extra-keys notice), else the glass nudge, else the extra-keys notice, so none waits for
+     * another resume.
      */
     private void showNoticesOnHomeArrival() {
         View bar = mControlBar == null ? null : mControlBar.view();
         if (bar == null || mPreferences == null) return;
         switch (com.termux.app.setup.NoticeSequence.onHomeArrival(
             com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
+            com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences),
             com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences))) {
             case RESET_CARD:
                 bar.post(this::showAppearanceResetCardIfDue);
+                break;
+            case GLASS_NUDGE:
+                bar.post(this::showGlassResetNudgeIfDue);
                 break;
             case EXTRA_KEYS_NOTICE:
                 bar.post(this::showExtraKeysMovedNoticeIfDue);
@@ -17418,10 +17423,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // Spoken text goes where typing goes: into the display or an overlay when
                     // one has claimed it, into the shell it was started from otherwise. With no
                     // shell in front (the Dictate key on Home or on a display) it goes where ✓
-                    // would, or to the clipboard. The answer can come before the launcher counts
-                    // as visible, so the desktop is asked and not shellInFront().
-                    if (!dictationHasShell(mTilingDesktop != null,
-                            mTilingDesktop != null && mTilingDesktop.frontShell() != null, currentWallPage())) {
+                    // would, or to the clipboard.
+                    if (dictationShell() == null) {
                         String text = VoiceTextSanitizer.clean(result);
                         if (!text.isEmpty() && !typeVoiceText(text) && copyVoiceText(text))
                             AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_no_target_copied), false);
@@ -17906,21 +17909,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether dictated text has a shell in front to go to: the tiling desktop's answer, since the
-     * wall says Home under every Workspace; the wall's own page where there is no desktop.
+     * The shell dictated text goes to now, or null. A recogniser answers before the launcher counts
+     * as visible again, so that is not asked. On Home a Float has the keys only while it is focused:
+     * a Home press takes them, and the desktop still names the Float.
      */
-    @VisibleForTesting
-    static boolean dictationHasShell(boolean desktop, boolean shellInFront,
-                                     @NonNull com.termux.app.page.PageKind wallPage) {
-        return desktop ? shellInFront : wallPage == com.termux.app.page.PageKind.TERMINAL;
-    }
-
-    /** The shell dictated text goes to now, or null. */
     @Nullable
     private TerminalSession dictationShell() {
-        TerminalSession front = shellInFront();
-        if (!dictationHasShell(mTilingDesktop != null, front != null, currentWallPage())) return null;
-        return mTilingDesktop != null ? front : getCurrentSession();
+        if (homeInFrontNow() && (mPaneController == null || mPaneController.focusedHomeFloat() == null)) return null;
+        return shellOnScreen();
     }
 
     /**
@@ -21541,7 +21537,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.page.PageKind placeInFront() {
         if (mTilingDesktop == null || homeInFrontNow()) return currentWallPage();
         com.termux.app.tiling.PaneKind pane = mTilingDesktop.frontKind();
-        if (pane == com.termux.app.tiling.PaneKind.DISPLAY) return com.termux.app.page.PageKind.DISPLAY;
+        // A Linux window takes the display's help place (HelpTopics).
+        if (pane == com.termux.app.tiling.PaneKind.DISPLAY || pane == com.termux.app.tiling.PaneKind.LINUX_APP)
+            return com.termux.app.page.PageKind.DISPLAY;
         if (pane == com.termux.app.tiling.PaneKind.ASSISTANT) return com.termux.app.page.PageKind.ASSISTANT;
         return com.termux.app.page.PageKind.TERMINAL;
     }
@@ -23534,7 +23532,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The shell the user is looking at, a Float focused on Home included; or null. */
     @Nullable
     private TerminalSession shellInFront() {
-        if (mTilingDesktop == null || !mIsVisible) return null;
+        return mIsVisible ? shellOnScreen() : null;
+    }
+
+    /** The shell of the pane in front, whether or not the launcher itself is; or null. */
+    @Nullable
+    private TerminalSession shellOnScreen() {
+        if (mTilingDesktop == null) return null;
         // The AI page holds none of Home's Floats.
         if (!mTilingDesktop.isWorkspaceInFront()
             && !mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return null;
