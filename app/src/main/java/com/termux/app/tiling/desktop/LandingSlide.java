@@ -412,14 +412,17 @@ final class LandingSlide {
         mFloat = id;
     }
 
-    /** Whether pane {@code id}, new on the page, stands behind the one that goes. */
-    boolean under(long id) {
-        return overTiles() && id != mFloat;
-    }
-
     /** Whether a Float goes, over the tiles. */
     boolean overTiles() {
         return mFloat != com.termux.app.tiling.TilingStack.NO_PANE;
+    }
+
+    /** How much of the page's Floats showed as this slide began ({@link TilingDesktopView.Page#showFloats}). */
+    private float mFloatsFrom = 1f;
+
+    /** The Floats beside the one in full screen are as far on their way as the slide is. */
+    private void showFloats(float t) {
+        if (!mRide) page.showFloats(mFloatsFrom + (page.floatsAtRest() - mFloatsFrom) * t);
     }
 
     /** Whether the page shows below its room, as tall as it was, until the pane has come back from full screen. */
@@ -1052,6 +1055,7 @@ final class LandingSlide {
         startLeaving();
         if (mSplit) open();
         mStarted = true;
+        mFloatsFrom = page.floatsShown();
         if (mFrames.isEmpty()) {
             finish();
             return;
@@ -1080,6 +1084,7 @@ final class LandingSlide {
                 mLeaving.get(i).fadeOffLine(a.getAnimatedFraction());
                 box(mLeaving.get(i), mLeavingRects.get(i), t);
             }
+            showFloats(t);
         });
         slide.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
@@ -1218,6 +1223,7 @@ final class LandingSlide {
             if (!mRide) frame.restContent();
         }
         letLeavingGo();
+        showFloats(1f);
         if (mNarrowsAtEnd) page.setViewport(false, mBareAtLast);
         if (mRide) settleTexts();
         else page.setHandlesShown(true);

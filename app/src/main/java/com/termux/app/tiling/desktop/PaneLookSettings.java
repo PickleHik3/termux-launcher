@@ -88,6 +88,15 @@ public final class PaneLookSettings implements PaneLook.Source {
         @Nullable android.graphics.drawable.Drawable build(float radiusPx, @NonNull android.view.View anchor,
                                                            int blurDp, int tintPercent, long paneId,
                                                            boolean floating);
+
+        /** What a Float wears in full screen, and on its way there and back ({@link PaneLook.Source#fullScreenGlass}). */
+        @Nullable default android.graphics.drawable.Drawable inFullScreen(float radiusPx,
+                                                                          @NonNull android.view.View anchor,
+                                                                          int floatBlurDp, int tileBlurDp,
+                                                                          int tintPercent, long paneId, boolean landed,
+                                                                          @Nullable android.graphics.drawable.Drawable flat) {
+            return build(radiusPx, anchor, tileBlurDp, tintPercent, paneId, false);
+        }
     }
 
     @Nullable private GlassFactory mGlass;
@@ -125,6 +134,14 @@ public final class PaneLookSettings implements PaneLook.Source {
         return mGlass == null ? null
             : mGlass.build(radiusPx, anchor, Math.max(0, floating ? floatGlassBlurDp() : glassBlurDp()),
                 tintPercent, paneId, floating);
+    }
+
+    @Nullable @Override
+    public android.graphics.drawable.Drawable fullScreenGlass(float radiusPx, @NonNull android.view.View anchor,
+                                                              int tintPercent, long paneId, boolean landed,
+                                                              @Nullable android.graphics.drawable.Drawable flat) {
+        return mGlass == null ? null : mGlass.inFullScreen(radiusPx, anchor, Math.max(0, floatGlassBlurDp()),
+            Math.max(0, glassBlurDp()), tintPercent, paneId, landed, flat);
     }
 
     @Nullable private PaneGroundTint mGroundTint;

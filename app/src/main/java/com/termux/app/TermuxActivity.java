@@ -24746,7 +24746,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mLinuxWindows == null ? null : mLinuxWindows.appOf(linuxId);
                     return app == null ? "" : app.appId;
                 }, () -> runOnUiThread(this::applyPaneLook));
-            mPaneLook.setGlass(this::paneGlass);
+            mPaneLook.setGlass(new com.termux.app.tiling.desktop.PaneLookSettings.GlassFactory() {
+                @Nullable @Override
+                public Drawable build(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent, long paneId,
+                                      boolean floating) {
+                    return paneGlass(radiusPx, anchor, blurDp, tintPercent, paneId, floating);
+                }
+
+                @Nullable @Override
+                public Drawable inFullScreen(float radiusPx, @NonNull View anchor, int floatBlurDp, int tileBlurDp,
+                                             int tintPercent, long paneId, boolean landed, @Nullable Drawable flat) {
+                    if (mPreferences == null || mChrome == null) return null;
+                    return trmxPaneGlass().inFullScreen(radiusPx, anchor, floatBlurDp, tileBlurDp, tintPercent, paneId,
+                        landed, flat);
+                }
+            });
             mPaneLook.setRefraction(() -> mFancierGlassLook);
             // A Float is raised and its glass clear: its title bar's words follow what shows through.
             mPaneLook.setFloatTitleInk((rect, theme) -> {

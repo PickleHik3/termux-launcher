@@ -865,6 +865,7 @@ public final class GlassService {
     void commit() {
         lookForEntering();
         redressMoved(null);
+        mRegistry.settled();
         // Surfaces that need a word every drawn frame, back to front: after the re-dress, so a
         // surface put up this frame is the one visited.
         for (int i = 0; i < mRegistry.size(); i++) {

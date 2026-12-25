@@ -469,8 +469,8 @@ final class DisplayCardPage implements SetupCardPage {
         }
         Context app = mContext.getApplicationContext();
         String password = distro ? mPassword : null;
-        com.termux.app.wayland.LinuxDisplayBackend display = com.termux.app.wayland.LinuxDisplayBackend.current(app);
-        String command = DisplayCardLogic.command(route, mDistro, edition(), distro ? mUser : null, password, display);
+        String command = DisplayCardLogic.command(route, mDistro, edition(), distro ? mUser : null, password,
+            DisplayCardLogic.settleDisplay(app));
         InstallRunFragment.run(mContext, LinuxAppsNeeds.setupJob(command, password, edition()));
         render();
     }
