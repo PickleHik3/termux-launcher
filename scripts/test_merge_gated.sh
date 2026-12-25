@@ -133,6 +133,14 @@ case_into_itself() {
     git worktree add -q ../wa a; before=$(at main); out=$(../wa/scripts/merge-gated.sh a 2>&1); is "exit" $? 64
     has "says where to run it" "$out" "Run the script of the checkout it goes into"; is "nothing merged" "$(at main)" "$before"
 }
+case_review_stamp() {
+    git config claude.mainBranch main; git config --add claude.noReviewBranch b
+    export CX_STATE=$T/$CASE/cx; mkdir -p "$CX_STATE/stamps"; before=$(at main)
+    out=$(mg a); is "none: exit" $? 5; is "none: nothing merged" "$(at main)" "$before"
+    echo '{"kind": "review", "verdict": "fix-first"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "fix-first: exit" $? 5
+    echo '{"kind": "review", "verdict": "merge"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "merge: exit" $? 0
+    out=$(mg b); is "a branch that needs none" $? 0
+}
 case_detached() { git checkout -q --detach; out=$(mg a); is "exit" $? 64; is "no branch called HEAD" "$(git ls-remote origin refs/heads/HEAD)" ""; }
 
 cases=$(declare -F | sed -n 's/^declare -f case_//p')

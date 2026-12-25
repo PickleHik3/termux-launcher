@@ -19,7 +19,8 @@ if [ ! -f local.properties ] && [ -z "${ANDROID_HOME:-}" ] && [ -d "$HOME/Androi
     export ANDROID_HOME="$HOME/Android/Sdk"
 fi
 
-# The one list. A test belongs here when it guards the whole tree, not one feature.
+# Tests that guard the whole tree, not one feature. One that reads the tree's own files needs no
+# line here: source_tests below finds it.
 APP_CONTRACTS=(
     com.termux.app.window.WindowSourceRulesTest
     com.termux.app.window.LayeredGlassSourceRulesTest
@@ -43,6 +44,8 @@ APP_CONTRACTS=(
     com.termux.launcherctl.LauncherToolRegistryTest
     com.termux.app.x11.EnvironmentVariablesDocumentedTest
     com.termux.app.assistant.GuideIndexCoverageTest
+    com.termux.app.fragments.settings.trmx.TrmxSettingWordsTest
+    com.termux.app.launcher.widget.builtin.BuiltinWidgetRowsTest
 )
 SHARED_CONTRACTS=(
     'com.termux.shared.termux.settings.registry.*'
@@ -61,8 +64,15 @@ done
 
 gw() { if command -v gradle-slot >/dev/null; then gradle-slot -- "$@"; else ./gradlew "$@"; fi; }  # one Gradle slot (claude-setup)
 
+# Every plain JUnit test that reads sources, layouts, assets or the user guide: a change anywhere
+# can break it, and together they take seconds.
+source_tests() {
+    grep -rlE --include='*Test.java' 'src/main[/"]|docs/en' app/src/test/java | xargs grep -L Robolectric \
+        | xargs grep -l '@Test' | sed 's|^app/src/test/java/||; s|\.java$||; s|/|.|g'
+}
+
 app_args=()
-for t in "${APP_CONTRACTS[@]}" "${patterns[@]}"; do app_args+=(--tests "$t"); done
+for t in $(printf '%s\n' "${APP_CONTRACTS[@]}" $(source_tests) | sort -u) "${patterns[@]}"; do app_args+=(--tests "$t"); done
 shared_args=()
 for t in "${SHARED_CONTRACTS[@]}"; do shared_args+=(--tests "$t"); done
 
@@ -103,7 +113,12 @@ print('\n'.join(unused), end='\n' if unused else '')
 if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
-grep -m3 -E 'error:|What went wrong' "$LOG" || true
+grep -a -m3 -E 'error:|What went wrong' "$LOG" || true
 python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
+# A head that no longer merges is reviewed twice: before main is merged into it and after.
+if [ "$build" = 0 ] && main=$(git config claude.mainBranch); then
+    clash=$(git merge-tree --write-tree --name-only --no-messages HEAD "$main" 2> /dev/null) ||
+        sed "1d; s/^/conflicts with $main, merge it in before a review: /" <<< "$clash"
+fi
 echo "contract tests exit=$code (log $LOG)"
 exit $code

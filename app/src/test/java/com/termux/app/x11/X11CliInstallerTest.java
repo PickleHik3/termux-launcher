@@ -77,8 +77,8 @@ public class X11CliInstallerTest {
         assertTrue(text(installer.openboxRc()).contains("<maximized>yes</maximized>"));
         assertTrue(text(installer.openboxRc()).contains("<keybind key=\"A-Tab\">"));
         assertFalse("ART refuses a writable dex on CLASSPATH", installer.loaderFile().canWrite());
-        assertEquals(X11CliInstaller.MARKER_PREAMBLE + " v" + X11CliInstaller.VERSION
-            + " com.termux.test\n", text(installer.markerFile()));
+        assertEquals(X11CliInstaller.MARKER_PREAMBLE + " test com.termux.test\n",
+            text(installer.markerFile()));
         assertFalse(installer.isForeignCommand());
         assertEquals("no temp file left beside the result", 0,
             countTempFiles(bin) + countTempFiles(libexec));
@@ -92,8 +92,8 @@ public class X11CliInstallerTest {
 
     @Test public void anOlderMarkerIsUpgradedInPlace() throws IOException {
         installer.install();
-        // The previous launcher wrote version 2; the read-only loader is what an upgrade has to
-        // be able to replace.
+        // Launchers up to 2.0.0-pre.12 wrote a number; the read-only loader is what an upgrade has
+        // to be able to replace.
         Files.write(installer.markerFile().toPath(),
             (X11CliInstaller.MARKER_PREAMBLE + " v2 com.termux.test\n").getBytes(StandardCharsets.UTF_8));
         installer = new X11CliInstaller(bin, libexec, "com.termux.test",
@@ -103,7 +103,20 @@ public class X11CliInstallerTest {
 
         assertEquals("a newer loader", text(installer.loaderFile()));
         assertFalse(installer.loaderFile().canWrite());
-        assertTrue(text(installer.markerFile()).contains(" v" + X11CliInstaller.VERSION + " "));
+        assertTrue(text(installer.markerFile()).contains(" test "));
+    }
+
+    @Test public void aNewApkRewritesTheFilesOnce() throws IOException {
+        installer = new X11CliInstaller(bin, libexec, "com.termux.test", assets(LOADER), "", "2.0.0/100");
+        installer.install();
+        assertEquals(X11CliInstaller.Result.UP_TO_DATE, installer.install());
+
+        byte[] newer = "a loader built later".getBytes(StandardCharsets.UTF_8);
+        installer = new X11CliInstaller(bin, libexec, "com.termux.test", assets(newer), "", "2.0.0/200");
+
+        assertEquals(X11CliInstaller.Result.INSTALLED, installer.install());
+        assertArrayEquals(newer, Files.readAllBytes(installer.loaderFile().toPath()));
+        assertEquals(X11CliInstaller.Result.UP_TO_DATE, installer.install());
     }
 
     @Test public void aForeignCommandIsLeftAlone() throws IOException {

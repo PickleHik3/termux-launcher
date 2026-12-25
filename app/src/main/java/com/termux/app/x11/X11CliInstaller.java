@@ -1,6 +1,7 @@
 package com.termux.app.x11;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -45,9 +46,6 @@ import java.util.function.Consumer;
 public final class X11CliInstaller {
 
     private static final String LOG_TAG = "X11CliInstaller";
-
-    /** Bumped whenever the written files change, so an upgrade rewrites them once. */
-    @VisibleForTesting static final int VERSION = 40;
 
     private static final String PREFIX = TermuxConstants.TERMUX_PREFIX_DIR_PATH;
     private static final String BIN_DIR = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
@@ -96,7 +94,7 @@ public final class X11CliInstaller {
     public enum Result {
         /** The scripts are in place and ours. */
         INSTALLED,
-        /** Nothing to do: the same version is already written. */
+        /** Nothing to do: this APK has written them already. */
         UP_TO_DATE,
         /** Another {@code termux-x11} is installed; left alone. */
         FOREIGN_COMMAND,
@@ -116,6 +114,8 @@ public final class X11CliInstaller {
     @NonNull private final AssetSource assets;
     /** The window manager the user has configured, as the wrapper has to run it; may be empty. */
     @NonNull private final String windowManager;
+    /** The APK whose files these are, for the marker: see {@link #release}. */
+    @NonNull private final String release;
 
     @VisibleForTesting
     X11CliInstaller(@NonNull File binDir, @NonNull File libexecDir, @NonNull String applicationId,
@@ -126,21 +126,39 @@ public final class X11CliInstaller {
     @VisibleForTesting
     X11CliInstaller(@NonNull File binDir, @NonNull File libexecDir, @NonNull String applicationId,
                     @NonNull AssetSource assets, @NonNull String windowManager) {
+        this(binDir, libexecDir, applicationId, assets, windowManager, "test");
+    }
+
+    @VisibleForTesting
+    X11CliInstaller(@NonNull File binDir, @NonNull File libexecDir, @NonNull String applicationId,
+                    @NonNull AssetSource assets, @NonNull String windowManager, @NonNull String release) {
         this.binDir = binDir;
         this.libexecDir = libexecDir;
         this.applicationId = applicationId;
         this.assets = assets;
         this.windowManager = windowManager;
+        this.release = release;
     }
 
-    /** The installer for this launcher's own prefix. */
+    /** The installer for this launcher's own prefix. {@code release} matters to {@link #install} only. */
     @NonNull
-    static X11CliInstaller forPrefix(@NonNull Context context) {
+    private static X11CliInstaller forPrefix(@NonNull Context context, @NonNull String release) {
         Context app = context.getApplicationContext();
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app);
         return new X11CliInstaller(new File(BIN_DIR), new File(LIBEXEC_DIR), app.getPackageName(),
             name -> app.getAssets().open(name),
-            preferences == null ? "" : preferences.getX11WindowManager());
+            preferences == null ? "" : preferences.getX11WindowManager(), release);
+    }
+
+    /** Which APK wrote the files: any install or update rewrites them once, a rebuilt one included. */
+    @NonNull
+    private static String release(@NonNull Context app) {
+        try {
+            PackageInfo info = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+            return info.versionName + "/" + info.lastUpdateTime;
+        } catch (Exception e) {
+            return "unknown";
+        }
     }
 
     // ---- The static face the launcher uses -------------------------------------------------
@@ -150,10 +168,10 @@ public final class X11CliInstaller {
      * and report on it. Safe to call on every app start: an up-to-date install is one file read.
      */
     public static void installAsync(@NonNull Context context, @NonNull Consumer<Result> onResult) {
-        X11CliInstaller installer = forPrefix(context);
+        Context app = context.getApplicationContext();
         Handler main = new Handler(Looper.getMainLooper());
         EXECUTOR.execute(() -> {
-            Result result = installer.install();
+            Result result = forPrefix(app, release(app)).install();
             main.post(() -> onResult.accept(result));
         });
     }
@@ -392,7 +410,7 @@ public final class X11CliInstaller {
 
     /** True once this launcher's own commands are in place. */
     public static boolean isInstalled(@NonNull Context context) {
-        X11CliInstaller installer = forPrefix(context);
+        X11CliInstaller installer = forPrefix(context, "");
         return installer.serverScript().exists() && !installer.isForeignCommand();
     }
 
@@ -413,7 +431,7 @@ public final class X11CliInstaller {
         linkKeyboardData();
         writeWindowManagerScript();
         ensureDiversions();
-        String marker = MARKER_PREAMBLE + " v" + VERSION + " " + applicationId + "\n";
+        String marker = MARKER_PREAMBLE + " " + release + " " + applicationId + "\n";
         if (marker.equals(read(markerFile()))) {
             // The marker only says what we once wrote; a package that overwrote the script
             // after that must not go unnoticed.
