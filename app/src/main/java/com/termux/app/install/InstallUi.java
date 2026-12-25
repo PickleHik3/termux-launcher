@@ -313,6 +313,7 @@ public final class InstallUi {
         }
         switch (failure) {
             case NO_NETWORK: return new int[] {R.string.install_fail_network_title, R.string.install_fail_network};
+            case SERVER: return new int[] {R.string.install_fail_server_title, R.string.install_fail_server};
             case NO_SPACE: return new int[] {R.string.install_fail_space_title, R.string.install_fail_space};
             case LOCKED: return new int[] {R.string.install_fail_locked_title, R.string.install_fail_locked};
             case NOT_FOUND: return new int[] {R.string.install_fail_not_found_title, R.string.install_fail_not_found};
