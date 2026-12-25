@@ -6459,6 +6459,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         drawWorkspaceCapsule(canvas, mWorkspaceRight);
         prepareNav();
         mCues.beforeDraw();
+        mTools.setMostNames(mButtonDrawer.namesScale(mButtonItems, mButtonCells, mButtonPills));
+        mButtonDrawer.setMostNames(mTools.namesScale());
         mTools.draw(canvas, mLitTools, mToolPressed, mPinned, mPinnedFirst, mDotPackages, !mDeckShown);
         if (mFrequent.onRail()) mTools.drawApps(canvas, mFrequent.cells, mFrequent.shown(), 0, mDotPackages);
         if (!mRunMore.isEmpty()) {

@@ -12,8 +12,10 @@
     <string name="practice_swipe_right">Проведите по Dock вправо, чтобы перейти к следующему окну. Или нажмите его значок.</string>
     <string name="practice_places_done">Вы в следующем окне. Проведите в обратную сторону, чтобы вернуться.</string>
     <string name="practice_tap_number">Нажмите номер Workspace, чтобы открыть обзор.</string>
+    <string name="practice_tap_overview">Нажмите «Обзор» в Dock, чтобы увидеть все страницы и окна.</string>
     <string name="practice_tap_window">Здесь все страницы и окна. Нажмите любое, чтобы перейти.</string>
     <string name="practice_overview_done">Вы там, куда нажали. Номер откроет обзор в любой момент.</string>
+    <string name="practice_overview_done_button">Вы там, куда нажали. «Обзор» в Dock откроет его в любой момент.</string>
     <string name="practice_leader_trmx">Проведите по Ctrl вверх-вправо и отпустите или нажмите Ctrl и Alt. На физической клавиатуре удерживайте Ctrl+Alt и нажмите %1$s.</string>
     <string name="practice_leader_keys">Нажмите %1$s, затем %2$s.</string>
     <string name="practice_leader_key">Теперь нажмите %1$s.</string>

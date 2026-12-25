@@ -27,8 +27,8 @@ final class FlowPicks {
     boolean pinsReading;
     /** The flow ended before the pins were read: they are stored when they are. */
     boolean pinsSaveWhenRead;
-    /** A fresh install's Home gets the clock and date widget. */
-    boolean homeClock;
+    /** A new Home starts with {@link FirstHome}'s cards and a floating terminal. */
+    boolean homeStart;
     /** The terminal engine a fresh install starts on, libghostty when true; Settings changes it. */
     boolean fastEngine = true;
     /** Linux apps; which ones is the Linux guide's own pick ({@code GuiAppsSetupGuide}). */

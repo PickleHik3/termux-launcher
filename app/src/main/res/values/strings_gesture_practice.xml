@@ -12,8 +12,10 @@
     <string name="practice_swipe_right">Swipe right on the Dock for the next window. Tapping its mark does the same.</string>
     <string name="practice_places_done">You are in the next window. Swipe the other way to go back.</string>
     <string name="practice_tap_number">Tap the Workspace number to open Overview.</string>
+    <string name="practice_tap_overview">Tap Overview on the Dock to see every page and window.</string>
     <string name="practice_tap_window">Every page and window is here. Tap one to go to it.</string>
     <string name="practice_overview_done">That is where you tapped. The number brings Overview back any time.</string>
+    <string name="practice_overview_done_button">That is where you tapped. Overview on the Dock brings it back any time.</string>
     <string name="practice_leader_trmx">Swipe up and right on Ctrl and let go, or tap Ctrl and Alt. On a hardware keyboard, hold Ctrl+Alt and press %1$s.</string>
     <string name="practice_leader_keys">Press %1$s, then %2$s.</string>
     <string name="practice_leader_key">Now press %1$s.</string>

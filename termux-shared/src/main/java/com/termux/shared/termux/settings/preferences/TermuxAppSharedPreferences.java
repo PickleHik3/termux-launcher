@@ -3780,6 +3780,14 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             setGlassShine(GlassMaterial.SHINE_DEFAULT);
             // The one Margin opens at its shipped 8dp; the old pane gap matches it.
             setTerminalPaneGap(FRESH_INSTALL_MARGIN);
+            // Laid out like a tiling desktop: the Dock floats, and the windows stand as far from
+            // each other as from the edges, with corners tight enough for a small tile.
+            setAppLauncherDockStyle(TERMUX_APP.APP_LAUNCHER_DOCK_STYLE_FLOATING);
+            setTrmxWindowsTileGapDp(FRESH_INSTALL_MARGIN);
+            setTrmxWindowsCornersDp(FRESH_INSTALL_WINDOW_CORNERS);
+            // The Docks drawn for that look come with it, and only with it.
+            SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TRMX_DOCK_SETS_SHIPPED,
+                FRESH_INSTALL_DOCK_SETS, false);
             // Applying a wallpaper restores the glass it remembers for wallpaper mode; it has to
             // remember Clear's, or the first wallpaper would put the old look back.
             setWallpaperEnabledAppBarOpacity(FRESH_INSTALL_BASE_OPACITY);
@@ -3821,6 +3829,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     private static final int FRESH_INSTALL_BASE_GRAIN = 7;
     private static final int FRESH_INSTALL_GLASS_BEND = GlassMaterial.REALISTIC_BEND_DP;
     private static final int FRESH_INSTALL_MARGIN = 8;
+    private static final int FRESH_INSTALL_WINDOW_CORNERS = 14;
+    /** DockLayoutDefaults.TILED_SETS, out of reach here. */
+    private static final int FRESH_INSTALL_DOCK_SETS = 2;
 
     /**
      * Whether this install has never run. The logger writes the log level before anything else on

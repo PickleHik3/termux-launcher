@@ -386,10 +386,12 @@ public final class DockButtonRows {
         // A group's plate: its rectangle of cells, across the lines it covers.
         for (DockGroup group : row.trimOf(page).groups()) {
             if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
-            outPills.add(new DockPlate(grid.from(group.first()) + airFrom(group, grid, airPx),
+            DockPlate plate = new DockPlate(grid.from(group.first()) + airFrom(group, grid, airPx),
                 lines.from(group.line()),
                 grid.to(group.first(), group.width()) - airTo(group, grid, airPx),
-                lines.to(group.line(), group.lines()), group.lines(), cellGapPx));
+                lines.to(group.line(), group.lines()), group.lines(), cellGapPx);
+            plate.holdsTool = holdsTool(group, items);
+            outPills.add(plate);
         }
     }
 
@@ -410,10 +412,20 @@ public final class DockButtonRows {
         }
         for (DockGroup group : row.trimOf(page).groups()) {
             if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
-            outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()) + airFrom(group, airPx),
+            DockPlate plate = new DockPlate(lines.from(group.line()), grid.from(group.first()) + airFrom(group, airPx),
                 lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()) - airTo(group, airPx),
-                group.lines(), cellGapPx, true));
+                group.lines(), cellGapPx, true);
+            plate.holdsTool = holdsTool(group, row.itemsOf(page));
+            outPills.add(plate);
         }
+    }
+
+    private static boolean holdsTool(@NonNull DockGroup group, @NonNull List<DockItem> items) {
+        for (DockItem item : items)
+            if (!item.isBlock() && item.first() >= group.first() && item.end() <= group.end()
+                && item.line() >= group.line() && item.lineEnd() <= group.bottom()
+                && DockButtonLook.toolOf(item.button().tap()) != null) return true;
+        return false;
     }
 
     /** How much of a rail shows, and what one of its cells takes down it, px. */

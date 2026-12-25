@@ -12,8 +12,10 @@
     <string name="practice_swipe_right">Deslize para a direita no Dock para a próxima janela. Tocar na marca dela faz o mesmo.</string>
     <string name="practice_places_done">Você está na próxima janela. Deslize para o outro lado para voltar.</string>
     <string name="practice_tap_number">Toque no número do Workspace para abrir a Visão geral.</string>
+    <string name="practice_tap_overview">Toque em Visão geral no Dock para ver todas as páginas e janelas.</string>
     <string name="practice_tap_window">Todas as páginas e janelas estão aqui. Toque em uma para ir até ela.</string>
     <string name="practice_overview_done">Você está onde tocou. O número abre a Visão geral a qualquer momento.</string>
+    <string name="practice_overview_done_button">Você está onde tocou. Visão geral no Dock abre tudo de novo a qualquer momento.</string>
     <string name="practice_leader_trmx">Deslize para cima e à direita no Ctrl e solte, ou toque em Ctrl e Alt. Em um teclado físico, segure Ctrl+Alt e aperte %1$s.</string>
     <string name="practice_leader_keys">Aperte %1$s e depois %2$s.</string>
     <string name="practice_leader_key">Agora aperte %1$s.</string>

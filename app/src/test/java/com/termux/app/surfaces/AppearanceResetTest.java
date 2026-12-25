@@ -282,10 +282,9 @@ public class AppearanceResetTest {
         startUp(store, prefs[0], true);
         com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
 
-        assertEquals(TERMUX_APP.TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL, prefs[0].getTrmxWindowsCornersDp());
-        assertEquals(4, prefs[0].getTrmxWindowsTileGapDp());
+        assertEquals("a new install's corners", 14, prefs[0].getTrmxWindowsCornersDp());
+        assertEquals("a new install's gap", 8, prefs[0].getTrmxWindowsTileGapDp());
         assertFalse(prefs[0].isTrmxWindowsTitleBarAtBottom());
-        assertFalse(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS));
         assertTrue("the pin stays done", store.getBoolean(TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, false));
     }
 

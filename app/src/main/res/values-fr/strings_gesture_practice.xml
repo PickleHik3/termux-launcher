@@ -12,8 +12,10 @@
     <string name="practice_swipe_right">Balayez le Dock vers la droite pour la fenêtre suivante. Appuyer sur son repère fait de même.</string>
     <string name="practice_places_done">Vous êtes dans la fenêtre suivante. Balayez dans l’autre sens pour revenir.</string>
     <string name="practice_tap_number">Appuyez sur le numéro du Workspace pour ouvrir la vue d’ensemble.</string>
+    <string name="practice_tap_overview">Appuyez sur Vue d’ensemble dans le Dock pour voir toutes les pages et fenêtres.</string>
     <string name="practice_tap_window">Toutes les pages et fenêtres sont ici. Appuyez sur l’une d’elles pour y aller.</string>
     <string name="practice_overview_done">Vous êtes là où vous avez appuyé. Le numéro rouvre la vue d’ensemble à tout moment.</string>
+    <string name="practice_overview_done_button">Vous êtes là où vous avez appuyé. Vue d’ensemble, dans le Dock, la rouvre à tout moment.</string>
     <string name="practice_leader_trmx">Balayez Ctrl vers le haut à droite et relâchez, ou appuyez sur Ctrl et Alt. Sur un clavier physique, maintenez Ctrl+Alt et appuyez sur %1$s.</string>
     <string name="practice_leader_keys">Appuyez sur %1$s, puis sur %2$s.</string>
     <string name="practice_leader_key">Appuyez maintenant sur %1$s.</string>

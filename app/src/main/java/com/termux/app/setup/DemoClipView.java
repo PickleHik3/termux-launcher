@@ -71,7 +71,7 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
         mAsset = asset;
     }
 
-    /** Plays once and holds the last frame; {@code onEnd} runs when it gets there. */
+    /** Plays once and holds the last frame; {@code onEnd} runs when it gets there, or cannot play on. */
     void setPlayOnce(@Nullable Runnable onEnd) {
         mLoop = false;
         mOnEnd = onEnd;
@@ -141,6 +141,7 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
         } catch (IOException | RuntimeException unreadable) {
             Logger.logWarn(LOG_TAG, "The clip " + asset + " cannot be read: " + unreadable);
             player.release();
+            ended();
             return;
         }
         Surface surface = new Surface(texture);
@@ -161,22 +162,29 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
             if (mPlayer == p && mWanted) p.start();
         });
         player.setOnCompletionListener(p -> {
-            if (mPlayer != p || mLoop) return;
-            // Played: coming back to the app does not start it over.
-            mWanted = false;
-            Runnable onEnd = mOnEnd;
-            if (onEnd != null) onEnd.run();
+            if (mPlayer == p && !mLoop) ended();
         });
         player.setOnErrorListener((p, what, extra) -> {
             Logger.logWarn(LOG_TAG, "The clip " + asset + " stopped: " + what + "/" + extra);
-            if (mPlayer == p) release();
+            if (mPlayer == p) {
+                release();
+                ended();
+            }
             return true;
         });
         try {
             player.prepareAsync();
         } catch (IllegalStateException failed) {
             release();
+            ended();
         }
+    }
+
+    /** Played, or it cannot be: coming back to the app does not start it over. */
+    private void ended() {
+        if (mOnEnd == null) return;
+        mWanted = false;
+        mOnEnd.run();
     }
 
     private void release() {

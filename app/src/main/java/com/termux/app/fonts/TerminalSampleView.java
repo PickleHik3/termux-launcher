@@ -40,11 +40,18 @@ public final class TerminalSampleView extends AppCompatTextView {
     }
 
     private boolean mStock;
+    private boolean mPlain;
 
     /** Shows the same folder in the shell the edition comes with, or in the Trmx setup's Fish. */
     public void showStock(boolean stock) {
         if (stock == mStock) return;
         mStock = stock;
+        setText(sample());
+    }
+
+    /** Leaves out the line that shows how a font joins code symbols: nothing here is about the font. */
+    public void showPlain() {
+        mPlain = true;
         setText(sample());
     }
 
@@ -60,7 +67,7 @@ public final class TerminalSampleView extends AppCompatTextView {
         add(text, "\uf07b live  \uf07b demos", new ForegroundColorSpan(accent));
         text.append("  \uf001 set.flac\n");
         add(text, "❯", new ForegroundColorSpan(accent));
-        text.append(" a -> b != c ");
+        text.append(mPlain ? " " : " a -> b != c ");
         add(text, " ", new BackgroundColorSpan(ink));
         return NerdFontSpans.span(getContext(), text);
     }

@@ -117,8 +117,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
          */
         void applyLook(@Nullable String lookId, int textPx);
 
-        /** Puts the clock with its date on Home, where there is room. */
-        void addHomeClock();
+        /** Puts a new Home's cards on it ({@link FirstHome}), and a floating terminal when {@code terminal} can run. */
+        void startHome(boolean terminal);
 
         /**
          * The flow is over: the launcher opens on Home or on Workspace 1, behind the last page, and
@@ -263,7 +263,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (carried != null)
             mState.setPicks(carried);
         else if (!guideOnly) {
-            mState.picks().homeClock = mState.newHome();
+            mState.picks().homeStart = mState.newHome();
             FlowResume.begin(updater, mState.picks());
         }
         if (!guideOnly)
@@ -318,7 +318,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         } else {
             mSections.add(new WelcomeSection());
             mSections.add(new LayoutSection());
-            mSections.add(new CustomizeSection());
+            mSections.add(new FeaturesSection());
             mSections.add(new GettingAroundSection(false));
             mSections.add(new ReviewSection());
             seed(mState);
@@ -578,11 +578,11 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
      */
     public boolean holdsColours() {
         return isActive() && !mGuideOnly && mCards == null && mFlow != null && !mSections.isEmpty()
-            && (current() instanceof CustomizeSection || current() instanceof LookSection);
+            && current() instanceof LookSection;
     }
 
     /**
-     * The storage permission was answered: Customize shows whether the wallpaper reads now, or,
+     * The storage permission was answered: the page shows whether the wallpaper reads now, or,
      * when Finish or Skip asked, the cards open. Declined, the look stays as it can be drawn.
      */
     public void onWallpaperPermissionResult() {
@@ -951,8 +951,9 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         state.apply();
         FlowPins.save(context, picks);
         HomeSleep.save(context, picks);
-        if (picks.homeClock && state.useAs().showsHomePage())
-            mHost.addHomeClock();
+        if (picks.homeStart && state.useAs().showsHomePage())
+            // One still being set up fills its window when it is ready.
+            mHost.startHome(state.terminal() == TerminalState.READY || state.terminal() == TerminalState.PREPARING);
         FirstLaunchJobs.start(context, picks, state.terminal());
         FlowResume.clear();
         markDone(true);

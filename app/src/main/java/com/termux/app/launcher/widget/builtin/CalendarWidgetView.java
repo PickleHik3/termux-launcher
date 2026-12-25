@@ -44,6 +44,28 @@ import java.util.function.ToIntFunction;
  * can see would change; the source redraws on new events and on a new day.</p>
  */
 public class CalendarWidgetView extends BuiltinWidgetView {
+    /** Today as the big date card draws it, for a picture of one: the weekday over the date. */
+    @NonNull public static View stillDate(@NonNull Context context, int text, int accent) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.util.Locale locale = java.util.Locale.getDefault();
+        int pad = Math.round(12 * context.getResources().getDisplayMetrics().density);
+        android.widget.LinearLayout still = new android.widget.LinearLayout(context);
+        still.setOrientation(android.widget.LinearLayout.VERTICAL);
+        still.setPadding(pad, pad, 0, 0);
+        android.widget.TextView weekday = new android.widget.TextView(context);
+        weekday.setText(CalendarWidgetFormats.heading(
+            CalendarWidgetFormats.weekdayLong(today.getDayOfWeek(), locale), locale));
+        weekday.setTextSize(13f);
+        weekday.setTextColor(text);
+        still.addView(weekday);
+        CalendarNumberView number = new CalendarNumberView(context, String.valueOf(today.getDayOfMonth()),
+            CalendarTypefaces.of(context, CalendarTypefaces.Face.CONDENSED), true, true, null);
+        number.dress(accent);
+        still.addView(number, new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        return still;
+    }
+
     @Nullable private CalendarEventsSource.Snapshot shown;
     @NonNull private String shownSignature = "";
     /** Whether the last drawing had calendar access, for the tap. */

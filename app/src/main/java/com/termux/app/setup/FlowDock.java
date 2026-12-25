@@ -12,10 +12,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.controlbar.DockActionFace;
 import com.termux.app.controlbar.StatusPlacement;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -55,7 +55,7 @@ final class FlowDock {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         String place = prefs == null ? StatusPlacement.TOP : StatusPlacement.of(prefs.getTrmxBarStatusPlace());
         DockSwitchPolicy.Switches switches = DockShippedLayouts.device(context).switches();
-        DockLayouts shipped = DockShippedLayouts.derive(useAs, place,
+        DockLayouts shipped = DockShippedLayouts.derive(DockShippedLayouts.adoptedSets(context), useAs, place,
             switches != null && switches.drawerItem, false);
         return shipped.of(kind);
     }
@@ -108,9 +108,7 @@ final class FlowDock {
         Context context = line.getContext();
         if (!item.isBlock()) {
             DockAct tap = item.button().tap();
-            DockCatalogue.Button known = tap.kind() == DockAct.Kind.ACTION
-                ? DockCatalogue.ofAction(tap.value()) : null;
-            return glyph(context, line, known == null ? 0 : known.glyph);
+            return glyph(context, line, DockActionFace.icon(tap));
         }
         switch (item.block()) {
             case PINNED_APPS: return pins(context, line, pins);

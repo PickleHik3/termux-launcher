@@ -1,5 +1,7 @@
 package com.termux.app.launcher.widget.builtin;
 
+import android.os.Bundle;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -8,7 +10,7 @@ import androidx.annotation.Nullable;
  * settings pick. The two settings are apart, so a widget resized from one size to the other and
  * back finds its own choice again.
  */
-enum CalendarDesign {
+public enum CalendarDesign {
     /** 1×1: the weekday, the date and a dot per event. */
     DATE_CELL,
     /** 2×1: the next event. */
@@ -42,6 +44,13 @@ enum CalendarDesign {
     static final String WIDE_WEEKS = "weeks";
     static final String WIDE_ALMANAC = "almanac";
     static final String WIDE_DAY = "day";
+
+    /** A new card's settings with today's date as large as its 2×2. */
+    @NonNull public static Bundle dateSettings() {
+        Bundle settings = new Bundle();
+        settings.putString(KEY_SQUARE, SQUARE_DATE);
+        return settings;
+    }
 
     /** The design at {@code span} with the 2×2 set to {@code square} and the 4×2 to {@code wide}. */
     @NonNull static CalendarDesign of(@NonNull BuiltinWidgetSpan span, @Nullable String square,

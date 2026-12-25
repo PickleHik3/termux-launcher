@@ -226,6 +226,8 @@ public final class TrmxUpgradeFates {
         m.put(TERMUX_APP.KEY_TRMX_HOME_AZ_EDGE, Fate.FRESH);
         // Home's Wallpaper tint is Trmx's own look, as the Workspaces' is: Trmx's default shows.
         m.put(TERMUX_APP.KEY_HOME_WALLPAPER_DIM, Fate.FRESH);
+        // The Docks drawn for a new install's look come with it.
+        m.put(TERMUX_APP.KEY_TRMX_DOCK_SETS_SHIPPED, Fate.FRESH);
         // The drawer's Remember position and Start in the lower half went with their code.
         m.put("app_launcher_drawer_remember_position", Fate.DROP);
         m.put("app_launcher_drawer_lower_start", Fate.DROP);

@@ -44,8 +44,8 @@
     <string name="install_title_first_setup">First time setup</string>
     <string name="first_setup_shell_heading">Your terminal, your way</string>
     <string name="first_setup_shell_trmx_title">Trmx setup</string>
-    <string name="first_setup_shell_trmx_line">Our opinionated Fish setup with a prompt and file colours that follow your Material palette.</string>
-    <string name="first_setup_shell_trmx_later">Installs after setup. New terminals open in Fish once it is ready.</string>
+    <string name="first_setup_shell_trmx_line">A prompt and file colours that follow your Material palette, in the Fish shell.</string>
+    <string name="first_setup_shell_trmx_later">Installs after setup. New terminals use it once it is ready.</string>
     <string name="first_setup_shell_trmx_keeps_config">Adds the prompt and tools. Your own config.fish stays as it is.</string>
     <string name="first_setup_shell_trmx_in_use">This is what you have now.</string>
     <string name="first_setup_shell_stock_title">Start fresh</string>

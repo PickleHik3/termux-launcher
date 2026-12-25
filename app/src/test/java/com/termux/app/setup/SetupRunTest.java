@@ -45,6 +45,9 @@ public class SetupRunTest {
     @Nullable private Boolean mNavigationIcons;
     /** What the flow waits to hear once the launcher stands where it opens. */
     @Nullable private Runnable mLanded;
+    @androidx.annotation.NonNull private TerminalState mTerminal = TerminalState.READY;
+    /** Whether the first Home was asked for with its terminal; null while it was not asked for. */
+    @Nullable private Boolean mHomeWithTerminal;
 
     @Before
     public void finishedBefore() {
@@ -159,18 +162,24 @@ public class SetupRunTest {
         Activity activity = activity();
         SetupWizardController run = controller(activity);
         run.open(true);
-        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue}) {
+        for (int label : new int[] {R.string.first_launch_showcase_continue, R.string.setup_continue,
+                R.string.setup_continue, R.string.setup_skip}) {
             pause();
             press(activity, label);
         }
-        View name = find(activity.findViewById(R.id.window_layers_root),
-            activity.getString(R.string.flow_wallpaper_photo));
-        ((View) name.getParent()).performClick();
+        pause();
+        View row = find(activity.findViewById(R.id.window_layers_root),
+            activity.getString(R.string.first_launch_look_picture));
+        while (!row.isClickable()) row = (View) row.getParent();
+        row.performClick();
+        pause();
+        String photo = activity.getString(R.string.flow_wallpaper_photo);
+        ((View) find(activity.findViewById(R.id.window_layers_root), photo).getParent()).performClick();
         assertTrue("the picker has the screen", run.isSuspended());
-        assertTrue(shows(activity, "3 / 5"));
+        assertTrue(shows(activity, photo));
         run.resumeFromPicker();
         assertTrue(run.isActive());
-        assertTrue(shows(activity, "3 / 5"));
+        assertTrue(shows(activity, photo));
     }
 
     /** Setting the wallpaper changes the colours, which can start a new activity under the picker. */
@@ -224,9 +233,22 @@ public class SetupRunTest {
         assertFalse(shows(activity, "5 / 5"));
     }
 
+    /** Someone quick is done before the terminal is: Home would have stayed without the one it promised. */
+    @Test
+    public void aTerminalStillBeingSetUpHasItsWindowOnTheFirstHome() {
+        mPrefs.setSetupWizardVersion(0);
+        mTerminal = TerminalState.PREPARING;
+        lastPage(activity(), false).onContinue();
+        assertEquals(Boolean.TRUE, mHomeWithTerminal);
+    }
+
     private SetupWizardController lastPage(Activity activity) {
+        return lastPage(activity, true);
+    }
+
+    private SetupWizardController lastPage(Activity activity, boolean updater) {
         SetupWizardController run = controller(activity);
-        run.open(true);
+        run.open(updater);
         for (int i = 0; i < 3; i++) run.onContinue();
         run.onSecondary();
         assertTrue(shows(activity, "5 / 5"));
@@ -267,7 +289,7 @@ public class SetupRunTest {
 
     private SetupWizardController controller(Activity activity) {
         SetupWizardController.TerminalSetup terminal = new SetupWizardController.TerminalSetup() {
-            @Override public TerminalState state() { return TerminalState.READY; }
+            @Override public TerminalState state() { return mTerminal; }
             @Override public void retry() { }
             @Override public void explain() { }
         };
@@ -289,6 +311,9 @@ public class SetupRunTest {
                     case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
                     case "isWallpaperPickerOpen": return mPickerOpen;
+                    case "startHome":
+                        mHomeWithTerminal = (Boolean) args[0];
+                        return null;
                     case "land":
                         mLanded = (Runnable) args[1];
                         return null;

@@ -40,11 +40,11 @@ The launcher is a stack of places:
 **Settings → Workspace → Workspaces** turns the stack on its side: **Beside Home** puts Workspace 1
 to the right of Home's last page instead of below it.
 
-**Settings → System → Use Trmx as** chooses **Home screen** (the default), **Terminal Home
-screen** or **Terminal**. Terminal Home screen keeps every Home page but opens on Workspace 1, with
-your Home pages a step away. With Terminal, Home leaves the stack and the launcher opens on your
-windows. Whether the launcher is
-Android's home app is a separate choice; see [Get started](Get_Started.md).
+**Settings → System → Use Trmx as** chooses **Home screen**, **Terminal Home screen** or **Terminal
+only** (setup calls the first two **Home first** and **Terminal first**). Terminal Home screen keeps
+every Home page but opens on Workspace 1, with your Home pages a step away. With Terminal only, Home
+leaves the stack and the launcher opens on your windows. Whether the launcher is Android's home app is
+a separate choice; see [Get started](Get_Started.md).
 
 Shells keep running when you move away from them. Closing a pane ends its shell.
 
@@ -69,19 +69,34 @@ In landscape the Dock is a rail down one side of the screen.
 ## Move around
 <!-- asked: how do I open the stack view | swiping the Dock does not move windows | go back to Home -->
 
+Two moves reach everything. Few launchers have them, so try them first.
+
+**Swipe on the Dock.** The whole Dock is a handle: put a finger anywhere on it, its buttons and apps
+included, and the screen moves with you.
+
+| Swipe on the Dock | You go to |
+|---|---|
+| Up | the place below: from Home to Workspace 1, then Workspace 2 |
+| Down | the place above, back up to Home |
+| Left or right | the next window, or the next Home page |
+
+Let go early and it goes back. The Dock's top row and a pane's titlebar take the same swipes. If up
+and down feel the wrong way round, change **Settings → Gestures → Swipe direction** to
+**Directional**; **Swipe on the Dock to move** turns the swipe off.
+
+**Open Overview.** Tap **Overview** in the Dock, or the number of the Workspace you are on. It shows
+every Home page and Workspace at once, a row for each and a card for each window. Tap a card to go
+there, or drag it to another row to move that window. See
+[Overview](Panes_Windows_And_Sessions.md#overview).
+
+The rest are shortcuts:
+
 - **The Home button** goes up to Home. Coming back from another app shows the place you left.
-- **Swipe on the Dock** to move one window or Workspace. The screen follows your finger, as Home's
-  pages do: swipe left to bring in the window on the right, swipe up to bring in the Workspace
-  below. Let go early and it goes back. The Dock's top row and a pane's titlebar take the same
-  swipes. **Settings → Gestures → Swipe direction** switches to **Directional**; **Swipe on the Dock
-  to move** turns the swipe off.
-- **Tap a Workspace number** in the Dock to go there. After the number of the Workspace you are on
-  stands a mark per window: tap one, or slide along them, to change window.
+- **Tap a Workspace number** to go there. After the number of the Workspace you are on stands a mark
+  per window: tap one, or slide along them, to change window.
 - **The four-arrow button** in the Dock: flick it to move to the next pane that way, tap it for
   navigation mode.
 - **Hold a Dock button** to see what it does.
-- **Tap the Workspace number you are on** for **Overview**: the whole stack at once, a row per Workspace and a card per
-  window. Tap a card to go there. See [Overview](Panes_Windows_And_Sessions.md#overview).
 - **Hold a finger still on a pane's edge**, or on the gap between two panes, to step to the
   neighbouring pane, or to the Workspace above or below. Keep holding to keep stepping.
 - **Swipe sideways across a terminal's text** to move one window. A scroll, a text selection or a

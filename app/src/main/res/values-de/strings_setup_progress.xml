@@ -14,6 +14,6 @@
     <string name="setup_progress_short_waiting">Wartet</string>
     <string name="setup_progress_short_attention">Nicht fertig</string>
     <string name="setup_progress_dismiss">Fortschritt der Einrichtung ausblenden</string>
-    <string name="setup_progress_shell_ready">Neue Terminals öffnen jetzt mit Fish</string>
-    <string name="setup_progress_short_shell_ready">Fish ist bereit</string>
+    <string name="setup_progress_shell_ready">Neue Terminals nutzen jetzt die Trmx-Einrichtung</string>
+    <string name="setup_progress_short_shell_ready">Trmx-Einrichtung ist bereit</string>
 </resources>

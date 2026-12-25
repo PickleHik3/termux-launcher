@@ -150,6 +150,25 @@ final class ToolDrawer {
         mLitInsetPx = Math.max(0f, px);
     }
 
+    /** The scale every tool's name fits at, 1 for none: names side by side are one size. */
+    float namesScale() {
+        float names = 1f;
+        for (int i = 0; i < mToolCells.size(); i++) {
+            if (!named(i)) continue;
+            float corner = litShape(i, mLit);
+            names = Math.min(names, nameScale(mToolCells.get(i), dp(TOOL_ICON_DP), mNames.get(mToolOrder.get(i)),
+                mPlates, mLit, corner));
+        }
+        return names;
+    }
+
+    /** The most the names are drawn at: what the buttons beside the tools have room for. */
+    private float mMostNames = 1f;
+
+    void setMostNames(float scale) {
+        mMostNames = scale;
+    }
+
     /**
      * The tools (the lit ones in the accent, the one at {@code pressed} on the press plate; -1 for
      * none) and then the pinned apps, as the view placed them;
@@ -159,13 +178,7 @@ final class ToolDrawer {
     void draw(@NonNull Canvas canvas, @NonNull Set<ControlBarTool> litTools, int pressed,
               @NonNull List<ControlBarView.PinnedApp> pinned, int first,
               @NonNull Set<String> dotPackages, boolean pinnedToo) {
-        float names = 1f;
-        for (int i = 0; i < mToolCells.size(); i++) {
-            if (!named(i)) continue;
-            float corner = litShape(i, mLit);
-            names = Math.min(names, nameScale(mToolCells.get(i), dp(TOOL_ICON_DP), mNames.get(mToolOrder.get(i)),
-                mPlates, mLit, corner));
-        }
+        float names = Math.min(mMostNames, namesScale());
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = litTools.contains(mToolOrder.get(i));
             if (lit) drawDisc(canvas, i, ColorUtils.setAlphaComponent(mKit.litInk(), 51));
