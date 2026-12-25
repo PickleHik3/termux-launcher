@@ -136,7 +136,7 @@ final class GettingAroundSection implements SetupSection {
     /** The row that holds the Workspace number, or null when this layout shows it nowhere. */
     @Nullable
     static DockRow numberRow(@NonNull DockLayout workspace) {
-        return rowWith(workspace, item -> item.isBlock() && item.block() == DockBlock.PLACE);
+        return rowWith(workspace, true, item -> item.isBlock() && item.block() == DockBlock.PLACE);
     }
 
     /**
@@ -156,7 +156,7 @@ final class GettingAroundSection implements SetupSection {
         }
         List<DockAct> tried = new ArrayList<>();
         for (DockAct act : new DockAct[] {GesturePracticeView.NEW_TERMINAL, GesturePracticeView.OVERVIEW})
-            if (has(workspace, act)) tried.add(act);
+            if (rowWith(workspace, false, act) != null) tried.add(act);
         List<DockAct> drawn = new ArrayList<>();
         int room = GesturePracticeView.MOST_BUTTONS - tried.size();
         for (DockAct act : most) {
@@ -175,13 +175,19 @@ final class GettingAroundSection implements SetupSection {
     }
 
     private static boolean has(@NonNull DockLayout workspace, @NonNull DockAct act) {
-        return rowWith(workspace, item -> !item.isBlock() && item.button().tap().equals(act)) != null;
+        return rowWith(workspace, true, act) != null;
+    }
+
+    /** The row with a button for {@code act}, the top bar's too when {@code top}. */
+    @Nullable
+    private static DockRow rowWith(@NonNull DockLayout workspace, boolean top, @NonNull DockAct act) {
+        return rowWith(workspace, top, item -> !item.isBlock() && item.button().tap().equals(act));
     }
 
     @Nullable
-    private static DockRow rowWith(@NonNull DockLayout layout, @NonNull Predicate<DockItem> wanted) {
+    private static DockRow rowWith(@NonNull DockLayout layout, boolean top, @NonNull Predicate<DockItem> wanted) {
         for (DockRow row : layout.rows())
-            for (int page = 0; page < row.pageCount(); page++)
+            if (top || !row.isTop()) for (int page = 0; page < row.pageCount(); page++)
                 for (DockItem item : row.itemsOf(page)) if (wanted.test(item)) return row;
         return null;
     }

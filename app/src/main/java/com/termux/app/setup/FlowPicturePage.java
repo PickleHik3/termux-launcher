@@ -45,7 +45,9 @@ final class FlowPicturePage extends ViewGroup {
     }
 
     private boolean isLow() {
-        return getResources().getConfiguration().screenHeightDp < LOW_SCREEN_DP;
+        android.content.res.Configuration screen = getResources().getConfiguration();
+        // Half of a split screen is low too, but upright it has no width for two columns.
+        return screen.screenHeightDp < LOW_SCREEN_DP && screen.screenWidthDp > screen.screenHeightDp;
     }
 
     private int dp(int dp) {
