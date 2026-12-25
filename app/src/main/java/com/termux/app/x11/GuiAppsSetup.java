@@ -308,7 +308,8 @@ public final class GuiAppsSetup {
         @NonNull
         String install(@NonNull String packages) {
             return this == APT
-                ? "DEBIAN_FRONTEND=noninteractive apt-get install -y " + packages
+                ? "DEBIAN_FRONTEND=noninteractive apt-get install -y "
+                    + com.termux.app.install.InstallScript.KEEP_NO_DOWNLOADS + " " + packages
                 : "pacman -S --needed --noconfirm " + packages;
         }
     }
