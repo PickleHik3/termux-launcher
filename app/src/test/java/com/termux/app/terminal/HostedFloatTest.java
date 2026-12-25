@@ -527,6 +527,18 @@ public class HostedFloatTest {
         }
     }
 
+    /** A shell closed as the theme changed ended after the rebuild, and its old activity closed the new one. */
+    @Test
+    public void aShellThatEndsAfterItsActivityClosesNoActivity() throws Exception {
+        FakeTerminalHost host = new FakeTerminalHost(context(), FakeTerminalHost.testProperties()) {
+            @Override public boolean isHostAlive() { return false; }
+        };
+
+        new TermuxTerminalSessionActivityClient(context(), host).onSessionFinished(terminal());
+
+        assertFalse(host.calls.contains("finishActivityIfNotFinishing"));
+    }
+
     /** The screen event playing on {@code shell}'s pane, or null. */
     @Nullable
     private PaneScreenEvent.Kind playingOn(@NonNull TerminalSession shell) {
