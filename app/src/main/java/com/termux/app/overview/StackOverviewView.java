@@ -424,12 +424,13 @@ final class StackOverviewView extends FrameLayout {
         mSheet.setPivotY(mSheet.getHeight());
     }
 
-    /** Every card wears its pane's picture as it is now. */
+    /** Every card of one pane wears the pane's picture as it is now; a window of several keeps its split. */
     void refreshPictures() {
         for (RowViews views : mRows) {
             for (int c = 0; c < views.faces.size(); c++) {
-                if (views.models.get(c).paneId >= 0L)
-                    views.faces.get(c).setPicture(mListener.picture(views.models.get(c).paneId));
+                StackOverviewModel.Card card = views.models.get(c);
+                if (card.paneId >= 0L && (card.window == null || card.window.ids.length < 2))
+                    views.faces.get(c).setPicture(mListener.picture(card.paneId));
             }
         }
     }
