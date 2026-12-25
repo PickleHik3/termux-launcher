@@ -31,8 +31,8 @@ sibling. Go through every line; each miss is a fix and a new picture.
 - **Motion.** It starts and ends exactly where the still screen stands (`ad frames`).
 - **As approved.** When the developer said yes to a picture or mock-up, put it beside the build in
   one picture (`magick approved.png built.png -resize x1200 +append sheet.png`; screenshot a mock-up
-  page first). Fix each difference, or list it: a control gone, added, moved or renamed, an order, a
-  look, what a tap does.
+  page first). A control that is gone or added, or a tap that does something else, is built as approved
+  or asked about. Fix any other difference (a place, a name, an order, a look), or list it.
 
 Done when you have looked at a picture of each line that applies and can name nothing the developer
 would circle.

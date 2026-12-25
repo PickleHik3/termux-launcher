@@ -53,9 +53,11 @@ feels, frame times and memory, the microphone, a phone's own graphics driver.
 
 1. Ask the developer for it: the check, why an emulator cannot show it, and how long it takes. They
    decide. When a plan names phone checks, ask before its first step, not at the end.
-   `ad -s pong word` prints what they last said: a `free` there counts for every session until they take it
-   back, so a check needs no second question (an install still does). When they give pong or want it back,
-   record it at once: `ad -s pong word free|busy "their words"`.
+   `ad -s pong word` prints what they last said about pong as a whole. A `free` there counts for every
+   session until they take it back, so a check needs no question; an install or a force-stop still does.
+   Record `ad -s pong word free "their words"` only when they give pong in general ("pong is free"), and
+   `busy "their words"` as soon as they want it back. A yes to one check covers that check and is not
+   recorded.
 2. No answer yet, a no, or pong in use: do the check on `office` or `omen`, go on with the work, and
    say in the report what was not seen. That is a statement, not a check kept for later: one still to
    do goes through [Owed checks](#owed-checks).
@@ -73,7 +75,8 @@ Until the next release ships (the developer set this on 2026-11-18):
   emulator sweeps the other setups (Floating, other layouts, keyboard states) for regressions.
 - One recorded round is `scripts/pong-round.sh <outdir>`: both Home ⇄ Terminal crossings at every
   frame, the motion log per crossing, a frame scan and strips of the biggest jumps
-  (`summary.txt`). It runs only when the developer has said they are off the phone.
+  (`summary.txt`). It runs only when the developer has said they are off the phone, or pong's
+  word is `free` (step 1 above).
 - The developer's own use is evidence too: `ssh termux launcherctl motion-log dump` reads it
   with no taps or screenshots, so it may run while they use the phone.
 - A keyboard that came up, stayed up or went away by itself is read from the dump's `kb:` lines
@@ -119,7 +122,7 @@ A doubt no check can settle now (a setup nobody here runs) goes, on the same yes
 Frame timing and Perfetto traces of scripted gestures are agent work: `scripts/perf-frametime.sh`
 and the `device-checker` play the swipes with `adb shell input`, and a Perfetto trace is recorded
 over adb while they run (the launcher's `Wall.*` and `LiveBackdrop.*` sections name the steps).
-On pong, ask the developer before every such run: it drives their phone.
+On pong such a run drives their phone: ask first, unless its word is `free` ("When a check needs pong").
 
 A pong round for Home ⇄ Terminal motion is `scripts/pong-round.sh <outdir> [--start home1|home2]`.
 It leases pong, refuses unless the launcher is in front, records both crossings at every real
