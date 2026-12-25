@@ -1014,6 +1014,40 @@ public class WorkspaceGroundTest {
     }
 
     /**
+     * The Dock goes from its stored frame to a Live picture and back as panes pass beneath it. Over a
+     * bare window's glass the two are one: the picture holds what is laid over the stored frame.
+     */
+    @Test
+    public void aLivePictureHoldsTheGroundAsTheStoredFramesGlassShowsIt() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        LoneWindow window = new LoneWindow(screen, 160f);
+        screen.strip.setStackHoles(window);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackGround(0x40000000);
+        screen.strip.setStackBare(true);
+        int tint = 0x80102030;
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, tint);
+        screen.strip.followHoles();
+        for (int blur : new int[] {10, 30}) {
+            Bitmap stored = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
+            screen.strip.drawUnder(new Canvas(stored), dock, 0f, 0f, 100f, 40f, 255, false, blur, blur);
+            Bitmap live = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+            screen.strip.drawAs(new Canvas(live), screen.strip.shown(dock, blur));
+            assertEquals("blurred at " + blur, Integer.toHexString(stored.getPixel(50, 20)),
+                Integer.toHexString(live.getPixel(50, 180)));
+        }
+        assertEquals("a clearer Dock sees through the window", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(dock, 0));
+        assertEquals("a sheet over the window too shows one picture", GroundStripView.Shown.PICTURE,
+            screen.strip.shown(screen.add(0, 100, 100, 100), 10));
+        window.bottom = 162f;
+        screen.strip.followHoles();
+        assertEquals("the window's edge a px past the Dock's on its way", GroundStripView.Shown.TINT,
+            screen.strip.shown(dock, 10));
+    }
+
+    /**
      * A glass whose own frame bends (a clear keyboard under a Look with refraction) draws its bend,
      * edge and rim in that frame. Over a bare window no blurrier, the window's glass reaches it as
      * the tint it lays, never as a picture over the frame: that hid the keyboard's whole card on a

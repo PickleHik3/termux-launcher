@@ -190,6 +190,17 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
          */
         @RequiresApi(Build.VERSION_CODES.Q)
         default void weigh(@NonNull RenderNode node) {}
+
+        /**
+         * What the Live picture of {@code glass}, blurred at {@code blurRadiusPx}, records in this
+         * view's place, at its left top corner; null to record the view as it is drawn. The node
+         * follows the view, so a picture holding it is recorded again only for another answer.
+         */
+        @Nullable
+        @RequiresApi(Build.VERSION_CODES.Q)
+        default RenderNode shownTo(@NonNull View glass, float blurRadiusPx) {
+            return null;
+        }
     }
 
     /** Pictures of the page layer one swipe may start before it goes on without one. */
@@ -414,6 +425,9 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     private boolean mPlanSceneLive;
     /** That scene's frame, 0 with none. */
     private int mPlanSceneGen;
+
+    /** What the picture being planned and recorded holds in the ground strip's place ({@link WallGround#shownTo}). */
+    @Nullable private RenderNode mStripShown;
 
     private float parallaxPx() {
         return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetPx();
@@ -838,8 +852,11 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             int reach = picture.reachTopPx();
             BackdropLayers.Mode mode = pageLayerMode(picture, surface, margin, reach);
             if (!moving && picture.capturing()) wakeAfter(0L);
+            mStripShown = null;
             int plan = layersPlan(picture, surface, margin, reach, mode);
-            if (plan != 0 && drawLayers(picture, surface, margin, reach, plan)) continue;
+            boolean layered = plan != 0 && drawLayers(picture, surface, margin, reach, plan);
+            mStripShown = null;
+            if (layered) continue;
             // A transform that cannot be undone: the one picture, recorded live, this frame.
             Trace.beginSection("Glass.layers.degenerate");
             Trace.endSection();
@@ -1322,6 +1339,18 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         if (below instanceof Container && below instanceof ViewGroup
                 && recording().holdsSurface(below)) {
             descend(canvas, (ViewGroup) below);
+            return;
+        }
+        RenderNode shown = below instanceof WallGround && below.getVisibility() == View.VISIBLE
+            ? mStripShown : null;
+        if (shown != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                && canvas instanceof RecordingCanvas) {
+            int save = canvas.save();
+            canvas.translate(below.getLeft(), below.getTop());
+            Matrix own = below.getMatrix();
+            if (!own.isIdentity()) canvas.concat(own);
+            ((RecordingCanvas) canvas).drawRenderNode(shown);
+            canvas.restoreToCount(save);
             return;
         }
         recording().begin();
@@ -2312,6 +2341,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             // The wall's dim is taken back out of a local layer that holds the wallpaper; one
             // that does not holds no dim.
             picture.setRecordedDim(mLocalGround ? dimBeneath() : 0);
+            // Over a still ground the strip is recorded as the stored frame's glass shows it, so the
+            // hand-off from one to the other changes nothing; a scene has no such hand-off.
+            mStripShown = strip == null || scene != null ? null
+                : strip.shownTo(surface, picture.radiusPx());
             boolean displaced = !mMatrix.equals(picture.mLocalMatrix);
             mPlanSceneLive = scene != null;
             mPlanSceneGen = scene == null ? 0 : scene.generation;
@@ -2323,7 +2356,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
                 picture.mLocalSceneGen, mPlanSceneGen,
                 !onPage && !mLocal.isEmpty() && displaced,
-                picture.mLocalSkipsGen == recording().generation());
+                picture.mLocalSkipsGen == recording().generation())
+                || picture.mLocalStripShown != mStripShown;
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
                 localChanged, fixed, displaced);
@@ -2372,6 +2406,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mLocalSceneLive = mPlanSceneLive;
                 picture.mLocalSceneGen = mPlanSceneGen;
                 picture.mLocalSkipsGen = recording().generation();
+                picture.mLocalStripShown = mStripShown;
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);
