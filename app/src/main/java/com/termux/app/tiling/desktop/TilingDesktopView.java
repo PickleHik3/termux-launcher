@@ -4686,18 +4686,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the
-         * top row, and pane {@code belowPane} alone (folded, the one in front) {@code belowPx} under
-         * the fold's capsules; {@code line} is where a title line stands over a bare pane, null for
-         * none; {@code clears} is what each pane under the camera keeps clear, bare or framed.
+         * top row and, folded, {@code belowPx} under the capsules, those behind the one in front too:
+         * no pane changes size as its turn comes. {@code line} is where a title line stands over a
+         * bare pane, null for none; {@code clears} is what each pane under the camera keeps clear, bare or framed.
          */
-        void setBare(@NonNull Set<Long> bare, int reachPx, long belowPane, int belowPx, boolean history,
+        void setBare(@NonNull Set<Long> bare, int reachPx, int belowPx, boolean history,
                      @Nullable BareLine line, @NonNull Map<Long, TopClear> clears) {
             LandingSlide slide = slideOn(this);
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 PaneFrame frame = e.getValue();
                 boolean wears = bare.contains(e.getKey());
-                // A pane folded into a capsule keeps its size: only the one in front reaches under them.
-                int below = e.getKey() == belowPane ? belowPx : 0;
                 // A frame turning bare or framed, or with other room to keep clear of the camera, in a
                 // split's motion keeps its look until it lands.
                 long pane = e.getKey();
@@ -4705,13 +4703,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (slide != null && (slide.full() || frame.looksOtherwise(wears, clear))
                     && slide.holdBare(frame, new LandingSlide.EndLook() {
                         @Override public void wear() {
-                            frame.setBare(wears, reachPx, below, history, line, clear);
+                            frame.setBare(wears, reachPx, belowPx, history, line, clear);
                             java.util.function.ObjLongConsumer<PaneFrame> landed = mSplitLanded;
                             if (landed != null) landed.accept(frame, pane);
                         }
 
                         @Override public void textAt(int width, int height, @NonNull float[] out) {
-                            frame.textAt(width, height, wears, wears ? Math.max(0, below) : 0,
+                            frame.textAt(width, height, wears, wears ? Math.max(0, belowPx) : 0,
                                 frame.textTopAs(frame.barStays(), wears, reachPx, line, clear), frame.barStays(), out);
                         }
 
@@ -4720,7 +4718,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         }
 
                         @Override public void roomIn(@NonNull float[] out) {
-                            frame.roomIn(wears, below, wears && line != null && !line.atBottom,
+                            frame.roomIn(wears, belowPx, wears && line != null && !line.atBottom,
                                 frame.textTopAs(frame.barStays(), wears, reachPx, line, clear), out);
                         }
 
@@ -4739,7 +4737,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     slide.takeBar(frame);
                     continue;
                 }
-                frame.setBare(wears, reachPx, below, history, line, clear);
+                frame.setBare(wears, reachPx, belowPx, history, line, clear);
             }
         }
 
@@ -4750,7 +4748,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The page's panes that wear a title line now, or whose bar is on its way to it or from it, in no order. */
         void linedFrames(@NonNull List<PaneFrame> out) {
-            for (PaneFrame frame : mFrames.values()) if (frame.lineShare() >= 0f) out.add(frame);
+            for (PaneFrame frame : mFrames.values()) {
+                if (frame.lineShare() >= 0f && !frame.hiddenByCover()) out.add(frame);
+            }
         }
 
         /** Whether a pane's bar is on its way to the title line or from it. */
@@ -4854,11 +4854,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             out[1] = clip == null ? p.top : Math.max(p.top, clip.top);
             out[2] = Math.max(out[0], clip == null ? p.right : Math.min(p.right, clip.right));
             out[3] = Math.max(out[1], clip == null ? p.bottom : Math.min(p.bottom, clip.bottom));
-            return out[2] > out[0] && out[3] > out[1];
+            return out[2] > out[0] && out[3] > out[1] && !foldedAway(p.paneId);
+        }
+
+        /** Whether pane {@code id} is folded into a capsule: whole behind the one in front, showing nothing. */
+        private boolean foldedAway(long id) {
+            PaneFrame frame = mFrames.get(id);
+            return frame != null && frame.hiddenByCover();
         }
 
         /** Whether pane {@code id} may show at ({@code x}, {@code y}) in the strip: not where its part of the window cuts it. */
         boolean shows(long id, float x, float y) {
+            if (foldedAway(id)) return false;
             Windows.Box clip = mClips.get(id);
             return clip == null || (x >= clip.left && x < clip.right && y >= clip.top && y < clip.bottom);
         }
@@ -5267,7 +5274,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float share = 0f;
             for (PaneFrame frame : mFrames.values()) {
                 float near = frame.lineShare();
-                if (near <= 0f) continue;
+                if (near <= 0f || frame.hiddenByCover()) continue;
                 // Where it is placed: one that just came (another tab, a pane dropped here) or just
                 // landed is laid out only behind this, or the line goes away and comes back. One that
                 // slides there from another place counts where it is shown.
@@ -6710,6 +6717,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         public void draw(Canvas canvas) {
+            // Folded away it stands whole behind the pane in front, and its empty clip does not hide it:
+            // Android draws a view with a square outline (a bare pane's) in full when nothing of it is
+            // left. A picture of the pane, on a software canvas, is still taken.
+            if (hiddenByCover() && canvas.isHardwareAccelerated()) return;
             // The glass reads its place as it is drawn (GlassAnchor.screen): this is where it aimed.
             if (wearsGlassPicture()) getLocationOnScreen(mAimedAt);
             // A pushed pane dissolves at its window's edge: drawn whole into a layer of what shows
@@ -7113,7 +7124,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         void leaveBeside(@NonNull PaneFrame beside) {
             mLeaving = true;
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            tellReaders();
             if (mGround == GROUND_SHELL && Color.alpha(mDragGround.getColor()) == 0) {
                 mDragGround.setColor(beside.dragGroundColour());
             }
@@ -7160,7 +7171,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void stay() {
             mLeaving = false;
             mOffLine = 0f;
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            tellReaders();
         }
 
         /** The terminal the frame shows, or null. */
@@ -7182,6 +7193,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * or whole again (null). Nothing is laid out, so the content keeps its size.
          */
         void setCover(@Nullable com.termux.app.tiling.KeyboardRoom.Shown cover) {
+            boolean hid = hiddenByCover();
+            placeCover(cover);
+            if (hid == hiddenByCover()) return;
+            tellReaders();
+            // Folded away it draws nothing (see draw).
+            invalidate();
+        }
+
+        /** A screen reader finds the frame unless its pane is gone or folded away behind another. */
+        private void tellReaders() {
+            setImportantForAccessibility(mLeaving || hiddenByCover()
+                ? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+
+        private void placeCover(@Nullable com.termux.app.tiling.KeyboardRoom.Shown cover) {
             if (cover == null) {
                 if (mCover == null) return;
                 mCover = null;
