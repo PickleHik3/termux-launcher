@@ -30,8 +30,9 @@ glossary file to read for it.
 2. The developer edits this tree while you work. A compile error in a file you did not touch is
    probably theirs: retry, don't fix or revert it.
 3. Never commit a `*.zip` (bootstrap zips are gitignored; one cost a history rewrite).
-4. Ask before installing on, force-stopping or sending input to pong, and pass `-s <serial>` to
-   every adb command (bare `adb` often reaches the phone).
+4. Ask before installing on, force-stopping or sending input to pong, saying why an emulator won't do
+   ([testing](docs/agents/testing.md), "When a check needs pong"), and pass `-s <serial>` to every adb
+   command (bare `adb` often reaches the phone).
 5. Merging `dev` into an edition branch: read [releasing.md](docs/agents/releasing.md) first.
 
 ## Building and testing
