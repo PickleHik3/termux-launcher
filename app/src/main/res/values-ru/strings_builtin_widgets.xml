@@ -29,6 +29,7 @@
     <string name="bw_glance_sample_event">Обзор дизайна</string>
     <string name="bw_glance_cd_weather">%1$s градусов</string>
     <string name="terminal_widget_ended">Сеанс завершён. Нажмите, чтобы начать новый.</string>
+    <string name="terminal_widget_outline">Контур</string>
     <string name="terminal_widget_remove_title">Убрать терминал?</string>
     <string name="terminal_widget_remove_running_message">В этом терминале ещё что-то работает.</string>
     <string name="terminal_widget_remove">Убрать</string>

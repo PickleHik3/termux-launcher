@@ -255,23 +255,70 @@ public class BareChoiceTest {
     }
 
     /**
-     * A Bare Terminal's edge shows where the widget stands on any wallpaper: it holds 3:1 on the
-     * measured ground, and stays a hairline (not the ink at full strength) where it can.
+     * The Terminal's outline shows on the ground it lies on: the wallpaper for a Bare one, the
+     * terminal's own ground on a card, whose palette may be dark on a light card. It stays a
+     * hairline (not the ink at full strength).
      */
     @Test
-    public void aBareTerminalsEdgeShowsOnTheWallpaperItStandsOn() {
-        BuiltinWidgetStyle day = dayStyle();
-        for (int wallpaper : new int[] {0xFF101114, 0xFF606060, 0xFFB0B0B0, 0xFFFFFFFF}) {
-            OnGlass.Resolution answer = OnGlass.resolveBareWidget(wallpaper, day.onSurfaceVariant,
-                OnGlass.TARGET_BODY_TEXT, day.primary, OnGlass.TARGET_LARGE_TEXT, day.card, false);
-            int ink = OnGlass.bareInk(answer, day.onSurfaceVariant, OnGlass.TARGET_BODY_TEXT, false);
-            int edge = TerminalWidgetView.bareEdgeColour(ink, answer.surface);
-            int seen = androidx.core.graphics.ColorUtils.compositeColors(edge, answer.surface);
-            assertTrue(Integer.toHexString(wallpaper) + " edge shows",
-                OnGlass.ratio(seen, answer.surface) >= TerminalWidgetView.BARE_EDGE_CONTRAST - 0.01);
-            assertTrue(Integer.toHexString(wallpaper) + " edge is a hairline, not the ink",
-                Color.alpha(edge) < 255);
+    public void theTerminalsOutlineShowsOnTheGroundItLiesOn() {
+        int ink = dayStyle().onSurfaceVariant;
+        for (int surface : new int[] {0xFF101114, 0xFF606060, 0xFFB0B0B0, 0xFFFFFFFF}) {
+            for (int pane : new int[] {0, 0xFF000000, 0xFFFFFFFF, 0x80101114, 0x80F0F0F0}) {
+                int ground = androidx.core.graphics.ColorUtils.compositeColors(pane, surface);
+                int line = TerminalWidgetView.outlineColour(ink, surface, pane);
+                int seen = androidx.core.graphics.ColorUtils.compositeColors(line, ground);
+                String on = Integer.toHexString(pane) + " over " + Integer.toHexString(surface);
+                assertTrue(on + ": the outline shows",
+                    OnGlass.ratio(seen, ground) >= TerminalWidgetView.OUTLINE_CONTRAST - 0.05);
+                assertTrue(on + ": a hairline, not the ink", Color.alpha(line) < 255);
+            }
         }
+    }
+
+    /**
+     * The Outline switch shows what is drawn: on while Bare and off on a card until it is moved,
+     * its own answer on either after that; and moved back to where the background has it, it
+     * follows the background again.
+     */
+    @Test
+    public void theTerminalsOutlineFollowsItsBackgroundUntilItsSwitchIsMoved() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TerminalWidgetView terminal = new TerminalWidgetView(activity, services, dayStyle());
+        live(activity, new InkLook(), terminal, null);
+        BuiltinWidgetView.ConfigField outline = null;
+        for (BuiltinWidgetView.ConfigField field : terminal.configFields()) {
+            if (TerminalWidgetView.KEY_OUTLINE.equals(field.key)) outline = field;
+        }
+        assertNotNull("offered on every phone", outline);
+
+        Bundle card = new Bundle();
+        assertOutline(terminal, outline, card, false);
+        assertOutline(terminal, outline, bare(), true);
+
+        Bundle cardOn = put(outline, card, true);
+        assertOutline(terminal, outline, cardOn, true);
+        Bundle bareOff = put(outline, bare(), false);
+        assertOutline(terminal, outline, bareOff, false);
+        assertOutline(terminal, outline, BuiltinWidgetRows.with(bareOff,
+            BuiltinWidgetGlass.CONFIG_KEY, ""), false);
+
+        Bundle cardBack = put(outline, cardOn, false);
+        assertOutline(terminal, outline, cardBack, false);
+        assertOutline(terminal, outline, BuiltinWidgetRows.with(cardBack,
+            BuiltinWidgetGlass.CONFIG_KEY, BuiltinWidgetGlass.BARE), true);
+    }
+
+    private static Bundle put(BuiltinWidgetView.ConfigField field, Bundle settings, boolean on) {
+        return BuiltinWidgetRows.with(settings, field.key,
+            BuiltinWidgetRows.switched(field, on, settings));
+    }
+
+    private static void assertOutline(TerminalWidgetView terminal, BuiltinWidgetView.ConfigField field,
+                                      Bundle settings, boolean on) {
+        terminal.bind(settings);
+        assertEquals("drawn with " + settings, on, terminal.isOutlined());
+        assertEquals("the switch with " + settings, on ? "on" : "off",
+            BuiltinWidgetConfigSheet.startValue(field, settings));
     }
 
     /**
