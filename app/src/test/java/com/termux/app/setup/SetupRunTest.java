@@ -28,9 +28,11 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Proxy;
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 
 /** A run of the flow by someone who has finished it before, driven by its own buttons. */
 @RunWith(RobolectricTestRunner.class)
@@ -41,6 +43,8 @@ public class SetupRunTest {
     private boolean mPickerOpen;
     /** What the flow last asked of Android's navigation buttons: dark, light, or null for the launcher's own. */
     @Nullable private Boolean mNavigationIcons;
+    /** What the flow waits to hear once the launcher stands where it opens. */
+    @Nullable private Runnable mLanded;
 
     @Before
     public void finishedBefore() {
@@ -199,6 +203,36 @@ public class SetupRunTest {
         assertTrue(shows(activity, "3 / 5"));
     }
 
+    /** Home flashed by for a second on the way to the terminal. */
+    @Test
+    public void theLastPageStaysUntilTheLauncherHasLanded() {
+        Activity activity = activity();
+        SetupWizardController run = lastPage(activity);
+        run.onContinue();
+        assertFalse(run.isOpen());
+        assertTrue("over the launcher on its way", shows(activity, "5 / 5"));
+        assertNotNull(mLanded);
+        mLanded.run();
+        assertFalse(shows(activity, "5 / 5"));
+    }
+
+    @Test
+    public void theLastPageGoesEvenIfTheLauncherNeverSaysItLanded() {
+        Activity activity = activity();
+        lastPage(activity).onContinue();
+        ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS);
+        assertFalse(shows(activity, "5 / 5"));
+    }
+
+    private SetupWizardController lastPage(Activity activity) {
+        SetupWizardController run = controller(activity);
+        run.open(true);
+        for (int i = 0; i < 3; i++) run.onContinue();
+        run.onSecondary();
+        assertTrue(shows(activity, "5 / 5"));
+        return run;
+    }
+
     /** White buttons on the pages' light ground could not be told from it. */
     @Test
     @Config(qualifiers = "notnight")
@@ -255,6 +289,9 @@ public class SetupRunTest {
                     case "wallpaper": return wallpaper;
                     case "preferences": return mPrefs;
                     case "isWallpaperPickerOpen": return mPickerOpen;
+                    case "land":
+                        mLanded = (Runnable) args[1];
+                        return null;
                     case "navigationIcons":
                         mNavigationIcons = (Boolean) args[0];
                         return null;

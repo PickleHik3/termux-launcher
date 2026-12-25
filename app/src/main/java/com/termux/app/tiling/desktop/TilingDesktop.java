@@ -1473,6 +1473,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return PaneDrop.groupIndexOf(workspace, paneId);
     }
 
+    /** A move under something that covers the screen: nobody would see it slide. */
+    private boolean mUnseen;
+
+    /** Runs {@code moves} behind a page that covers the launcher: the place it goes to is there at once. */
+    public void unseen(@NonNull Runnable moves) {
+        mUnseen = true;
+        try {
+            moves.run();
+        } finally {
+            mUnseen = false;
+        }
+    }
+
     /** Goes to {@code place}, landing on the pane it last had focused; false when it is not there. */
     public boolean goTo(@NonNull Place place) {
         if (mDestroyed) return false;
@@ -4532,7 +4545,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             android.os.Trace.endSection();
             android.os.Trace.beginSection("Place.moveTo");
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
-            mView.moveTo(currentLevel(), true);
+            mView.moveTo(currentLevel(), !mUnseen);
             android.os.Trace.endSection();
             android.os.Trace.beginSection("Place.render");
             render();

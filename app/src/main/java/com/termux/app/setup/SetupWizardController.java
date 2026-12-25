@@ -121,17 +121,20 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         void addHomeClock();
 
         /**
-         * The flow is over: the launcher opens on Home or on Workspace 1, and what was held back
-         * until the app had introduced itself goes on.
+         * The flow is over: the launcher opens on Home or on Workspace 1, behind the last page, and
+         * runs {@code landed} once it stands there, which lifts the page.
          */
-        void land(boolean home);
+        void land(boolean home, @NonNull Runnable landed);
     }
 
     private static final String SHIZUKU_GUIDE_URL =
         "https://picklehik3.github.io/termux-launcher-site/docs/#wiki/permissions";
     private static final float CARDS_FRACTION = 0.78f;
+    /** The last page lifts by then, whether or not the host said the launcher has landed. */
+    private static final long LIFT_BY_MS = 2000L;
 
     @NonNull private final Host mHost;
+    private final android.os.Handler mHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean mOpen;
     /** The wallpaper picker is up: the flow is hidden, the state kept. */
     private boolean mSuspended;
@@ -239,6 +242,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     private void open(boolean updater, boolean guideOnly) {
         if (mOpen)
             return;
+        lift();
         mGuideOnly = guideOnly;
         TermuxAppSharedPreferences prefs = mHost.preferences();
         mRepeat = !guideOnly && prefs != null
@@ -802,16 +806,16 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
 
     private void close(boolean animate) {
         mCardsOfferPending = false;
-        if (!mOpen)
-            return;
+        if (mOpen)
+            end();
+        lift();
+    }
+
+    /** The flow is over and lets go of everything; its page still covers the launcher until {@link #lift}. */
+    private void end() {
+        mCardsOfferPending = false;
         mOpen = false;
         mSuspended = false;
-        View root = mRoot;
-        showLauncher();
-        FrameLayout layer = mLayer;
-        if (layer != null && layer.getParent() instanceof ViewGroup)
-            ((ViewGroup) layer.getParent()).removeView(layer);
-        mLayer = null;
         mFlow = null;
         // The picks (a pasted key among them) end with the flow.
         mState = null;
@@ -821,10 +825,21 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         mSections.clear();
         mOver.clear();
         mCards = null;
-        if (root != null)
-            root.removeOnLayoutChangeListener(mRootResized);
-        mRoot = null;
+        if (mRoot != null)
+            mRoot.removeOnLayoutChangeListener(mRootResized);
         mHost.holdPaneWall(false);
+    }
+
+    /** The launcher is there again and what stood over it goes. */
+    private void lift() {
+        FrameLayout layer = mLayer;
+        if (layer == null)
+            return;
+        mLayer = null;
+        showLauncher();
+        mRoot = null;
+        if (layer.getParent() instanceof ViewGroup)
+            ((ViewGroup) layer.getParent()).removeView(layer);
     }
 
     /**
@@ -927,7 +942,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
     /**
      * The flow's end: the draft is written, its downloads and installs start, this version of the
      * flow is marked done with every Setup card seen (the flow asked for what they ask), and the
-     * launcher opens where the layout says. The flow closes in here, so it happens once.
+     * launcher opens where the layout says. The flow ends in here, so it happens once.
      */
     private void finish(@NonNull SetupState state) {
         Context context = mHost.context();
@@ -950,10 +965,16 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         if (look != null && LookSection.blursWallpaper(look) && picks.wallpaperOffered && phones
             && prefs != null)
             prefs.setWallpaperReadPermissionPrompted(true);
-        close(true);
+        FrameLayout page = mLayer;
+        end();
         SetupWallpaper.finish(context, picks.wallpaper, () -> mHost.wallpaper().changed(true));
         mHost.applyLook(look, textPx);
-        mHost.land(home);
+        // The page stays over the launcher on its way to where it opens; another run may have taken over.
+        Runnable landed = () -> {
+            if (page != null && page == mLayer) lift();
+        };
+        mHandler.postDelayed(landed, LIFT_BY_MS);
+        mHost.land(home, landed);
     }
 
     // ------------------------------------------------------------------------------ card sheet
@@ -1021,6 +1042,7 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 showPage(pageId);
             return;
         }
+        lift();
         View root = mHost.findView(R.id.terminal_root_container);
         ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
         if (root == null || content == null)

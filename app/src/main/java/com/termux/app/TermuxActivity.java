@@ -3066,8 +3066,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void addHomeClock() {
                         addFirstLaunchClock();
                     }
-                    @Override public void land(boolean home) {
-                        landFromFirstLaunch(home);
+                    @Override public void land(boolean home, @NonNull Runnable landed) {
+                        landFromFirstLaunch(home, landed);
                     }
                     @Override public com.termux.app.setup.SetupWizardController.TerminalSetup terminalSetup() {
                         return mTerminalSetup;
@@ -3170,12 +3170,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.getTopPaneClockStyle(), mPreferences.isTopPaneClockAmPmEnabled()));
     }
 
-    /** The first launch is over: Home or Workspace 1 comes up. */
-    private void landFromFirstLaunch(boolean home) {
-        if (isFinishing() || isDestroyed()) return;
+    /** The first launch is over: Home or Workspace 1 comes up; {@code landed} runs once it stands. */
+    private void landFromFirstLaunch(boolean home, @NonNull Runnable landed) {
         View root = findViewById(R.id.activity_termux_root_view);
+        if (root == null || isFinishing() || isDestroyed()) {
+            landed.run();
+            return;
+        }
         // The layout just written is heard first; it turns the wall by itself.
-        Runnable land = () -> {
+        root.post(() -> {
             if (isFinishing() || isDestroyed()) return;
             if (home) {
                 // Home comes forward through the desktop, which keeps a Workspace in front
@@ -3183,15 +3186,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mTilingDesktop != null) mTilingDesktop.home();
                 else if (mPaneWallController != null)
                     mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
-                return;
+            } else if (mTilingDesktop != null) {
+                mTilingDesktop.unseen(() -> {
+                    mTilingDesktop.goTo(com.termux.app.tiling.Place.workspace(1));
+                    if (!mTilingDesktop.showTerminal()) openTrmxTerminal();
+                });
             }
-            if (mTilingDesktop == null) return;
-            mTilingDesktop.goTo(com.termux.app.tiling.Place.workspace(1));
-            if (!mTilingDesktop.showTerminal()) openTrmxTerminal();
-            returnFocusToTerminalQuietly();
-        };
-        if (root != null) root.post(land);
-        else land.run();
+            com.termux.app.setup.LandingWatch.await(root,
+                () -> mTilingDesktop != null && mTilingDesktop.pagesAreMoving(), () -> {
+                    landed.run();
+                    // The launcher takes no focus until the page over it has lifted.
+                    if (!home && mTilingDesktop != null && !isFinishing() && !isDestroyed())
+                        returnFocusToTerminalQuietly();
+                });
+        });
     }
 
     /**
