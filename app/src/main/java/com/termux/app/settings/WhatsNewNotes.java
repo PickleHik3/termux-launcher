@@ -40,11 +40,10 @@ public final class WhatsNewNotes {
         return (plus < 0 ? versionName : versionName.substring(0, plus)).trim();
     }
 
-    /** The edition's tag for a version: {@code v1.0.6}, {@code nix-v1.0.6} or {@code vaj-v1.0.6}. */
+    /** The tag for a version of the edition named {@code packageName}, such as {@code v1.0.6} or {@code nix-v1.0.6}. */
     @NonNull
-    public static String tag(@NonNull String versionName, @NonNull AppEdition edition) {
-        String prefix = edition == AppEdition.NIX ? "nix-" : edition == AppEdition.VAJ ? "vaj-" : "";
-        return prefix + "v" + core(versionName);
+    public static String tag(@NonNull String versionName, @NonNull String packageName) {
+        return AppEdition.tagPrefix(packageName) + "v" + core(versionName);
     }
 
     /**
@@ -53,19 +52,19 @@ public final class WhatsNewNotes {
      */
     @Nullable
     public static Notes select(@NonNull String versionName, @Nullable String stableMarkdown,
-                               @Nullable String rollingMarkdown, @NonNull AppEdition edition) {
+                               @Nullable String rollingMarkdown, @NonNull String packageName) {
         String core = core(versionName);
         String body = core.contains("-pre")
             ? rollingBody(rollingMarkdown)
             : section(stableMarkdown, "## v" + core);
         if (body == null || body.isEmpty()) return null;
-        return new Notes(core, body, RELEASES_URL + tag(versionName, edition));
+        return new Notes(core, body, RELEASES_URL + tag(versionName, packageName));
     }
 
     /** The release page for a build, for when there are no bundled notes to show. */
     @NonNull
-    public static String url(@NonNull String versionName, @NonNull AppEdition edition) {
-        return RELEASES_URL + tag(versionName, edition);
+    public static String url(@NonNull String versionName, @NonNull String packageName) {
+        return RELEASES_URL + tag(versionName, packageName);
     }
 
     @Nullable
