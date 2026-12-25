@@ -63,7 +63,7 @@ public class UnusedCodeTest {
             + "\nNothing in the app reaches these any more. Delete them, and the tests that only watch them."
             + "\n- Needed by a test alone: @VisibleForTesting."
             + "\n- Reached in a way this check cannot see (native code, reflection), or a field that only keeps"
-            + " something alive: @Keep."
+            + " something alive: @Keep on that member."
             + "\n- Unused before your change under another name (you renamed it, or its class came into use):"
             + " its new name goes in app/src/test/resources/unused-code.txt.", unused.isEmpty());
     }
