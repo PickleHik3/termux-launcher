@@ -562,6 +562,8 @@ public final class ControlBarLayout {
         int room = Math.max(0, px);
         if (room == mFoldRowPx) return;
         mFoldRowPx = room;
+        // A title line ends beside their column, as it does beside the rail.
+        syncTitleLineSides(mBar.form());
         // The Workspaces' room does not follow the pills: a folded Workspace keeps their reserve
         // whatever is in front (syncFoldReserve), so a trip Home resizes no pane.
         ridePills();
@@ -608,8 +610,8 @@ public final class ControlBarLayout {
      * Above a row the pills stand one gap above the bar's rest: its settled bottom (the number the
      * bar's own place comes from) plus its room, so they follow the keyboard and insets even while
      * the palette holds the Workspaces' room anchor still, and the palette's growth never moves
-     * them. Beside a rail they stand in a column on the terminal's side, from the rail's top to
-     * its bottom, one gap from it.
+     * them. Beside a rail they stand in a column on the terminal's side, from where the windows
+     * start (a Floating rail reaches up beside the top bar) to the rail's bottom, one gap from it.
      */
     private void syncFoldRowAnchor() {
         View row = mBar.foldRowView();
@@ -646,17 +648,30 @@ public final class ControlBarLayout {
         row.setLayoutParams(params);
     }
 
+    /** How far down the window a Workspace's windows start, under its top bar, px; 0 with none. */
+    private int mWorkspaceTopPx;
+
+    /** See {@link #mWorkspaceTopPx}: the folded tabs' column starts level with them. */
+    public void setWorkspaceTopPx(int px) {
+        int top = Math.max(0, px);
+        if (top == mWorkspaceTopPx) return;
+        mWorkspaceTopPx = top;
+        syncFoldRowAnchor();
+    }
+
     private void syncFoldColumnAnchor(@NonNull View row, @NonNull RelativeLayout.LayoutParams params) {
         boolean onLeft = mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         int bar = mBar.view().getId();
         int gap = mBar.foldGapPx();
+        int railTop = ((RelativeLayout.LayoutParams) mBar.view().getLayoutParams()).topMargin;
+        int top = Math.max(0, mWorkspaceTopPx - hostTopPx() - railTop);
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ALIGN_TOP] == bar && rules[RelativeLayout.ALIGN_BOTTOM] == bar
             && rules[RelativeLayout.LEFT_OF] == (onLeft ? 0 : bar)
             && rules[RelativeLayout.RIGHT_OF] == (onLeft ? bar : 0)
             && rules[RelativeLayout.ALIGN_PARENT_BOTTOM] == 0
             && params.leftMargin == (onLeft ? gap : 0) && params.rightMargin == (onLeft ? 0 : gap)
-            && params.topMargin == 0 && params.bottomMargin == 0) return;
+            && params.topMargin == top && params.bottomMargin == 0) return;
         rule(params, RelativeLayout.ABOVE, 0);
         rule(params, RelativeLayout.ALIGN_PARENT_BOTTOM, 0);
         rule(params, RelativeLayout.ALIGN_LEFT, 0);
@@ -667,7 +682,7 @@ public final class ControlBarLayout {
         rule(params, RelativeLayout.RIGHT_OF, onLeft ? bar : 0);
         params.leftMargin = onLeft ? gap : 0;
         params.rightMargin = onLeft ? 0 : gap;
-        params.topMargin = 0;
+        params.topMargin = top;
         params.bottomMargin = 0;
         row.setLayoutParams(params);
     }
@@ -1389,6 +1404,21 @@ public final class ControlBarLayout {
         return com.termux.app.place.KeyboardScene.keyboardTranslationPx(0f, down);
     }
 
+    /** A title line ends where the windows do: short of a rail, and of the folded tabs' column beside it. */
+    private void syncTitleLineSides(@NonNull ControlBarForm form) {
+        boolean rail = form.isRail();
+        boolean onLeft = rail && railLeft();
+        int side = marginPx();
+        // The column's room, and the air a window keeps from it.
+        int column = rail && mFoldRowPx > 0 ? mFoldRowPx + side : 0;
+        int lineRoom = rail && !mFullScreen
+            ? topLayerGapPx(onLeft) + railEdgeMarginPx(onLeft, side) + thicknessPx(form) + column : 0;
+        int lineAhead = !mBar.homeInFront() ? lineRoom : !workspaceForm().isRail() ? 0
+            : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceRailDp(mBar.typing())));
+        mBar.setTitleLineBeside(onLeft ? lineRoom : 0, onLeft ? 0 : lineRoom,
+            railLeft() ? lineAhead : 0, railLeft() ? 0 : lineAhead);
+    }
+
     /** Writes the bar's layout for {@code form}; whether anything changed. */
     private boolean apply(@NonNull RelativeLayout.LayoutParams params, @NonNull ControlBarForm form) {
         int side = marginPx();
@@ -1412,11 +1442,7 @@ public final class ControlBarLayout {
         // Floating, it ends beside the rail, a margin's air short of it, in a layer of its own.
         int railRoom = rail && topSheet == 0 ? topLayerGapPx(onLeft) + edge + thickness + side : 0;
         mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
-        int lineRoom = rail && !mFullScreen ? topLayerGapPx(onLeft) + edge + thickness : 0;
-        int lineAhead = !mBar.homeInFront() ? lineRoom : !workspaceForm().isRail() ? 0
-            : topLayerGapPx(railLeft()) + railInsetPx(px(mBar.workspaceRailDp(mBar.typing())));
-        mBar.setTitleLineBeside(onLeft ? lineRoom : 0, onLeft ? 0 : lineRoom,
-            railLeft() ? lineAhead : 0, railLeft() ? 0 : lineAhead);
+        syncTitleLineSides(form);
         if (mBar.homeInFront()) {
             // Where a Workspace's will end: its rail has its own width, or a wide screen's is a row.
             int beside = !workspaceForm().isRail() || mBar.workspaceTopIsSheet() ? 0
