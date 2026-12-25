@@ -264,7 +264,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPaneWallController.displayWindow() != null) mPaneWallController.displayWindow().dismissControls();
         }
         ensureHelpController(content);
-        mHelpController.show(currentWallPlace());
+        mHelpController.show(placeInFront());
     }
 
     /**
@@ -275,7 +275,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void openHelpScreen(@Nullable com.termux.app.page.PageKind place,
                                 @Nullable String topicId) {
         android.content.Intent intent = com.termux.app.help.HelpActivity.intent(this,
-            place == null ? currentWallPlace() : place, topicId,
+            place == null ? placeInFront() : place, topicId,
             topicId == null ? mHelpScreenNavigation : null);
         mHelpScreenNavigation = null;
         if (mHelpScreenLauncher != null) mHelpScreenLauncher.launch(intent);
@@ -317,7 +317,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ViewGroup content = findViewById(android.R.id.content);
         if (content == null) return;
         ensureHelpController(content);
-        com.termux.app.page.PageKind place = currentWallPlace();
+        com.termux.app.page.PageKind place = placeInFront();
         switch (action) {
             case com.termux.app.help.HelpActivity.ACTION_EXPLORE:
                 mHelpController.exploreFromHelpScreen(place, null, false);
@@ -13464,7 +13464,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void hide() {
                 PlaceLayoutStore store = placeLayoutStore();
                 if (store != null)
-                    new com.termux.app.place.KeyboardOptions(store, currentWallPlace(),
+                    new com.termux.app.place.KeyboardOptions(store, currentWallPage(),
                         currentPlaceOrientation()).turnOff();
                 if (mInAppKeyboard != null)
                     mInAppKeyboard.hide(
@@ -14314,20 +14314,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable
     private com.termux.app.page.PageKind editorDoorPlace() {
-        com.termux.app.page.PageKind place = currentWallPlace();
+        com.termux.app.page.PageKind place = currentWallPage();
         return place == null ? null : com.termux.app.place.LookScreen.editorLookScreenOf(
             place, useAs().showsHomePage());
-    }
-
-    /**
-     * The place on screen: the wall's page, or the display's place while the Terminal shows the
-     * display window. Before the wall is built the terminal is what a cold start
-     * shows.
-     */
-    @NonNull
-    private com.termux.app.page.PageKind currentWallPlace() {
-        return mPaneWallController == null
-            ? com.termux.app.page.PageKind.TERMINAL : mPaneWallController.currentPage();
     }
 
     /**
@@ -15086,9 +15075,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** {@code kind}'s wall inset at its own rest, under the bar where it stands under one. */
-    private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind kind) {
-        com.termux.app.page.PageKind place = roomPlaceOf(kind);
+    /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
+    private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
+        this::controlBarTopInsetPx;
+
+    /** {@code place}'s wall inset at its own rest, under the bar where it stands under one. */
+    private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind place) {
         // The room and the bar's form on it read the same keyboard: the rest's own.
         boolean keyboardUp = sideRestKeyboardUp(place);
         int room = mRestRoom.px(place, keyboardUp);
@@ -15098,19 +15090,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
         return com.termux.app.controlbar.ControlBarPlacement.wallPageInsetPx(room, mBottomKeptPx,
             keyboardUp, mControlBarTopOfStack);
-    }
-
-    /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
-    private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
-        this::controlBarTopInsetPx;
-
-    /** The place whose rest {@code kind}'s room is read from: a display window is the Terminal's. */
-    @NonNull
-    private com.termux.app.page.PageKind roomPlaceOf(
-            @NonNull com.termux.app.page.PageKind kind) {
-        return kind == com.termux.app.page.PageKind.TERMINAL
-            && mLastWallPage == com.termux.app.page.PageKind.DISPLAY
-            ? com.termux.app.page.PageKind.DISPLAY : kind;
     }
 
     /**
@@ -15608,7 +15587,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case CONTEXT_MENU_APPEARANCE_ID:
                 // The Terminal's card: the terminal is the thing held.
                 openSurfaceEditor(com.termux.app.surfaces.EditorDoor.TERMINAL_SHEET_APPEARANCE
-                    .route(currentWallPlace(), null));
+                    .route(currentWallPage(), null));
                 return true;
             case CONTEXT_MENU_REMOVE_WALLPAPER_ID:
                 setWallpaperModeEnabled(this, !shouldUseWallpaperPassthroughMode());
@@ -21021,10 +21000,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** The place on screen, as {@link #currentWallPlace} answers it. */
+    /**
+     * The page the wall is on: Home, the AI page, or the terminal in Terminal only. It is Home under
+     * every Workspace, so for what is in front ask {@link #placeInFront}, {@link #homeInFrontNow} or
+     * {@link #shellInFront}. Before the wall is built the terminal is what a cold start shows.
+     */
     @NonNull
     private com.termux.app.page.PageKind currentWallPage() {
-        return currentWallPlace();
+        return mPaneWallController == null
+            ? com.termux.app.page.PageKind.TERMINAL : mPaneWallController.currentPage();
     }
 
     /** The bridge that types the in-app keyboard's values into X. Built once. */
@@ -21550,6 +21534,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether one of Home's own pages is in front: no Workspace over it, and not the AI page. */
     private boolean homePageInFront() {
         return homeInFrontNow() && currentWallPage() == com.termux.app.page.PageKind.HOME;
+    }
+
+    /** The place in front: a Workspace's by the pane in front of it, else the page the wall is on. */
+    @NonNull
+    private com.termux.app.page.PageKind placeInFront() {
+        if (mTilingDesktop == null || homeInFrontNow()) return currentWallPage();
+        com.termux.app.tiling.PaneKind pane = mTilingDesktop.frontKind();
+        if (pane == com.termux.app.tiling.PaneKind.DISPLAY) return com.termux.app.page.PageKind.DISPLAY;
+        if (pane == com.termux.app.tiling.PaneKind.ASSISTANT) return com.termux.app.page.PageKind.ASSISTANT;
+        return com.termux.app.page.PageKind.TERMINAL;
     }
 
     /**
