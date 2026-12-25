@@ -97,9 +97,6 @@
     <string name="assistant_offer_tmp_action">Borrar archivos antiguos</string>
     <string name="assistant_offer_freed">%1$s liberados</string>
     <string name="assistant_offer_nothing_to_clear">No hay nada antiguo que borrar</string>
-    <string name="assistant_speech_title">El dictado necesita un modelo de voz en este teléfono.</string>
-    <string name="assistant_speech_body">Se consigue una vez. Después funciona sin conexión.</string>
-    <string name="assistant_speech_get">Conseguir modelo de voz</string>
     <string name="assistant_notice_no_model_title">Para responder hace falta un modelo en este teléfono.</string>
     <string name="assistant_notice_no_model_body">Gemma E2B es el más rápido. Mejor con wifi.</string>
     <string name="assistant_notice_remote_title">El modelo en línea no está configurado.</string>

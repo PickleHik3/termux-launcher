@@ -2581,7 +2581,6 @@
     <string name="read_aloud_stop">Остановить чтение</string>
     <string name="read_aloud_voice">Голос: %1$s. Выбрать другой</string>
     <string name="voice_input_fallback">%1$s — используется распознавание Android</string>
-    <string name="voice_input_no_model">Речевой модели нет — используется распознавание Android</string>
     <string name="voice_input_stopped">Диктовка остановлена: %1$s</string>
     <string name="voice_input_runtime_closed">речевая модель закрылась</string>
     <string name="voice_input_mic_unavailable">Микрофон недоступен</string>

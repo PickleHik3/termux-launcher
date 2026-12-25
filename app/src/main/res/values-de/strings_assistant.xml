@@ -96,9 +96,6 @@
     <string name="assistant_offer_tmp_action">Alte Dateien löschen</string>
     <string name="assistant_offer_freed">%1$s freigegeben</string>
     <string name="assistant_offer_nothing_to_clear">Nichts Altes zu löschen</string>
-    <string name="assistant_speech_title">Das Diktat braucht ein Sprachmodell auf diesem Handy.</string>
-    <string name="assistant_speech_body">Einmal holen. Danach funktioniert es offline.</string>
-    <string name="assistant_speech_get">Sprachmodell holen</string>
     <string name="assistant_notice_no_model_title">Antworten brauchen ein Modell auf diesem Handy.</string>
     <string name="assistant_notice_no_model_body">Gemma E2B ist das schnellere. WLAN empfohlen.</string>
     <string name="assistant_notice_remote_title">Das Online-Modell ist nicht eingerichtet.</string>

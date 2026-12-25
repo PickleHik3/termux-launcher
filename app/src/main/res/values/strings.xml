@@ -2777,7 +2777,6 @@
     <string name="read_aloud_stop">Stop reading</string>
     <string name="read_aloud_voice">Voice: %1$s. Choose another</string>
     <string name="voice_input_fallback">%1$s — using the Android recognizer</string>
-    <string name="voice_input_no_model">No speech model installed — using the Android recognizer</string>
     <string name="voice_input_stopped">Dictation stopped: %1$s</string>
     <string name="voice_input_runtime_closed">the speech model closed</string>
     <string name="voice_input_mic_unavailable">Microphone unavailable</string>

@@ -2547,7 +2547,6 @@
     <string name="read_aloud_stop">Parar a leitura</string>
     <string name="read_aloud_voice">Voz: %1$s. Escolher outra</string>
     <string name="voice_input_fallback">%1$s — usando o reconhecedor do Android</string>
-    <string name="voice_input_no_model">Nenhum modelo de fala instalado — usando o reconhecedor do Android</string>
     <string name="voice_input_stopped">O ditado parou: %1$s</string>
     <string name="voice_input_runtime_closed">o modelo de fala foi fechado</string>
     <string name="voice_input_mic_unavailable">Microfone indisponível</string>

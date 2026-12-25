@@ -98,9 +98,6 @@
     <string name="assistant_offer_tmp_action">Удалить старые файлы</string>
     <string name="assistant_offer_freed">Освобождено %1$s</string>
     <string name="assistant_offer_nothing_to_clear">Старых файлов нет</string>
-    <string name="assistant_speech_title">Для диктовки нужна речевая модель на телефоне.</string>
-    <string name="assistant_speech_body">Скачайте один раз. Дальше работает без сети.</string>
-    <string name="assistant_speech_get">Скачать речевую модель</string>
     <string name="assistant_notice_no_model_title">Для ответов нужна модель на этом телефоне.</string>
     <string name="assistant_notice_no_model_body">Gemma E2B быстрее. Лучше по Wi-Fi.</string>
     <string name="assistant_notice_remote_title">Онлайн-модель не настроена.</string>

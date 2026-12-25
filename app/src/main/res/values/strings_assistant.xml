@@ -98,9 +98,6 @@
     <string name="assistant_offer_tmp_action">Clear old files</string>
     <string name="assistant_offer_freed">Freed %1$s</string>
     <string name="assistant_offer_nothing_to_clear">Nothing old to clear</string>
-    <string name="assistant_speech_title">Dictation needs a speech model on this phone.</string>
-    <string name="assistant_speech_body">Get one once. It works offline after that.</string>
-    <string name="assistant_speech_get">Get speech model</string>
     <string name="assistant_notice_no_model_title">Answers need a model on this phone.</string>
     <string name="assistant_notice_no_model_body">Gemma E2B is the quicker one. Wi-Fi recommended.</string>
     <string name="assistant_notice_remote_title">The online model isn\'t set up.</string>

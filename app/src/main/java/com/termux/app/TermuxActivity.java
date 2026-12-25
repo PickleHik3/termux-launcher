@@ -14136,8 +14136,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // further tap lets the captured phrases finish (each has its own deadline), and the
             // text waits in the panel, where the next tap resumes on it; only the pill's × or a
             // swipe of the card discards it.
-            if (chooser || !voiceUsesOnDevice()) {
-                launchVoiceTyping(chooser);
+            if (chooser) {
+                launchVoiceTyping(true);
+                return;
+            }
+            if (!voiceUsesOnDevice()) {
+                dictateWithoutModel();
                 return;
             }
             if (mVoiceInput != null) {
@@ -17595,9 +17599,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Starts a dictation with the on-device engine: opens the microphone for a
      * {@link VoiceInputSession} whose phrases collect in the pill's panel, never in the terminal,
-     * until the panel's ✓ or Copy uses them. Every way it cannot — no speech model, no microphone
-     * permission, a runtime refusal — falls back to the Android recognizer
-     * ({@link #launchVoiceTyping}) with a one-line notice, so the key always does something.
+     * until the panel's ✓ or Copy uses them. With no speech model it asks for one
+     * ({@link #dictateWithoutModel}); any other way it cannot — no microphone permission, a runtime
+     * refusal — falls back to the Android recognizer ({@link #launchVoiceTyping}) with a one-line
+     * notice, so the key always does something.
      *
      * @param fromKeyboard started from the in-app keyboard's voice key, which needs that keyboard
      *     up and stops the dictation when it goes down; the Dictate key needs neither
@@ -17609,8 +17614,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The settings' choice, or another installed speech model when that one's files are gone.
         com.termux.ai.TaiModelSpec model = com.termux.ai.TaiSpeechModels.resolveActive(this);
         if (model == null) {
-            AppNotice.show(this, R.drawable.ic_rl_mic, getString(R.string.voice_input_no_model), false);
-            launchVoiceTyping(false);
+            dictateWithoutModel();
             return;
         }
         String modelId = model.id;
@@ -17699,7 +17703,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mPreferences == null) return false;
         if (!voiceUsesOnDevice()) {
-            launchVoiceTyping(false);
+            dictateWithoutModel();
             return false;
         }
         startOnDeviceVoiceInput(false);
@@ -17790,6 +17794,44 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean voiceUsesOnDevice() {
         if (mPreferences.isInAppKeyboardVoiceEngineChosen()) return mPreferences.isInAppKeyboardVoiceOnDevice();
         return com.termux.ai.TaiSpeechModels.resolveActive(this) != null;
+    }
+
+    /**
+     * Dictation with no speech model on the phone: the phone's own recognizer when it is the one
+     * picked, else the question whether to download one ({@link com.termux.ai.FirstUse}).
+     * Picking the recognizer there is remembered as picking it in Settings.
+     */
+    private void dictateWithoutModel() {
+        boolean recognizerPicked = mPreferences.isInAppKeyboardVoiceEngineChosen()
+            && !mPreferences.isInAppKeyboardVoiceOnDevice();
+        if (recognizerPicked || !com.termux.ai.FirstUse.dictation(this, this::askFirstUse, recognizerLabel(),
+                () -> {
+                    mPreferences.setInAppKeyboardVoiceEngine(com.termux.shared.termux.settings.preferences
+                        .TermuxPreferenceConstants.TERMUX_APP.IN_APP_KEYBOARD_VOICE_ENGINE_SYSTEM);
+                    launchVoiceTyping(false);
+                })) launchVoiceTyping(false);
+    }
+
+    /** The button that dictates with the phone's own recognizer; null when the phone has none. */
+    @Nullable
+    private String recognizerLabel() {
+        android.content.pm.ResolveInfo recognizer = getPackageManager().resolveActivity(
+            createVoiceTypingIntent(this, false), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        if (recognizer == null) return null;
+        return getString(recognizer.activityInfo.packageName.startsWith("com.google.")
+            ? R.string.first_use_dictation_google : R.string.first_use_dictation_other);
+    }
+
+    /** A feature's first question, in the middle of the place it was used in, clear of the keyboard. */
+    private void askFirstUse(@NonNull String title, @NonNull String message, @NonNull String other,
+                             @NonNull Runnable onOther, @NonNull String confirm, @NonNull Runnable onConfirm) {
+        Rect over = new Rect();
+        View place = findViewById(R.id.terminal_surface_host);
+        if (place == null || !place.getGlobalVisibleRect(over)) over = null;
+        Rect keyboard = new Rect();
+        if (over != null && mInAppKeyboard != null && mInAppKeyboard.getKeyboardRectOnScreen(keyboard)
+            && keyboard.top > over.top) over.bottom = Math.min(over.bottom, keyboard.top);
+        askOnCard(title, message, other, onOther, confirm, over, onConfirm);
     }
 
     private void showVoiceIndicator() {
@@ -23388,20 +23430,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     void confirmOnCard(@NonNull String title, @NonNull String message, @NonNull String confirmLabel,
                        @Nullable Rect over, @NonNull Runnable onConfirm) {
+        askOnCard(title, message, getString(android.R.string.cancel), () -> {}, confirmLabel, over, onConfirm);
+    }
+
+    /** {@link #confirmOnCard} with a first button of its own: {@code onOther} runs for {@code other} alone. */
+    private void askOnCard(@NonNull String title, @NonNull String message, @NonNull String other,
+                           @NonNull Runnable onOther, @NonNull String confirmLabel,
+                           @Nullable Rect over, @NonNull Runnable onConfirm) {
         View owner = findViewById(R.id.activity_termux_root_relative_layout);
         if (owner != null && owner.isAttachedToWindow() && askOnSheetPlane(mEditMode.isOpen(),
                 mOverview != null && mOverview.isOpen(), mPicker.isOpen())) {
             if (mConfirmCard == null) {
                 mConfirmCard = new com.termux.app.launcher.popup.ConfirmCard(owner, this::raisedInk);
             }
-            mConfirmCard.show(title, message, getString(android.R.string.cancel), confirmLabel, over,
-                onConfirm);
+            mConfirmCard.show(title, message, other, onOther, confirmLabel, over, onConfirm);
             return;
         }
         com.google.android.material.dialog.MaterialAlertDialogBuilder dialog =
             new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title);
         if (!message.isEmpty()) dialog.setMessage(message);
-        dialog.setNegativeButton(android.R.string.cancel, null)
+        dialog.setNegativeButton(other, (d, which) -> onOther.run())
             .setPositiveButton(confirmLabel, (d, which) -> onConfirm.run())
             .show();
     }
@@ -28069,6 +28117,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean showReadAloudCard(@NonNull String text) {
             return startReadAloudCard(text);
+        }
+
+        @Override public void askForReadAloudVoice() {
+            com.termux.ai.FirstUse.readAloud(TermuxActivity.this, TermuxActivity.this::askFirstUse);
         }
 
         @Override public void closeReadAloudCard() {

@@ -2513,7 +2513,6 @@
     <string name="read_aloud_stop">Vorlesen stoppen</string>
     <string name="read_aloud_voice">Stimme: %1$s. Andere wählen</string>
     <string name="voice_input_fallback">%1$s – die Android-Erkennung wird verwendet</string>
-    <string name="voice_input_no_model">Kein Sprachmodell installiert – die Android-Erkennung wird verwendet</string>
     <string name="voice_input_stopped">Diktat gestoppt: %1$s</string>
     <string name="voice_input_runtime_closed">das Sprachmodell wurde geschlossen</string>
     <string name="voice_input_mic_unavailable">Mikrofon nicht verfügbar</string>
