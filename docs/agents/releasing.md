@@ -190,8 +190,9 @@ encodes; keep them if it changes.
 - **`pre-nix`, `pre-vaj` and `pre-trmx` are disposable build branches**, rebuilt per drop in
   worktrees from the edition's previous drop tag with `origin/nix-edition`, `origin/io-vaj-package`
   or `origin/trmx-edition` and then `pre` merged in (the previous tag already holds `pre`, so the
-  merge is clean). An edition with no drop yet starts from its branch, and nothing compares its
-  difference from `pre`: read that one yourself. The first drop of a new
+  merge is clean). An edition with no drop yet starts from its branch, with nothing to compare
+  its difference from `pre` with: read that one whole. The edition branches come from `origin`, so
+  the script stops when one here has commits that were not pushed. The first drop of a new
   series starts from the last series' final drop tag and merges the edition branch, which now holds
   the stable: expect one conflict, resolve to the edition's side. The script checks `applicationId`
   and prints the edition's difference from `pre`; if it lists any line, `--publish` stops until each
@@ -254,9 +255,10 @@ The cut: `scripts/cut-prerelease.sh X.Y.Z-pre.N [branch ...]` opens `pre` in a w
 branches the same way, and prints what it would publish. `--publish` compiles the three editions, pushes `pre` and the tags,
 creates each release as a draft (`gh release create --draft --prerelease --latest=false --notes-file
 project-docs/prerelease-notes.md`), dispatches `attach_debug_apks_to_release.yml` on each tag, waits
-for the runs, publishes Nix, VAJ, Trmx, then the plain tag, and retires the previous drop. A failed
-APK run stops it with the releases still drafts; re-run the same command once fixed. Merges already
-done are skipped, so after resolving a conflict re-run it; `--only nix` (or `termux`, `vaj`, `trmx`)
+for the runs, publishes Nix, VAJ, Trmx, then the plain tag, and retires the previous drop. An
+edition that does not compile stops it before anything is public. A failed APK run stops it with the
+releases still drafts and the tags public, so it cannot run again: it prints the steps left to do by
+hand. Merges already done are skipped, so after resolving a conflict re-run it; `--only nix` (or `termux`, `vaj`, `trmx`)
 redoes one edition. A dry run leaves local tags: discard them (the script prints how) before
 publishing. Run it with the notes already describing the drop and the suite green on `pre`.
 

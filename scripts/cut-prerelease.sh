@@ -164,6 +164,14 @@ $foreign"
     exit 0
 fi
 git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || die "base ref '$BASE' does not exist"
+# The editions come from origin: work on one that was never pushed would be left out without a word.
+for e in "${EDITIONS[@]}"; do
+    [ "$e" != termux ] && [ -n "$EDITION_REF" ] || continue
+    b="$(src_of "$e")"; b="${b#"$EDITION_REF"}"
+    git rev-parse --verify --quiet "refs/heads/$b" >/dev/null || continue
+    n="$(git rev-list --count "origin/$b..refs/heads/$b")"
+    [ "$n" -eq 0 ] || die "$b has $n commits here that origin/$b lacks, and the drop is cut from origin's; push it first"
+done
 # The unit tests and lint CI ran on the base: a known red stops the cut, an unknown one is said.
 read -r SUITE SUITE_URL <<<"$("$ROOT/scripts/unit-tests-status.sh" --commit "$(git rev-parse "$BASE^{commit}")")"
 case "$SUITE" in
@@ -257,6 +265,15 @@ INSTALLS=""
     app/src/main/java/com/termux/app/setup app/src/main/java/com/termux/app/install \
     'app/src/main/java/com/termux/app/Bootstrap*.java' '*/src/main/*Migration.java' \
     '*/src/main/*Upgrade.java' '*/src/main/*/AppearanceReset.java'; done | sort -u)"
+# The Trmx edition rewrites what a first install downloads, with code of its own.
+if [[ " ${EDITIONS[*]} " == *" trmx "* ]]; then
+    prev_trmx="$(prev_tag_of trmx)"
+    if [ -z "$prev_trmx" ]; then trmx_installs="the Trmx edition, whose first drop this is"; else
+        trmx_installs="$(git diff --name-only "$prev_trmx...$(src_of trmx)" -- repath app/src/main/assets/repath \
+            app/src/main/java/com/termux/app/RepathTool.java app/src/main/java/com/termux/app/TermuxInstaller.java)"
+    fi
+    INSTALLS="$(printf '%s\n%s\n' "$INSTALLS" "$trmx_installs" | sed '/^$/d' | sort -u)"
+fi
 if [ -n "$INSTALLS" ] && [ "$INSTALLS_OK" -eq 0 ]; then
     INSTALLS_SAY="since $prev_drop this drop changes what a first install or an upgrade runs:
 $(sed 's/^/    /' <<<"$INSTALLS")
@@ -404,20 +421,24 @@ for e in "${EDITIONS[@]}"; do
             [ "$PUBLISH" -ne 1 ] || [ "$EDITION_DIFF_OK" -eq 1 ] \
                 || die "nothing was pushed: read those lines, then publish with --edition-diff-ok"
         fi
+    elif [ -z "$prev" ]; then
+        echo "  its first drop, so there is no earlier difference from pre to compare; read it: git diff $PRE_HEAD $(tag_of "$e")"
+        [ "$PUBLISH" -ne 1 ] || [ "$EDITION_DIFF_OK" -eq 1 ] \
+            || die "nothing was pushed: read that difference, then publish with --edition-diff-ok"
     fi
 done
 echo "notes = $PRE_WT/$NOTES (same content on every edition)"
 
 # An edition can merge cleanly and still not compile: its own code may call what the base renamed or
 # dropped. A public tag burns N, so each one compiles first. The log of one that fails stays beside
-# its worktree.
+# its worktree. Without the native display, whose build takes minutes and has no Java in it.
 compile_editions() {
     local e wt ok=0 pids=()
     for e in "${EDITIONS[@]}"; do
         [ "$e" = termux ] && continue
         wt="$(wt_of "$e")"
         [ -e "$wt/local.properties" ] || [ ! -f "$ROOT/local.properties" ] || cp "$ROOT/local.properties" "$wt/"
-        (cd "$wt" && "${GRADLE_CMD[@]}" -q :app:compileReleaseJavaWithJavac) > "$wt.compile.log" 2>&1 &
+        (cd "$wt" && "${GRADLE_CMD[@]}" -q -Pwayland=false :app:compileReleaseJavaWithJavac) > "$wt.compile.log" 2>&1 &
         pids+=("$e:$!")
     done
     for e in "${pids[@]}"; do
@@ -491,7 +512,7 @@ attach_run_after() { # <tag> <id before dispatch> -> the new run's id, waiting f
 }
 
 echo "compiling the editions before anything is pushed (a few minutes)"
-compile_editions || die "nothing was pushed: fix it on the edition's own branch, push that, then --discard $VERSION and cut again"
+compile_editions || die "nothing was pushed: commit the fix in that worktree, delete that edition's local tag (git tag -d <edition>-v$VERSION) and run this again; the next drop starts from the tag and keeps the fix"
 git -C "$PRE_WT" push -q origin pre
 declare -A RUN
 for e in "${EDITIONS[@]}"; do
