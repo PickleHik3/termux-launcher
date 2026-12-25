@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Cut a pre-release channel drop on every edition (docs/agents/releasing.md, "The pre-release channel").
 #
-#   scripts/cut-prerelease.sh [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...]
+#   scripts/cut-prerelease.sh [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj|trmx] X.Y.Z-pre.N [branch ...]
 #   scripts/cut-prerelease.sh --discard X.Y.Z-pre.N
 #
 # `pre` is the channel's own, persistent branch: features bound for the channel are merged into it
 # (pull requests target it); what is ready is cherry-picked onto dev at a stable minor cut.
 # A drop brings `pre` level with <base> (default: git config claude.mainBranch, else dev), merges
 # each extra branch named on the command line, and adds one `release: vX.Y.Z-pre.N` commit setting
-# versionName, tagged vX.Y.Z-pre.N. The Nix and VAJ builds come from two disposable branches rebuilt
-# per drop in worktrees:
+# versionName, tagged vX.Y.Z-pre.N. The Nix, VAJ and Trmx builds come from three disposable branches
+# rebuilt per drop in worktrees:
 #   pre-nix  = the edition's previous drop tag + merge nix-edition    + merge pre   tag nix-vX.Y.Z-pre.N
 #   pre-vaj  = the edition's previous drop tag + merge io-vaj-package + merge pre   tag vaj-vX.Y.Z-pre.N
+#   pre-trmx = the edition's previous drop tag + merge trmx-edition   + merge pre   tag trmx-vX.Y.Z-pre.N
 # The previous drop's tag already holds pre merged into the edition, so pre merges onto it cleanly;
 # onto the edition branch itself it conflicts in every file a promotion cherry-picked. With no
 # earlier drop the branch starts from the edition branch. Each keeps its edition's identity
@@ -36,16 +37,16 @@
 # install checks (releasing.md, "From pong to `pre`") were made: pass --installs-ok after them.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
-# inspection and the publish commands are printed. With --publish: push pre and the three tags,
+# inspection and the publish commands are printed. With --publish: push pre and the tags,
 # create the GitHub releases as drafts (--prerelease --latest=false), dispatch the APK build on each
-# tag, wait for the builds, publish the three with the plain tag last, and retire the drop before: its releases become drafts (kept with their APKs and tags, for a bug
+# tag, wait for the builds, publish them with the plain tag last, and retire the drop before: its releases become drafts (kept with their APKs and tags, for a bug
 # report that names the build), and drafts beyond the newest KEEP_RETIRED drops are deleted, tag
 # kept. The public list shows one pre-release per edition. The edition branches themselves are
 # never pushed; their tags carry the commits.
 #
-# --discard drops a cut that was not published: the two edition worktrees and branches, the three
-# local tags, and pre back where the cut found it (recorded in git config when the cut starts, so a
-# commit of your own on pre survives). It refuses once a tag is on origin. A cut that exists only
+# --discard drops a cut that was not published: the edition worktrees and branches, the local tags,
+# and pre back where the cut found it (recorded in git config when the cut starts, so a commit of
+# your own on pre survives). It refuses once a tag is on origin. A cut that exists only
 # here also makes scripts/merge-gated.sh stop a merge into the base, so discard one you abandon.
 set -euo pipefail
 
@@ -76,13 +77,13 @@ while [ $# -gt 0 ]; do
         --edition-diff-ok) EDITION_DIFF_OK=1; shift ;;
         --installs-ok) INSTALLS_OK=1; shift ;;
         --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
-        --only) [ $# -ge 2 ] || die "--only needs termux, nix or vaj"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,49p' "$0"; exit 0 ;;
+        --only) [ $# -ge 2 ] || die "--only needs termux, nix, vaj or trmx"; ONLY="$2"; shift 2 ;;
+        -h|--help) sed -n '2,/^set -euo/{/^set -euo/!p}' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
 done
-[ $# -ge 1 ] || die "usage: $0 [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
+[ $# -ge 1 ] || die "usage: $0 [--publish] [--pong-ok] [--installs-ok] [--base <ref>] [--only termux|nix|vaj|trmx] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
 VERSION="$1"; shift
 EXTRA=("$@")
 
@@ -99,20 +100,21 @@ for CHECKS in project-docs/device-checks.md project-docs/developer-checks.md; do
     fi
 done
 
-# The plain tag last: its publish fires the Discord post that links the other two.
-EDITIONS=(nix vaj termux)
-git fetch -q origin pre nix-edition io-vaj-package 2>/dev/null && EDITION_REF="origin/" || { echo "cut-prerelease: warning: could not fetch origin; using local branches" >&2; EDITION_REF=""; }
+# The plain tag last: its publish fires the Discord post that links the others.
+ALL_EDITIONS=(nix vaj trmx termux)
+EDITIONS=("${ALL_EDITIONS[@]}")
+git fetch -q origin pre nix-edition io-vaj-package trmx-edition 2>/dev/null && EDITION_REF="origin/" || { echo "cut-prerelease: warning: could not fetch origin; using local branches" >&2; EDITION_REF=""; }
 # The editions start from their previous drop's tag, which another machine may have cut. On its own
 # line: a tag that differs from origin's fails this fetch, and that must not cost the one above.
 git fetch -q --tags origin 2>/dev/null || echo "cut-prerelease: warning: could not fetch origin's tags (one here differs from origin's?); using the tags this clone has" >&2
-src_of()    { case "$1" in nix) echo "${EDITION_REF}nix-edition" ;; vaj) echo "${EDITION_REF}io-vaj-package" ;; esac; }
-branch_of() { case "$1" in termux) echo pre ;; nix) echo pre-nix ;; vaj) echo pre-vaj ;; esac; }
-tag_of()    { case "$1" in termux) echo "v$VERSION" ;; nix) echo "nix-v$VERSION" ;; vaj) echo "vaj-v$VERSION" ;; esac; }
-appid_of()  { case "$1" in termux) echo com.termux ;; nix) echo com.termux.launcher.nix ;; vaj) echo io.vaj.tl ;; esac; }
+src_of()    { case "$1" in nix) echo "${EDITION_REF}nix-edition" ;; vaj) echo "${EDITION_REF}io-vaj-package" ;; trmx) echo "${EDITION_REF}trmx-edition" ;; esac; }
+branch_of() { case "$1" in termux) echo pre ;; nix) echo pre-nix ;; vaj) echo pre-vaj ;; trmx) echo pre-trmx ;; esac; }
+tag_of()    { case "$1" in termux) echo "v$VERSION" ;; nix) echo "nix-v$VERSION" ;; vaj) echo "vaj-v$VERSION" ;; trmx) echo "trmx-v$VERSION" ;; esac; }
+appid_of()  { case "$1" in termux) echo com.termux ;; nix) echo com.termux.launcher.nix ;; vaj) echo io.vaj.tl ;; trmx) echo io.trmx.tl ;; esac; }
 # An edition's pre-release tags: the prefix of tag_of, then X.Y.Z-pre.N and nothing else.
-tag_re_of() { case "$1" in termux) echo '^v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$' ;; nix) echo '^nix-v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$' ;; vaj) echo '^vaj-v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$' ;; esac; }
+tag_re_of() { case "$1" in termux) echo '^v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$' ;; nix) echo '^nix-v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$' ;; vaj) echo '^vaj-v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$' ;; trmx) echo '^trmx-v[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9]+$' ;; esac; }
 if [ -n "$ONLY" ]; then
-    case "$ONLY" in termux|nix|vaj) EDITIONS=("$ONLY") ;; *) die "--only takes termux, nix or vaj" ;; esac
+    case "$ONLY" in termux|nix|vaj|trmx) EDITIONS=("$ONLY") ;; *) die "--only takes termux, nix, vaj or trmx" ;; esac
 fi
 
 # The edition's newest drop tag below this drop's, or nothing. `sort -V` orders pre.9 before pre.10.
@@ -128,7 +130,7 @@ wt_with() { git worktree list --porcelain | awk -v b="branch refs/heads/$1" '/^w
 
 cd "$ROOT"
 if [ "$DISCARD" -eq 1 ]; then
-    for e in nix vaj termux; do
+    for e in "${ALL_EDITIONS[@]}"; do
         rc=0; git ls-remote --exit-code --tags origin "refs/tags/$(tag_of "$e")" >/dev/null 2>&1 || rc=$?
         [ "$rc" -ne 0 ] || die "tag $(tag_of "$e") is on origin: that drop is published or being published; nothing was discarded"
         [ "$rc" -eq 2 ] || die "could not ask origin whether $(tag_of "$e") is published; nothing was discarded"
@@ -150,12 +152,13 @@ $foreign"
         die "pre is at $(git rev-parse --short "$head") and this cut left no record of where it began; if every commit of origin/pre..pre is the cut's, reset pre to origin/pre by hand"
     fi
     git config --unset "$(before_key)" 2>/dev/null || true
-    for e in nix vaj; do
+    for e in "${ALL_EDITIONS[@]}"; do
+        [ "$e" = termux ] && continue
         wt="$(wt_with "$(branch_of "$e")")"
         [ -z "$wt" ] || git worktree remove --force "$wt"
         git branch -q -D "$(branch_of "$e")" 2>/dev/null || true
     done
-    for e in nix vaj termux; do git tag -d "$(tag_of "$e")" >/dev/null 2>&1 && echo "deleted the local tag $(tag_of "$e")" || true; done
+    for e in "${ALL_EDITIONS[@]}"; do git tag -d "$(tag_of "$e")" >/dev/null 2>&1 && echo "deleted the local tag $(tag_of "$e")" || true; done
     echo "discarded v$VERSION"
     exit 0
 fi
@@ -413,7 +416,7 @@ if [ "$PUBLISH" -ne 1 ]; then
         echo "  gh release create '$t' --repo $REPO_SLUG --draft --prerelease --latest=false --title '$t' --notes-file '$PRE_WT/$NOTES'"
         echo "  gh workflow run attach_debug_apks_to_release.yml --repo $REPO_SLUG --ref '$t' -f release_tag='$t'"
     done
-    echo "  (wait for the three attach runs, then publish nix, vaj and the plain tag last:"
+    echo "  (wait for the attach runs, then publish nix, vaj, trmx and the plain tag last:"
     echo "   gh release edit <tag> --repo $REPO_SLUG --draft=false --latest=false)"
     echo "or re-run this script with --publish, which also retires the previous drop (drafts, then"
     echo "deletes beyond the newest $KEEP_RETIRED drafts per edition). To discard the drop:"
@@ -440,7 +443,7 @@ retire_previous() { # <edition> <this drop's tag>
 
 # Obtainium picks a repo's newest published release by date, whatever its edition, and skips drafts
 # (project-docs/active/obtainium-channels-research.md). So every release is created as a draft, its
-# APKs are attached while nobody can see it, and only then are the three published, nix and vaj
+# APKs are attached while nobody can see it, and only then are they published, the editions
 # first and the plain tag last, a few seconds apart: a user without an edition filter gets the
 # Termux build, and nobody is offered a release that has no APK yet. The plain tag's publish also
 # fires the Discord post. A re-run skips a release that already exists, so no tag gets two drafts.
@@ -472,7 +475,7 @@ for e in "${EDITIONS[@]}"; do
 done
 for e in "${EDITIONS[@]}"; do
     gh run watch "${RUN[$e]}" --repo "$REPO_SLUG" --exit-status >/dev/null \
-        || die "the attach run for $(tag_of "$e") failed; the releases are still drafts and the tags are pushed, so this command cannot run again (N is never reused). Fix it, start that tag's run again (gh workflow run attach_debug_apks_to_release.yml --repo $REPO_SLUG --ref <tag> -f release_tag=<tag>), then publish nix, vaj and the plain tag last (gh release edit <tag> --repo $REPO_SLUG --draft=false --latest=false) and retire the drop before by hand."
+        || die "the attach run for $(tag_of "$e") failed; the releases are still drafts and the tags are pushed, so this command cannot run again (N is never reused). Fix it, start that tag's run again (gh workflow run attach_debug_apks_to_release.yml --repo $REPO_SLUG --ref <tag> -f release_tag=<tag>), then publish nix, vaj, trmx and the plain tag last (gh release edit <tag> --repo $REPO_SLUG --draft=false --latest=false) and retire the drop before by hand."
 done
 for e in "${EDITIONS[@]}"; do # termux is last in EDITIONS
     t="$(tag_of "$e")"

@@ -21,8 +21,8 @@ glossary file to read for it.
 - **Finish.** A change that shows on screen is done when it looks like part of a current first-party
   app: aligned, evenly spaced, at home beside its neighbours. Working but tacked on is unfinished.
   Follow [UI finish](docs/agents/ui-finish.md) for each one, from before building to the pictures.
-- **Editions.** `main`, `nix-edition` and `io-vaj-package` each have their own package and prefix:
-  name the package through `context.getPackageName()` or `TermuxConstants`, never `com.termux`.
+- **Editions.** `main`, `nix-edition`, `io-vaj-package` and `trmx-edition` each have their own package
+  and prefix: name the package through `context.getPackageName()` or `TermuxConstants`, never `com.termux`.
 
 ## Hazards
 

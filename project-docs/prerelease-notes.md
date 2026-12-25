@@ -1,6 +1,6 @@
 <!--
-Rolling notes for the pre-release channel (vX.Y.Z-pre.N, nix-vX.Y.Z-pre.N, vaj-vX.Y.Z-pre.N):
-everything the channel carries beyond the latest stable release, one file for all three editions.
+Rolling notes for the pre-release channel (vX.Y.Z-pre.N, and the same with nix-, vaj- or trmx- in front):
+everything the channel carries beyond the latest stable release, one file for all four editions.
 This whole file is the body of every drop (HTML comments do not render on GitHub), so it restates
 the full list each time; when a stable ships, the lines that shipped move into that release's notes
 and leave this file. docs/agents/releasing.md, "The pre-release channel", has the rules; the voice is the
@@ -138,7 +138,7 @@ These may change or be dropped before they reach a stable release.
 -->
 
 ## Editions
-<!-- Only what is exclusive to the Nix or VAJ build of this drop; say so when nothing is. -->
+<!-- Only what is exclusive to the Nix, VAJ or Trmx build of this drop; say so when nothing is. -->
 - Nix: GUI apps, Coding agents and fastfetch are greyed out in First time setup.
 - Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of this drop's fixes. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.12.
 - VAJ: nothing exclusive in this drop.
