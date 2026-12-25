@@ -890,6 +890,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (getVisibility() != View.VISIBLE || !isShown()) return 0;
         mShownLeft = Float.NEGATIVE_INFINITY;
         mShownRight = Float.POSITIVE_INFINITY;
+        getLocationOnScreen(mOutlineAt);
+        mShownBottom = getClipChildren() ? mOutlineAt[1] + getHeight() : Float.POSITIVE_INFINITY;
         return outlinesUnder(this, into, 0);
     }
 
@@ -913,6 +915,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The sides on screen the walk's windows are cut at: their page's viewport's ({@link #narrowShown}). */
     private float mShownLeft;
     private float mShownRight;
+    /** This view's bottom, which cuts them too: it moves up for a keyboard a frame before they are laid out again. */
+    private float mShownBottom;
 
     /**
      * Narrows the shown sides to {@code group}'s clip: the window next to the one in front lies
@@ -929,11 +933,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mShownRight = Math.min(mShownRight, mOutlineAt[0] + mOutlineClip.right * scale);
     }
 
-    /** Cuts the outline at {@code at} to the shown sides; false when nothing is left of it. */
+    /** Cuts the outline at {@code at} to the shown sides and bottom; false when nothing is left of it. */
     private boolean cutToShown(@NonNull float[] into, int at) {
         into[at] = Math.max(into[at], mShownLeft);
         into[at + 2] = Math.min(into[at + 2], mShownRight);
-        return into[at + 2] > into[at];
+        into[at + 3] = Math.min(into[at + 3], mShownBottom);
+        return into[at + 2] > into[at] && into[at + 3] > into[at + 1];
     }
 
     /**
