@@ -125,6 +125,14 @@ ends stay, and the A–Z letters stop at 80%. Stored as `bar.rail_size`, 60 to 1
 shipped. Code: `RailSize`, `BarDrawKit.setScale`.
 _Avoid_: rail scale, landscape icon size
 
+**Side Dock that scrolls** (decided 2026-12-25):
+What a side Dock does when a keyboard leaves it too short: its buttons close up while every icon still
+fits at full size, and below that it scrolls, the last button in view cut in half. Then up and down on it
+scroll and never move the screen; sideways still moves windows, the window marks keep their swipe, and a
+button's own swipe-up works once the last button is in view. Code: `DockButtonRows.railGrid`, `RailScroll`,
+`DockSwipePolicy.scrolls`.
+_Avoid_: overflow, rail paging
+
 **Page line** (decided 2026-12-23):
 How the **Apps** item marks its pages: its own bottom border, the page in front's stretch lit in the
 accent and travelling with the swipe. With Background off it stands on a thin line where that border would

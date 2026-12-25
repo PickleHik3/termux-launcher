@@ -1397,6 +1397,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float ty = mView.getTranslationY() + item.top - foot;
         if (row.getTranslationY() != ty) row.setTranslationY(ty);
         if (row.getTranslationX() != item.left) row.setTranslationX(item.left);
+        cutAzRow(row);
+    }
+
+    @NonNull private final android.graphics.Rect mAzCut = new android.graphics.Rect();
+
+    /** The letters show inside the bar alone: a raised bar's go under the keyboard with it, and a side Dock's scroll. */
+    private void cutAzRow(@NonNull View row) {
+        float top = mView.azItem().top;
+        cutAtKeyboard(row, top);
+        if (!mView.railScrolls()) return;
+        if (!row.getClipBounds(mAzCut)) mAzCut.set(0, 0, row.getWidth(), row.getHeight());
+        mAzCut.top = Math.max(mAzCut.top, Math.round(-top));
+        mAzCut.bottom = Math.max(mAzCut.top, Math.min(mAzCut.bottom, Math.round(mView.getHeight() - top)));
+        row.setClipBounds(mAzCut);
     }
 
     /** Who lays the bar out again when it takes the letters' row or gives it back. */
@@ -2743,7 +2757,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mRaiseOffsetPx = offsetPx;
         // It goes under the keyboard, whose glass shows what is behind it, and its letters with it.
         cutAtKeyboard(mView, 0f);
-        if (mAzRow != null) cutAtKeyboard(mAzRow, mView.azItem().top);
+        if (mAzRow != null) cutAzRow(mAzRow);
         // The title line stands on it, behind it, and goes along.
         if (mDockLine != null && mDockLine.place() != null) mDockLine.setTranslationY(mDockLine.place().top + offsetPx);
         ride(mRideTyPx);

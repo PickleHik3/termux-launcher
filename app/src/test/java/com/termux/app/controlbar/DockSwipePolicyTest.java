@@ -1,6 +1,8 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.DockSwipePolicy.Answer;
 import com.termux.app.controlbar.DockSwipePolicy.Start;
@@ -125,5 +127,20 @@ public class DockSwipePolicyTest {
         assertEquals(Dir.DOWN, DockSwipePolicy.step(Dir.UP, true));
         assertEquals(Dir.UP, DockSwipePolicy.step(Dir.DOWN, true));
         assertEquals(Dir.NONE, DockSwipePolicy.step(Dir.NONE, true));
+    }
+
+    /** On a side Dock with more than fits, up and down scroll it; what is hidden below comes before a key's second. */
+    @Test
+    public void aSwipeAlongADockThatScrollsScrollsIt() {
+        for (Start start : new Start[] {Start.OPEN, Start.KEY, Start.SEARCH, Start.APPS_ROW, Start.OWN_TOUCH}) {
+            for (Dir way : new Dir[] {Dir.UP, Dir.DOWN}) {
+                assertTrue(start + " " + way, DockSwipePolicy.scrolls(start, false, false, way));
+            }
+            assertTrue(start + ": more below", DockSwipePolicy.scrolls(start, true, true, Dir.UP));
+            assertFalse(start + ": its own at the end", DockSwipePolicy.scrolls(start, true, false, Dir.UP));
+            assertTrue(start + ": back up", DockSwipePolicy.scrolls(start, true, false, Dir.DOWN));
+            assertFalse(start + ": sideways", DockSwipePolicy.scrolls(start, false, true, Dir.LEFT));
+        }
+        assertFalse("along the marks, from window to window", DockSwipePolicy.scrolls(Start.MARKS, false, true, Dir.UP));
     }
 }
