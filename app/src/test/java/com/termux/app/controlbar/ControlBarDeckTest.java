@@ -105,6 +105,60 @@ public class ControlBarDeckTest {
         assertEquals(0, view.appPage());
     }
 
+    /** The page line is lit under the finger and for a moment after, then dims; it fades both ways. */
+    @Test public void thePageLineIsLitWhileThePagesTurnAndDimsAfter() {
+        attach();
+        assertEquals("dim before anything turned", PageLineLight.REST, view.pageLineLevel(), 0f);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(3), y, 0);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y, 20L);
+        assertTrue("no jump", view.pageLineLevel() < 1f);
+        idle(PageLineLight.HOLD_MS + PageLineLight.FALL_MS + 200L);
+        assertEquals("lit as long as the finger is there", 1f, view.pageLineLevel(), 0f);
+
+        touch(MotionEvent.ACTION_UP, iconX(1), y, 40L);
+        idle(PageLineLight.HOLD_MS - 100L);
+        assertEquals("and for a moment after", 1f, view.pageLineLevel(), 0f);
+        int between = 0;
+        for (long ms = 0; ms < PageLineLight.FALL_MS + 300L; ms += 16L) {
+            idle(0L);
+            float level = view.pageLineLevel();
+            if (level < 1f && level > PageLineLight.REST) between++;
+        }
+        assertTrue("dims by steps, not at once: " + between, between > 1);
+        assertEquals(PageLineLight.REST, view.pageLineLevel(), 0f);
+    }
+
+    /** A swipe the system takes back leaves no line lit. */
+    @Test public void aCancelledSwipeDimsThePageLineToo() {
+        attach();
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(3), y, 0);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y, 20L);
+        touch(MotionEvent.ACTION_CANCEL, iconX(1), y, 40L);
+        idle(PageLineLight.HOLD_MS + PageLineLight.FALL_MS + 200L);
+        assertEquals(PageLineLight.REST, view.pageLineLevel(), 0f);
+    }
+
+    /** Into a window, where what the view posts runs. */
+    private void attach() {
+        // Animations run frame by frame, not straight to their end.
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        ((Activity) view.getContext()).setContentView(view);
+        idle(0L);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+    }
+
+    private static void idle(long ms) {
+        // A frame at a time, as a phone draws them.
+        for (long at = 0; at <= ms; at += 16L) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(16L, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+    }
+
     /**
      * Developer, 12-11: with "Swipe on the Dock to move" on, the empty room after the last pin
      * moves between places, but on a deck of pages a sideways flick there, however fast, is still

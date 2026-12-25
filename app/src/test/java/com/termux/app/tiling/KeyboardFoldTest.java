@@ -82,16 +82,16 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void everyPaneIsATabInLayoutOrderAndTheOthersAreHiddenAtTheirOwnSize() {
+    public void everyPaneIsATabInLayoutOrderAndTheOthersWaitHiddenAtFullSize() {
         KeyboardFold.Arranged arranged = fold(three(), 1);
         assertTrue(Arrays.equals(new long[] {1, 2, 3}, tabIds(arranged)));
         assertTrue(arranged.tabs.get(0).focused);
         assertFalse(arranged.tabs.get(1).focused);
         assertFalse(arranged.tabs.get(2).focused);
         for (long id : new long[] {2, 3}) {
-            // Laid out as before (its content keeps its size, nothing restarts) and shown nowhere.
-            ScrollingLayoutPolicy.Placement before = three().placements.get((int) id - 1);
-            assertBounds(placed(arranged, id), before.left, before.top, before.right, before.bottom);
+            // In the place it takes when its turn comes, so no switch resizes it, and shown nowhere. The
+            // keyboard, up here, is only the shown one's to meet.
+            assertBounds(placed(arranged, id), 0, 0, W, H);
             KeyboardRoom.Shown cover = arranged.covers.get(id);
             assertNotNull(cover);
             assertTrue(cover.covered());
@@ -173,7 +173,7 @@ public class KeyboardFoldTest {
             false, reserve);
         assertNotNull(folded);
         assertBounds(placed(folded, 2), 0, 0, W, H - 40f);
-        assertBounds("a hidden pane keeps its own size", placed(folded, 1), 0, 0, W, 496);
+        assertBounds("a hidden pane is as large as the one shown", placed(folded, 1), 0, 0, W, H - 40f);
         KeyboardFold.Arranged up = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, V, GAP, 1f,
             false, reserve);
         assertBounds("keyboard up: short of the capsules above it", placed(up, 2), 0, 0, W, V - 40f);

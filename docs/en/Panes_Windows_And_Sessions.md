@@ -165,6 +165,11 @@ pane at a time, full size, with the keyboard up or down. Every pane has a pill i
 Dock, the one in front lit; a tap brings that pane in. Off (the default), every pane keeps its
 place, and raising the keyboard makes them shorter to end above it.
 
+The pills float over a terminal that has no frame. It opens with its last line above them. Drag the
+text down and the last lines go behind the pills, where they stay while you type; swipe up to bring
+them out again. From further back in the scrollback, typing returns you to the last line, above the
+pills.
+
 ## Overview
 <!-- asked: how do I see all my workspaces at once | I removed a card in overview by mistake | overview screen -->
 

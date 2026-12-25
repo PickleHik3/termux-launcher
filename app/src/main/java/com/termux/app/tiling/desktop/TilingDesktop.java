@@ -3358,10 +3358,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         tellScreenedAway();
     }
 
-    /** Sets which of {@code layout}'s panes stand off screen with the row at {@code scroll}. */
+    /** Sets which of {@code layout}'s panes stand off screen, or folded away, with the row at {@code scroll}. */
     private void markAway(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float width) {
         for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
-            if (TilingLivePolicy.screensAway(placement.left, placement.right, scroll, width) > 0f) {
+            if (mFoldedAway.contains(placement.paneId)
+                || TilingLivePolicy.screensAway(placement.left, placement.right, scroll, width) > 0f) {
                 mAwayNow.add(placement.paneId);
             } else {
                 mAwayNow.remove(placement.paneId);
@@ -4644,6 +4645,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // and dwell, worked out here, at a render, never per frame.
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
         mAwayNow.clear();
+        mFoldedAway.clear();
         Set<Integer> heldLevels = mResidency.holdLevels(mHasHome ? 0 : 1, count);
         if (mView.isMoving() && !mPanning) {
             // A step's slide shows only the places it runs between: one it makes a neighbour gets
@@ -4681,8 +4683,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean fills = workspace.isDisplayPlace() && fullScreen == null;
             // A window of one tile goes bare, edge to edge (2026-12-16); full screen is its own.
             boolean[] bare = fullScreen != null ? new boolean[0] : Windows.bareWindows(state, metrics);
-            boolean anyBare = false;
-            for (boolean b : bare) anyBare |= b;
             // Full screen stood at the row's start: left, the row is back where it was, with no slide there.
             boolean leftFullScreen = page.mFullScreen && fullScreen == null;
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
@@ -4692,7 +4692,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             float scroll = Float.isNaN(slid) ? arranged.scroll : slid;
             // Full screen, maximised (#425: the focused pane alone over the room, the bar still
             // shown) and the keyboard's fold, as the landing frame's plan reads them too.
-            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused, maximisedOf(workspace),
+            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused,
+                state.front(metrics), maximisedOf(workspace),
                 fullScreen != null ? fullScreen.id() : TilingStack.NO_PANE, room);
             ScrollingLayoutPolicy.Layout layout = shownNow.row;
             ScrollingLayoutPolicy.Layout maxed = shownNow.maxed;
@@ -4707,18 +4708,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // keyboard up (ADR 0048 §6: laid out for the room with it down) every pane shortens to
             // end above the keyboard (real resizes, nothing covered). Worked out per render and
             // never stored, so unfolded with the keyboard down the layout stands as laid out.
-            // A bare window's pane over the keyboard: edge to edge folded, its reach kept shortened.
+            // A bare pane goes edge to edge folded, and keeps its reach shortened over the keyboard.
             KeyboardFold.Arranged covered = shownNow.covered;
-            if (covered != null) shown = shownNow.overBare(state.focused, bare, metrics);
+            // Folded, a pane stands in front with a Float in focus too.
+            boolean folded = covered != null && covered.folded();
+            long front = folded ? state.front(metrics) : state.focused;
+            if (folded) for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                if (!shownNow.shows(p.paneId)) mFoldedAway.add(p.paneId);
+            }
+            mAwayNow.addAll(mFoldedAway);
+            if (covered != null) shown = shownNow.overBare(bare, metrics);
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
             // The panes of the window in front move to their new places as one motion (PageShown).
             // Maximised, the one pane is the window: the others leave as closed ones do, and open again.
-            Set<Long> bareNow = new HashSet<>();
-            if (maxed == layout) for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareNow.add(p.paneId);
-            }
+            Set<Long> bareNow = fullScreen != null ? Collections.<Long>emptySet()
+                : shownNow.bareIds(bare, metrics);
+            boolean anyBare = !bareNow.isEmpty();
+            for (boolean b : bare) anyBare |= b;
             Set<Long> panesNow = new HashSet<>();
             for (ScrollingLayoutPolicy.Placement p : shown.placements) panesNow.add(p.paneId);
             PageShown now = new PageShown(panesNow, bareNow, state.first,
@@ -4731,7 +4739,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 // To full screen a pane grows over the others and the bars' room, and back into its place.
                 boolean full = now.turnsFull(before);
                 // A split may be what ended full screen.
-                boolean split = now.front.size() > 1 && !bareNow.contains(state.focused);
+                boolean split = now.front.size() > 1 && !bareNow.contains(front);
                 long floats = !full ? TilingStack.NO_PANE : floatBetween(now, before);
                 // One that was out of sight (minimised, on another page) is there at once.
                 if (floats == TilingStack.NO_PANE || fullScreen == null || mView.showsFloat(number, floats)) {
@@ -4774,20 +4782,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows,
                 shortened ? covered.clips(clips) : clips, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
-            // The panes a bare window shows: no rim, no corners. Maximised over the room, a pane is framed.
-            Set<Long> bareIds = new HashSet<>();
-            if (anyBare && maxed == layout) {
-                for (ScrollingLayoutPolicy.Placement p : shown.placements) {
-                    if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
-                }
-            }
+            Set<Long> bareIds = new HashSet<>(bareNow);
             // A full-screen pane is bare too: its ground runs on to the screen's edges, behind the camera.
             if (fullScreen != null) bareIds.add(fullScreen.id());
-            // Folded alone, a bare window's pane reaches down under the capsules too.
-            page.setBare(bareIds, fullScreen != null ? 0 : mBareReachPx, state.focused,
+            // Folded, a bare pane reaches down under the capsules too.
+            page.setBare(bareIds, fullScreen != null ? 0 : mBareReachPx,
                 Math.round(shownNow.bareBelow), mTopRowShowsHistory,
                 fullScreen != null ? null : bareLine,
-                topClears(shown, fullScreen != null, arranged.windows, bareIds, bareLine));
+                topClears(shown, fullScreen != null, arranged.windows, folded ? scroll : Float.NaN, bareIds,
+                    bareLine));
             // The Floating chrome stands on the front window's glass, bare or split (2026-12-18):
             // the focused tile's, or with a Float focused the tile focused last while it is held,
             // else the first held tile on screen (none known after a restart, or the last one closed).
@@ -4795,7 +4798,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (number == current && fullScreen != null) {
                 frontWindow = frontLined = fullScreen.id();
             } else if (number == current && !fills) {
-                frontWindow = state.focused;
+                frontWindow = front;
                 Long last = mLastFocusedTile.get(number);
                 // A Float landing from full screen is held as a pane till it floats: it is not the one behind it.
                 if (frontWindow == TilingStack.NO_PANE && last != null && live.contains(last)
@@ -5193,6 +5196,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** Panes whose column stands wholly off the screen at this render (filled by {@link #heldWindows}). */
     @NonNull private final Set<Long> mAwayNow = new HashSet<>();
+    /** The panes folded into capsules at the last render, on every page held: behind the one in front, seen nowhere. */
+    @NonNull private final Set<Long> mFoldedAway = new HashSet<>();
     /** The windows whose panes were told their column is off screen, until a render says otherwise. */
     @NonNull private final Set<Long> mAwayTold = new HashSet<>();
 
@@ -6029,7 +6034,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Windows.State state = mWindows.get(workspace);
         if (state == null) return true;
         boolean oneShown = maximisedOf(workspace) != TilingStack.NO_PANE || !frontFoldTabs().isEmpty();
-        return oneShown ? id == state.focused : state.windowOf(id) == state.windowOf(state.focused);
+        return oneShown ? id == state.front(metrics()) : state.windowOf(id) == state.windowOf(state.focused);
     }
 
     /** Whether the pane showing {@code shell} is a Float (a tile is not); null when no pane shows it. */
@@ -6374,13 +6379,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * What each pane of {@code shown} keeps clear of the camera ({@link TopClear}); empty outside
-     * Full screen. A pane is measured where its window rests ({@code windows}), or over the whole
-     * room where it takes that, so scrolling the row never moves its text; a bare one's bar where
-     * its title {@code line} stands.
+     * Full screen. A pane is measured where its window rests ({@code windows}; folded, all of them
+     * where the row shows, {@code foldedAt}, NaN unfolded), or over the whole room where it takes
+     * that, so scrolling the row never moves its text; a bare one's bar where its title {@code line}
+     * stands.
      */
     @NonNull
     private Map<Long, TopClear> topClears(@NonNull ScrollingLayoutPolicy.Layout shown, boolean fullScreen,
-                                          @NonNull List<Windows.Box> windows, @NonNull Set<Long> bareIds,
+                                          @NonNull List<Windows.Box> windows, float foldedAt,
+                                          @NonNull Set<Long> bareIds,
                                           @Nullable TilingDesktopView.BareLine line) {
         if (!mFullScreenTop || mCameraBoxPx == null && mTopBarBandPx > 0) return Collections.emptyMap();
         int[] at = new int[2];
@@ -6398,8 +6405,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             float width = p.right - p.left;
             boolean whole = width >= room.width() - 1f || p.column < 0 || p.column >= windows.size();
             // A bare pane reaches as far past the room on either side.
-            float left = at[0] + room.left
-                + (whole ? (room.width() - width) / 2f : p.left - windows.get(p.column).stop);
+            float rest = whole ? 0f : Float.isNaN(foldedAt) ? windows.get(p.column).stop : foldedAt;
+            float left = at[0] + room.left + (whole ? (room.width() - width) / 2f : p.left - rest);
             TopClear clear = TopClear.of(mCameraBoxPx, Math.round(left), Math.round(at[1] + room.top + p.top),
                 Math.round(left + width), bareIds.contains(p.paneId) ? bareBarTop : 0, titleLineHeightPx(),
                 manyWindows && !whole, mDensity);

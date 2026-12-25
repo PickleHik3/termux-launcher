@@ -136,8 +136,9 @@ _Avoid_: overflow, rail paging
 
 **Page line** (decided 2026-12-23):
 How the **Apps** item marks its pages: its own bottom border, the page in front's stretch lit in the
-accent and travelling with the swipe. With Background off it stands on a thin line where that border would
-be. Nothing is drawn for one page. Code: `AppDeckLayout.Geometry.pageLineY`, `DeckDrawer.drawPageLine`.
+accent and travelling with the swipe. It lights up while the pages turn and dims a moment after. With
+Background off it stands on a thin line where that border would be. Nothing is drawn for one page. Code:
+`AppDeckLayout.Geometry.pageLineY`, `DeckDrawer.drawPageLine`, `PageLineLight`.
 _Avoid_: page dots, rail, page indicator
 
 **Frequent apps** (decided 2026-12-22):
@@ -178,7 +179,8 @@ corners the panes' Corners (at most half their height). Below 48 dp each, the ca
 focused pane show, with a "+n" cell on each side capsules hide on; "+n" opens Overview. A tap swaps that pane in; a Dock swipe or an
 arrow moves to the capsule before or after, while up and down still go to the Workspaces; a sideways swipe on the terminal still moves one
 window. The capsules fade in and rise from the Dock once when a Workspace folds, and leave the same
-way, never on a trip Home or to another Workspace. The focused pane ends above them; a one-pane
+way, never on a trip Home or to another Workspace. Every pane has the full width; its text ends above
+them, and passes under them while it is scrolled back, unless the pane keeps a frame; a one-pane
 Workspace keeps its whole room. Off, nothing folds and the keyboard shortens every pane to
 end above it. Code: `KeyboardFold` (`com.termux.app.tiling`), `FoldTabs`, `FoldTabRow`,
 `FoldTabRowView`, `FoldTabDrawer` (`com.termux.app.controlbar`).
