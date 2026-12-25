@@ -1228,11 +1228,14 @@ public class TilingDesktopTest {
 
     /** The frames on the page in front, those on their way out too. */
     @NonNull private static List<TilingDesktopView.PaneFrame> shownFrames(TilingDesktop desktop) {
-        android.view.ViewGroup strip = pageOf(frame(desktop, desktop.frontFocusedPaneId())).mStrip;
+        TilingDesktopView.Page page = pageOf(frame(desktop, desktop.frontFocusedPaneId()));
         List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
-        for (int i = 0; i < strip.getChildCount(); i++) {
-            if (strip.getChildAt(i) instanceof TilingDesktopView.PaneFrame) {
-                frames.add((TilingDesktopView.PaneFrame) strip.getChildAt(i));
+        for (Object at : new Object[] {page.mStrip, fieldOf(page, "mOverStrip")}) {
+            android.view.ViewGroup strip = (android.view.ViewGroup) at;
+            for (int i = 0; strip != null && i < strip.getChildCount(); i++) {
+                if (strip.getChildAt(i) instanceof TilingDesktopView.PaneFrame) {
+                    frames.add((TilingDesktopView.PaneFrame) strip.getChildAt(i));
+                }
             }
         }
         return frames;
@@ -4287,8 +4290,7 @@ public class TilingDesktopTest {
         assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
         behind = frame(desktop, tile);
         assertEquals("the tile not there yet", 0f, behind.getAlpha(), 0f);
-        ViewGroup strip = (ViewGroup) pane.getParent();
-        assertTrue("behind it", strip.indexOfChild(behind) < strip.indexOfChild(pane));
+        assertTrue("behind it", drawnOver(pane, behind));
         holdAt(desktop, 0.5f);
         assertArrayEquals(under, shownBox(behind), 1f);
         assertTrue("coming into sight", behind.getAlpha() > 0.02f && behind.getAlpha() < 0.98f);
@@ -4299,6 +4301,336 @@ public class TilingDesktopTest {
         assertArrayEquals("a Float there again", box, shownBox(view.floatFrameOf(id)), 1f);
         assertEquals(1f, frame(desktop, tile).getAlpha(), 0f);
         assertNull("and no pane of the page", view.pageAt(1).frameOf(id));
+    }
+
+    /** Whether {@code top} is drawn over {@code below}, two views of one page. */
+    private static boolean drawnOver(View top, View below) {
+        List<View> path = new ArrayList<>();
+        for (View v = below; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) path.add(v);
+        for (View v = top; v.getParent() instanceof ViewGroup; v = (View) v.getParent()) {
+            ViewGroup parent = (ViewGroup) v.getParent();
+            int at = path.indexOf(parent);
+            if (at > 0) return parent.indexOfChild(v) > parent.indexOfChild(path.get(at - 1));
+        }
+        throw new AssertionError("no common parent");
+    }
+
+    /** {@link #twoRows} with both panes floating, the second focused and over the first. */
+    @NonNull private TilingDesktop twoFloats() {
+        TilingDesktop desktop = twoRows();
+        long second = desktop.stack().focusedPaneId();
+        assertTrue(desktop.focusPane(1));
+        desktop.toggleFrontFloat();
+        assertTrue(desktop.focusPane(second));
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.stack().pane(1).isFloat() && desktop.stack().pane(second).isFloat());
+        return desktop;
+    }
+
+    /** It fell behind the other in the first frame, which stayed over it in full screen, and was in front again in the last. */
+    @Test public void aFloatInFullScreenStaysOverTheOthersWhichGoOutOfSight() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long id = desktop.stack().focusedPaneId();
+        TilingDesktopView.FloatFrame other = view.floatFrameOf(1);
+        assertTrue(drawnOver(view.floatFrameOf(id), other));
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        for (float t : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, t);
+            idle();
+            assertTrue("in front at " + t, drawnOver(frame(desktop, id), other));
+            assertEquals("the other at " + t, t == 0f, other.getAlpha() == 1f);
+            assertEquals("the other at " + t, t < 1f, other.isShown());
+        }
+        landSlides();
+        idle();
+        assertSame("kept", other, view.floatFrameOf(1));
+        assertFalse("out of sight", other.isShown());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        for (float t : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, t);
+            idle();
+            assertTrue("in front on its way back at " + t, drawnOver(frame(desktop, id), other));
+            assertEquals("the other at " + t, t == 1f, other.getAlpha() == 1f);
+            assertEquals("the other at " + t, t > 0f, other.isShown());
+        }
+        landSlides();
+        idle();
+        assertTrue("and there", drawnOver(view.floatFrameOf(id), other));
+        assertEquals(1f, other.getAlpha(), 0f);
+        assertTrue(other.isShown());
+    }
+
+    /** One that stands behind another goes and comes back there: neither jumps over the other. */
+    @Test public void aFloatBehindAnotherComesBackFromFullScreenBehindIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.FloatFrame other = view.floatFrameOf(desktop.stack().focusedPaneId());
+        assertTrue(desktop.focusPane(1));
+        for (boolean full : new boolean[] {true, false}) {
+            assertTrue(desktop.setFrontFullScreen(full));
+            holdAt(desktop, full ? 0f : 1f);
+            idle();
+            assertTrue("behind it on its way", drawnOver(other, frame(desktop, 1)));
+            landSlides();
+            idle();
+        }
+        assertTrue("behind it again", drawnOver(other, view.floatFrameOf(1)));
+        assertEquals(1f, other.getAlpha(), 0f);
+    }
+
+    /** Back after long enough away for its page to be made again, a Float in full screen still knows where it stands. */
+    @Test public void aFloatInFullScreenKeepsItsPlaceWhenItsPageIsMadeAgain() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long second = desktop.stack().focusedPaneId();
+        for (int i = 0; i < 3; i++) startWorkspace(desktop);
+        for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        for (long id : new long[] {second, 1L}) {
+            long other = id == second ? 1L : second;
+            assertTrue(desktop.focusPane(id));
+            assertTrue(desktop.setFrontFullScreen(true));
+            landSlides();
+            idle();
+            TilingDesktopView.PaneFrame before = frame(desktop, id);
+            for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.DOWN);
+            idle();
+            pastTheDwell();
+            assertNull("its page went", frameOrNull(desktop, id));
+            for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
+            landSlides();
+            idle();
+            assertEquals(id, desktop.stack().focusedPaneId());
+            assertNotSame(before, frame(desktop, id));
+
+            assertTrue(desktop.setFrontFullScreen(false));
+            holdAt(desktop, 1f);
+            idle();
+            assertEquals("on its way back", id == second, drawnOver(frame(desktop, id), view.floatFrameOf(other)));
+            landSlides();
+            idle();
+            assertEquals("and there", id == second, drawnOver(view.floatFrameOf(id), view.floatFrameOf(other)));
+        }
+    }
+
+    /** A terminal opened while it was on its way back left it a pane of the page, which no drag moved. */
+    @Test public void aFloatOnItsWayBackFloatsThoughATileOpensMeanwhile() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0.5f);
+        desktop.newTerminalHere();
+        landSlides();
+        idle();
+        assertNotNull(((TilingDesktopView) desktop.view()).floatFrameOf(id));
+    }
+
+    /** Its picture is on a surface beneath the window: it stood whole over the one in front until the last frame. */
+    @Test @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void aFloatingDisplaysPictureFadesWithItsFloat() {
+        float[][] shown = displayBesideFullScreen();
+        assertTrue("half way " + shown[0][0], shown[0][0] > 0.02f && shown[0][0] < 0.98f);
+        assertEquals("as much as its Float", shown[0][0], shown[0][1], 0f);
+        assertArrayEquals("beside full screen", new float[] {0f, 0f}, shown[1], 0f);
+        assertArrayEquals("back", new float[] {1f, 1f}, shown[2], 0f);
+    }
+
+    /** Before Android 14 no surface fades with its view: it is gone from the first frame, not from the last. */
+    @Test public void aFloatingDisplayWhosePictureCannotFadeGoesAtOnce() {
+        float[][] shown = displayBesideFullScreen();
+        assertEquals("half way", 0f, shown[0][0], 0f);
+        assertArrayEquals("back", new float[] {1f, 1f}, shown[2], 0f);
+    }
+
+    /** How much of a floating Display, and of its surface, shows as another Float is half way to full screen, there and back. */
+    private float[][] displayBesideFullScreen() {
+        host.motion = true;
+        android.view.SurfaceView surface = new android.view.SurfaceView(activity);
+        host.display.views.put(0L, surface);
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        desktop.openDisplay();
+        landSlides();
+        idle();
+        long display = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        TilingDesktopView.FloatFrame floating = ((TilingDesktopView) desktop.view()).floatFrameOf(display);
+        assertSame("its surface", surface, floating.mContent.getChildAt(0));
+        assertTrue(desktop.focusPane(id));
+        float[][] shown = new float[3][];
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0.5f);
+        shown[0] = new float[] {floating.isShown() ? floating.getAlpha() : 0f, surface.getAlpha()};
+        landSlides();
+        idle();
+        shown[1] = new float[] {floating.isShown() ? floating.getAlpha() : 0f, surface.getAlpha()};
+        assertTrue(desktop.setFrontFullScreen(false));
+        landSlides();
+        idle();
+        shown[2] = new float[] {floating.isShown() ? floating.getAlpha() : 0f, surface.getAlpha()};
+        return shown;
+    }
+
+    /** With reduced motion there is no way there: the others are gone, and back, at once. */
+    @Test public void withoutMotionTheOtherFloatsAreGoneAtOnce() {
+        host.motion = false;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.FloatFrame other = view.floatFrameOf(1);
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        assertFalse(other.isShown());
+        assertTrue(desktop.setFrontFullScreen(false));
+        idle();
+        assertTrue(other.isShown());
+        assertEquals(1f, other.getAlpha(), 0f);
+    }
+
+    /** A pinned Float stands over every Workspace, but not over a Float in full screen; a swipe away from it brings it back. */
+    @Test public void aPinnedFloatIsOutOfSightBesideAFloatInFullScreen() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long id = desktop.stack().focusedPaneId();
+        assertTrue(desktop.focusPane(1));
+        assertTrue(desktop.toggleFrontPin());
+        assertTrue(desktop.focusPane(id));
+        idle();
+        startWorkspace(desktop);
+        desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        assertTrue(desktop.focusPane(id));
+        idle();
+        TilingDesktopView.FloatFrame pinned = view.floatFrameOf(1);
+        assertSame(view.pinnedLayer(), pinned.getParent());
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0.5f);
+        assertTrue("going", pinned.getAlpha() > 0.02f && pinned.getAlpha() < 0.98f);
+        landSlides();
+        idle();
+        assertFalse(pinned.isShown());
+        desktop.run(TilingInput.Command.DOWN);
+        landSlides();
+        idle();
+        assertTrue("on the next Workspace", pinned.isShown());
+        desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        assertFalse("and back", pinned.isShown());
+        assertTrue(desktop.setFrontFullScreen(false));
+        landSlides();
+        idle();
+        assertTrue(pinned.isShown());
+        assertEquals(1f, pinned.getAlpha(), 0f);
+    }
+
+    /** A Float that opens over a Float in full screen ends that: it was not to come in out of sight. */
+    @Test public void aFloatOpenedOverOneInFullScreenShows() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long id = desktop.stack().focusedPaneId();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue("the other has the focus", desktop.focusPane(1));
+        landSlides();
+        idle();
+        assertNotNull("a Float again", view.floatFrameOf(id));
+        for (long pane : new long[] {1, id}) {
+            assertTrue("pane " + pane, view.floatFrameOf(pane).isShown());
+            assertEquals("pane " + pane, 1f, view.floatFrameOf(pane).getAlpha(), 0f);
+        }
+    }
+
+    /**
+     * Its glass went from a Float's to a tile's in the first frame of the way there, and back in the last; so did
+     * its title's ink, which is a Float's as long as the title shows.
+     */
+    @Test public void aFloatsGlassGoesOverToATilesOnItsWayToFullScreen() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        PaneLook.Source plain = shorteningLook();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return plain.gapDp(); }
+            @Override public int cornerDp() { return plain.cornerDp(); }
+            @Override public int glassOpacity() { return 40; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public int floatGlassBlurDp() { return 8; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return plain.rimColour(); }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return plain.keyboardMode(); }
+            @NonNull @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                    int tintPercent, long paneId, boolean floating) {
+                return new android.graphics.drawable.ColorDrawable(floating ? 0xFF0000FF : 0xFFFF0000);
+            }
+            @Override public int floatTitleInk(@NonNull android.graphics.Rect at, int themeInk) { return 0xFF123456; }
+            @NonNull @Override public android.graphics.drawable.Drawable fullScreenGlass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long paneId, boolean landed,
+                    @Nullable android.graphics.drawable.Drawable flat) {
+                if (landed) return glass(radiusPx, anchor, tintPercent, paneId, false);
+                return new com.termux.app.chrome.GlassBetween(glass(radiusPx, anchor, tintPercent, paneId, false),
+                    glass(radiusPx, anchor, tintPercent, paneId, true), () -> true);
+            }
+        });
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        for (boolean full : new boolean[] {true, false}) {
+            assertTrue(desktop.setFrontFullScreen(full));
+            for (float t : new float[] {0f, 0.5f, 1f}) {
+                holdAt(desktop, t);
+                idle();
+                int glass = glassAt(frame(desktop, id));
+                if (t == (full ? 0f : 1f)) {
+                    assertEquals("the title's ink", 0xFF123456, frame(desktop, id).mTabBar.defaultInk());
+                }
+                float eased = full ? 1f - t : t;
+                assertEquals("as a Float at " + t, eased == 0f ? 0 : eased == 1f ? 255 : 128,
+                    android.graphics.Color.blue(glass), eased == 0f || eased == 1f ? 0 : 100);
+                assertEquals("as a tile at " + t, 255 - android.graphics.Color.blue(glass),
+                    android.graphics.Color.red(glass), 2);
+            }
+            landSlides();
+            idle();
+            assertEquals("landed", full ? 0xFFFF0000 : 0xFF0000FF, glassAt(((TilingDesktopView) desktop.view()).frameOf(id)));
+            assertFalse(((TilingDesktopView) desktop.view()).frameOf(id).getBackground()
+                instanceof com.termux.app.chrome.GlassBetween);
+        }
+    }
+
+    private static int glassAt(TilingDesktopView.PaneFrame frame) {
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(drawn);
+        frame.getBackground().setBounds(0, 0, 4, 4);
+        frame.getBackground().draw(canvas);
+        return drawn.getPixel(1, 1);
     }
 
     /** The page's frame is taken before it holds the shell: the wallpaper stood bare in the room it grew into. */

@@ -82,6 +82,18 @@ public final class PaneLook {
         }
 
         /**
+         * What pane {@code paneId}, a Float, wears in full screen: a tile's glass once it has {@code landed}, and
+         * its own over that on its way there and back ({@link com.termux.app.chrome.GlassBetween}), {@code flat}
+         * for a tile that wears no glass. Null as {@link #glass}.
+         */
+        @Nullable
+        default android.graphics.drawable.Drawable fullScreenGlass(float radiusPx, @NonNull android.view.View anchor,
+                                                                   int tintPercent, long paneId, boolean landed,
+                                                                   @Nullable android.graphics.drawable.Drawable flat) {
+            return glass(radiusPx, anchor, tintPercent, paneId, false);
+        }
+
+        /**
          * The glass tint the panes wear (the Trmx Tint's hue name and amount) as text; equal when
          * it did not change, so a Tint change restyles open panes.
          */

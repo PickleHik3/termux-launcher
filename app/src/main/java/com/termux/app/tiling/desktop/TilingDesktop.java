@@ -4811,6 +4811,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Back from full screen a Float goes to its box as a pane of the page, and floats from there.
             boolean lands = number == current && mFloatLands != TilingStack.NO_PANE && fullScreen == null;
             if (lands) live.add(mFloatLands);
+            long floating = lands ? mFloatLands
+                : fullScreen != null && fullScreen.isFloat() ? fullScreen.id() : TilingStack.NO_PANE;
+            TilingPane floats = mStack.pane(floating);
+            page.setFloatPane(floating, floats != null && floats.isPinned(), floatsBeneath(floats, workspace));
+            // Until it lands it shows what is behind it, as a Float does: only at rest is it a tile to its glass.
+            if (floating != TilingStack.NO_PANE && mView.floatOnItsWay(number)) noteFloat(floating, number);
             page.setViewport(fullScreen != null, anyBare);
             page.setPanes(lands ? withLandingFloat(shown, scroll) : shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : lands && mStack.focusedPaneId() == mFloatLands ? mFloatLands
@@ -4950,6 +4956,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.residency");
         applyResidency();
+        mView.landFloatGlass();
         android.os.Trace.endSection();
         android.os.Trace.beginSection("Render.screenedAway");
         tellScreenedAway();
@@ -5028,8 +5035,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** The panes a maximised one pushes out show what they show until they are gone: a closed one has nothing left. */
     private void keepLeaving(@NonNull Map<Long, TilingDesktopView.PaneFrame> liveFrames) {
-        // Landed, it floats: that takes a render too.
-        mLeavingKept = mFloatLands != TilingStack.NO_PANE;
+        // Landed, a Float floats again, or wears a tile's glass in full screen: that takes a render too.
+        mLeavingKept = mFloatLands != TilingStack.NO_PANE || mView.floatLands(currentLevel());
         List<TilingDesktopView.PaneFrame> leaving = new ArrayList<>();
         mView.leavingFrames(leaving);
         for (TilingDesktopView.PaneFrame frame : leaving) {
@@ -5167,6 +5174,28 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             shown.add(pane.id());
         }
         return specs;
+    }
+
+    /** The Floats of {@code workspace} that opened before Float {@code pane}, which stands over them; all, for a pinned one. */
+    @NonNull
+    private static Set<Long> floatsBeneath(@Nullable TilingPane pane, @NonNull TilingWorkspace workspace) {
+        if (pane == null) return Collections.emptySet();
+        Set<Long> beneath = new HashSet<>();
+        for (TilingPane other : workspace.floats()) {
+            if (other == pane && !pane.isPinned()) break;
+            beneath.add(other.id());
+        }
+        return beneath;
+    }
+
+    /** Float {@code id} is noted as one on {@code level} while a page draws it as a pane, at its box's area. */
+    private void noteFloat(long id, int level) {
+        TilingPane pane = mStack.pane(id);
+        FloatGeometry.Room room = floatRoom();
+        if (pane == null || room.width <= 0f || room.height <= 0f) return;
+        FloatGeometry.Box box = FloatGeometry.clamp(boxOf(pane, room), room);
+        mResidency.note(id, mResidency.levelDistance(level), false, GlassResidency.Surface.FLOAT,
+            PaneResidency.effectAreaPx(box.width * mDensity, box.height * mDensity, floatMarginPx()), level, true);
     }
 
     /** The level a pinned Float is noted on: none of its own, it shows over the place in front. */

@@ -318,6 +318,25 @@ public class GlassRegistryTest {
         assertEquals(GlassKind.LIVE, registry.granted("scene-tile"));
     }
 
+    /** A Float going full screen lost its Live picture to the Float behind it, and never had it back. */
+    @Test
+    public void aSurfaceHandedToAnotherViewInOneFrameKeepsItsPlaceInTheBudget() {
+        registry.setRoutes(routes("float0", effect(400L, true), "float1", effect(400L, true)));
+        registry.setEffectAreaBudget(500L);
+        registry.register(live("float0", GlassEntry.PRIORITY_FLOAT));
+        registry.register(live("float1", GlassEntry.PRIORITY_FLOAT));
+        registry.unregister("float0");
+        registry.register(live("float0", GlassEntry.PRIORITY_FLOAT));
+        assertEquals(GlassKind.LIVE, registry.granted("float0"));
+        assertEquals(GlassKind.WALLPAPER, registry.granted("float1"));
+        // Gone for a frame, it is a newcomer.
+        registry.unregister("float0");
+        registry.settled();
+        registry.register(live("float0", GlassEntry.PRIORITY_FLOAT));
+        assertEquals(GlassKind.WALLPAPER, registry.granted("float0"));
+        assertEquals(GlassKind.LIVE, registry.granted("float1"));
+    }
+
     private static GlassRegistry.Routing warm(long areaPx, int group) {
         return new GlassRegistry.Routing(GlassRoute.EFFECT, areaPx, false, group);
     }

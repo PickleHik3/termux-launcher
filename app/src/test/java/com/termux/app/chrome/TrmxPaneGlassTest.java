@@ -98,6 +98,25 @@ public class TrmxPaneGlassTest {
             storedWith.get(storedWith.size() - 1));
     }
 
+    /** On its way to full screen a Float shows its own glass over a tile's, and at rest there a tile's alone. */
+    @Test
+    public void aFloatInFullScreenWearsATilesGlassInAFloatsPlace() {
+        View pane = attached();
+        baked = new Object();
+        for (boolean landed : new boolean[] {false, true, false}) {
+            storedWith.clear();
+            Drawable worn = panes().inFullScreen(28f, pane, 12, 0, 0, 5, landed, null);
+            assertEquals(landed ? 1 : 2, storedWith.size());
+            assertEquals(!landed, worn instanceof GlassBetween);
+            GlassEntry entry = glass.entry(TrmxGlassWear.paneElement(5));
+            assertNotNull(entry);
+            assertEquals("its place among the Live ones", GlassEntry.PRIORITY_FLOAT, entry.priority);
+        }
+        // With no picture of its own yet the Float's glass would only tint twice.
+        baked = null;
+        assertEquals(0f, ((GlassBetween) panes().inFullScreen(28f, pane, 12, 0, 0, 5, false, null)).floats(), 0f);
+    }
+
     /**
      * 2026-12-11, the emulator: Android refused the system wallpaper and Live was off, so a Float's
      * titlebar was its thin tint over the widgets' text. A Float with no still to be had covers.

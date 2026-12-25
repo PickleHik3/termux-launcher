@@ -768,6 +768,10 @@ final class TilingTabStrip {
         return rejoin();
     }
 
+    int defaultInk() {
+        return mDefaultInk;
+    }
+
     private void tintIcons() {
         for (int i = 0; i < mTabs.size() && i < mIcons.size(); i++) {
             Drawable icon = mIcons.get(i);
