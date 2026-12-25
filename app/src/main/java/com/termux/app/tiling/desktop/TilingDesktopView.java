@@ -4507,6 +4507,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         // The focus halo's paint and room, reused by every draw (FocusHalo).
         @NonNull private final Paint mHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         @NonNull private final android.graphics.RectF mHaloRoom = new android.graphics.RectF();
+        /** Past any strip's end, px. */
+        private static final float HALO_FAR_PX = 1e6f;
 
         /**
          * The focus halo (FocusHalo) of each lit pane in {@code strip}, beneath them all: rings
@@ -4519,10 +4521,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float reach = FocusHalo.reachPx(mDensity);
             // The rings stay in the room, as before the viewport let pushed panes into its air.
             int room = canvas.save();
-            // The strip may stand inset in the viewport (a bare window's room): clip in its terms.
-            float shift = strip.getLeft() + strip.getTranslationX();
+            // The strip may stand inset in the viewport (a bare window's room): clip in its terms. Up and
+            // down only: it slides sideways without recording again, which would take this along, and the
+            // viewport's own clip ends the rings there.
             float down = strip.getTop();
-            canvas.clipRect(-shift, -down, mViewport.getWidth() - shift, mViewport.getHeight() - down);
+            canvas.clipRect(-HALO_FAR_PX, -down, HALO_FAR_PX, mViewport.getHeight() - down);
             try {
                 drawHaloRings(canvas, strip, ring, reach);
             } finally {
