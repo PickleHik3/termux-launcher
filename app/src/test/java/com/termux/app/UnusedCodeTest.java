@@ -43,10 +43,12 @@ public class UnusedCodeTest {
 
     @Test public void nothingNewIsLeftUnused() throws IOException {
         CodeReach code = new CodeReach();
-        Set<String> sources = sources();
-        addClasses(code, sources);
-        code.follow(entryPoints());
-        Set<String> unused = code.unreached();
+        addClasses(code);
+        Set<String> made = new TreeSet<>();
+        Set<String> whole = new TreeSet<>();
+        entryPoints(made, whole);
+        code.follow(made, whole);
+        Set<String> unused = code.unreached(sources("src/main/java"));
 
         Path list = find("src/test/resources/unused-code.txt");
         List<String> lines = Files.readAllLines(list, StandardCharsets.UTF_8);
@@ -58,59 +60,67 @@ public class UnusedCodeTest {
             Collections.disjoint(unused, lines));
         unused.removeAll(new HashSet<>(lines));
         assertTrue(unused.size() + " unused:\n  " + String.join("\n  ", unused)
-            + "\nNothing in the app reaches these. Delete them, and the tests that only watch them. What a test"
-            + " needs takes @VisibleForTesting; what is reached in a way this check cannot see (reflection, native"
-            + " code) takes @Keep.", unused.isEmpty());
+            + "\nNothing in the app reaches these any more. Delete them, and the tests that only watch them."
+            + "\n- Needed by a test alone: @VisibleForTesting."
+            + "\n- Reached in a way this check cannot see (native code, reflection), or a field that only keeps"
+            + " something alive: @Keep."
+            + "\n- Unused before your change under another name (you renamed it, or its class came into use):"
+            + " its new name goes in app/src/test/resources/unused-code.txt.", unused.isEmpty());
     }
 
-    /** The app's compiled classes that come from its own Java sources (not R, BuildConfig or AIDL stubs). */
-    private static void addClasses(CodeReach code, Set<String> sources) throws IOException {
+    /** The app's compiled classes, a debug build's own and the generated ones (R, AIDL) among them. */
+    private static void addClasses(CodeReach code) throws IOException {
         Path compiled = Paths.get(new File(TermuxActivity.class.getProtectionDomain().getCodeSource()
             .getLocation().getPath()).getPath());
         if (Files.isDirectory(compiled)) {
-            addClasses(code, sources, compiled);
+            addClasses(code, compiled);
         } else try (FileSystem jar = FileSystems.newFileSystem(compiled, (ClassLoader) null)) {
-            addClasses(code, sources, jar.getPath("/"));
+            addClasses(code, jar.getPath("/"));
         }
     }
 
-    private static void addClasses(CodeReach code, Set<String> sources, Path root) throws IOException {
-        int added = 0;
-        for (Path file : files(root, ".class")) {
-            String name = root.relativize(file).toString().replace('\\', '/');
-            if (!sources.contains(name.replaceAll("(\\$.*)?\\.class$", ""))) continue;
-            try (InputStream in = Files.newInputStream(file)) {
-                code.add(in);
-            }
-            added++;
+    private static void addClasses(CodeReach code, Path root) throws IOException {
+        List<Path> classes = files(root, ".class");
+        for (Path file : classes) try (InputStream in = Files.newInputStream(file)) {
+            code.add(in);
         }
-        assertTrue("only " + added + " of the app's classes found in " + root, added > 1000);
+        assertTrue("only " + classes.size() + " classes of the app in " + root, classes.size() > 1000);
     }
 
-    private static Set<String> sources() throws IOException {
-        Path java = find("src/main/java");
-        return files(java, ".java").stream().map(file -> java.relativize(file).toString().replace('\\', '/')
-            .replaceAll("\\.java$", "")).collect(Collectors.toSet());
+    /** The Java files under {@code path}, each by the name of its class. */
+    private static Set<String> sources(String path) throws IOException {
+        Path java = find(path);
+        Set<String> names = new HashSet<>();
+        for (Path file : files(java, ".java")) names.add(nameOf(java, file));
+        return names;
     }
 
-    /** Classes something outside the code names: Android from the manifest and the resources, native code, a string. */
-    private static Set<String> entryPoints() throws IOException {
-        Set<String> names = new TreeSet<>();
+    private static String nameOf(Path java, Path file) {
+        return java.relativize(file).toString().replaceAll("[/\\\\]", ".").replaceAll("\\.java$", "");
+    }
+
+    /**
+     * Where the app is entered from outside its Java code.
+     *
+     * @param made  gets the classes the manifest, a resource or a string names
+     * @param whole gets the source files native code reaches into, and a debug build's own: a bench
+     *              there uses the app's code, and nothing uses the bench
+     */
+    private static void entryPoints(Set<String> made, Set<String> whole) throws IOException {
         String manifest = read(find("src/main/AndroidManifest.xml"));
-        collect(MANIFEST_NAME, manifest, names, "com.termux");
-        collect(CLASS_NAME, manifest, names, "");
-        for (Path file : files(find("src/main/res"), ".xml")) collect(CLASS_NAME, read(file), names, "");
+        collect(MANIFEST_NAME, manifest, made, "com.termux");
+        collect(CLASS_NAME, manifest, made, "");
+        for (Path file : files(find("src/main/res"), ".xml")) collect(CLASS_NAME, read(file), made, "");
         for (String sources : new String[]{"src/main/jni", "../wayland-host"})
             for (String ending : new String[]{".c", ".cpp", ".h", ".rs"})
-                for (Path file : files(find(sources), ending)) collect(CLASS_NAME, read(file), names, "");
+                for (Path file : files(find(sources), ending)) collect(CLASS_NAME, read(file), whole, "");
         Path java = find("src/main/java");
         for (Path file : files(java, ".java")) {
             String text = read(file);
-            collect(QUOTED_CLASS, text, names, "");
-            if (NATIVE_METHOD.matcher(text).find())
-                names.add(java.relativize(file).toString().replaceAll("[/\\\\]", ".").replaceAll("\\.java$", ""));
+            collect(QUOTED_CLASS, text, made, "");
+            if (NATIVE_METHOD.matcher(text).find()) whole.add(nameOf(java, file));
         }
-        return names;
+        whole.addAll(sources("src/debug/java"));
     }
 
     private static void collect(Pattern pattern, String text, Set<String> names, String before) {

@@ -1,7 +1,5 @@
 # What nothing in the app reached when UnusedCodeTest came. Lines only leave this list: with the code, or when it
 # is in use again (scripts/contract-tests.sh --regenerate takes both out).
-com.alibaba.mnnllm.android.llm.GenerateProgressListener.onProgress(String)
-com.alibaba.mnnllm.android.llm.TaiDiffusionSession.Result.totalUs
 com.termux.ai.CompiledModelGraph.accelerator
 com.termux.ai.CompiledModelGraph.withCpu
 com.termux.ai.FeatureRequest.Event.done()
@@ -16,7 +14,9 @@ com.termux.ai.FeatureRequest.Result.usage
 com.termux.ai.GenerationQueue.runningId()
 com.termux.ai.GenerationQueue.waitingIds()
 com.termux.ai.KittenTtsRuntime.Graph.model
+com.termux.ai.LayeredFill.MASK_THRESHOLD
 com.termux.ai.LayeredFill.fill(int[], byte[], int, int)
+com.termux.ai.LayeredMaker.QUIET
 com.termux.ai.LayeredMaker.State.ended()
 com.termux.ai.LayeredMaker.new(File, PortsFactory, Executor, Executor, LongSupplier)
 com.termux.ai.LayeredStore.Choices.new(Front, String, float, boolean, boolean, long)
@@ -24,8 +24,6 @@ com.termux.ai.LayeredStore.Choices.withTaps(List, boolean)
 com.termux.ai.LayeredTapping.commitIn(File, List, Io)
 com.termux.ai.LayeredTaps.fromText(String)
 com.termux.ai.LayeredTaps.toText(List)
-com.termux.ai.LiteRtEmbeddingRuntime.embed(TaiModelSpec, List, int)
-com.termux.ai.LiteRtEmbeddingRuntime.new(TaiResidency)
 com.termux.ai.LiteRtLmEmbeddingRuntime.new(TaiResidency)
 com.termux.ai.MnnTaiRuntime.new(Context)
 com.termux.ai.ModelAvailability.FeatureModel.feature
@@ -52,6 +50,7 @@ com.termux.ai.SubjectMemoryGuard.killed()
 com.termux.ai.SubjectMemoryGuard.new(Probe, long, long, Runnable)
 com.termux.ai.SubjectMemoryGuard.new(Probe, long, long, long, long, Runnable, Killer)
 com.termux.ai.SubjectModelProfile.inputSide
+com.termux.ai.TaiBenchGuard.ALWAYS_CONTINUE
 com.termux.ai.TaiBenchHarness.setLoadHardLimitMs(long)
 com.termux.ai.TaiBenchSuite.ModelInput.new(String, String, String, boolean, boolean)
 com.termux.ai.TaiCallerRequests.isRemoteRequest(JSONObject)
@@ -83,7 +82,6 @@ com.termux.ai.TaiFunctionModels.Resolution.accelerator
 com.termux.ai.TaiG2p.Result.dictionaryWords
 com.termux.ai.TaiG2p.Result.ipa
 com.termux.ai.TaiG2pDictionary.size()
-com.termux.ai.TaiGpuProbe.VulkanDevice.deviceId
 com.termux.ai.TaiImageRequest.stream
 com.termux.ai.TaiImportFit.deviceGb
 com.termux.ai.TaiImportFit.neededGb
@@ -120,6 +118,7 @@ com.termux.ai.TaiRuntimeOptions.new(Integer, Integer, Double, Double, String, In
 com.termux.ai.TaiRuntimeOptions.withGenerationOverrides(Integer, Integer, Double, Double, String, Boolean, Boolean)
 com.termux.ai.TaiRuntimePresence.Snapshot.idleUnloadAtMs
 com.termux.ai.TaiRuntimePresence.Snapshot.publishedAtMs
+com.termux.ai.TaiRuntimeService.momentaryDeadlineDue(long, long)
 com.termux.ai.TaiRuntimeServiceClient.PendingRequest.sink
 com.termux.ai.TaiRuntimeServiceClient.PendingRequest.stream
 com.termux.ai.TaiRuntimeState.new(boolean, String, String, String, String, String, String, String, boolean, String, long, long, long, long, long)
@@ -208,8 +207,11 @@ com.termux.app.assistant.face.BotDirector.setIdleLife(boolean)
 com.termux.app.assistant.face.BotDirector.speechJaw()
 com.termux.app.assistant.face.BotRaster.mouthPointY(int)
 com.termux.app.assistant.face.BotRaster.mouthStart
+com.termux.app.assistant.mood.MoodChemicals.NAMES
 com.termux.app.assistant.mood.MoodChemicals.parse(String)
 com.termux.app.assistant.mood.MoodEngine.timeSeconds()
+com.termux.app.assistant.mood.MoodProjection.EMOTION_NAMES
+com.termux.app.assistant.mood.MoodProjection.MUSCLE_NAMES
 com.termux.app.assistant.mood.MoodProjection.emotionName(int)
 com.termux.app.assistant.mood.MoodProjection.muscleName(int)
 com.termux.app.assistant.mood.MoodRecipes.delta(int, int)
@@ -239,6 +241,10 @@ com.termux.app.chrome.ChromeInk.widget(Rect, int, int, int, int)
 com.termux.app.chrome.ChromeInk.widgetAnswerCountForTests()
 com.termux.app.chrome.ChromeInk.windowAnswerCountForTests()
 com.termux.app.chrome.ChromePolicy.dockGlassGrainAlpha(int)
+com.termux.app.chrome.ChromeRenderer.applySettled(ChromeSpec)
+com.termux.app.chrome.ChromeRenderer.isCommitPending()
+com.termux.app.chrome.ChromeRenderer.isFrostHeldForFirstFrame()
+com.termux.app.chrome.ChromeRenderer.isRenderSyncPending()
 com.termux.app.chrome.ChromeShade.inPlate(int, int, double)
 com.termux.app.chrome.ChromeShade.plateSurface(int, int)
 com.termux.app.chrome.ConcentricCorner.facingPx(float, float, float, float, float, float, float, float, float, float, float[])
@@ -330,6 +336,10 @@ com.termux.app.chrome.GlassTouchLight.intensity()
 com.termux.app.chrome.GlassTouchLight.isHeld()
 com.termux.app.chrome.GradientRimDrawable.radiusPx()
 com.termux.app.chrome.GradientRimDrawable.startColor()
+com.termux.app.chrome.GroundStripView.chromeGroundUnder(Rect)
+com.termux.app.chrome.GroundStripView.drawUnder(Canvas, View, float, float, float, float, int)
+com.termux.app.chrome.GroundStripView.drawUnder(Canvas, View, float, float, float, float, int, boolean)
+com.termux.app.chrome.GroundStripView.drawUnder(Canvas, View, float, float, float, float, int, boolean, int)
 com.termux.app.chrome.GroundUnderGlass.mTag
 com.termux.app.chrome.HomeExit.cancel()
 com.termux.app.chrome.HomeExitController.isRunning()
@@ -374,12 +384,20 @@ com.termux.app.chrome.SheetGlass.global(LookGrid)
 com.termux.app.chrome.SheetGlass.of(LookGrid)
 com.termux.app.chrome.SheetGlass.opacityPercent(int)
 com.termux.app.chrome.SlabAim.attached()
+com.termux.app.chrome.TrmxBackPolicy.ORDER
 com.termux.app.chrome.TrmxBackPolicy.topmost(Set)
 com.termux.app.chrome.TrmxGlassWear.wear(View, String, WindowLayer, float, boolean, Builder)
 com.termux.app.chrome.UnderLight.leanAt(GlassSlab, float, float, float)
 com.termux.app.chrome.UnderLight.seenLevel(float, float, float, float)
 com.termux.app.chrome.UnderLight.seenShare(float, float)
 com.termux.app.chrome.WallpaperBackdropPolicy.mode(boolean, WallpaperPicture, boolean)
+com.termux.app.chrome.WallpaperBackdropView.backShaded()
+com.termux.app.chrome.WallpaperBackdropView.behindBoxOnScreen(RectF)
+com.termux.app.chrome.WallpaperBackdropView.behindScene()
+com.termux.app.chrome.WallpaperBackdropView.copyLayerOffsets(float[])
+com.termux.app.chrome.WallpaperBackdropView.layeredPictures()
+com.termux.app.chrome.WallpaperBackdropView.showFrame(Bitmap, Rect, int)
+com.termux.app.chrome.WallpaperBackdropView.subjectOutline()
 com.termux.app.chrome.WallpaperBlurCache.FrameCapture.deferred(Callable, Runnable)
 com.termux.app.chrome.WallpaperBlurCache.FrameCapture.ready(Bitmap)
 com.termux.app.chrome.WallpaperBlurCache.blursRun()
@@ -397,6 +415,7 @@ com.termux.app.chrome.WallpaperFrame.captureLeft()
 com.termux.app.chrome.WallpaperFrame.captureTop()
 com.termux.app.chrome.WallpaperFrame.captureWidth()
 com.termux.app.chrome.WallpaperPicture.showsHint()
+com.termux.app.chrome.WallpaperSourceFacts.NONE
 com.termux.app.chrome.WallpaperSourceFacts.of(int, int, boolean, long, long, int, int)
 com.termux.app.chrome.WidgetBody.Answer.lift
 com.termux.app.chrome.scene.GifToVideo.Output.durationMs
@@ -705,10 +724,22 @@ com.termux.app.controlbar.dock.DockLayoutText.parse(Map)
 com.termux.app.controlbar.dock.DockLayouts.linked(DockLayout, DockLayout)
 com.termux.app.controlbar.dock.DockLimits.Problem.otherRow()
 com.termux.app.controlbar.dock.DockNames.actionIds()
+com.termux.app.controlbar.dock.DockRefusal.ARG
 com.termux.app.controlbar.dock.DockRefusal.argCount()
 com.termux.app.controlbar.dock.DockRefusal.wordsUses()
 com.termux.app.controlbar.dock.DockRow.splitAtOpenLines()
 com.termux.app.controlbar.dock.DockRow.withoutPage(int)
+com.termux.app.controlbar.dock.edit.DockEdit.AZ_NOT_ON_TOP
+com.termux.app.controlbar.dock.edit.DockEdit.BLOCK_FIRST_PAGE
+com.termux.app.controlbar.dock.edit.DockEdit.GROUPS_OVERLAP
+com.termux.app.controlbar.dock.edit.DockEdit.GROUP_ROWS_APART
+com.termux.app.controlbar.dock.edit.DockEdit.GROUP_TOO_SMALL
+com.termux.app.controlbar.dock.edit.DockEdit.NO_DIVIDER_THERE
+com.termux.app.controlbar.dock.edit.DockEdit.NO_ROW_UNDER
+com.termux.app.controlbar.dock.edit.DockEdit.ROWS_SHOW_APART
+com.termux.app.controlbar.dock.edit.DockEdit.TOO_BIG_FOR_TOP
+com.termux.app.controlbar.dock.edit.DockEdit.TOO_TALL_THERE
+com.termux.app.controlbar.dock.edit.DockEdit.TOP_ONE_PAGE
 com.termux.app.controlbar.dock.edit.DockEdit.addAt(DockLayouts, DockLayoutKind, Spot, DockButton)
 com.termux.app.controlbar.dock.edit.DockEdit.addItemAt(DockLayouts, DockLayoutKind, Spot, int, DockItem)
 com.termux.app.controlbar.dock.edit.DockEdit.move(DockLayouts, DockLayoutKind, Spot, int, int, int)
@@ -841,8 +872,13 @@ com.termux.app.fragments.settings.SettingsTree.Screen.isSectionPage()
 com.termux.app.fragments.settings.SettingsTree.Section.rootKey
 com.termux.app.fragments.settings.SettingsTree.Section.titleRes
 com.termux.app.fragments.settings.SettingsTree.sectionPage(Section)
+com.termux.app.fragments.settings.StatusActionPreference.isOptional()
+com.termux.app.fragments.settings.TermuxAPIPreferencesDataStore.mContext
+com.termux.app.fragments.settings.TermuxAPIPreferencesDataStore.mPreferences
 com.termux.app.fragments.settings.termux.CategorySortDialogs.Preview.plan
-com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment.mSelectedRoleIndex
+com.termux.app.fragments.settings.termux.KeyboardPreferencesDataStore.mPlaces
+com.termux.app.fragments.settings.termux.KeyboardPreferencesDataStore.orientation()
+com.termux.app.fragments.settings.termux.KeyboardPreferencesDataStore.places()
 com.termux.app.fragments.settings.termux.TaiBenchChoice.Candidate.recommended
 com.termux.app.fragments.settings.termux.TaiBenchChoice.worthADownload(Candidate, Verdict)
 com.termux.app.fragments.settings.termux.TaiBenchLeaderboard.Point.status
@@ -874,7 +910,6 @@ com.termux.app.fragments.settings.termux.TaiBenchSession.downloadedIds
 com.termux.app.fragments.settings.termux.TaiImportCard.quoteFor(String, String)
 com.termux.app.fragments.settings.termux.TaiModelCentreAdapter.BannerHolder.icon
 com.termux.app.fragments.settings.termux.TaiModelCentreAdapter.BannerHolder.strip
-com.termux.app.fragments.settings.termux.TaiModelCentreFragment.tidyLevel
 com.termux.app.fragments.settings.termux.TaiModelCentreRows.Summary.failed
 com.termux.app.fragments.settings.trmx.TrmxSettingsSearch.entries()
 com.termux.app.glass.GlassEntry.new(String, View, GlassKind, int)
@@ -951,6 +986,8 @@ com.termux.app.launcher.data.LauncherCategoryFile.warnings()
 com.termux.app.launcher.data.LauncherCategoryLocalSort.Result.requests
 com.termux.app.launcher.data.LauncherCategoryRemoteSort.Result.assigned
 com.termux.app.launcher.data.LauncherCategoryRemoteSort.Result.requests
+com.termux.app.launcher.data.LauncherCategorySortService.cancel()
+com.termux.app.launcher.data.LauncherCategorySortService.isCancelRequested()
 com.termux.app.launcher.data.LauncherCategorySortState.clear()
 com.termux.app.launcher.data.LauncherCategorySortState.getModelId()
 com.termux.app.launcher.data.LauncherCategorySortState.getSource()
@@ -1055,6 +1092,7 @@ com.termux.app.launcher.drawer.AppDrawerRopeColumnView.setGlassBackdrop(int)
 com.termux.app.launcher.drawer.AppDrawerRopeModel.isMoving()
 com.termux.app.launcher.drawer.AppDrawerScrimDrawable.getColor()
 com.termux.app.launcher.drawer.AppDrawerScrimDrawable.getHole()
+com.termux.app.launcher.drawer.AppDrawerScrubHighlight.NEUTRAL
 com.termux.app.launcher.drawer.AppDrawerScrubHighlight.resolve(char, char, float)
 com.termux.app.launcher.drawer.AppDrawerSearchController.mTextFieldOwnsInput
 com.termux.app.launcher.drawer.AppDrawerSearchModel.insertCodePoint(int)
@@ -1109,6 +1147,7 @@ com.termux.app.launcher.items.LauncherItem.Builder.options(String)
 com.termux.app.launcher.items.OldFormats
 com.termux.app.launcher.items.Payload.Shortcut.key
 com.termux.app.launcher.items.Payload.Widget.key
+com.termux.app.launcher.items.Place.DrawerOnly.INSTANCE
 com.termux.app.launcher.items.RawJson
 com.termux.app.launcher.items.carry.Carry.dropped(boolean)
 com.termux.app.launcher.items.carry.Carry.edgeRested()
@@ -1207,6 +1246,11 @@ com.termux.app.launcher.widget.WidgetOrientationCells.spanPxBoth(Geometry, int, 
 com.termux.app.launcher.widget.WidgetPaneController.EditState.horizontalResizable
 com.termux.app.launcher.widget.WidgetPaneController.EditState.verticalResizable
 com.termux.app.launcher.widget.WidgetPaneController.currentPage()
+com.termux.app.launcher.widget.WidgetPaneController.discardEditSession()
+com.termux.app.launcher.widget.WidgetPaneView.Listener.onWidgetEditDiscard()
+com.termux.app.launcher.widget.WidgetPaneView.carrying()
+com.termux.app.launcher.widget.WidgetPaneView.currentPage()
+com.termux.app.launcher.widget.WidgetPaneView.discardWidgetEdit()
 com.termux.app.launcher.widget.WidgetPickerAdapter.isExpanded(WidgetAppGroup)
 com.termux.app.launcher.widget.WidgetPickerAdapter.providerAt(int)
 com.termux.app.launcher.widget.WidgetPickerAdapter.sectionAt(int)
@@ -1267,7 +1311,6 @@ com.termux.app.launcher.widget.builtin.FitStack.addFlex(View, int, int, int)
 com.termux.app.launcher.widget.builtin.FitStack.addShrink(View, int, int, int, int)
 com.termux.app.launcher.widget.builtin.MediaWidgetFormats.elapsedOfTotal(long, long)
 com.termux.app.launcher.widget.builtin.NotesWidgetFormats.previewLines(String, int)
-com.termux.app.launcher.widget.builtin.NotificationsLayoutPlanner.Builder.fit
 com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Item.new(String, String, String, String, String, long, String, int)
 com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Item.new(String, String, String, String, String, long, String, int, boolean)
 com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Snapshot.groupedCount()
@@ -1293,6 +1336,9 @@ com.termux.app.launcher.widget.builtin.WeatherLayoutPlanner.plan(BuiltinWidgetSp
 com.termux.app.launcher.widget.builtin.WeatherWidgetModel.humidityPct
 com.termux.app.launcher.widget.builtin.WeatherWidgetModel.nextSun(String, String, Calendar)
 com.termux.app.launcher.widget.builtin.WeatherWidgetModel.windKmh
+com.termux.app.launcher.widget.builtin.WidgetIcons.CHEVRON_LEFT
+com.termux.app.launcher.widget.builtin.WidgetIcons.CHEVRON_RIGHT
+com.termux.app.launcher.widget.builtin.WidgetIcons.CLOCK
 com.termux.app.launcher.widget.builtin.WidgetLayoutPlan.Box.contains(Box)
 com.termux.app.launcher.widget.builtin.WidgetLayoutPlan.Box.overlaps(Box)
 com.termux.app.launcher.widget.builtin.WidgetLayoutPlan.has(String)
@@ -1333,6 +1379,7 @@ com.termux.app.overview.CardGeometry.PaneBox.floating
 com.termux.app.overview.CardGeometry.pictureSource(int, int, float, float, int[])
 com.termux.app.overview.OverviewLook.new(Drawable, int, int, int, Glass)
 com.termux.app.overview.PagesJournal.addedWorkspace(int)
+com.termux.app.overview.StackOverviewModel.NO_TITLES
 com.termux.app.overview.StackOverviewModel.Row.layout
 com.termux.app.overview.StackOverviewModel.Row.layoutFacts
 com.termux.app.overview.StackOverviewModel.of(TilingStack)
@@ -1345,6 +1392,7 @@ com.termux.app.page.Pages.mProgress
 com.termux.app.page.Pages.onBack()
 com.termux.app.page.Pages.page(int)
 com.termux.app.page.Pages.progress()
+com.termux.app.place.BottomInsetFrameLayout.hasContentTransform()
 com.termux.app.place.HomeKeyboardCover.liftsRows(PageKind)
 com.termux.app.place.KeyboardOverlayPolicy.contentHeightPx(int, int)
 com.termux.app.place.KeyboardOverlayPolicy.homeKeyboardTopPx(boolean, int, int, int)
@@ -1387,6 +1435,7 @@ com.termux.app.statusbar.WeatherBackoff.failures()
 com.termux.app.statusbar.WeatherIconDrawable.layerOf(int)
 com.termux.app.statusbar.WeatherIcons.Icon.layer(int)
 com.termux.app.statusbar.WeatherIcons.Icon.name
+com.termux.app.statusbar.WeatherIcons.WIND
 com.termux.app.surfaces.AppearanceEditorEntry.cardOf(String)
 com.termux.app.surfaces.AppearanceLooks.cornersDp(int)
 com.termux.app.surfaces.AppearanceLooks.dimSliderMax(boolean)
@@ -1473,14 +1522,23 @@ com.termux.app.terminal.MaterialTerminalColorScheme.signature(Context, TerminalC
 com.termux.app.terminal.Motion.floatDepthMs(Context)
 com.termux.app.terminal.PaneAmbient.flickerShade(float, float)
 com.termux.app.terminal.PaneAmbient.nextTearDelayMs(Random)
+com.termux.app.terminal.PaneContentFrame.retroStyle()
 com.termux.app.terminal.PaneGlass.rimRadiusPx(boolean, float)
 com.termux.app.terminal.PaneGlass.slabOutline(Iterable, View, float, Path)
 com.termux.app.terminal.PaneGlass.wearsSlab(View)
+com.termux.app.terminal.PaneGlassBackdropView.drawsPlainOnSoftware(boolean, boolean)
+com.termux.app.terminal.PaneGlassBackdropView.fadingFrame()
+com.termux.app.terminal.PaneGlassBackdropView.heldClearFrame()
+com.termux.app.terminal.PaneGlassBackdropView.layoutOriginOnScreen(int[])
+com.termux.app.terminal.PaneGlassBackdropView.mRootLocation
+com.termux.app.terminal.PaneGlassBackdropView.rectRadiusPx()
+com.termux.app.terminal.PaneGlassBackdropView.setVeilHeld(boolean)
 com.termux.app.terminal.PaneScreenEvent.new(Kind, long, float)
 com.termux.app.terminal.PaneShape.contentInsetForBounds(float, int, int)
 com.termux.app.terminal.PaneStyleKey.movedFields(PaneStyleKey)
 com.termux.app.terminal.PaneStyleKey.of(PaneSurfaceStyle)
 com.termux.app.terminal.RetroVeil.glassTint(PaneRetroStyle, float)
+com.termux.app.terminal.StarfieldSky.LAYERS
 com.termux.app.terminal.StarfieldSky.Place.skyPointOf(float, float, float[])
 com.termux.app.terminal.StarfieldSky.layerPoint(Layer, boolean, float, float, float, float, float, float, float, float[])
 com.termux.app.terminal.StarfieldSky.skyPoint(float, float, float, float[])
@@ -1551,6 +1609,7 @@ com.termux.app.terminal.inappkeyboard.KeyPopupController.isEnabled()
 com.termux.app.terminal.inappkeyboard.KeyPopupController.overlay()
 com.termux.app.terminal.inappkeyboard.KeyPopupPalette.signature(Context)
 com.termux.app.terminal.inappkeyboard.KeyPopupPalette.withAlpha(int, float)
+com.termux.app.terminal.inappkeyboard.KeyboardContainerLayout.isTouchRefused()
 com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer.heightCapReferencePx()
 com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer.lastImeVisible()
 com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer.mHeightCapReferencePx
@@ -1593,7 +1652,6 @@ com.termux.app.terminal.inappkeyboard.voice.SileroVoiceDecider.lastProbability()
 com.termux.app.terminal.inappkeyboard.voice.VoiceActivityDetector.feed(short[], int)
 com.termux.app.terminal.inappkeyboard.voice.VoiceActivityDetector.new(Listener, int, int, int)
 com.termux.app.terminal.inappkeyboard.voice.VoiceActivityDetector.new(Listener, int, int, int, SileroVoiceDecider)
-com.termux.app.terminal.inappkeyboard.voice.VoiceActivityDetector.padFrames
 com.termux.app.terminal.inappkeyboard.voice.VoiceCleanupGate.Group.flags
 com.termux.app.terminal.inappkeyboard.voice.VoiceCleanupPlan.Step.isDone()
 com.termux.app.terminal.inappkeyboard.voice.VoiceCleanupPlan.isInFlight()
@@ -1622,6 +1680,8 @@ com.termux.app.terminal.io.ExtraKeyEligibility.Band.display
 com.termux.app.terminal.io.ExtraKeyEligibility.Band.terminal
 com.termux.app.terminal.io.ExtraKeyEligibility.Band.widgets
 com.termux.app.terminal.io.ExtraKeyEligibility.Band.worksOn(PageKind)
+com.termux.app.terminal.io.ExtraKeyEligibility.ROW_KEYS
+com.termux.app.terminal.io.ExtraKeyEligibility.TOOL_NAMES
 com.termux.app.terminal.io.ExtraKeyEligibility.toolNameOf(String)
 com.termux.app.terminal.io.ExtraKeyEligibility.toolNames()
 com.termux.app.terminal.io.TermuxTerminalExtraKeys.mTermuxTerminalSessionActivityClient
@@ -1786,6 +1846,7 @@ com.termux.app.wall.FirstDrawGate.isOpen()
 com.termux.app.wall.LandedFrameSettle.pending()
 com.termux.app.wall.LayeredEntranceRule.progress(long)
 com.termux.app.wall.LayeredGlassFrame.keyFor(float[], boolean)
+com.termux.app.wall.LayeredPhotoLayers.REST
 com.termux.app.wall.LayeredPhotoLayers.answer(float, PageKind, float, float, float, boolean, int, int)
 com.termux.app.wall.LayeredPhotoLayers.answer(float, PageKind, float, float, float, float, boolean, int, int)
 com.termux.app.wall.LayeredPhotoLayers.backgroundX
@@ -1814,7 +1875,17 @@ com.termux.app.wall.PaneControlsView.restingTabBounds(RectF)
 com.termux.app.wall.PaneControlsView.showNow(int)
 com.termux.app.wall.PaneWallController.hasWidgetsPage()
 com.termux.app.wall.PaneWallController.kindAt(int)
+com.termux.app.wall.PaneWallLayout.borderDragClaim()
+com.termux.app.wall.PaneWallLayout.borderGlow()
+com.termux.app.wall.PaneWallLayout.cardOf(int)
+com.termux.app.wall.PaneWallLayout.grabber()
+com.termux.app.wall.PaneWallLayout.isKeyboardRevealEngaged()
+com.termux.app.wall.PaneWallLayout.isLive(int)
 com.termux.app.wall.PaneWallLayout.mSlideFromPx
+com.termux.app.wall.PaneWallLayout.setPages(List)
+com.termux.app.wall.PaneWallLayout.sink()
+com.termux.app.wall.PaneWallLayout.sinkPage()
+com.termux.app.wall.PaneWallLayout.tiltPages()
 com.termux.app.wall.PaneWallPolicy.availablePages(boolean, boolean, boolean)
 com.termux.app.wall.PaneWallPolicy.settle(float, float, int, float, boolean, boolean)
 com.termux.app.wall.PaneWallPolicy.tiles(List, PageKind)
@@ -1843,6 +1914,7 @@ com.termux.app.wall.WallRow.startsShellOnConnect(boolean, boolean, boolean)
 com.termux.app.wall.WallRow.swipeLeavesHome(int, int, int, boolean)
 com.termux.app.wall.WallShaderView.offsetScreens(float, int)
 com.termux.app.wall.WallSlideClock.fraction(long, long)
+com.termux.app.wall.WidgetPaneFrame.grid()
 com.termux.app.wayland.GraphicsAddonRow.Row.action
 com.termux.app.wayland.LinuxLayerPolicy.Inputs.tile
 com.termux.app.wayland.LinuxLayerPolicy.mayPromote(Inputs)
@@ -1897,6 +1969,8 @@ com.termux.app.x11.DisplayTextFocusPolicy.isTapWindowOpen()
 com.termux.app.x11.DisplayViewFocus.handBackTo(View, Runnable)
 com.termux.app.x11.DisplayViewFocus.routeFor(Holder, int, boolean)
 com.termux.app.x11.DistroSetup.Readiness.containersDir
+com.termux.app.x11.GraphicsEvidence.NONE
+com.termux.app.x11.GuiAppsSetup.DESKTOP_TERMUX_PACKAGES
 com.termux.app.x11.GuiAppsSetup.Route.of(String)
 com.termux.app.x11.GuiAppsSetup.command(Route, Distro, Set)
 com.termux.app.x11.GuiAppsSetup.command(Route, Distro, Set, AppEdition)
@@ -1918,6 +1992,7 @@ com.termux.app.x11.X11AppSettings.Overrides.new(String, String, String)
 com.termux.app.x11.X11CliInstaller.preferenceScript(String, String)
 com.termux.app.x11.X11CliInstaller.serverScript(String, String)
 com.termux.app.x11.X11CliInstaller.serverScript(String, String, boolean)
+com.termux.app.x11.X11DisplayReceiver.permission(Context)
 com.termux.app.x11.X11DisplayServerState.isRunning()
 com.termux.app.x11.X11GpuBenchmarkEstimate.upgradeCount
 com.termux.app.x11.X11GpuProbe.Result.toTable()

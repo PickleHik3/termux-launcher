@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +39,8 @@ final class CodeReach {
 
     private static final class Node {
         String name, superName;
+        /** Its source file by class name, as {@code com.termux.app.TermuxActivity}; empty when it has none. */
+        String source = "";
         String[] interfaces = {};
         int access;
         boolean ofApp, forTests, keep, reached, created;
@@ -62,11 +65,9 @@ final class CodeReach {
         Node owner;
         String name;
         int access;
+        /** Its value is copied to where it is used, so no read of it is left to see. */
+        boolean copied;
         boolean forTests, read;
-
-        boolean isConstant() {
-            return (access & Opcodes.ACC_STATIC) != 0 && (access & Opcodes.ACC_FINAL) != 0;
-        }
     }
 
     private final Map<String, Node> mNodes = new HashMap<>();
@@ -80,28 +81,40 @@ final class CodeReach {
     }
 
     /**
-     * Follows the code from these classes, all of each, from what carries {@code @Keep}, and from
-     * every fragment: Settings and Android make those by name.
+     * Follows the code from its entry points.
+     *
+     * @param made  classes Android or a library makes by name. Their constructors run, and what they
+     *              override; their other methods need a caller. Every fragment is one: Settings and
+     *              Android make those by name.
+     * @param whole source files whose classes are used in ways the compiled code does not show (native
+     *              code calls them by name): all their methods and fields count as used, as do those
+     *              of a class with {@code @Keep}.
      */
-    void follow(Set<String> entryPoints) {
+    void follow(Set<String> made, Set<String> whole) {
         List<Node> app = new ArrayList<>(mNodes.values());
         for (Node node : app) {
             for (Node above : parents(node)) above.subtypes.add(node);
         }
         for (Node node : app) {
-            boolean entry = node.keep || entryPoints.contains(plain(node.name)) || descends(node, FRAGMENT);
-            if (entry) create(node);
-            for (Method method : node.methods.values()) if (entry || method.keep) {
-                create(node);
-                reach(method);
-            }
+            boolean all = node.keep || whole.contains(node.source);
+            if (all || made.contains(plain(node.name)) || descends(node, FRAGMENT)) createByClass(node);
+            for (Method method : node.methods.values()) if (all || method.keep) reach(method);
+            if (all) for (Field field : node.fields.values()) field.read = true;
         }
         run();
         // What a test's own hook needs, in a class the app does use, is in use with it.
-        for (Node node : app) {
-            if (node.reached) for (Method method : node.methods.values()) if (method.isForTests()) reach(method);
+        boolean more = true;
+        while (more) {
+            more = false;
+            for (Node node : app) {
+                if (!node.reached) continue;
+                for (Method method : node.methods.values()) if (method.isForTests() && !method.reached) {
+                    reach(method);
+                    more = true;
+                }
+            }
+            run();
         }
-        run();
     }
 
     private void run() {
@@ -109,20 +122,22 @@ final class CodeReach {
     }
 
     /**
-     * What was not reached: a class, or else its methods and fields, by name. Left out are what only
-     * tests may use ({@code @VisibleForTesting}, a name ending in ForTest), an override (the method
-     * it overrides is named instead), anonymous classes, what the compiler or a habit adds (enum
-     * helpers, constructors that take nothing or an AttributeSet), and constants with the classes that
-     * hold nothing else: the compiler copies their values to where they are used.
+     * What was not reached in the classes of these source files: a class, or else its methods and
+     * fields, by name. Left out are what tests may use ({@code @VisibleForTesting}, a name ending in
+     * ForTest: that such a method lost its last caller in the app is not seen), an override (the
+     * method it overrides is named instead), anonymous classes, what the compiler or a habit adds
+     * (enum helpers, constructors that take nothing or an AttributeSet), and constants whose value the
+     * compiler copies to where it is used, with the classes that hold nothing else.
      */
-    Set<String> unreached() {
+    Set<String> unreached(Set<String> sources) {
         Set<String> names = new TreeSet<>();
         Set<String> around = new HashSet<>();
         for (Node node : mNodes.values()) if (node != null && node.ofApp && node.reached)
             for (int i = node.name.lastIndexOf('$'); i > 0; i = node.name.lastIndexOf('$', i - 1))
                 around.add(node.name.substring(0, i));
         for (Node node : mNodes.values()) {
-            if (node == null || !node.ofApp || node.forTests || node.name.matches(".*\\$\\d.*")) continue;
+            if (node == null || !node.ofApp || !sources.contains(node.source)) continue;
+            if (node.forTests || node.name.matches(".*\\$\\d.*")) continue;
             if (!node.reached) {
                 if (holdsOnlyConstants(node) || around.contains(node.name)) continue;
                 int nested = node.name.lastIndexOf('$');
@@ -140,7 +155,8 @@ final class CodeReach {
                     + "(" + String.join(", ", takes) + ")");
             }
             for (Field field : node.fields.values()) {
-                if (!field.read && !field.isConstant() && !field.forTests && (field.access & Opcodes.ACC_SYNTHETIC) == 0)
+                if (!field.read && !field.copied && !field.forTests && !field.name.equals("CREATOR")
+                    && (field.access & (Opcodes.ACC_SYNTHETIC | Opcodes.ACC_ENUM)) == 0)
                     names.add(plain(node.name) + "." + field.name);
             }
         }
@@ -160,8 +176,8 @@ final class CodeReach {
     private static boolean holdsOnlyConstants(Node node) {
         if ((node.access & Opcodes.ACC_ANNOTATION) != 0) return true;
         for (Method method : node.methods.values()) if (!method.name.startsWith("<")) return false;
-        for (Field field : node.fields.values()) if (!field.isConstant()) return false;
-        return !node.fields.isEmpty() && (node.access & Opcodes.ACC_ENUM) == 0;
+        for (Field field : node.fields.values()) if (!field.copied) return false;
+        return !node.fields.isEmpty();
     }
 
     private boolean descends(Node node, String from) {
@@ -194,14 +210,19 @@ final class CodeReach {
         if (node == null || !node.ofApp || node.created) return;
         node.created = true;
         reach(node);
-        Set<String> seen = new HashSet<>();
-        for (Node at = node; at != null && at.ofApp; at = node(at.superName)) {
-            for (Method method : new ArrayList<>(at.methods.values())) {
-                if (method.is(Opcodes.ACC_STATIC) || method.is(Opcodes.ACC_PRIVATE) || method.name.startsWith("<")
-                    || !seen.add(method.key())) continue;
-                if (calledOn(node, method.key()) || overridesLibrary(node, method.key())) reach(method);
+        for (Node type : appTypes(node, new LinkedHashSet<>())) {
+            for (Method method : new ArrayList<>(type.methods.values())) {
+                if (method.is(Opcodes.ACC_STATIC) || method.is(Opcodes.ACC_PRIVATE) || method.name.startsWith("<"))
+                    continue;
+                if (calledOn(node, method.key()) || overridesLibrary(node, method.key())) reach(find(node, method.key()));
             }
         }
+    }
+
+    /** The app's own classes and interfaces this one is, itself first. */
+    private Set<Node> appTypes(Node node, Set<Node> types) {
+        if (node.ofApp && types.add(node)) for (Node above : parents(node)) appTypes(above, types);
+        return types;
     }
 
     /** The class itself is handed on: whoever takes it may make objects of it. */
@@ -300,6 +321,11 @@ final class CodeReach {
                 if (interfaces != null) node.interfaces = interfaces;
             }
 
+            @Override public void visitSource(String file, String debug) {
+                if (file != null) node.source = plain(node.name.substring(0, node.name.lastIndexOf('/') + 1))
+                    + file.replaceAll("\\.\\w+$", "");
+            }
+
             @Override public AnnotationVisitor visitAnnotation(String type, boolean visible) {
                 node.keep |= type.equals(KEEP);
                 node.forTests |= type.equals(FOR_TESTS);
@@ -311,6 +337,7 @@ final class CodeReach {
                 field.owner = node;
                 field.name = name;
                 field.access = access;
+                field.copied = value != null;
                 node.fields.put(name, field);
                 return new FieldVisitor(API) {
                     @Override public AnnotationVisitor visitAnnotation(String type, boolean visible) {
@@ -330,7 +357,7 @@ final class CodeReach {
                 node.methods.put(method.key(), method);
                 return ofApp ? new Uses(method) : null;
             }
-        }, ofApp ? ClassReader.SKIP_FRAMES : ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+        }, ofApp ? ClassReader.SKIP_FRAMES : ClassReader.SKIP_CODE);
         return node;
     }
 
@@ -390,7 +417,9 @@ final class CodeReach {
         }
 
         @Override public void visitInvokeDynamicInsn(String name, String descriptor, Handle factory, Object... arguments) {
-            type(Type.getReturnType(descriptor));
+            // The object a lambda makes is of this interface, with its default methods.
+            Type made = Type.getReturnType(descriptor);
+            if (made.getSort() == Type.OBJECT) mMethod.uses.add(() -> create(node(made.getInternalName())));
             for (Object argument : arguments) {
                 if (!(argument instanceof Handle)) continue;
                 Handle handle = (Handle) argument;

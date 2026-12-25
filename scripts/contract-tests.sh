@@ -86,13 +86,17 @@ python3 -I - "$ROOT" <<'PY'
 import glob, sys, xml.etree.ElementTree as E
 root = sys.argv[1]
 bad = []
+unused = []
 for m in ('app', 'termux-shared'):
     for p in glob.glob(f'{root}/{m}/build/test-results/testDebugUnitTest/*.xml'):
         r = E.parse(p).getroot()
         if int(r.get('failures')) + int(r.get('errors')):
             bad.append(r.get('name'))
+            if r.get('name').endswith('.UnusedCodeTest'):  # its message names the code and what to do
+                unused = [f.get('message') or '' for f in r.iter('failure')]
 for name in sorted(bad):
     print('FAILED', name)
+print('\n'.join(unused), end='\n' if unused else '')
 if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
