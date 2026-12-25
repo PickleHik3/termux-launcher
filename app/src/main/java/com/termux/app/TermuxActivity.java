@@ -2338,6 +2338,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         registerHelpScreenLauncher();
         mLastLaunchWasLauncherEntry = isLauncherHomeIntent(getIntent());
         mFreshHomeLaunch = savedInstanceState == null && mLastLaunchWasLauncherEntry;
+        if (savedInstanceState == null) noteHomeAppOffer(getIntent());
         setTermuxTerminalViewAndClients();
         createWidgetPaneController();
         installPageAdds();
@@ -2535,6 +2536,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isLauncherHomeIntent(intent)) {
             mLastLaunchWasLauncherEntry = true;
         }
+        noteHomeAppOffer(intent);
         if (mLauncherTransitionController != null) {
             mLauncherTransitionController.maybeHandleGestureContract(intent,
                 getWindow().getDecorView(), isAppDrawerOpen());
@@ -25652,6 +25654,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.wall.PagesDrag mHomePagesDrag;
     @Nullable private com.termux.app.tips.FirstRunTips mFirstRunTips;
     @Nullable private com.termux.app.tips.TipCardView mTipCard;
+    private final com.termux.app.tips.HomeAppOffer mHomeAppOffer = new com.termux.app.tips.HomeAppOffer();
+
+    private void noteHomeAppOffer(@Nullable Intent intent) {
+        mHomeAppOffer.onStarted(intent, mPreferences != null && mPreferences.getSetupWizardVersion()
+            >= com.termux.app.setup.SetupWizardGate.CURRENT);
+    }
+
     /** A hint waiting for a layer to close looks again; only while one is pending and the layer is up. */
     private final Runnable mTipsRefresh = () -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); };
 
@@ -25690,6 +25699,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;
                 }
+                @Override public boolean homeAppDue() {
+                    return mHomeAppOffer.due(isDefaultHomeApp(),
+                        com.termux.app.settings.UseAsSetting.read(TermuxActivity.this));
+                }
                 @Override public boolean fullScreenInFront() { return bar.isFullScreen(); }
                 @Override public void postDelayed(@NonNull Runnable action, long delayMs) {
                     bar.view().postDelayed(action, delayMs);
@@ -25717,6 +25730,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                     return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
                                 }
                                 @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
+                            }, () -> {
+                                HomeAppChooser.open(TermuxActivity.this);
+                                if (mFirstRunTips != null) mFirstRunTips.dismiss();
                             }, () -> { if (mFirstRunTips != null) mFirstRunTips.dismiss(); });
                     }
                     mTipCard.show(tip, bar.view());

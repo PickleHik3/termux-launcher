@@ -4,13 +4,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The three gestures the first Home teaches under the Trmx desktop (#443), in the order the hints
+ * The offer to be the phone's home app, when it is due; then the three gestures the first Home teaches under the Trmx desktop (#443), in the order the hints
  * come: one at a time, so only one card ever stands over the bar. Then the two hints of a
  * situation (round 3, as the prototype): full screen and navigation mode, each shown the first
  * time its situation comes and never again. Last, what a swipe on the Dock does, said once to someone
  * who keeps tapping for it: a message, no card.
  */
 public enum Tip {
+    /** The Home button opens another launcher: choose this one ({@link HomeAppOffer}). */
+    HOME_APP("home_app"),
     /** Hold a Dock button: what it does. */
     BUTTON_HOLD("button_hold"),
     /** Slide a finger along the marks to go through windows or pages. */
@@ -31,7 +33,7 @@ public enum Tip {
         this.key = key;
     }
 
-    /** Whether the hint belongs to a situation (full screen, navigation mode, tapping on), not to Home's three. */
+    /** Whether the hint belongs to a situation (full screen, navigation mode, tapping on), not to Home itself. */
     public boolean situational() {
         return this == FULL_SCREEN || this == NAVIGATION || this == DOCK_SWIPE;
     }

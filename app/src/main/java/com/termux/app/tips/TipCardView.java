@@ -1,6 +1,7 @@
 package com.termux.app.tips;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -19,6 +20,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
+import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
@@ -55,20 +57,26 @@ public final class TipCardView extends FrameLayout {
 
     @NonNull private final Style mStyle;
     @NonNull private final LinearLayout mCard;
+    /** The line and its ×; what the hint offers stands under them. */
+    @NonNull private final LinearLayout mLine;
     @NonNull private final TextView mText;
-    /** The ×: Home's three hints only; a situation's hint is a pill that takes no touch. */
+    /** What the hint offers to do, under its line; the home app's alone. */
+    @NonNull private final MaterialButton mAction;
+    /** The ×: Home's hints only; a situation's hint is a pill that takes no touch. */
     @NonNull private final ImageView mClose;
     private final float mDensity;
     /** The ink the words and the × wear ({@link #reink}). */
     private int mInk;
 
-    public TipCardView(@NonNull Context context, @NonNull Style style, @NonNull Runnable onDismiss) {
+    public TipCardView(@NonNull Context context, @NonNull Style style, @NonNull Runnable onAction,
+                       @NonNull Runnable onDismiss) {
         super(context);
         mStyle = style;
         mDensity = context.getResources().getDisplayMetrics().density;
         mCard = new LinearLayout(context);
-        mCard.setOrientation(LinearLayout.HORIZONTAL);
-        mCard.setGravity(Gravity.CENTER_VERTICAL);
+        mCard.setOrientation(LinearLayout.VERTICAL);
+        mLine = new LinearLayout(context);
+        mLine.setGravity(Gravity.CENTER_VERTICAL);
         int pad = Math.round(PAD_DP * mDensity);
         mCard.setPadding(pad, pad / 2, pad / 2, pad / 2);
         mCard.setClickable(true);
@@ -77,7 +85,7 @@ public final class TipCardView extends FrameLayout {
         mText = new TextView(context);
         mText.setTextColor(ink);
         mText.setTextSize(15f);
-        mCard.addView(mText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        mLine.addView(mText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ImageView close = new ImageView(context);
         Drawable glyph = ContextCompat.getDrawable(context, R.drawable.ic_assistant_close);
         if (glyph != null) close.setImageDrawable(glyph.mutate());
@@ -88,7 +96,17 @@ public final class TipCardView extends FrameLayout {
         close.setOnClickListener(v -> onDismiss.run());
         int size = Math.round(CLOSE_DP * mDensity);
         mClose = close;
-        mCard.addView(close, new LinearLayout.LayoutParams(size, size));
+        mLine.addView(close, new LinearLayout.LayoutParams(size, size));
+        mCard.addView(mLine, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mAction = new MaterialButton(context, null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        mAction.setAllCaps(false);
+        mAction.setText(R.string.tips_home_app_action);
+        mAction.setOnClickListener(v -> onAction.run());
+        inkAction(ink);
+        mCard.addView(mAction, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
         addView(mCard, new LayoutParams(Math.round(WIDTH_DP * mDensity),
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
         mCard.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -129,13 +147,14 @@ public final class TipCardView extends FrameLayout {
     }
 
     /**
-     * Home's three hints are a card with a ×; a situation's (full screen, navigation mode) is the
+     * Home's hints are a card with a ×; a situation's (full screen, navigation mode) is the
      * prototype's pill at the top: as wide as its line, no ×, no touch, so nothing under it is
      * covered from the finger (round 4).
      */
     private void dressFor(@NonNull Tip tip) {
         boolean pill = tip.situational();
         mClose.setVisibility(pill ? GONE : VISIBLE);
+        mAction.setVisibility(tip == Tip.HOME_APP ? VISIBLE : GONE);
         mCard.setClickable(!pill);
         mText.setTextSize(pill ? 13f : 15f);
         mText.setSingleLine(pill);
@@ -147,6 +166,9 @@ public final class TipCardView extends FrameLayout {
         text.width = pill ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
         text.weight = pill ? 0f : 1f;
         mText.setLayoutParams(text);
+        ViewGroup.LayoutParams line = mLine.getLayoutParams();
+        line.width = pill ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT;
+        mLine.setLayoutParams(line);
         if (params.width != width) {
             params.width = width;
             mCard.setLayoutParams(params);
@@ -248,6 +270,7 @@ public final class TipCardView extends FrameLayout {
 
     static int copy(@NonNull Tip tip) {
         switch (tip) {
+            case HOME_APP: return R.string.tips_home_app;
             case MARK_SLIDE: return R.string.tips_mark_slide;
             case HOME_HOLD: return R.string.tips_home_hold;
             case FULL_SCREEN: return R.string.tips_full_screen;
@@ -293,6 +316,14 @@ public final class TipCardView extends FrameLayout {
         mInk = ink;
         mText.setTextColor(ink);
         mClose.setColorFilter(ColorUtils.setAlphaComponent(ink, 220));
+        inkAction(ink);
+    }
+
+    /** The button is drawn in the card's own ink: the theme's colours may not read on the glass. */
+    private void inkAction(int ink) {
+        mAction.setTextColor(ink);
+        mAction.setStrokeColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 120)));
+        mAction.setRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 40)));
     }
 
     @Override
