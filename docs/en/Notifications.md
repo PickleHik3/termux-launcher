@@ -76,7 +76,7 @@ shows a notification like this one.
 - **For a long job with the screen off,** run `termux-wake-lock` first, so that the phone does not
   sleep, and `termux-wake-unlock` when it is done. The notification stays up meanwhile, and a cup marks that
   terminal in [Overview](Panes_Windows_And_Sessions.md#overview).
-- **With Use Trmx as set to Terminal,** the notification is always there.
+- **With Use as set to Terminal only,** the notification is always there.
 
 Idle terminals have no such protection with a Home layout: when the phone runs short of memory, for a
 large game say, Android may close Trmx and the terminals with it. Run `termux-wake-lock` when you

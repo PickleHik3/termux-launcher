@@ -4,7 +4,7 @@
     <string name="tai_fn_segment_get">Holen</string>
     <string name="tai_fn_segments_desc">Zeigt, was jede Funktion nutzt, die installierten Modelle oder weitere zum Holen</string>
     <string name="tai_fn_name_assistant">Standardmodell</string>
-    <string name="tai_fn_name_voice_typing">Spracheingabe</string>
+    <string name="tai_fn_name_voice_typing">Diktat</string>
     <string name="tai_fn_name_tidy_dictation">Diktat glätten</string>
     <string name="tai_fn_name_read_aloud">Vorlesen</string>
     <string name="tai_fn_name_app_categories">App-Kategorien</string>
@@ -35,7 +35,7 @@
     <string name="tai_fn_empty_installed_summary">Hol dir ein Modell unter „Holen“ oder füge dort einen Link ein.</string>
     <string name="tai_fn_group_assistants">Assistenten</string>
     <string name="tai_fn_group_speech">Sprache</string>
-    <string name="tai_fn_group_voice">Sprachausgabe</string>
+    <string name="tai_fn_group_voice">Vorlesen</string>
     <string name="tai_fn_group_search">Suche</string>
     <string name="tai_fn_get_empty">Jedes Modell im Katalog ist installiert oder unterwegs. Füge oben einen Link ein, um ein anderes hinzuzufügen.</string>
     <string name="tai_fn_pill_suggested">Empfohlen</string>
@@ -65,7 +65,7 @@
     <string name="tai_fn_tidy_level">Glättungsstufe</string>
     <string name="tai_fn_voice_title">Stimme</string>
     <string name="tai_fn_speed_title">Tempo</string>
-    <string name="tai_fn_window_title">Fenster der Spracheingabe</string>
+    <string name="tai_fn_window_title">Diktatfenster</string>
     <string name="tai_fn_window_value">%1$d Sekunden · Ändern</string>
     <string name="tai_fn_device_tier">Stufe %1$d</string>
 </resources>

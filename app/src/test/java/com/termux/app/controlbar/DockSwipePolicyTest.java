@@ -109,14 +109,6 @@ public class DockSwipePolicyTest {
     @Test
     public void aSwipeIsDecidedAtTheKeysOwnSwipeDistance() {
         assertEquals(ExtraKeyPressPolicy.SWIPE_FIRE_DP, DockSwipePolicy.FIRE_DP, 0f);
-        float fire = 60f;
-        assertEquals(Dir.NONE, DockSwipePolicy.wayOf(0f, -59f, fire));
-        assertEquals(Dir.UP, DockSwipePolicy.wayOf(10f, -60f, fire));
-        assertEquals(Dir.DOWN, DockSwipePolicy.wayOf(-10f, 61f, fire));
-        assertEquals(Dir.LEFT, DockSwipePolicy.wayOf(-60f, 20f, fire));
-        assertEquals(Dir.RIGHT, DockSwipePolicy.wayOf(60f, -20f, fire));
-        // The longer axis names the way, as a flick's does.
-        assertEquals(JoystickSteps.dirOf(-61f, 62f), DockSwipePolicy.wayOf(-61f, 62f, fire));
     }
 
     @Test

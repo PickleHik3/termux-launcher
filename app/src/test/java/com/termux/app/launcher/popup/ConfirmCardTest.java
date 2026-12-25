@@ -54,7 +54,7 @@ public class ConfirmCardTest {
         ConfirmCard card = new ConfirmCard(root);
         int[] closed = {0};
 
-        card.show("Close top?", "Something is still running in this window.", "Cancel", "Close",
+        card.show("Close top?", "Something is still running in this window.", "Cancel", () -> { }, "Close",
             null, () -> closed[0]++);
 
         PopupWindow popup = card.popup();
@@ -79,7 +79,7 @@ public class ConfirmCardTest {
         activity.setContentView(root);
         ConfirmCard card = new ConfirmCard(root);
         int[] closed = {0};
-        card.show("Close top?", "Running.", "Cancel", "Close", null, () -> closed[0]++);
+        card.show("Close top?", "Running.", "Cancel", () -> { }, "Close", null, () -> closed[0]++);
 
         find(card.popup().getContentView(), "Cancel").performClick();
 
@@ -107,7 +107,7 @@ public class ConfirmCardTest {
         // A window low on the screen, as a pane above the Dock is.
         Rect window = new Rect(at[0] + 60, at[1] + 800, at[0] + 660, at[1] + 1200);
         ConfirmCard card = new ConfirmCard(owner);
-        card.show("Close top?", "Running.", "Cancel", "Close", window, () -> { });
+        card.show("Close top?", "Running.", "Cancel", () -> { }, "Close", window, () -> { });
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         LayerPopupWindow popup = (LayerPopupWindow) card.popup();
         View slot = popup.slotForTest();

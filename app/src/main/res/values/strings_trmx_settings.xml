@@ -13,9 +13,9 @@
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Windows, terminals and Linux apps</string>
     <string name="trmx_settings_group_ai">AI features</string>
-    <string name="trmx_settings_group_ai_summary">On-device models, voice typing, read aloud and benchmarks</string>
+    <string name="trmx_settings_group_ai_summary">On-device models, dictation, read aloud and benchmarks</string>
     <string name="trmx_settings_group_keyboard">Keyboard &amp; input</string>
-    <string name="trmx_settings_group_keyboard_summary">Keyboards, extra keys and voice input</string>
+    <string name="trmx_settings_group_keyboard_summary">Keyboards, extra keys and dictation</string>
     <string name="trmx_settings_group_system">System</string>
     <string name="trmx_settings_group_system_summary">Battery, backup, permissions, about and updates</string>
 
@@ -79,7 +79,7 @@
     <string-array name="trmx_settings_use_as_labels">
         <item>Home screen</item>
         <item>Terminal Home screen</item>
-        <item>Terminal</item>
+        <item>Terminal only</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">
         <item>Natural</item>
@@ -154,7 +154,7 @@
     <string name="trmx_settings_on">On</string>
     <string name="trmx_settings_off">Off</string>
 
-    <!-- Home under Use Trmx as Terminal. -->
+    <!-- Home under Use as Terminal only. -->
     <string name="trmx_settings_home_off">Home is off</string>
     <string name="trmx_settings_home_off_change">Change</string>
     <string name="trmx_settings_home_off_note">%1$s · Home is off</string>

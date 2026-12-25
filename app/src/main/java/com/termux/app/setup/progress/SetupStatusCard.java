@@ -119,8 +119,7 @@ public final class SetupStatusCard extends FrameLayout {
         }
         mCard.setContentDescription(SetupProgress.text(getContext(), status));
         mGlyph.setImageDrawable(tinted(status.kind == SetupStatus.Kind.ATTENTION
-            ? R.drawable.ic_rl_warning : status.kind == SetupStatus.Kind.READY
-            ? R.drawable.ic_symbol_check : R.drawable.ic_rl_download));
+            ? R.drawable.ic_rl_warning : R.drawable.ic_rl_download));
         if (getParent() == null && !open()) return;
         ink();
         place();
@@ -221,10 +220,8 @@ public final class SetupStatusCard extends FrameLayout {
                 left = Math.max(gap, Math.min(host.getWidth() - width - gap, barLeft + (bar.getWidth() - width) / 2));
                 top = barTop - gap - height;
             }
-        } else if (inRoom && mRoom.width() - 2 * gap
-                >= (mStatus.kind == SetupStatus.Kind.READY ? full : bare)) {
-            // In the top bar's free room: the words where they fit, the sign alone where not. Good
-            // news is its words: a tick on its own says nothing, so it waits for Home.
+        } else if (inRoom && mRoom.width() - 2 * gap >= bare) {
+            // In the top bar's free room: the words where they fit, the sign alone where not.
             mInTopBar = true;
             mCard.setAlpha(mPlace.topAlpha());
             width = full <= mRoom.width() - 2 * gap ? full : bare;

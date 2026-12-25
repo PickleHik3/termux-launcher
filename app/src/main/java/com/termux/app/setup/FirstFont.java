@@ -32,9 +32,9 @@ public final class FirstFont {
     /** The font there is now, whatever it is. */
     static final String KEEP = "";
     /** What a new install starts on. */
-    static final String FRESH = "jetbrains-mono";
+    static final String FRESH = "maple-mono";
     static final int FRESH_SIZE_DP = 14;
-    private static final String[] OFFERED = {FRESH, "fira-code"};
+    private static final String[] OFFERED = {FRESH, "jetbrains-mono", "fira-code"};
     /** The prefix keeps these out of a settings backup. */
     private static final String KEY_ASKED = "first_run_font_asked";
     private static final String KEY_BEFORE = "first_run_font_before";

@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
+import android.graphics.Bitmap;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -65,6 +66,9 @@ public class StackOverviewTest {
     private final java.util.Map<Long, String> mTitles = new java.util.HashMap<>();
     private final List<SavedCard> mSaved = new ArrayList<>();
     private int mSavedReads;
+    /** Reading the saved Workspaces takes its time: {@link #mRead} brings them in. */
+    private boolean mReadsLater;
+    @Nullable private Runnable mRead;
     private int mHomePage;
     private int mFullPage = -1;
     private boolean mRefuseRemoval;
@@ -195,7 +199,8 @@ public class StackOverviewTest {
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
             @Override public void savedWorkspaces(@NonNull Consumer<List<SavedCard>> onRead) {
                 mSavedReads++;
-                onRead.accept(new ArrayList<>(mSaved));
+                mRead = () -> onRead.accept(new ArrayList<>(mSaved));
+                if (!mReadsLater) mRead.run();
             }
             @Override public void openSaved(@NonNull String name) { mAsked.add("saved " + name); }
             @Override public void renameSaved(@NonNull String name, @NonNull Runnable onChanged) {
@@ -1724,6 +1729,20 @@ public class StackOverviewTest {
         collect(mSheets, v -> v instanceof WindowCard && ((WindowCard) v).showsSplit(), found);
         assertEquals("one split window", 1, found.size());
         return (WindowCard) found.get(0);
+    }
+
+    /** The saved Workspaces are read a moment after Overview is up, and the cards wear their pictures anew. */
+    @Test public void aWindowsSplitStaysWhenThePicturesAreReadAgain() {
+        splitWorkspaceOne();
+        Bitmap still = Bitmap.createBitmap(40, 80, Bitmap.Config.ARGB_8888);
+        mController.setPictures(id -> still, () -> {});
+        mReadsLater = true;
+        mController.open();
+        idle();
+        mRead.run();
+        List<View> splits = new ArrayList<>();
+        collect(mSheets, v -> v instanceof WindowShapeView && v.isShown(), splits);
+        assertEquals("the pane in front's picture is not over them all", 1, splits.size());
     }
 
     @Test public void aWindowsTitleBarCarriesTheWholeWindow() {

@@ -82,7 +82,7 @@ public final class EditSession {
         String NUMERALS_SANS = "sans";
         String NUMERALS_MONO = "mono";
 
-        /** Whether the launcher has a Home (it has none under Use Trmx as Terminal). */
+        /** Whether the launcher has a Home (it has none under Use as Terminal only). */
         boolean available();
 
         /** The portrait grid's columns, {@link #MIN_COLUMNS} to {@link #MAX_COLUMNS}. */
@@ -156,7 +156,7 @@ public final class EditSession {
         /** Moves the letters (bare, no glass) and has Home follow at once. */
         void setAzEdge(@NonNull String edge);
 
-        /** Switches Use Trmx as back to Home screen; Home comes back at once. */
+        /** Switches Use as back to Home screen; Home comes back at once. */
         void change();
     }
 

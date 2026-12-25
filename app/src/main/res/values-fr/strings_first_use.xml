@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_use_dictation_title">Dicter sur ce téléphone ?</string>
+    <string name="first_use_dictation_body">Un téléchargement de %1$s, une seule fois. Ensuite, ce que vous dites reste sur ce téléphone.</string>
+    <string name="first_use_dictation_google">Utiliser celle de Google</string>
+    <string name="first_use_dictation_other">Utiliser celle du téléphone</string>
+    <string name="first_use_dictation_never">La dictée ne fonctionne pas sur ce téléphone.</string>
+    <string name="first_use_read_aloud_title">Lire à voix haute sur ce téléphone ?</string>
+    <string name="first_use_read_aloud_body">Un téléchargement de %1$s, une seule fois. Ensuite, elle fonctionne hors ligne.</string>
+    <string name="first_use_sorting_name">Classement des applis</string>
+    <string name="first_use_sorting_download">Privé et gratuit. Télécharge %1$s une seule fois.</string>
+    <string name="first_use_sorting_key_line">Rien à télécharger. Votre liste d’applis est envoyée à ce service.</string>
+    <string name="first_use_mobile_data">Vous utilisez les données mobiles.</string>
+    <string name="first_use_coming">%1$s : téléchargement · %2$d%%</string>
+    <string name="first_use_ready">%1$s : c’est prêt</string>
+</resources>

@@ -7652,6 +7652,26 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return viewCell(cell);
     }
 
+    /** The cell of the button whose tap is {@code act}, in window px; false when the bar shows none. */
+    boolean buttonInWindow(@NonNull com.termux.app.controlbar.dock.DockAct act, @NonNull Rect out) {
+        for (int i = 0; i < mButtonItems.size() && i < mButtonCells.size(); i++) {
+            com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(i);
+            if (!item.isBlock() && act.equals(item.button().tap()))
+                return cellInWindow(viewCell(mButtonCells.get(i)), out);
+        }
+        ControlBarTool tool = ControlBarToolOrder.tool(act.value());
+        Rect cell = tool == null ? null : toolCell(tool);
+        return cell != null && cellInWindow(cell, out);
+    }
+
+    private boolean cellInWindow(@NonNull Rect cell, @NonNull Rect out) {
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        out.set(cell);
+        out.offset(at[0], at[1]);
+        return !out.isEmpty();
+    }
+
     /** Tool {@code tool}'s cell in view coordinates, whole pixels; null when the bar does not show it. */
     @Nullable
     Rect toolCell(@NonNull ControlBarTool tool) {

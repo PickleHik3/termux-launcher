@@ -46,12 +46,6 @@ final class SetupState {
         /** Opens {@code page} to change something; Done and Back return to where it was opened. */
         void change(@NonNull Class<? extends SetupSection> page);
 
-        /** The buttons' words are asked for again: the page stands, its answer changed. */
-        void buttons();
-
-        /** Opens one scene of what the launcher does. */
-        void show(@NonNull FlowScene scene);
-
         /** Whether there is a terminal yet: the installer's answer, asked each time. */
         @Nullable TerminalState terminal();
 
@@ -63,6 +57,12 @@ final class SetupState {
 
         /** Whether Android keeps the wallpaper's picture from the launcher. */
         boolean wallpaperRefused();
+
+        /** Whether practice can run on the launcher now ({@link #practise}). */
+        boolean canPractise();
+
+        /** Closes the page and starts practice on the launcher. */
+        void practise();
     }
 
     @NonNull private final Context mContext;

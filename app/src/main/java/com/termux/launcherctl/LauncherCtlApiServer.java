@@ -2425,7 +2425,7 @@ public class LauncherCtlApiServer {
         data.put("supportedEndpoints", supportedEndpoints);
         data.put("embeddingsNote", "Embeddings support is model-capability dependent; check /v1/models _capabilities for text_embeddings.");
         data.put("audioOutputNote", "/v1/audio/speech speaks with the installed voice model (KittenTTS nano, on the CPU in :tai_runtime): input (up to 4096 characters), voice (Bruno, Hugo, Jasper, Rosie or an OpenAI voice name), speed (0.5-2.0), response_format wav (whole file) or pcm (24 kHz 16-bit mono, streamed per sentence).");
-        data.put("audioInputNote", "/v1/audio/transcriptions runs the installed speech model (Parakeet or Whisper ACFT, the one voice input uses) on the CPU; multipart file (WAV or raw PCM16 16 kHz mono), model, language, prompt, response_format json|text.");
+        data.put("audioInputNote", "/v1/audio/transcriptions runs the installed speech model (Parakeet or Whisper ACFT, the one Dictation uses) on the CPU; multipart file (WAV or raw PCM16 16 kHz mono), model, language, prompt, response_format json|text.");
         data.put("imageGenerationNote", "/v1/ai/images/generations makes one image per request with an MNN diffusion model (Stable Diffusion 1.5 and Taiyi at 512x512, Sana at 256-2048 in multiples of 32): model or model_path, prompt, size, steps, seed, cfg_scale (Sana), image (Sana edit), backend opencl|cpu, memory_mode 0|1|2, output (a .png path) or b64_json, stream for progress events. The engine cannot stop mid-run; /v1/ai/images/cancel discards the result.");
         data.put("modelFormatNote", "On-device AI supports LiteRT-LM and MNN model packages only; GGUF/raw weights are not supported by this APK.");
         if (includeToken) {
@@ -2548,14 +2548,14 @@ public class LauncherCtlApiServer {
             "next result \"warm start\". --native runs LiteRT-LM's own benchmark() instead (256 prefill/256\n" +
             "decode tokens, 3 runs; LiteRT-LM models only), the call Google AI Edge Gallery's Benchmark\n" +
             "screen uses, for comparing numbers with it.\n" +
-            "tai transcribe runs the speech model voice input uses (Keyboard settings > Voice input > Speech\n" +
+            "tai transcribe runs the speech model Dictation uses (Keyboard settings > Dictation > Speech\n" +
             "model) on a WAV file (16 kHz mono PCM16 preferred; other rates are resampled) or raw PCM16\n" +
             "16 kHz mono, on the CPU in :tai_runtime, never queued behind a chat generation. --prompt\n" +
             "gives Whisper a vocabulary line to bias towards (Parakeet has no prompt); --language forces\n" +
             "an ISO 639-1 code on multilingual Whisper models (the -en models always decode English,\n" +
             "Parakeet detects the language itself).\n" +
-            "tai speak reads text aloud on the phone with the voice model (Model centre > Speech > Voice\n" +
-            "output): the text from the command line or stdin, the voice and speed from the options or\n" +
+            "tai speak reads text aloud on the phone with the voice model (Model centre > Get models >\n" +
+            "Read aloud): the text from the command line or stdin, the voice and speed from the options or\n" +
             "On-device AI settings. Speech starts after the first sentence; Ctrl-C or tai speak --stop stops it.\n" +
             "--out file.wav saves the audio instead of playing it.\n" +
             "agent | tai speak speaks piped text sentence by sentence as the lines arrive (colour codes and\n" +

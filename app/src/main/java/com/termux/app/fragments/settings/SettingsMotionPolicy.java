@@ -47,7 +47,7 @@ public final class SettingsMotionPolicy {
         if (target != null && target.editor && fromRow) return Kind.CONTAINER;
         SettingsTree.Section fromSection = SettingsTree.sectionOf(from);
         // A button on one section's page that opens another section's page (On-device AI's voice
-        // row opens Keyboard › Voice input) crosses the tree rather than going deeper.
+        // row opens Keyboard › Dictation) crosses the tree rather than going deeper.
         if (fromSection != null && target != null && target.section != fromSection) return Kind.FADE_THROUGH;
         return Kind.SHARED_AXIS;
     }

@@ -4,7 +4,7 @@
     <string name="tai_fn_segment_get">Conseguir</string>
     <string name="tai_fn_segments_desc">Muestra lo que usa cada función, los modelos instalados o los que puedes conseguir</string>
     <string name="tai_fn_name_assistant">Modelo predeterminado</string>
-    <string name="tai_fn_name_voice_typing">Escritura por voz</string>
+    <string name="tai_fn_name_voice_typing">Dictado</string>
     <string name="tai_fn_name_tidy_dictation">Pulir dictado</string>
     <string name="tai_fn_name_read_aloud">Leer en voz alta</string>
     <string name="tai_fn_name_app_categories">Categorías de apps</string>
@@ -35,7 +35,7 @@
     <string name="tai_fn_empty_installed_summary">Consigue un modelo en Conseguir o pega ahí un enlace.</string>
     <string name="tai_fn_group_assistants">Asistentes</string>
     <string name="tai_fn_group_speech">Voz</string>
-    <string name="tai_fn_group_voice">Salida de voz</string>
+    <string name="tai_fn_group_voice">Leer en voz alta</string>
     <string name="tai_fn_group_search">Búsqueda</string>
     <string name="tai_fn_get_empty">Todos los modelos del catálogo están instalados o en camino. Pega un enlace arriba para añadir otro.</string>
     <string name="tai_fn_pill_suggested">Sugerido</string>
@@ -65,7 +65,7 @@
     <string name="tai_fn_tidy_level">Nivel de pulido</string>
     <string name="tai_fn_voice_title">Voz</string>
     <string name="tai_fn_speed_title">Velocidad</string>
-    <string name="tai_fn_window_title">Ventana de la escritura por voz</string>
+    <string name="tai_fn_window_title">Ventana del dictado</string>
     <string name="tai_fn_window_value">%1$d segundos · Cambiar</string>
     <string name="tai_fn_device_tier">Nivel %1$d</string>
 </resources>

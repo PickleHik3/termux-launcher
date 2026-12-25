@@ -67,7 +67,7 @@ The first updates the Termux package environment. The second asks Android for sh
 - [The Linux display](X11_Display.md) and [Linux apps from a distro](Linux_Apps_From_A_Distro.md) and [Desktops](Desktops.md): graphical apps beside the terminal.
 - [The environment Linux apps get](Linux_Environment.md): the variables every shell and app gets, and where to put your own.
 - [On-device AI](On_Device_AI.md) and [On-device AI models](On_Device_AI_Models.md): local models, voice, the OpenAI-compatible endpoint.
-- [Voice input](Voice_Input.md) and [Text to speech](Text_To_Speech.md): dictation, cleanup, read aloud, `tai speak`.
+- [Dictation](Voice_Input.md) and [Text to speech](Text_To_Speech.md): speak instead of typing, cleanup, read aloud, `tai speak`.
 - [tlstore](Tlstore.md): the tool store (fastfetch, sigye, kitten, coding agents, btop).
 - [Permissions and Shizuku](Shizuku.md): what each permission is for, and the privileged backend.
 

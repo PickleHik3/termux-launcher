@@ -27,7 +27,6 @@ import java.util.List;
 final class DockSection implements SetupSection {
 
     @Nullable private LinearLayout mList;
-    @Nullable private FlowPreview mPreview;
     @Nullable private android.app.Dialog mApps;
 
     @Override
@@ -46,20 +45,11 @@ final class DockSection implements SetupSection {
         FlowPicks picks = state.picks();
         LinearLayout page = FlowRows.page(context);
         SetupUi.headline(page, R.string.flow_dock_name, 32f);
-        FlowPreview preview = new FlowPreview(context, state, state.useAs().showsHomePage()
-            ? FlowPreview.Place.HOME : FlowPreview.Place.WORKSPACE);
-        mPreview = preview;
-        // As tall as it needs: filling the page, it would push the rows down under the finger as the
-        // list gets shorter.
-        page.addView(preview, SetupUi.matchWrap(SetupUi.dp(context, 16)));
         // Someone's own Home is theirs to arrange there; only a new one starts with these.
         if (state.newHome() && state.useAs().showsHomePage()) {
             FlowRows.Row start = FlowRows.row(FlowRows.section(page, 0), R.string.flow_dock_home,
                 R.string.flow_dock_home_line);
-            start.withSwitch(picks.homeStart, (button, on) -> {
-                picks.homeStart = on;
-                preview.refresh();
-            });
+            start.withSwitch(picks.homeStart, (button, on) -> picks.homeStart = on);
             start.onTap(() -> {
                 if (start.toggle != null) start.toggle.toggle();
             });
@@ -123,7 +113,6 @@ final class DockSection implements SetupSection {
     private void changed(@NonNull Context context, @NonNull SetupState state, boolean moved) {
         if (!moved) return;
         fill(context, state);
-        if (mPreview != null) mPreview.refresh();
     }
 
     private void pickApp(@NonNull Context context, @NonNull SetupState state) {
@@ -150,7 +139,6 @@ final class DockSection implements SetupSection {
     @Override
     public void onHidden() {
         mList = null;
-        mPreview = null;
         if (mApps != null) mApps.dismiss();
         mApps = null;
     }

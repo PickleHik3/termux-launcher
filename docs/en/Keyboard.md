@@ -52,7 +52,7 @@ your system keyboard in other apps is unchanged.
 | Space bar | down | Previous layout in your layout cycle |
 | Key right of the space bar | up, down, left, right | Arrow keys |
 | Key right of the space bar | up-left / up-right / down-left / down-right | Home / Page Up / Page Down / End |
-| Enter | up | Voice input (see [Voice input](Voice_Input.md)) |
+| Enter | up | Dictation (see [Dictation](Voice_Input.md)) |
 
 Shift's up-right swipe is Caps Lock and Backspace's is Delete.
 

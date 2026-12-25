@@ -75,7 +75,7 @@
     <string name="settings_keyboard_sub_layout_summary">Extra keys and documentation</string>
     <string name="settings_keyboard_sub_typing_title">Typing and feedback</string>
     <string name="settings_keyboard_sub_typing_summary">Touch accuracy, sound and key preview</string>
-    <string name="settings_keyboard_sub_voice_title">Voice input</string>
+    <string name="settings_keyboard_sub_voice_title">Dictation</string>
     <string name="settings_keyboard_sub_voice_summary">Speech and dictation cleanup</string>
     <string name="settings_keyboard_sub_hardware_title">Hardware keyboard</string>
     <string name="settings_keyboard_sub_hardware_summary">Visibility and language shortcut</string>

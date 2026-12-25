@@ -119,6 +119,14 @@ public class TrmxSettingsIndexTest {
         assertTrue(readAloud.breadcrumb, readAloud.breadcrumb.startsWith("AI"));
     }
 
+    /** A page keeps answering to the names it had, which people learned and still type. */
+    @Test
+    public void dictationIsFoundByItsOldNames() {
+        TrmxSettingsSearch search = TrmxSettingsIndex.build(context);
+        for (String name : new String[] {"dictation", "voice input", "voice typing", "dictate"})
+            assertTrue(name, first(search, name).page.endsWith("KeyboardVoicePreferencesFragment"));
+    }
+
     @Test
     public void retiredRowsAreNotFound() {
         TrmxSettingsSearch search = TrmxSettingsIndex.build(context);

@@ -43,7 +43,7 @@
     <string name="setting_key_haptics_line">Vibriert kurz bei jeder gedrückten Taste.</string>
     <string name="setting_dock_names_name">Tastennamen</string>
     <string name="setting_dock_names_line">Zeigt unter jedem Symbol im Dock einen kleinen Namen.</string>
-    <string name="setting_use_as_name">Trmx verwenden als</string>
+    <string name="setting_use_as_name">Verwenden als</string>
     <string name="setting_use_as_line">Ob Trmx dein Startbildschirm mit Home-Seiten ist, dein Startbildschirm, der mit einem Terminal öffnet, oder ein Terminal, das mit seinen Fenstern öffnet.</string>
     <string name="setting_reduce_idle_line">Der Launcher tut im Hintergrund weniger, während du ihn nicht benutzt.</string>
     <string name="setting_show_in_recents_line">Hält den Launcher unter „Letzte Apps“, während eine andere App dein Startbildschirm ist.</string>

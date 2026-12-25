@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a feature asks the first time it is used, when its model is not on the phone yet. -->
+<resources>
+    <string name="first_use_dictation_title">Dictate on this phone?</string>
+    <string name="first_use_dictation_body">A %1$s download, once. After that, what you say stays on this phone.</string>
+    <string name="first_use_dictation_google">Use Google\'s</string>
+    <string name="first_use_dictation_other">Use the phone\'s</string>
+    <string name="first_use_dictation_never">Dictation doesn\'t run on this phone.</string>
+    <string name="first_use_read_aloud_title">Read aloud on this phone?</string>
+    <string name="first_use_read_aloud_body">A %1$s download, once. After that, it works offline.</string>
+    <string name="first_use_sorting_name">App sorting</string>
+    <string name="first_use_sorting_download">Private and free. Downloads %1$s once.</string>
+    <string name="first_use_sorting_key_line">Nothing to download. Your app list goes to that service.</string>
+    <string name="first_use_mobile_data">You\'re on mobile data.</string>
+    <!-- Dictation is downloading · 40% -->
+    <string name="first_use_coming">%1$s is downloading · %2$d%%</string>
+    <string name="first_use_ready">%1$s is ready</string>
+</resources>

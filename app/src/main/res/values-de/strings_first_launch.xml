@@ -2,7 +2,6 @@
 <resources>
     <string name="first_launch_showcase_name">Willkommen</string>
     <string name="first_launch_showcase_continue">Los geht’s</string>
-    <string name="first_launch_layout_name">Anordnung</string>
     <string name="first_launch_terminal_name">Terminal</string>
     <string name="first_launch_getting_around_name">Zurechtfinden</string>
     <string name="first_launch_look_name">Darstellung</string>
@@ -10,12 +9,10 @@
     <string name="first_launch_look_line_updater">Das ersetzt dein jetziges Aussehen. Glas, Ecken und Tönung beginnen neu mit dem gewählten Look. Hintergrundbild, Seiten und Anordnungen bleiben.</string>
     <string name="first_launch_look_wallpaper">Hintergrundbild unscharf zeichnen</string>
     <string name="first_launch_look_wallpaper_line">Android fragt zuerst nach Speicherzugriff. Ohne ihn bleiben die Leisten schlicht.</string>
-    <string name="first_launch_look_font">Schriftart</string>
     <string name="first_launch_look_text_size">Textgröße</string>
     <string name="first_launch_look_text_size_value">Textgröße · %1$d dp</string>
     <string name="first_launch_look_font_android">Android Monospace</string>
     <string name="first_launch_look_font_now">Deine jetzige Schrift</string>
-    <string name="first_launch_look_font_download">Ein Muster. Die Schrift wird nach der Einrichtung heruntergeladen, %1$s.</string>
     <string name="first_launch_look_picture">Hintergrundbild</string>
     <string name="first_launch_look_foot">Du kannst es jederzeit unter „Darstellung“ ändern.</string>
     <string name="first_launch_review_name">Übersicht</string>
@@ -24,10 +21,7 @@
     <string name="first_launch_review_linux_account">Dein Linux braucht einen Benutzernamen und ein Passwort.</string>
     <string name="first_launch_review_under_way">Läuft gerade</string>
     <string name="first_launch_review_installs">Wird installiert, wenn du fertig bist</string>
-    <string name="first_launch_review_installs_none">Nichts zu installieren</string>
     <string name="first_launch_review_total">Etwa %1$s herunterzuladen</string>
     <string name="first_launch_review_total_at_least">Mindestens %1$s herunterzuladen</string>
     <string name="first_launch_review_follow_line">Du kannst Trmx nutzen, während das installiert wird.</string>
-    <string name="first_launch_review_choices">Deine Auswahl</string>
-    <string name="first_launch_review_shell_installs">Das jetzt offene Terminal bleibt, wie es ist; neue nutzen sie, sobald sie installiert ist.</string>
 </resources>

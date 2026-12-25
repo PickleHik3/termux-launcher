@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="film_tiling">Mosaïque</string>
+    <string name="film_tiling_line">Ouvrez un terminal, il trouve sa place tout seul.</string>
+    <string name="film_tiling_share_line">Faites glisser un espace et ils se le partagent.</string>
+    <string name="film_tiling_push_line">Ou laissez celui d’à côté garder sa taille.</string>
+    <string name="film_floating">Flottant</string>
+    <string name="film_floating_line">Détachez-en un. Il reste avec vous, même sur l’accueil.</string>
+    <string name="film_screens">CRT et TFT</string>
+    <string name="film_screens_line">Donnez-lui l’allure d’un vieil écran.</string>
+    <string name="film_pictures">Images</string>
+    <string name="film_pictures_line">Voyez les images directement dans le terminal.</string>
+    <string name="film_linux">Applis Linux</string>
+    <string name="film_linux_line">Lancez des applis Linux de bureau à côté.</string>
+    <string name="film_voice">Voix</string>
+    <string name="film_voice_line">Parlez, il écrit. Sélectionnez du texte, il vous le lit.</string>
+    <string name="film_sorting">Classer les applis</string>
+    <string name="film_sorting_line">L’IA de votre téléphone classe vos applis.</string>
+</resources>

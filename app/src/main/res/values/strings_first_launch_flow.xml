@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The first launch: its pages, the scenes they show and what the last one says. -->
+    <!-- The first launch: its pages and what the last one says. The films' words are in strings_first_launch_films.xml. -->
     <string name="flow_wordmark" translatable="false">Trmx</string>
     <string name="flow_progress">%1$d / %2$d</string>
     <string name="flow_progress_spoken">Step %1$d of %2$d: %3$s</string>
@@ -10,37 +10,42 @@
     <string name="flow_details">Details</string>
 
     <string name="flow_welcome_title">Your phone.\n<i>Your terminal.</i></string>
-    <string name="flow_welcome_line">A home screen with a real terminal one swipe away.</string>
-    <string name="flow_welcome_swipe_up">Swipe up on the Dock</string>
-    <string name="flow_welcome_swipe_down">Swipe down on the Dock</string>
-    <string name="flow_welcome_back_up">This is a Workspace. Swipe up to go Home</string>
-    <string name="flow_welcome_back_down">This is a Workspace. Swipe down to go Home</string>
 
-    <string name="flow_layout_title">Choose where to <i>start.</i></string>
-    <string name="flow_layout_home">Home first</string>
-    <string name="flow_layout_home_line">Opens Home, with Workspaces a swipe away.</string>
-    <string name="flow_layout_terminal_home">Terminal first</string>
-    <string name="flow_layout_terminal_home_line">Opens a terminal, with Home a swipe away.</string>
-    <string name="flow_layout_terminal">Terminal only</string>
-    <string name="flow_layout_terminal_line">Opens a terminal. There is no Home.</string>
+    <!-- Use as: what the Home button opens. "Up" and "down" are the way the finger moves on the Dock. -->
+    <string name="flow_use_as_title">Use <i>as</i></string>
+    <string name="flow_use_as_home_line_up">The Home button opens your Home page. Swipe up on the Dock for your terminals.</string>
+    <string name="flow_use_as_home_line_down">The Home button opens your Home page. Swipe down on the Dock for your terminals.</string>
+    <string name="flow_use_as_terminal_home_line_up">The Home button opens your terminals. Swipe up on the Dock for your Home page.</string>
+    <string name="flow_use_as_terminal_home_line_down">The Home button opens your terminals. Swipe down on the Dock for your Home page.</string>
+    <string name="flow_use_as_terminal_line">The Home button keeps your old launcher. You open Trmx like any other app.</string>
 
-    <string name="flow_features_name">What it can do</string>
-    <string name="flow_features_title">What it can <i>do.</i></string>
-    <string name="flow_feature_tiling">Tiling</string>
-    <string name="flow_feature_tiling_line">New terminals take their place by themselves. Drag an edge to resize them.</string>
-    <string name="flow_feature_floating">Floating terminals</string>
-    <string name="flow_feature_floating_line">A terminal can float over Home or over other terminals. Drag it where you like.</string>
-    <string name="flow_feature_screens">CRT and TFT</string>
-    <string name="flow_feature_screens_line">Give your terminals the look of an old CRT or a TFT screen.</string>
-    <string name="flow_feature_pictures">Pictures</string>
-    <string name="flow_feature_pictures_line">Pictures open right in the terminal, with kitty graphics on libghostty.</string>
-    <string name="flow_feature_linux">Linux apps</string>
-    <string name="flow_feature_linux_line">Desktop Linux apps open in windows beside your terminals.</string>
-    <string name="flow_feature_on_device">Voice and AI</string>
-    <string name="flow_feature_on_device_line">Speak instead of typing, hear text read aloud and sort your apps, all on this phone.</string>
-    <string name="flow_feature_add">Add it under Extras.</string>
-    <string name="flow_scene_play_named">Play: %1$s</string>
-    <string name="flow_look_value">%1$s · %2$d dp</string>
+    <string name="flow_text_name">Terminal text</string>
+    <string name="flow_text_title">Terminal <i>text</i></string>
+    <!-- A font and its size: "Maple Mono, 14 dp". -->
+    <string name="flow_text_value">%1$s, %2$d\u00A0dp</string>
+    <!-- %1$s is a size, %2$s the font the terminals wear now. -->
+    <string name="flow_text_download">The font downloads after setup, %1$s. Until then your terminals use %2$s.</string>
+
+    <string name="flow_ai_name">AI</string>
+    <string name="flow_ai_title">AI, <i>your way</i></string>
+    <string name="flow_ai_line">It answers questions, tidies up what you dictate and sorts your apps.</string>
+    <string name="flow_ai_phone">On this phone</string>
+    <string name="flow_ai_phone_line">Private and free. Downloads %1$s after setup.</string>
+    <string name="flow_ai_phone_here">Private and free. Already on this phone.</string>
+    <string name="flow_ai_phone_memory">This phone has too little memory for it.</string>
+    <string name="flow_ai_key">With a free key</string>
+    <string name="flow_ai_key_line">From Groq, OpenRouter, NVIDIA or Google. What you ask goes to them.</string>
+    <string name="flow_ai_key_paste">Tap to paste your key</string>
+    <string name="flow_ai_none">Not now</string>
+    <string name="flow_ai_none_line">Nothing downloads. Settings has it later.</string>
+    <string name="flow_ai_foot">Dictation and Read aloud run on this phone. They ask the first time you use them.</string>
+
+    <!-- Linux apps, as a choice on the last page reads. -->
+    <string name="flow_linux_on">On</string>
+    <string name="flow_linux_off">Off</string>
+    <string name="flow_linux_installing">Installing</string>
+    <string name="flow_linux_install">Install when setup ends</string>
+
     <string name="flow_look_own">Your own</string>
     <!-- The pictures that come with the app; their names are the same in every language. -->
     <string name="trmx_wallpaper_ridge" translatable="false">Ridge</string>
@@ -52,8 +57,6 @@
     <string name="flow_wallpaper_photo">Photo</string>
     <string name="flow_wallpaper_own">Your own</string>
     <string name="flow_wallpaper_phone">Phone’s</string>
-    <string name="flow_terminal_foot">You can switch shells later with chsh, and change the terminal engine in Settings.</string>
-
     <string name="flow_dock_name">Dock</string>
     <string name="flow_dock_none">No pinned apps</string>
     <string name="flow_dock_home">Cards and a terminal</string>
@@ -64,18 +67,13 @@
     <string name="flow_dock_later">Move %1$s later</string>
     <string name="flow_dock_remove">Unpin %1$s</string>
     <string name="flow_dock_foot">Pinned apps stay where you put them. Frequent apps are separate and change as you use your phone.</string>
-    <string name="flow_dock_letters" translatable="false">A B C D E F G H I J K L M N O P Q R S T U V W X Y Z</string>
 
-    <string name="flow_extras_name">Extras</string>
-    <string name="flow_extras_line">None of this is needed to start. Settings has all of it later.</string>
+    <string name="flow_extras_name">Home extras</string>
+    <string name="flow_extras_line">None of this is needed to start.</string>
     <string name="flow_extras_none">None</string>
-    <string name="flow_extras_home">Home shortcuts</string>
     <string name="flow_extras_sleep">Double tap to sleep</string>
     <string name="flow_extras_sleep_line">Double tap an empty part of Home to turn the screen off.</string>
     <string name="flow_access_sleep_line">Turn on Trmx under Accessibility. It is used only to turn the screen off and open the notification shade.</string>
-    <string name="flow_extras_tools">Terminal tools</string>
-    <string name="flow_extras_android">Android shell tools</string>
-    <string name="flow_extras_android_line">Commands for the clipboard, notifications, sensors and more. Replaces the need for Termux:API.</string>
 
     <string name="flow_review_title">Ready when <i>you are.</i></string>
     <string name="flow_review_title_preparing">Almost <i>there.</i></string>
@@ -86,7 +84,7 @@
     <string name="flow_review_failed_home">It could not be set up. Home works without it, and you can try again now or later.</string>
     <string name="flow_review_failed">It could not be set up. Check your connection and free space, then try again.</string>
     <string name="flow_review_unsupported">This phone can’t run it. Details says why.</string>
-    <string name="flow_review_starts">Starts with</string>
+    <string name="flow_review_foot">Anything can be changed later in Settings.</string>
     <string name="flow_review_access">For what you chose</string>
     <string name="flow_review_home_app_line">Home still opens another launcher</string>
     <string name="flow_review_choose">Choose</string>
@@ -95,9 +93,6 @@
     <string name="flow_review_open_anyway">Open anyway</string>
     <string name="setup_progress_waits_terminal">%1$s waits for the terminal</string>
 
-    <string name="flow_scene_store_title">Find more tools</string>
-    <string name="flow_store_offer">See what you can install.</string>
-    <string name="flow_scene_store_line">Type tlstore in a terminal to browse and install them.</string>
     <plurals name="flow_dock_count">
         <item quantity="one">%d pinned app</item>
         <item quantity="other">%d pinned apps</item>

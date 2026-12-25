@@ -181,7 +181,7 @@ and the session actions are gone; a key naming one does nothing.
 ### Keyboard
 <!-- asked: how do I show the on screen keyboard | the keyboard will not hide when I tap away | show keyboard -->
 
-Most of these need the built-in keyboard; **Keyboard on/off**, **Dictate** and **Mouse mode** do
+Most of these need the built-in keyboard; **Keyboard on/off**, **Dictation** and **Mouse mode** do
 not.
 
 | Id | Title | Arguments | Default shortcut |
@@ -194,7 +194,7 @@ not.
 | `keyboard.toggle_enabled` | Keyboard on/off |  |  |
 | `keyboard.cycle_layout` | Cycle keyboard layout | `direction`: `forward` (default), `backward` |  |
 | `keyboard.select_layout` | Switch keyboard layout | `layout`: a layout id such as `latn_dvorak`, or `main` for your `layout.xml` (required) |  |
-| `voice.dictate` | Dictate |  |  |
+| `voice.dictate` | Dictation |  |  |
 | `mouse.toggle` | Mouse mode |  |  |
 
 ### Wall
