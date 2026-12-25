@@ -213,6 +213,9 @@ public final class ControlBarLayout {
     private boolean mFullScreen;
     /** The stack's translation on the last frame it was drawn: what the bar rides on. */
     private float mStackTranslationPx;
+    /** Android's keyboard on that frame, from where the host is laid out for it, and what the host is shorter by. */
+    private float mImeLiftPx;
+    private int mImeTakePx;
     /** The bar's last ride, px from where it is laid out. */
     private float mRideTyPx;
     /** How far edit mode lifts the bar above its strip, px; 0 at rest. */
@@ -900,7 +903,18 @@ public final class ControlBarLayout {
      * out after this frame; the ride draws it right meanwhile.
      */
     public void ride(float translationPx) {
+        ride(translationPx, 0f, 0);
+    }
+
+    /**
+     * The same while Android's keyboard moves. The host is laid out for the keyboard's end from the
+     * first frame, {@code imeTakePx} shorter with it up, and the keyboard is drawn {@code imeLiftPx}
+     * above that: less than 0 as it comes, more as it goes. The bar stands on it either way.
+     */
+    public void ride(float translationPx, float imeLiftPx, int imeTakePx) {
         mStackTranslationPx = translationPx;
+        mImeLiftPx = imeLiftPx;
+        mImeTakePx = imeTakePx;
         if (mLauncher.launcherKeyboardShown() != mTypingSeen) {
             mTypingSeen = mLauncher.launcherKeyboardShown();
             post();
@@ -948,11 +962,17 @@ public final class ControlBarLayout {
             drawn = drawnStack - Math.max(held, floor);
         }
         int floor = drawnFloorPx();
+        float lift = mLauncher.stack().held() ? 0f : mImeLiftPx;
+        float below = ControlBarPlacement.imeBelowPx(drawnStack, drawn, lift);
+        // It sinks no further than where it stands with that keyboard away: the host's own bottom then.
+        float sunk = Math.min(below, mImeTakePx);
+        float stood = ControlBarPlacement.onImeTranslationPx(drawnStack, drawn, lift);
         mDrawnBottomAbovePx = ControlBarPlacement.bottomAbovePx(floor,
-            ControlBarPlacement.drawnStackPx(drawnStack, drawn), gap);
-        syncFoot(mDrawnBottomAbovePx, ControlBarPlacement.drawnStackPx(drawnStack, drawn));
+            ControlBarPlacement.drawnStackPx(drawnStack, stood), gap) - sunk;
+        // From there down to the keyboard, which is lower yet as it starts.
+        syncFoot(mDrawnBottomAbovePx + below, ControlBarPlacement.drawnStackPx(drawnStack, stood));
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
-            floor, drawnStack, drawn, gap);
+            floor, drawnStack, stood, gap) + sunk;
         mBar.ride(mRideTyPx);
         View handle = mBar.handleView();
         mBar.rideHandle(handle.getHeight() <= 0 ? 0f : FullScreenHandle.rideTyPx(hostBottom() - handle.getBottom(),
@@ -981,9 +1001,12 @@ public final class ControlBarLayout {
     private void rideSearch(float drawn) {
         View strip = mSearch;
         if (strip == null) return;
+        int stack = stackDrawnPx();
+        float lift = mLauncher.stack().held() ? 0f : mImeLiftPx;
         float ty = !mBar.form().ridesKeyboard() || strip.getHeight() <= 0 ? 0f
-            : ControlBarPlacement.rideTyPx(hostBottom() - strip.getBottom(), floorPx(),
-                stackDrawnPx(), drawn, mSearchGapPx);
+            : ControlBarPlacement.rideTyPx(hostBottom() - strip.getBottom(), floorPx(), stack,
+                ControlBarPlacement.onImeTranslationPx(stack, drawn, lift), mSearchGapPx)
+                + Math.min(ControlBarPlacement.imeBelowPx(stack, drawn, lift), mImeTakePx);
         if (strip.getTranslationY() != ty) strip.setTranslationY(ty);
     }
 
@@ -1111,7 +1134,7 @@ public final class ControlBarLayout {
     /** The bar, the stack or the host was laid out again: the bar rides the stack's last frame from there. */
     private void rideAgain() {
         if (mBar.view().getHeight() <= 0 && mSearch == null) return;
-        ride(mStackTranslationPx);
+        ride(mStackTranslationPx, mImeLiftPx, mImeTakePx);
     }
 
     /**

@@ -2252,7 +2252,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxActivityBottomSpaceView = findViewById(R.id.activity_termux_bottom_space_view);
         mTermuxActivityRootView.setOnApplyWindowInsetsListener(new TermuxActivityRootView.WindowInsetsListener());
         View content = findViewById(android.R.id.content);
-        com.termux.app.place.SystemImeAnimation.install(content, mImeRide,
+        com.termux.app.place.SystemImeAnimation imeAnimation = com.termux.app.place.SystemImeAnimation.install(content, mImeRide,
             new com.termux.app.place.SystemImeAnimation.Host() {
                 @Override public int laidForImePx() { return mLastDispatchedImeBottomPx; }
                 @Override public void writeRide(int offsetPx) { applyDockImeOffset(offsetPx); }
@@ -2303,6 +2303,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mImeRide.owns(), imeBottomPx));
             if (imeBottomPx != mLastDispatchedImeBottomPx) {
                 mLastDispatchedImeBottomPx = imeBottomPx;
+                imeAnimation.laidOut();
                 // The popups in the layer stand above the keyboard; placed after this dispatch.
                 com.termux.app.launcher.popup.LayerPopups popups =
                     com.termux.app.launcher.popup.LayerPopups.of(v);
@@ -8837,7 +8838,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mLastWallPage == com.termux.app.page.PageKind.HOME;
         }
         @Override public void drawn(float translationPx) {
-            if (mControlBarLayout != null) mControlBarLayout.ride(translationPx);
+            if (mControlBarLayout != null)
+                mControlBarLayout.ride(translationPx, mDockImeLiftPx, systemImeTakePx());
         }
         @Override public boolean othersOwnContainer() {
             return mSheets.isAppDrawerEngaged() || mPicker.isOpen();
