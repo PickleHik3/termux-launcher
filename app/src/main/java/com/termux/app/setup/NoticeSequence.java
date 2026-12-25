@@ -11,6 +11,7 @@ public final class NoticeSequence {
     public enum Next {
         NONE,
         RESET_CARD,
+        GLASS_NUDGE,
         EXTRA_KEYS_NOTICE
     }
 
@@ -18,9 +19,10 @@ public final class NoticeSequence {
     private boolean mEditorSeen;
     private boolean mHeldForDockEditor;
 
-    /** What to show when Home comes to the front: the reset card first, else the notice. */
-    public static Next onHomeArrival(boolean resetCardDue, boolean extraKeysNoticeDue) {
+    /** What to show when Home comes to the front: the reset card first, then the nudge, then the notice. */
+    public static Next onHomeArrival(boolean resetCardDue, boolean glassNudgeDue, boolean extraKeysNoticeDue) {
         if (resetCardDue) return Next.RESET_CARD;
+        if (glassNudgeDue) return Next.GLASS_NUDGE;
         return extraKeysNoticeDue ? Next.EXTRA_KEYS_NOTICE : Next.NONE;
     }
 

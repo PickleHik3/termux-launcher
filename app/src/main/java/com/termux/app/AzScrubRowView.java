@@ -81,6 +81,8 @@ public final class AzScrubRowView extends AppCompatTextView {
     // and how much of it is drawn are GlassInk's answer, not a constant.
     private final Paint letterOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect glyphRect = new Rect();
+    /** What the bar lets show of the letters ({@link #getClipBounds}). */
+    private final Rect mShown = new Rect();
     private final Paint.FontMetrics letterFontMetrics = new Paint.FontMetrics();
     private final int[] locationOnScreen = new int[2];
     /**
@@ -856,6 +858,9 @@ public final class AzScrubRowView extends AppCompatTextView {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        // Letters cut away (scrolled out of a side Dock, or under the keyboard) leave a touch there to what shows.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && getClipBounds(mShown)
+            && !mShown.contains((int) event.getX(), (int) event.getY())) return false;
         if (callback == null) return super.onTouchEvent(event);
         int fadeAction = event.getActionMasked();
         if (fadeAction == MotionEvent.ACTION_DOWN) {

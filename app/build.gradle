@@ -828,6 +828,19 @@ tasks.withType(Test).configureEach {
     }
 }
 
+// Gradle packs a build cache entry under one lock for the whole machine, and a build that waits 60 s for that lock
+// fails. These four made 86% of the packing, and 2 to 9% of their entries were ever read again. So a checkout uses the
+// cache for them once, to start from the merge gate's build, and then keeps its own output. The gate (SHARE_BUILD=1)
+// always shares.
+def bigOutputs = [compileDebugJavaWithJavac: 'javac/debug', compileDebugUnitTestJavaWithJavac: 'javac/debugUnitTest',
+                  dexBuilderDebug: 'project_dex_archive/debug', mergeProjectDexDebug: 'dex/debug/mergeProjectDexDebug']
+if (System.getenv('SHARE_BUILD') != '1') {
+    tasks.matching { bigOutputs.containsKey(it.name) }.configureEach { task ->
+        if (new File(buildDir, "intermediates/${bigOutputs[task.name]}").exists())
+            task.outputs.doNotCacheIf('this checkout has its own output already') { true }
+    }
+}
+
 if (findProject(":x11-server:loader") != null) {
     def loaderProject = project(":x11-server:loader")
     def loaderAssetsDir = new File(buildDir, "generated/x11LoaderAssets")

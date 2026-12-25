@@ -106,6 +106,20 @@ public final class DockSwipePolicy {
         return pagedRow && sideways(way) ? Answer.TODAY : Answer.NAVIGATE;
     }
 
+    /**
+     * Whether a swipe going {@code way} scrolls a side Dock with more buttons than it has room for
+     * ({@link RailScroll}). Up and down it does, wherever it starts, and never moves the screen: not
+     * from the four-arrow button or the window marks either, which fill a short Dock whole as they pass.
+     * Only Home's page numbers with more past an end ({@code onNumbers}) slide themselves. A button's own
+     * swipe-up waits until nothing is left past the bottom ({@code moreBelow}): a Dock full of keys that
+     * have one could not be scrolled at all.
+     */
+    static boolean scrolls(boolean onNumbers, boolean ownSwipeUp, boolean moreBelow,
+                           @NonNull JoystickSteps.Dir way) {
+        if (way == JoystickSteps.Dir.NONE || sideways(way) || onNumbers) return false;
+        return way != JoystickSteps.Dir.UP || !ownSwipeUp || moreBelow;
+    }
+
     static boolean sideways(@NonNull JoystickSteps.Dir way) {
         return way == JoystickSteps.Dir.LEFT || way == JoystickSteps.Dir.RIGHT;
     }
