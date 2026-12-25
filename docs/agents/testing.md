@@ -45,6 +45,16 @@ What the emulator cannot tell you:
 - **Dialogs.** A UI-bounds dump does not see dialog windows; screenshot and tap fresh coordinates.
 - **Microphone.** There is none; voice checks need pong.
 
+## When a check needs pong
+
+A check goes on an emulator: `office` or `omen`, which have a real GPU, or a local one. Pong is the
+developer's own phone and is often in use, so it is for what only a phone shows (the list above).
+
+1. Ask the developer for it: the check, why an emulator cannot show it, and how long it takes. They
+   decide. When a plan names phone checks, ask before its first step, not at the end.
+2. No answer yet, a no, or pong in use: do the check on `office` or `omen`, go on with the work, and
+   say in the report what that leaves unseen.
+
 ## Pong rounds
 
 Until the next release ships (the developer set this on 2026-11-18):
