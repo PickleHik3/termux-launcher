@@ -861,6 +861,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private float mPageFrom;
     @Nullable private ValueAnimator mPressAnimator;
     @Nullable private ValueAnimator mPageAnimator;
+    @NonNull private final PageLineLight mPageLineLight = new PageLineLight(this);
     @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
     /** An app page settling after a swipe: emphasized decelerate (board "Motion", #485). */
     @NonNull private final PathInterpolator mPageEase = new PathInterpolator(
@@ -6473,7 +6474,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
-        if (mDeckShown && !deckEmpty) mDeckDrawer.drawPageLine(canvas, mDeck, mPagePos);
+        if (mDeckShown && !deckEmpty) mDeckDrawer.drawPageLine(canvas, mDeck, mPagePos, mPageLineLight.level());
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
@@ -7753,6 +7754,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mSystemWatch.stop();
         if (mPressAnimator != null) mPressAnimator.cancel();
         stopPageAnimation();
+        mPageLineLight.reset();
         // A turn's settle or dots fade ends with the view: nothing runs on a detached one.
         stopTurn();
         mPagePos = mAppPage;
@@ -8406,6 +8408,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mDeckShown;
     }
 
+    /** How much of the page line's light shows now, for tests. */
+    @androidx.annotation.VisibleForTesting
+    float pageLineLevel() {
+        return mPageLineLight.level();
+    }
+
     /** The pressed app's scale now, for tests. */
     float pressScale() {
         return mPressScale;
@@ -8413,6 +8421,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Brings app page {@code page} in front: settling over the swipe's time, or at once. */
     void setAppPage(int page, boolean animate) {
+        // Every swipe on the deck ends here, a cancelled one too.
+        mPageLineLight.release();
         if (!mDeckShown) {
             mAppPage = Math.max(0, page);
             mPagePos = mAppPage;
@@ -8421,6 +8431,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         int target = Math.max(0, Math.min(mDeck.pages - 1, page));
         boolean changed = target != mAppPage;
         mAppPage = target;
+        if (changed && animate) {
+            mPageLineLight.hold();
+            mPageLineLight.release();
+        }
         placeVisiblePinned();
         mAccess.invalidateRoot();
         if (!animate || ReducedMotion.isEnabled(getContext()) || mPagePos == target) {
@@ -8440,6 +8454,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         stopPageAnimation();
         mPagePos = mAppPage;
         mPaging = true;
+        mPageLineLight.hold();
         mPageStartX = x;
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
     }
