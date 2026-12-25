@@ -1374,20 +1374,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** Where this view was laid out last, px from its parent's left, and how far it has gone since the frames were told. */
     private int mLaidLeft;
     private int mMovedPx;
-    @NonNull private final android.view.ViewTreeObserver.OnPreDrawListener mMoved =
-        new android.view.ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                getViewTreeObserver().removeOnPreDrawListener(this);
-                int px = mMovedPx;
-                mMovedPx = 0;
-                for (int i = 0; i < mSlides.size(); i++) {
-                    LandingSlide slide = mSlides.get(i);
-                    if (slide.full()) slide.page.viewMoved(slide, px);
-                }
-                return true;
-            }
-        };
+    @NonNull private final com.termux.app.terminal.PreDrawHook mMoved =
+        new com.termux.app.terminal.PreDrawHook(this, this::tellMoved);
+
+    /** The frames on their way to or from full screen are told how far the view has gone, once. */
+    private void tellMoved() {
+        mMoved.setOn(false);
+        int px = mMovedPx;
+        mMovedPx = 0;
+        for (int i = 0; i < mSlides.size(); i++) {
+            LandingSlide slide = mSlides.get(i);
+            if (slide.full()) slide.page.viewMoved(slide, px);
+        }
+    }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
@@ -1395,7 +1394,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mMovedPx += getLeft() - mLaidLeft;
         mLaidLeft = getLeft();
         // Its pane is on its way to or from full screen: put right before this pass is drawn, not inside it.
-        if (mMovedPx != 0) getViewTreeObserver().addOnPreDrawListener(mMoved);
+        if (mMovedPx != 0) mMoved.setOn(true);
         mListener.onRoomChanging();
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
         placePinned();
