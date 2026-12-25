@@ -146,6 +146,11 @@ public final class LivePicture implements GlassPicture {
     /** The views the local layer was recorded from, and where the surface stood then. */
     @NonNull final ArrayList<View> mRecordedLocal = new ArrayList<>();
     @NonNull final Matrix mLocalMatrix = new Matrix();
+    /**
+     * For a surface on a page: its place over the views of that page in the local layer, in the
+     * outermost one's parent, when it was recorded. Identity with none of them beneath it.
+     */
+    @NonNull final Matrix mLocalOnPage = new Matrix();
     /** What {@link #mGround} draws now: the frame, its rect in the root, the scene's publish. */
     @Nullable private Bitmap mGroundFrame;
     @NonNull private final Rect mGroundRect = new Rect();
