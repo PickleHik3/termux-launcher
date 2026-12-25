@@ -126,8 +126,8 @@ after each slide in it: a swipe that moved nothing still gives numbers, and `lan
 #### A glitch on some frames
 
 `perfetto -o /data/misc/perfetto-traces/glitch.pftrace -t 6s gfx view sched -a <pkg>` in the device's
-shell while it happens; pull the file and read it with the `perfetto` Python package: look for work that runs only on the bad frames. Counting that work before and
-after a fix is a check that needs no eye.
+shell while it happens; pull the file and read it with the `perfetto` Python package: look for work that
+runs only on the bad frames. Counting that work before and after a fix is a check that needs no eye.
 
 #### Heavy mix round
 

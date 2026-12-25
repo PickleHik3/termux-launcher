@@ -49,7 +49,7 @@ glossary file to read for it.
   path ([building](docs/agents/building.md), "An older version").
 - A fix that missed is followed by a look, not by another fix from reading: `dumpsys activity <pkg>`
   names the views and which are hidden (a hidden parent hides them too); `launcherctl motion-log dump`
-  gives the glass route and the keyboard's owner, once Settings › General › Diagnostics › Motion log is
+  gives the glass route and the keyboard's owner, once Settings › System › Diagnostics › Motion log is
   on; a perfetto trace shows what runs on the bad frames ([performance](docs/agents/performance.md));
   `apk-store` gives an older build to measure beside this one. At the third fix to one state, list all
   that writes and reads it and give it one owner.
