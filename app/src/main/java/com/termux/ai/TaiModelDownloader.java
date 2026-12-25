@@ -302,7 +302,11 @@ public final class TaiModelDownloader {
             }
             boolean keptExisting = !partial.exists() && isFileAlreadyComplete(output, primaryExpectedBytes)
                 && output.renameTo(partial);
-            if (keptExisting) {
+            // A run stopped while it checked the file left every byte here: only the check is left.
+            // Asked to go on from the file's end, the server refuses, and the whole file came again.
+            boolean fetched = keptExisting || (isFileAlreadyComplete(partial, primaryExpectedBytes)
+                && resumeOffset(partial, url) == primaryExpectedBytes);
+            if (fetched) {
                 bytesRead = partial.length();
                 startBytes = bytesRead;
                 contentLength = shownTotalBytes;
@@ -374,6 +378,9 @@ public final class TaiModelDownloader {
                     }
                 });
                 if (!expectedSha256.equalsIgnoreCase(actual)) {
+                    // Kept, the same bytes would only fail again on the next try.
+                    partial.delete();
+                    clearResumeMarker(partial);
                     throw new IllegalStateException("Downloaded model failed SHA-256 verification.");
                 }
             }
