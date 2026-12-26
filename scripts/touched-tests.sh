@@ -6,8 +6,9 @@
 #   scripts/touched-tests.sh <base-ref>            # prints: --tests a.B --tests c.D ...
 #   gradle-slot :app:testDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
 #
-# The filters are :app's. Another module's tests come first, behind its own task, so that a filter
-# added after these is still :app's; when only another module has some, -x leaves :app's task out.
+# The filters are :app's. Another module's tests come first, behind its own task. A filter of your own for
+# :app goes after these, not before: Gradle takes a task's filters from where it is named last. When only
+# another module has tests, -x leaves :app out, and a filter for :app needs its own run; stderr says so.
 #
 # A package with more than PACK picked classes (default 8) is named whole; a changed class named
 # by more than HUB test files (default 30) is skipped with a note on stderr. When there is
@@ -51,7 +52,7 @@ for f in "${!tests[@]}"; do
     # and an abstract base stands for the classes that extend it.
     if grep -qE '^(public )?abstract class' "$f"; then
         mapfile -t runs < <(grep -rlE --include='*.java' "extends $(basename "$f" .java)\\b" -- */src/test/java || true)
-    elif grep -qE '@Test|extends [A-Za-z]*TestCase\b' "$f"; then  # the terminal's tests are JUnit 3
+    elif [[ "$f" == *Test.java ]] || grep -q '@Test' "$f"; then  # its tests may all stand in its base
         runs=("$f")
     else
         continue
@@ -59,6 +60,7 @@ for f in "${!tests[@]}"; do
     for r in "${runs[@]}"; do c="${r#*/src/test/java/}"; c="${c%.java}"; classes+=("${r%%/*} ${c//\//.}"); done
 done
 [ "${#classes[@]}" -gt 0 ] || nothing
+[[ " ${classes[*]}" == *" app "* ]] || echo "touched-tests: no :app tests, its task is left out" >&2
 # A package with more than PACK picked classes is named whole, unless it is shallow (a filter
 # such as com.termux.app.* would also match every package under it).
 printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
