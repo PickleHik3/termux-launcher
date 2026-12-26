@@ -104,7 +104,8 @@ final class AppFilms {
             pen.round(156f + (i - 6f) * 13f, 100f - tall / 2f, 8f, tall, 4f, voice);
         }
         for (int i = 0; i < 3 && read > 0f; i++) {
-            float q = (t * .9f + i / 3f) % 1f, r = 70f + q * 70f;
+            // The bars' middle is 100 from the top edge: a ring has faded out before it gets there.
+            float q = (t * .9f + i / 3f) % 1f, r = 70f + q * 28f;
             pen.alpha = read * (1f - q) * .6f;
             pen.canvas.drawArc(160f - r, 100f - r, 160f + r, 100f + r, 194.4f, 151.2f, false, pen.stroke(voice, 2f));
         }
