@@ -38,7 +38,7 @@ public class UseAsTest {
         assertSame(PageKind.HOME, home.homePage());
     }
 
-    /** Terminal Home screen (2026-12-13): every Home question answers as Home screen's, and it opens on a Workspace. */
+    /** Terminal first (2026-12-13): every Home question answers as Home screen's, and it opens on a Workspace. */
     @Test public void terminalHomeScreenKeepsHomeAndOpensOnAWorkspace() {
         UseAs mode = UseAs.read("terminal_home");
         assertSame(UseAs.TERMINAL_HOME, mode);

@@ -66,7 +66,7 @@
     <string name="trmx_settings_keyboard_size_summary">Größe der Tastatur dort ändern, wo du sie siehst</string>
     <string-array name="trmx_settings_use_as_labels">
         <item>Startbildschirm</item>
-        <item>Terminal-Startbildschirm</item>
+        <item>Terminal zuerst</item>
         <item>Nur Terminal</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">

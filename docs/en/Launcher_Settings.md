@@ -94,7 +94,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
 ## System
 <!-- asked: how do i set trmx as home | launcher feels slow | animation speed -->
 
-- **Use as**: **Home screen**, **Terminal Home screen** or **Terminal only**. See
+- **Use as**: **Home screen**, **Terminal first** or **Terminal only**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
 - **Default home app** opens Android's own choice, to make Trmx your home screen or stop using it.
 - **Show in Recents when not the default launcher** keeps Trmx in the Recents screen while another

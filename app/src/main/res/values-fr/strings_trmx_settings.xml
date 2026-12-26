@@ -66,7 +66,7 @@
     <string name="trmx_settings_keyboard_size_summary">Dimensionner le clavier directement à l’écran</string>
     <string-array name="trmx_settings_use_as_labels">
         <item>Écran d’accueil</item>
-        <item>Écran d’accueil terminal</item>
+        <item>Terminal d’abord</item>
         <item>Terminal uniquement</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">

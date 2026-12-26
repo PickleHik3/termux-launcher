@@ -66,7 +66,7 @@
     <string name="trmx_settings_keyboard_size_summary">Подгоните размер прямо на экране</string>
     <string-array name="trmx_settings_use_as_labels">
         <item>Главный экран</item>
-        <item>Главный экран с терминалом</item>
+        <item>Сначала терминал</item>
         <item>Только терминал</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">
