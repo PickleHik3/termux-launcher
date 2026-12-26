@@ -5,7 +5,7 @@ Start with the symptom below. Avoid uninstalling the app as a generic fix: Andro
 private Termux home directory when the app is uninstalled.
 
 ## An APK will not install or update
-<!-- asked: how do I install the right APK edition | app not installed error when I try to update | wrong signing certificate -->
+<!-- asked: how do I install the right APK edition | app not installed error when I try to update | wrong signing certificate | app conflicts with another package | INSTALL_FAILED_UPDATE_INCOMPATIBLE or shared user -->
 
 Check all three identities:
 
@@ -18,6 +18,11 @@ Android messages such as "App not installed" or an incompatible-update error com
 package name matches but the signing certificate does not. Download the matching APK from the
 [official project releases](https://github.com/PickleHik3/termux-launcher/releases). Do not uninstall
 the existing app until its files are backed up.
+
+**It still conflicts, and Termux is not installed.** An add-on from another source is usually left
+behind. Termux:API, Termux:Boot, Termux:Float, Termux:Styling, Termux:Tasker and Termux:Widget share
+an identity with the Termux edition, and Android refuses the launcher while one signed by someone
+else is there. Uninstall the add-on, then install the launcher.
 
 ## The first shell or bootstrap does not finish
 <!-- asked: how do I start the failsafe shell | first bootstrap never finishes and shell will not open | long press failsafe -->
@@ -57,8 +62,9 @@ Also check:
 - **Settings → Keyboard & input → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
   hardware keyboard is connected;
 - whether the keyboard was switched off with the **Keyboard on/off** action, so a tap no longer
-  raises it;
-- **Settings → Workspace → Clipboard → Keyboard resize workaround** for Android-keyboard overlap;
+  raises it: pull its edge up from the bottom of the screen, or tap the Dock's **Keyboard** button, to
+  turn it back on;
+- **Settings → Workspace → Clipboard & compatibility → Keyboard resize workaround** for Android-keyboard overlap;
   and
 - the independently remembered portrait and landscape keyboard heights.
 
@@ -118,15 +124,17 @@ in edit mode ([The Dock](Dock.md#az)).
 ## CPU, memory, weather, media, or notifications are missing
 <!-- asked: how do I add weather to the dock | the dock shows no cpu or memory readings | dock status items -->
 
-These readings are status items in the Dock. Open edit mode, select the Dock, and on its **Layout**
-tab add the item you want from the table's **Items** section. Then check **Settings → System →
-Permissions & services**:
+These readings are status items in the Dock. In edit mode, tap the Dock, then **Edit Dock**, and drag
+the one you want from **Widgets** onto the Dock. If it is there but shows a dash, check
+**Settings → System → Permissions & services**:
 
+- CPU use needs Shizuku or root connected ([Shizuku](Shizuku.md)): Android hides it from apps, so
+  without them it stays a dash. Memory works without either;
 - weather needs either a place picked (tap the Weather widget or item when it has none) or location
   access;
 - notifications need **Notification access**;
 - media information depends on an active Android media session; and
-- process details are more complete with a privileged backend ([Shizuku](Shizuku.md)).
+- the list of busy apps needs Shizuku or root too.
 
 Weather data is provided by Open-Meteo. See [The Dock](Dock.md#status-items-and-the-popover) and
 [Notifications](Notifications.md).

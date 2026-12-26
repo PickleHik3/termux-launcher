@@ -59,8 +59,8 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
   See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
 - **Terminals**: **Scrollback**, **Bell**, **Terminal fonts** ([Terminal fonts](Terminal_Fonts.md)),
   **TUI app themes** ([Tools that follow the terminal colours](Look_And_Themes.md#tools-that-follow-the-terminal-colours)),
-  **Clipboard** (what programs may read, and the keyboard resize workaround) and **Terminal core**
-  (Standard or Fast, for builds that have it; see
+  **Clipboard & compatibility** (what programs may read, and the keyboard resize workaround) and **Terminal core**
+  (**Termux** or **libghostty**, for builds that have it; see
   [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md)).
 - **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **One Linux app
   at a time**, **Desktops**,
@@ -112,6 +112,14 @@ assistant**. See [On-device AI](On_Device_AI.md).
 - **Tips** brings back the hint cards on Home and the pictures on the Dock's buttons.
 - **Restart launcher**, under **Diagnostics**, reloads the launcher's screens; terminal sessions keep
   running.
+
+### Language
+<!-- asked: how do i change the app language | the launcher is in the wrong language | is there a german or russian translation | what languages does it support -->
+
+Trmx is in English, German, Spanish, French, Portuguese and Russian, and follows your phone's
+language. To give the launcher a language of its own, on Android 13 or newer, open Android's own
+settings for the app (**App info**) and tap **Language**. Settings here has no language row. On an
+older Android it always follows the phone. Any other language shows English.
 
 ### Backup & restore
 <!-- asked: how do i backup settings | import settings wont work | export settings -->

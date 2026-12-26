@@ -63,9 +63,11 @@ The look every surface wears, in tabs:
 - **Look**: swipe through the Looks on the live desktop: **Clear**, **Frosted**, **Tinted**,
   **Solid**, **Prism** and **Custom**. **Opacity**, **Blur** and **Tint** sit under every Look;
   moving one makes Custom of the Look you wear. Picking a Look puts every surface on it, asking
-  first if one holds its own value.
-- **Shape**: **Corner radius** (up to 24 dp; windows follow it until you give them their own) and
-  **Margin**.
+  first if one holds its own value. **Grain** adds a fine texture, and with **Glass refraction** on,
+  **Depth**, **Edge brightness** and **Edge width** set how much the glass bends and how its edge
+  shines.
+- **Shape**: **Corner radius** (up to 24 dp; windows follow it until you give them their own),
+  **Margin**, and **Full screen**, which hides Android's status and navigation bars.
 - **Colour**: the theme (system, light, dark or black) and **Colours from wallpaper**.
 - **Reading**: **Contrast**, **Keep text readable** and **Thicker glass behind text**, for text
   that stays readable on a busy wallpaper.
@@ -85,8 +87,9 @@ at once and is kept only on **Done**; Back puts the old wallpaper back. See
 ### Home
 <!-- asked: how do I change icon size | home screen grid is wrong | home layout icons -->
 
-**Layout** (Home's grid and labels, and **Wallpaper tint**, which shades the wallpaper behind
-Home and the AI page) and **Icons** (**Icon size**, **Icon pack** and monochrome icons). Tap a widget,
+**Layout** (**Columns**, **Rows**, **A–Z letters** along an edge of Home, and **Wallpaper tint**, which
+shades the wallpaper behind Home and the AI page) and **Icons** (**Show app labels**, **Icon size**,
+**Icon pack** and **Monochrome icons**). Tap a widget,
 icon or folder on a Home page for its own card.
 
 ### Workspace
@@ -100,7 +103,8 @@ The windows, in tabs:
 - **Shape**: **Frame a single terminal** and **Frame a single Display** (a pane alone on the screen
   keeps its border), **Corner radius**, **Gap between panes**, **Title bar position**, where the
   **Workspaces** stand and **Fold panes into tabs**.
-- **Terminal**: font, size and cursor, for every terminal. See [Terminal fonts](Terminal_Fonts.md).
+- **Terminal**: **Terminal font size**, **Font**, **Cursor**, **Blinking cursor** and **Cursor trail**,
+  for every terminal. See [Terminal fonts](Terminal_Fonts.md).
 - **Display**: **Display scaling** for Linux apps' screen, from 30% to 300%, **Touch mode** and the
   keyboard over it. See [The Linux display](X11_Display.md).
 
@@ -111,12 +115,16 @@ The windows, in tabs:
 **Form** (**Docked** or **Floating**), **Dock side in landscape** and
 **Dock size in landscape**. See [Arrange the Dock](Dock.md#arrange-the-dock).
 
+The size of the Dock's app icons is in **Edit Dock**: tap the apps, and **Icon size** is on their card,
+with **Spacing** and **Apps per page**.
+
 The status readings are items in the Dock too: **Edit Dock** adds, moves and removes them.
 
 ### Keyboard
 <!-- asked: how do I resize keyboard | keyboard is too tall | keyboard height opacity -->
 
-**Layout** holds the keyboard's form, **Height**, **Key spacing** and **Key corners**.
+**Layout** holds the keyboard's **Form**, **Height**, **Key spacing**, **Key corners** and **Bottom
+padding**, and a floating keyboard's **Width** and **Floating height**.
 **Appearance** holds **Opacity**, **Blur** and **Keyboard style**, the page for its theme and font.
 While the Dock and the keyboard are both docked they are one sheet and share Opacity and Blur; the
 miniature rings both. See [Keyboard](Keyboard.md).

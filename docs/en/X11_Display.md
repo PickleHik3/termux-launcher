@@ -163,7 +163,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 <!-- asked: how do I make the keyboard appear when I tap a text field | the keyboard stays open after I tap away from the text box | keyboard pop up -->
 
 Tap a text field on the display and the keyboard comes up; tap anywhere else and it goes away
-again. It is on by default (**Settings → Keyboard & input → Input → Keyboard pops up**), it
+again. It is on by default (**Settings → Keyboard & input → Input → Auto keyboard**), it
 works in every touch mode, and it covers both displays: the X11 desktop and apps that open
 in their own windows. Turned off, no text field brings the keyboard up; you open it yourself and
 what you type still reaches the field. A tap counts where its click lands: under your finger in Touch and
