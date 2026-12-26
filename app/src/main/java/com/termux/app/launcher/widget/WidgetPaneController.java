@@ -2028,6 +2028,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         HomeMultiPick held = stack;
         LauncherWidgetRepository repository = widgets.repository();
         syncNewPageCue(null);
+        setOverBin(false, false);
         boolean overTarget = edit.dropTarget >= 0;
         hideDropTargets();
         pane.removeCallbacks(edgeFlip);
@@ -2739,6 +2740,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int dropTarget = -1;
         /** The dragged item is over the edit bar's bin, which takes it off Home when let go. */
         boolean overBin;
+        /**
+         * The drag has been clear of the bin, and of the targets: until then one that came up under
+         * the finger is not on offer, or picking an item up there would take it off Home.
+         */
+        boolean clearOfBin, clearOfTargets;
         /** The dragged app icon is over the dock, which has opened a gap for it. */
         boolean overDock;
         /** What the dock is shown while this drag hovers it ({@link #dragPayload}), and for what. */
@@ -3464,6 +3470,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.targetsShown = false;
         edit.dropTarget = -1;
         setOverBin(false, false);
+        edit.clearOfBin = false;
+        edit.clearOfTargets = false;
         edit.turn.start(record.page, rawX);
         edit.lastRawX = rawX;
         edit.lastRawY = rawY;
@@ -3753,6 +3761,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private boolean liftDraggedWidget(@NonNull LauncherWidgetRecord record) {
         if (edit.lifted) return true;
+        // Its picture is taken as it stands on the page, not on its way into the bin.
+        setOverBin(false, false);
         WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
         if (cell == null) return false;
         Rect carried = paneBounds(record.cell);
@@ -4268,6 +4278,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         HomeDropTargets.Layout layout = dropLayout;
         if (layout == null) return false;
         int over = HomeDropTargets.hit(layout, rawX, rawY);
+        if (!edit.clearOfTargets) {
+            edit.clearOfTargets = over < 0
+                || HomeDropTargets.hit(layout, edit.dragStartRawX, edit.dragStartRawY) < 0;
+            if (!edit.clearOfTargets) over = -1;
+        }
         if (over == edit.dropTarget) return over >= 0;
         edit.dropTarget = over;
         if (liftOverlay != null) liftOverlay.highlight(over);
@@ -4426,6 +4441,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetPaneView.WidgetBin bin = editModeVisit || iconLiftSession || stack != null ? null
             : pane.widgetBin();
         boolean over = bin != null && bin.isOver(rawX, rawY);
+        if (over && !edit.clearOfBin) {
+            over = edit.clearOfBin = !bin.isOver(edit.dragStartRawX, edit.dragStartRawY);
+        } else if (bin != null && !over) {
+            edit.clearOfBin = true;
+        }
         if (over == edit.overBin) return over;
         setOverBin(over, true);
         if (!over) return false;
@@ -4660,7 +4680,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             ? widgets.removeForUndo(appWidgetId) : widgets.removeWidget(appWidgetId);
         if (held) {
             pane.removeCallbacks(giveBackRemoved);
-            pane.postDelayed(giveBackRemoved, HomeItemUndo.HOLD_MS + GIVE_BACK_AFTER_MS);
+            pane.postDelayed(giveBackRemoved, GIVE_BACK_AFTER_MS);
         }
         if (result != LauncherWidgetHostController.AddResult.REMOVED) {
             // The store refused, and the page has said so: the icon is still there.
@@ -4680,8 +4700,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             context.getString(R.string.home_item_removed), true, () -> restoreRemoved(snapshot));
     }
 
-    /** How long after the Undo's notice has gone a removed widget's host ID goes back to Android. */
-    private static final long GIVE_BACK_AFTER_MS = 1_000L;
+    /**
+     * How long a removed widget keeps its host ID. Its Undo is on offer for as long as the notice
+     * is up, which may first wait for the ones before it and stays under a finger, so this is well
+     * past a full queue of them. The next widget removed, or the launcher starting, ends it sooner.
+     */
+    static final long GIVE_BACK_AFTER_MS = 60_000L;
 
     /** The Undo of a removed app widget is no longer on offer: Android has its host ID back. */
     private final Runnable giveBackRemoved = this::giveBackRemoved;
@@ -5471,6 +5495,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (dropSettling) return;
         // Any surviving drag preview belongs to the layout this render is about to replace.
         clearDisplacementPreview(false);
+        setOverBin(false, false);
         currentPage = Math.max(0, Math.min(widgets.repository().pageCount() - 1, currentPage));
         pane.setReducedMotion(host.reducedMotion());
         pane.render(widgets.repository(), widgets.capability(), currentPage);

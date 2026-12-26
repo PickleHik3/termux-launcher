@@ -279,11 +279,81 @@ public class WidgetEditSessionExitTest {
         fixture.layout();
 
         fixture.dragWidgetToBin(new WidgetCellRect(0, 0, 1, 1));
-        fixture.idle(4_000);
-        assertEquals(List.of(), fixture.platform.deleted);
+        fixture.idle(WidgetPaneController.GIVE_BACK_AFTER_MS + 1_000);
 
-        fixture.idle(4_000);
         assertEquals(List.of(1), fixture.platform.deleted);
+    }
+
+    /** The second notice waits for the first to leave, and its Undo is good for as long as it shows. */
+    @Test public void theUndoOfASecondRemovalOutlivesItsWaitBehindTheFirst() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        fixture.dragWidgetToBin(new WidgetCellRect(0, 0, 1, 1));
+        fixture.idle(1_500);
+        fixture.layout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        fixture.dragWidgetToBin(new WidgetCellRect(3, 4, 4, 5));
+        fixture.idle(6_500);
+        assertNull(fixture.repository.get(2));
+
+        fixture.tapTheNotice();
+
+        assertEquals(new WidgetCellRect(3, 4, 4, 5), fixture.repository.get(2).cell);
+        assertEquals("only the first one is Android's again", List.of(1),
+            fixture.platform.deleted);
+    }
+
+    /** The bar comes up under the finger that holds a widget at the page's foot. */
+    @Test public void aWidgetPickedUpWhereTheBinComesUpStaysOnHome() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect at = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        fixture.binTop = at.top;
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, at.centerX(), at.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, at.centerX() + 3, at.centerY(), 20L);
+        fixture.dispatch(MotionEvent.ACTION_UP, at.centerX() + 3, at.centerY(), 40L);
+        fixture.idle(0);
+
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+        assertTrue("still selected", fixture.pane.widgetEditActive());
+    }
+
+    /** A second finger's swipe turns the page while the widget is over the bin. */
+    @Test public void aPageTurnedOverTheBinBringsTheWidgetBackWhole() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(0, 0, 1, 1), 1);
+        // Page 0 keeps a widget, so it stays when this one leaves it.
+        fixture.put(3, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect start = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        Rect end = fixture.paneBounds(new WidgetCellRect(2, 0, 3, 1));
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, start.centerX(), start.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, Fixture.BIN_X, Fixture.BIN_Y, 20L);
+        assertTrue(fixture.controller.swipeDragPage(1));
+        fixture.layout();
+        fixture.dispatch(MotionEvent.ACTION_MOVE, end.centerX(), end.centerY(), 40L);
+        fixture.dispatch(MotionEvent.ACTION_UP, end.centerX(), end.centerY(), 60L);
+        fixture.idle(1_000);
+        fixture.layout();
+
+        assertEquals(1, fixture.repository.get(1).page);
+        View cell = fixture.pane.grid().cellForId(1);
+        assertEquals(1f, cell.getAlpha(), 0f);
+        assertEquals(1f, cell.getScaleX(), 0f);
+        assertFalse("the bin is out", fixture.binLit.get(fixture.binLit.size() - 1));
     }
 
     @Test public void aWidgetOnlyCarriedAcrossTheBinLandsWhereItIsLetGo() {
@@ -362,6 +432,7 @@ public class WidgetEditSessionExitTest {
         final LauncherWidgetHostController widgets;
         final WidgetTestFixtures.Platform platform;
         final List<Boolean> binLit = new ArrayList<>();
+        float binTop = BIN_Y;
         boolean asksFirst;
         Runnable agree;
         final WidgetPaneView pane;
@@ -389,7 +460,7 @@ public class WidgetEditSessionExitTest {
                 }
             });
             pane.setWidgetBin(new WidgetPaneView.WidgetBin() {
-                @Override public boolean isOver(float rawX, float rawY) { return rawY >= BIN_Y; }
+                @Override public boolean isOver(float rawX, float rawY) { return rawY >= binTop; }
                 @Override public void light(boolean lit, boolean animate) { binLit.add(lit); }
                 @Override public int barTopOnScreen() { return Integer.MAX_VALUE; }
             });
