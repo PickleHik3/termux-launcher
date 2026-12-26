@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.app.launcher.AppShelf;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherConfigSnapshot;
 import com.termux.app.launcher.model.AppRef;
@@ -135,6 +136,8 @@ public class AppDrawerAcceptedDropRefreshIntegrationTest {
         final LauncherAppEntry target = app("com.example.beta", "Beta");
 
         Fixture(AppDrawerViewType type) {
+            // Another test's catalogue, left loaded in this process, holds neither app.
+            LauncherAppDataProvider.resetForTest();
             activity = Robolectric.buildActivity(Activity.class).setup().get();
             repository = new LauncherConfigRepository(new Store());
             // A config already there, as on a phone: its first read writes nothing the shelf hears.
