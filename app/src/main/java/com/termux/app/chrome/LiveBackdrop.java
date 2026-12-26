@@ -1266,11 +1266,16 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     /** What {@code picture} records over the windows of {@code strip}'s Workspaces, if it does; null for none. */
     private void overWindowsOf(@Nullable LivePicture picture, @Nullable WallGround strip) {
-        boolean tints = picture != null && strip != null && picture.tintsWindows()
-            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && strip instanceof View;
-        mOverStack = tints ? strip.stack() : null;
-        mOverStrip = mOverStack == null ? null : (View) strip;
-        mOverWindows = mOverStack == null ? null : strip.overWindows();
+        mOverStack = null;
+        mOverStrip = null;
+        mOverWindows = null;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || picture == null || !picture.tintsWindows()
+            || !(strip instanceof View)) return;
+        View stack = strip.stack();
+        if (stack == null) return;
+        mOverStack = stack;
+        mOverStrip = (View) strip;
+        mOverWindows = strip.overWindows();
     }
 
     /**
