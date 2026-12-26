@@ -23,16 +23,16 @@ fact-checked with the rest. -->
 
 ## New in this drop
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
-Everything pre.8 to pre.12 brought is still here, summed up under Experimental below.
+What pre.8 to pre.12 brought is still here unless a line below says otherwise, summed up under Experimental.
 
-Coming from v1.3.0 or pre.7: the first start opens setup, whose last steps replace your look, and every Dock and the look and layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
+Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the look and the layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
 
 ### Please try
-- Linux apps on Wayland Display: choose it in Settings › Workspace › Linux apps › Display server (Android 10 and later). Each app opens in its own window and uses less battery. It is meant to become the default for new installs, so tell us on Discord or in an issue what works and what breaks. You can switch back to X11 Display any time.
+- Linux apps on Wayland Display: choose Wayland in Settings › Workspace › Linux apps › Display server (Android 10 and later). Each app opens in its own window and uses less battery. It is meant to become the default for new installs, so tell us on Discord or in an issue what works and what breaks. You can switch back to X11 any time.
 
 ### New
 - Swipe on the Dock and the screen moves with your finger: up and down between Home and your Workspaces, sideways between windows. The Dock's top row and a pane's title bar take the same swipes.
-- Press a pane's title bar for a moment, then drag, to carry the pane: onto another Workspace, an empty one, or past the last window.
+- To carry a pane, press its title bar for a moment, then drag. Over an empty Workspace or past the last window it settles by itself, full size.
 - Edit Dock is a simpler page: the Dock stays at the bottom and everything it can hold is in one list above it. Drag items straight away, see them as they will look, drop one between rows for a new row, pull its top edge to make it taller, and undo anything.
 - Icon size makes the Dock's app icons as big as your screen has room for. It replaces Rows of apps.
 - Hold a Dock button to see what it does, with small pictures for Fit panes, Auto tile and others; turn the cards off with Button hints in Settings › Gestures. Button names in Settings › Keyboard & input shows a name under each icon.
@@ -40,19 +40,19 @@ Coming from v1.3.0 or pre.7: the first start opens setup, whose last steps repla
 - Choose the Dock's size in landscape.
 - The app is translated into Portuguese, French, Russian, Spanish and German, and follows your phone's language.
 - Setup is shorter: short films of what Trmx does, a few questions, a review of your choices, then a short practice on the launcher itself. If something fails or you leave halfway, it says what is missing and lets you finish. Settings › System has Run setup again, and About & help › Getting around starts the practice again.
-- New installs start with a ready Dock and a Home with a clock, the date or the weather, and a floating terminal. Your own stay as they are.
-- Make your own app drawer categories, fill them with matching apps, rename or delete them, and let Suggest categories propose ones that fit your apps. The drawer sorts far more apps correctly by itself.
+- New installs start with a ready Dock and a Home with the date, the weather or a clock, and a floating terminal. Your own stay as they are.
+- Make your own app drawer categories, rename or delete them, and let AI fill them with matching apps. Suggest categories asks an online model, or any AI chat, for ones that fit your apps. The drawer sorts far more apps correctly by itself.
 - Drop a widget on the bin to remove it, with Undo.
 - The Clock widget has a Bauhaus face, and the Calendar widget has new designs: a plain month, a month of dots or a big date at 2×2; five weeks, an almanac or your day at 4×2; this week at 4×1.
 - The Terminal widget can be Bare, with or without a thin outline, and can have its own screen effect.
 - Overview changes the order of Home pages and Workspaces: hold one and drag it. Its + after the last Home page adds one, and a cup marks the terminal that keeps the phone awake with `termux-wake-lock`. Pinching on Home opens it.
-- Screen effects are rebuilt: a CRT makes each pane an old television's screen, and the Dock, bars and keyboard its case, with sliders for Strength and Screen curve. A pane switches on and off like an old screen as it opens and closes.
+- Screen effects are rebuilt (Android 13 and later): a CRT makes each pane an old television's screen that switches on and off as it opens and closes, and the Dock, bars and keyboard its case. Effect strength and Screen curve have sliders.
 - Any font draws properly in the terminal: symbols, emoji and Chinese, Japanese and Korean text keep their shape. Two new fonts, DotMatrix Code and its Condensed width, and one switch to join symbols like -> and !=.
 - Change the terminal's font size in Settings, with a sample at its real size.
 - Starship, Herdr, Helix and bat follow your terminal's colour scheme too.
 - Settings › System › Effects sets the glass, wallpaper and terminal effects together: Low memory, Balanced or Full. Default home app is there too.
-- Set up Linux apps lets you pick the apps, says about how much they download, and picks up where it stopped. It also offers a text editor, an image viewer and a PDF viewer.
-- One Linux app at a time, in Settings › Workspace › Linux apps, opens each Linux app full size. It is on for new installs only.
+- Set up Linux apps says about how much your picks download, picks up where it stopped, and also offers a text editor, an image viewer and a PDF viewer. You can pick Linux apps during setup too.
+- With Wayland Display, One Linux app at a time in Settings › Workspace › Linux apps opens each Linux app full size. It is on for new installs only.
 - Opening a Linux app or desktop you installed yourself offers the parts it still needs.
 - Four new wallpapers: Ridge, Dusk, Dune and Carbon.
 - Scripts and coding agents can go to a place, open a screen or run most command palette actions with `launcherctl action`.
@@ -211,9 +211,10 @@ These may change or be dropped before they reach a stable release.
 
 ## Editions
 <!-- Only what is exclusive to the Nix, VAJ or Trmx build of this drop; say so when nothing is. -->
-- Nix: GUI apps, Coding agents and fastfetch are greyed out in First time setup.
 - Trmx, new in this drop: the Termux edition's features and Termux's own packages, under its own name (`io.trmx.tl`), so it runs beside the Termux app. For 64-bit phones (arm64-v8a and x86_64). Take the `_trmx_` APK from the trmx-v2.0.0-pre.13 release, or in Obtainium turn on Include prereleases and filter APKs by `_trmx_`.
-- Trmx: guides and scripts written for Termux work as they are; one that names Termux's own folder runs as Termux by itself and says so. [Following a Termux guide](https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md) has the details.
-- Trmx: Termux:API, Termux:Boot and Termux:Widget cannot talk to it yet, a Termux backup cannot be restored into it, `pacman` is not supported, and some store items are not offered there yet.
+- Trmx: most guides and scripts written for Termux work as they are. A script that names Termux's own folder runs as Termux and says so; if a command fails over it, tap Made for Termux to run it again. [Following a Termux guide](https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md) has the details.
+- Trmx: Termux:API, Termux:Boot and Termux:Widget cannot talk to it yet, a Termux backup cannot be restored into it, and `pacman` is not supported.
+- Trmx: the store does not have Claude Code, Codex, opencode, dawn, fastfetch or terminal-browser for it yet, nor the sound and graphics add-ons for Linux apps.
+- Nix: setup does not offer Linux apps; add them with nix.
 - Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of this drop's fixes. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.13.
 - VAJ: nothing exclusive in this drop.

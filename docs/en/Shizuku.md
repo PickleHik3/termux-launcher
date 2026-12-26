@@ -30,7 +30,7 @@ features you do not use.
 | Files and media / All files access | Shell access to shared storage (`termux-setup-storage`). The launcher itself does not touch your files. |
 | Accessibility service | Only the **Accessibility** method of double-tap the A-Z row to lock the screen. |
 | Battery optimisation exemption, wake lock, display over other apps, start at boot, install packages | As in Termux: keeping sessions alive, `termux-wake-lock`, Termux:Boot scripts and installing APKs from the shell. |
-| Run commands (`RUN_COMMAND`) | Lets other apps run commands in the launcher's shell, as in Termux. Its name follows the edition: `com.termux.permission.RUN_COMMAND`, `com.termux.launcher.nix.permission.RUN_COMMAND`, or `io.vaj.tl.permission.RUN_COMMAND`. |
+| Run commands (`RUN_COMMAND`) | Lets other apps run commands in the launcher's shell, as in Termux. Its name follows the edition: `com.termux.permission.RUN_COMMAND`, `io.trmx.tl.permission.RUN_COMMAND`, `com.termux.launcher.nix.permission.RUN_COMMAND`, or `io.vaj.tl.permission.RUN_COMMAND`. |
 | Display server (`X11_DISPLAY`) | Lets the display server started from your shell show its screen in the launcher. Only apps signed like the launcher can hold it. |
 
 `READ_LOGS`, `DUMP`, `WRITE_SECURE_SETTINGS` and `PACKAGE_USAGE_STATS` are declared as in Termux and
@@ -98,7 +98,7 @@ the real disks and the network.
 
 `rish` is Shizuku's shell helper. It gives commands in the terminal an ADB-privileged shell, which
 can read system process data and run tools outside the app sandbox. Its `RISH_APPLICATION_ID` must
-match the installed edition: `com.termux`, `com.termux.launcher.nix` or `io.vaj.tl`.
+match the installed edition: `com.termux`, `io.trmx.tl`, `com.termux.launcher.nix` or `io.vaj.tl`.
 
 ## Troubleshooting
 
