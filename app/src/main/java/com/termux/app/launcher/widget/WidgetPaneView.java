@@ -932,6 +932,22 @@ public final class WidgetPaneView extends FrameLayout
         if (listener != null) listener.onWidgetEditSettings();
     }
 
+    /** The edit bar's bin as a place a carried widget is let go on; the bar's owner gives it. */
+    public interface WidgetBin {
+        /** Whether a finger at ({@code rawX}, {@code rawY}) on screen is over the bin, while it shows. */
+        boolean isOver(float rawX, float rawY);
+        /** Lights the bin under a carried widget, or puts it out; at once unless {@code animate}. */
+        void light(boolean lit, boolean animate);
+        /** The bar's top edge on screen while it shows, else {@link Integer#MAX_VALUE}. */
+        int barTopOnScreen();
+    }
+
+    @Nullable private WidgetBin widgetBin;
+
+    public void setWidgetBin(@Nullable WidgetBin bin) { widgetBin = bin; }
+
+    @Nullable public WidgetBin widgetBin() { return widgetBin; }
+
     /** {@link #widgetEditSelection()} while no widget is selected. */
     public static final int NO_SELECTION = Integer.MIN_VALUE;
 

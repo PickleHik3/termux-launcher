@@ -1150,6 +1150,12 @@ public final class LauncherWidgetRepository {
             throw new IllegalArgumentException("app-widget ID already belongs to another provider");
         }
         next.put(record.appWidgetId, record);
+        if (releasing.contains(record.appWidgetId)) {
+            // A widget still waiting to give its ID back that returns to Home keeps the ID.
+            LinkedHashSet<Integer> waiting = new LinkedHashSet<>(releasing);
+            waiting.remove(record.appWidgetId);
+            stagedReleasing = waiting;
+        }
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
@@ -1283,6 +1289,19 @@ public final class LauncherWidgetRepository {
         }
         plannedIds = plan;
         return commitValidated(next, nextPending, grid, plan.size(), fresh, revision + 1);
+    }
+
+    /**
+     * Takes a platform widget off Home with its host ID on {@link #releasing}, in one save: the
+     * caller gives the ID back, or puts the record back with {@link #putRecord}, which keeps it.
+     */
+    public synchronized boolean removeReleasing(int appWidgetId) {
+        LauncherWidgetRecord gone = records.get(appWidgetId);
+        if (gone == null) return true;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.remove(appWidgetId);
+        stageRelease(java.util.Collections.singletonList(gone));
+        return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
     public synchronized boolean removeRecord(int appWidgetId) {

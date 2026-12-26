@@ -214,6 +214,39 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return result;
     }
 
+    /** The widget taken off Home whose Undo is on offer ({@link #removeForUndo}), or null. */
+    @Nullable private Integer removedForUndo;
+
+    /**
+     * {@link #removeWidget} for an app's widget that an Undo may bring back: it leaves Home, and its
+     * host ID waits on the repository's releasing set until {@link #giveBackRemoved}. Putting its
+     * record back takes the ID off that set. One at a time, as one Undo is on offer at a time.
+     */
+    @NonNull
+    public AddResult removeForUndo(int appWidgetId) {
+        giveBackRemoved();
+        LauncherWidgetRecord record = repository.get(appWidgetId);
+        if (record == null) return AddResult.IGNORED;
+        AddResult result = AddResult.REMOVED;
+        if (repository.removeReleasing(appWidgetId)) removedForUndo = appWidgetId;
+        else result = AddResult.REMOVE_FAILED;
+        notifyChanged(result);
+        return result;
+    }
+
+    /** The Undo of {@link #removeForUndo} is over: an ID nothing took back goes to Android. */
+    public void giveBackRemoved() {
+        Integer id = removedForUndo;
+        removedForUndo = null;
+        if (id != null && repository.releasing().contains(id)) release(id);
+    }
+
+    /** Whether an Undo still on offer may bring {@code appWidgetId} back to Home. */
+    private boolean waitsForUndo(int appWidgetId) {
+        return heldForUndo.contains(appWidgetId)
+            || removedForUndo != null && removedForUndo == appWidgetId;
+    }
+
     /**
      * {@link #removeWidget} without telling the listener, for a caller that puts the rest of a
      * layout back itself and must not have pages trimmed under it first (an edit's Undo).
@@ -259,7 +292,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     /** As {@link #releasePending()}, but the IDs in {@code held} go on waiting: Undo may bring them back. */
     void releasePending(@NonNull java.util.Set<Integer> held) {
         heldForUndo = new HashSet<>(held);
-        for (int id : repository.releasing()) if (!held.contains(id)) release(id);
+        for (int id : repository.releasing()) if (!waitsForUndo(id)) release(id);
     }
 
     private void release(int appWidgetId) {
@@ -815,7 +848,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         }
         // IDs a save already took off Home: given back again, one the host no longer holds is done.
         for (int id : repository.releasing()) {
-            if (heldForUndo.contains(id)) continue;
+            if (waitsForUndo(id)) continue;
             if (owned.contains(id)) release(id);
             else repository.completeRelease(id);
         }
