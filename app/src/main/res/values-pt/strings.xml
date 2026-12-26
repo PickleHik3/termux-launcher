@@ -182,7 +182,7 @@
     <string name="termux_x11_start_display">Iniciar display</string>
     <string name="termux_x11_display_off">O display Linux está desligado.</string>
     <string name="termux_x11_turn_on">Ligar</string>
-    <string name="termux_x11_command_taken">Outro comando termux-x11 está instalado. Para usar o do launcher, apague $PREFIX/bin/termux-x11 e reinicie o launcher.</string>
+    <string name="termux_x11_command_taken">Para o display do launcher, apague $PREFIX/bin/termux-x11 e reinicie.</string>
     <string name="distro_setup_offer">Obter apps gráficos</string>
     <string name="settings_gui_apps_title">Configurar apps Linux</string>
     <string name="settings_gui_apps_row_summary">Ainda não configurado</string>

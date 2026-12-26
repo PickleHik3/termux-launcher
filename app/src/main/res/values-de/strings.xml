@@ -180,7 +180,7 @@
     <string name="termux_x11_start_display">Display starten</string>
     <string name="termux_x11_display_off">Das Linux-Display ist ausgeschaltet.</string>
     <string name="termux_x11_turn_on">Einschalten</string>
-    <string name="termux_x11_command_taken">Ein anderer termux-x11-Befehl ist installiert. Um den des Launchers zu nutzen, lösche $PREFIX/bin/termux-x11 und starte den Launcher neu.</string>
+    <string name="termux_x11_command_taken">Für das Display des Launchers lösche $PREFIX/bin/termux-x11 und starte neu.</string>
     <string name="distro_setup_offer">GUI-Apps holen</string>
     <string name="settings_gui_apps_title">Linux-Apps einrichten</string>
     <string name="settings_gui_apps_row_summary">Noch nicht eingerichtet</string>

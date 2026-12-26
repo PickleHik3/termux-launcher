@@ -182,7 +182,7 @@
     <string name="termux_x11_start_display">Démarrer l’affichage</string>
     <string name="termux_x11_display_off">L’affichage Linux est désactivé.</string>
     <string name="termux_x11_turn_on">Activer</string>
-    <string name="termux_x11_command_taken">Une autre commande termux-x11 est installée. Pour utiliser celle du lanceur, supprimez $PREFIX/bin/termux-x11 et redémarrez le lanceur.</string>
+    <string name="termux_x11_command_taken">Pour l’affichage du lanceur, supprimez $PREFIX/bin/termux-x11 et redémarrez.</string>
     <string name="distro_setup_offer">Obtenir des applis graphiques</string>
     <string name="settings_gui_apps_title">Configurer les applis Linux</string>
     <string name="settings_gui_apps_row_summary">Pas encore configuré</string>

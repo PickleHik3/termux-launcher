@@ -217,7 +217,7 @@
     <string name="termux_x11_start_display">Start display</string>
     <string name="termux_x11_display_off">The Linux display is switched off.</string>
     <string name="termux_x11_turn_on">Turn on</string>
-    <string name="termux_x11_command_taken">Another termux-x11 command is installed. To use the launcher\'s own, delete $PREFIX/bin/termux-x11 and restart the launcher.</string>
+    <string name="termux_x11_command_taken">To use the launcher\'s display, delete $PREFIX/bin/termux-x11, then restart.</string>
     <string name="distro_setup_offer">Get GUI apps</string>
     <string name="settings_gui_apps_title">Set up Linux apps</string>
     <string name="settings_gui_apps_row_summary">Not set up yet</string>

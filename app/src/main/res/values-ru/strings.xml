@@ -184,7 +184,7 @@
     <string name="termux_x11_start_display">Запустить дисплей</string>
     <string name="termux_x11_display_off">Дисплей Linux выключен.</string>
     <string name="termux_x11_turn_on">Включить</string>
-    <string name="termux_x11_command_taken">Установлена другая команда termux-x11. Чтобы использовать команду лаунчера, удалите $PREFIX/bin/termux-x11 и перезапустите лаунчер.</string>
+    <string name="termux_x11_command_taken">Для дисплея лаунчера удалите $PREFIX/bin/termux-x11 и перезапустите.</string>
     <string name="distro_setup_offer">Получить графические приложения</string>
     <string name="settings_gui_apps_title">Настройка Linux</string>
     <string name="settings_gui_apps_row_summary">Ещё не настроено</string>

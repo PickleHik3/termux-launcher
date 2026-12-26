@@ -182,7 +182,7 @@
     <string name="termux_x11_start_display">Iniciar pantalla</string>
     <string name="termux_x11_display_off">La pantalla de Linux está desactivada.</string>
     <string name="termux_x11_turn_on">Activar</string>
-    <string name="termux_x11_command_taken">Hay otro comando termux-x11 instalado. Para usar el del launcher, borra $PREFIX/bin/termux-x11 y reinicia el launcher.</string>
+    <string name="termux_x11_command_taken">Para la pantalla del launcher, borra $PREFIX/bin/termux-x11 y reinicia.</string>
     <string name="distro_setup_offer">Obtener apps gráficas</string>
     <string name="settings_gui_apps_title">Configurar apps Linux</string>
     <string name="settings_gui_apps_row_summary">Aún sin configurar</string>
