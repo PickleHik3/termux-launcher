@@ -1,6 +1,8 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.wayland.WaylandAppRunner.XReport;
 
@@ -12,6 +14,16 @@ import org.junit.Test;
  * instead of sitting out the whole wait, native Wayland apps included.
  */
 public class WaylandAppRunnerXwaylandWaitTest {
+
+    /** Xwayland installed while the host runs reaches it only through a new start, which ends what it shows. */
+    @Test
+    public void aLaunchRestartsAHostFromBeforeXwaylandUnlessThatWouldCloseAnApp() {
+        assertTrue(WaylandAppRunner.restartForXwayland(true, true, 0, false));
+        assertFalse("still not installed", WaylandAppRunner.restartForXwayland(true, false, 0, false));
+        assertFalse("the host has it", WaylandAppRunner.restartForXwayland(false, true, 0, false));
+        assertFalse("a window is open", WaylandAppRunner.restartForXwayland(true, true, 1, false));
+        assertFalse("an app is opening", WaylandAppRunner.restartForXwayland(true, true, 0, true));
+    }
 
     @Test
     public void aReadyDisplayLetsTheLaunchesGo() {

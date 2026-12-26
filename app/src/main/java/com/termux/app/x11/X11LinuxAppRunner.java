@@ -1201,14 +1201,27 @@ public final class X11LinuxAppRunner {
     private static final java.util.concurrent.atomic.AtomicBoolean XWAYLAND_NOTICED =
         new java.util.concurrent.atomic.AtomicBoolean();
 
+    /** When {@link #offerXwayland} last showed; uptime. Main thread. */
+    private long xwaylandOfferedAt = -com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms;
+
     /**
-     * One notice per launcher process when an app or desktop opens under Wayland Display with no
-     * Xwayland: its tap runs Install what's missing, which brings it.
+     * One notice per launcher process when an app opens under Wayland Display with no Xwayland, whether
+     * it needs one or not. An app that then fails is told on every open ({@link Watch#resolve}).
      */
     private void noticeXwaylandOnce() {
-        if (!XWAYLAND_NOTICED.compareAndSet(false, true)) return;
+        if (XWAYLAND_NOTICED.compareAndSet(false, true)) offerXwayland();
+    }
+
+    /**
+     * X11 apps need Xwayland under Wayland Display: a notice whose tap runs Install what's missing. Notices
+     * queue, so one that is still up (the same launch showed it) is not followed by another.
+     */
+    private void offerXwayland() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - xwaylandOfferedAt < com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms) return;
+        xwaylandOfferedAt = now;
         offerMissing(com.termux.R.string.linux_xwayland_missing_title,
-            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_xwayland_missing_tap_sub,
+            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_desktop_xwayland_missing_tap_sub,
             com.termux.R.string.linux_missing_nothing);
     }
 
@@ -1622,7 +1635,8 @@ public final class X11LinuxAppRunner {
          *       {@code env} — nothing about the app or the device changed in the last few seconds,
          *       so there is nothing left to probe again.</li>
          *   <li>quick failure, flagged: the flag is not helping (or never did for a remembered app),
-         *       so forget it and tell the user, the same way a display that never came up does.</li>
+         *       so forget it and tell the user, the same way a display that never came up does. An
+         *       app that had no X display is told what would give it one.</li>
          * </ul>
          */
         private void resolve(boolean quickFailure) {
@@ -1643,7 +1657,12 @@ public final class X11LinuxAppRunner {
             }
             if (noSandbox) {
                 sandboxStore.forget(app.id);
-                notice(context.getString(com.termux.R.string.termux_x11_app_launch_failed));
+                // An empty display: under Wayland Display there was no Xwayland to give the app.
+                if (display.isEmpty() && WaylandAppRunner.xwaylandBinary() == null) offerXwayland();
+                else notice(context.getString(
+                    display.isEmpty() && WaylandAppRunner.shared(context).xwaylandWaitsForClose()
+                        ? com.termux.R.string.linux_close_others_first
+                        : com.termux.R.string.termux_x11_app_launch_failed));
                 return;
             }
             Logger.logInfo(LOG_TAG, "Retrying " + app.id + " on the display with --no-sandbox");

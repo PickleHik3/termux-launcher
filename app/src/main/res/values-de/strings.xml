@@ -379,9 +379,9 @@
     <string name="linux_app_pieces_title">Linux-Apps fertig einrichten</string>
     <string name="linux_app_pieces_sub">Zum Installieren tippen.</string>
     <string name="sound_add_on_downloading">Tonkorrektur für Linux-Apps wird geladen</string>
+    <string name="linux_close_others_first">Schließe deine anderen Linux-Apps und öffne diese dann erneut.</string>
     <string name="linux_xwayland_missing_title">X11-Apps brauchen noch ein Teil</string>
     <string name="linux_xwayland_missing_sub">Führe die Einrichtung der Linux-Apps aus, um diese App unter Wayland Display zu öffnen.</string>
-    <string name="linux_xwayland_missing_tap_sub">Tippe zum Installieren, damit diese App unter Wayland Display öffnet.</string>
     <string name="linux_missing_nothing">Jetzt fehlt nichts mehr.</string>
     <string name="linux_display_switch_missing_wayland_title">Wayland Display braucht noch ein paar Teile</string>
     <string name="linux_display_switch_missing_x11_title">X11 Display braucht noch ein paar Teile</string>

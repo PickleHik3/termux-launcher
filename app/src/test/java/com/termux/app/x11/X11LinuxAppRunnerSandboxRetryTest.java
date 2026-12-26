@@ -12,6 +12,7 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.notice.AppNotice;
 import com.termux.shared.termux.TermuxConstants;
 
 import org.junit.Before;
@@ -22,6 +23,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
+import org.robolectric.shadows.ShadowToast;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -131,6 +133,21 @@ public class X11LinuxAppRunnerSandboxRetryTest {
             runner.shouldStartWithNoSandbox(app));
         assertEquals(1, host.notices.size());
         assertEquals("no second retry attempted", 1, host.scripts.size());
+    }
+
+    /** Wayland Display with no Xwayland installed, so the app was given no X display. */
+    @Test public void anAppThatNeedsX11UnderWaylandIsToldWhatIsMissingOnEveryOpen() {
+        AppNotice.install(RuntimeEnvironment.getApplication()); // an earlier test's activity would take the notice
+        for (int open = 1; open <= 2; open++) {
+            runner.runAndWatch(app("xclock"), "exec xclock\n", true, "", ENV);
+            host.listeners.get(open - 1).onExit(1);
+
+            assertEquals(open, ShadowToast.shownToastCount());
+            assertTrue(ShadowToast.getTextOfLatestToast().startsWith(
+                context.getString(com.termux.R.string.linux_xwayland_missing_title)));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.SECONDS); // the notice is gone
+        }
+        assertTrue("not only that it did not open", host.notices.isEmpty());
     }
 
     @Test public void aMissingCommandIsNotRetriedAndNamesTheCommand() {
