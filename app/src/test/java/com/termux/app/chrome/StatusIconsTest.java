@@ -40,6 +40,14 @@ public class StatusIconsTest {
         assertEquals(Arrays.asList(true, false), told);
     }
 
+    /** A wallpaper Android gives no colours for: the bar's own is all there is to go by, until a ground is read. */
+    @Test public void withoutAGroundTheBarsOwnColourDecides() {
+        icons.bar(0x40F5F5F5);
+        icons.ground(0);
+        icons.ground(DARK);
+        assertEquals(Arrays.asList(true, false), told);
+    }
+
     /** A pale top bar over a dark wallpaper, and the other way round; what covers the launcher covers the bar too. */
     @Test public void aSolidBarBehindTheIconsDecidesOverTheGround() {
         icons.ground(DARK);

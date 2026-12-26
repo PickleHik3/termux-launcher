@@ -76,8 +76,10 @@ public final class StatusIcons {
 
     private void apply() {
         int ground = mGround == 0 ? 0 : ColorUtils.setAlphaComponent(mGround, 255);
-        // A solid bar hides a ground that could not be read as well as any other.
-        if (!mBarAway && (ground != 0 || Color.alpha(mBar) == 255)) ground = ColorUtils.compositeColors(mBar, ground);
+        // Over a ground that could not be read the bar's own colour is the best guess of what shows.
+        if (!mBarAway && mBar != 0) {
+            ground = ground == 0 ? ColorUtils.setAlphaComponent(mBar, 255) : ColorUtils.compositeColors(mBar, ground);
+        }
         int on = ground == 0 ? 0 : ColorUtils.compositeColors(mDim, ground);
         for (int cover : mCovers) if (cover != 0) on = cover;
         boolean dark = on != 0 && darkOn(on);
