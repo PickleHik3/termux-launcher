@@ -653,8 +653,8 @@
     <string name="settings_status_allowed">Разрешено</string>
     <string name="settings_fix_action">Исправить</string>
     <string name="settings_permission_fix_summary">Требуется действие · Нажмите, чтобы исправить.</string>
-    <string name="settings_documentation_title">Документация</string>
-    <string name="settings_documentation_summary">Руководства по лаунчеру и терминалу.</string>
+    <string name="settings_documentation_title">Руководство</string>
+    <string name="settings_documentation_summary">Что умеет лаунчер, в картинках и коротких роликах.</string>
     <string name="settings_discord_title">Спросить в Discord</string>
     <string name="settings_discord_summary">Помощь сообщества. Сначала отвечает бот TildeBot.</string>
     <string name="settings_send_feedback_title">Отправить отзыв</string>
@@ -2966,7 +2966,7 @@
     <string name="help_fix_display_action">Сделайте то, что просит окно дисплея, или откройте «Настройки», «Workspace», «Приложения Linux» и следуйте списку.</string>
     <string name="help_fix_display_aliases">дисплей не запускается, ошибка x11, чёрный экран, нет дисплея</string>
     <string name="help_fix_support_title">Не помогло?</string>
-    <string name="help_fix_support_summary">В полной документации и на странице поддержки есть больше, чем в этой справке.</string>
+    <string name="help_fix_support_summary">Руководство показывает в картинках, что умеет лаунчер, а с остальным помогут в Discord.</string>
     <string name="help_fix_support_action">Откройте «Настройки», «Система»: там «Диагностика» и «О приложении», где можно задать вопрос.</string>
     <string name="help_fix_support_aliases">поддержка, ошибка, баг, сообщить, диагностика, журналы, связаться</string>
     <string name="help_fix_process_limit_title">Приложения Linux или оболочки сами закрываются</string>
@@ -3040,7 +3040,7 @@
     <string name="help_home_browse">Открыть руководство</string>
     <string name="help_home_glossary">Словарь</string>
     <string name="help_topic_unavailable">Эта тема не относится к этому экрану.</string>
-    <string name="help_docs_link">Полная документация ↗</string>
+    <string name="help_docs_link">Руководство в картинках ↗</string>
     <string name="help_copy_command">Скопировать команду</string>
     <string name="help_support_link">Спросить в Discord ↗</string>
     <string name="help_search_suggested">Рекомендуем</string>

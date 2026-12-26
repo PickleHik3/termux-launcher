@@ -177,10 +177,10 @@ logs**. Diagnostics can contain device, package and path details; review them be
 [Troubleshooting](Launcher_Troubleshooting.md).
 
 ### About & help
-<!-- asked: how do i send feedback | documentation page wont open | app version -->
+<!-- asked: how do i send feedback | guide page wont open | documentation page wont open | app version -->
 
-"Guides and app information": **Help** (the in-app help), **Documentation**, **Ask on Discord**,
-**Getting around**, **Send feedback**, **Version and build**, **What's new**, **Open-source
+"Guides and app information": **Help** (the in-app help), **Guide** (a page of pictures and short
+clips, in your browser), **Ask on Discord**, **Getting around**, **Send feedback**, **Version and build**, **What's new**, **Open-source
 licenses** and **Source code**. When reporting a bug, include the version and edition, Android
 version, device architecture and the shortest steps to reproduce it. See
 [Learn the launcher](Learn_The_Launcher.md#get-help).

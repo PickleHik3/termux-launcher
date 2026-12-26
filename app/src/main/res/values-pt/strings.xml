@@ -647,8 +647,8 @@
     <string name="settings_status_allowed">Permitido</string>
     <string name="settings_fix_action">Corrigir</string>
     <string name="settings_permission_fix_summary">Ação necessária · Toque para corrigir.</string>
-    <string name="settings_documentation_title">Documentação</string>
-    <string name="settings_documentation_summary">Leia os guias do launcher e do terminal.</string>
+    <string name="settings_documentation_title">Guia</string>
+    <string name="settings_documentation_summary">Veja o que o launcher faz, em imagens e clipes curtos.</string>
     <string name="settings_discord_title">Perguntar no Discord</string>
     <string name="settings_discord_summary">Receba ajuda da comunidade. O bot TildeBot responde primeiro.</string>
     <string name="settings_send_feedback_title">Enviar comentários</string>
@@ -2932,7 +2932,7 @@
     <string name="help_fix_display_action">Siga o que a janela do display pede, ou abra Configurações, Workspace, Apps Linux, e siga a lista.</string>
     <string name="help_fix_display_aliases">display não inicia, x11 falha, tela preta, sem display</string>
     <string name="help_fix_support_title">Ainda com problemas?</string>
-    <string name="help_fix_support_summary">A documentação completa e a página de suporte vão além desta ajuda.</string>
+    <string name="help_fix_support_summary">O guia mostra em imagens o que o launcher faz, e no Discord ajudam você com o resto.</string>
     <string name="help_fix_support_action">Abra Configurações, Sistema, para ver Diagnóstico e Sobre e ajuda, onde perguntar.</string>
     <string name="help_fix_support_aliases">suporte, erro, bug, relatar, diagnóstico, registros, contato</string>
     <string name="help_fix_process_limit_title">Apps Linux ou shells param sozinhos</string>
@@ -3006,7 +3006,7 @@
     <string name="help_home_browse">Ver o guia</string>
     <string name="help_home_glossary">Glossário</string>
     <string name="help_topic_unavailable">Este tópico não faz parte desta tela.</string>
-    <string name="help_docs_link">Documentação completa ↗</string>
+    <string name="help_docs_link">Guia em imagens ↗</string>
     <string name="help_copy_command">Copiar comando</string>
     <string name="help_support_link">Perguntar no Discord ↗</string>
     <string name="help_search_suggested">Sugestões</string>

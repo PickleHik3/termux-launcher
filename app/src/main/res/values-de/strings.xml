@@ -641,8 +641,8 @@
     <string name="settings_status_allowed">Erlaubt</string>
     <string name="settings_fix_action">Beheben</string>
     <string name="settings_permission_fix_summary">Aktion nötig · Zum Beheben tippen.</string>
-    <string name="settings_documentation_title">Dokumentation</string>
-    <string name="settings_documentation_summary">Anleitungen zu Launcher und Terminal lesen.</string>
+    <string name="settings_documentation_title">Anleitung</string>
+    <string name="settings_documentation_summary">Sieh dir in Bildern und kurzen Clips an, was der Launcher kann.</string>
     <string name="settings_discord_title">Auf Discord fragen</string>
     <string name="settings_discord_summary">Hol dir Hilfe aus der Community. Der Hilfe-Bot TildeBot antwortet zuerst.</string>
     <string name="settings_send_feedback_title">Feedback senden</string>
@@ -2898,7 +2898,7 @@
     <string name="help_fix_display_action">Folge dem, was das Display-Fenster verlangt, oder öffne Einstellungen, Workspace, Linux-Apps, und folge den Angaben dort.</string>
     <string name="help_fix_display_aliases">display startet nicht, x11 schlägt fehl, schwarzer bildschirm, kein display</string>
     <string name="help_fix_support_title">Kommst du nicht weiter?</string>
-    <string name="help_fix_support_summary">Die vollständige Dokumentation und die Support-Seite gehen weiter als diese Hilfe.</string>
+    <string name="help_fix_support_summary">Die Anleitung zeigt in Bildern, was der Launcher kann, und auf Discord hilft man dir beim Rest.</string>
     <string name="help_fix_support_action">Öffne Einstellungen, System, für „Diagnose“ und für „Info &amp; Hilfe“, wo du fragen kannst.</string>
     <string name="help_fix_support_aliases">support, fehler, melden, diagnose, protokolle, kontakt</string>
     <string name="help_fix_process_limit_title">Linux-Apps oder Shells beenden sich von selbst</string>
@@ -2972,7 +2972,7 @@
     <string name="help_home_browse">Anleitung durchsehen</string>
     <string name="help_home_glossary">Glossar</string>
     <string name="help_topic_unavailable">Dieses Thema gehört nicht zu diesem Bildschirm.</string>
-    <string name="help_docs_link">Vollständige Dokumentation ↗</string>
+    <string name="help_docs_link">Anleitung in Bildern ↗</string>
     <string name="help_copy_command">Befehl kopieren</string>
     <string name="help_support_link">Auf Discord fragen ↗</string>
     <string name="help_search_suggested">Vorschläge</string>

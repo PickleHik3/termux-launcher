@@ -702,8 +702,8 @@
     <string name="settings_fix_action">Fix</string>
     <string name="settings_permission_allowed_summary"></string>
     <string name="settings_permission_fix_summary">Action needed · Tap to fix.</string>
-    <string name="settings_documentation_title">Documentation</string>
-    <string name="settings_documentation_summary">Read launcher and terminal guides.</string>
+    <string name="settings_documentation_title">Guide</string>
+    <string name="settings_documentation_summary">See what the launcher does, in pictures and short clips.</string>
     <string name="settings_discord_title">Ask on Discord</string>
     <string name="settings_discord_summary">Get help from the community. The TildeBot help bot answers first.</string>
     <string name="settings_send_feedback_title">Send feedback</string>
@@ -3204,7 +3204,7 @@
     <string name="help_fix_display_action">Follow what the display window says it needs, or open Settings, Workspace, Linux apps, and follow what it lists.</string>
     <string name="help_fix_display_aliases">display will not start, x11 fails, black screen, no display</string>
     <string name="help_fix_support_title">Still stuck?</string>
-    <string name="help_fix_support_summary">The full documentation and the support page go further than help does.</string>
+    <string name="help_fix_support_summary">The guide shows what the launcher does in pictures, and people on Discord help with the rest.</string>
     <string name="help_fix_support_action">Open Settings, System, for Diagnostics and for About &amp; help, where to ask.</string>
     <string name="help_fix_support_aliases">support, bug, report, diagnostics, logs, contact</string>
     <string name="help_fix_process_limit_title">Linux apps or shells stop on their own</string>
@@ -3284,7 +3284,7 @@
     <string name="help_home_browse">Browse the guide</string>
     <string name="help_home_glossary">Glossary</string>
     <string name="help_topic_unavailable">This topic is not part of this screen.</string>
-    <string name="help_docs_link">Full documentation ↗</string>
+    <string name="help_docs_link">Guide in pictures ↗</string>
     <string name="help_copy_command">Copy command</string>
     <string name="help_support_link">Ask on Discord ↗</string>
     <string name="help_search_suggested">Suggested</string>

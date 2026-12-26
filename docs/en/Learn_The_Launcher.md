@@ -165,5 +165,5 @@ marks, touch and hold an empty area of Home for edit mode) and leave once you ha
 Tips** brings them back.
 
 **Settings → System → About & help** has **Help** for where you are, **Getting around** (short
-demos of moving about), **Documentation** (these guides), **Ask on Discord** and **Send
-feedback**. See [Troubleshooting](Launcher_Troubleshooting.md) before reporting a bug.
+demos of moving about), **Guide** (a page of pictures and short clips, in your browser), **Ask on
+Discord** and **Send feedback**. See [Troubleshooting](Launcher_Troubleshooting.md) before reporting a bug.

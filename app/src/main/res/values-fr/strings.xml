@@ -647,8 +647,8 @@
     <string name="settings_status_allowed">Autorisé</string>
     <string name="settings_fix_action">Corriger</string>
     <string name="settings_permission_fix_summary">Action requise · Appuyez pour corriger.</string>
-    <string name="settings_documentation_title">Documentation</string>
-    <string name="settings_documentation_summary">Lisez les guides du lanceur et du terminal.</string>
+    <string name="settings_documentation_title">Guide</string>
+    <string name="settings_documentation_summary">Découvrez ce que fait le lanceur, en images et en courts extraits.</string>
     <string name="settings_discord_title">Demander sur Discord</string>
     <string name="settings_discord_summary">Obtenez l’aide de la communauté. Le bot TildeBot répond en premier.</string>
     <string name="settings_send_feedback_title">Envoyer des commentaires</string>
@@ -2932,7 +2932,7 @@
     <string name="help_fix_display_action">Suivez ce que demande la fenêtre d’affichage, ou ouvrez Paramètres, Workspace, Applis Linux, et suivez la liste.</string>
     <string name="help_fix_display_aliases">l’affichage ne démarre pas, échec x11, écran noir, pas d’affichage</string>
     <string name="help_fix_support_title">Toujours bloqué ?</string>
-    <string name="help_fix_support_summary">La documentation complète et la page d’assistance vont plus loin que cette aide.</string>
+    <string name="help_fix_support_summary">Le guide montre en images ce que fait le lanceur, et sur Discord on vous aide pour le reste.</string>
     <string name="help_fix_support_action">Ouvrez Paramètres, Système : Diagnostic, puis À propos et aide pour savoir où demander.</string>
     <string name="help_fix_support_aliases">assistance, bug, signaler, diagnostic, journaux, contact</string>
     <string name="help_fix_process_limit_title">Des applis Linux ou des shells s’arrêtent seuls</string>
@@ -3006,7 +3006,7 @@
     <string name="help_home_browse">Parcourir le guide</string>
     <string name="help_home_glossary">Glossaire</string>
     <string name="help_topic_unavailable">Ce sujet ne fait pas partie de cet écran.</string>
-    <string name="help_docs_link">Documentation complète ↗</string>
+    <string name="help_docs_link">Guide en images ↗</string>
     <string name="help_copy_command">Copier la commande</string>
     <string name="help_support_link">Demander sur Discord ↗</string>
     <string name="help_search_suggested">Suggestions</string>
