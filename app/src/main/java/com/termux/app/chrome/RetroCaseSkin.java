@@ -109,17 +109,23 @@ public final class RetroCaseSkin {
 
     /** A slab of the case, {@code topPx} cut from its top: what a bar or a card is made of. */
     public void drawSlab(@NonNull Canvas canvas, @NonNull Rect bounds, float radiusPx, int topPx) {
+        drawSlab(canvas, bounds, radiusPx, topPx, 1f);
+    }
+
+    /** {@link #drawSlab}, {@code solid} of the way to hiding what is under it (the keyboard's, {@link RetroCase#keyboardBed}). */
+    public void drawSlab(@NonNull Canvas canvas, @NonNull Rect bounds, float radiusPx, int topPx, float solid) {
         RetroCase c = mCase;
         if (c == null || mShare <= 0f) return;
         float edge = EDGE_DP * mDensity;
         mRect.set(bounds.left, bounds.top + topPx, bounds.right, bounds.bottom);
-        round(canvas, radiusPx, c.bedEdge, 1f);
+        // The lit edge lies under the bed; through a thinner one it would show as a second layer.
+        if (solid >= 1f) round(canvas, radiusPx, c.bedEdge, 1f);
         mRect.top += edge;
-        round(canvas, radiusPx, c.bed, 1f);
+        round(canvas, radiusPx, c.bed, solid);
         mFallAt.setScale(1f, Math.max(1f, mRect.height()));
         mFallAt.postTranslate(0f, mRect.top);
         mFall.setLocalMatrix(mFallAt);
-        mShade.setAlpha(Math.round(255f * mShare));
+        mShade.setAlpha(Math.round(255f * mShare * solid));
         canvas.drawRoundRect(mRect, radiusPx, radiusPx, mShade);
     }
 

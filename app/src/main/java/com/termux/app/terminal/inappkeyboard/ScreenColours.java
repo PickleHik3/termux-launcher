@@ -65,14 +65,27 @@ public final class ScreenColours {
 
     /** The height of the foot its keys stand on, dp; 0 for flat caps. */
     final float keyFootDp;
+    /** The plastic's own Opacity, percent ({@link com.termux.app.chrome.RetroCase#keyboardBed}); 100 for a window's colours. */
+    private final int mPlasticPercent;
 
-    /** The colours of the equipment a screen effect dresses the chrome as: its plastic, keys and lamp. */
+    /**
+     * The colours of the equipment a screen effect dresses the chrome as: its plastic, keys and lamp, at
+     * {@code opacityPercent} of the keyboard's own.
+     */
     @NonNull
-    public static ScreenColours of(@NonNull com.termux.app.chrome.RetroCase worn) {
-        return new ScreenColours(worn);
+    public static ScreenColours of(@NonNull com.termux.app.chrome.RetroCase worn, int opacityPercent) {
+        return new ScreenColours(worn, opacityPercent);
     }
 
-    private ScreenColours(@NonNull com.termux.app.chrome.RetroCase worn) {
+    /** {@link #bed} as it is laid over the keyboard's own glass: see-through as far as the plastic is. */
+    @ColorInt
+    int bedLaid() {
+        return androidx.core.graphics.ColorUtils.setAlphaComponent(bed,
+            Math.round(255f * com.termux.app.chrome.RetroCase.keyboardBed(mPlasticPercent)));
+    }
+
+    private ScreenColours(@NonNull com.termux.app.chrome.RetroCase worn, int opacityPercent) {
+        mPlasticPercent = Math.max(0, Math.min(100, opacityPercent));
         mFill = Hct.fromInt(worn.bed);
         mVivid = Hct.fromInt(worn.lit);
         light = worn.light;
@@ -90,6 +103,7 @@ public final class ScreenColours {
 
     private ScreenColours(@NonNull Hct fill, @Nullable Hct vivid, boolean light) {
         keyFootDp = 0f;
+        mPlasticPercent = 100;
         mFill = fill;
         mVivid = vivid;
         this.light = light;
@@ -268,13 +282,15 @@ public final class ScreenColours {
     @NonNull
     InAppKeyboardPaletteFactory.GlassInputs inputs(int keyOpacityPercent, float density) {
         return new InAppKeyboardPaletteFactory.GlassInputs("system",
-            com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, keyFootDp > 0f ? 100 : keyOpacityPercent,
+            com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, keyFootDp > 0f
+                ? Math.round(100f * com.termux.app.chrome.RetroCase.keyboardKey(mPlasticPercent)) : keyOpacityPercent,
             InAppKeyboardPaletteFactory.TONE_ANY, !light, density, bed, mRoles, true);
     }
 
     /** Whether {@code other} looks the same: the picture moved, the colours did not. */
     public boolean looksLike(@Nullable ScreenColours other) {
-        return other != null && light == other.light && keyFootDp == other.keyFootDp && close(bed, other.bed)
+        return other != null && light == other.light && keyFootDp == other.keyFootDp
+            && mPlasticPercent == other.mPlasticPercent && close(bed, other.bed)
             && close(accent, other.accent);
     }
 

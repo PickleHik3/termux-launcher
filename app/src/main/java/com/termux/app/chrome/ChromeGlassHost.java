@@ -80,6 +80,18 @@ public final class ChromeGlassHost {
         return glass(wearer, radiusPx, anchor, false);
     }
 
+    /** {@code dressed}, {@code anchor}'s glass, wearing the equipment's plastic over it while a CRT is on. */
+    @Nullable
+    private Drawable inCase(@Nullable Drawable dressed, float radiusPx, @NonNull View anchor, float solid,
+                            boolean footGives) {
+        RetroCaseSkin skin = mSurfaces.retroCase();
+        if (skin != null && dressed instanceof TrmxGlassWear.SwappingGlass) {
+            ((TrmxGlassWear.SwappingGlass) dressed).setCase(skin, radiusPx, solid, footGives);
+            skin.follow(anchor);
+        }
+        return dressed;
+    }
+
     /**
      * {@link #glass} for a sheet that stands on the stored wallpaper frame, never Live (a surface a
      * layer above the rest: the tip card, the Trmx key's hint card, the Dock's quick reply and A-Z
@@ -122,8 +134,8 @@ public final class ChromeGlassHost {
         // A floored sheet stands on the stored wallpaper frame, never Live (Wearer#standsOnFrame).
         boolean liveAllowed = !floored;
         // The Dock and the keyboard are the equipment's plastic under a CRT.
-        final RetroCaseSkin retroCase = !onFrame && (wearer == Wearer.DOCK || wearer == Wearer.DOCKED_KEYBOARD
-            || wearer == Wearer.FLOATING_KEYBOARD) ? mSurfaces.retroCase() : null;
+        final boolean plastic = !onFrame && (wearer == Wearer.DOCK || wearer == Wearer.DOCKED_KEYBOARD
+            || wearer == Wearer.FLOATING_KEYBOARD);
         Drawable dressed = wear().wear(anchor, wearer, blurDp * density, samples, liveAllowed,
             new TrmxGlassWear.Builder() {
                 @Nullable @Override
@@ -147,11 +159,11 @@ public final class ChromeGlassHost {
                     return mChrome.blurCache().isPending(blurDp);
                 }
             });
-        if (retroCase != null && dressed instanceof TrmxGlassWear.SwappingGlass) {
-            ((TrmxGlassWear.SwappingGlass) dressed).setCase(retroCase, radiusPx);
-            retroCase.follow(anchor);
-        }
-        return dressed;
+        if (!plastic) return dressed;
+        // The Dock is always whole; a keyboard whose Opacity is set lets some through, over the Dock's sheet too.
+        int percent = com.termux.app.look.TrmxKeyboardLook.plasticPercent(wearer.surface, looks);
+        boolean dock = wearer == Wearer.DOCK;
+        return inCase(dressed, radiusPx, anchor, dock ? 1f : RetroCase.keyboardBed(percent), dock && percent < 100);
     }
 
     /** Trmx's glass as {@link #glass} builds it: over {@code live}, else over the stored frame. */

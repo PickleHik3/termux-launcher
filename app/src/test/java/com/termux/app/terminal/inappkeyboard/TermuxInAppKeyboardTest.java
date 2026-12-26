@@ -113,7 +113,7 @@ public class TermuxInAppKeyboardTest {
     @Test
     public void aKeyboardMadeUnderACrtHasRaisedKeys() {
         mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4)), false);
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4), 100), false);
         mController.applyScreenColours();
         mPreferences.setInAppKeyboardEnabled(true);
         mController.onCreate(null);

@@ -891,6 +891,7 @@ public final class ControlBarLayout {
         mSheetReveal = DockedSheet.keyboardReveal(mLauncher.launcherKeyboardShown(),
             mLauncher.keyboardDownLaidOutPx(), heldKeysPx(), translationPx);
         mBar.setSheet(DockedSheet.barJoins(mSheetDocked, mSheetRail), sheetKeyboardSeam());
+        mBar.setSheetCovered(mSheetBehind ? mSheetReveal : 0f);
     }
 
     private boolean sheetKeyboardSeam() {
