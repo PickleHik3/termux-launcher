@@ -2,6 +2,8 @@ package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
 
+import android.graphics.Color;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -29,6 +31,20 @@ public class StatusIconsTest {
         icons.ground(0);
         icons.ground(DARK);
         assertEquals(Arrays.asList(false, true, false), told);
+    }
+
+    /** A pale top bar over a dark wallpaper, and the other way round; what covers the launcher covers the bar too. */
+    @Test public void theBarBehindTheIconsDecidesOverTheGround() {
+        icons.ground(DARK);
+        icons.onBar(0xFF1B1B1F);
+        icons.cover(StatusIcons.Cover.EDIT_MODE, STAGE);
+        icons.cover(StatusIcons.Cover.EDIT_MODE, 0);
+        icons.barAway(true);
+        icons.barAway(false);
+        icons.onBar(0);
+        icons.ground(PALE);
+        icons.onBar(Color.WHITE);
+        assertEquals(Arrays.asList(false, true, false, true, false, true, false, true, false), told);
     }
 
     @Test public void theDrawersDimCounts() {

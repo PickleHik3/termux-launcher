@@ -9,7 +9,8 @@ import androidx.core.graphics.ColorUtils;
 
 /**
  * Android's status icons, dark or white so that they read on what stands under them: the launcher's
- * own ground there (the wallpaper under a Workspace's tint), or whatever covers it now.
+ * own ground there (the wallpaper under a Workspace's tint), the Docked top bar over it, or whatever
+ * covers both now.
  */
 public final class StatusIcons {
 
@@ -27,6 +28,10 @@ public final class StatusIcons {
     @NonNull private final Window mWindow;
     private final int[] mCovers = new int[Cover.values().length];
     @ColorInt private int mGround;
+    /** The ink that reads on the top bar behind the icons; 0 where none stands there. */
+    @ColorInt private int mBarInk;
+    /** The bar is out of sight, though it stands. */
+    private boolean mBarAway;
     /** The app drawer's dim over the ground. */
     @ColorInt private int mDim;
     /** Null until told once: a rebuilt activity's window keeps the colour of the one before. */
@@ -49,6 +54,18 @@ public final class StatusIcons {
         apply();
     }
 
+    /** The ink the top bar chose to read on itself, while it stands behind the icons: they match it. 0 for no bar. */
+    public void onBar(@ColorInt int ink) {
+        mBarInk = ink;
+        apply();
+    }
+
+    /** Overview put the bar away, and the ground shows under the icons again; or gave it back. */
+    public void barAway(boolean away) {
+        mBarAway = away;
+        apply();
+    }
+
     /** What dims the launcher's own ground, at rest; 0 for nothing. */
     public void dim(@ColorInt int dim) {
         mDim = dim;
@@ -56,7 +73,9 @@ public final class StatusIcons {
     }
 
     private void apply() {
-        int on = mGround == 0 ? 0 : ColorUtils.compositeColors(mDim, ColorUtils.setAlphaComponent(mGround, 255));
+        int ground = mBarInk == 0 || mBarAway ? mGround
+            : ColorUtils.calculateLuminance(mBarInk) < 0.5d ? Color.WHITE : Color.BLACK;
+        int on = ground == 0 ? 0 : ColorUtils.compositeColors(mDim, ColorUtils.setAlphaComponent(ground, 255));
         for (int cover : mCovers) if (cover != 0) on = cover;
         boolean dark = on != 0 && darkOn(on);
         if (mDark != null && mDark == dark) return;

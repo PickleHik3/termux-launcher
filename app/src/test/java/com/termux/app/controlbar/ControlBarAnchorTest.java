@@ -82,6 +82,26 @@ public class ControlBarAnchorTest {
         assertEquals(8, view.deckGeometry().gapDp);
     }
 
+    /** Android's clock stands on a Docked top row, so it needs that row's ink; over a Floating one it stands on the wallpaper. */
+    @Test public void onlyADockedTopRowGivesAndroidsStatusIconsItsInk() {
+        int[] ink = {0xFF101010};
+        int[] heard = {1};
+        bar.setTopRowSources(() -> ink[0], () -> 0);
+        bar.setTopBarForm(false, 8);
+        bar.reink();
+        bar.setBehindStatusBar(told -> heard[0] = told);
+        assertEquals("Floating", 0, heard[0]);
+
+        bar.setTopBarForm(true, 0);
+        assertEquals("Docked", 0xFF101010, heard[0]);
+        ink[0] = 0xFFF0F0F0;
+        bar.reink();
+        assertEquals("its glass turned dark", 0xFFF0F0F0, heard[0]);
+        bar.topBar().topSpot().show(false);
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals("gone, as on Home", 0, heard[0]);
+    }
+
     /** Reflection and Background switched off reach the top row's apps too: its icons take the room they leave. */
     @Test public void theTopSpotsDeckFollowsReflectionAndOutline() {
         com.termux.app.controlbar.dock.DockLayout bare = com.termux.app.controlbar.dock.DockLayout.of(

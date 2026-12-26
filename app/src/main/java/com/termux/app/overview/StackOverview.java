@@ -155,7 +155,15 @@ public final class StackOverview implements OverlayRegistry.Overlay {
     @NonNull private final Activity mActivity;
     /** Null until {@link #attach}; never while Overview is up. */
     private Host mHost;
-    @NonNull private final LayersUnderOverview mUnder = new LayersUnderOverview();
+    @NonNull private final LayersUnderOverview mUnder = new LayersUnderOverview(away -> {
+        if (this.mOnChromeAway != null) this.mOnChromeAway.accept(away);
+    });
+    @Nullable private java.util.function.Consumer<Boolean> mOnChromeAway;
+
+    /** Hears true as the chrome (the top bar, the status row) goes away under Overview, false as it comes back. */
+    public void setOnChromeAway(@NonNull java.util.function.Consumer<Boolean> listener) {
+        mOnChromeAway = listener;
+    }
     @Nullable private StackOverviewView mView;
     @Nullable private StackOverviewModel mModel;
 

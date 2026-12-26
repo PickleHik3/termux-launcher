@@ -923,6 +923,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Its readings run until the last of it.
         if (topBarAlpha() == 0f) syncStatusOnScreen();
         if (mTopBarFades != null) mTopBarFades.run();
+        syncBehindStatusBar();
+    }
+
+    @Nullable private java.util.function.IntConsumer mBehindStatusBar;
+
+    /** Hears the ink that reads on the top bar while it stands Docked behind Android's status bar, 0 while none does. */
+    public void setBehindStatusBar(@NonNull java.util.function.IntConsumer listener) {
+        mBehindStatusBar = listener;
+        syncBehindStatusBar();
+    }
+
+    /** Midway through its fade the bar is what the icons stand on; per frame of one, allocating nothing. */
+    private void syncBehindStatusBar() {
+        if (mBehindStatusBar == null) return;
+        mBehindStatusBar.accept(mTopBarDocked && topBarAlpha() >= 0.5f ? mTopBar.inkColour() : 0);
     }
 
     /** Whether a minimised pane's pill is waiting above the bar. */
@@ -3348,6 +3363,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void reink() {
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        syncBehindStatusBar();
     }
 
     /** The ink of the bar's parts that are views of their own and blend nothing. */
@@ -3383,6 +3399,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHandle.setPillInk(partInk());
         if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
         if (mDockLine != null) mDockLine.setInk(partInk());
+        syncBehindStatusBar();
     }
 
     /**
@@ -3502,6 +3519,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setCornerRadiusPx(radius);
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        syncBehindStatusBar();
         if (mTopBar != null) {
             // The top bar wears Global's Corners as the Dock does.
             mTopBar.setCornerRadiusPx(radius);
@@ -4458,6 +4476,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (docked == mTopBarDocked && side == mTopBarSidePx) return;
         mTopBarDocked = docked;
         mTopBarSidePx = side;
+        syncBehindStatusBar();
         ControlBarView bar = mTopBar;
         if (bar == null) return;
         bar.setFlush(ControlBarPlacement.FlushEdge.ofTopBar(docked));
