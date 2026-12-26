@@ -20,8 +20,8 @@ import com.termux.app.surfaces.EditSurfaceLook;
 
 /**
  * The Layout tab's table: tiles in one fixed grid of {@link DockShelf#COLUMNS} columns
- * ({@link DockShelf#flow} wraps them), each a cap with its glyph and its name under it on at most
- * two lines, under headings that take a row of their own. Views only apply the flow's answer.
+ * ({@link DockShelf#flow} wraps them), each a cap with its glyph and its whole name under it (a
+ * widget's on at most two lines), under headings that take a row of their own. Views only apply the flow's answer.
  */
 @SuppressLint("ViewConstructor")
 final class DockShelfFlow extends ViewGroup {
