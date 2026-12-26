@@ -2,6 +2,7 @@ package com.termux.launcherctl;
 
 import android.app.Notification;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -10,6 +11,7 @@ import android.media.session.MediaController;
 import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,6 +24,7 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
 
+import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
 import com.termux.app.launcher.notifications.NotificationCardSurface;
 import com.termux.app.statusbar.MediaSessionPick;
@@ -52,6 +55,15 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
 
     /** At most this often does the bar coming on screen re-read the active sessions. */
     private static final long MEDIA_RESYNC_MIN_INTERVAL_MS = 1000L;
+
+    /** How long a listener the user allowed may take to connect before the system is asked for it. */
+    static final long CONNECT_GRACE_MS = 10_000L;
+    /** At most this often is the system asked. */
+    static final long RECONNECT_MIN_INTERVAL_MS = 60_000L;
+
+    private static final Handler sMain = new Handler(Looper.getMainLooper());
+    private static boolean sConnectCheckPending;
+    private static long sReconnectAskedMs = Long.MIN_VALUE / 2;
 
     private static volatile boolean listenerConnected;
     private static volatile LauncherCtlNotificationListener activeInstance;
@@ -192,6 +204,46 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     @androidx.annotation.VisibleForTesting
     static volatile java.util.function.Consumer<ComponentName> sRebinder =
         NotificationListenerService::requestRebind;
+
+    /** Test seam: what makes the system let go of a listener it still counts as bound. */
+    @androidx.annotation.VisibleForTesting
+    static volatile java.util.function.Consumer<ComponentName> sUnbinder = name -> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            NotificationListenerService.requestUnbind(name);
+        }
+    };
+
+    /**
+     * Home came on screen: a listener the user allowed that has still not connected a moment later
+     * is asked for again. The system can lose one without a word (no disconnect arrives in a new
+     * process), and what is playing and the dots then stay off until access is given anew.
+     */
+    @androidx.annotation.MainThread
+    public static void ensureConnected(@NonNull Context context) {
+        if (listenerConnected || sConnectCheckPending) return;
+        Context app = context.getApplicationContext();
+        sConnectCheckPending = true;
+        sMain.postDelayed(() -> {
+            sConnectCheckPending = false;
+            askAgainIfMissing(app);
+        }, CONNECT_GRACE_MS);
+    }
+
+    private static void askAgainIfMissing(@NonNull Context context) {
+        if (listenerConnected || !LauncherNotificationAccess.isEnabled(context)) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - sReconnectAskedMs < RECONNECT_MIN_INTERVAL_MS) return;
+        sReconnectAskedMs = now;
+        ComponentName name = LauncherNotificationAccess.listenerComponent(context);
+        try {
+            // A rebind alone does nothing for a listener the system believes it holds.
+            sUnbinder.accept(name);
+            sRebinder.accept(name);
+            Logger.logWarn(LOG_TAG, "Notification listener allowed but not connected; asked the system for it");
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Could not ask for the notification listener: " + e);
+        }
+    }
 
     /** Whether this instance is the connection the process listens through. */
     private boolean isLive() {

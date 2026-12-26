@@ -2693,6 +2693,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mIsVisible = true;
         // A player whose change was missed while the launcher was away shows in the Dock at once.
         com.termux.app.statusbar.TopPaneFeed.requestMediaResync();
+        com.termux.launcherctl.LauncherCtlNotificationListener.ensureConnected(this);
         reclaimTerminalSessionClient();
         resetInheritedImeLayoutState();
         if (mAppShelf != null) {
