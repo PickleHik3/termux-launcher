@@ -151,7 +151,7 @@ def old_words_pattern(old):
         return re.compile(rf"\b{words}(?!\w)", re.I)
     if not re.search(r"[A-Za-z]{3}", old):
         return None
-    return re.compile(rf"\*\*{words}\*\*|[\"“`]{words}[\"”`]|[›>] {words}(?!\w)|(?<!\w){words} [›>]")
+    return re.compile(rf"\*\*{words}\*\*|[\"“`]{words}\\?[\"”`]|[›>] {words}(?!\w)|(?<!\w){words} [›>]")
 
 
 def left_behind(ref):

@@ -6,6 +6,9 @@
 #   scripts/touched-tests.sh <base-ref>            # prints: --tests a.B --tests c.D ...
 #   gradle-slot :app:testDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
 #
+# The filters are :app's. Another module's tests come first, behind its own task, so that a filter
+# added after these is still :app's; when only another module has some, -x leaves :app's task out.
+#
 # A package with more than PACK picked classes (default 8) is named whole; a changed class named
 # by more than HUB test files (default 30) is skipped with a note on stderr. When there is
 # nothing to run it exits 3 and prints a filter no test matches: with none, Gradle would run the
@@ -48,24 +51,28 @@ for f in "${!tests[@]}"; do
     # and an abstract base stands for the classes that extend it.
     if grep -qE '^(public )?abstract class' "$f"; then
         mapfile -t runs < <(grep -rlE --include='*.java' "extends $(basename "$f" .java)\\b" -- */src/test/java || true)
-    elif grep -q '@Test' "$f"; then
+    elif grep -qE '@Test|extends [A-Za-z]*TestCase\b' "$f"; then  # the terminal's tests are JUnit 3
         runs=("$f")
     else
         continue
     fi
-    for r in "${runs[@]}"; do c="${r#*/src/test/java/}"; c="${c%.java}"; classes+=("${c//\//.}"); done
+    for r in "${runs[@]}"; do c="${r#*/src/test/java/}"; c="${c%.java}"; classes+=("${r%%/*} ${c//\//.}"); done
 done
 [ "${#classes[@]}" -gt 0 ] || nothing
 # A package with more than PACK picked classes is named whole, unless it is shallow (a filter
 # such as com.termux.app.* would also match every package under it).
-mapfile -t classes < <(printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
-    { c[NR] = $0; p = $0; sub(/\.[^.]*$/, "", p); pk[NR] = p; n[p]++ }
+printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
+    { module[NR] = $1; c[NR] = $2; p = $2; sub(/\.[^.]*$/, "", p); pk[NR] = p; n[$1, p]++ }
     END {
         for (i = 1; i <= NR; i++) {
-            p = pk[i]; depth = split(p, parts, ".")
-            if (n[p] > pack && depth >= 4) { if (!(p in done)) { print p ".*"; done[p] = 1 } }
-            else print c[i]
+            m = module[i]; p = pk[i]; depth = split(p, parts, ".")
+            if (n[m, p] > pack && depth >= 4) { if ((m, p) in done) continue; done[m, p] = 1; c[i] = p ".*" }
+            if (!(m in filters)) order[++modules] = m
+            filters[m] = filters[m] " --tests " c[i]
         }
-    }')
-printf -- "--tests %s " "${classes[@]}"
-echo
+        for (i = 1; i <= modules; i++)
+            if (order[i] != "app") out = out " :" order[i] ":testDebugUnitTest" filters[order[i]]
+        if (!("app" in filters)) out = out " -x :app:testDebugUnitTest"
+        else out = out (out ? " :app:testDebugUnitTest" : "") filters["app"]
+        print substr(out, 2)
+    }'

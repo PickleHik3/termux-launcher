@@ -114,7 +114,7 @@ print('\n'.join(unused), end='\n' if unused else '')
 if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
-grep -a -m3 -E 'error:|What went wrong|^gradle-slot: FAILED' "$LOG" || true
+grep -a -m3 -E 'error:|What went wrong' "$LOG" || true
 python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
 # A head that no longer merges is reviewed twice: before main is merged into it and after.
 if [ "$build" = 0 ] && main=$(git config claude.mainBranch); then
