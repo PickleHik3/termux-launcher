@@ -126,8 +126,12 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
         cleaned = false;
         handed = null;
         resetHandOver();
-        lastRawX = bounds.exactCenterX();
-        lastRawY = bounds.exactCenterY();
+        // Home first draws the icon here: at the icon itself, which in a result row is not the middle.
+        View from = source instanceof AppDrawerAppCellView ? ((AppDrawerAppCellView) source).icon : source;
+        Rect at = new Rect();
+        if (!from.getGlobalVisibleRect(at)) at.set(bounds);
+        lastRawX = at.exactCenterX();
+        lastRawY = at.exactCenterY();
         // Public payload is intentionally empty; all identity remains in process-local state.
         ClipData clip = ClipData.newPlainText("launcher-item", "");
         View.DragShadowBuilder shadow = new DrawableShadow(drawable, size);

@@ -2,6 +2,8 @@ package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -16,6 +18,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.PopupWindow;
 
 import androidx.annotation.NonNull;
 
@@ -28,6 +31,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
@@ -48,8 +53,8 @@ public class AppDrawerSearchPickupTest {
         }
     }
 
-    /** Types "bet", holds the one result and moves the finger. */
-    private static void liftResult(AppDrawerViewType type, Home home) {
+    /** Types "bet"; then with a finger holds the one result and moves, else long-clicks it as TalkBack does. */
+    private static void liftResult(AppDrawerViewType type, Home home, boolean finger) {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
         activity.setContentView(root);
@@ -78,6 +83,10 @@ public class AppDrawerSearchPickupTest {
         // Icons are rendered off the main thread; this one is in.
         ((AppDrawerAppCellView) cell).icon.setImageDrawable(new BitmapDrawable(
             activity.getResources(), Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)));
+        if (!finger) {
+            cell.performLongClick();
+            return;
+        }
         int[] at = new int[2];
         cell.getLocationInWindow(at);
         float x = at[0] + cell.getWidth() / 2f;
@@ -92,7 +101,7 @@ public class AppDrawerSearchPickupTest {
         for (AppDrawerViewType type : new AppDrawerViewType[]{AppDrawerViewType.VERTICAL,
             AppDrawerViewType.HORIZONTAL, AppDrawerViewType.CATEGORIES}) {
             Home home = new Home();
-            liftResult(type, home);
+            liftResult(type, home, true);
             assertNotNull(type + " lifts its result", home.taken);
             assertEquals("Beta", home.taken.label);
         }
@@ -102,8 +111,19 @@ public class AppDrawerSearchPickupTest {
     @Test public void aHomeThatTakesNothingIsHandedNothing() {
         Home home = new Home();
         home.takes = false;
-        liftResult(AppDrawerViewType.VERTICAL, home);
-        assertEquals(null, home.taken);
+        liftResult(AppDrawerViewType.VERTICAL, home, true);
+        assertNull(home.taken);
+        assertTrue(menuIsUp());
+    }
+
+    @Test public void aLongClickWithNoFingerOpensTheMenu() {
+        liftResult(AppDrawerViewType.VERTICAL, new Home(), false);
+        assertTrue(menuIsUp());
+    }
+
+    private static boolean menuIsUp() {
+        PopupWindow menu = Shadows.shadowOf((Application) RuntimeEnvironment.getApplication()).getLatestPopupWindow();
+        return menu != null && menu.isShowing();
     }
 
     private static void touch(View root, long down, int action, float x, float y) {
