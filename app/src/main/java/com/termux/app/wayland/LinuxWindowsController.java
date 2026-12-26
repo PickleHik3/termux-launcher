@@ -193,6 +193,11 @@ public final class LinuxWindowsController implements WallLinux {
         int sentWidth;
         int sentHeight;
         float sentScale;
+        /** The scale it was fitted with in a tile of {@link #fitSlotW} x {@link #fitSlotH}, where its own is {@link #fitOwn}. */
+        float fitKept;
+        float fitOwn;
+        int fitSlotW;
+        int fitSlotH;
         /** The scale in force when it last reported its drawn size: the one that size is in px of. */
         float drawnScale;
         int mouseButton;
@@ -1694,7 +1699,14 @@ public final class LinuxWindowsController implements WallLinux {
     /** The scale {@code w} draws at in a tile of {@code slotW} x {@code slotH}, where {@code scale} is its own. */
     private float fitScale(@NonNull Win w, float scale, int slotW, int slotH) {
         int[] least = leastOf(w);
-        return least == null || !w.scales() ? scale : LinuxWindowRow.fitScale(scale, least[0], least[1], slotW, slotH);
+        if (least == null || !w.scales()) return scale;
+        if (w.fitSlotW != slotW || w.fitSlotH != slotH || w.fitOwn != scale) w.fitKept = 0f;
+        w.fitSlotW = slotW;
+        w.fitSlotH = slotH;
+        w.fitOwn = scale;
+        w.fitKept = LinuxWindowRow.settledScale(w.fitKept,
+            LinuxWindowRow.fitScale(scale, least[0], least[1], slotW, slotH));
+        return w.fitKept;
     }
 
     /**
