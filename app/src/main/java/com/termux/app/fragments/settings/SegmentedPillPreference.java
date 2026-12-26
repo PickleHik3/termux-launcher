@@ -2,9 +2,7 @@ package com.termux.app.fragments.settings;
 
 import android.content.Context;
 import android.content.res.TypedArray;
-import android.text.StaticLayout;
 import android.util.AttributeSet;
-import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -15,7 +13,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.preference.Preference;
-import androidx.core.widget.TextViewCompat;
 import androidx.preference.PreferenceViewHolder;
 
 import com.google.android.material.button.MaterialButton;
@@ -64,9 +61,6 @@ public final class SegmentedPillPreference extends Preference {
     /** The side padding a segment keeps around its label when the style's 12dp would push the
      *  row into a stack. */
     private static final int COMPACT_PADDING_DP = 4;
-    /** A two-segment label shrinks from the style's 14sp to this before it ellipsizes. */
-    private static final int AUTOSIZE_MAX_SP = 14;
-    private static final int AUTOSIZE_MIN_SP = 10;
 
     public SegmentedPillPreference(@NonNull Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -210,7 +204,6 @@ public final class SegmentedPillPreference extends Preference {
             if (mLabelText[i] != null) button.setText(mLabelText[i]);
             else if (mLabelResIds[i] != 0) button.setText(mLabelResIds[i]);
             button.setEnabled(isEnabled());
-            applyLabelSizing(button, mValues.length == 2);
         }
         group.setContentDescription(getTitle());
         // Every bind: the row's view may have been another pill's, trimmed or not.
@@ -245,31 +238,10 @@ public final class SegmentedPillPreference extends Preference {
     }
 
     /**
-     * Two segments are wide enough for a label to shrink to one line instead of ellipsizing at a
-     * large font scale (at 14sp, the size it already has, nothing changes). Three or four
-     * segments keep the trim-then-stack fit. Compares before setting.
-     */
-    private static void applyLabelSizing(@NonNull MaterialButton button, boolean autosize) {
-        boolean on = TextViewCompat.getAutoSizeTextType(button)
-            == TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM;
-        if (on == autosize) return;
-        if (autosize) {
-            button.setMaxLines(1);
-            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(button, AUTOSIZE_MIN_SP,
-                AUTOSIZE_MAX_SP, 1, TypedValue.COMPLEX_UNIT_SP);
-        } else {
-            TextViewCompat.setAutoSizeTextTypeWithDefaults(button,
-                TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE);
-            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, AUTOSIZE_MAX_SP);
-            button.setMaxLines(2);
-        }
-    }
-
-    /**
      * The segments' side padding: the style's, kept on each button the first time it is seen, or
      * {@link #COMPACT_PADDING_DP}. Compares before setting.
      */
-    private static void applyPadding(@NonNull MaterialButton[] buttons, boolean compact) {
+    public static void applyPadding(@NonNull MaterialButton[] buttons, boolean compact) {
         for (MaterialButton button : buttons) {
             Object kept = button.getTag(R.id.segmented_pill_track);
             int[] style;
@@ -306,35 +278,24 @@ public final class SegmentedPillPreference extends Preference {
     }
 
     /**
-     * Whether some label cannot sit in its segment side by side: wider than the segment's content
-     * width on one line (three or four segments), or more than two lines (two segments). The
-     * width a label gets is the segment less its own padding only; the check mark gives way
-     * ({@link #checkFits}) rather than pushing a label onto a second line. Segments not laid out
-     * yet are skipped.
+     * Whether some label is wider on one line than its segment's content width. The width a label
+     * gets is the segment less its own padding only; the check mark gives way ({@link #checkFits})
+     * rather than pushing a label onto a second line. Segments not laid out yet are skipped.
      */
-    @VisibleForTesting
-    static boolean labelsDoNotFit(@NonNull MaterialButton[] buttons, int segmentCount) {
+    public static boolean labelsDoNotFit(@NonNull MaterialButton[] buttons, int segmentCount) {
         for (int i = 0; i < buttons.length && i < segmentCount; i++) {
             MaterialButton button = buttons[i];
             int available = contentWidth(button);
             if (available <= 0) continue;
             CharSequence label = button.getText();
             if (label == null || label.length() == 0) continue;
-            if (segmentCount > 2) {
-                if (button.getPaint().measureText(label, 0, label.length()) > available) return true;
-                continue;
-            }
-            StaticLayout layout = StaticLayout.Builder
-                .obtain(label, 0, label.length(), button.getPaint(), available)
-                .build();
-            if (layout.getLineCount() > 2) return true;
+            if (button.getPaint().measureText(label, 0, label.length()) > available) return true;
         }
         return false;
     }
 
     /** Whether the check mark and its padding fit beside the label on one line. */
-    @VisibleForTesting
-    static boolean checkFits(@NonNull MaterialButton button) {
+    public static boolean checkFits(@NonNull MaterialButton button) {
         int available = contentWidth(button);
         if (available <= 0) return true;
         CharSequence label = button.getText();
