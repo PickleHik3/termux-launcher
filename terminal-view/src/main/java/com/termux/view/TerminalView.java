@@ -489,18 +489,6 @@ public final class TerminalView extends View {
 
     private final MousePoint mTouchMouseDragLast = new MousePoint();
 
-    /**
-     * Mouse mode: every touch is the mouse, for a program that asked for one. A finger down is
-     * the left button down at its cell, a move is the button held and moved, a lift is the
-     * release; two fingers turn the wheel, one notch per line of travel in the natural direction
-     * - the content follows the fingers - and a fast lift lets it run on, as the transcript
-     * does. A program that is not tracking the mouse gets none of this typed at it: a finger
-     * does nothing and two fingers scroll the transcript instead. None of the view's own touch
-     * behaviour - dragging the transcript, selecting text, the long-press menu - applies while
-     * it is on, and it all comes back when it is off.
-     */
-    private boolean mTouchMouseMode;
-
     /** The pointer shape a running program asked for with OSC 22, or null for the usual one. */
     @Nullable private String mRequestedPointerShape;
 
@@ -511,30 +499,6 @@ public final class TerminalView extends View {
      * See {@link HoldTiming} for why the two holds must never race.
      */
     private boolean mHoldExempt;
-    /** Mouse mode's left button, and whether its press is still waiting on a pane corner. */
-    private final MouseModePress mTouchMouseModePress = new MouseModePress();
-    private final MousePoint mTouchMouseModeLast = new MousePoint();
-    /** Two fingers are down and their travel is the wheel. */
-    private boolean mTouchMouseWheelActive;
-    private float mTouchMouseWheelStartY;
-    private int mTouchMouseWheelSent;
-    private final MousePoint mTouchMouseWheelAt = new MousePoint();
-    private android.view.VelocityTracker mTouchMouseWheelVelocity;
-    /** Carries the wheel on after a fast two-finger lift; its axis is finger travel in pixels. */
-    private Scroller mTouchMouseWheelFling;
-    private int mTouchMouseWheelFlingSent;
-    private final Runnable mTouchMouseWheelFlingStep = new Runnable() {
-        @Override
-        public void run() {
-            if (mTouchMouseWheelFling == null || mEmulator == null) return;
-            if (!mTouchMouseWheelFling.computeScrollOffset()) return;
-            int notches = Math.round(mTouchMouseWheelFling.getCurrY() / touchMouseWheelNotchPx());
-            turnWheel(notches - mTouchMouseWheelFlingSent, mTouchMouseWheelAt);
-            mTouchMouseWheelFlingSent = notches;
-            if (!mTouchMouseWheelFling.isFinished()) postOnAnimation(this);
-        }
-    };
-
     private final int mTouchSlop;
 
     /** Where the current gesture's finger landed, which is where a still finger clicks. */
@@ -1914,22 +1878,6 @@ public final class TerminalView extends View {
         return (int) Math.max(0, Math.min(cells * reportedCellPx - 1L, pixel));
     }
 
-    /** Turn mouse mode on or off; see {@link #mTouchMouseMode}. */
-    public void setTouchMouseMode(boolean enabled) {
-        if (mTouchMouseMode == enabled) return;
-        MouseModePress.Step step = mTouchMouseModePress.release();
-        if (step == MouseModePress.Step.RELEASE && mEmulator != null) {
-            sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mTouchMouseModeLast, false);
-        }
-        mTouchMouseWheelActive = false;
-        stopTouchMouseWheelFling();
-        mTouchMouseMode = enabled;
-    }
-
-    public boolean isTouchMouseMode() {
-        return mTouchMouseMode;
-    }
-
     /**
      * The pointer a running program asked for — a text bar in an editor, a busy pointer for a long
      * job — or null for the usual one.
@@ -2021,163 +1969,6 @@ public final class TerminalView extends View {
             default:
                 return PointerIcon.TYPE_ARROW;
         }
-    }
-
-    /**
-     * The whole of a touch stream in mouse mode. One finger is the left button: down at the cell
-     * under it, held while it moves cell to cell, released where it lifts. A second finger makes
-     * the gesture the wheel instead - one notch per line of travel, from the fingers' midpoint -
-     * and releases the button; lifting fast lets the wheel run on. Nothing is typed at a program
-     * that did not ask for the mouse: see {@link #turnWheel}.
-     */
-    private void handleTouchMouseMode(MotionEvent event) {
-        int action = event.getActionMasked();
-        MousePoint at = pointAt(event.getX(), event.getY(), mMousePointScratch);
-        boolean tracking = mEmulator.isMouseTrackingActive();
-        switch (action) {
-            case MotionEvent.ACTION_DOWN:
-                stopTouchMouseWheelFling();
-                if (mTouchMouseWheelVelocity == null) {
-                    mTouchMouseWheelVelocity = android.view.VelocityTracker.obtain();
-                } else {
-                    mTouchMouseWheelVelocity.clear();
-                }
-                mTouchMouseWheelVelocity.addMovement(event);
-                mTouchMouseModeLast.set(at);
-                applyMouseModePress(mTouchMouseModePress.down(tracking, mHoldExempt));
-                break;
-            case MotionEvent.ACTION_POINTER_DOWN:
-                applyMouseModePress(mTouchMouseModePress.pointerDown());
-                if (mTouchMouseWheelVelocity != null) mTouchMouseWheelVelocity.addMovement(event);
-                mTouchMouseWheelActive = true;
-                mTouchMouseWheelStartY = meanY(event);
-                mTouchMouseWheelSent = 0;
-                mTouchMouseWheelAt.set(at);
-                break;
-            case MotionEvent.ACTION_MOVE:
-                if (mTouchMouseWheelVelocity != null) mTouchMouseWheelVelocity.addMovement(event);
-                if (mTouchMouseWheelActive && event.getPointerCount() >= 2) {
-                    // Fingers moving up bring the content up, which is the wheel turning down.
-                    int notches = Math.round((mTouchMouseWheelStartY - meanY(event))
-                        / touchMouseWheelNotchPx());
-                    turnWheel(notches - mTouchMouseWheelSent, mTouchMouseWheelAt);
-                    mTouchMouseWheelSent = notches;
-                    break;
-                }
-                // A press deferred for a pane corner goes out here, at the cell the finger landed
-                // on, the moment the movement is real enough that no corner is going to claim it.
-                applyMouseModePress(mTouchMouseModePress.move(movedPastSlop(event)));
-                // Motion goes out per cell, or per pixel to a program that asked for pixels.
-                if (mTouchMouseModePress.isPressed()
-                    && !at.sameAs(mTouchMouseModeLast, mEmulator.isMousePixelPositionActive())) {
-                    mTouchMouseModeLast.set(at);
-                    sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, mTouchMouseModeLast, true);
-                }
-                break;
-            case MotionEvent.ACTION_POINTER_UP:
-                if (mTouchMouseWheelActive) {
-                    mTouchMouseWheelActive = false;
-                    flingTouchMouseWheel();
-                }
-                break;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                if (mTouchMouseWheelActive) {
-                    mTouchMouseWheelActive = false;
-                    if (action == MotionEvent.ACTION_UP) flingTouchMouseWheel();
-                }
-                applyMouseModePress(action == MotionEvent.ACTION_UP
-                    ? mTouchMouseModePress.up() : mTouchMouseModePress.cancel());
-                if (mTouchMouseWheelVelocity != null) {
-                    mTouchMouseWheelVelocity.recycle();
-                    mTouchMouseWheelVelocity = null;
-                }
-                break;
-            default:
-                break;
-        }
-    }
-
-    /** Send what mouse mode's button owes the program, always at the cell it is tracking. */
-    private void applyMouseModePress(MouseModePress.Step step) {
-        switch (step) {
-            case PRESS:
-                sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mTouchMouseModeLast, true);
-                break;
-            case CLICK:
-                sendClickAt(mTouchMouseModeLast, null);
-                break;
-            case RELEASE:
-                sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mTouchMouseModeLast, false);
-                break;
-            default:
-                break;
-        }
-    }
-
-    /** Whether this gesture has travelled far enough to be a drag rather than a finger resting. */
-    private boolean movedPastSlop(MotionEvent event) {
-        float dx = event.getX() - mTouchDownX;
-        float dy = event.getY() - mTouchDownY;
-        return dx * dx + dy * dy > (float) mTouchSlop * mTouchSlop;
-    }
-
-    /** The midpoint of every finger down, so one finger drifting does not jolt the wheel. */
-    private static float meanY(MotionEvent event) {
-        int count = event.getPointerCount();
-        float sum = 0f;
-        for (int i = 0; i < count; i++) sum += event.getY(i);
-        return count == 0 ? 0f : sum / count;
-    }
-
-    /** One wheel notch is one line of finger travel: content follows the fingers. */
-    private float touchMouseWheelNotchPx() {
-        float lineHeight = mRenderer == null ? 0f : mRenderer.mFontLineSpacing;
-        return lineHeight > 0f ? lineHeight : 16f * getResources().getDisplayMetrics().density;
-    }
-
-    /**
-     * Turn the wheel {@code notches} clicks, down for positive. A program tracking the mouse gets
-     * wheel buttons at the gesture's point; the transcript scrolls itself otherwise, or arrow keys
-     * stand in on the alternate screen, exactly as a two-finger drag does outside mouse mode.
-     */
-    private void turnWheel(int notches, MousePoint at) {
-        if (notches == 0 || mEmulator == null) return;
-        boolean down = notches > 0;
-        int amount = Math.abs(notches);
-        for (int i = 0; i < amount; i++) {
-            if (mEmulator.isMouseTrackingActive()) {
-                sendMouseEventAt(down ? TerminalEmulator.MOUSE_WHEELDOWN_BUTTON
-                    : TerminalEmulator.MOUSE_WHEELUP_BUTTON, at, true);
-            } else if (mEmulator.isAlternateBufferActive()) {
-                handleKeyCode(down ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP, 0);
-            } else {
-                mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()),
-                    mTopRow + (down ? 1 : -1)));
-                mTopRowByHand = true;
-                if (!wakeScrollBar(true)) invalidate();
-            }
-        }
-    }
-
-    /** Let the wheel run on from the fingers' speed at the lift, slowing as a fling does. */
-    private void flingTouchMouseWheel() {
-        if (mTouchMouseWheelVelocity == null) return;
-        mTouchMouseWheelVelocity.computeCurrentVelocity(1000);
-        float velocityY = mTouchMouseWheelVelocity.getYVelocity();
-        int minimum = ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity();
-        if (Math.abs(velocityY) < minimum) return;
-        if (mTouchMouseWheelFling == null) mTouchMouseWheelFling = new Scroller(getContext());
-        // The fling's axis is finger travel upwards, the same sign as the notch count.
-        mTouchMouseWheelFling.fling(0, 0, 0, Math.round(-velocityY), 0, 0,
-            Integer.MIN_VALUE / 2, Integer.MAX_VALUE / 2);
-        mTouchMouseWheelFlingSent = 0;
-        postOnAnimation(mTouchMouseWheelFlingStep);
-    }
-
-    private void stopTouchMouseWheelFling() {
-        removeCallbacks(mTouchMouseWheelFlingStep);
-        if (mTouchMouseWheelFling != null) mTouchMouseWheelFling.abortAnimation();
     }
 
     /**
@@ -2583,11 +2374,11 @@ public final class TerminalView extends View {
 
     /**
      * A hold is offered to any finger on the terminal itself, whether or not a program is reading
-     * the mouse - a plain shell's hold is text selection. Mouse mode is its own explicit mode, a
-     * real pointer needs no hold, and a finger in a pane corner belongs to the corner's tab.
+     * the mouse - a plain shell's hold is text selection. A real pointer needs no hold, and a
+     * finger in a pane corner belongs to the corner's tab.
      */
     private boolean isHoldAvailable(MotionEvent event) {
-        return mEmulator != null && mRenderer != null && !mTouchMouseMode
+        return mEmulator != null && mRenderer != null
             && !event.isFromSource(InputDevice.SOURCE_MOUSE) && !isSelectingText() && !mHoldExempt;
     }
 
@@ -2983,11 +2774,6 @@ public final class TerminalView extends View {
             mScrollAxis = SCROLL_AXIS_UNDECIDED;
         }
         handleHoldTouch(event);
-        if (mTouchMouseMode && !event.isFromSource(InputDevice.SOURCE_MOUSE)) {
-            if (isSelectingText()) stopTextSelectionMode();
-            handleTouchMouseMode(event);
-            return true;
-        }
         if (isSelectingText()) {
             updateFloatingToolbarVisibility(event);
             mGestureRecognizer.onTouchEvent(event);

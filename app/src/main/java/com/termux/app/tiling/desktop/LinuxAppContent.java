@@ -98,10 +98,6 @@ public final class LinuxAppContent implements TilingPaneContent {
         mHost.focus(contentId, focused);
     }
 
-    /**
-     * A Linux app's window takes direct touch only: there is no touchpad for it yet, so Mouse mode
-     * changes nothing here (the default's false).
-     */
     @Override
     public boolean toggleKeyboard(long paneId, long contentId) {
         return mHost.toggleKeyboard(contentId);

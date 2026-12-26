@@ -155,8 +155,8 @@ A clearly sideways swipe on a terminal **pane**'s text in a **Workspace**: the r
 that way and the pane focused last in the window that lands takes focus (finger left, the window to the
 right). Clearly sideways means 1.5 times as far across as up or down at the touch slop; it steps on a lift past 64 dp or a flick of 400 dp/s the way it travelled. Nothing past
 the first or last window. The terminal keeps taps, the long press, vertical scrolls, pinches, and every
-drag while it is selecting text, a program tracks the mouse or asked for touch reports, or mouse mode
-is on. Terminals only, and an extra: the **control bar** moves between windows over everything, and a
+drag while it is selecting text, or a program tracks the mouse or asked for touch reports.
+Terminals only, and an extra: the **control bar** moves between windows over everything, and a
 Linux app's pane, the Display and a **Float** keep their own swipes. A screen reader gets Next window
 and Previous window on the terminal instead.
 Code: `RowSwipePolicy`, `Windows.windowStep`.
@@ -225,5 +225,6 @@ way or by Esc (ADR 0046): one cursor drawn over every pane, moved by a finger an
 Workspace; the pane under it gets clicks, drags and scrolls (Linux apps as pointer events,
 terminals as mouse events), and holding it on a pane's titlebar picks the pane up. The bar, the
 keyboard and the gaps stay direct touch; Home stays touch. Off when the launcher
-starts. Per app, Linux apps choose only Touch or Direct. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
-_Avoid_: mouse mode (the retired per-pane toggle), touchpad, Trackpad (as a per-app value)
+starts. Per app, Linux apps choose only Touch or Direct. With the Display in front `mouse.toggle`
+opens its touchpad in the keyboard's place instead (`DisplayTouchpad`). Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+_Avoid_: mouse mode (the terminal's own, retired 2026-12-26), touchpad, Trackpad (as a per-app value)

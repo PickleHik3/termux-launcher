@@ -271,7 +271,7 @@ public final class LauncherToolRegistry {
                 CATEGORY_PANE, CATEGORY_TERMINAL, CATEGORY_CLIPBOARD)));
 
         /**
-         * The terminal-only tools filed under another category: the pane's mouse mode, and the
+         * The terminal-only tools filed under another category: Trackpad, and the
          * actions on the current Workspace window, which Home replaces with a jump row per window.
          * One table beside the categories, so the Home rule reads in one place.
          */
@@ -512,7 +512,7 @@ public final class LauncherToolRegistry {
     /** Whether {@code name} says on or off itself as it runs: a read-out naming it would replace that. */
     public static boolean saysItsState(@Nullable String name) {
         return TOOL_KEYBOARD_TOGGLE_ENABLED.equals(name) || TOOL_WORKSPACE_AUTO_TILE.equals(name)
-            || TOOL_PANE_FIT.equals(name);
+            || TOOL_PANE_FIT.equals(name) || TOOL_MOUSE_TOGGLE.equals(name);
     }
 
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
@@ -816,10 +816,10 @@ public final class LauncherToolRegistry {
             "Show the pane wall's Assistant page, adding it first when the wall has none.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
-        // The mouse key: bindable on the row, the in-app keyboard and a chord. In the terminal
-        // it makes every touch the mouse; on the Display place it swaps the keyboard for a touchpad.
+        // The mouse key: bindable on the row, the in-app keyboard and a chord. It is the Dock's
+        // Trackpad button; with the Display in front it swaps the keyboard for a touchpad.
         addUi(map, TOOL_MOUSE_TOGGLE,
-            "Turn mouse mode on or off: touches become mouse clicks and drags in the terminal, and a touchpad takes the keyboard's place on the display.",
+            "Turn Trackpad on or off: one mouse pointer over every pane, moved by a finger. On the display, a touchpad takes the keyboard's place instead.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_mouse_toggle, R.string.tool_desc_mouse_toggle, null);
         addUi(map, TOOL_DEVICE_RESTART,

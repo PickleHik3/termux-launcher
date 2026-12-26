@@ -232,7 +232,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_CLIPBOARD_PASTE, Band.TERMINAL_TOOL);
         tools.put(LauncherToolRegistry.TOOL_CLIPBOARD_COPY_SELECTED, Band.TERMINAL_TOOL);
         tools.put(LauncherToolRegistry.TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL, Band.TERMINAL_TOOL);
-        // Mouse mode is the terminal's pointer and the Display's touchpad — it means something on
+        // Trackpad is a Workspace's pointer and the Display's touchpad — it means something on
         // both, and nothing on a page of widgets.
         tools.put(LauncherToolRegistry.TOOL_MOUSE_TOGGLE, Band.TERMINAL_TOOL);
         // These two step through windows in the terminal and through apps on the Display, which is

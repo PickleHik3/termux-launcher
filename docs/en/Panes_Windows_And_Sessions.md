@@ -222,9 +222,9 @@ Saved Workspaces are files under `~/.termux/workspaces/terl/`.
   slides over the whole stack as one picture, and a long press on a pane picks it up to drop in a
   new place, another Workspace included. A tap on a pane focuses it and leaves the mode, as do the
   button and Back.
-- **Trackpad mode** (tap **Trackpad** in the Dock) puts one cursor over every pane of the Workspace, moved by a finger anywhere.
+- **Trackpad mode** (tap **Trackpad** in the Dock or the command palette) puts one cursor over every pane of the Workspace, moved by a finger anywhere.
   The pane under it gets clicks, drags and scrolls. The Dock, the keyboard and the gaps between panes
-  stay direct touch. Leave it the way you entered or with Esc.
+  stay direct touch. Leave it the way you entered, or press Esc twice.
 
 ## After a restart
 <!-- asked: how do I get my panes back after a restart | my running programs started again after a restart | restart recovery -->

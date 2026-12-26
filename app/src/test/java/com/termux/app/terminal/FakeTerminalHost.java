@@ -669,11 +669,11 @@ class FakeTerminalHost implements TerminalHost {
         record("showExtraKeysRowEditor");
     }
 
-    boolean mouseMode;
-    @Override public boolean toggleMouseMode() {
+    /** What the Trackpad action leaves on; null for Home, which has nothing to turn on. */
+    Boolean trackpad;
+    @Override public Boolean toggleMouseMode() {
         record("toggleMouseMode");
-        mouseMode = !mouseMode;
-        return mouseMode;
+        return trackpad;
     }
 
     /** No Display place here, so the keyboard key is never the touchpad frame's. */

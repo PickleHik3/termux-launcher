@@ -625,15 +625,6 @@ public class TerminalPaneController {
             ? focusedFloat.active.session : null;
     }
 
-    /** Whether every pane treats touch as the mouse; see {@link TerminalView#setTouchMouseMode}. */
-    private boolean mTouchMouseMode;
-
-    /** Turn mouse mode on or off for every pane there is and every pane to come. */
-    public void setTouchMouseMode(boolean enabled) {
-        mTouchMouseMode = enabled;
-        for (TerminalView view : mPaneViews.values()) view.setTouchMouseMode(enabled);
-    }
-
     @Nullable public TerminalView getActivePaneView() {
         TerminalSession s = getActiveSession();
         return s == null ? null : mPaneViews.get(s);
@@ -1726,7 +1717,6 @@ public class TerminalPaneController {
             mPaneViews.put(session, view);
             PaneGlassBackdropView glass = frame.findViewById(R.id.terminal_pane_glass);
             if (glass != null) mPaneGlassViews.put(session, glass);
-            (view).setTouchMouseMode(mTouchMouseMode);
             PaneGlass.followLayout(glass);
             applyPaneGlass();
         } else {

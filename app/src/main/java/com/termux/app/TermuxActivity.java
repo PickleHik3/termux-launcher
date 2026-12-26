@@ -1670,9 +1670,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.page.PageKind.DISPLAY));
             }
             @Override public void setMouseMode(boolean enabled) { TermuxActivity.this.setMouseMode(enabled); }
-            @Override public void setTouchMouseMode(boolean mouseMode) {
-                if (mPaneController != null) mPaneController.setTouchMouseMode(mouseMode);
-            }
             @Override public void claimDrawerRaisedKeyboard() { mSheets.claimDrawerRaisedKeyboard(); }
             @Override public void hideClipboardPanel() {
                 if (mClipboardPanel != null) mClipboardPanel.hide();
@@ -5780,15 +5777,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         LauncherToolRegistry.ToolMetadata tool = LauncherToolRegistry.getInstance().getTool(toolName);
         if (tool == null || tool.titleRes == 0 || tool.selfEvident) return;
         if (LauncherToolRegistry.saysItsState(toolName)) return;
-        // A toggle's name says nothing about where it left things; the hint runs after the
-        // action, so the state it reads is the one the tap produced.
-        if (LauncherToolRegistry.TOOL_MOUSE_TOGGLE.equals(toolName)) {
-            com.termux.app.notice.AppNotice.readout(this, R.drawable.ic_rl_mouse,
-                getString(isMouseMode()
-                    ? R.string.extra_key_readout_mouse_mode_on
-                    : R.string.extra_key_readout_mouse_mode_off));
-            return;
-        }
         // A place change names its destination for as long as the page is on its way there: the
         // read-out comes up as the wall commits and is taken down by the settle
         // (onWallPageSettled), so it reads as one motion with the page rather than a clock of its
@@ -22911,11 +22899,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The Display place's menu while it is up. */
 
     /**
-     * Mouse mode, flipped by the Mouse mode action. In the terminal every touch is the mouse; on
-     * the Display place a touchpad takes the keyboard's place. It is a session choice, not a
-     * setting: the app starts with it off.
+     * The Display's mouse mode, flipped by the Trackpad action with its window in front: a touchpad
+     * takes the keyboard's place. It is a session choice, not a setting: the app starts with it off.
      *
-     * <p>On the Display place the pad and the keyboard share one frame, so what mouse mode is
+     * <p>The pad and the keyboard share one frame there, so what mouse mode is
      * doing is also what that frame holds — the pad, or the keyboard parked in front of it. The
      * decision table is {@link com.termux.app.x11.DisplayFrameContentPolicy}; mouse mode is on
      * for as long as its content is not {@code NONE}.
@@ -23030,12 +23017,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         };
 
-    /** Flip mouse mode; returns the new state. The mark at the end of the stats is the announcement. */
-    boolean toggleMouseMode() {
-        // The mouse key also brings the pad back from behind a keyboard that took the frame for
-        // a text field: there it is not mouse mode the user is turning off.
-        mTouchpad.applyDisplayFrameDecision(mFrameContent.onMouseKey());
-        return mFrameContent.isMouseMode();
+    /**
+     * The Trackpad action: Workspace Trackpad mode on or off, as the Dock's button does (ADR 0046).
+     * With the Display's window in front it is the touchpad in the keyboard's frame instead, unless
+     * Trackpad mode is on, which it then leaves. Whether it is on now; null where there is neither (Home).
+     */
+    @Nullable Boolean toggleMouseMode() {
+        if (mTilingDesktop == null) return null;
+        if (!mTilingDesktop.isTrackpadOn() && mTouchpad.onMouseKey()) return mFrameContent.isMouseMode();
+        return mTilingDesktop.toggleFrontMouseMode() ? mTilingDesktop.isTrackpadOn() : null;
     }
 
     void setMouseMode(boolean enabled) {
@@ -28561,7 +28551,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getCommandPaletteController().toggle();
         }
 
-        @Override public boolean toggleMouseMode() {
+        @Nullable @Override public Boolean toggleMouseMode() {
             return TermuxActivity.this.toggleMouseMode();
         }
 

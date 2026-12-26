@@ -32,17 +32,17 @@ Ctrl, Alt and Shift go along with a mouse click, from Dock buttons or a hardware
 the way xterm sends them. A latched Ctrl covers one click, so **Ctrl+tap** lets a program open its
 own links.
 
-## Mouse mode
+## Trackpad
 <!-- asked: how do I turn on mouse mode for programs | mouse mode dock button is not lighting up | enable mouse mode dock -->
 
-**Mouse mode** turns every touch into the mouse for programs that take one. A finger down is the
-left button at that cell, held as it moves and released where it lifts; two fingers turn the
-wheel, and a fast lift keeps it turning. A program that has not asked for the mouse gets nothing,
-and two fingers scroll the transcript as usual. A **Mouse mode** Dock button lights while the mode is on.
+**Trackpad** puts one mouse pointer over every pane of the Workspace. One finger anywhere moves it, a
+tap clicks, a tap and then a drag drags, two fingers scroll and a two-finger tap is the right button.
+Programs that track the mouse get all of it as a mouse; in a plain shell a drag selects text.
 
-Switch it with a **Mouse mode** button in the Dock, **Mouse mode** in the
-[command palette](Command_Palette_And_Actions.md), or a `tool:mouse.toggle` key or binding. Over the
-display the same action swaps the keyboard for a touchpad; see
+Turn it on with the **Trackpad** button in the Dock, **Trackpad** in the
+[command palette](Command_Palette_And_Actions.md), or a `tool:mouse.toggle` key or binding. The Dock
+button lights while it is on. Leave it the same way, or press Esc twice. With the Linux display in
+front, the palette, key or binding swaps the keyboard for a touchpad instead; see
 [The Linux display](X11_Display.md).
 
 ## Links
