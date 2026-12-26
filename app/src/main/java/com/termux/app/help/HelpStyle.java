@@ -119,6 +119,15 @@ final class HelpStyle {
         return view;
     }
 
+    /** A command to run somewhere else, set as code. */
+    TextView command(String copy) {
+        TextView view = note(copy);
+        view.setTypeface(Typeface.MONOSPACE);
+        view.setTextSize(13);
+        view.setTextColor(dress.textColor);
+        return view;
+    }
+
     /**
      * The card a topic's diagram sits in: the same corner and the same faint fill as the note and
      * the rows around it, so the drawing sits in the page like everything else.

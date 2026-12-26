@@ -180,12 +180,11 @@
     <string name="termux_x11_start_failed_help">Запуск и поддержка</string>
     <string name="termux_x11_needs_keyboard_data">Для запуска дисплея не хватает нескольких компонентов.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Добавьте xkeyboard-config в home.nix, выполните switch и вернитесь.</string>
-    <string name="termux_x11_read_guide">Открыть руководство</string>
     <string name="termux_x11_install_keyboard_data">Установить недостающее</string>
     <string name="termux_x11_start_display">Запустить дисплей</string>
     <string name="termux_x11_display_off">Дисплей Linux выключен.</string>
     <string name="termux_x11_turn_on">Включить</string>
-    <string name="termux_x11_command_taken">Установлена команда дисплея другого приложения, поэтому лаунчер не поставил свою; как переключиться, описано в руководстве по дисплею Linux.</string>
+    <string name="termux_x11_command_taken">Для дисплея лаунчера удалите $PREFIX/bin/termux-x11 и перезапустите.</string>
     <string name="distro_setup_offer">Получить графические приложения</string>
     <string name="settings_gui_apps_title">Настройка Linux</string>
     <string name="settings_gui_apps_row_summary">Ещё не настроено</string>
@@ -328,7 +327,6 @@
     <string name="settings_gui_apps_skip">Пропустить</string>
     <string name="settings_gui_apps_nix_headline">Приложения Linux через nix</string>
     <string name="settings_gui_apps_nix_card">Добавьте приложение, например xfce.mousepad, и xkeyboard-config в home.nix, выполните nix-on-droid switch — оно появится в меню приложений.</string>
-    <string name="settings_gui_apps_nix_docs">Открыть документацию</string>
     <string name="permission_x11_display_label">Запустить дисплей Linux</string>
     <string name="settings_x11_touch_mode_title">Режим касания</string>
     <string name="settings_x11_touch_mode_trackpad">Ведите пальцем, чтобы двигать указатель, касайтесь, чтобы щёлкнуть.</string>
@@ -2972,8 +2970,8 @@
     <string name="help_fix_process_limit_summary">Android останавливает фоновые программы приложения, если их слишком много.</string>
     <string name="help_fix_process_limit_action">Снимите ограничение Android и снова запустите оболочки и приложения Linux.</string>
     <string name="help_fix_process_limit_step1">На Android 14 и новее откройте «Для разработчиков» и включите отключение ограничений для дочерних процессов.</string>
-    <string name="help_fix_process_limit_step2">На Android 12 и 13 выполните с компьютера команды из полной документации.</string>
-    <string name="help_fix_process_limit_step3">Или настройте Shizuku в настройках и нажмите «Исправить» в уведомлении.</string>
+    <string name="help_fix_process_limit_step2">На Android 12 и 13 настройте Shizuku в настройках и нажмите «Исправить» в уведомлении.</string>
+    <string name="help_fix_process_limit_step3">Или выполните эту команду с компьютера через adb.</string>
     <string name="help_fix_process_limit_aliases">остановлено, убито, закрылось само, signal 9, рабочий стол закрывается, xfce закрывается, лимит процессов, фантомные процессы, ограничения дочерних процессов</string>
     <string name="help_fix_running_title">Зачем нужно уведомление</string>
     <string name="help_fix_running_summary">Android останавливает программы, работающие в фоне, если их приложение не показывает уведомление.</string>
@@ -3040,6 +3038,7 @@
     <string name="help_home_glossary">Словарь</string>
     <string name="help_topic_unavailable">Эта тема не относится к этому экрану.</string>
     <string name="help_docs_link">Полная документация ↗</string>
+    <string name="help_copy_command">Скопировать команду</string>
     <string name="help_support_link">Спросить в Discord ↗</string>
     <string name="help_search_suggested">Рекомендуем</string>
     <string name="help_search_kind_guide">Руководство</string>
@@ -3174,8 +3173,7 @@
     <string name="setup_cards_step_pending">Не сделано: %s</string>
     <string name="setup_card_shizuku_name">Shizuku или root</string>
     <string name="setup_card_shizuku_description">Подключите Shizuku или root, чтобы видеть загрузку CPU в Dock и блокировать экран двойным касанием.</string>
-    <string name="setup_card_shizuku_step">Запустите Shizuku и дайте доступ или разрешите root</string>
-    <string name="setup_card_shizuku_guide">Как настроить Shizuku</string>
+    <string name="setup_card_shizuku_step">Установите и запустите Shizuku или дайте root</string>
     <string name="setup_card_accessibility_name">Служба специальных возможностей</string>
     <string name="setup_card_accessibility_description">Необязательно: ещё один способ блокировать экран двойным касанием полосы A–Z.</string>
     <string name="setup_card_accessibility_step">Включить службу блокировки экрана</string>

@@ -178,12 +178,11 @@
     <string name="termux_x11_start_failed_help">Démarrage et assistance</string>
     <string name="termux_x11_needs_keyboard_data">Il manque quelques éléments à l’affichage pour démarrer.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Ajoutez xkeyboard-config à home.nix, faites le switch, puis revenez.</string>
-    <string name="termux_x11_read_guide">Lire le guide</string>
     <string name="termux_x11_install_keyboard_data">Installer ce qui manque</string>
     <string name="termux_x11_start_display">Démarrer l’affichage</string>
     <string name="termux_x11_display_off">L’affichage Linux est désactivé.</string>
     <string name="termux_x11_turn_on">Activer</string>
-    <string name="termux_x11_command_taken">La commande d’affichage d’une autre appli est installée, le lanceur n’a donc pas installé la sienne ; le guide de l’affichage Linux explique comment changer.</string>
+    <string name="termux_x11_command_taken">Pour l’affichage du lanceur, supprimez $PREFIX/bin/termux-x11 et redémarrez.</string>
     <string name="distro_setup_offer">Obtenir des applis graphiques</string>
     <string name="settings_gui_apps_title">Configurer les applis Linux</string>
     <string name="settings_gui_apps_row_summary">Pas encore configuré</string>
@@ -326,7 +325,6 @@
     <string name="settings_gui_apps_skip">Passer</string>
     <string name="settings_gui_apps_nix_headline">Applis Linux avec nix</string>
     <string name="settings_gui_apps_nix_card">Ajoutez une appli comme xfce.mousepad et xkeyboard-config à home.nix, lancez nix-on-droid switch, et elle apparaît dans le tiroir d’applis.</string>
-    <string name="settings_gui_apps_nix_docs">Lire la documentation</string>
     <string name="permission_x11_display_label">Lancer un affichage Linux</string>
     <string name="settings_x11_touch_mode_title">Mode tactile</string>
     <string name="settings_x11_touch_mode_trackpad">Faites glisser pour déplacer le pointeur, appuyez pour cliquer.</string>
@@ -2938,8 +2936,8 @@
     <string name="help_fix_process_limit_summary">Android arrête les programmes en arrière-plan d’une appli quand il y en a trop.</string>
     <string name="help_fix_process_limit_action">Levez la limite d’Android, puis relancez vos shells et applis Linux.</string>
     <string name="help_fix_process_limit_step1">Sur Android 14 ou plus, ouvrez les Options pour les développeurs et activez Désactiver les restrictions de processus enfants.</string>
-    <string name="help_fix_process_limit_step2">Sur Android 12 ou 13, exécutez depuis un ordinateur les commandes de la documentation complète.</string>
-    <string name="help_fix_process_limit_step3">Ou configurez Shizuku dans les Paramètres, puis appuyez sur Corriger dans l’avis.</string>
+    <string name="help_fix_process_limit_step2">Sur Android 12 ou 13, configurez Shizuku dans les Paramètres, puis appuyez sur Corriger dans l’avis.</string>
+    <string name="help_fix_process_limit_step3">Ou exécutez cette commande depuis un ordinateur avec adb.</string>
     <string name="help_fix_process_limit_aliases">arrêté, tué, fermé tout seul, signal 9, le bureau se ferme, xfce se ferme, limite de processus, processus fantômes, restrictions de processus enfants</string>
     <string name="help_fix_running_title">Pourquoi une notification</string>
     <string name="help_fix_running_summary">Android arrête les programmes qui travaillent en arrière-plan, sauf si leur appli affiche une notification.</string>
@@ -3006,6 +3004,7 @@
     <string name="help_home_glossary">Glossaire</string>
     <string name="help_topic_unavailable">Ce sujet ne fait pas partie de cet écran.</string>
     <string name="help_docs_link">Documentation complète ↗</string>
+    <string name="help_copy_command">Copier la commande</string>
     <string name="help_support_link">Demander sur Discord ↗</string>
     <string name="help_search_suggested">Suggestions</string>
     <string name="help_search_kind_guide">Guide</string>
@@ -3130,8 +3129,7 @@
     <string name="setup_cards_step_pending">À faire : %s</string>
     <string name="setup_card_shizuku_name">Shizuku ou root</string>
     <string name="setup_card_shizuku_description">Connectez Shizuku ou root pour voir l’utilisation du CPU dans le Dock et verrouiller l’écran d’un double appui.</string>
-    <string name="setup_card_shizuku_step">Démarrez Shizuku et accordez l’accès, ou autorisez root</string>
-    <string name="setup_card_shizuku_guide">Guide de configuration de Shizuku</string>
+    <string name="setup_card_shizuku_step">Installez et démarrez Shizuku, ou autorisez root</string>
     <string name="setup_card_accessibility_name">Service d’accessibilité</string>
     <string name="setup_card_accessibility_description">Facultatif : une autre façon de verrouiller l’écran par double appui sur la bande A–Z.</string>
     <string name="setup_card_accessibility_step">Activer le service de verrouillage</string>

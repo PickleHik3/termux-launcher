@@ -213,12 +213,11 @@
     <string name="termux_x11_start_failed_help">Startup and support</string>
     <string name="termux_x11_needs_keyboard_data">The display needs a few more pieces before it can start.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Add xkeyboard-config to home.nix and switch, then come back.</string>
-    <string name="termux_x11_read_guide">Read the guide</string>
     <string name="termux_x11_install_keyboard_data">Install what\'s missing</string>
     <string name="termux_x11_start_display">Start display</string>
     <string name="termux_x11_display_off">The Linux display is switched off.</string>
     <string name="termux_x11_turn_on">Turn on</string>
-    <string name="termux_x11_command_taken">Another app\'s display command is installed, so the launcher left its own out; the Linux display guide shows how to switch.</string>
+    <string name="termux_x11_command_taken">To use the launcher\'s display, delete $PREFIX/bin/termux-x11, then restart.</string>
     <string name="distro_setup_offer">Get GUI apps</string>
     <string name="settings_gui_apps_title">Set up Linux apps</string>
     <string name="settings_gui_apps_row_summary">Not set up yet</string>
@@ -367,7 +366,6 @@
     <string name="settings_gui_apps_skip">Skip</string>
     <string name="settings_gui_apps_nix_headline">Linux apps with nix</string>
     <string name="settings_gui_apps_nix_card">Add an app such as xfce.mousepad and xkeyboard-config to home.nix, run nix-on-droid switch, and it appears in the app drawer.</string>
-    <string name="settings_gui_apps_nix_docs">Read the docs</string>
     <string name="permission_x11_display_label">Run a Linux display</string>
     <string name="settings_x11_touch_mode_title">Touch mode</string>
     <string name="settings_x11_touch_mode_trackpad">Drag to move the pointer, tap to click.</string>
@@ -3210,8 +3208,8 @@
     <string name="help_fix_process_limit_summary">Android stops an app\'s background programs once it runs too many.</string>
     <string name="help_fix_process_limit_action">Lift Android\'s limit, then start your shells and Linux apps again.</string>
     <string name="help_fix_process_limit_step1">On Android 14 or later, open Developer options and turn on Disable child process restrictions.</string>
-    <string name="help_fix_process_limit_step2">On Android 12 or 13, run the commands in the full documentation from a computer.</string>
-    <string name="help_fix_process_limit_step3">Or set up Shizuku in Settings, then tap Fix on the notice.</string>
+    <string name="help_fix_process_limit_step2">On Android 12 or 13, set up Shizuku in Settings, then tap Fix on the notice.</string>
+    <string name="help_fix_process_limit_step3">Or run this command from a computer with adb.</string>
     <string name="help_fix_process_limit_aliases">stopped, killed, closed by itself, signal 9, desktop quits, xfce closes, process limit, phantom processes, child process restrictions</string>
     <string name="help_fix_running_title">Why a notification appears</string>
     <string name="help_fix_running_summary">Android stops programs that work in the background, unless their app shows a notification.</string>
@@ -3284,6 +3282,7 @@
     <string name="help_home_glossary">Glossary</string>
     <string name="help_topic_unavailable">This topic is not part of this screen.</string>
     <string name="help_docs_link">Full documentation ↗</string>
+    <string name="help_copy_command">Copy command</string>
     <string name="help_support_link">Ask on Discord ↗</string>
     <string name="help_search_suggested">Suggested</string>
     <string name="help_search_kind_guide">Guide</string>
@@ -3417,8 +3416,7 @@
     <string name="setup_cards_step_pending">Not done: %s</string>
     <string name="setup_card_shizuku_name">Shizuku or root</string>
     <string name="setup_card_shizuku_description">Connect Shizuku or root to see CPU use in the Dock and to lock the screen with a double tap.</string>
-    <string name="setup_card_shizuku_step">Start Shizuku and grant access, or allow root</string>
-    <string name="setup_card_shizuku_guide">Shizuku setup guide</string>
+    <string name="setup_card_shizuku_step">Install and start Shizuku, or allow root</string>
     <string name="setup_card_accessibility_name">Accessibility service</string>
     <string name="setup_card_accessibility_description">Optional: another way to lock the screen with a double-tap on the A–Z strip.</string>
     <string name="setup_card_accessibility_step">Enable the lock-screen service</string>
