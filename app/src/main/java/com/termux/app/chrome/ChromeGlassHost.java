@@ -189,6 +189,8 @@ public final class ChromeGlassHost {
             // bend pass is counted with its effect layer (TrmxGlassWear.routeChrome).
             // The Dock and the keyboard may stand under a Linux window, on its colour.
             if (worn.wearer == Wearer.DOCK || worn.wearer == Wearer.DOCKED_KEYBOARD) spec = spec.withGround(true);
+            // Raised glass shows the Workspaces' tint whole, over the windows too, as it does below.
+            live.setTintsWindows(worn.wearer.stand == TrmxGlass.Stand.OVER);
             return TrmxGlassWear.overLive(glass, spec, density, live, true);
         }
         // Over the stored frame the glass draws the ground beneath it, as its Live picture records
