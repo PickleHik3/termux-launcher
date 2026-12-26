@@ -495,36 +495,6 @@ public final class AnchoredMenu {
     private final int[] keyboardAt = new int[2];
 
     /**
-     * Builds the panel and places it beside {@code mainMenu}, vertically centred on the row that
-     * opened it. Falls back to plain anchoring when the main menu has no content view to align to.
-     */
-    @NonNull
-    public PopupWindow showAlignedToRow(@NonNull MenuSpec spec, @NonNull View rowAnchor,
-                                        @NonNull AnchoredMenu mainMenu) {
-        PopupWindow popup = build(spec, true);
-        window = popup;
-        rows = spec.rows;
-        PopupWindow main = mainMenu.window;
-        View mainRoot = main == null ? null : main.getContentView();
-        if (mainRoot == null) {
-            placeAtAnchor(popup, rowAnchor, spec.animateEntry);
-            return popup;
-        }
-        int screenW = host.getResources().getDisplayMetrics().widthPixels;
-        int screenH = host.getResources().getDisplayMetrics().heightPixels;
-        int[] mainLoc = new int[2];
-        int[] rowLoc = new int[2];
-        mainRoot.getLocationOnScreen(mainLoc);
-        rowAnchor.getLocationOnScreen(rowLoc);
-        int[] xy = new int[2];
-        AnchoredMenuGeometry.sideAlignedPosition(mainLoc[0], main.getWidth(),
-            rowLoc[1] + (rowAnchor.getHeight() / 2), popup.getWidth(), popup.getHeight(),
-            screenW, screenH, dp(AnchoredMenuGeometry.GAP_DP), xy);
-        showAtScreen(popup, xy[0], xy[1]);
-        return popup;
-    }
-
-    /**
      * Builds the panel but hands the window over untracked, for a caller that runs its own window
      * lifecycle (the folder popup's spring transition and dim). Such a caller owns dismissal and
      * replaces the dismiss listener, so this menu deliberately keeps no reference to it.
@@ -553,8 +523,7 @@ public final class AnchoredMenu {
                 screenW, visibleFrame, gap, xy);
             showAtScreen(popup, xy[0], xy[1]);
         } else {
-            popup.showAtLocation(host, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0,
-                host.getHeight() + gap);
+            popup.showAtLocation(host, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, gap);
         }
     }
 
@@ -726,13 +695,11 @@ public final class AnchoredMenu {
         popup.setOutsideTouchable(true);
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED);
-        Runnable onDismiss = spec.onDismiss;
         popup.setOnDismissListener(() -> {
             if (tracked && window == popup && !popup.isShowing()) {
                 window = null;
                 rows = Collections.emptyList();
             }
-            if (onDismiss != null) onDismiss.run();
         });
         return popup;
     }

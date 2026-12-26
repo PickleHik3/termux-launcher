@@ -36,8 +36,8 @@ public final class LayoutReset {
     @NonNull
     public static Layouts prepare(@NonNull TermuxAppSharedPreferences prefs,
                                   @NonNull Context context) {
-        PlaceLayoutStore store = new PlaceLayoutStore(prefs);
-        LayoutStore documents = store.layouts();
+        LayoutDocumentPrefs store = PlaceLayoutUpgrade.bringUpToDate(prefs);
+        LayoutStore documents = store == null ? null : store.documents();
         Layouts current = (documents != null ? documents : LayoutStore.shared(context)).current();
         String wall = context.getSharedPreferences(com.termux.app.wall.WallPagesStore.PREFS,
             Context.MODE_PRIVATE).getString(com.termux.app.wall.WallPagesStore.KEY_STATE, null);
@@ -60,21 +60,19 @@ public final class LayoutReset {
     }
 
     /**
-     * What a new install's fold writes over {@code wall}: the flat keys its migration leaves (the
-     * Home layout switch off, the new-install dock design on every layout, {@code
-     * seedNewInstallDockDesign}, and Home's status bar hidden, {@code
-     * seedNewInstallHomeStatusHidden}), folded, then the shared chrome folded; with {@code
-     * current}'s widget grid.
+     * What a new install's fold writes over {@code wall}: the flat keys its upgrade leaves (the
+     * new-install dock design on every layout, {@code seedNewInstallDockDesign}, and Home's status
+     * bar hidden, {@code seedNewInstallHomeStatusHidden}), folded, then the shared chrome folded;
+     * with {@code current}'s widget grid.
      */
     @VisibleForTesting
     @NonNull
     static Layouts newInstall(@NonNull Layouts current, @Nullable String wall, int widthDp) {
         Map<String, Object> flat = new HashMap<>();
-        flat.put(PlaceLayoutStore.homeLayoutKey(), false);
         // Home's status bar is hidden on a new install (seedNewInstallHomeStatusHidden).
-        for (String key : PlaceLayoutStore.newInstallHiddenHomeStatusKeys()) flat.put(key, false);
+        for (String key : PlaceLayoutUpgrade.newInstallHiddenHomeStatusKeys()) flat.put(key, false);
         for (LayoutVariant variant : LayoutVariant.values())
-            flat.put(PlaceLayoutStore.layoutWideKey(variant, LayoutsJson.DOCK_DESIGN),
+            flat.put(LayoutKeys.layoutWideKey(variant, LayoutsJson.DOCK_DESIGN),
                 DockStyle.NEW_INSTALL_DEFAULT.storageValue());
         Layouts fresh = SharedChromeFold.fold(new LayoutsMigration(flat, wall, widthDp).layouts());
         KindLayout home = fresh.kind(LayoutKind.HOME);

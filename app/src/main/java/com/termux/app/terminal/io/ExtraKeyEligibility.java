@@ -1,11 +1,9 @@
 package com.termux.app.terminal.io;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.app.page.PageKind;
 import com.termux.launcherctl.LauncherToolRegistry;
-import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 
 import java.util.Collections;
@@ -95,9 +93,6 @@ public final class ExtraKeyEligibility {
     public static final String KEY_DRAWER = "DRAWER";
     public static final String KEY_PASTE = "PASTE";
     public static final String KEY_SCROLL = "SCROLL";
-
-    /** The modifiers, which live outside {@code PRIMARY_KEY_CODES_FOR_STRINGS}. */
-    private static final String[] MODIFIERS = {"CTRL", "ALT", "SHIFT", "FN"};
 
     private static final Map<String, Band> ROW_KEYS;
     private static final Map<String, Band> TOOLS;
@@ -237,7 +232,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_CLIPBOARD_PASTE, Band.TERMINAL_TOOL);
         tools.put(LauncherToolRegistry.TOOL_CLIPBOARD_COPY_SELECTED, Band.TERMINAL_TOOL);
         tools.put(LauncherToolRegistry.TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL, Band.TERMINAL_TOOL);
-        // Mouse mode is the terminal's pointer and the Display's touchpad — it means something on
+        // Trackpad is a Workspace's pointer and the Display's touchpad — it means something on
         // both, and nothing on a page of widgets.
         tools.put(LauncherToolRegistry.TOOL_MOUSE_TOGGLE, Band.TERMINAL_TOOL);
         // These two step through windows in the terminal and through apps on the Display, which is
@@ -254,102 +249,6 @@ public final class ExtraKeyEligibility {
         List<String> names = new java.util.ArrayList<>(tools.keySet());
         Collections.sort(names);
         TOOL_NAMES = Collections.unmodifiableList(names);
-    }
-
-    /**
-     * Whether the key sending {@code keyValue} can act on {@code place}, on a wall that has
-     * {@code pages}. A place switch is a launcher key and works from every place — but only
-     * towards a place the wall has: the display switch under a home-screen mode, or either side
-     * switch under terminal mode, is drawn dead rather than dropped, the same as every other key
-     * that cannot act. The shipped row drops such keys before they are built
-     * ({@link ExtraKeysDefaultRow}); this is for a row the user wrote.
-     */
-    public static boolean isUsable(@Nullable String keyValue, @NonNull PageKind place,
-                                   @NonNull List<PageKind> pages) {
-        if (!isUsable(keyValue, place)) return false;
-        if (keyValue == null || keyValue.indexOf(' ') >= 0) return true;
-        PageKind target = placeSwitchTarget(keyValue);
-        // The Assistant key stays live with no page: it adds the page (AiPagePlace.open).
-        return target == null || target == PageKind.ASSISTANT || pages.contains(target);
-    }
-
-    /** Whether the key sending {@code keyValue} can act on {@code place}. */
-    public static boolean isUsable(@Nullable String keyValue, @NonNull PageKind place) {
-        if (keyValue == null || keyValue.isEmpty())
-            return true;
-        // A macro is only as usable as its least usable step: half a sequence is not a shortcut.
-        if (keyValue.indexOf(' ') >= 0) {
-            for (String step : keyValue.split(" ")) {
-                if (!step.isEmpty() && !bandOf(step).worksOn(place))
-                    return false;
-            }
-            return true;
-        }
-        return bandOf(keyValue).worksOn(place);
-    }
-
-    /** The band one key value falls in. Never null: anything unrecognised types into the shell. */
-    @NonNull
-    public static Band bandOf(@NonNull String keyValue) {
-        if (keyValue.startsWith(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX))
-            return bandOfTool(toolNameOf(ToolAliases.canonicalSpec(keyValue)));
-        Band rowKey = ROW_KEYS.get(keyValue);
-        if (rowKey != null)
-            return rowKey;
-        for (String modifier : MODIFIERS) {
-            if (modifier.equals(keyValue))
-                return Band.TERMINAL_INPUT;
-        }
-        return Band.TERMINAL_INPUT;
-    }
-
-    /**
-     * The band a registry tool falls in. An unknown name is {@link Band#LAUNCHER} — usable
-     * everywhere — because a key we cannot place is better left live than greyed on a guess.
-     */
-    @NonNull
-    public static Band bandOfTool(@NonNull String toolName) {
-        // A retired id falls where its successor does (ToolAliases).
-        Band band = TOOLS.get(ToolAliases.canonical(toolName));
-        return band == null ? Band.LAUNCHER : band;
-    }
-
-    /**
-     * The place a key switches the wall to, or null when the key is not a place switch. The three
-     * switches are what the row draws as tinted glyphs rather than as caps, with the one for the
-     * place in front at full strength; {@code wall.go} counts when it names its place outright.
-     */
-    @Nullable
-    public static PageKind placeSwitchTarget(@Nullable String keyValue) {
-        if (keyValue == null
-                || !keyValue.startsWith(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX))
-            return null;
-        switch (toolNameOf(keyValue)) {
-            case LauncherToolRegistry.TOOL_WALL_WIDGETS: return PageKind.HOME;
-            case LauncherToolRegistry.TOOL_WALL_TERMINAL: return PageKind.TERMINAL;
-            case LauncherToolRegistry.TOOL_WALL_DISPLAY: return PageKind.DISPLAY;
-            case LauncherToolRegistry.TOOL_WALL_ASSISTANT: return PageKind.ASSISTANT;
-            case LauncherToolRegistry.TOOL_WALL_GO: return namedPlace(keyValue);
-            default: return null;
-        }
-    }
-
-    /** The place a {@code tool:wall.go:place=<name>} key names, or null when it names none. */
-    @Nullable
-    private static PageKind namedPlace(@NonNull String keyValue) {
-        for (String argument : keyValue.split(":")) {
-            if (!argument.startsWith("place="))
-                continue;
-            String name = argument.substring("place=".length());
-            // "widgets" is the old name of Home, kept for keys already written.
-            if (name.equals("widgets"))
-                return PageKind.HOME;
-            for (PageKind place : PageKind.values()) {
-                if (place.name().toLowerCase(java.util.Locale.ROOT).equals(name))
-                    return place;
-            }
-        }
-        return null;
     }
 
     /** The names of every tool the classification answers for, sorted, for lists that offer them. */

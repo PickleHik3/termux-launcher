@@ -1,15 +1,18 @@
 package com.termux.app.sound;
 
 import android.content.Context;
+import android.os.FileObserver;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.x11.DistroDisplayProfile;
 import com.termux.app.x11.ProotDistro;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment;
 
 import java.io.ByteArrayOutputStream;
@@ -39,12 +42,15 @@ import java.util.concurrent.TimeUnit;
  * <p>Nothing runs until something may want sound — the first terminal session or the first Linux
  * app ({@link #onNeed}) — and nothing runs at all while the Sound switch is off, while
  * {@code pulseaudio} is not installed, or while the user has a setup of their own (decision 7).
+ * A need that found no {@code pulseaudio} is met when one is installed ({@link ServerArrival}):
+ * the terminal it was installed from would otherwise autospawn Termux's own server. A server
+ * without the fixed AAudio sink is brought it ({@link SoundAddOn}).
  * The server, the bus and the helper are the launcher's own children, each watched by a thread
  * that blocks on its exit ({@link SupervisedProcess}); no timer and no poll keeps any of it alive.
  *
  * <p>The callers reach it through four doors: the environment every new shell is given
  * ({@link #environmentForNewShell}), the need ({@link #onNeed}), a distro about to be entered
- * ({@link #prepareContainer}) and the settings ({@link #onSettingsChanged}, {@link #status}).
+ * ({@link #prepareContainer}) and the settings (its two switches, {@link #status}).
  * The helper's reports come in through launcherctl ({@link SoundRoutes}).
  */
 public final class LauncherSound {
@@ -118,9 +124,26 @@ public final class LauncherSound {
     private volatile boolean fixedRefused;
     /** Whether the media bridge is running; worker only. */
     private boolean mediaRunning;
+    /** Starts a server that is installed after it was needed; worker only. */
+    @NonNull private final ServerArrival arrival;
+    /** Installs the fixed AAudio sink for a server that lacks it; worker only. */
+    @NonNull private final SoundAddOn addOn;
+    /** Watches the prefix's {@code bin} while {@code pulseaudio} is not there; worker only. */
+    @Nullable private FileObserver binWatch;
+
+    /** The two switches, whoever turns them: a Settings page, the Assistant, a restored backup. */
+    @NonNull private final android.content.SharedPreferences.OnSharedPreferenceChangeListener switches =
+        (prefs, key) -> {
+            if (TERMUX_APP.KEY_LAUNCHER_SOUND.equals(key) || TERMUX_APP.KEY_LAUNCHER_MEDIA_CONTROLS.equals(key)) {
+                onSettingsChanged();
+            }
+        };
 
     private LauncherSound(@NonNull Context context) {
         this.context = context.getApplicationContext();
+        // Held by the field: the store keeps only a weak hold on a listener.
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(this.context);
+        if (prefs != null) prefs.getSharedPreferences().registerOnSharedPreferenceChangeListener(switches);
         Supervision owner = new Supervision();
         server = new SupervisedProcess("pulseaudio", owner);
         bus = new SupervisedProcess("dbus-daemon", owner);
@@ -132,6 +155,34 @@ public final class LauncherSound {
 
             @Nullable @Override public String run(@NonNull List<String> argv) {
                 return runCommand(argv);
+            }
+        });
+        Handler main = new Handler(Looper.getMainLooper());
+        arrival = new ServerArrival(new ServerArrival.Host() {
+            @Override public boolean ready() {
+                return serverRuns();
+            }
+
+            @Override public void later(long delayMs, @NonNull Runnable task) {
+                main.postDelayed(() -> worker.execute(task), delayMs);
+            }
+
+            @Override public void arrived() {
+                Logger.logInfo(LOG_TAG, "pulseaudio was installed; starting the launcher's server");
+                ensureRunning(true);
+            }
+        });
+        addOn = new SoundAddOn(this.context, new SoundAddOn.Host() {
+            @Override public void later(long delayMs, @NonNull Runnable task) {
+                main.postDelayed(() -> worker.execute(task), delayMs);
+            }
+
+            @Override public boolean wanted() {
+                return server.isWanted() && userFilesNow().isEmpty();
+            }
+
+            @Override public void installed() {
+                ensureFixedSink();
             }
         });
     }
@@ -206,6 +257,9 @@ public final class LauncherSound {
     public void onContainersMaybeChanged() {
         worker.execute(() -> {
             DistroDisplayProfile.refreshInstalled();
+            // An install the watch missed.
+            if (status == Status.NOT_INSTALLED && canExecute(SoundPaths.PULSEAUDIO)) arrival.appeared();
+            if (addOn.waits()) ensureFixedSink();
             try {
                 if (!soundEnabled() || status != Status.RUNNING) return;
                 if (Boolean.TRUE.equals(userSetup)) return;
@@ -217,7 +271,7 @@ public final class LauncherSound {
     }
 
     /** One of the two switches changed. Any thread. */
-    public void onSettingsChanged() {
+    private void onSettingsChanged() {
         worker.execute(this::ensureRunning);
     }
 
@@ -254,8 +308,14 @@ public final class LauncherSound {
     // ---- The worker -----------------------------------------------------------------------------
 
     private void ensureRunning() {
+        ensureRunning(false);
+    }
+
+    /** @param evenIfBroken start a server that does not run too, so that its failure is reported. */
+    private void ensureRunning(boolean evenIfBroken) {
         try {
             if (!soundEnabled()) {
+                stopAwaitingServer();
                 shutDown();
                 userSetup = null;
                 userServerAside = false;
@@ -265,8 +325,16 @@ public final class LauncherSound {
             if (!canExecute(SoundPaths.PULSEAUDIO)) {
                 shutDown();
                 status = Status.NOT_INSTALLED;
+                awaitServer();
                 return;
             }
+            if (!server.isWanted() && !evenIfBroken && status != Status.GAVE_UP && !serverRuns()) {
+                // Its package is still being installed.
+                status = Status.NOT_INSTALLED;
+                arrival.appeared();
+                return;
+            }
+            stopAwaitingServer();
             if (!server.isWanted()) {
                 stopPieces();
                 if (!clearTheWay()) return;
@@ -299,9 +367,73 @@ public final class LauncherSound {
             }
             ensureBus();
             ensureMedia();
+            ensureFixedSink();
         } catch (IOException | RuntimeException e) {
             Logger.logErrorExtended(LOG_TAG, "Sound did not start: " + e.getMessage());
         }
+    }
+
+    /**
+     * Something wanted sound and there is no server: watch for one to be installed. The watch is
+     * taken afresh each time, since the one before may be on a {@code bin} that was replaced.
+     */
+    private void awaitServer() {
+        if (binWatch != null) binWatch.stopWatching();
+        String name = new File(SoundPaths.PULSEAUDIO).getName();
+        // dpkg moves the finished file into place; pacman writes it there.
+        binWatch = new FileObserver(SoundPaths.BIN, FileObserver.CREATE | FileObserver.MOVED_TO) {
+            @Override public void onEvent(int event, @Nullable String path) {
+                if (name.equals(path)) worker.execute(arrival::appeared);
+            }
+        };
+        binWatch.startWatching();
+        // Installed between the look that found none and the watch.
+        if (canExecute(SoundPaths.PULSEAUDIO)) arrival.appeared();
+    }
+
+    private void stopAwaitingServer() {
+        arrival.cancel();
+        if (binWatch == null) return;
+        binWatch.stopWatching();
+        binWatch = null;
+    }
+
+    /**
+     * A server running on Termux's AAudio sink, which hangs after a pause, moves to the fixed one:
+     * at once when it is installed and nothing plays or records, else at a later need. When it is
+     * not installed, {@link SoundAddOn} sees to that.
+     */
+    private void ensureFixedSink() {
+        if (!server.isWanted() || status != Status.RUNNING) return;
+        if (sink == SoundFiles.Sink.FIXED_AAUDIO) {
+            addOn.isHere(true);
+            return;
+        }
+        // Refused already, or a phone whose AAudio will not open: the fixed module is no help.
+        if (fixedRefused || sink != SoundFiles.Sink.AAUDIO) return;
+        if (!SoundOverlay.check()) {
+            addOn.look();
+            return;
+        }
+        addOn.isHere(false);
+        if (!nothingStreams()) return;
+        Logger.logInfo(LOG_TAG, "The fixed AAudio sink is installed; starting the server again with it");
+        server.restart(LauncherSound::killOwnServers);
+    }
+
+    /** Whether no client plays or records, paused ones included; false when the server does not say. */
+    private boolean nothingStreams() {
+        for (String kind : new String[] {"sink-inputs", "source-outputs"}) {
+            String listed = runCommand(SoundFiles.argv(SoundPaths.PACTL, "list", "short", kind));
+            if (listed == null || !listed.trim().isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** Whether the installed server runs, its libraries included. */
+    private boolean serverRuns() {
+        return SoundFiles.saysVersion(
+            runCommand(SoundFiles.argv(SoundPaths.PULSEAUDIO, "--version")));
     }
 
     /** SIGKILL every server of the launcher's own, found by its command line in {@code /proc}. */
@@ -873,10 +1005,5 @@ public final class LauncherSound {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
         return preferences != null && preferences.isLauncherSoundEnabled()
             && preferences.isLauncherMediaControlsEnabled();
-    }
-
-    @VisibleForTesting
-    static synchronized void resetForTest() {
-        sShared = null;
     }
 }

@@ -8,8 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A place a carried {@link Payload} can be put down (spec section 4.2): the dock (Trmx's deck, or
- * v1's row through an adapter that takes apps only). It replaces {@code DockDrop}.
+ * A place a carried {@link Payload} can be put down (spec section 4.2): the dock.
  *
  * <p>A drag hovers ({@link #hover}) while it moves and ends in
  * {@code drop(p, landing(p, x, y))}; a screen reader's move ends in {@code drop(p, landingAt(p))}.
@@ -20,9 +19,6 @@ public interface ItemTarget {
 
     /** Which target this is, for the table of what it takes ({@link ItemTargets#takes}). */
     @NonNull ItemTargets.Kind kind();
-
-    /** Whether this target takes {@code p} now: the table allows it, and it is shown, not edited. */
-    boolean accepts(@NonNull Payload p);
 
     /**
      * {@code p} is carried at ({@code rawX}, {@code rawY}) on screen: true while the target is
@@ -59,50 +55,37 @@ public interface ItemTarget {
             /** Onto the item at slot {@link #index}: a folder with it, or into its folder. */
             MERGE,
             /** After the last item. */
-            APPEND,
-            /** At the point ({@link #rawX}, {@link #rawY}), for a target that settles it itself. */
-            POINT
+            APPEND
         }
 
         @NonNull public final Kind kind;
         public final int index;
-        public final float rawX;
-        public final float rawY;
 
-        private Landing(@NonNull Kind kind, int index, float rawX, float rawY) {
+        private Landing(@NonNull Kind kind, int index) {
             this.kind = kind;
             this.index = index;
-            this.rawX = rawX;
-            this.rawY = rawY;
         }
 
         @NonNull public static Landing insert(int index) {
-            return new Landing(Kind.INSERT, index, 0f, 0f);
+            return new Landing(Kind.INSERT, index);
         }
 
         @NonNull public static Landing merge(int index) {
-            return new Landing(Kind.MERGE, index, 0f, 0f);
+            return new Landing(Kind.MERGE, index);
         }
 
         @NonNull public static Landing append() {
-            return new Landing(Kind.APPEND, -1, 0f, 0f);
-        }
-
-        @NonNull public static Landing at(float rawX, float rawY) {
-            return new Landing(Kind.POINT, -1, rawX, rawY);
+            return new Landing(Kind.APPEND, -1);
         }
 
         @Override public boolean equals(Object o) {
             if (!(o instanceof Landing)) return false;
             Landing other = (Landing) o;
-            return kind == other.kind && index == other.index
-                && Float.compare(rawX, other.rawX) == 0 && Float.compare(rawY, other.rawY) == 0;
+            return kind == other.kind && index == other.index;
         }
 
         @Override public int hashCode() {
-            int hash = kind.hashCode() * 31 + index;
-            hash = hash * 31 + Float.floatToIntBits(rawX);
-            return hash * 31 + Float.floatToIntBits(rawY);
+            return kind.hashCode() * 31 + index;
         }
 
         @NonNull @Override public String toString() {
@@ -135,10 +118,6 @@ public interface ItemTarget {
 
         @NonNull public static Dropped taken(@Nullable TakeBack takeBack) {
             return new Dropped(true, Collections.<Payload>emptyList(), takeBack);
-        }
-
-        @NonNull public static Dropped of(boolean taken) {
-            return taken ? taken(null) : REFUSED;
         }
 
         /** A stack drop: the target took {@code took}; the rest fly back. */

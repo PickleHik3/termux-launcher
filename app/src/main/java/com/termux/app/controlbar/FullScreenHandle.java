@@ -54,6 +54,16 @@ public final class FullScreenHandle {
         return Math.max(barBottomPx, Math.max(0, gestureInsetPx));
     }
 
+    /**
+     * The handle's translation from where it is laid out ({@code laidOutBottomPx} above the
+     * screen's bottom) to where the stack carries the bar's bottom ({@code barDrawnBottomPx}),
+     * never lower than {@code clearPx}: Android's gesture, moved with Android's keyboard. Its own number, not the bar's ride: the hidden bar
+     * keeps the place it was last laid out at, and the handle is laid out where the bar would stand now.
+     */
+    public static float rideTyPx(int laidOutBottomPx, float barDrawnBottomPx, int clearPx) {
+        return laidOutBottomPx - Math.max(barDrawnBottomPx, clearPx);
+    }
+
     /** Whether a touch that moved ({@code dxPx}, {@code dyPx}) and lifted is a tap on the handle. */
     public static boolean isTap(float dyPx, float dxPx, float slopPx) {
         return Math.hypot(dxPx, dyPx) <= slopPx;
@@ -67,14 +77,5 @@ public final class FullScreenHandle {
     /** Whether ({@code x}, {@code y}) lies in a band {@code width} by {@code height}. */
     public static boolean bandContains(float x, float y, float width, float height) {
         return x >= 0f && x <= width && y >= 0f && y <= height;
-    }
-
-    /**
-     * How far below its place the raising bar stands: its whole height at the start ({@code progress}
-     * 0) to 0 at the end (1); with reduced motion it is in place at once.
-     */
-    public static float raiseOffsetPx(float barHeightPx, float progress, boolean reducedMotion) {
-        if (reducedMotion) return 0f;
-        return Math.max(0f, barHeightPx) * (1f - Math.max(0f, Math.min(1f, progress)));
     }
 }

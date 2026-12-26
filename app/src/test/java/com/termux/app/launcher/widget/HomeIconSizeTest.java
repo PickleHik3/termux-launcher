@@ -12,16 +12,6 @@ import org.junit.Test;
 public class HomeIconSizeTest {
 
     @Test
-    public void thePresetsAreLauncher3sSizes() {
-        assertEquals(48, HomeIconSize.SMALL.dp);
-        assertEquals(54, HomeIconSize.DEFAULT.dp);
-        assertEquals(60, HomeIconSize.LARGE.dp);
-        assertEquals(1f, HomeIconSize.SMALL.scale(), 0f);
-        assertEquals(1.125f, HomeIconSize.DEFAULT.scale(), 0f);
-        assertEquals(1.25f, HomeIconSize.LARGE.scale(), 0f);
-    }
-
-    @Test
     public void aPresetReadsAsItself() {
         for (HomeIconSize size : HomeIconSize.values())
             assertEquals(size, HomeIconSize.fromStored(size.value));

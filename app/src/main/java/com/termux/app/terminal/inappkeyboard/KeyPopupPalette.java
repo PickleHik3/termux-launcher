@@ -36,6 +36,12 @@ public final class KeyPopupPalette {
         return new KeyPopupPalette(opaque(primary), opaque(onSurface));
     }
 
+    /** The popup of a keyboard that wears a window's colours. */
+    @NonNull
+    static KeyPopupPalette of(@NonNull ScreenColours colours) {
+        return new KeyPopupPalette(colours.accent, colours.ink);
+    }
+
     /** A signature that moves whenever either role above does. */
     public static int signature(@NonNull Context context) {
         KeyPopupPalette p = resolve(context);

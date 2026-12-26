@@ -46,6 +46,8 @@ public final class BuiltinWidgetServices {
         default void detachTerminalWidget(int widgetId, @NonNull TerminalWidgetView widget) { }
         /** The widget's shell had ended and the card was tapped: a new shell for it. */
         default void restartTerminalWidget(int widgetId) { }
+        /** Whether Home's layout is locked: a hold on a widget opens no editor then. */
+        default boolean isHomeLayoutLocked() { return false; }
     }
 
     /** A once-a-minute heartbeat, aligned to the system's minute tick. */
@@ -207,7 +209,10 @@ public final class BuiltinWidgetServices {
         }
     }
 
-    /** The page is gone: every source stops whatever it still holds. */
+    /**
+     * The page is gone: every source stops whatever it still holds. What is queued on {@link #io}
+     * still runs, so a task ticked or a reply sent just before is not lost.
+     */
     public void destroy() {
         tickListeners.clear();
         tickLease.closeNow();
@@ -217,6 +222,6 @@ public final class BuiltinWidgetServices {
         statsListeners.clear();
         if (stats != null) { stats.stop(); stats = null; }
         statsUsers = 0;
-        io.shutdownNow();
+        io.shutdown();
     }
 }

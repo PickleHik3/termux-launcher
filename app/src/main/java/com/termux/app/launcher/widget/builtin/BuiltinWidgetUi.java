@@ -15,7 +15,6 @@ import android.widget.TextView;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 /**
  * The handful of pieces every built-in widget is assembled from, so twelve widgets at five spans
@@ -41,16 +40,6 @@ public final class BuiltinWidgetUi {
     public int dp(float value) { return style.dp(value); }
 
     // ----- text -----------------------------------------------------------------------------
-
-    /** A big numeral in the direction's numeral weight. */
-    @NonNull public TextView numeral(@NonNull CharSequence text, float sp) {
-        return text(text, sp, style.numerals, style.onSurface);
-    }
-
-    /** A caption: the design's sans 11sp semibold in the variant colour. */
-    @NonNull public TextView caption(@NonNull CharSequence text) {
-        return text(text, 11f, style.sansBold, style.onSurfaceVariant);
-    }
 
     /** A mono label in the variant colour, the design's secondary line. */
     @NonNull public TextView mono(@NonNull CharSequence text, float sp) {
@@ -85,18 +74,6 @@ public final class BuiltinWidgetUi {
         view.setGravity(Gravity.CENTER);
         view.setIncludeFontPadding(false);
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return view;
-    }
-
-    /**
-     * A {@link StatGlyphs} glyph standing where a reading's name would be; the name stays as its
-     * description, so a screen reader still says the word.
-     */
-    @NonNull public TextView statGlyph(@NonNull String glyph, float sp, @ColorInt int color,
-                                       @NonNull CharSequence name) {
-        TextView view = glyph(glyph, sp, color);
-        view.setContentDescription(name);
-        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         return view;
     }
 
@@ -146,17 +123,6 @@ public final class BuiltinWidgetUi {
         return view;
     }
 
-    @NonNull public static <V extends View> V size(@NonNull V view, int widthPx, int heightPx) {
-        ViewGroup.LayoutParams existing = view.getLayoutParams();
-        if (existing instanceof LinearLayout.LayoutParams) {
-            existing.width = widthPx; existing.height = heightPx;
-            view.setLayoutParams(existing);
-        } else {
-            view.setLayoutParams(new LinearLayout.LayoutParams(widthPx, heightPx));
-        }
-        return view;
-    }
-
     /** A horizontal progress bar, {@code fraction} filled in {@code color}, rounded per direction. */
     @NonNull public BarView bar(float fraction, @ColorInt int color, int heightDp) {
         BarView bar = new BarView(context, style);
@@ -164,48 +130,6 @@ public final class BuiltinWidgetUi {
         bar.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp)));
         return bar;
-    }
-
-    /** A hairline in the outline-variant colour, {@code vertical} or horizontal. */
-    @NonNull public View divider(boolean vertical) {
-        View line = new View(context);
-        line.setBackgroundColor(style.outlineVariant);
-        int hair = Math.max(1, dp(1));
-        line.setLayoutParams(new LinearLayout.LayoutParams(
-            vertical ? hair : ViewGroup.LayoutParams.MATCH_PARENT,
-            vertical ? ViewGroup.LayoutParams.MATCH_PARENT : hair));
-        return line;
-    }
-
-    /** A filled dot of {@code sizeDp} in {@code color}. */
-    @NonNull public View dot(int sizeDp, @ColorInt int color) {
-        View dot = new View(context);
-        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-        shape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        shape.setColor(color);
-        dot.setBackground(shape);
-        dot.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
-        return dot;
-    }
-
-    /**
-     * A round filled button with a glyph: the media play control, the task "+". Its visible disc
-     * is {@code sizeDp}; the touch target is widened to 48dp by padding where there is room.
-     */
-    @NonNull public TextView roundButton(@NonNull String glyph, int sizeDp, float glyphSp,
-                                         @ColorInt int fill, @ColorInt int onFill,
-                                         @NonNull CharSequence description) {
-        TextView button = glyph(glyph, glyphSp, onFill);
-        android.graphics.drawable.GradientDrawable disc = new android.graphics.drawable.GradientDrawable();
-        disc.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        disc.setColor(fill);
-        button.setBackground(disc);
-        button.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
-        button.setContentDescription(description);
-        button.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        button.setClickable(true);
-        button.setFocusable(true);
-        return button;
     }
 
     /** A rounded container the design draws lists and album art on. */

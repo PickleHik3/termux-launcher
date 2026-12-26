@@ -7,7 +7,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 /**
  * The Settings › Home rows added with the settings restructure's second wave, stored in the
@@ -22,10 +21,7 @@ public final class HomeSettings {
 
     private HomeSettings() {}
 
-    /**
-     * Settings › General › Page transition: a {@link HomePageTransition} value, for Home's pages
-     * and the wall's. The key is the one it had when the row was Home's.
-     */
+    /** Page transition: Home's pages slide, always (#513). A stored value is kept and changes nothing. */
     public static final String KEY_PAGE_TRANSITION = "app_launcher_home_page_transition";
 
     /**
@@ -44,20 +40,24 @@ public final class HomeSettings {
     public static final String KEY_LABELS_SHOWN =
         com.termux.shared.termux.settings.registry.SettingDeclarations.HOME_LABELS.key;
 
-    /** Settings › Home › Page indicator: a {@link HomePageIndicator} value. */
+    /** Settings › Home › Page indicator. */
     public static final String KEY_PAGE_INDICATOR = "app_launcher_home_page_indicator";
 
     /** Settings › Home › Lock Home layout. Off: Home as it was. */
-    public static final String KEY_LAYOUT_LOCKED = "app_launcher_home_layout_locked";
+    public static final String KEY_LAYOUT_LOCKED =
+        com.termux.shared.termux.settings.registry.SettingDeclarations.HOME_LOCK_LAYOUT.key;
 
     /** Settings › Home › Folders: a {@code HomeFolderDensity} value. */
     public static final String KEY_FOLDER_DENSITY = "app_launcher_home_folder_density";
+
+    /** Settings › Notifications › Badge style. */
+    private static final String KEY_BADGE_STYLE = "app_launcher_notification_badge_style";
 
     /** Whether {@code key} is one of these rows. */
     public static boolean owns(@Nullable String key) {
         if (key == null) return false;
         if (com.termux.app.launcher.drawer.DrawerSettings.owns(key)) return true;
-        if (com.termux.app.launcher.notifications.NotificationBadgeStyle.KEY.equals(key)) return true;
+        if (KEY_BADGE_STYLE.equals(key)) return true;
         if (KEY_PAGE_INDICATOR.equals(key) || KEY_LAYOUT_LOCKED.equals(key)
             || KEY_FOLDER_DENSITY.equals(key)) return true;
         if (KEY_PAGE_TRANSITION.equals(key) || KEY_ICON_SCALE.equals(key) || KEY_LABEL_SIZE.equals(key)
@@ -69,36 +69,10 @@ public final class HomeSettings {
         return false;
     }
 
-    /**
-     * Edit pages' default page: the Home page the Home press (and a cold start on Home) lands on,
-     * counting from 0. Page 1, as Home always did, until one is chosen.
-     */
-    public static final String KEY_DEFAULT_PAGE = "app_launcher_home_default_page";
-
-    public static int defaultPage(@NonNull Context context) {
-        try {
-            return Math.max(0, preferences(context).getInt(KEY_DEFAULT_PAGE, 0));
-        } catch (RuntimeException e) {
-            return 0;
-        }
-    }
-
-    public static void setDefaultPage(@NonNull Context context, int page) {
-        preferences(context).edit().putInt(KEY_DEFAULT_PAGE, Math.max(0, page)).apply();
-    }
-
     @NonNull
     public static com.termux.app.launcher.widget.HomeFolderDensity folderDensity(@NonNull Context context) {
         return com.termux.app.launcher.widget.HomeFolderDensity.fromValue(
             getString(context, KEY_FOLDER_DENSITY, null));
-    }
-
-    @NonNull
-    public static com.termux.app.launcher.notifications.NotificationBadgeStyle badgeStyle(
-        @NonNull Context context) {
-        return com.termux.app.launcher.notifications.NotificationBadgeStyle.fromValue(
-            getString(context, com.termux.app.launcher.notifications.NotificationBadgeStyle.KEY,
-                null));
     }
 
     public static boolean isLayoutLocked(@NonNull Context context) {
@@ -107,11 +81,6 @@ public final class HomeSettings {
 
     public static void setLayoutLocked(@NonNull Context context, boolean locked) {
         putBoolean(context, KEY_LAYOUT_LOCKED, locked);
-    }
-
-    @NonNull
-    public static HomePageIndicator pageIndicator(@NonNull Context context) {
-        return HomePageIndicator.fromValue(getString(context, KEY_PAGE_INDICATOR, null));
     }
 
     /** How Home's app icons and folders are drawn (Settings › Home › Icons and labels). */
@@ -157,15 +126,6 @@ public final class HomeSettings {
     @Nullable
     public static String gestureApp(@NonNull Context context, @NonNull HomeGestures.Gesture gesture) {
         return getString(context, gesture.appKey(), null);
-    }
-
-    /**
-     * How a page turns: Slide, always (#513). Depth, Fade and Stack are no longer offered, and a
-     * stored choice of one of them is read as Slide.
-     */
-    @NonNull
-    public static HomePageTransition pageTransition(@NonNull Context context) {
-        return HomePageTransition.SLIDE;
     }
 
     @Nullable

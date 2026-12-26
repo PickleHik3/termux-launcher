@@ -209,14 +209,6 @@ public class LiveRestorePlanTest {
     }
 
     @Test
-    public void memory_withStillIdsKeepsTheRest() {
-        LiveRestorePlan.Memory m = new LiveRestorePlan.Memory(true, false, SAME, false, 0, 0).withStillIds(5, 6);
-        assertEquals(5, m.stillHomeId);
-        assertEquals(6, m.stillLockId);
-        assertEquals(SAME, m.lockRecord);
-    }
-
-    @Test
     public void memory_junkIsNotAMemory() {
         assertNull(LiveRestorePlan.Memory.parse(null));
         assertNull(LiveRestorePlan.Memory.parse(""));

@@ -11,10 +11,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
 
 import org.junit.Test;
@@ -37,7 +35,7 @@ public class AssistantPageBackTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
         PageHost host = new PageHost() {
-            @Override public void fieldFocusChanged(@NonNull Page page, boolean focused) { }
+            @Override public void fieldFocusChanged(boolean focused) { }
             @Override public boolean lowerKeyboard() { lowered++; return true; }
             @Override public boolean keyboardUp() { return keyboardUp; }
         };

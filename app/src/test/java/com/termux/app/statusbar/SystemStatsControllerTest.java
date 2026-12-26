@@ -38,9 +38,9 @@ public class SystemStatsControllerTest {
     @Test
     public void friendlyKernelName_replacesRawSchedulerIdentifiers() {
         assertEquals("Kernel · memory latency",
-            SystemStatsCardView.friendlyKernelName("u16:11-memlat_events]"));
+            KernelProcessName.friendly("u16:11-memlat_events]"));
         assertEquals("Kernel · events",
-            SystemStatsCardView.friendlyKernelName("[0:3-events]"));
+            KernelProcessName.friendly("[0:3-events]"));
     }
 
     @Test

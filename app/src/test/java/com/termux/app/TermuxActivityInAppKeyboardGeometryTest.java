@@ -1,6 +1,5 @@
 package com.termux.app;
 
-import com.termux.app.chrome.ChromePolicy;
 import com.termux.app.chrome.ChromeRenderer;
 
 import android.app.Application;
@@ -14,12 +13,15 @@ import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 
 import com.termux.R;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
+import com.termux.app.place.layout.IconSize;
+import com.termux.app.place.layout.LayoutStore;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardController;
 import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
@@ -91,135 +93,9 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(View.GONE, suggestionHost.getVisibility());
         assertEquals(View.GONE, heightAdjustControls.getVisibility());
 
-        // The dock's rows stand in one ordered stack now instead of hanging off each other, so it
-        // is the stack that carries the anchor the chain's last link used to. Updated for the
-        // slot under the keyboard: the anchor is the keyboard's column, which is the keyboard
-        // and whatever bands stand under it, and exactly the keyboard while none do.
-        RelativeLayout.LayoutParams rowStackParams = (RelativeLayout.LayoutParams)
-            mActivity.findViewById(R.id.accessory_row_stack).getLayoutParams();
-        assertEquals(R.id.accessory_keyboard_column,
-            rowStackParams.getRules()[RelativeLayout.ABOVE]);
-        assertSame(mActivity.findViewById(R.id.accessory_keyboard_column),
-            keyboardContainer.getParent());
-        assertEquals(0, rowStackParams.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM]);
-        // The keyboard container is GONE whenever the embedded keyboard is hidden, and the
-        // floating and split forms take it out of the accessory stack altogether. Without the
-        // parent-bottom fallback, RelativeLayout drops the ABOVE anchor entirely and the whole
-        // toolbar stack collapses to the top of the dock.
-        assertTrue(rowStackParams.alignWithParent);
-        int[] toolbarOnlyLayerIds = {
-            R.id.accessory_surface_host,
-            R.id.apps_bar_az_fx_underlay,
-            R.id.apps_bar_az_fx_overlay
-        };
-        for (int layerId : toolbarOnlyLayerIds) {
-            RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams)
-                mActivity.findViewById(layerId).getLayoutParams();
-            assertEquals(R.id.accessory_keyboard_column,
-                params.getRules()[RelativeLayout.ABOVE]);
-            assertTrue(params.alignWithParent);
-        }
-        RelativeLayout.LayoutParams labelOverlayParams = (RelativeLayout.LayoutParams)
-            mActivity.findViewById(R.id.apps_bar_az_label_overlay).getLayoutParams();
-        // The labels stand on the front page's rest, written as a bottom margin: the container
-        // is laid out once at the union of both sides' rests, so it is no anchor for them.
-        assertEquals(0, labelOverlayParams.getRules()[RelativeLayout.ABOVE]);
-        assertTrue(labelOverlayParams.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0);
-    }
-
-    @Test
-    public void toolbarKeyboardMatrixAndCombinedHeightPreserveToolbarBaseline() {
-        // Updated for P9: a status bar the place stands along the bottom is a band of this stack,
-        // so it keeps the stack on screen with every dock row hidden and the keyboard down.
-        assertFalse(TermuxActivity.shouldShowAccessoryStack(false, false, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(true, false, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(false, true, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(true, true, false));
-        assertTrue(TermuxActivity.shouldShowAccessoryStack(false, false, true));
-
-        assertEquals(147, TermuxActivity.computeAccessoryStackHeight(140, 7, 0));
-        assertEquals(420, TermuxActivity.computeAccessoryStackHeight(0, 0, 420));
-        assertEquals(560, TermuxActivity.computeAccessoryStackHeight(140, 0, 420));
-        assertEquals(0, TermuxActivity.computeAccessoryStackHeight(-1, -2, -3));
-
-        assertTrue(TermuxActivity.shouldRequestTerminalResize(true, false, false, true));
-        assertFalse(TermuxActivity.shouldRequestTerminalResize(true, false, false, false));
-        assertFalse(TermuxActivity.shouldRequestTerminalResize(false, true, true, true));
-        // A floating keyboard changes the stack's height without changing the room left for the
-        // content, so it must not reach the panes; the dock rows moving under it still do.
-        assertFalse(TermuxActivity.shouldRequestTerminalResize(true, true, false, true, true, false));
-        assertTrue(TermuxActivity.shouldRequestTerminalResize(true, true, false, true, true, true));
-        assertTrue(TermuxActivity.shouldRequestTerminalResize(true, true, false, true, false, false));
-        assertFalse(TermuxActivity.shouldRequestTerminalResize(false, true, true, true, true, true));
-    }
-
-    @Test
-    public void onHomeTheKeyboardIsNeverOneSurfaceWithTheDock() {
-        assertFalse(ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(
-            true, true, false, true, false));
-        assertTrue(ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(
-            true, true, false, true, true));
-    }
-
-    @Test
-    public void unifiedKeyboardGlassIsExclusiveToDefaultDock() {
-        assertTrue(ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(
-            true, true, false, true));
-        assertFalse(ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(
-            true, true, true, true));
-        assertFalse(ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(
-            true, true, false, false));
-        assertFalse(ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(
-            false, true, false, true));
-        assertFalse(ChromePolicy.shouldUseUnifiedDefaultKeyboardGlassSurface(
-            true, false, false, true));
-    }
-
-    @Test
-    public void theSharedGlassIsLaidOutOverTheKeyboardOnceItReachesTheStacksBottom() {
-        // Pong's Terminal at rest: a 1063 px stack, the host 199 px below its top (the lane
-        // slack and the top inset), 864 px tall, over a 588 px keyboard. Its height is never the
-        // stack's, but it covers the keyboard: the keyboard wears no coat of its own.
-        assertTrue(ChromePolicy.unifiedHostLaidOut(1063, 864, 1063, 588));
-        // Still laid out for the dock alone: it stops short of the stack's bottom.
-        assertFalse(ChromePolicy.unifiedHostLaidOut(450, 251, 1063, 588));
-        // No taller than the keyboard: the old dock-only state.
-        assertFalse(ChromePolicy.unifiedHostLaidOut(1063, 588, 1063, 588));
-        assertFalse(ChromePolicy.unifiedHostLaidOut(1063, 864, 0, 588));
-    }
-
-    @Test
-    public void unifiedKeyboardGlassWaitsForACropOnlyWhenThereIsOneToWaitFor() {
-        // With a frame to blur, both the expanded layout and its crop have to be there before the
-        // keyboard-local coat comes off, or the keyboard flashes sharp wallpaper.
-        assertTrue(ChromePolicy.unifiedKeyboardSurfaceIsTheMaterial(true, true, true));
-        assertFalse(ChromePolicy.unifiedKeyboardSurfaceIsTheMaterial(true, true, false));
-        // With no frame — blur at 0, or a live wallpaper Android holds no still for — the tint
-        // alone is the whole material, so the layout is the only thing left to wait for. Waiting
-        // for a crop that never arrives left the keyboard wearing this glass twice: once from the
-        // expanded surface under it, once from its own coat on top.
-        assertTrue(ChromePolicy.unifiedKeyboardSurfaceIsTheMaterial(true, false, false));
-        // The geometry always has to be there: nothing paints the keyboard's share of the shared
-        // surface until that surface has laid out over it.
-        assertFalse(ChromePolicy.unifiedKeyboardSurfaceIsTheMaterial(false, false, false));
-        assertFalse(ChromePolicy.unifiedKeyboardSurfaceIsTheMaterial(false, true, true));
-    }
-
-    @Test
-    public void matchAllSurfacesOutranksAnEditedKeyboardBackground() {
-        // An edited scheme or an opacity genuinely differing from the shared material owns the
-        // keyboard surface on its own...
-        assertTrue(ChromePolicy.hasInAppKeyboardBackgroundOverride(false, 0xFF203040, 46, 46));
-        assertTrue(ChromePolicy.hasInAppKeyboardBackgroundOverride(false, null, 60, 46));
-        // ...a detached row holding the shared material's own number repaints nothing — the
-        // unified dock/keyboard/nav sheet must survive it whatever the compile-time default says
-        // (comparing against a constant is how flipping the default once severed the sheet at the
-        // keyboard's bottom edge on every upgraded install)...
-        assertFalse(ChromePolicy.hasInAppKeyboardBackgroundOverride(false, null, 46, 46));
-        assertFalse(ChromePolicy.hasInAppKeyboardBackgroundOverride(false, null, 100, 100));
-        // ...and not while surfaces are normalized, which is what left the keyboard lighter than
-        // every other surface until the keyboard section was reset by hand.
-        assertFalse(ChromePolicy.hasInAppKeyboardBackgroundOverride(true, 0xFF203040, 60, 46));
+        assertSame(mActivity.findViewById(R.id.docked_keyboard_host), keyboardContainer.getParent());
+        assertEquals(RelativeLayout.TRUE, ((RelativeLayout.LayoutParams)
+            keyboardContainer.getLayoutParams()).getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM]);
     }
 
     @Test
@@ -278,7 +154,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         createActivityHostedController(null);
 
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
+        View accessoryContainer = mActivity.findViewById(R.id.docked_keyboard_host);
         assertEquals(View.VISIBLE, keyboardContainer.getVisibility());
         assertEquals(View.VISIBLE, accessoryContainer.getVisibility());
         int shownHeight = accessoryContainer.getLayoutParams().height;
@@ -290,13 +166,10 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         mController.toggle(TermuxInAppKeyboard.ToggleReason.KEYBOARD_ACTION);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         // A docked in-app keyboard that is on stays laid out while it is down; down is the
-        // stack scene's translation (StackScene.keyboardTranslationPx), not GONE.
+        // a translation (KeyboardScene.keyboardTranslationPx), not GONE.
         assertFalse(mController.isVisible());
         assertEquals(View.VISIBLE, keyboardContainer.getVisibility());
-        // This fixture's stack holds the keyboard alone (no dock rows, no status bar). The
-        // keyboard is always laid out, so the container stays laid out with it, as tall as the
-        // keyboard-up stack, and the scene translates it down; DockRows.stackShown (what the
-        // readers ask) still says the stack has nothing to show.
+        // The container stays laid out with it, as tall as with the keyboard up.
         assertEquals(View.VISIBLE, accessoryContainer.getVisibility());
         assertEquals(shownHeight, accessoryContainer.getLayoutParams().height);
 
@@ -306,6 +179,39 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(View.VISIBLE, accessoryContainer.getVisibility());
         assertEquals(desiredKeyboardHeightPx(),
             accessoryContainer.getLayoutParams().height);
+    }
+
+    /**
+     * A cold start with the keyboard down stands its container before the keys exist: they are
+     * built at the first idle moment. The first swipe up has to find them laid out.
+     */
+    @Test
+    public void keysBuiltWhileTheKeyboardIsDownAreLaidOutAtTheirHeight() {
+        createActivityHostedController(null);
+        mController.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+        Bundle down = new Bundle();
+        mController.onSaveInstanceState(down);
+        mController.onDestroy();
+        ReflectionHelpers.setField(mActivity, "mInAppKeyboard", null);
+        hostKeyboard(down);
+        settleLayout();
+        assertFalse(mController.isVisible());
+
+        mController.prewarm();
+        // The frame's geometry step, which no attached window is here to run.
+        ReflectionHelpers.callInstanceMethod(
+            ReflectionHelpers.<Object>getField(mActivity, "mGeometryHost"), "runBookedFrame");
+        settleLayout();
+
+        View keys = ((ViewGroup) mActivity.findViewById(R.id.inapp_keyboard_view_host)).getChildAt(0);
+        assertNotNull(keys);
+        int height = keys.getHeight();
+        assertTrue("the keys stand at their height: " + height, height > 110);
+
+        mController.toggle(TermuxInAppKeyboard.ToggleReason.KEYBOARD_ACTION);
+        settleLayout();
+        assertTrue(mController.isVisible());
+        assertEquals("coming up lays out nothing anew", height, keys.getHeight());
     }
 
     @Test
@@ -326,8 +232,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         layoutActivityRoot();
 
         View root = mActivity.findViewById(R.id.activity_termux_root_relative_layout);
-        View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
-        View firstAccessoryContent = mActivity.findViewById(R.id.accessory_surface_host);
+        View accessoryContainer = mActivity.findViewById(R.id.docked_keyboard_host);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
         int desiredKeyboardHeight = desiredKeyboardHeightPx();
 
@@ -335,26 +240,25 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             accessoryContainer.getHeight() != root.getHeight());
         assertEquals("keyboard layout must converge to the independently measured height",
             desiredKeyboardHeight, keyboardContainer.getHeight());
-        assertEquals(View.VISIBLE, firstAccessoryContent.getVisibility());
         int[] accessoryLocation = new int[2];
         int[] contentLocation = new int[2];
         accessoryContainer.getLocationInWindow(accessoryLocation);
-        firstAccessoryContent.getLocationInWindow(contentLocation);
-        assertEquals("the first dock content must start flush at the accessory stack top",
+        keyboardContainer.getLocationInWindow(contentLocation);
+        assertEquals("the keyboard must start flush at the accessory stack top",
             accessoryLocation[1], contentLocation[1]);
     }
 
     @Test
-    public void keyboardAndDockCombinedHeightDefinesTerminalBounds() {
+    public void theKeyboardsHeightDefinesTerminalBounds() {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
         preferences.setShowTerminalToolbar(true);
         preferences.setAppLauncherExtraKeysRowEnabled(true);
         preferences.setAppLauncherAppsRowEnabled(true);
         preferences.setAppLauncherAzRowEnabled(false);
         TerminalView terminalView = mActivity.findViewById(R.id.terminal_view);
-        // The terminal's room is its page's own rest, written into the wall.
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        // Terminal only: the terminal's room is its page's own rest, written into the wall.
+        preferences.setUseAs(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.USE_AS_TERMINAL);
         buildWall().landOnColdStart(preferences.getLauncherStartIn());
 
         ReflectionHelpers.callInstanceMethod(mActivity, "initializeInAppKeyboard",
@@ -364,46 +268,14 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         layoutActivityRoot();
 
         View rootRelativeLayout = mActivity.findViewById(R.id.activity_termux_root_relative_layout);
-        View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
+        View accessoryContainer = mActivity.findViewById(R.id.docked_keyboard_host);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        View appsBar = mActivity.findViewById(R.id.apps_bar_viewpager);
-        // Updated with a reason: the apps row's host is its icons and the strip its ticks stand
-        // in, with the letters off the dock as much as on it, so the dock counts both.
-        View appsTicks = mActivity.findViewById(R.id.apps_bar_indicator_band);
-        int dockContentHeight = appsBar.getLayoutParams().height
-            + appsTicks.getLayoutParams().height;
         int keyboardHeight = desiredKeyboardHeightPx();
-        int[] location = new int[2];
-        rootRelativeLayout.getLocationInWindow(location);
-        int accessoryBottom = location[1] + rootRelativeLayout.getHeight();
-        terminalView.getLocationInWindow(location);
-        int baseTerminalHeight = accessoryBottom - dockContentHeight - keyboardHeight - location[1];
-        int expectedFlushPadding = 0;
-        for (int textSize = 12; textSize <= 48 && expectedFlushPadding == 0; textSize++) {
-            terminalView.setTextSize(textSize);
-            expectedFlushPadding = Math.max(0,
-                baseTerminalHeight - terminalView.mRenderer.getFontLineSpacingAndAscent())
-                % terminalView.mRenderer.getFontLineSpacing();
-        }
-        assertTrue("test geometry must require non-zero flush padding", expectedFlushPadding > 0);
-        int actualFlushPadding = ReflectionHelpers.callInstanceMethod(mActivity,
-            "resolveTerminalFlushDockPaddingPx",
-            ReflectionHelpers.ClassParameter.from(int.class, dockContentHeight + keyboardHeight),
-            ReflectionHelpers.ClassParameter.from(int.class, 0));
-
-        assertEquals(expectedFlushPadding, actualFlushPadding);
-        ReflectionHelpers.callInstanceMethod(mActivity, "setTerminalToolbarHeight",
+        ReflectionHelpers.callInstanceMethod(mActivity, "applyKeyboardGeometry",
             ReflectionHelpers.ClassParameter.from(boolean.class, true));
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         layoutActivityRoot();
 
-        // Flush absorption is suspended while the embedded keyboard is shown — its user-scaled
-        // surface defines the boundary, so no remainder is folded into the accessory stack.
-        int appliedFlushPadding = ReflectionHelpers.getField(
-            mActivity, "mAppliedTerminalFlushPaddingPx");
-        assertEquals(0, appliedFlushPadding);
-        int combinedHeight = TermuxActivity.computeAccessoryStackHeight(
-            dockContentHeight, 0, keyboardHeight);
         // The open reveal is gated on the first pre-draw pass. Robolectric never draws, and the
         // blur backdrop cannot become ready headless, so drive the gate until its frame fail-safe
         // reveals the keyboard.
@@ -412,14 +284,12 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         }
         assertEquals(View.VISIBLE, keyboardContainer.getVisibility());
-        assertEquals(View.VISIBLE, appsBar.getVisibility());
-        assertTrue(dockContentHeight > 0);
-        assertEquals(combinedHeight, accessoryContainer.getLayoutParams().height);
-        // The page's room is the rest's, the stack's height: it ends at the stack's top, and
-        // starts where the wall puts its frame.
+        assertEquals(keyboardHeight, accessoryContainer.getLayoutParams().height);
+        // The page's room is the rest's: it ends at the keyboard's top, and starts where the wall
+        // puts its frame.
         assertEquals(accessoryContainer.getTop(),
             terminalTopInRoot(terminalView) + terminalView.getHeight());
-        assertEquals(rootRelativeLayout.getHeight() - combinedHeight
+        assertEquals(rootRelativeLayout.getHeight() - keyboardHeight
             - terminalTopInRoot(terminalView), terminalView.getHeight());
     }
 
@@ -436,8 +306,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         ReflectionHelpers.callInstanceMethod(mActivity, "addAccessoryLayoutChangeListeners");
         settleLayout();
 
-        View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
-        View keyboardColumn = mActivity.findViewById(R.id.accessory_keyboard_column);
+        View accessoryContainer = mActivity.findViewById(R.id.docked_keyboard_host);
         View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
         // Floating to docked dresses the host in the docked card's gaps and rim; docked to split
         // keeps the dock-side dressing. Either way the pass the switch runs, before any render,
@@ -456,50 +325,9 @@ public class TermuxActivityInAppKeyboardGeometryTest {
                 keyboardContainer.getHeight(), choreographer().reservedHeightPx());
 
             settleLayout();
-            int rowsPx = appliedDockContentHeightPx();
-            assertEquals(form + ": the stack is the rows plus the keyboard column",
-                rowsPx + keyboardColumn.getHeight(), accessoryContainer.getHeight());
+            assertEquals(form + ": the container is as tall as the keyboard in it",
+                keyboardContainer.getHeight(), accessoryContainer.getHeight());
         }
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void aKeyboardLaidOutAtAHeightTheStackDidNotReserveBooksOneCorrection() {
-        TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setShowTerminalToolbar(true);
-        preferences.setAppLauncherExtraKeysRowEnabled(true);
-        preferences.setAppLauncherAppsRowEnabled(true);
-        preferences.setAppLauncherAzRowEnabled(false);
-        hostKeyboard(null);
-        ReflectionHelpers.callInstanceMethod(mActivity, "addAccessoryLayoutChangeListeners");
-        settleLayout();
-        View accessoryContainer = mActivity.findViewById(R.id.accessory_stack_container);
-        View keyboardContainer = mActivity.findViewById(R.id.inapp_keyboard_container);
-        int keyboardPx = keyboardContainer.getHeight();
-        assertTrue(keyboardPx > 0);
-
-        // A memo measured against an older host: the stack reserves less than the keyboard takes,
-        // and the keyboard lays out at the very height it had before.
-        KeyboardGeometryChoreographer choreographer = choreographer();
-        ReflectionHelpers.setField(choreographer, "mDesiredHeightPx", keyboardPx - 43);
-        ReflectionHelpers.setField(choreographer, "mHeightDirty", false);
-        ReflectionHelpers.callInstanceMethod(mActivity, "setTerminalToolbarHeight",
-            ReflectionHelpers.ClassParameter.from(boolean.class, true));
-        assertEquals(keyboardPx - 43, choreographer.reservedHeightPx());
-        layoutActivityRoot();
-        assertEquals(keyboardPx, keyboardContainer.getHeight());
-
-        settleLayout();
-        assertEquals(keyboardPx, choreographer.reservedHeightPx());
-        int rowsPx = appliedDockContentHeightPx();
-        assertEquals(rowsPx + keyboardPx, accessoryContainer.getHeight());
-    }
-
-    /** The dock's rows and the bottom status band, as the last geometry pass's stack holds them. */
-    private int appliedDockContentHeightPx() {
-        com.termux.app.place.StackLayout.Result stack =
-            ReflectionHelpers.getField(mActivity, "mAppliedStack");
-        return stack.dockContentHeightPx;
     }
 
     @Test
@@ -523,28 +351,514 @@ public class TermuxActivityInAppKeyboardGeometryTest {
             mActivity.findViewById(R.id.inapp_keyboard_container).getVisibility());
     }
 
-    // The wall always carries its Display place, whose surface loads the X server's native
-    // library as it inflates; instrumenting that package lets Robolectric stub the load.
+    /** Home's grid draws its first page while it is still being built, the wall already there. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test
-    public void coldStartOnTheWidgetsPlaceLandsWithTheKeyboardDown() {
-        TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
+    public void homesGridIsBuiltOverAWallAlreadyThere() {
+        prepareActivity(true);
+        ReflectionHelpers.setField(mActivity, "mWidgetHostController",
+            new com.termux.app.launcher.widget.LauncherWidgetHostController(mActivity));
+        buildWall();
+        ReflectionHelpers.callInstanceMethod(mActivity, "createWidgetPaneController");
+        assertNotNull(ReflectionHelpers.getField(mActivity, "mWidgetPaneController"));
+    }
 
-        PaneWallController wall = buildWall();
-        wall.landOnColdStart(preferences.getLauncherStartIn());
-        assertEquals(PageKind.HOME, wall.currentPage());
+    /** A size written by launcherctl or the Assistant while the launcher is in front. */
+    @Test
+    public void anIconSizeWrittenFromOutsideIsDrawnAtOnce() {
+        prepareActivity(false);
+        AppShelf shelf = new AppShelf(mActivity.findViewById(android.R.id.content));
+        ReflectionHelpers.setField(mActivity, "mAppShelf", shelf);
+        chromePass();
+        LayoutStore.shared(mActivity).updateSizes(IconSize.S::into);
+        ReflectionHelpers.<Runnable>getField(mActivity, "mLayoutsRelayout").run();
+        chromePass();
 
-        // The keyboard is built after the wall, remembering itself up (no saved state).
-        hostKeyboard(null);
-        assertTrue(mController.isEnabled());
+        assertEquals(Math.round(IconSize.S.dp * mActivity.getResources().getDisplayMetrics().density),
+            (int) ReflectionHelpers.<Integer>getField(shelf, "iconSizePx"));
+    }
+
+    /** The frame's chrome step, which no attached window is here to run. */
+    private void chromePass() {
+        ReflectionHelpers.callInstanceMethod(ReflectionHelpers.<Object>getField(mActivity, "mFrames"),
+            "flush", ReflectionHelpers.ClassParameter.from(String.class, "test"));
+    }
+
+    /** A selection's handles are windows over the app: left on, they stood over Home. */
+    @Test
+    public void aSelectionEndsWithItsPaneOutOfTheFront() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        TerminalView pane = ReflectionHelpers.getField(mActivity, "mTerminalView");
+        pane.mTermSession = new com.termux.terminal.TerminalSession("sh", "/", new String[0],
+            new String[0], 100, null);
+        Object cursors = ReflectionHelpers.callInstanceMethod(pane, "getTextSelectionCursorController");
+        ReflectionHelpers.setField(cursors, "mIsSelectingText", true);
+        ReflectionHelpers.setField(cursors, "mShowStartTime", 0L);
+        assertTrue(pane.isSelectingText());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "endTextSelectionsOutOfSight");
+
+        assertFalse(pane.isSelectingText());
+    }
+
+    /** A program's clipboard question and its notifications go by the shell the user looks at. */
+    @Test
+    public void theShellInFrontIsTheFocusedPaneOfTheWorkspaceInFront() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop =
+            trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        ReflectionHelpers.setField(mActivity, "mIsVisible", true);
+        com.termux.app.terminal.TerminalHost host =
+            ReflectionHelpers.callInstanceMethod(mActivity, "terminalHost");
+        assertNull("Home, with nothing focused", host.shellInFront());
+
+        com.termux.terminal.TerminalSession shell = runningShell();
+        assertTrue(desktop.adoptShell(shell, true));
+
+        assertSame(shell, host.shellInFront());
+        ReflectionHelpers.setField(mActivity, "mIsVisible", false);
+        assertNull("the launcher is behind another app", host.shellInFront());
+    }
+
+    /** The wall says Home under every Workspace, so dictation goes by the pane in front, not by it. */
+    @Test
+    public void dictatedTextIsTypedIntoTheTerminalInFrontOfAWorkspace() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertFalse("Home has no terminal to type into", typeDictated("ls"));
+
+        assertTrue(desktop.adoptShell(runningShell(), true));
+
+        assertEquals(PageKind.HOME, ReflectionHelpers.callInstanceMethod(mActivity, "currentWallPage"));
+        assertTrue(typeDictated("ls"));
+    }
+
+    /**
+     * A Float on Home keeps the desktop's focus while the AI page is in front, and after a Home
+     * press took the keys from it: dictated text goes to it only while it has them.
+     */
+    @Test
+    public void dictatedTextGoesToAHomeFloatOnlyWhileItHasTheKeys() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        com.termux.terminal.TerminalSession shell = runningShell();
+        com.termux.app.terminal.TerminalPaneController panes = new com.termux.app.terminal.TerminalPaneController(
+            ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+            mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
+        ReflectionHelpers.setField(mActivity, "mPaneController", panes);
+        com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
+        long id = stack.openIn(com.termux.app.tiling.Place.home(0),
+            com.termux.app.tiling.PaneSpec.shell(null), true);
+        java.util.Map<Long, String> shells = ReflectionHelpers.getField(desktop, "mShells");
+        shells.put(id, shell.mHandle);
+        commitPage(PageKind.HOME);
+        assertSame("the desktop names the Float", shell, desktop.frontShell());
+        assertFalse("without the keys", typeDictated("ls"));
+
+        com.termux.app.terminal.HostedOwner owner = com.termux.app.terminal.HostedOwner.workspacePane(id);
+        panes.openHostedFloat(shell, owner);
+        // focusHomeFloat() itself wants the Float laid out on screen.
+        com.termux.app.terminal.TerminalFocus focus = ReflectionHelpers.getField(panes, "mFocus");
+        focus.focus(com.termux.app.terminal.TerminalFocus.Target.hosted(owner),
+            com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        assertTrue("with them", typeDictated("ls"));
+
+        commitPage(PageKind.ASSISTANT);
+        assertFalse("the AI page is in front of it", typeDictated("ls"));
+    }
+
+    private boolean typeDictated(String text) {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "typeVoiceText",
+            ReflectionHelpers.ClassParameter.from(String.class, text));
+    }
+
+    private void commitPage(PageKind kind) {
+        com.termux.app.page.Pages pages = ReflectionHelpers.getField(mActivity, "mPages");
+        pages.recordCommit(1, kind);
+    }
+
+    /** Mouse mode's touchpad, Back to the app and the display's return after a stop all ask this. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theDisplayIsInFrontWhileItsWindowIs() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertFalse(displayInFront());
+        desktop.openDisplay();
+        assertTrue(displayInFront());
+        assertTrue(desktop.adoptShell(runningShell(), true));
+        assertFalse("a terminal beside it has the keys", displayInFront());
+    }
+
+    /** Back over the display with Mouse mode on: the touchpad is no keyboard to put away. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backIsNotSpentOnTheTouchpadOverTheDisplay() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayFrameContentPolicy frame =
+            ReflectionHelpers.getField(mActivity, "mFrameContent");
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+        assertTrue("the pad stands in the keyboard", mController.isVisible());
+        assertFalse(backClosesKeyboard());
+
+        ReflectionHelpers.callInstanceMethod(ReflectionHelpers.getField(mActivity, "mTouchpad"),
+            "applyDisplayFrameKeyboard", ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertTrue("keys in front of it go first", backClosesKeyboard());
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+    }
+
+    /** The Trackpad action: nothing on Home, the Workspace's pointer, and over a running display its touchpad. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTrackpadActionIsThePointerAndOverARunningDisplayTheTouchpad() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertNull("Home", mActivity.toggleMouseMode());
+
+        desktop.openDisplay();
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue("no display runs, so it is the pointer", desktop.isTrackpadOn());
+        assertFalse(mActivity.isMouseMode());
+
+        runningDisplay();
+        assertEquals("the pointer is on, so it is what goes", Boolean.FALSE, mActivity.toggleMouseMode());
+        assertFalse(desktop.isTrackpadOn());
+        assertFalse(mActivity.isMouseMode());
+
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue("the touchpad", mActivity.isMouseMode());
+        assertFalse(desktop.isTrackpadOn());
+        assertEquals(Boolean.FALSE, mActivity.toggleMouseMode());
+        assertFalse(mActivity.isMouseMode());
+    }
+
+    /** Emulator 12-26: turning the phone rebuilds the keyboard, and the touchpad in its frame did not come back. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadIsThereAfterTheKeyboardIsRebuiltForATurn() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertNotNull(seat.touchpad());
+
+        // It goes back on a post, and a view outside a window runs none.
+        Robolectric.buildActivity(android.app.Activity.class).setup().get().getWindowManager().addView(
+            mActivity.getWindow().getDecorView(), new android.view.WindowManager.LayoutParams());
+        mController.onConfigurationChanged(mActivity.getResources().getConfiguration());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertNotNull(seat.touchpad());
+    }
+
+    /** Emulator 12-26: pulled down by its handle, the touchpad was still on, so the next press only turned it off. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theActionBringsBackATouchpadPulledDown() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        assertTrue("the pad stands in the keyboard", mController.isVisible());
+        mController.onOwnerEvent(KeyboardOwner.Event.PUT_AWAY,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         assertFalse(mController.isVisible());
 
-        // And the wall put it down, not the user: the terminal gets it back like it does after
-        // any Widgets -> Terminal move.
-        wall.goTo(PageKind.TERMINAL, false);
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
         assertTrue(mController.isVisible());
+        assertEquals("the next press turns it off", Boolean.FALSE, mActivity.toggleMouseMode());
+    }
+
+    /** The keys were in front of the touchpad when the keyboard was put away: the touchpad comes, not the keys. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theActionBringsTheTouchpadWhereTheKeysWerePutAway() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        assertTrue("the keyboard key", mActivity.toggleDisplayFrameKeyboard());
+        mController.onOwnerEvent(KeyboardOwner.Event.PUT_AWAY,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue(mController.isVisible());
+        com.termux.app.x11.DisplayFrameContentPolicy frame = ReflectionHelpers.getField(mActivity, "mFrameContent");
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+    }
+
+    /** The palette, a sheet or a rename borrows a put away touchpad's frame for its keys, and leaves it put away. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void aLayerTypedIntoLeavesAPulledDownTouchpadDown() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        mController.onOwnerEvent(KeyboardOwner.Event.PUT_AWAY,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        com.termux.app.x11.DisplayTouchpad touchpad = ReflectionHelpers.getField(mActivity, "mTouchpad");
+        assertTrue(touchpad.showKeysForTyping());
+        assertTrue("its keys", mController.isVisible());
+
+        touchpad.typingEnded();
+        assertFalse(mController.isVisible());
+        assertEquals("so Trackpad, picked there, brings it back", Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue(mController.isVisible());
+    }
+
+    /** Emulator 12-26: run from the palette with no keyboard up, the touchpad lost its frame to the palette's keyboard sliding away. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadTurnsAKeyboardOnItsWayDownRound() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_OPENED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
+        assertTrue(mController.isVisible());
+        boolean[] move = new boolean[2]; // moving, opening
+        mController.setMover(new TermuxInAppKeyboard.Mover() {
+            @Override public boolean move(boolean show, @androidx.annotation.NonNull Enum<?> reason) {
+                move[0] = true;
+                move[1] = show;
+                return true;
+            }
+            @Override public boolean moving() { return move[0]; }
+            @Override public boolean opening() { return move[1]; }
+        });
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_CLOSED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
+        assertTrue("the palette's keyboard is sliding away", mController.isGoingDown());
+
+        mActivity.toggleMouseMode();
+        assertFalse(mController.isGoingDown());
+        mController.setMover(null);
+    }
+
+    /** A keyboard or touchpad coming up over the display leaves a hardware key and Back with it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theDisplayKeepsTheKeysWhenTheKeyboardComesUp() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        com.termux.app.x11.DisplayKeys keys = ReflectionHelpers.getField(mActivity, "mDisplayKeys");
+        com.termux.x11.LorieView display = keys.displayView();
+        display.setVisibility(View.VISIBLE);
+        com.termux.app.x11.DisplayViewFocus.admit(display);
+        assertTrue(display.requestFocus());
+
+        mActivity.setMouseMode(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("the touchpad is up", mController.isVisible());
+        assertFalse("the terminal behind it takes none", mActivity.getTerminalView().isFocused());
+        assertTrue(display.isFocused());
+    }
+
+    /** Something of the launcher's typed into over the display has the keys, and the pad after it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadMakesWayForTheKeysWhileTheLauncherIsTypedInto() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "ensureInAppTypingKeyboard");
+        assertNull("the keys can be touched", seat.touchpad());
+        ReflectionHelpers.callInstanceMethod(mActivity, "restoreInAppKeyboardTypingClaim");
+        assertNotNull("the pad is back once nothing else types", seat.touchpad());
+
+        com.termux.app.terminal.CommandPaletteTrmxHost search = searchHost();
+        assertTrue("search has keys of its own to type on", search.raiseKeyboard());
+        assertNull(seat.touchpad());
+        search.lowerKeyboard();
+        assertNotNull("the pad is back with search closed", seat.touchpad());
+    }
+
+    /** A field of the display's that takes the focus under an open search keeps the keys after it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadStaysAwayFromADisplayFieldFocusedUnderAnOpenSearch() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        com.termux.app.x11.DisplayTouchpad touchpad = ReflectionHelpers.getField(mActivity, "mTouchpad");
+        com.termux.app.terminal.CommandPaletteTrmxHost search = searchHost();
+        assertTrue(search.raiseKeyboard());
+
+        touchpad.applyDisplayFrameTextFocus(false);
+        assertNull("search is still typed into", seat.touchpad());
+        touchpad.applyDisplayFrameTextFocus(true);
+        search.lowerKeyboard();
+        assertNull("the field has the keys", seat.touchpad());
+    }
+
+    /** With the phone's keyboard chosen for the display, Back still puts the launcher's keys down. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backPutsTheLaunchersKeysDownOverADisplayTypedIntoWithThePhonesKeyboard() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        ReflectionHelpers.<com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences>getField(
+            mActivity, "mPreferences").setX11AndroidKeyboardEnabled(true);
+        com.termux.app.x11.DisplayKeys keys = ReflectionHelpers.getField(mActivity, "mDisplayKeys");
+        assertTrue(keys.displayTakesSystemKeyboard());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "ensureInAppTypingKeyboard");
+        assertTrue("a sheet is typed into with the launcher's keys", mController.isHeadingUp());
+        assertTrue(backClosesKeyboard());
+        assertFalse(mController.isHeadingUp());
+
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+        ReflectionHelpers.callInstanceMethod(mActivity, "ensureInAppTypingKeyboard");
+        assertNull(seat.touchpad());
+        assertTrue(backClosesKeyboard());
+        assertNotNull("the pad is back in their place", seat.touchpad());
+        assertFalse("the next Back is the sheet's", backClosesKeyboard());
+    }
+
+    /** A display that stops while search is typed into over the touchpad leaves search its keys. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void searchKeepsItsKeysWhenTheDisplayUnderItStops() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        com.termux.app.x11.X11DisplayHostController running = runningDisplay();
+        mActivity.setMouseMode(true);
+        assertTrue(searchHost().raiseKeyboard());
+        ReflectionHelpers.setField(running, "running", false);
+        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow");
+        assertTrue(mController.isHeadingUp());
+    }
+
+    private com.termux.app.terminal.CommandPaletteTrmxHost searchHost() {
+        return ReflectionHelpers.callConstructor(paletteHostClass(),
+            ReflectionHelpers.ClassParameter.from(TermuxActivity.class, mActivity));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Class<com.termux.app.terminal.CommandPaletteTrmxHost> paletteHostClass() {
+        for (Class<?> inner : TermuxActivity.class.getDeclaredClasses()) {
+            if (com.termux.app.terminal.CommandPaletteTrmxHost.class.isAssignableFrom(inner))
+                return (Class<com.termux.app.terminal.CommandPaletteTrmxHost>) inner;
+        }
+        throw new AssertionError("no host for the search over the Dock");
+    }
+
+    /** A display stopped in Mouse mode takes the touchpad along, and the keyboard raised for it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadGoesWithTheDisplayThatStopped() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        com.termux.app.x11.X11DisplayHostController running = runningDisplay();
+        mActivity.setMouseMode(true);
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        assertNotNull(seat.touchpad());
+        ReflectionHelpers.setField(running, "running", false);
+        ReflectionHelpers.callInstanceMethod(mActivity, "tearDownEmbeddedDisplayWindow");
+        assertNull(seat.touchpad());
+        assertFalse("the keyboard is on its way down", mController.isHeadingUp());
+    }
+
+    /** Back over a full-screen display gives the window its room back before the app hears it. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void backOverAFullScreenDisplayLeavesFullScreen() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        desktop.openDisplay();
+        runningDisplay();
+        com.termux.app.controlbar.ControlBar bar = ReflectionHelpers.getField(mActivity, "mControlBar");
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertTrue(bar.isFullScreen());
+        for (int action : new int[] {android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP}) {
+            boolean taken = ReflectionHelpers.callInstanceMethod(mActivity, "consumeDisplayWindowKey",
+                ReflectionHelpers.ClassParameter.from(android.view.KeyEvent.class,
+                    new android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BACK)));
+            assertTrue(taken);
+        }
+        assertFalse(bar.isFullScreen());
+    }
+
+    private boolean backClosesKeyboard() {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "closeKeyboardForBack");
+    }
+
+    @androidx.annotation.Nullable private com.termux.app.x11.X11DisplayHostController mFakeDisplay;
+
+    @org.junit.After
+    public void letTheFakeDisplayGo() {
+        if (mFakeDisplay != null) mFakeDisplay.destroy();
+    }
+
+    /** A display server up, as far as the launcher can tell. */
+    private com.termux.app.x11.X11DisplayHostController runningDisplay() {
+        com.termux.app.x11.X11DisplayHostController controller =
+            new com.termux.app.x11.X11DisplayHostController(mActivity, new com.termux.x11.LorieHost.Callbacks() { });
+        ReflectionHelpers.setField(controller, "running", true);
+        com.termux.app.x11.DisplayServer server = ReflectionHelpers.getField(mActivity, "mDisplayServer");
+        server.setController(controller);
+        assertTrue(server.isRunning());
+        mFakeDisplay = controller;
+        return controller;
+    }
+
+    private boolean displayInFront() {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "isDisplayWindowInFront");
+    }
+
+    /** A shell the service holds, with no process: a JVM test has no code for one. */
+    private com.termux.terminal.TerminalSession runningShell() {
+        com.termux.terminal.TerminalSession shell = new com.termux.terminal.TerminalSession("sh", "/",
+            new String[0], new String[0], 100, null);
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        com.termux.shared.termux.shell.TermuxShellManager shells =
+            com.termux.shared.termux.shell.TermuxShellManager.init(
+                org.robolectric.RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        shells.mTermuxSessions.add(ReflectionHelpers.callConstructor(
+            com.termux.shared.termux.shell.command.runner.terminal.TermuxSession.class,
+            ReflectionHelpers.ClassParameter.from(com.termux.terminal.TerminalSession.class, shell),
+            ReflectionHelpers.ClassParameter.from(com.termux.shared.shell.command.ExecutionCommand.class,
+                new com.termux.shared.shell.command.ExecutionCommand(1)),
+            ReflectionHelpers.ClassParameter.from(
+                com.termux.shared.termux.shell.command.runner.terminal.TermuxSession.TermuxSessionClient.class, null),
+            ReflectionHelpers.ClassParameter.from(boolean.class, false)));
+        ReflectionHelpers.setField(mActivity, "mTermuxService", service);
+        return shell;
+    }
+
+    /**
+     * Terminal only with every terminal closed: there is no Home to stand on, so the first
+     * terminal starts by itself. With Home shown an empty Workspace stays empty.
+     */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void terminalOnlyAlwaysHasATerminalToComeTo() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        ReflectionHelpers.setField(mActivity, "mPaneController",
+            new com.termux.app.terminal.TerminalPaneController(
+                ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+                mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater()));
+        int[] started = {0};
+        ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient",
+            new TermuxTerminalSessionActivityClient(mActivity, mActivity.terminalHost()) {
+                @Override public void addNewSession(boolean isFailSafe, String sessionName) {
+                    started[0]++;
+                }
+            });
+        TermuxAppSharedPreferences preferences = mActivity.getPreferences();
+        assertTrue(desktop.hasTerminal());
+        preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL);
+        ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
+        assertEquals("one is open", 0, started[0]);
+
+        preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL_HOME);
+        com.termux.app.tiling.TilingStack stack = ReflectionHelpers.getField(desktop, "mStack");
+        while (desktop.hasTerminal())
+            desktop.closeShellPaneNow(stack.firstOfKind(com.termux.app.tiling.PaneKind.SHELL).id());
+        ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
+        assertEquals("Home is there to come to", 0, started[0]);
+
+        preferences.setUseAs(TermuxPreferenceConstants.TERMUX_APP.USE_AS_TERMINAL);
+        ReflectionHelpers.callInstanceMethod(mActivity, "applyUseAs");
+        assertEquals(1, started[0]);
     }
 
     /** What the keyboard remembers across a restart, as the activity's store holds it. */
@@ -612,7 +926,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
 
         assertFalse("the Docked pill docks it", keyboardFloating());
         assertEquals(PlaceLayout.KeyboardForm.DOCKED,
-            mActivity.arrangement().layout().keyboardForm);
+            mActivity.pageLayout().keyboardForm);
         assertFalse(menuHost.floating());
     }
 
@@ -637,33 +951,12 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
     }
 
-    /** v1's counterpart: the Terminal page brings it back, and no Home park is left behind. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test
-    public void v1ColdStartOnHomeLeavesNoHomeParkAndTheTerminalBringsItBack() {
+    public void aColdStartInTerminalOnlyKeepsTheRestoredKeyboardState() {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
-        ownerStore().write(KeyboardOwner.Memory.UP);
-
-        PaneWallController wall = buildWall();
-        wall.landOnColdStart(preferences.getLauncherStartIn());
-        hostKeyboard(null);
-        assertFalse(mController.isVisible());
-        assertEquals(KeyboardOwner.Away.NONE, mController.owner().away());
-
-        wall.goTo(PageKind.TERMINAL, false);
-        assertTrue(mController.isVisible());
-        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
-        assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
-    }
-
-    @Config(instrumentedPackages = {"com.termux.x11"})
-    @Test
-    public void coldStartOnTheTerminalKeepsTheRestoredKeyboardState() {
-        TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        preferences.setUseAs(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.USE_AS_TERMINAL);
 
         PaneWallController wall = buildWall();
         wall.landOnColdStart(preferences.getLauncherStartIn());
@@ -685,15 +978,15 @@ public class TermuxActivityInAppKeyboardGeometryTest {
     @Test
     public void liveHeightPreviewInvalidatesCachedKeyboardAndTerminalGeometry() {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
-        preferences.setAppLauncherWidgetPaneEnabled(true);
-        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        preferences.setUseAs(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.USE_AS_TERMINAL);
         buildWall().landOnColdStart(preferences.getLauncherStartIn());
         hostKeyboard(null);
         float initialMarginScale = mActivity.getPreferences().getInAppKeyboardKeyMarginScale();
         float initialRadiusDp = mActivity.getPreferences().getInAppKeyboardKeyCornerRadiusDp();
         layoutActivityRoot();
         ViewGroup root = mActivity.findViewById(R.id.activity_termux_root_relative_layout);
-        View accessory = mActivity.findViewById(R.id.accessory_stack_container);
+        View accessory = mActivity.findViewById(R.id.docked_keyboard_host);
         View keyboard = mActivity.findViewById(R.id.inapp_keyboard_container);
         TerminalView terminal = mActivity.findViewById(R.id.terminal_view);
         int initialHeight = desiredKeyboardHeightPx();
@@ -756,6 +1049,20 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(0.6f, preferences.getInAppKeyboardHeightScale(), 0.0001f);
     }
 
+    @Test
+    public void backWhileTheHeightIsAdjustedPutsTheOldHeightBackAndKeepsTheKeyboard() {
+        createActivityHostedController(null);
+        float before = mController.getHeightScale();
+        mController.beginHeightAdjustment();
+        mController.previewHeightScale(1.4f);
+
+        assertTrue(backClosesKeyboard());
+
+        assertFalse(mController.isHeightAdjusting());
+        assertEquals(before, mController.getHeightScale(), 0.0001f);
+        assertTrue(mController.isVisible());
+    }
+
     private void createActivityHostedController(Bundle state) {
         prepareActivity(true);
         hostKeyboard(state);
@@ -774,6 +1081,66 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         ReflectionHelpers.callInstanceMethod(mActivity, "createPaneWallController",
             ReflectionHelpers.ClassParameter.from(View.class, paneHost));
         return ReflectionHelpers.getField(mActivity, "mPaneWallController");
+    }
+
+    /**
+     * A light/dark switch builds the window again with the keyboard up, and the keyboard's top was read
+     * before the first layout, at the screen's top: every pane opened from then on was lifted clear of
+     * it, over the pane above.
+     */
+    @Test
+    public void theKeyboardsTopIsReadOnceTheWindowIsLaidOut() {
+        com.termux.app.terminal.TerminalPaneController panes = homeInAWindowJustBuilt(View.VISIBLE);
+        ReflectionHelpers.setField(mActivity, "mHomeFloatKeyboardShown", true);
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
+        assertEquals("nothing to read yet", -1, keyboardTopOf(panes));
+
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        int[] stack = new int[2];
+        mActivity.findViewById(R.id.docked_keyboard_host).getLocationOnScreen(stack);
+        assertTrue("read off the stack where it stands: " + keyboardTopOf(panes) + " from " + stack[1],
+            keyboardTopOf(panes) >= stack[1] && stack[1] > 0);
+    }
+
+    /** With the launcher keyboard off its stack is hidden and never laid out; the phone's keyboard still covers Home. */
+    @Test
+    public void thePhonesKeyboardIsReadWithTheLaunchersSwitchedOff() {
+        com.termux.app.terminal.TerminalPaneController panes = homeInAWindowJustBuilt(View.GONE);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        ReflectionHelpers.setField(mActivity, "mHomeFloatImePushPx", 200);
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "syncHomeFloatObstructions");
+        assertTrue("its top is known: " + keyboardTopOf(panes), keyboardTopOf(panes) > 0);
+    }
+
+    /** Home in front, in a window on a screen whose Dock and keyboard stack is new in it: no place yet. */
+    private com.termux.app.terminal.TerminalPaneController homeInAWindowJustBuilt(int stackVisibility) {
+        prepareActivity(true);
+        ReflectionHelpers.setField(mActivity, "mTermuxActivityRootView",
+            mActivity.findViewById(R.id.activity_termux_root_view));
+        com.termux.app.terminal.TerminalPaneController panes = new com.termux.app.terminal.TerminalPaneController(
+            ReflectionHelpers.createNullProxy(com.termux.app.terminal.TerminalPaneController.Host.class),
+            mActivity.findViewById(R.id.terminal_pane_host), mActivity.getLayoutInflater());
+        panes.setHomeFloatLayer(new com.termux.app.terminal.HomeFloatLayer(mActivity));
+        ReflectionHelpers.setField(mActivity, "mPaneController", panes);
+        ReflectionHelpers.setField(mActivity, "mLastWallPage", com.termux.app.page.PageKind.HOME);
+        View built = mActivity.findViewById(R.id.docked_keyboard_host);
+        ViewGroup window = (ViewGroup) built.getParent();
+        int at = window.indexOfChild(built);
+        window.removeView(built);
+        View fresh = mActivity.getLayoutInflater().inflate(R.layout.activity_termux, null)
+            .findViewById(R.id.docked_keyboard_host);
+        ((ViewGroup) fresh.getParent()).removeView(fresh);
+        fresh.setVisibility(stackVisibility);
+        window.addView(fresh, at, built.getLayoutParams());
+        Robolectric.buildActivity(android.app.Activity.class).setup().get()
+            .setContentView(mActivity.getWindow().getDecorView());
+        return panes;
+    }
+
+    private static int keyboardTopOf(com.termux.app.terminal.TerminalPaneController panes) {
+        return ReflectionHelpers.getField(panes, "mHomeKeyboardTopOnScreenPx");
     }
 
     private TermuxAppSharedPreferences prepareActivity(boolean keyboardEnabled) {
@@ -808,7 +1175,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         ReflectionHelpers.setField(mActivity, "mTerminalView", terminalView);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient", sessionClient);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalViewClient", viewClient);
-        ReflectionHelpers.setField(mActivity, "mAccessoryStackReady", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardHostReady", true);
 
         layoutActivityRoot();
         return preferences;
@@ -836,7 +1203,7 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(mActivity, "placeLayoutStore");
         PlaceOrientation orientation = ReflectionHelpers.callInstanceMethod(mActivity,
             "currentPlaceOrientation");
-        store.setKeyboardForm(orientation, form);
+        store.setPlaceKeyboardForm(orientation, form);
         FloatingKeyboardController floating = ReflectionHelpers.getField(mActivity,
             "mFloatingKeyboard");
         floating.onKeyboardFormResolved(form);

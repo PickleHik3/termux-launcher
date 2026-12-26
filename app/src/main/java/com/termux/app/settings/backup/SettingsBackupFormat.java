@@ -132,7 +132,13 @@ public final class SettingsBackupFormat {
         "command_palette_query_memory_v1",
         "app_launcher_category_sort_state_v1",
         "app_launcher_category_answered_other_v1",
-        // Caches and transient state (SettingsActivity, AppearanceReturnState).
+        // Category moves waiting for review, and the drawer's once-only category offer
+        // (LauncherCategoryReviewStore, LauncherCategoryListStore): this phone's apps, this phone's offer.
+        "app_launcher_category_review_v1",
+        "app_launcher_category_asked_v1",
+        "app_launcher_category_suggest_offered_v1",
+        // Caches and transient state (SettingsActivity; appearance_return_state_v1 is where the
+        // old Appearance editor was left, which an upgraded phone may still hold).
         "settings_back_stack_state_v1",
         "appearance_return_state_v1",
         TERMUX_APP.KEY_WALL_LAST_PAGE,
@@ -152,6 +158,10 @@ public final class SettingsBackupFormat {
         TERMUX_APP.KEY_IN_APP_KEYBOARD_FONT_PATH)));
 
     static final List<String> MAIN_EXCLUDED_PREFIXES = Collections.unmodifiableList(Arrays.asList(
+        // What an install on this phone is doing or did.
+        "launcher_install_", "gui_apps_setup_asked",
+        // Which graphics driver works is about this phone's chip: another phone tests its own.
+        "x11_gpu_profile_pick", "x11_gpu_benchmark_", "x11_gpu_guard_",
         "extra_key_glyph_recents",
         "app_launcher_use_case_snapshot",
         // Restore slots for values wallpaper mode set aside.

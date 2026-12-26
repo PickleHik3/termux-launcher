@@ -28,7 +28,6 @@ public class TerminalActionDispatcherRenameRefusalsTest {
 
     @Before public void attach() throws java.io.IOException {
         host = new FakeTerminalHost(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
-        host.windowCount = 3;
         dispatcher.attach(host);
     }
 
@@ -41,7 +40,6 @@ public class TerminalActionDispatcherRenameRefusalsTest {
         JSONObject missing = dispatcher.execute("window.select", new JSONObject().put("index", 7));
         assertEquals(400, missing.getInt("_statusCode"));
         assertTrue(missing.getString("message").contains("No window at index 7"));
-        assertTrue(missing.getString("message").contains("3"));
     }
 
     @Test public void windowRenameTakesAnEmptyNameButNotAnAbsentOne() throws Exception {
@@ -71,13 +69,5 @@ public class TerminalActionDispatcherRenameRefusalsTest {
             new JSONObject().put("index", 9).put("name", "x"));
         assertEquals(400, missing.getInt("_statusCode"));
         assertTrue(missing.getString("message").contains("No session at index 9"));
-    }
-
-    @Test public void compatibilityModeRefusesTheRenames() throws Exception {
-        host.splitPanesEnabled = false;
-        for (String tool : new String[] {"window.select", "window.rename", "session.rename"}) {
-            JSONObject result = dispatcher.execute(tool, new JSONObject().put("index", 0).put("name", "x"));
-            assertEquals(tool, "splits_disabled", result.getString("error"));
-        }
     }
 }

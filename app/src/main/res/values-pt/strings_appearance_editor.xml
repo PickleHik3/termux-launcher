@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_editor_done">Concluído</string>
+    <string name="appearance_editor_tint_name">Tom</string>
+    <string name="settings_look_appearance_editor_title">Editar na tela</string>
+    <string name="appearance_card_home">Início</string>
+    <string name="appearance_card_terminal">Terminal</string>
+    <string name="appearance_card_status">Barra de status</string>
+    <string name="appearance_card_dock">Dock</string>
+    <string name="appearance_card_keyboard">Teclado</string>
+    <string name="appearance_card_customization">Global</string>
+    <string name="appearance_row_keyboard_width">Largura</string>
+    <string name="appearance_row_keyboard_float_height">Altura do flutuante</string>
+    <string name="appearance_row_keyboard_split_gap">Espaço da divisão</string>
+    <string name="appearance_row_font">Fonte</string>
+    <string name="appearance_row_label_size">Tamanho dos rótulos</string>
+    <string name="appearance_row_two_line">Rótulos em duas linhas</string>
+    <string name="appearance_row_label_shadow">Sombra dos rótulos</string>
+    <string name="appearance_row_folders">Pastas</string>
+    <string name="appearance_row_wallpaper">Papel de parede</string>
+    <string name="appearance_row_tool_colours">Temas dos apps TUI</string>
+    <string name="appearance_contrast_softer">Mais suave</string>
+    <string name="appearance_contrast_default">Padrão</string>
+    <string name="appearance_contrast_harder">Mais forte</string>
+    <string name="appearance_form_docked">Encaixado</string>
+    <string name="appearance_form_floating">Flutuante</string>
+    <string name="appearance_form_split">Dividido</string>
+    <string name="appearance_theme_system">Sistema</string>
+    <string name="appearance_theme_light">Claro</string>
+    <string name="appearance_theme_dark">Escuro</string>
+</resources>

@@ -56,18 +56,6 @@ public class X11KeyPrecedenceTest {
         return new KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, meta);
     }
 
-    @Test public void everyKeyIsOfferedToTheLauncherFirst() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        X11PaneFrame frame = page(activity);
-        RecordingHost host = new RecordingHost();
-        frame.setHost(host);
-
-        frame.dispatchKeyEvent(stroke(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON));
-
-        assertEquals(1, host.offered.size());
-        assertEquals(KeyEvent.KEYCODE_C, host.offered.get(0).getKeyCode());
-    }
-
     @Test public void aClaimedChordNeverReachesTheDisplay() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         X11PaneFrame frame = page(activity);

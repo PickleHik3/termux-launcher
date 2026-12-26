@@ -278,14 +278,6 @@ public class RootShellSessionTest {
     }
 
     @Test
-    public void reusesTheSameProcessAcrossCommands() {
-        RootShellSession s = session(c -> new Reply().out(c));
-        assertEquals("a", s.run("a", 5_000).stdout);
-        assertEquals("b", s.run("b", 5_000).stdout);
-        assertEquals(1, started.size());
-    }
-
-    @Test
     public void outputKeepsItsOwnTrailingNewlineAndEmptyOutputIsEmpty() {
         RootShellSession s = session(c -> new Reply().out(c.equals("nl") ? "abc\n" : c.equals("none") ? "abc" : ""));
         assertEquals("abc\n", s.run("nl", 5_000).stdout);

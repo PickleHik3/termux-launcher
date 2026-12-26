@@ -23,6 +23,7 @@ final class DockMediaLayout {
 
     /** Room at the item's edges, dp: the same as every other sized item keeps. */
     static final float PAD_DP = 3f;
+    private static final float LINE_PAD_DP = 12f;
     /** Between the cover and the words, and between the stacked lines, dp. */
     static final float GAP_DP = 6f;
     /** A button is never larger than this, dp. */
@@ -67,9 +68,11 @@ final class DockMediaLayout {
             case MEDIA_LINE:
             case MEDIA_LINE_BUTTONS: {
                 boolean three = form == DockItemForm.Form.MEDIA_LINE_BUTTONS;
+                // The words start clear of the item's round corner.
+                float words = LINE_PAD_DP * density;
                 float side = Math.min(Math.min(cell.height(), most), cell.width() / (three ? 5f : 3f));
                 if (side < least) {
-                    title.set(cell.left + pad, cell.top, cell.right - pad, cell.bottom);
+                    title.set(cell.left + words, cell.top, cell.right - words, cell.bottom);
                     break;
                 }
                 float right = cell.right - pad;
@@ -83,7 +86,7 @@ final class DockMediaLayout {
                     square(previous, right - side, cell.centerY(), side);
                     right -= side;
                 }
-                title.set(cell.left + pad, cell.top, Math.max(cell.left + pad, right - gap), cell.bottom);
+                title.set(cell.left + words, cell.top, Math.max(cell.left + words, right - gap), cell.bottom);
                 break;
             }
             case MEDIA_COVER: {

@@ -78,10 +78,6 @@ public final class FontInstallCoordinator {
         return lastProgress;
     }
 
-    public synchronized boolean isBusy() {
-        return activeFamilyId != null;
-    }
-
     /** Asks the running install to stop at the next buffer boundary. */
     public void cancel() {
         cancelled.set(true);

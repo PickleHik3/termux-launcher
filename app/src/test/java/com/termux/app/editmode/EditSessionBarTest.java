@@ -10,13 +10,8 @@ import androidx.annotation.NonNull;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
-import com.termux.app.look.TrmxProperty;
-import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
-
-import java.util.Arrays;
-import java.util.List;
 
 /** The Dock card's settings in the edit session: each applies at once and is one Undo step. */
 public class EditSessionBarTest {
@@ -32,9 +27,6 @@ public class EditSessionBarTest {
         @Override public void setReading(boolean on) { reading = on; }
         @NonNull @Override public String railSide() { return rail; }
         @Override public void setRailSide(@NonNull String side) { rail = side; }
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) {
-            return Arrays.asList(tools(place).split(","));
-        }
         @NonNull @Override public String tools(@NonNull String place) {
             return PLACE_HOME.equals(place) ? home : PLACE_TERMINAL.equals(place) ? terminal : linux;
         }
@@ -95,15 +87,6 @@ public class EditSessionBarTest {
         session.setBarTools(EditSession.Bar.PLACE_HOME, "pinned_apps");
         assertEquals(0, session.changeCount());
         assertFalse(session.canUndo());
-    }
-
-    @Test
-    public void theBarsOpacityAndBlurAreItsOwnValuesLikeTheKeyboards() {
-        EditSession session = begin();
-        session.set(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 40);
-        assertEquals(40, store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
-        session.followGlobal(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY);
-        assertFalse(store.holdsOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
     }
 
     @Test

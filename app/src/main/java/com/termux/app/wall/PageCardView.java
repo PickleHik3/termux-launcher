@@ -73,9 +73,6 @@ public final class PageCardView extends View {
     /** The page's kind, whose icon the card wears. */
     @NonNull public PageKind kind() { return mKind; }
 
-    /** The name the card shows. */
-    @NonNull public String name() { return mName; }
-
     /** A renamed page: the card shows the new name. */
     public void setName(@Nullable String name) {
         String next = name == null ? "" : name;
@@ -99,12 +96,6 @@ public final class PageCardView extends View {
     @Nullable
     public Bitmap picture() {
         return mPicture;
-    }
-
-    /** What the still shows: its picture, or its card while it has none. */
-    @NonNull
-    public PageStillPolicy.Shows shows() {
-        return hasPicture() ? PageStillPolicy.Shows.PICTURE : PageStillPolicy.Shows.CARD;
     }
 
     private boolean hasPicture() {

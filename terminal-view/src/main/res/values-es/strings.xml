@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Spanish translation by CrazyBytesVE -->
-  <string name="paste_text">Pegar</string>
+    <string name="paste_text">Pegar</string>
     <string name="copy_text">Copiar</string>
     <string name="text_selection_more">Más…</string>
-    <string name="a11y_column_text">Columna</string>
-    <string name="a11y_speak_cursor_position_text">Decir la situación del cursor</string>
-    <string name="a11y_speak_cursor_line_text">Decir la línea del cursor</string>
-    <string name="copied_to_clipboard_text">Pantalla copiada en el portapapeles</string>
-    <string name="a11y_termux_menu_text">Más …</string>
+    <string name="text_selection_read_aloud">Leer en voz alta</string>
+    <string name="text_selection_stop_reading">Dejar de leer</string>
+    <string name="copied_to_clipboard_text">Pantalla copiada al portapapeles</string>
+    <string name="a11y_termux_menu_text">Más…</string>
     <string name="a11y_copy_screen_text">Copiar pantalla</string>
+    <string name="a11y_speak_cursor_position_text">Leer la posición del cursor</string>
+    <string name="a11y_speak_cursor_line_text">Leer la línea del cursor</string>
     <string name="a11y_line_text">Línea</string>
+    <string name="a11y_column_text">Columna</string>
 </resources>

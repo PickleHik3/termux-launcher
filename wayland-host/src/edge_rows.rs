@@ -54,6 +54,13 @@ pub fn edge_rows(src: &[u8], stride: usize, width: usize, height: usize, format:
     (top, bottom)
 }
 
+/// The rows of a window composed of `own` surfaces of its own (menus and tooltips over it not
+/// counted), whose root last read `root`: with one, the root's, as a menu opening changes nothing
+/// of the window beneath it; with more, [`NONE`], as a part may cover the row.
+pub fn of_tree(own: usize, root: (u32, u32)) -> (u32, u32) {
+    if own > 1 { (NONE, NONE) } else { root }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -62,6 +69,13 @@ mod tests {
     /// `n` pixels of the little-endian word `w`.
     fn row(w: u32, n: usize) -> Vec<u8> {
         (0..n).flat_map(|_| w.to_le_bytes()).collect()
+    }
+
+    #[test]
+    fn a_menu_over_a_window_leaves_its_rows_and_a_part_of_its_own_does_not() {
+        let root = (0xFF20_4060, NONE);
+        assert_eq!(of_tree(1, root), root);
+        assert_eq!(of_tree(2, root), (NONE, NONE));
     }
 
     #[test]

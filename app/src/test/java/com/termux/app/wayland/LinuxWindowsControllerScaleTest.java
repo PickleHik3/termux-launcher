@@ -1,6 +1,5 @@
 package com.termux.app.wayland;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -81,31 +80,9 @@ public class LinuxWindowsControllerScaleTest {
         assertTrue(controller.windowTakesScale(8L));
         assertFalse("an X window shares the server's scale", controller.windowTakesScale(9L));
         assertFalse(controller.windowTakesScale(77L));
-        controller.bind(8L);
-        controller.setInFront(true);
+        assertNotNull(controller.takeIntoPane(8L));
         assertTrue(controller.showScaleRail(8L));
         assertFalse("no rail for an X window", controller.showScaleRail(9L));
         assertFalse("none for a window that is gone", controller.showScaleRail(77L));
-    }
-
-    @Test
-    public void aDesktopsWindowTakesTheWholeScreenAndAnAppsDoesNotCountAsOne() throws Exception {
-        WaylandDesktopServer.named(7, "Xfce Session");
-        try {
-            callback.onWindowCreated(8L, "Xwayland on :7", "Xwayland", 1234, 0, 0L);
-            callback.onWindowCreated(9L, "Demo", "gtk3-demo", 1234, 0, 0L);
-            idle();
-            assertTrue(controller.windowIsDesktop(8L));
-            assertFalse(controller.windowIsDesktop(9L));
-            assertFalse("a window that is gone", controller.windowIsDesktop(77L));
-            assertTrue("an X11 desktop keeps its Scale", controller.windowTakesScale(8L));
-            controller.bind(8L);
-            controller.setInFront(true);
-            controller.fullScreenWindow(8L);
-            idle();
-            assertEquals(java.util.Collections.singletonList("8 true"), fullscreens);
-        } finally {
-            WaylandDesktopServer.forget(7);
-        }
     }
 }

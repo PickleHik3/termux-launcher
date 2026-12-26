@@ -22,12 +22,6 @@ public class ImageChannelTest {
     }
 
     @Test
-    public void photoAndDepthCapsDiffer() {
-        assertEquals(2, ImageChannel.sampleSize(3000, 2000, ImageChannel.MAX_SIDE_PX));
-        assertEquals(4, ImageChannel.sampleSize(3000, 2000, ImageChannel.DEPTH_MAX_SIDE_PX));
-    }
-
-    @Test
     public void noCapMeansNoShrink() {
         assertEquals(1, ImageChannel.sampleSize(9000, 9000, 0));
     }

@@ -1,12 +1,14 @@
 package com.termux.app.controlbar.dock;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.StatusPlacement;
+import com.termux.app.wall.UseAs;
 
 import org.junit.Test;
 
@@ -97,5 +99,43 @@ public class DockShippedLayoutsTest {
         List<DockBlock> out = new ArrayList<>();
         for (DockItem item : items) if (item.isBlock()) out.add(item.block());
         return out;
+    }
+
+    /** What a Dock's rows show: when, then their items. */
+    private static List<String> shown(DockLayout layout) {
+        List<String> out = new ArrayList<>();
+        for (DockRow row : layout.rows()) {
+            StringBuilder line = new StringBuilder(row.show().name()).append(':');
+            for (DockItem item : row.itemsOf(0))
+                line.append(' ').append(item.isBlock() ? item.block().id() : item.button().tap().value());
+            out.add(line.toString());
+        }
+        return out;
+    }
+
+    @Test
+    public void aNewInstallsWorkspaceIsATilingDesktops() {
+        String tools = "ALWAYS: " + String.join(" ", id(ControlBarTool.NEW_TERMINAL), "pane.float", "overview.toggle",
+            id(ControlBarTool.NAVIGATION), id(ControlBarTool.SEARCH), id(ControlBarTool.KEYBOARD));
+        String status = "TOP: chip marks cpu memory battery";
+        for (UseAs useAs : new UseAs[] {UseAs.HOME, UseAs.TERMINAL_HOME}) {
+            DockLayouts set = DockShippedLayouts.derive(DockLayoutDefaults.TILED_SETS, useAs, StatusPlacement.TOP, false, false);
+            assertEquals(useAs.name(), Arrays.asList("KEYBOARD_DOWN: apps", tools, status),
+                shown(set.of(DockLayoutKind.TERMINAL)));
+        }
+        DockLayouts terminal = DockShippedLayouts.derive(DockLayoutDefaults.TILED_SETS, UseAs.TERMINAL, StatusPlacement.TOP, false, false);
+        assertEquals("no apps in Terminal only", Arrays.asList(tools, status), shown(terminal.of(DockLayoutKind.TERMINAL)));
+        assertEquals("Linux apps reach Mouse mode",
+            Arrays.asList(tools.replace("pane.float", id(ControlBarTool.MOUSE_MODE)), status),
+            shown(terminal.of(DockLayoutKind.LINUX_APPS)));
+    }
+
+    @Test
+    public void everyDockOfEverySetIsWithinTheLimits() {
+        for (int sets = DockLayoutDefaults.FIRST_SETS; sets <= DockLayoutDefaults.TILED_SETS; sets++)
+            for (UseAs useAs : UseAs.values())
+                for (String place : new String[] {StatusPlacement.TOP, StatusPlacement.DOCK, StatusPlacement.HIDDEN})
+                    assertSame(sets + " " + useAs + " " + place, DockLimits.Reason.NONE, DockLimits.check(
+                        DockShippedLayouts.derive(sets, useAs, place, false, false)).reason());
     }
 }

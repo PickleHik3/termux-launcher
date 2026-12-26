@@ -1,8 +1,10 @@
 package com.termux.app.editmode;
 
-import static org.junit.Assert.assertNotEquals;
+import java.io.IOException;
+import java.io.FileOutputStream;
+import java.io.File;
 import static org.junit.Assert.assertTrue;
-
+import static org.junit.Assert.assertNotEquals;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
@@ -33,9 +35,6 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -51,28 +50,10 @@ import java.util.Map;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class EditModeLooksRenderTest {
 
-    private interface Both extends EditModeController.PanesHost, EditModeController.LooksHost,
-        EditModeController.GlassHost { }
+    private interface Both extends EditModeController.PanesHost, EditModeController.LooksHost { }
 
-    /** The glass the controller's host gives; it counts asks and lets-go by anchor. */
-    private final java.util.Map<View, float[]> worn = new java.util.LinkedHashMap<>();
-    private final java.util.List<Object> asks = new java.util.ArrayList<>();
     private EditModeController controller;
     private TrmxLookStore looksStore;
-    private final com.termux.app.surfaces.EditSurfaceLook.Glass countingGlass =
-        new com.termux.app.surfaces.EditSurfaceLook.Glass() {
-            @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
-                worn.put(anchor, new float[] {radiusPx, looksStore.value(com.termux.app.look.TrmxSurface.SHEETS,
-                    com.termux.app.look.TrmxProperty.OPACITY)});
-                asks.add(anchor);
-                return null;
-            }
-
-            @Override public void release(@NonNull View anchor) {
-                worn.remove(anchor);
-            }
-        };
-
     private final Map<String, Object> keyed = new HashMap<>();
 
     private Bitmap wallpaper(int width, int height) {
@@ -110,12 +91,10 @@ public class EditModeLooksRenderTest {
             @Override public void setNumerals(@NonNull String face) { }
             @NonNull @Override public String azEdge() { return AZ_OFF; }
             @Override public void setAzEdge(@NonNull String edge) { }
-            @Override public void onEmptyTap(@Nullable Runnable tap) { }
             @Override public void change() { }
         };
         looksStore = looks;
         controller = new EditModeController(new Both() {
-            @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return countingGlass; }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TrmxLookStore looks() { return looks; }
@@ -130,16 +109,13 @@ public class EditModeLooksRenderTest {
             @Override public void warmIconPack(@NonNull String pack) { }
             @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
             @Nullable @Override public EditSession.Home home() { return home; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
             @Nullable @Override public EditSession.Bar bar() { return null; }
             @Nullable @Override public View barView() { return null; }
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
-            @Override public void onBarTap(@Nullable Runnable tap) { }
             @Nullable @Override public EditSession.Keyed panes() { return panes; }
-            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
@@ -161,14 +137,6 @@ public class EditModeLooksRenderTest {
         return out;
     }
 
-    private static void write(@NonNull String name, @NonNull Bitmap bitmap) throws IOException {
-        File dir = new File(System.getProperty("user.home"), ".cache/terl-visual/terl-looks");
-        if (!dir.isDirectory()) return;
-        try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-        }
-    }
-
     @Test public void theCardsRender() throws IOException {
         Bitmap global = render(false, Card.GLOBAL);
         write("all-glass-dark.png", global);
@@ -182,16 +150,11 @@ public class EditModeLooksRenderTest {
         assertTrue(global.getWidth() > 0);
     }
 
-    @Test public void editModesSheetsAreSolidAndHoldNoGlass() {
-        render(false, Card.GLOBAL);
-        org.junit.Assert.assertEquals("the open card and the bar wear the solid fill", 0, worn.size());
-        controller.openCard(Card.HOME);
-        org.junit.Assert.assertEquals("another card asks for none either", 0, worn.size());
-        int asked = asks.size();
-        looksStore.wear(TrmxLookStore.CUSTOM);
-        looksStore.setCustomValue(com.termux.app.look.TrmxProperty.OPACITY, 37);
-        org.junit.Assert.assertEquals("a changed Look asks for no glass for the card", asked, asks.size());
-        controller.leave();
-        org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
+    private static void write(@NonNull String name, @NonNull Bitmap bitmap) throws IOException {
+        File dir = new File(System.getProperty("user.home"), ".cache/terl-visual/terl-looks");
+        if (!dir.isDirectory()) return;
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
     }
 }

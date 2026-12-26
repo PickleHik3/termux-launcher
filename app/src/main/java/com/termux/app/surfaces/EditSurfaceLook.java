@@ -24,8 +24,8 @@ import com.termux.app.material.M3;
  * <li>{@link Role#SHEET}: the bar, cards, Add sheets and lists wear the sheets' glass through the
  * host's {@link Glass} (TermuxActivity's {@code trmxGlass(SHEETS, ...)}, the path Overview uses;
  * the glass registers itself with the glass service for the view it is worn by and lets go when
- * that view detaches). Only when the host gives none (Trmx off, no control bar, no glass service)
- * does a sheet wear the Appearance editor's solid sheet fill, outlined in dark themes.</li>
+ * that view detaches). Only when the host gives none (no control bar, no glass service)
+ * does a sheet wear edit mode's solid sheet fill, outlined in dark themes.</li>
  * <li>{@link Role#RAISED}: size chips, pills and notes wear the Physical surface's fill and rim
  * (flat here: no shadow, so a view's size and padding stay what its layout gave).</li>
  * <li>{@link Role#STROKE}: rings, handles, outlines wear the accent or the ink, as strokes.</li>
@@ -94,15 +94,6 @@ public final class EditSurfaceLook {
     }
 
     // ---- SHEET ----
-
-    /**
-     * Dresses {@code view} as a sheet at {@code radiusPx}: the host's glass when it gives one,
-     * else the solid sheet fill. Call once the view exists; the glass asks again on its own as
-     * the view attaches.
-     */
-    public static void sheet(@NonNull View view, @Nullable Glass glass, float radiusPx) {
-        sheet(view, glass, radiusPx, false);
-    }
 
     /**
      * {@link #sheet(View, Glass, float)} for a sheet that rises from the screen's bottom edge:
@@ -200,14 +191,6 @@ public final class EditSurfaceLook {
             }
         }
 
-        /** Whether {@code view} is tracked and wearing the host's glass now. */
-        public boolean wears(@NonNull View view) {
-            for (int i = 0; i < mEntries.size(); i++) {
-                if (mEntries.get(i).view == view) return mEntries.get(i).worn;
-            }
-            return false;
-        }
-
         /** VISIBLE itself and in every ancestor (a bar kept GONE hides the strip inside it). */
         private static boolean shown(@NonNull View view) {
             View v = view;
@@ -233,16 +216,7 @@ public final class EditSurfaceLook {
         return MaterialColors.getColor(context, EditorSheetFill.fill(EditorSheetFill.dark(context)), 0);
     }
 
-    /**
-     * The solid sheet's colour as a square, unoutlined fill: the band under the system navigation
-     * bar, which a sheet reaching the screen's bottom edge stands on.
-     */
-    @NonNull
-    public static Drawable sheetBand(@NonNull Context context) {
-        return new android.graphics.drawable.ColorDrawable(sheetColour(context));
-    }
-
-    /** The solid sheet fill: the Appearance editor's, from the theme's roles. */
+    /** The solid sheet fill: edit mode's, from the theme's roles. */
     @NonNull
     public static Drawable solidSheet(@NonNull Context context, float radiusPx, boolean topOnly) {
         boolean dark = EditorSheetFill.dark(context);
@@ -337,6 +311,12 @@ public final class EditSurfaceLook {
         disc.setColor(fill);
         disc.setSize(sizePx, sizePx);
         return disc;
+    }
+
+    /** The ground a terminal's sample stands on: {@code lit} at its top right, down to {@code ground}. */
+    public static void sampleGround(@NonNull View view, @ColorInt int lit, @ColorInt int ground) {
+        view.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+            new int[] {lit, ground}));
     }
 
     // ---- SEGMENTS, PANEL ----
@@ -438,6 +418,19 @@ public final class EditSurfaceLook {
         return Math.max(1f, PhysicalSurface.RIM_DP * context.getResources().getDisplayMetrics().density);
     }
 
+    /**
+     * The strip that takes away what is let go on it: solid, a wash of {@code error} over the raised step,
+     * and {@code error} itself while something is {@code over} it.
+     */
+    @NonNull
+    public static Drawable removeStrip(@NonNull Context context, @ColorInt int error, boolean over, float radiusPx) {
+        GradientDrawable strip = new GradientDrawable();
+        strip.setCornerRadius(radiusPx);
+        strip.setColor(over ? error : androidx.core.graphics.ColorUtils.compositeColors(
+            (error & 0x00FFFFFF) | 0x29000000, raisedFill(context) | 0xFF000000));
+        return strip;
+    }
+
     /** A raised pill at {@code radiusPx}: the accent while {@code lit}, else the Physical surface. */
     @NonNull
     public static Drawable raisedPill(@NonNull Context context, boolean lit, float radiusPx) {
@@ -462,17 +455,6 @@ public final class EditSurfaceLook {
         return new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(ripple),
             new android.graphics.drawable.InsetDrawable(face, gapPx, verticalPx, gapPx, verticalPx), null);
-    }
-
-    private static final int SEARCH_FIELD_ALPHA = 0x1F;
-
-    /** A search field's fill on a raised surface: a faint wash of {@code ink} at {@code radiusPx}. */
-    @NonNull
-    public static Drawable searchField(@ColorInt int ink, float radiusPx) {
-        GradientDrawable field = new GradientDrawable();
-        field.setColor(withAlpha(ink, SEARCH_FIELD_ALPHA));
-        field.setCornerRadius(radiusPx);
-        return field;
     }
 
     // ---- STROKE ----
@@ -544,6 +526,21 @@ public final class EditSurfaceLook {
     @ColorInt
     static int onAccent(@ColorInt int accent) {
         return MaterialColors.isColorLight(accent) ? 0xFF1D1B20 : 0xFFFFFFFF;
+    }
+
+    /** Dresses a Material button as the cards' own: the outline and ink of a chip that is not chosen. */
+    public static void cardButton(@NonNull com.google.android.material.button.MaterialButton button) {
+        Context context = button.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int ink = ink(context);
+        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
+        button.setStrokeColor(android.content.res.ColorStateList.valueOf(withAlpha(ink, RING_REST_STROKE_ALPHA)));
+        button.setStrokeWidth(Math.round(ringStrokeDp(false) * density));
+        // A button waiting for work shows it: the ink fades with it.
+        button.setTextColor(new android.content.res.ColorStateList(
+            new int[][] {{android.R.attr.state_enabled}, {}}, new int[] {ink, withAlpha(ink, 97)}));
+        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+        button.setStateListAnimator(null);
     }
 
     /** A chip's ring: the accent, tinted inside, while {@code chosen}; a faint ink line at rest. */

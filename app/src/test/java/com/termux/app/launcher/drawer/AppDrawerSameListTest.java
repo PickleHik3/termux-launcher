@@ -14,7 +14,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedFolderItem;
@@ -114,26 +114,26 @@ public class AppDrawerSameListTest {
 
     @Test public void theSameDockRebindsNothingUntilItsLookChanges() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SuggestionBarView dock = new SuggestionBarView(activity, null);
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
         AppDrawerAppsAdapter adapter = new AppDrawerAppsAdapter(null);
         List<LauncherAppEntry> apps = apps(4);
-        adapter.setDock(dock);
+        adapter.setShelf(shelf);
         adapter.submit(apps);
         Changes changes = Changes.of(adapter);
-        adapter.setDock(dock);
+        adapter.setShelf(shelf);
         adapter.submit(apps);
         assertEquals(0, changes.total());
-        // Monochrome icons: every bound cell wears the old tint.
-        dock.setBandW(true);
-        adapter.setDock(dock);
+        // Another icon size: every bound cell wears the old rendering.
+        shelf.setIconSizePx(40);
+        adapter.setShelf(shelf);
         assertEquals(1, changes.all);
-        adapter.setDock(dock);
+        adapter.setShelf(shelf);
         assertEquals(1, changes.all);
         // A look that changes with no Dock handed over is still caught by the next list.
-        dock.setBandW(false);
+        shelf.setIconSizePx(48);
         adapter.submit(apps);
         assertEquals(2, changes.all);
-        adapter.setDock(null);
+        adapter.setShelf(null);
         assertEquals(3, changes.all);
     }
 
@@ -157,7 +157,7 @@ public class AppDrawerSameListTest {
         adapter.submit(apps);
         Changes changes = Changes.of(adapter);
         adapter.setMetrics(AppDrawerHorizontalGridMetrics.resolve(1080f, 1800f, 2.75f, 40f, 0, 0));
-        adapter.setDock(null);
+        adapter.setShelf(null);
         adapter.submit(new ArrayList<>(apps));
         assertEquals(0, changes.total());
         adapter.setPickupEnabled(true);
@@ -181,7 +181,7 @@ public class AppDrawerSameListTest {
         // Classified again from the same catalogue: new buckets holding the same apps.
         adapter.submit(buckets(social, tools));
         adapter.setMetrics(AppDrawerCategoryTileAdapterTest.metrics());
-        adapter.setDock(null);
+        adapter.setShelf(null);
         adapter.setPickupDelegate(null);
         assertEquals(0, changes.total());
         assertTrue(adapter.shows(buckets(social, tools)));
@@ -213,7 +213,7 @@ public class AppDrawerSameListTest {
         Changes changes = Changes.of(adapter);
         adapter.submit(new ArrayList<>(apps));
         adapter.setMetrics(AppDrawerCategoryTileAdapterTest.metrics());
-        adapter.setDock(null);
+        adapter.setShelf(null);
         adapter.setPickupDelegate(null);
         assertEquals(0, changes.total());
         adapter.submit(Collections.emptyList());

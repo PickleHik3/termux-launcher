@@ -119,13 +119,4 @@ public class WeatherWidgetModelTest {
         assertNotEquals(WeatherWidgetModel.glyph(0, true), WeatherWidgetModel.glyph(0, false));
         assertSame(WeatherIcons.CLEAR_DAY, WeatherIcons.forKey(WeatherWidgetModel.glyph(0, true)));
     }
-
-    @Test public void theSampleIsTheDesignsCard() {
-        WeatherWidgetModel sample = WeatherWidgetModel.sample();
-        assertEquals("34°", sample.temp);
-        assertEquals(5, sample.hours.size());
-        assertEquals("14", sample.hours.get(0).label);
-        assertEquals(5, sample.days.size());
-        assertEquals(WeatherWidgetModel.Tone.MOON, sample.hours.get(4).tone);
-    }
 }

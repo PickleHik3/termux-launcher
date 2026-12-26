@@ -7,9 +7,9 @@ import org.junit.Test;
 
 public class KeyboardFaceJudgingTest {
     @Test public void atRestTheFacesAreJudged() {
-        assertTrue(KeyboardFaceJudging.due(false, false, false, false));
+        assertTrue(KeyboardFaceJudging.due(false, false, false));
         // A finished crossing's mark never holds a rest apply back.
-        assertTrue(KeyboardFaceJudging.due(false, false, true, false));
+        assertTrue(KeyboardFaceJudging.due(false, true, false));
     }
 
     /**
@@ -18,8 +18,8 @@ public class KeyboardFaceJudgingTest {
      * crossing judges the rising keyboard once, then keeps those inks while the band stays put.
      */
     @Test public void aCrossingJudgesTheKeyboardOnce() {
-        assertTrue(KeyboardFaceJudging.due(false, true, false, false));
-        assertFalse(KeyboardFaceJudging.due(false, true, true, false));
+        assertTrue(KeyboardFaceJudging.due(true, false, false));
+        assertFalse(KeyboardFaceJudging.due(true, true, false));
     }
 
     /**
@@ -30,19 +30,7 @@ public class KeyboardFaceJudgingTest {
      * the band mid-crossing is judged again, so the keyboard rises in its landed rect's inks.
      */
     @Test public void aCrossingJudgesAgainWhenALayoutMovesTheBand() {
-        assertTrue(KeyboardFaceJudging.due(false, true, true, true));
-    }
-
-    @Test public void aHeldEditorThumbWaits() {
-        assertFalse(KeyboardFaceJudging.due(true, false, false, false));
-        assertFalse(KeyboardFaceJudging.due(true, true, false, false));
-        assertFalse(KeyboardFaceJudging.due(true, true, true, true));
-        assertFalse(KeyboardFaceJudging.rejudgeDue(true));
-    }
-
-    /** The band's own frame landing after a stand-in read re-judges it, mid-crossing too. */
-    @Test public void aLandedFrameRejudgesAStandInReadingInACrossing() {
-        assertTrue(KeyboardFaceJudging.rejudgeDue(false));
+        assertTrue(KeyboardFaceJudging.due(true, true, true));
     }
 
     @Test public void aCrossingKeepsTheInksUntilTheBandIsMeasured() {

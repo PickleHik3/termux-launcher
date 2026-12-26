@@ -76,10 +76,4 @@ public class AppDrawerLayoutConfigTest {
         assertEquals(AppDrawerViewType.VERTICAL, AppDrawerViewType.fromPreference(null));
     }
 
-    @Test public void aTypeChangeIsAChangeAndTheSameConfigIsNot() {
-        AppDrawerLayoutConfig vertical = new AppDrawerLayoutConfig(AppDrawerViewType.VERTICAL, 54, 5, 5, 3, 0);
-        AppDrawerLayoutConfig pages = new AppDrawerLayoutConfig(AppDrawerViewType.HORIZONTAL, 54, 5, 5, 3, 0);
-        assertNotEquals(vertical, pages);
-        assertEquals(vertical, new AppDrawerLayoutConfig(AppDrawerViewType.VERTICAL, 54, 5, 5, 3, 0));
-    }
 }

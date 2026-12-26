@@ -25,6 +25,8 @@ public final class LiftDropPolicy {
         DOCK_APP,
         /** A folder lifted out of the dock's pinned row. */
         DOCK_FOLDER,
+        /** A copy of an app lifted off the Dock's Frequent apps: it leaves nothing behind to remove. */
+        FREQUENT_APP,
         /** An app carried out of the app drawer's top edge: Home's follower carries it on. */
         DRAWER_APP,
         /** An app shortcut dragged out of the App menu. */
@@ -82,10 +84,10 @@ public final class LiftDropPolicy {
                 return true;
             case DOCK:
                 return item == Item.HOME_APP || item == Item.DOCK_APP || item == Item.DRAWER_APP
-                    || item == Item.HOME_FOLDER || item == Item.DOCK_FOLDER;
+                    || item == Item.HOME_FOLDER || item == Item.DOCK_FOLDER || item == Item.FREQUENT_APP;
             case REMOVE:
                 // The drawer's own targets act before the hand-over.
-                return item != Item.SHORTCUT && item != Item.DRAWER_APP;
+                return item != Item.SHORTCUT && item != Item.DRAWER_APP && item != Item.FREQUENT_APP;
             case UNINSTALL:
                 return item == Item.HOME_APP || item == Item.DOCK_APP;
             default:

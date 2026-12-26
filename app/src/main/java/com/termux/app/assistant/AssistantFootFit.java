@@ -29,4 +29,15 @@ final class AssistantFootFit {
             if (!keep) total -= stripsPx[i];
         }
     }
+
+    /**
+     * How much of strip {@code index} shows while a keyboard ride gives the chat {@code roomPx}: all of
+     * it with room, none {@code fadePx} short of it. So one that gives way at a ride's end is gone by
+     * then, and one that comes back does as the keyboard makes room, not over what stands above it.
+     */
+    static float shown(int roomPx, int fixedPx, @NonNull int[] stripsPx, int index, float fadePx) {
+        int needed = Math.max(0, fixedPx);
+        for (int i = index; i < stripsPx.length; i++) needed += Math.max(0, stripsPx[i]);
+        return Math.max(0f, Math.min(1f, 1f - (needed - roomPx) / fadePx));
+    }
 }

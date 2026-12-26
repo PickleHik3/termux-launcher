@@ -2,7 +2,6 @@ package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -39,12 +38,6 @@ public class PaneWallPolicyTest {
     public void widgetsOffLeavesTheDisplayPageReachable() {
         assertEquals(List.of(PageKind.TERMINAL, PageKind.DISPLAY),
             PaneWallPolicy.availablePages(false, false, true));
-    }
-
-    @Test
-    public void theTerminalIsAlwaysAnOldPlace() {
-        assertTrue(PaneWallPolicy.availablePages(true, false, false)
-            .contains(PageKind.TERMINAL));
     }
 
     /**
@@ -96,15 +89,6 @@ public class PaneWallPolicyTest {
     }
 
     @Test
-    public void twoPlacesStayALineWithAnEnd() {
-        List<PageKind> twoPages = PaneWallPolicy.availablePages(false, true, false);
-        assertFalse(PaneWallPolicy.isRing(twoPages));
-        assertEquals(PageKind.HOME, PaneWallPolicy.neighbour(twoPages, PageKind.HOME, -1));
-        assertEquals(PageKind.TERMINAL, PaneWallPolicy.neighbour(twoPages, PageKind.TERMINAL, 1));
-        assertFalse(PaneWallPolicy.hasNeighbour(twoPages, PageKind.TERMINAL, 1));
-    }
-
-    @Test
     public void theTilesAreTheNeighboursLeftFirst() {
         assertEquals(java.util.Arrays.asList(PageKind.HOME, PageKind.DISPLAY),
             PaneWallPolicy.tiles(all(), PageKind.TERMINAL));
@@ -118,20 +102,6 @@ public class PaneWallPolicyTest {
             PaneWallPolicy.tiles(twoPages, PageKind.TERMINAL));
         assertEquals(java.util.Collections.singletonList(PageKind.TERMINAL),
             PaneWallPolicy.tiles(twoPages, PageKind.HOME));
-    }
-
-    @Test
-    public void aDragTowardsAnExistingPageMovesOneToOne() {
-        assertEquals(-300f, PaneWallPolicy.offsetForDrag(-300f, WIDTH, true, true), EPS);
-        assertEquals(300f, PaneWallPolicy.offsetForDrag(300f, WIDTH, true, true), EPS);
-    }
-
-    @Test
-    public void aDragPastTheOuterPageResists() {
-        float offset = PaneWallPolicy.offsetForDrag(-400f, WIDTH, true, false);
-        assertEquals(-400f * PaneWallPolicy.EDGE_RESISTANCE, offset, EPS);
-        assertTrue("the wall must never slide a whole page off its own edge",
-            Math.abs(offset) < WIDTH * PaneWallPolicy.EDGE_RESISTANCE + EPS);
     }
 
     @Test
@@ -224,84 +194,6 @@ public class PaneWallPolicyTest {
         assertEquals(1f, PaneWallPolicy.pageOutlineAlpha(0f, 0), EPS);
     }
 
-    /** The terminal page's alpha as the wall poses it {@code slidePx} from its rest. */
-    private static float poseAlpha(com.termux.app.launcher.home.HomePageTransition effect,
-                                   float slidePx) {
-        com.termux.app.launcher.home.HomePageTransition.Transform pose =
-            new com.termux.app.launcher.home.HomePageTransition.Transform();
-        WallPageTransition.pose(effect, slidePx, WIDTH, true, pose);
-        return pose.alpha;
-    }
-
-    /**
-     * Under a transition that fades the terminal's page (Stack, toward Home or back), its glass
-     * edge and its rims go with the page's own fade, so the text never shows without them: the
-     * frame line wears the page's alpha and the rims, drawn in the page, keep all of theirs.
-     */
-    @Test
-    public void aFadingTerminalPageCarriesItsOutlineInItsFade() {
-        com.termux.app.launcher.home.HomePageTransition stack =
-            com.termux.app.launcher.home.HomePageTransition.STACK;
-        for (float away : new float[] {0.02f, 0.12f, 0.3f, 0.5f, 0.8f, 0.97f}) {
-            float slidePx = WIDTH * away;
-            float pageAlpha = poseAlpha(stack, slidePx);
-            assertEquals("the page fades as it goes, " + away, 1f - away, pageAlpha, EPS);
-            assertTrue(PaneWallPolicy.fadesWithPage(pageAlpha));
-            assertEquals("the frame line at " + away, pageAlpha,
-                PaneWallPolicy.terminalFrameLineAlpha(
-                    PaneWallPolicy.pageOutlineAlpha(slidePx, WIDTH), pageAlpha), EPS);
-            assertEquals("the rims at " + away, 1f, PaneWallPolicy.terminalRimAlpha(
-                PaneWallPolicy.outlineAlpha(slidePx, WIDTH), pageAlpha), EPS);
-        }
-        // Continuous at rest: all of it either way.
-        assertEquals(1f, PaneWallPolicy.terminalFrameLineAlpha(
-            PaneWallPolicy.pageOutlineAlpha(0f, WIDTH), poseAlpha(stack, 0f)), EPS);
-        assertEquals(1f, PaneWallPolicy.terminalRimAlpha(
-            PaneWallPolicy.outlineAlpha(0f, WIDTH), poseAlpha(stack, 0f)), EPS);
-    }
-
-    /** A page the transition only moves keeps the outline fade, so two edges never show. */
-    @Test
-    public void aMovingTerminalPageKeepsTheOutlineFade() {
-        for (com.termux.app.launcher.home.HomePageTransition effect : new
-                com.termux.app.launcher.home.HomePageTransition[] {
-                    com.termux.app.launcher.home.HomePageTransition.SLIDE}) {
-            for (float away : new float[] {0.05f, 0.3f, 0.7f}) {
-                float slidePx = -WIDTH * away;
-                float pageAlpha = poseAlpha(effect, slidePx);
-                assertFalse(effect + " at " + away, PaneWallPolicy.fadesWithPage(pageAlpha));
-                assertEquals(PaneWallPolicy.pageOutlineAlpha(slidePx, WIDTH),
-                    PaneWallPolicy.terminalFrameLineAlpha(
-                        PaneWallPolicy.pageOutlineAlpha(slidePx, WIDTH), pageAlpha), EPS);
-                assertEquals(PaneWallPolicy.outlineAlpha(slidePx, WIDTH),
-                    PaneWallPolicy.terminalRimAlpha(PaneWallPolicy.outlineAlpha(slidePx, WIDTH),
-                        pageAlpha), EPS);
-            }
-        }
-        // Stack moves the page on its other side, toward the next window: the outline fade.
-        float pageAlpha = poseAlpha(com.termux.app.launcher.home.HomePageTransition.STACK,
-            -WIDTH * 0.3f);
-        assertFalse(PaneWallPolicy.fadesWithPage(pageAlpha));
-        // Parked off screen at 0, nothing shows; an unknown alpha is a page at rest.
-        assertEquals(0f, PaneWallPolicy.terminalFrameLineAlpha(1f, 0f), EPS);
-        assertFalse(PaneWallPolicy.fadesWithPage(Float.NaN));
-    }
-
-    @Test
-    public void wallGoAcceptsTheNamesAndTheRelativeDirections() {
-        List<PageKind> pages = all();
-        assertEquals(PageKind.HOME,
-            PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, "widgets"));
-        assertEquals(PageKind.TERMINAL,
-            PaneWallPolicy.parsePage(pages, PageKind.HOME, "right"));
-        assertNull("display names a window, which the activity opens; never a page",
-            PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, " Display "));
-        assertEquals(PageKind.HOME,
-            PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, "left"));
-        assertNull(PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, "nowhere"));
-        assertNull(PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, null));
-    }
-
     @Test
     public void thePagesOutlinesFadeOutOverTheFirstStretchAndBackInOverTheLast() {
         float fade = PaneWallPolicy.OUTLINE_FADE_FRACTION;
@@ -354,43 +246,16 @@ public class PaneWallPolicyTest {
     }
 
     @Test
-    public void wallGoNamesHomeAndTheTerminal() {
-        List<PageKind> row = PaneWallPolicy.rowPages(true);
-        assertEquals(PageKind.HOME, PaneWallPolicy.parsePage(row, PageKind.TERMINAL, "home"));
-        assertEquals(PageKind.TERMINAL,
-            PaneWallPolicy.parsePage(row, PageKind.HOME, "workspace"));
-        assertNull("no window, no Terminal to go to", PaneWallPolicy.parsePage(
-            PaneWallPolicy.rowPages(false), PageKind.HOME, "terminal"));
-    }
-
-    @Test
-    public void wallGoCannotReachAPageThisInstallDoesNotHave() {
-        List<PageKind> pages = PaneWallPolicy.availablePages(true, true, false);
-        assertNull(PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, "widgets"));
-        assertNull(PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, "display"));
-        assertEquals(PageKind.TERMINAL,
-            PaneWallPolicy.parsePage(pages, PageKind.TERMINAL, "terminal"));
-    }
-    @Test
     public void aHomePageStandsAtTheWallsEdgeAndItsRimIsTheWholeMargin() {
-        // Margin 48 at 1x, and 3px of the terminal border's own air inside the terminal's margin.
-        int margin = 48 + 3;
+        int margin = 48;
         assertEquals("a window keeps its whole margin", margin,
-            PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, margin, 3));
-        assertEquals("the display window, a view the wall does not page, stands at the opening",
-            48, PaneWallPolicy.pageInsetPx(null, margin, 3));
+            PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, margin, true, 1f));
+        assertEquals("so does a view that is no page", margin,
+            PaneWallPolicy.pageInsetPx(null, margin, true, 1f));
+        // The air from the screen's edge to Home's first cell is the grid's rim, Home's Margin.
         assertEquals("a Home page has no frame", 0,
-            PaneWallPolicy.pageInsetPx(PageKind.HOME, margin, 3));
-        assertEquals("a view that is no page keeps the opening", 48,
-            PaneWallPolicy.pageInsetPx(null, margin, 3));
-        assertEquals("air wider than the margin leaves none", 0,
-            PaneWallPolicy.pageInsetPx(null, 2, 3));
-
-        // The air from the screen's edge to Home's first cell: the page's inset plus the grid's
-        // rim, which is Home's Margin. One Margin, as the dock's cards keep.
-        int homeMarginDp = 48;
-        assertEquals(homeMarginDp,
-            PaneWallPolicy.pageInsetPx(PageKind.HOME, homeMarginDp, 0) + homeMarginDp);
+            PaneWallPolicy.pageInsetPx(PageKind.HOME, margin, true, 1f));
+        assertEquals(0, PaneWallPolicy.pageInsetPx(PageKind.HOME, margin, false, 1f));
     }
 
     @Test
@@ -411,22 +276,13 @@ public class PaneWallPolicyTest {
     }
 
     @Test
-    public void aBodySwipeOnTheAiPageWeighsNothingAsAHomePagesSwipeDoesNot() {
-        assertFalse(PaneWallPolicy.claimWeighsPage(PageKind.ASSISTANT, true));
-        // A border press or its hold keeps the weight, and so does a window's body swipe.
-        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.ASSISTANT, false));
-        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, true));
-        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, false));
-    }
-
-    @Test
     public void pagesAreMovingWhenEitherTheWorkspacesOrTheWallsPagerMove() {
         // Pager scrolling or settling (the wall reports moving), Workspaces still.
         assertTrue(PaneWallPolicy.pagesAreMoving(false, true));
         // Workspaces moving, pager idle.
         assertTrue(PaneWallPolicy.pagesAreMoving(true, false));
         assertTrue(PaneWallPolicy.pagesAreMoving(true, true));
-        // Idle, or no wall at all (Terminal Home screen): nothing holds the trail.
+        // Idle, or no wall at all (Terminal first): nothing holds the trail.
         assertFalse(PaneWallPolicy.pagesAreMoving(false, false));
     }
 }

@@ -76,15 +76,13 @@ public final class EditSession {
         String AZ_BOTTOM = "bottom";
         /** {@link #azEdge} only: v1's top edge, which no chip offers. */
         String AZ_TOP = "top";
-        /** {@link #labels}: the label sizes, as Settings stores them. */
-        String LABEL_SMALL = "small";
         String LABEL_DEFAULT = "default";
         String LABEL_LARGE = "large";
         /** {@link #numerals}: the face of the numbers on Home's clock and widgets, as Settings stores it. */
         String NUMERALS_SANS = "sans";
         String NUMERALS_MONO = "mono";
 
-        /** Whether the launcher has a Home (it has none under Use Trmx as Terminal). */
+        /** Whether the launcher has a Home (it has none under Use as Terminal only). */
         boolean available();
 
         /** The portrait grid's columns, {@link #MIN_COLUMNS} to {@link #MAX_COLUMNS}. */
@@ -138,7 +136,7 @@ public final class EditSession {
         /** The most rows Home can show in the orientation in hand; {@link #MAX_ROWS} when it has no limit. */
         default int maxRows() { return MAX_ROWS; }
 
-        /** The label size: {@link #LABEL_SMALL}, {@link #LABEL_DEFAULT} or {@link #LABEL_LARGE}. */
+        /** The label size: {@code small}, {@link #LABEL_DEFAULT} or {@link #LABEL_LARGE}. */
         @NonNull
         String labels();
 
@@ -158,10 +156,7 @@ public final class EditSession {
         /** Moves the letters (bare, no glass) and has Home follow at once. */
         void setAzEdge(@NonNull String edge);
 
-        /** Calls {@code tap} when a finger taps empty Home (not a drag, not an icon or widget); null stops. */
-        void onEmptyTap(@Nullable Runnable tap);
-
-        /** Switches Use Trmx as back to Home screen; Home comes back at once. */
+        /** Switches Use as back to Home screen; Home comes back at once. */
         void change();
     }
 
@@ -189,9 +184,13 @@ public final class EditSession {
 
         void setRailSide(@NonNull String side);
 
-        /** Every tool {@code place} may hold, as names, in the bar's own order. */
-        @NonNull
-        List<String> toolOptions(@NonNull String place);
+        /** The side Dock's size in landscape, in percent of its own ({@code RailSize}): 100 is today's. */
+        default int railSize() {
+            return 100;
+        }
+
+        /** Writes {@link #railSize} and has the bar follow at once. */
+        default void setRailSize(int percent) {}
 
         /** The tools {@code place} holds as names in order, separated by commas; "-" for none. */
         @NonNull
@@ -247,14 +246,6 @@ public final class EditSession {
         default int largestAppIconSize() {
             return 100;
         }
-
-        /** Whether a taller Apps item shows a row of apps a line (true) or one row of bigger icons. */
-        default boolean appRows() {
-            return true;
-        }
-
-        /** Writes {@link #appRows} and has the bar follow at once. */
-        default void setAppRows(boolean rows) {}
 
         /** {@link #appGap}'s even spread: no set space. */
         int GAP_AUTO = -1;
@@ -336,14 +327,18 @@ public final class EditSession {
         String PANE_CORNERS = "window_corners";
         /** The side of its pane the titlebar sits on: "top", "bottom" or "off" (choice). */
         String TITLE_BAR = "title_bar";
-        /** Whether a window of one tile keeps its frame: "on" or "off" (choice, {@code windows.frame_single_pane}). */
+        /** Whether a terminal alone in its window keeps its frame: "on" or "off" (choice, {@code windows.frame_single_pane}). */
         String FRAME_SINGLE_PANE = "frame_single_pane";
+        /** {@link #FRAME_SINGLE_PANE} for a Linux app or the X11 Display ({@code windows.frame_single_display}). */
+        String FRAME_SINGLE_DISPLAY = "frame_single_display";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
         /** Whether the other windows fold into tabs while the keyboard is up (number 0/1, {@code windows.keyboard}). */
         String FOLD_TABS = "fold_tabs";
         /** The Dock clock's face key (choice, {@code dock.clock_face}); its card's Face row. */
         String DOCK_CLOCK_FACE = "dock_clock_face";
+        /** How the Dock's navigation item looks: "arrows" or "line" (choice, {@code dock.navigation_look}). */
+        String DOCK_NAVIGATION_LOOK = "dock_navigation_look";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
         /** How much an unfocused pane is dimmed, in percent (number). */
@@ -354,6 +349,10 @@ public final class EditSession {
         String CURSOR_TRAIL = "cursor_trail";
         /** The terminal's screen effect (choice). */
         String EFFECT = "effect";
+        /** How strong the screen effect is, 0 to 100 (number). */
+        String EFFECT_STRENGTH = "effect_strength";
+        /** How far a CRT's picture bends, 0 to 100 (number). */
+        String EFFECT_CURVE = "effect_curve";
         /** The terminal font family's catalog id; empty is the font the user's own config names (choice). */
         String FONT = "font";
         /** Whether the focused pane wears its rim, 1 or 0 (number, a switch). */
@@ -419,8 +418,6 @@ public final class EditSession {
         String MONOCHROME = "monochrome";
         /** Home's labels under its icons: {@link EditSession#ON} or {@link EditSession#OFF} (choice). */
         String LABELS_SHOWN = "labels_shown";
-        /** The Dock card: whether the dock has a page of the apps opened most, {@link EditSession#ON} or {@link EditSession#OFF} (choice). */
-        String MOST_USED_PAGE = "most_used_page";
         /** The Dock card: the Dock's form, {@link #DOCK_DOCKED} or {@link #DOCK_FLOATING} (choice). */
         String DOCK_FORM = "dock_form";
         /** {@link #DOCK_FORM}'s two choices, as the {@code dock.style} setting stores them. */
@@ -446,8 +443,8 @@ public final class EditSession {
     public static final class Setting {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, READABLE_GLASS, LOOK, ICON_PACK, THEME, DIM, HOME_DIM, DRIFT,
             COLOURS,
-            COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
-            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_ICON_SIZE, BAR_GAP, BAR_APP_ROWS, BAR_DETAIL,
+            COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_RAIL_SIZE, BAR_TOOLS_HOME,
+            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_ICON_SIZE, BAR_GAP, BAR_DETAIL,
             BAR_READINGS }
 
         /** Custom's Tint, in percent (#497). */
@@ -497,15 +494,13 @@ public final class EditSession {
             return landscape ? LANDSCAPE_ROWS : ROWS;
         }
 
-        /** Whether it is a grid's columns, either orientation's. */
-        public boolean isGridColumns() {
-            return kind == Kind.COLUMNS || kind == Kind.LANDSCAPE_COLUMNS;
-        }
         static final Setting LABELS = new Setting(Kind.LABELS, null, null);
         static final Setting NUMERALS = new Setting(Kind.NUMERALS, null, null);
         static final Setting AZ_EDGE = new Setting(Kind.AZ_EDGE, null, null);
         static final Setting BAR_READING = new Setting(Kind.BAR_READING, null, null);
         static final Setting BAR_RAIL = new Setting(Kind.BAR_RAIL, null, null);
+        /** The side Dock's size in landscape, in percent. */
+        public static final Setting BAR_RAIL_SIZE = new Setting(Kind.BAR_RAIL_SIZE, null, null);
         static final Setting BAR_TOOLS_HOME = new Setting(Kind.BAR_TOOLS_HOME, null, null);
         static final Setting BAR_TOOLS_TERMINAL = new Setting(Kind.BAR_TOOLS_TERMINAL, null, null);
         static final Setting BAR_TOOLS_LINUX = new Setting(Kind.BAR_TOOLS_LINUX, null, null);
@@ -515,8 +510,6 @@ public final class EditSession {
         /** The dock's app icons' size, in percent, and the space between them, in dp (-1: spread evenly). */
         public static final Setting BAR_ICON_SIZE = new Setting(Kind.BAR_ICON_SIZE, null, null);
         public static final Setting BAR_GAP = new Setting(Kind.BAR_GAP, null, null);
-        /** Rows of apps in a taller Apps item, {@link EditSession#ON} or {@link EditSession#OFF}. */
-        public static final Setting BAR_APP_ROWS = new Setting(Kind.BAR_APP_ROWS, null, null);
         static final Setting BAR_DETAIL = new Setting(Kind.BAR_DETAIL, null, null);
         /** The five reading switches. */
         static final Setting BAR_READINGS = new Setting(Kind.BAR_READINGS, null, null);
@@ -600,12 +593,13 @@ public final class EditSession {
                 || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN
                 || kind == Kind.DIM || kind == Kind.HOME_DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS
-                || kind == Kind.BAR_APPS || kind == Kind.BAR_ICON_SIZE || kind == Kind.BAR_GAP;
+                || kind == Kind.BAR_APPS || kind == Kind.BAR_ICON_SIZE || kind == Kind.BAR_GAP
+                || kind == Kind.BAR_RAIL_SIZE;
         }
 
-        /** The setting as text, for {@link EditSession#save()}. */
+        /** The setting as text, for {@link EditSession#save()} and a search hit's door. */
         @NonNull
-        private String encode() {
+        String encode() {
             return kind.name() + (surface == null ? "" : ":" + surface.name())
                 + (property == null ? "" : ":" + property.name()) + (key == null ? "" : ":" + key);
         }
@@ -650,6 +644,7 @@ public final class EditSession {
                     case AZ_EDGE: return AZ_EDGE;
                     case BAR_READING: return BAR_READING;
                     case BAR_RAIL: return BAR_RAIL;
+                    case BAR_RAIL_SIZE: return BAR_RAIL_SIZE;
                     case BAR_TOOLS_HOME: return BAR_TOOLS_HOME;
                     case BAR_TOOLS_TERMINAL: return BAR_TOOLS_TERMINAL;
                     case BAR_TOOLS_LINUX: return BAR_TOOLS_LINUX;
@@ -657,7 +652,6 @@ public final class EditSession {
                     case BAR_APPS: return BAR_APPS;
                     case BAR_ICON_SIZE: return BAR_ICON_SIZE;
                     case BAR_GAP: return BAR_GAP;
-                    case BAR_APP_ROWS: return BAR_APP_ROWS;
                     case BAR_DETAIL: return BAR_DETAIL;
                     case BAR_READINGS: return BAR_READINGS;
                     default: return null;
@@ -955,32 +949,11 @@ public final class EditSession {
         oneStep(Setting.BAR_DETAIL, value);
     }
 
-    /** Switches the dock's readings ({@link Bar#readings}'s form) as one step. */
-    public void setBarReadings(@NonNull String value) {
-        if (!editable(Setting.BAR_READINGS)) return;
-        reconcile();
-        oneStep(Setting.BAR_READINGS, value);
-    }
-
     /** Sets how many apps a page of the dock holds, 0 for as many as fit, as one step. */
     public void setBarAppsPerPage(int value) {
         if (!editable(Setting.BAR_APPS)) return;
         reconcile();
         oneStep(Setting.BAR_APPS, value);
-    }
-
-    /** Sets the dock's app icon size, in percent, as one step. */
-    public void setBarIconSize(int percent) {
-        if (!editable(Setting.BAR_ICON_SIZE)) return;
-        reconcile();
-        oneStep(Setting.BAR_ICON_SIZE, percent);
-    }
-
-    /** Shows rows of apps in a taller Apps item, or one row of bigger icons, as one step. */
-    public void setBarAppRows(boolean rows) {
-        if (!editable(Setting.BAR_APP_ROWS)) return;
-        reconcile();
-        oneStep(Setting.BAR_APP_ROWS, rows ? ON : OFF);
     }
 
     /** Sets the space between the dock's app icons, in dp ({@link Bar#GAP_AUTO}: spread evenly), as one step. */
@@ -1135,6 +1108,11 @@ public final class EditSession {
         @Override public boolean undoLast() {
             if (!canUndo()) return false;
             undo();
+            return true;
+        }
+
+        @Override public boolean revertAsStep() {
+            revert();
             return true;
         }
 
@@ -1422,13 +1400,13 @@ public final class EditSession {
             case AZ_EDGE: return mHome != null && mHome.available();
             case BAR_READING:
             case BAR_RAIL:
+            case BAR_RAIL_SIZE:
             case BAR_TOOLS_HOME:
             case BAR_TOOLS_TERMINAL:
             case BAR_TOOLS_LINUX:
             case BAR_APPS:
             case BAR_ICON_SIZE:
             case BAR_GAP:
-            case BAR_APP_ROWS:
             case BAR_STATUS:
             case BAR_DETAIL:
             case BAR_READINGS: return mBar != null;
@@ -1471,6 +1449,7 @@ public final class EditSession {
             case AZ_EDGE: return mHome == null ? null : mHome.azEdge();
             case BAR_READING: return mBar == null ? null : (mBar.reading() ? 1 : 0);
             case BAR_RAIL: return mBar == null ? null : mBar.railSide();
+            case BAR_RAIL_SIZE: return mBar == null ? null : mBar.railSize();
             case BAR_TOOLS_HOME: return mBar == null ? null : mBar.tools(Bar.PLACE_HOME);
             case BAR_TOOLS_TERMINAL: return mBar == null ? null : mBar.tools(Bar.PLACE_TERMINAL);
             case BAR_TOOLS_LINUX: return mBar == null ? null : mBar.tools(Bar.PLACE_LINUX);
@@ -1478,7 +1457,6 @@ public final class EditSession {
             case BAR_APPS: return mBar == null ? null : mBar.appsPerPage();
             case BAR_ICON_SIZE: return mBar == null ? null : mBar.appIconSize();
             case BAR_GAP: return mBar == null ? null : mBar.appGap();
-            case BAR_APP_ROWS: return mBar == null ? null : mBar.appRows() ? ON : OFF;
             case BAR_DETAIL: return mBar == null ? null : mBar.readingDetail();
             case BAR_READINGS: return mBar == null ? null : mBar.readings();
             default: return null;
@@ -1525,6 +1503,7 @@ public final class EditSession {
             case AZ_EDGE: if (mHome != null) mHome.setAzEdge((String) value); break;
             case BAR_READING: if (mBar != null) mBar.setReading((Integer) value != 0); break;
             case BAR_RAIL: if (mBar != null) mBar.setRailSide((String) value); break;
+            case BAR_RAIL_SIZE: if (mBar != null) mBar.setRailSize((Integer) value); break;
             case BAR_TOOLS_HOME: if (mBar != null) mBar.setTools(Bar.PLACE_HOME, (String) value); break;
             case BAR_TOOLS_TERMINAL:
                 if (mBar != null) mBar.setTools(Bar.PLACE_TERMINAL, (String) value);
@@ -1534,7 +1513,6 @@ public final class EditSession {
             case BAR_APPS: if (mBar != null) mBar.setAppsPerPage((Integer) value); break;
             case BAR_ICON_SIZE: if (mBar != null) mBar.setAppIconSize((Integer) value); break;
             case BAR_GAP: if (mBar != null) mBar.setAppGap((Integer) value); break;
-            case BAR_APP_ROWS: if (mBar != null) mBar.setAppRows(!OFF.equals(value)); break;
             case BAR_DETAIL: if (mBar != null) mBar.setReadingDetail((String) value); break;
             case BAR_READINGS: if (mBar != null) mBar.setReadings((String) value); break;
             default: break;

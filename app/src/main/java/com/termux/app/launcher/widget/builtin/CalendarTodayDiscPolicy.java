@@ -10,7 +10,7 @@ final class CalendarTodayDiscPolicy {
     /** Least contrast ratio the disc keeps against the glass. */
     static final double DISC_FLOOR = 2.0;
     /** Least contrast ratio the digit keeps against the disc. */
-    static final double DIGIT_FLOOR = 3.0;
+    static final double DIGIT_FLOOR = 4.5;
     private static final int INK_ALPHA = 217; // ~85%
 
     private CalendarTodayDiscPolicy() {}

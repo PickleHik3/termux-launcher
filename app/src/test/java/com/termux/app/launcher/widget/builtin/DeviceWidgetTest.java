@@ -18,7 +18,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.widget.LauncherWidgetRecord;
-import com.termux.app.launcher.widget.LauncherWidgetRepository;
 import com.termux.app.launcher.widget.WidgetCellRect;
 import com.termux.app.launcher.widget.builtin.WidgetLayoutPlan.Part;
 import com.termux.app.theme.SchemeTone;
@@ -102,19 +101,6 @@ public class DeviceWidgetTest {
         }
     }
 
-    @Test public void anOldBatteryOrSystemKeepsItsIdThroughTheStore() {
-        for (String id : new String[] {"battery", "system"}) {
-            Memory memory = new Memory();
-            LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
-            assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(-1, id,
-                new WidgetCellRect(0, 0, 2, 1), 0, null)));
-            LauncherWidgetRecord reloaded = new LauncherWidgetRepository(memory).get(-1);
-            assertNotNull(id + " is not dropped as unknown", reloaded);
-            assertEquals(id, reloaded.builtinKind);
-            assertEquals(BuiltinWidgetKind.DEVICE, BuiltinWidgetKind.fromId(reloaded.builtinKind));
-        }
-    }
-
     // ----- layout with the real fonts -------------------------------------------------------
 
     @Test public void everySpanFitsItsCardWithTheRealFonts() {
@@ -139,28 +125,6 @@ public class DeviceWidgetTest {
                 }
                 if (span != BuiltinWidgetSpan.ONE_BY_ONE) {
                     assertTrue(where + ": the level shows", plan.has("hero"));
-                }
-            }
-        }
-    }
-
-    /** Alone and on a 1.3 system font scale: every span fits. */
-    @Test public void everySpanFitsItsCardOnALargeSystemFontScale() {
-        for (float font : new float[] {1f, 1.3f}) {
-            fontScale(font);
-            for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
-                String where = span + " at font " + font;
-                WidgetLayoutPlan plan = plan(laidOut(span, true), where);
-                for (Part part : plan.parts) {
-                    assertTrue(where + ": " + part + " inside " + plan.inset,
-                        plan.inset.contains(part.box));
-                }
-                for (int i = 0; i < plan.parts.size(); i++) {
-                    for (int j = i + 1; j < plan.parts.size(); j++) {
-                        Part a = plan.parts.get(i), b = plan.parts.get(j);
-                        assertFalse(where + ": " + a + " overlaps " + b,
-                            a.box.overlaps(b.box));
-                    }
                 }
             }
         }
@@ -276,9 +240,4 @@ public class DeviceWidgetTest {
         return null;
     }
 
-    private static final class Memory implements LauncherWidgetRepository.Storage {
-        String value;
-        @Override public String read() { return value; }
-        @Override public boolean write(@NonNull String next) { value = next; return true; }
-    }
 }

@@ -10,8 +10,9 @@ import androidx.annotation.NonNull;
  * wallpaper costs Live nothing where there is nothing else to show; its own route (the effect
  * route) as soon as other glass stands beneath it or the ground moves.
  *
- * <p>Looked at only at rest, after {@link #QUIET_MS} with nothing laid out, registered or let go,
- * and never while the wall moves: a route never changes in motion. Pure.</p>
+ * <p>Looked at in full at rest, after {@link #QUIET_MS} with nothing laid out, registered or let
+ * go; glass coming into a stored surface's reach turns it live at the next frame (ADR 0067,
+ * decision 7). Never while the wall moves. Pure.</p>
  */
 public final class GlassRoutePolicy {
 

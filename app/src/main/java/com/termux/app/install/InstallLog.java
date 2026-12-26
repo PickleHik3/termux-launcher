@@ -32,7 +32,7 @@ public final class InstallLog {
     }
 
     /** What a failed run comes down to, read from its last lines. */
-    public enum Failure { NO_NETWORK, NO_SPACE, LOCKED, NOT_FOUND, UNKNOWN }
+    public enum Failure { NO_NETWORK, SERVER, NO_SPACE, LOCKED, NOT_FOUND, UNKNOWN }
 
     /** One line as the screen shows it. */
     public static final class Line {
@@ -67,6 +67,13 @@ public final class InstallLog {
     /** A script's own step line, as the graphics test prints it: {@code == Step 2 of 5: Mesa ==}. */
     private static final Pattern SCRIPT_STEP = Pattern.compile("^== Step (\\d{1,3}) of (\\d{1,3}): (.*?) ==$");
     private static final Pattern WORD_DOWNLOAD = Pattern.compile("(?i)^(?:tlstore: )?(?:downloading|fetching)\\b");
+
+    /** A server that answered and gave no file: apt's own line and its last word, then curl's and pacman's. */
+    private static final Pattern REFUSED = Pattern.compile("^\\s*[45]\\d\\d {2,}[a-z]"
+        + "|failed to fetch \\S+ +[45]\\d\\d\\b|returned error: [45]\\d\\d\\b");
+    /** Lines every healthy run prints and nobody can act on: Termux trying its mirrors, apt on its own use. */
+    private static final Pattern NOISE = Pattern.compile("^\\[\\*] .*https?://\\S+: (?:ok|bad)$"
+        + "|^WARNING: apt does not have a stable CLI interface");
 
     /** Strips a {@code :arch} and the version tail apt and pacman put after a name. */
     @NonNull
@@ -156,7 +163,7 @@ public final class InstallLog {
             String text = cr >= 0 && cr < raw.length() - 1 ? raw.substring(cr + 1) : raw.replace("\r", "");
             text = stripEscapes(text).replaceAll("\\s+$", "");
             if (secret != null) text = text.replace(secret, REDACTED);
-            if (text.trim().isEmpty()) return;
+            if (text.trim().isEmpty() || NOISE.matcher(text.trim()).find()) return;
             Sign sign = signOf(text);
             track(text.trim());
             lines.add(new Line(sign, readable(text)));
@@ -360,19 +367,26 @@ public final class InstallLog {
     /** The reason in the last lines, the latest one that matches; {@link Failure#UNKNOWN} when none does. */
     @NonNull
     static Failure failure(@NonNull List<Line> lines) {
+        // Both apt and pacman end on "failed to fetch" whatever stopped the download: the lines before say what.
+        boolean download = false;
         for (int i = lines.size() - 1, seen = 0; i >= 0 && seen < 60; i--, seen++) {
             String t = lines.get(i).text.toLowerCase(Locale.ROOT);
+            if (REFUSED.matcher(t).find() || t.contains("hash sum mismatch") || t.contains("mirror sync in progress"))
+                return Failure.SERVER;
             if (t.contains("no space left on device") || t.contains("not enough free space")
                 || t.contains("you don't have enough free space")) return Failure.NO_SPACE;
             if (t.contains("could not resolve host") || t.contains("temporary failure resolving")
                 || t.contains("could not resolve") || t.contains("network is unreachable")
-                || t.contains("failed to retrieve some files") || t.contains("connection timed out")
-                || t.contains("failed to fetch")) return Failure.NO_NETWORK;
+                || t.contains("none of the mirrors are accessible") || t.contains("connection timed out"))
+                return Failure.NO_NETWORK;
+            if (t.contains("failed to retrieve some files") || t.contains("failed to fetch")) download = true;
+            // What came before the download that failed is not why.
+            if (download) continue;
             if (t.contains("could not get lock") || t.contains("unable to lock") || t.contains("db.lck")
                 || t.contains("unable to acquire the dpkg frontend lock")) return Failure.LOCKED;
             if (t.contains("unable to locate package") || t.contains("target not found")
                 || t.contains("has no installation candidate")) return Failure.NOT_FOUND;
         }
-        return Failure.UNKNOWN;
+        return download ? Failure.NO_NETWORK : Failure.UNKNOWN;
     }
 }

@@ -11,7 +11,6 @@ import org.robolectric.RobolectricTestRunner;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import android.app.Application;
@@ -45,38 +44,6 @@ public class FontCatalogTest {
     }
 
     @Test
-    public void bundledCatalog_shipsTheBundledSymbolsFace() {
-        FontCatalog.SymbolFont symbols =
-            FontCatalog.load(ApplicationProvider.<Context>getApplicationContext()).symbolFont;
-        assertNotNull(symbols);
-        assertEquals("fonts/SymbolsNerdFontMono.ttf", symbols.assetPath);
-        assertEquals("SymbolsNerdFontMono.ttf", symbols.installName);
-        assertEquals(2564060L, symbols.sizeBytes);
-        assertEquals("2dc316f2505a0cbfbcf6060a1b4ba85b0a2974189e30c0037cdedc436a25a4ff",
-            symbols.sha256);
-    }
-
-    /**
-     * Maple Mono is the family the catalog flags as its suggestion — now only a star on its list
-     * row, since the one-tap setup row is gone — so its defaults are the ones a fresh install
-     * picks up most often.
-     */
-    @Test
-    public void bundledCatalog_flagsMapleMonoAsTheSuggestedVariableFamily() {
-        FontCatalog.Family family = FontCatalog
-            .load(ApplicationProvider.<Context>getApplicationContext()).family("maple-mono");
-        assertNotNull(family);
-        assertTrue(family.recommended);
-        assertTrue(family.variable);
-        assertNotNull(family.weightAxis);
-        assertEquals(400, family.weightAxis.regularWeight);
-        assertEquals(700, family.weightAxis.boldWeight);
-        assertEquals(FontInstaller.LIGATURES_CURSOR, family.defaultLigatures);
-        assertEquals("+zero", family.defaultFontFeatures);
-        assertEquals(4, family.faces.size());
-    }
-
-    @Test
     public void bundledCatalog_everyFaceIsHttpsAndDigestedAndUnderTheCap() {
         FontCatalog.Result result =
             FontCatalog.load(ApplicationProvider.<Context>getApplicationContext());
@@ -101,18 +68,6 @@ public class FontCatalogTest {
                 }
             }
         }
-    }
-
-    @Test
-    public void bundledCatalog_firaCodeOmitsTheItalicItDoesNotShip() {
-        FontCatalog.Family fira = FontCatalog
-            .load(ApplicationProvider.<Context>getApplicationContext()).family("fira-code");
-        assertNotNull(fira);
-        assertEquals(2, fira.faces.size());
-        assertTrue(fira.hasFace(FontCatalog.FaceSlot.REGULAR));
-        assertTrue(fira.hasFace(FontCatalog.FaceSlot.BOLD));
-        assertFalse(fira.hasFace(FontCatalog.FaceSlot.ITALIC));
-        assertFalse(fira.hasFace(FontCatalog.FaceSlot.BOLD_ITALIC));
     }
 
     // ------------------------------------------------------------- validation

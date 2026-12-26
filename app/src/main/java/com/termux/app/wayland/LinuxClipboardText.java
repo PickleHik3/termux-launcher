@@ -31,4 +31,9 @@ final class LinuxClipboardText {
         mLast = text;
         return true;
     }
+
+    /** Nothing has crossed: the next text does, whatever it is. */
+    void forget() {
+        mLast = null;
+    }
 }

@@ -1,5 +1,9 @@
 # CRT realism, bezel depth, trail glow and event effects (2026-11-02)
 
+**Superseded in part (2026-12-22)** by ADR 0070 (proposed): the bezel, the tube face, the deck look,
+the 3 dp period and Starfield's need for terminal glass are gone. The trails, the event effects and
+the idle animations stand.
+
 Status: spec, settled in a grilling round on 2026-11-02 (19 questions). All four waves built the
 same day on branch `worktree-agsl-effects` (waves 1–2 merged 866b20085/963e8329e, waves 3–4
 committed 2b7484ebd/88e25065e), emulator-shot on the page at `~/reports/crt-effects-2026-11-02`;
@@ -102,6 +106,11 @@ the Workspace bars the effect also covers (`chrome/ChromeRetroEffect.java`), dra
    2026-11-07 (#225): a closing pane stays on screen for its closing event (power-off for a close
    someone asked for, snow for a shell that ended on its own) and goes when it ends; a new pane
    powers on once the split reveal has ended. A bell while a bell tear plays restarts nothing.
+   Amended 2026-12-24 (developer, from pong): every pane that closes switches off, one left with
+   `exit` too; the snow is only for a shell something killed, whose pane stays. The effects and the
+   panes' slide are one motion: the others slide in from the moment the picture is down to its line
+   (170 ms) and the closing pane takes the fading line with it; a new pane slides in with the line
+   and its picture opens as it lands. Both run at the Animation speed.
    - *Bell*: one horizontal tear band (a 3–6 row slice shifted sideways a few px) plus a brief red/blue
      split, under 150 ms.
    - *Pane opens*: power-on sweep, about 400 ms (a bright horizontal line widening to the screen, with

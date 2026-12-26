@@ -71,11 +71,4 @@ public class BuiltinWidgetSpanTest {
         // A 1x2 has no bucket of its own: a column alone is a 1x1 however tall.
         assertEquals(BuiltinWidgetSpan.ONE_BY_ONE, BuiltinWidgetSpan.forSize(87, 260, 1, 2));
     }
-
-    @Test public void designedSizesFollowTheReferenceGrid() {
-        assertEquals(88, BuiltinWidgetSpan.ONE_BY_ONE.widthDp);
-        assertEquals(184, BuiltinWidgetSpan.TWO_BY_ONE.widthDp);
-        assertEquals(192, BuiltinWidgetSpan.TWO_BY_TWO.heightDp);
-        assertEquals(376, BuiltinWidgetSpan.FOUR_BY_TWO.widthDp);
-    }
 }

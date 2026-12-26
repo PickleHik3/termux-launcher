@@ -10,7 +10,11 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
+@RunWith(RobolectricTestRunner.class)
 public class TaiRuntimeStatusTextTest {
 
     private static JSONObject status(JSONObject runtime) throws JSONException {
@@ -67,25 +71,25 @@ public class TaiRuntimeStatusTextTest {
     @Test
     public void theBriefSaysWhatIsLoadedWhereAndWhenItUnloads() throws JSONException {
         assertEquals("gemma-3n-e2b · litert-lm · gpu\nUnloads in 2m 5s\nModel loaded.",
-            TaiRuntimeStatusText.brief(loadedOnGpu()));
+            TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), loadedOnGpu()));
     }
 
     @Test
     public void keepingWarmWinsOverTheIdleCountdown() throws JSONException {
         JSONObject status = loadedOnGpu();
         status.getJSONObject("runtime").put("keepWarmRemainingMs", 30_000L).remove("status");
-        assertEquals("gemma-3n-e2b · litert-lm · gpu\nKept warm for 30s", TaiRuntimeStatusText.brief(status));
+        assertEquals("gemma-3n-e2b · litert-lm · gpu\nKept warm for 30s", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), status));
     }
 
     @Test
     public void aModelWithNoResidentEntryShowsNoProcessor() throws JSONException {
-        assertEquals("gemma-3n-e2b · litert-lm", TaiRuntimeStatusText.brief(generating()));
+        assertEquals("gemma-3n-e2b · litert-lm", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), generating()));
     }
 
     @Test
     public void theBriefIsEmptyWhenNothingIsLoaded() throws JSONException {
-        assertEquals("", TaiRuntimeStatusText.brief(unloaded()));
-        assertEquals("", TaiRuntimeStatusText.brief(null));
+        assertEquals("", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), unloaded()));
+        assertEquals("", TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), null));
     }
 
     @Test
@@ -93,10 +97,10 @@ public class TaiRuntimeStatusTextTest {
         JSONObject status = unloaded().put("lastRuntimeCrash", new JSONObject()
             .put("modelId", "qwen3-4b").put("accelerator", "npu").put("suggestedFallback", "Try GPU."));
         assertEquals("AI runtime crashed while loading qwen3-4b on npu\nTry GPU.",
-            TaiRuntimeStatusText.brief(status));
+            TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), status));
         JSONObject bare = unloaded().put("lastRuntimeCrash", new JSONObject());
         assertEquals("AI runtime crashed while loading a model\nTry CPU or a smaller model.",
-            TaiRuntimeStatusText.brief(bare));
+            TaiRuntimeStatusText.brief(RuntimeEnvironment.getApplication(), bare));
     }
 
     @Test

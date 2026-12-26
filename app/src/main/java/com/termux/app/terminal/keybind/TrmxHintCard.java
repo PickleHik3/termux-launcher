@@ -24,11 +24,16 @@ import java.util.Map;
  * equals) share one row.
  *
  * <p>Pure: the table comes in as the resolver's hints and the words for a tool the card does not
- * know come through {@link KeybindHintModel.Labels}.
+ * know come through {@link Labels}.
  */
 public final class TrmxHintCard {
 
     private TrmxHintCard() {}
+
+    /** Names an action the card has no words for: a registry title, a user {@code --label}, or the raw id. */
+    public interface Labels {
+        @NonNull String labelFor(@NonNull String toolName, @Nullable String bindingLabel);
+    }
 
     /** The card's sections, by intent, in the order they show (round 3). */
     public enum Group { OPEN_CLOSE, FOCUS, MOVE, RESIZE_SPLIT, WORKSPACES, LAYOUT, TOOLS }
@@ -120,7 +125,7 @@ public final class TrmxHintCard {
     @NonNull
     public static List<Section> build(@NonNull Map<String, TerminalKeyBindingResolver.Hint> plain,
                                       @NonNull Map<String, TerminalKeyBindingResolver.Hint> shifted,
-                                      @NonNull KeybindHintModel.Labels labels) {
+                                      @NonNull Labels labels) {
         // Row key -> keys in table order. A family is one row; another tool one row per name.
         Map<String, Pending> pending = new LinkedHashMap<>();
         collect(plain, false, labels, pending);
@@ -205,10 +210,21 @@ public final class TrmxHintCard {
         return Group.TOOLS;
     }
 
+    @Nullable
+    private static String arrowGlyph(@NonNull String token) {
+        switch (token) {
+            case "left": return "←";
+            case "down": return "↓";
+            case "up": return "↑";
+            case "right": return "→";
+            default: return null;
+        }
+    }
+
     /** A key's face on the card: arrows as arrows, named keys in words, letters upper-case. */
     @NonNull
     public static String capFace(@NonNull String token) {
-        String arrow = KeybindHintModel.arrowGlyph(token);
+        String arrow = arrowGlyph(token);
         if (arrow != null) return arrow;
         switch (token) {
             case "enter": return "↵";
@@ -228,7 +244,7 @@ public final class TrmxHintCard {
     }
 
     private static void collect(@NonNull Map<String, TerminalKeyBindingResolver.Hint> hints,
-                                boolean shift, @NonNull KeybindHintModel.Labels labels,
+                                boolean shift, @NonNull Labels labels,
                                 @NonNull Map<String, Pending> pending) {
         for (Map.Entry<String, TerminalKeyBindingResolver.Hint> entry : hints.entrySet()) {
             String toolName = entry.getValue().toolName;
@@ -257,7 +273,7 @@ public final class TrmxHintCard {
         List<String> digits = new ArrayList<>();
         List<String> others = new ArrayList<>();
         for (String token : row.tokens) {
-            if (KeybindHintModel.arrowGlyph(token) != null) arrows.add(token);
+            if (arrowGlyph(token) != null) arrows.add(token);
             else if (token.length() == 1 && Character.isDigit(token.charAt(0))) digits.add(token);
             else others.add(token);
         }

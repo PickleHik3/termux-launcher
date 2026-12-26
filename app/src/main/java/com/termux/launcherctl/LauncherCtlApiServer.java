@@ -75,7 +75,6 @@ import java.util.concurrent.TimeUnit;
  */
 public class LauncherCtlApiServer {
     private static final String LOG_TAG = "LauncherCtlApiServer";
-    private static final String API_VERSION = "v1";
     private static final String LAUNCHERCTL_DIR_PATH = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.launcherctl";
     private static final String TOKEN_FILE_PATH = LAUNCHERCTL_DIR_PATH + "/token";
     private static final String ENDPOINT_FILE_PATH = LAUNCHERCTL_DIR_PATH + "/endpoint";
@@ -701,6 +700,13 @@ public class LauncherCtlApiServer {
                 // A text answer (config list's lines) goes out as text/plain, as print-id does.
                 HttpResponse text = textAnswer(result);
                 return text != null ? text : jsonResponse(result);
+            } else if (ActionRoutes.handles(request.method, request.path)) {
+                if ("POST".equals(request.method)) return jsonResponse(ActionRoutes.run(request.body));
+                if ("json".equals(queryParameters(request.query).get("format"))) {
+                    return jsonResponse(ActionRoutes.listJson(context));
+                }
+                return new HttpResponse(200, "text/plain; charset=utf-8",
+                    ActionRoutes.listText(context).getBytes(StandardCharsets.UTF_8), null);
             } else if (LinuxAppsRoutes.handles(request.method, request.path)) {
                 LinuxAppsRoutes.Result linux = LinuxAppsRoutes.handle(context, request.path,
                     queryParameters(request.query).get("format"), request.body);
@@ -730,6 +736,7 @@ public class LauncherCtlApiServer {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
                 com.termux.app.x11.X11GpuProbe.Result gpu = com.termux.app.x11.X11GpuProbe.probe(context);
+                com.termux.app.x11.GraphicsGuard guard = com.termux.app.x11.GraphicsGuard.get(context);
                 Map<String, String> gpuQuery = queryParameters(request.query);
                 String format = gpuQuery.get("format");
                 if ("wayland-env".equals(format)) {
@@ -752,16 +759,13 @@ public class LauncherCtlApiServer {
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
                 if ("env".equals(format) || "table".equals(format)) {
-                    // table: the profile list termux-x11-gpu-setup benchmarks (X11GpuProbe.Result#toTable).
+                    // table: the profile list termux-x11-gpu-setup benchmarks (GraphicsGuard#testTable).
                     String text = "table".equals(format)
-                        ? gpu.toTable(com.termux.app.x11.X11GpuProfileStore.opensInWindows(context))
-                        : gpu.toEnv();
+                        ? guard.testTable(gpu) : gpu.toEnv(guard.inUse(gpu));
                     return new HttpResponse(200, "text/plain; charset=utf-8",
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
-                JSONObject json = gpu.toJson();
-                new com.termux.app.x11.X11GpuProfileStore(context).putChoice(json, gpu);
-                return jsonResponse(json);
+                return jsonResponse(guard.toJson(gpu));
             } else if ("POST".equals(request.method) && "/v1/auth/rotate".equals(request.path)) {
                 return jsonResponse(rotateAuthToken(context, false));
             } else if ("GET".equals(request.method) && "/v1/ai/status".equals(request.path)) {
@@ -2232,6 +2236,9 @@ public class LauncherCtlApiServer {
         rateLimiters.put("GET:/v1/battery", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/look", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/config", new SimpleRateLimiter(60, 60_000));
+        // An agent walking the launcher's screens runs a few of these a second at most.
+        rateLimiters.put("GET:/v1/actions", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/actions/run", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/v1/linux-apps", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/linux-apps/open", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/dns", new SimpleRateLimiter(60, 60_000));
@@ -2247,9 +2254,6 @@ public class LauncherCtlApiServer {
         // memory; a script changes it now and then, so the limit is tight.
         rateLimiters.put("POST:/v1/wallpaper", new SimpleRateLimiter(6, 60_000));
         rateLimiters.put("GET:/v1/wallpaper", new SimpleRateLimiter(30, 60_000));
-        // A developer switch flipped by hand to compare two looks.
-        rateLimiters.put("GET:/v1/pagebar-glass", new SimpleRateLimiter(30, 60_000));
-        rateLimiters.put("POST:/v1/pagebar-glass", new SimpleRateLimiter(30, 60_000));
         // Root system actions: a script flips a toggle now and then; a restart is rarer still.
         rateLimiters.put("POST:/v1/root/lock", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/root/reboot", new SimpleRateLimiter(3, 60_000));
@@ -2421,7 +2425,7 @@ public class LauncherCtlApiServer {
         data.put("supportedEndpoints", supportedEndpoints);
         data.put("embeddingsNote", "Embeddings support is model-capability dependent; check /v1/models _capabilities for text_embeddings.");
         data.put("audioOutputNote", "/v1/audio/speech speaks with the installed voice model (KittenTTS nano, on the CPU in :tai_runtime): input (up to 4096 characters), voice (Bruno, Hugo, Jasper, Rosie or an OpenAI voice name), speed (0.5-2.0), response_format wav (whole file) or pcm (24 kHz 16-bit mono, streamed per sentence).");
-        data.put("audioInputNote", "/v1/audio/transcriptions runs the installed speech model (Parakeet or Whisper ACFT, the one voice input uses) on the CPU; multipart file (WAV or raw PCM16 16 kHz mono), model, language, prompt, response_format json|text.");
+        data.put("audioInputNote", "/v1/audio/transcriptions runs the installed speech model (Parakeet or Whisper ACFT, the one Dictation uses) on the CPU; multipart file (WAV or raw PCM16 16 kHz mono), model, language, prompt, response_format json|text.");
         data.put("imageGenerationNote", "/v1/ai/images/generations makes one image per request with an MNN diffusion model (Stable Diffusion 1.5 and Taiyi at 512x512, Sana at 256-2048 in multiples of 32): model or model_path, prompt, size, steps, seed, cfg_scale (Sana), image (Sana edit), backend opencl|cpu, memory_mode 0|1|2, output (a .png path) or b64_json, stream for progress events. The engine cannot stop mid-run; /v1/ai/images/cancel discards the result.");
         data.put("modelFormatNote", "On-device AI supports LiteRT-LM and MNN model packages only; GGUF/raw weights are not supported by this APK.");
         if (includeToken) {
@@ -2544,14 +2548,14 @@ public class LauncherCtlApiServer {
             "next result \"warm start\". --native runs LiteRT-LM's own benchmark() instead (256 prefill/256\n" +
             "decode tokens, 3 runs; LiteRT-LM models only), the call Google AI Edge Gallery's Benchmark\n" +
             "screen uses, for comparing numbers with it.\n" +
-            "tai transcribe runs the speech model voice input uses (Keyboard settings > Voice input > Speech\n" +
+            "tai transcribe runs the speech model Dictation uses (Keyboard settings > Dictation > Speech\n" +
             "model) on a WAV file (16 kHz mono PCM16 preferred; other rates are resampled) or raw PCM16\n" +
             "16 kHz mono, on the CPU in :tai_runtime, never queued behind a chat generation. --prompt\n" +
             "gives Whisper a vocabulary line to bias towards (Parakeet has no prompt); --language forces\n" +
             "an ISO 639-1 code on multilingual Whisper models (the -en models always decode English,\n" +
             "Parakeet detects the language itself).\n" +
-            "tai speak reads text aloud on the phone with the voice model (Model centre > Speech > Voice\n" +
-            "output): the text from the command line or stdin, the voice and speed from the options or\n" +
+            "tai speak reads text aloud on the phone with the voice model (Model centre > Get models >\n" +
+            "Read aloud): the text from the command line or stdin, the voice and speed from the options or\n" +
             "On-device AI settings. Speech starts after the first sentence; Ctrl-C or tai speak --stop stops it.\n" +
             "--out file.wav saves the audio instead of playing it.\n" +
             "agent | tai speak speaks piped text sentence by sentence as the lines arrive (colour codes and\n" +
@@ -3333,6 +3337,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "Usage:\n" +
             "  launcherctl launch <app name, package, or activity>\n" +
+            "  launcherctl action list [--json] | run ID [NAME=VALUE...]\n" +
             "  launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--print-id]\n" +
             "                        [--from ID] [--direction right|left|down|up]\n" +
             "                        [--size 0.1-0.9 | --columns N | --rows N] [--] [CMD ARGS...]\n" +
@@ -3376,7 +3381,7 @@ public class LauncherCtlApiServer {
             "  launcherctl dns [sync]\n" +
             "  launcherctl media player|gone|seeked|streams ...   (the launcher's media helper)\n" +
             "\n" +
-            "Each group explains its commands and flags: launcherctl <group> --help, for launch, pane,\n" +
+            "Each group explains its commands and flags: launcherctl <group> --help, for launch, action, pane,\n" +
             "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
             "battery, motion-log, look, config, layout, volume, toast, wallpaper, x11, linux-apps,\n" +
             "linux-app, dns and media.\n" +
@@ -3393,7 +3398,7 @@ public class LauncherCtlApiServer {
             "  launcherctl pane open --no-focus -- htop   # a new pane next to the focused one\n" +
             "  id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)\n" +
             "  launcherctl notify --title Build '42 tests passed'   # the phone's notification shade\n" +
-            "  launcherctl progress 42; launcherctl progress clear  # the ring on this window's chip\n" +
+            "  launcherctl progress error; launcherctl progress clear  # marks this pane as needing you\n" +
             "  git diff | launcherctl clipboard copy               # onto the Android clipboard\n" +
             "  launcherctl keyboard show --source focus   # a text field took focus\n" +
             "  launcherctl keyboard hide --hold            # keep it down until this asks again\n" +
@@ -3415,6 +3420,24 @@ public class LauncherCtlApiServer {
             "\n" +
             "Opens an Android app, matched by name, package or activity; exact matches rank first.\n" +
             "A Linux app from the drawer opens on the Linux display.\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    action) cat <<'EOF'\n" +
+            "launcherctl action - run the command palette's actions\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl action list [--json]\n" +
+            "  launcherctl action run ID [NAME=VALUE...]\n" +
+            "\n" +
+            "list prints one line per action, tab separated: its id, its name in the palette, and\n" +
+            "NAME= for each value it takes. run does what picking it in the palette does, so it goes to\n" +
+            "a place or opens a screen without a swipe. The launcher must be on screen.\n" +
+            "Some answer needs_user: closing, pasting, copying, sharing, dictation and a restart are for\n" +
+            "the person at the screen; for a new pane or window use pane open or window open.\n" +
+            "\n" +
+            "  launcherctl action run wall.widgets            # Home\n" +
+            "  launcherctl action run app.open_app_drawer\n" +
+            "  launcherctl action run workspace.go.2\n" +
             "EOF\n" +
             "      ;;\n" +
             "    pane) cat <<'EOF'\n" +
@@ -3499,7 +3522,7 @@ public class LauncherCtlApiServer {
             "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "\n" +
-            "The state shows on the window chips and in the sessions browser, so a pane that needs\n" +
+            "The state shows on the window titles and in the sessions browser, so a pane that needs\n" +
             "an answer is visible from anywhere. It is reported for $TERMUX_LAUNCHER_PANE unless\n" +
             "--pane says otherwise; --agent names the agent; clear hands the pane back to the\n" +
             "screen's own reading. session --agent NAME [--id ID] says which conversation the agent\n" +
@@ -3523,14 +3546,14 @@ public class LauncherCtlApiServer {
             "EOF\n" +
             "      ;;\n" +
             "    progress) cat <<'EOF'\n" +
-            "launcherctl progress - the progress ring on this window's chip\n" +
+            "launcherctl progress - the progress of this window\n" +
             "\n" +
             "Usage:\n" +
             "  launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]\n" +
             "\n" +
-            "Does what the OSC 9;4 escape does. clear takes the ring away; error and paused keep the\n" +
-            "last percentage unless given one. It goes to $TERMUX_LAUNCHER_PANE when that is set, to\n" +
-            "--pane when given, else to the current pane.\n" +
+            "Does what the OSC 9;4 escape does. Only error shows, as a pane that needs you, until clear;\n" +
+            "no percentage is drawn. error and paused keep the last one unless given one. It goes to\n" +
+            "$TERMUX_LAUNCHER_PANE when that is set, to --pane when given, else to the current pane.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    clipboard) cat <<'EOF'\n" +
@@ -3541,7 +3564,8 @@ public class LauncherCtlApiServer {
             "  launcherctl clipboard paste\n" +
             "\n" +
             "copy does what the OSC 52 escape does. paste is only answered while the launcher is on\n" +
-            "screen and Settings > Terminal > Let programs read the clipboard is on.\n" +
+            "screen and Let programs read the clipboard is on (Settings > Workspace >\n" +
+            "Clipboard & compatibility).\n" +
             "EOF\n" +
             "      ;;\n" +
             "    notifications) cat <<'EOF'\n" +
@@ -3596,19 +3620,6 @@ public class LauncherCtlApiServer {
             "\n" +
             "Prints health, percentage, plugged, status, temperature (°C) and current\n" +
             "(microamperes) as JSON, as termux-battery-status does.\n" +
-            "EOF\n" +
-            "      ;;\n" +
-            "    pagebar-glass) cat <<'EOF'\n" +
-            "launcherctl pagebar-glass - how Home's page bar draws its glass (developer)\n" +
-            "\n" +
-            "Usage:\n" +
-            "  launcherctl pagebar-glass\n" +
-            "  launcherctl pagebar-glass concave|well\n" +
-            "\n" +
-            "Without a style, prints the one in use. concave sinks the glass into the page: the\n" +
-            "wallpaper is drawn in toward the bar's middle (with Fancier Glass on), dark along the\n" +
-            "top edge and light along the bottom. well draws the shaded well instead. The bar\n" +
-            "changes at once.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    motion-log) cat <<'EOF'\n" +
@@ -3825,9 +3836,10 @@ public class LauncherCtlApiServer {
             "  # error code in that body (not_owned, pane_not_found, ...) is never swallowed.\n" +
             "  need_server\n" +
             "  if [ \"$#\" -ge 3 ]; then\n" +
-            "    out=$(curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
+            "    # On stdin: a long text does not fit in one argument.\n" +
+            "    out=$(printf '%s' \"$3\" | curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
             "      -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" \\\n" +
-            "      --data \"$3\" \"$BASE$2\")\n" +
+            "      --data-binary @- \"$BASE$2\")\n" +
             "  else\n" +
             "    out=$(curl -sS --connect-timeout 2 --max-time \"$API_MAX_TIME\" -X \"$1\" -w '\\n%{http_code}' \\\n" +
             "      -H \"Authorization: Bearer $TOKEN\" \"$BASE$2\")\n" +
@@ -4367,7 +4379,7 @@ public class LauncherCtlApiServer {
             "esac\n" +
             "if [ \"$#\" -eq 1 ]; then\n" +
             "  case \"$cmd\" in\n" +
-            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
+            "    launch|action|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
             "      group_help \"$cmd\" >&2\n" +
             "      exit 2\n" +
             "      ;;\n" +
@@ -4446,13 +4458,6 @@ public class LauncherCtlApiServer {
             "      *) echo 'usage: launcherctl motion-log dump|clear|places|go PLACE' >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
-            "  pagebar-glass)\n" +
-            "    case \"${2:-}\" in\n" +
-            "      '') api GET /v1/pagebar-glass ;;\n" +
-            "      concave|well) api POST /v1/pagebar-glass \"{\\\"style\\\":\\\"$2\\\"}\" ;;\n" +
-            "      *) echo 'usage: launcherctl pagebar-glass [concave|well]' >&2; exit 2 ;;\n" +
-            "    esac\n" +
-            "    ;;\n" +
             "  layout)\n" +
             "    shift || true; layout_cmd \"$@\"\n" +
             "    ;;\n" +
@@ -4513,6 +4518,26 @@ public class LauncherCtlApiServer {
             "        esac\n" +
             "        ;;\n" +
             "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\" >&2; exit 2 ;;\n" +
+            "    esac\n" +
+            "    ;;\n" +
+            "  action)\n" +
+            "    usage='usage: launcherctl action list [--json] | run ID [NAME=VALUE...]'\n" +
+            "    case \"${2:-}:$#\" in\n" +
+            "      list:2) api GET /v1/actions ;;\n" +
+            "      list:3) [ \"$3\" = --json ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "        api GET \"/v1/actions?format=json\" ;;\n" +
+            "      run:2) echo \"$usage\" >&2; exit 2 ;;\n" +
+            "      run:*)\n" +
+            "        [ -n \"$3\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "        id=$(printf '%s' \"$3\" | json_str) values=''\n" +
+            "        shift 3\n" +
+            "        for pair in \"$@\"; do\n" +
+            "          case \"$pair\" in ?*=*) ;; *) echo \"launcherctl action: not NAME=VALUE: $pair\" >&2; exit 2 ;; esac\n" +
+            "          values=\"$values${values:+,}$(printf '%s' \"${pair%%=*}\" | json_str):$(printf '%s' \"${pair#*=}\" | json_str)\"\n" +
+            "        done\n" +
+            "        api POST /v1/actions/run \"{\\\"id\\\":$id,\\\"arguments\\\":{$values}}\"\n" +
+            "        ;;\n" +
+            "      *) echo \"$usage\" >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
             "  linux-apps)\n" +
@@ -4579,7 +4604,7 @@ public class LauncherCtlApiServer {
             "    ;;\n" +
             "  *)\n" +
             "    echo \"launcherctl: unknown command: $cmd\" >&2\n" +
-            "    echo \"launcherctl supports: launch, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns, media. For local AI use tai.\" >&2\n" +
+            "    echo \"launcherctl supports: launch, action, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns, media. For local AI use tai.\" >&2\n" +
             "    exit 2\n" +
             "    ;;\n" +
             "esac\n";

@@ -68,17 +68,6 @@ public final class WindowLayers {
         return host != null ? host : frame;
     }
 
-    /**
-     * Where the editor's card sheet, bar and hints go: the panel host inside the editor layer, whose
-     * children cast their shadows with elevation while the picker's host, added after it in the
-     * layer, stands over them by child order. The editor host, or the frame, when there is none.
-     */
-    @NonNull
-    public static ViewGroup panelHostIn(@NonNull ViewGroup frame) {
-        ViewGroup panel = group(frame.findViewById(R.id.editor_panel_host));
-        return panel != null ? panel : hostIn(frame, WindowLayer.EDITOR);
-    }
-
     /** Adds {@code view} to {@code layer}'s host; false when there is no host to add it to. */
     public static boolean add(@NonNull IntFunction<View> finder, @NonNull WindowLayer layer,
                               @NonNull View view, @NonNull ViewGroup.LayoutParams params) {
@@ -125,6 +114,29 @@ public final class WindowLayers {
         if (view == null || !(view.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) view.getParent();
         if (parent.getChildAt(parent.getChildCount() - 1) != view) parent.bringChildToFront(view);
+    }
+
+    /**
+     * How many of {@code host}'s views are up. A frame that stays in its layer while everything in
+     * it is hidden (the Add widget card's) shows nothing and is not one of them.
+     */
+    public static int showing(@NonNull ViewGroup host) {
+        int up = 0;
+        for (int i = 0; i < host.getChildCount(); i++) {
+            View view = host.getChildAt(i);
+            if (view.getVisibility() == View.VISIBLE && !standsEmpty(view)) up++;
+        }
+        return up;
+    }
+
+    /** Whether {@code view} holds views and every one of them is hidden. */
+    private static boolean standsEmpty(@NonNull View view) {
+        ViewGroup frame = group(view);
+        if (frame == null || frame.getChildCount() == 0) return false;
+        for (int i = 0; i < frame.getChildCount(); i++) {
+            if (frame.getChildAt(i).getVisibility() == View.VISIBLE) return false;
+        }
+        return true;
     }
 
     @Nullable

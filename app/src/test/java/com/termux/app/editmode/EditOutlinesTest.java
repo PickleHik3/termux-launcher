@@ -57,6 +57,29 @@ public class EditOutlinesTest {
     }
 
     @Test
+    public void aDockAndKeyboardChangedAsOneAreRingedTogether() {
+        EditOutlines.Box keyboard = new EditOutlines.Box(0, 500, 400, 690);
+        List<EditOutlines.Outline> rings = EditOutlines.ringsOnly(EditOutlines.dockWithKeyboard(
+            EditOutlines.of(home(keyboard), LABELS, EditModeController.Card.KEYBOARD)));
+        assertEquals("one ring round the two", 1, rings.size());
+        assertEquals(new EditOutlines.Box(0, 500, 400, 780), rings.get(0).box);
+    }
+
+    /** One ring round a side Dock and the keyboard would take in the panes between them. */
+    @Test
+    public void aDockAtTheSideWearsItsOwnRingBesideTheKeyboards() {
+        EditOutlines.Box rail = new EditOutlines.Box(360, 20, 392, 510);
+        EditOutlines.Box keyboard = new EditOutlines.Box(0, 500, 400, 690);
+        EditOutlines.Scene turned = new EditOutlines.Scene(SCREEN, null, Collections.emptyList(), rail, 8f,
+            keyboard, 0f, 1f);
+        List<EditOutlines.Outline> rings = EditOutlines.ringsOnly(EditOutlines.dockWithKeyboard(
+            EditOutlines.of(turned, LABELS, EditModeController.Card.KEYBOARD)));
+        assertEquals("BAR: KEYBOARD:", surfaces(rings));
+        assertEquals("the two do not cross", new EditOutlines.Box(360, 20, 392, 500), rings.get(0).box);
+        assertEquals(keyboard, rings.get(1).box);
+    }
+
+    @Test
     public void onAWorkspaceEachPaneWearsItsName() {
         List<EditOutlines.Outline> outlines = EditOutlines.of(workspace(
             new EditOutlines.Pane(new EditOutlines.Box(8, 40, 200, 690), 14f, "fish"),

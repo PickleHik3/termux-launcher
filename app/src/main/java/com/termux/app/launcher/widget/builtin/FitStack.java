@@ -73,11 +73,8 @@ final class FitStack extends ViewGroup {
 
     private final boolean vertical;
     private final List<Slot> slots = new ArrayList<>();
-    private boolean crossCentered;
-    private boolean mainCentered;
     private int rows;
     // What the last measure decided, for the layout that follows it.
-    private int leadPx;
     private int stretchPx;
 
     private FitStack(@NonNull Context context, boolean vertical) {
@@ -87,15 +84,6 @@ final class FitStack extends ViewGroup {
 
     /** A column: children top to bottom. */
     @NonNull static FitStack column(@NonNull Context context) { return new FitStack(context, true); }
-
-    /** A row: children start to end. */
-    @NonNull static FitStack row(@NonNull Context context) { return new FitStack(context, false); }
-
-    /** Centres the children across the stack (a column's children horizontally). */
-    @NonNull FitStack centerAcross() { crossCentered = true; return this; }
-
-    /** Centres the children along the stack when there is room left over and nothing takes it. */
-    @NonNull FitStack centerAlong() { mainCentered = true; return this; }
 
     /** A content-sized child, {@code gapPx} after the one before it. */
     @NonNull FitStack add(@NonNull View child, int rank, int gapPx) {
@@ -122,26 +110,6 @@ final class FitStack extends ViewGroup {
     @NonNull FitStack addShrink(@NonNull View child, int rank, int gapPx, int preferredPx,
                                 int minPx) {
         slots.add(slot(child, rank, gapPx, Kind.SHRINK, false, preferredPx, minPx));
-        return this;
-    }
-
-    /**
-     * A child that fills the stack's depth and wants to be as long along it — square, in a row,
-     * to the card's height — but gives up length, down to {@code minPx} (or the depth, if that
-     * is less), before anything is left out. Short of length it is narrower than it is deep,
-     * never shorter: it keeps the same top and bottom as the rest of the row.
-     */
-    @NonNull FitStack addSquareOrNarrower(@NonNull View child, int rank, int gapPx, int minPx) {
-        Slot square = slot(child, rank, gapPx, Kind.SHRINK, false, minPx, minPx);
-        square.squareFloor = Math.max(1, minPx);
-        slots.add(square);
-        return this;
-    }
-
-    /** {@link #addShrink}, behind a gap that stretches as {@link #addElastic} does. */
-    @NonNull FitStack addShrinkElastic(@NonNull View child, int rank, int gapPx, int preferredPx,
-                                       int minPx) {
-        slots.add(slot(child, rank, gapPx, Kind.SHRINK, true, preferredPx, minPx));
         return this;
     }
 
@@ -262,13 +230,11 @@ final class FitStack extends ViewGroup {
             if (slot.elastic && !opening) elasticCount++;
             opening = false;
         }
-        leadPx = 0;
         stretchPx = 0;
         int flexShare = 0;
         if (spare > 0) {
             if (flexCount > 0) flexShare = spare / flexCount;
             else if (elasticCount > 0) stretchPx = spare / elasticCount;
-            else if (mainCentered) leadPx = spare / 2;
         }
 
         int used = 0;
@@ -285,7 +251,7 @@ final class FitStack extends ViewGroup {
             cross = Math.max(cross, crossSize(slot.view) + crossMargins(slot.view));
             first = false;
         }
-        int mainSize = resolveSize(leadPx + used + padMain, mainSpec);
+        int mainSize = resolveSize(used + padMain, mainSpec);
         int crossSize = resolveSize(cross + padCross, crossSpec);
         setMeasuredDimension(vertical ? crossSize : mainSize, vertical ? mainSize : crossSize);
     }
@@ -384,7 +350,7 @@ final class FitStack extends ViewGroup {
         boolean rtl = !vertical && getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         int crossRoom = vertical ? width - getPaddingLeft() - getPaddingRight()
             : height - getPaddingTop() - getPaddingBottom();
-        int offset = leadPx;
+        int offset = 0;
         boolean first = true;
         for (Slot slot : slots) {
             if (!slot.shown) continue;
@@ -394,10 +360,6 @@ final class FitStack extends ViewGroup {
             int w = view.getMeasuredWidth();
             int h = view.getMeasuredHeight();
             int crossStart = (vertical ? getPaddingLeft() : getPaddingTop()) + crossStartMargin(view);
-            if (crossCentered) {
-                int room = crossRoom - crossMargins(view);
-                crossStart += Math.max(0, (room - crossSize(view)) / 2);
-            }
             if (vertical) {
                 int top = getPaddingTop() + offset;
                 view.layout(crossStart, top, crossStart + w, top + h);

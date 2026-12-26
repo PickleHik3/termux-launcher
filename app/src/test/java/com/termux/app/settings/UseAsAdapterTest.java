@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Use Trmx as through the registry: every door writes it the way Settings' own row does. */
+/** Use as through the registry: every door writes it the way Settings' own row does. */
 public class UseAsAdapterTest {
 
     private final List<String> writes = new ArrayList<>();
@@ -29,12 +29,6 @@ public class UseAsAdapterTest {
     private final SettingsRegistry registry = new SettingsRegistry(
         which -> new InMemorySettingStore(), SettingDeclarations.ALL,
         Collections.singletonList(adapter));
-
-    @Test
-    public void readsHomeUntilSomethingIsStored() {
-        assertEquals("home", registry.get(UseAsAdapter.ID));
-        assertEquals("home", registry.declaration(UseAsAdapter.ID).defaultValue());
-    }
 
     @Test
     public void savesThroughItsStoreAndAnswersTheChange() {

@@ -111,17 +111,16 @@ public class MesaFirstSetupTest {
 
     @Test public void theCommandIsTheInstallScriptsRouteForMesaThenTheAddOn() {
         String lock = "-o DPkg::Lock::Timeout=600";
-        String expected = "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
-            + "tl_rc=0; if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST + "; then "
+        String expected = "tl_rc=0; if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST + "; then "
             + InstallScript.carryOnIfFails("pacman -Syu --noconfirm") + " && "
-            + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa $turnip", "mesa${turnip:+ $turnip}")
+            + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa", "mesa")
             + "; else "
             + "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && command pkg install -y " + lock + " x11-repo"
             + " && command pkg update"
             + " && " + InstallScript.carryOnIfFails("command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES)
             + " && " + InstallScript.sayWhichIfFails("command pkg install -y " + lock + " "
-                + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip", "mesa${turnip:+ $turnip}")
+                + InstallScript.KEEP_CONFIG_FILES + " mesa", "mesa")
             + "; fi || tl_rc=1\n"
             + "if " + InstallScript.installedTest("mesa") + " && " + InstallScript.addOnMayInstallTest("mesa-wayland-egl")
                 + "; then tlstore install mesa-wayland-egl || tl_rc=1; fi\n"
@@ -130,17 +129,6 @@ public class MesaFirstSetupTest {
         // The prefix's package manager is told apart by the app's one rule, Termux's pkg's own
         // (PrefixPackageManagerTest), never by a pacman on the PATH.
         assertFalse("no edition's package name in it", MesaFirstSetup.command().contains("com.termux"));
-    }
-
-    @Test public void theTurnipLineAddsNothingWithoutAnAdrenoGpu() throws Exception {
-        org.junit.Assume.assumeFalse("this machine has an Adreno GPU",
-            new java.io.File("/dev/kgsl-3d0").exists());
-        Process p = new ProcessBuilder("sh", "-c",
-            MesaFirstSetup.TURNIP_LINE + "s=$?; printf '[%s]' $turnip; printf '%s' \"$s\"")
-            .redirectErrorStream(true).start();
-        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        assertEquals(0, p.waitFor());
-        assertEquals("no argument, and the line itself does not fail", "[]0", out);
     }
 
     @Test public void theCardNamesTheDownloadsSizeWhenAptOrPacmanSaysIt() {
@@ -175,18 +163,15 @@ public class MesaFirstSetupTest {
     }
 
     /**
-     * The launcher only finishes a pending step from the bootstrap's callback; the First time setup
-     * card's GUI apps pick is what arms it, so a fresh install fetches no graphics unasked.
+     * The launcher only finishes a step an earlier version left pending, so a fresh install fetches
+     * no graphics unasked: they come with Linux apps.
      */
-    @Test public void theLauncherNeverArmsItFromTheBootstrapAndGuiAppsDoes() throws Exception {
+    @Test public void theLauncherNeverArmsItFromTheBootstrap() throws Exception {
         String activity = source("com/termux/app/TermuxActivity.java");
         int first = activity.indexOf("MesaSetupRun.");
         assertTrue(first >= 0);
         assertEquals("one call", first, activity.lastIndexOf("MesaSetupRun."));
         assertTrue(activity.startsWith("MesaSetupRun.start(this, false);", first));
-        String jobs = source("com/termux/app/setup/FirstLaunchJobs.java");
-        assertTrue(jobs.contains("if (jobs.graphics)"));
-        assertTrue(jobs.contains("MesaSetupRun.arm(app)"));
         // The run waits behind any other install and goes through the one runner, with a time limit.
         String run = source("com/termux/app/setup/MesaSetupRun.java");
         assertTrue(run.contains("runner.busy()"));

@@ -153,14 +153,6 @@ final class SceneGl {
         if (channel != null) channel.attach();
     }
 
-    int sceneWidth() {
-        return mFboW;
-    }
-
-    int sceneHeight() {
-        return mFboH;
-    }
-
     /** Draws the shader into the scene texture at {@code w} x {@code h}; false with no shader. */
     boolean renderScene(@NonNull ShaderInputs in, int w, int h, long frameTimeNanos) {
         GlShader shader = mShader;

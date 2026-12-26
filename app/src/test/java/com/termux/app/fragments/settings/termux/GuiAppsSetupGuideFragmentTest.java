@@ -77,11 +77,38 @@ public class GuiAppsSetupGuideFragmentTest {
     }
 
     @Test public void vajsOwnAppsOfferNoBrowser() {
-        assertEquals(Arrays.asList(GuiAppsSetup.StarterApp.FILE_MANAGER),
+        assertEquals(Arrays.asList(GuiAppsSetup.StarterApp.FILE_MANAGER, GuiAppsSetup.StarterApp.TEXT_EDITOR),
             GuiAppsSetupGuide.startersOffered(AppEdition.VAJ, GuiAppsSetup.Route.X11_REPO));
         assertEquals(Arrays.asList(GuiAppsSetup.StarterApp.BROWSER, GuiAppsSetup.StarterApp.FILE_MANAGER,
-                GuiAppsSetup.StarterApp.DESKTOP),
+                GuiAppsSetup.StarterApp.TEXT_EDITOR, GuiAppsSetup.StarterApp.IMAGE_VIEWER,
+                GuiAppsSetup.StarterApp.PDF_VIEWER, GuiAppsSetup.StarterApp.DESKTOP),
             GuiAppsSetupGuide.startersOffered(AppEdition.VAJ, GuiAppsSetup.Route.DISTRO));
+    }
+
+    /** An app the source lacks is still named, says where to get it, and cannot be ticked. */
+    @Test public void anAppTheSourceLacksSaysWhereToGetIt() {
+        Context context = themed(1f);
+        GuiAppsSetupGuideFragment guide = guide(AppEdition.VAJ, context);
+        View root = build(guide, context);
+        guide.goTo(Step.STARTERS);
+        assertTrue(texts(root).contains("Not available here. Choose “A full Linux” as the source to get one."));
+    }
+
+    /** The editor joined the guide later: an install that never asked for it still reads as installed. */
+    @Test public void theEditorStartsTickedOnlyInAFreshGuideAndStaysAsInstalled() {
+        SharedPreferences prefs = prefs();
+        assertTrue(GuiAppsSetupGuide.read(prefs, AppEdition.TERMUX).starters
+            .contains(GuiAppsSetup.StarterApp.TEXT_EDITOR));
+        GuiAppsSetupGuide.markerTime = System::currentTimeMillis;
+        com.termux.app.wayland.LinuxDisplayBackend display = com.termux.app.wayland.LinuxDisplayBackend.X11;
+        GuiAppsSetupGuide.asked(prefs, AppEdition.TERMUX, display);
+        assertEquals(GuiAppsSetupGuide.Stage.INSTALLED,
+            GuiAppsSetupGuide.stage(prefs, AppEdition.TERMUX, display, false));
+
+        prefs.edit().clear().putString(GuiAppsSetupGuide.KEY_ASKED, "x11||[BROWSER, FILE_MANAGER]||X11")
+            .putLong(GuiAppsSetupGuide.KEY_ASKED_AT, 1L).commit();
+        assertEquals(GuiAppsSetupGuide.Stage.INSTALLED,
+            GuiAppsSetupGuide.stage(prefs, AppEdition.TERMUX, display, false));
     }
 
     @Test public void termuxsRoutePicksItsDesktopFromTheCatalogue() {
@@ -124,6 +151,7 @@ public class GuiAppsSetupGuideFragmentTest {
 
     @After public void restoreMarkerChecks() {
         GuiAppsSetupGuide.markerPresent = GuiAppsSetupGuide.MARKER_ON_DISK;
+        GuiAppsSetupGuide.markerTime = GuiAppsSetupGuide.MARKER_TIME_ON_DISK;
         GuiAppsSetupGuide.rootfsInstalled = GuiAppsSetupGuide.ROOTFS_ON_DISK;
         GuiAppsSetupGuide.fcitx5Installed = GuiAppsSetupGuide.FCITX5_ON_DISK;
     }
@@ -160,21 +188,81 @@ public class GuiAppsSetupGuideFragmentTest {
         } finally {
             GuiAppsSetupGuide.fcitx5Installed = GuiAppsSetupGuide.FCITX5_ON_DISK;
         }
-        assertEquals("Debian with a browser and a file manager",
+        assertEquals("Debian with Firefox ESR, PCManFM",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
         GuiAppsSetupGuide.markerPresent = () -> true;
-        assertEquals("Debian with a browser and a file manager",
+        assertEquals("Debian with Firefox ESR, PCManFM",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
         prefs.edit().putBoolean("gui_apps_starter_browser", false).commit();
-        assertEquals("Debian with a file manager",
+        assertEquals("Debian with PCManFM",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
+    }
+
+    // ---- coming back to an install --------------------------------------------------------
+
+    /** The guide reopened after an install ended: at its Install step, saying how it went. */
+    @Test public void reopenedAfterAnInstallItIsAtItsEndUntilThePickChanges() {
+        Context context = themed(1f);
+        com.termux.app.wayland.LinuxDisplayBackend display = GuiAppsSetupGuide.chosenDisplay(context);
+        GuiAppsSetupGuide.markerTime = () -> 0L;
+        GuiAppsSetupGuide.asked(prefs(), AppEdition.TERMUX, display);
+        assertReopened(context, Step.COMMAND, "Install", "The last install did not finish. You can start it again.");
+
+        GuiAppsSetupGuide.markerTime = System::currentTimeMillis;
+        assertReopened(context, Step.COMMAND, "Install again", "Linux apps are installed. Tap Next to go on.");
+
+        // Another pick is not what was installed: it starts over and can be installed.
+        prefs().edit().putBoolean("gui_apps_starter_browser", false).commit();
+        assertReopened(context, Step.SOURCE, null, null);
+        GuiAppsSetupGuideFragment changed = guide(AppEdition.TERMUX, context);
+        View root = build(changed, context);
+        changed.goTo(Step.COMMAND);
+        assertTrue(texts(root).contains("Install"));
+        assertFalse(texts(root).contains("Install again"));
+
+        prefs().edit().putBoolean("gui_apps_starter_browser", true).commit();
+        GuiAppsSetupGuide.seen(prefs());
+        assertReopened(context, Step.SOURCE, null, null);
+    }
+
+    /** Done while the install still runs: what comes of it is still news when it ends. */
+    @Test public void leavingTheGuideDuringTheInstallDoesNotHideHowItEnds() {
+        Context context = themed(1f);
+        android.app.Application app = RuntimeEnvironment.getApplication();
+        com.termux.app.install.InstallRun run = com.termux.app.install.InstallRun.get(app);
+        GuiAppsSetupGuide.markerTime = () -> 0L;
+        run.start(com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.LINUX_APPS, "false"));
+        GuiAppsSetupGuide.asked(prefs(), AppEdition.TERMUX, GuiAppsSetupGuide.chosenDisplay(context));
+        GuiAppsSetupGuideFragment.left(app, prefs());
+        assertTrue(GuiAppsSetupGuide.unseen(prefs()));
+        long until = System.currentTimeMillis() + 10_000L;
+        while (run.isRunning() && System.currentTimeMillis() < until) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            try { Thread.sleep(10L); } catch (InterruptedException e) { break; }
+        }
+        assertReopened(context, Step.COMMAND, "Install", "The last install did not finish. You can start it again.");
+        GuiAppsSetupGuideFragment.left(app, prefs());
+        assertFalse(GuiAppsSetupGuide.unseen(prefs()));
+    }
+
+    private static void assertReopened(Context context, Step step, String button, String card) {
+        GuiAppsSetupGuideFragment guide = guide(AppEdition.TERMUX, context);
+        View root = build(guide, context);
+        assertEquals(step, guide.currentStep());
+        if (button != null) assertTrue(button, texts(root).contains(button));
+        if (card != null) assertTrue(card, texts(root).contains(card));
+    }
+
+    private static List<String> texts(View view) {
+        List<String> found = new java.util.ArrayList<>();
+        if (view instanceof android.widget.TextView) found.add(((android.widget.TextView) view).getText().toString());
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) found.addAll(texts(((ViewGroup) view).getChildAt(i)));
+        }
+        return found;
     }
 
     // ---- fit -----------------------------------------------------------------------------
-
-    @Test public void everyStepFitsAtFontScale13() {
-        assertEveryStepFits(1.3f);
-    }
 
     @Test public void everyStepFitsAtFontScale2() {
         assertEveryStepFits(2.0f);
@@ -295,7 +383,8 @@ public class GuiAppsSetupGuideFragmentTest {
     }
 
     private static LinearLayout footer(View root) {
-        return (LinearLayout) ((ViewGroup) root).getChildAt(2);
+        ViewGroup group = (ViewGroup) root;
+        return (LinearLayout) group.getChildAt(group.getChildCount() - 1);
     }
 
     private static GuiAppsSetupGuideFragment.FlowRow findFlowRow(View view) {

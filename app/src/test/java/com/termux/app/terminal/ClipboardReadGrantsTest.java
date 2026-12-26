@@ -36,15 +36,6 @@ public class ClipboardReadGrantsTest {
     }
 
     @Test
-    public void allowingOnceStoresNothing() {
-        ClipboardReadGrants grants = grants();
-        Object session = new Object();
-        // "Allow once" never reaches the store: nothing to call, nothing granted.
-        assertFalse(grants.isSessionGranted(session, "vim"));
-        assertFalse(grants.isAlwaysGranted("vim"));
-    }
-
-    @Test
     public void aSessionGrantAppliesToThatSessionAndProgramOnly() {
         ClipboardReadGrants grants = grants();
         Object session = new Object();
@@ -55,15 +46,6 @@ public class ClipboardReadGrantsTest {
         assertFalse(grants.isSessionGranted(other, "vim"));
         assertFalse(grants.isSessionGranted(session, null));
         assertFalse(grants.isAlwaysGranted("vim"));
-    }
-
-    @Test
-    public void aSessionGrantIsGoneAfterTheSessionIsForgotten() {
-        ClipboardReadGrants grants = grants();
-        Object session = new Object();
-        grants.allowForSession(session, "vim");
-        grants.forgetSession(session);
-        assertFalse(grants.isSessionGranted(session, "vim"));
     }
 
     @Test

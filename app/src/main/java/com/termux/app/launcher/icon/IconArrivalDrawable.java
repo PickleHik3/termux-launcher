@@ -145,7 +145,7 @@ public final class IconArrivalDrawable extends Drawable {
         return alpha;
     }
 
-    /** The view's icon filter (a monochrome or tinted icon style) applies to tile and icon alike. */
+    /** A tint the view asks for applies to tile and icon alike. */
     @Override
     public void setColorFilter(@Nullable ColorFilter colorFilter) {
         tilePaint.setColorFilter(colorFilter);

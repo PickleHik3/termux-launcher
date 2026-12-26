@@ -70,12 +70,6 @@ public final class DepthLookStore {
         return seeded(app, prefsOf(app));
     }
 
-    /** {@link #write(SharedPreferences, DepthLook)} into the launcher's own preferences. Worker thread. */
-    @WorkerThread
-    public static boolean write(@NonNull Context app, @NonNull DepthLook look) {
-        return write(prefsOf(app), look);
-    }
-
     @Nullable
     private static SharedPreferences prefsOf(@NonNull Context app) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);

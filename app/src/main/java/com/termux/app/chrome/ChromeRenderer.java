@@ -56,45 +56,15 @@ public final class ChromeRenderer {
          * the keyboard) wears now (ADR 0013): the half whose rows it stands.
          */
         @NonNull
-        default int stackLookPage() {
+        default int keyboardLookPage() {
             return TermuxAppSharedPreferences.terminalPageId();
-        }
-
-        /**
-         * The grain on the Dock's material, percent: the stored Dock value here; the activity
-         * answers with the Dock's glass as the Look dresses it.
-         */
-        default int dockGrainPercent() {
-            TermuxAppSharedPreferences preferences = preferences();
-            return preferences != null ? preferences.getDockGlassGrain(stackLookPage())
-                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;
         }
 
         /** How much accent the Dock's material mixes in, percent ({@link #dockGrainPercent}'s source). */
         default int dockTintPercent() {
             TermuxAppSharedPreferences preferences = preferences();
-            return preferences != null ? preferences.getDockTintStrength(stackLookPage())
+            return preferences != null ? preferences.getDockTintStrength(keyboardLookPage())
                 : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
-        }
-
-        /** The grain on the status bar's glass, percent ({@link #dockGrainPercent}'s source). */
-        default int statusGrainPercent() {
-            TermuxAppSharedPreferences preferences = preferences();
-            return preferences != null ? preferences.getStatusBarGrain(statusLookPage())
-                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_GRAIN;
-        }
-
-        /** How much accent the status bar's glass mixes in, percent ({@link #dockGrainPercent}'s source). */
-        default int statusTintPercent() {
-            TermuxAppSharedPreferences preferences = preferences();
-            return preferences != null ? preferences.getStatusBarTintStrength(statusLookPage())
-                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
-        }
-
-        /** The half of the wall whose look values the status bar wears now (ADR 0013). */
-        @NonNull
-        default int statusLookPage() {
-            return TermuxAppSharedPreferences.terminalPageId();
         }
 
         /** The frames' Vibrancy: the stored glass Vibrancy, today's frame without preferences. */
@@ -149,8 +119,6 @@ public final class ChromeRenderer {
 
         int accentColor();
 
-        int outlineColor();
-
         /**
          * The launcher's own wallpaper dim — black at the user's slider percentage — which sits
          * under every glass surface and is part of what the chrome's ink is really standing on.
@@ -181,9 +149,23 @@ public final class ChromeRenderer {
             return groundUnder(screenRect);
         }
 
-        /** {@link #chromeGroundUnder} as a chrome glass blurred at {@code glassBlurDp} shows it. */
+        /**
+         * {@link #groundUnder} as a chrome glass blurred at {@code glassBlurDp} shows it. The
+         * default is {@link #groundUnder}.
+         */
         default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
-            return chromeGroundUnder(screenRect);
+            return groundUnder(screenRect);
+        }
+
+        /**
+         * The ground the docked keyboard's own glass shows, blurred at {@code glassBlurDp}: a Linux
+         * window's colour is laid over that glass, never under it. The default is
+         * {@link #chromeGroundUnder} for {@code chrome}, else {@link #groundUnder}.
+         */
+        default int keyboardGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp,
+                                        boolean chrome) {
+            return chrome ? chromeGroundUnder(screenRect, glassBlurDp)
+                : groundUnder(screenRect, glassBlurDp);
         }
 
         /**
@@ -193,15 +175,6 @@ public final class ChromeRenderer {
          * {@link #groundUnder}.
          */
         default int windowGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
-            return groundUnder(screenRect);
-        }
-
-        /**
-         * {@link #groundUnder} as base chrome in the Floating style shows it: none of a
-         * Workspace's tint ({@link WorkspaceGround#chromeAlpha}). Read only while
-         * {@link #barIsChromeHole}. The default is {@link #groundUnder}.
-         */
-        default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
             return groundUnder(screenRect);
         }
 
@@ -233,12 +206,6 @@ public final class ChromeRenderer {
             return android.graphics.Color.TRANSPARENT;
         }
 
-        /** True while the dock (and the surfaces that follow it) render as floating capsules. */
-        boolean roundedDockStyle();
-
-        /** Corner radius baked into the status bar's containing stroke, 0 when it has none. */
-        float statusBarRimCornerRadiusPx();
-
         /**
          * Whether the docked keyboard's glass lays no Workspace tint: the Floating style's card,
          * base chrome, a hole in the tint as the windows are. The default is false.
@@ -253,62 +220,6 @@ public final class ChromeRenderer {
          */
         default boolean dockIsChromeHole() {
             return false;
-        }
-
-        /**
-         * Whether the window bar's glass lays no Workspace tint now
-         * ({@code BarGlassView#laysChromeGround}): the Floating style, its frost up. The status
-         * bar's content stands on that glass too. The default is false.
-         */
-        default boolean barIsChromeHole() {
-            return false;
-        }
-
-        /**
-         * True while the status bar is a band of the dock's own sheet of glass — ordered onto the
-         * bottom edge with another band above it. The dock's material is already under it there,
-         * so the bar takes no frost, no blur and no wash of its own.
-         */
-        default boolean statusBarOnDockPlank() {
-            return false;
-        }
-
-        /**
-         * Told after every top-pane frost pass whether the window bar's frost is now on screen
-         * drawn through the program, whose gathered light is then the bar's edge; the bar's own
-         * stroke follows it ({@link GlassSurfaceFactory#statusBarSurface(float, float, float, int,
-         * GlassBackdropCache.Band, boolean)}). The frost is painted after the bar is dressed, so
-         * the bar learns of it here rather than asking while it dresses. Also re-dresses the bar
-         * when {@link #barIsChromeHole} changed, so its ink reads what the glass shows.
-         */
-        default void onWindowBarFrostEdge(boolean drawsEdge) {}
-
-        /**
-         * What leads the top edge's stack, which the strip behind the system status bar continues
-         * in the docked style ({@link ChromeEdgeRule#statusInsetLead}); NONE while the strip is
-         * not shown.
-         */
-        @NonNull
-        default ChromeEdgeRule.TopLead topStackLead() {
-            return roundedDockStyle() ? ChromeEdgeRule.TopLead.NONE
-                : ChromeEdgeRule.TopLead.WINDOW_BAR;
-        }
-
-        /** The screen edge the status bar stands on. */
-        @NonNull
-        default com.termux.app.place.PlaceLayout.Edge statusBarEdge() {
-            return com.termux.app.place.PlaceLayout.Edge.TOP;
-        }
-
-        /**
-         * The status bar's edges that take no rim and no bend, as {@link ChromeEdgeRule} bits.
-         * The live chrome answers from the shape model: Docked, only an edge facing the opening
-         * is a rim and every join and screen edge is a seam; Floating has none. This default is
-         * the same rule for a bar alone on its edge.
-         */
-        default int statusBarSeamEdges() {
-            return roundedDockStyle() ? ChromeEdgeRule.NONE
-                : ChromeEdgeRule.ALL & ~ChromeEdgeRule.innerEdge(statusBarEdge());
         }
 
         // ---- the wallpaper the blurred frames are captured from: WallpaperBlurCache.Source
@@ -330,8 +241,6 @@ public final class ChromeRenderer {
         }
 
         // ---- chrome state
-
-        boolean isActivityVisible();
 
         boolean wallpaperPassthroughEnabled();
 
@@ -388,7 +297,7 @@ public final class ChromeRenderer {
             return radiusDp > 0 ? radiusDp : effectiveStatusBarBlurRadiusDp();
         }
 
-        /** The status bar's own effective blur radius; tuned apart from the dock's. */
+        /** The blur radius of the strip behind Android's status bar. */
         int effectiveStatusBarBlurRadiusDp();
 
         // ---- the render pass
@@ -399,7 +308,7 @@ public final class ChromeRenderer {
 
         void enforceAccessoryFxInvariants();
 
-        /** The terminal pane's own glass frost, which rides the same triggers as the top pane's. */
+        /** The terminal pane's own glass frost. */
         void updateTerminalGlassFrost();
 
         /**
@@ -410,14 +319,17 @@ public final class ChromeRenderer {
          */
         default void rejudgeBandInks(@NonNull java.util.Set<GlassBackdropCache.Band> bands) {}
 
-        /** Whether the blurred surfaces actually have a backdrop installed for this spec. */
-        boolean isBlurHealthy(@NonNull ChromeSpec spec);
-
         // ---- the chrome glass ({@link ChromeGlassHost})
 
         /** The Trmx look every chrome glass resolves; null while there are no preferences. */
         @Nullable
         default com.termux.app.look.TrmxLookStore trmxLooks() {
+            return null;
+        }
+
+        /** The equipment a screen effect dresses the chrome as; null for a window without one. */
+        @Nullable
+        default RetroCaseSkin retroCase() {
             return null;
         }
 
@@ -459,19 +371,12 @@ public final class ChromeRenderer {
 
     /** Coalesced accessory re-render: one build+apply plus the FX invariants, next main-loop pass. */
     public static final int SCOPE_ACCESSORY_RENDER = 1;
-    /** Invalidates the dock/unified accessory crop alone: its geometry moved under a settled plane. */
-    public static final int SCOPE_DOCK_BACKDROP = 1 << 1;
-    /**
-     * Invalidates the dock/unified accessory crop — what the old reason-keyword path
-     * ({@code "wallpaper"}, {@code "style"}, {@code "blur"}) marked dirty.
-     */
-    public static final int SCOPE_BACKDROPS = SCOPE_DOCK_BACKDROP;
-    /** Invalidates the keyboard-local crop as well; only the paths that touched all three pass it. */
+    /** Marks the keyboard's crop of the wallpaper stale. */
     public static final int SCOPE_KEYBOARD_BACKDROP = 1 << 2;
     /** Throws away the shared pre-blurred wallpaper frames — the most expensive thing to request. */
     public static final int SCOPE_WALLPAPER_BLUR_CACHE = 1 << 3;
-    /** Re-cuts the top pane's wallpaper frost (status inset band + window-bar pane) now. */
-    public static final int SCOPE_TOP_PANE_FROST = 1 << 4;
+    /** Re-aims the terminal glass's wallpaper frost now. */
+    public static final int SCOPE_TERMINAL_FROST = 1 << 4;
     /**
      * Builds and applies a spec once before the frame this request lands in is laid out, no matter
      * how many callers ask for it in the meantime.
@@ -488,11 +393,7 @@ public final class ChromeRenderer {
      * draw but the window's first frame).</p>
      */
     public static final int SCOPE_APPLY_THIS_FRAME = 1 << 5;
-    /** Restarts the blur backstop heartbeat and arms the short recovery retry. */
-    public static final int SCOPE_BLUR_HEALTH = 1 << 6;
 
-    private static final long ACCESSORY_BLUR_BACKSTOP_MS = 300_000L;
-    private static final long ACCESSORY_BLUR_RECOVERY_RETRY_MS = 120L;
 
     @NonNull private final Surfaces mSurfaces;
     @Nullable private final Executor mBlurWorker;
@@ -522,8 +423,6 @@ public final class ChromeRenderer {
     private boolean mFrostHeld;
 
     private final Runnable mRenderSyncRunnable;
-    private final Runnable mBlurHeartbeatRunnable;
-    private final Runnable mBlurRecoveryRunnable;
 
     /** A renderer with its own blur thread and a window-less frame pipeline. */
     public ChromeRenderer(@NonNull Surfaces surfaces) {
@@ -550,36 +449,12 @@ public final class ChromeRenderer {
         mBlurWorker = blurWorker;
         mFrames = frames;
         frames.bind(FrameStep.CHROME_COMMIT, this::runFrameStep);
-        mRenderSyncRunnable = () -> runRenderSync(mSurfaces.buildChromeSpec());
-        mBlurHeartbeatRunnable = new Runnable() {
-            @Override
-            public void run() {
-                if (!mSurfaces.isActivityVisible()) {
-                    return;
-                }
-                ChromeSpec spec = mSurfaces.buildChromeSpec();
-                if (!spec.toolbarShown || !spec.blurEnabled) {
-                    return;
-                }
-                if (!mSurfaces.isBlurHealthy(spec)) {
-                    mLedger.markAllBackdropsDirty();
-                    requestSync(SCOPE_BACKDROPS | SCOPE_ACCESSORY_RENDER);
-                }
-                mHandler.postDelayed(this, ACCESSORY_BLUR_BACKSTOP_MS);
-            }
-        };
-        mBlurRecoveryRunnable = () -> {
-            if (!mSurfaces.isActivityVisible()) {
-                return;
-            }
-            ChromeSpec spec = mSurfaces.buildChromeSpec();
-            if (!spec.toolbarShown || !spec.blurEnabled) {
-                return;
-            }
-            if (!mSurfaces.isBlurHealthy(spec)) {
-                mLedger.markAllBackdropsDirty();
-            }
-            requestSync(SCOPE_BACKDROPS | SCOPE_ACCESSORY_RENDER);
+        mRenderSyncRunnable = () -> {
+            // The frame's commit is booked and applies the same spec a moment later: the render
+            // stays owed, and that commit runs it. Both ran between a finger's lift and the first
+            // frame of what it opened, 5 ms each (pong, 12-24).
+            if (mCommitPending) return;
+            runRenderSync(mSurfaces.buildChromeSpec());
         };
         // Every frost crop was cut from a frame that a clear destroys — and so was every wallpaper
         // sample the chrome's ink was measured from, so the two go stale together, always.
@@ -614,9 +489,9 @@ public final class ChromeRenderer {
      */
     public void redressFromState() {
         mInk.resetForRedress();
-        mLedger.markAllBackdropsDirty();
+        mLedger.markKeyboardStale();
         mLedger.markFrostDirty();
-        requestSync(SCOPE_BACKDROPS | SCOPE_KEYBOARD_BACKDROP | SCOPE_TOP_PANE_FROST
+        requestSync(SCOPE_KEYBOARD_BACKDROP | SCOPE_TERMINAL_FROST
             | SCOPE_APPLY_THIS_FRAME | SCOPE_ACCESSORY_RENDER);
     }
 
@@ -658,7 +533,7 @@ public final class ChromeRenderer {
     private boolean mExtraApplyRunning;
 
     /**
-     * A top-pane frost was asked for while the frame's commit was booked: the commit runs it after
+     * A terminal frost was asked for while the frame's commit was booked: the commit runs it after
      * its apply, unless the apply ran one itself, so the frame cuts the frost once.
      */
     private boolean mFrostOwedToCommit;
@@ -694,12 +569,11 @@ public final class ChromeRenderer {
 
     /**
      * A frame the worker finished has just been filed. Every surface that drew nothing for want of
-     * it takes it now: the accessory backdrops, the keyboard's, the top pane's frost and the
-     * terminal glass, then one coalesced render.
+     * it takes it now: the keyboard's and the terminal glass's frost, then one coalesced render.
      */
     private void onBlurFrameReady() {
         if (mDestroyed) return;
-        mLedger.markAllBackdropsDirty();
+        mLedger.markKeyboardStale();
         mLedger.markFrostDirty();
         mSurfaces.updateTerminalGlassFrost();
         // A band whose rows were read off a stand-in for want of this frame (the keyboard after a
@@ -707,7 +581,7 @@ public final class ChromeRenderer {
         // the render pass below happens to re-ask.
         java.util.Set<GlassBackdropCache.Band> stale = mInk.onBlurFrameReady();
         if (!stale.isEmpty()) mSurfaces.rejudgeBandInks(stale);
-        requestSync(SCOPE_BACKDROPS | SCOPE_KEYBOARD_BACKDROP | SCOPE_TOP_PANE_FROST
+        requestSync(SCOPE_KEYBOARD_BACKDROP | SCOPE_TERMINAL_FROST
             | SCOPE_ACCESSORY_RENDER);
     }
 
@@ -793,11 +667,8 @@ public final class ChromeRenderer {
         if ((scopes & SCOPE_WALLPAPER_BLUR_CACHE) != 0) {
             mBlurCache.clear();
         }
-        if ((scopes & SCOPE_DOCK_BACKDROP) != 0) {
-            mLedger.markDirty(SurfaceDirtyLedger.Backdrop.ACCESSORY);
-        }
         if ((scopes & SCOPE_KEYBOARD_BACKDROP) != 0) {
-            mLedger.markDirty(SurfaceDirtyLedger.Backdrop.IN_APP_KEYBOARD);
+            mLedger.markKeyboardStale();
         }
         if ((scopes & SCOPE_APPLY_THIS_FRAME) != 0) {
             if (foldsIntoRenderPass()) {
@@ -814,14 +685,14 @@ public final class ChromeRenderer {
                 scheduleCommit();
             }
         }
-        if ((scopes & SCOPE_TOP_PANE_FROST) != 0) {
+        if ((scopes & SCOPE_TERMINAL_FROST) != 0) {
             if (mCommitPending) {
                 // The frame's commit is booked and runs before this frame draws: the frost goes
                 // with it, cut once against what its apply leaves, rather than now and again
                 // after the apply moved the bands (5.5 ms of a drag frame on pong, twice).
                 mFrostOwedToCommit = true;
             } else if (!holdFrostForFirstFrame()) {
-                runTopPaneFrost();
+                runTerminalFrost();
             }
         }
         if ((scopes & SCOPE_ACCESSORY_RENDER) != 0) {
@@ -834,10 +705,6 @@ public final class ChromeRenderer {
                 mRenderSyncPending = true;
                 mHandler.post(mRenderSyncRunnable);
             }
-        }
-        if ((scopes & SCOPE_BLUR_HEALTH) != 0) {
-            restartBlurHeartbeat();
-            scheduleBlurRecovery();
         }
     }
 
@@ -867,13 +734,13 @@ public final class ChromeRenderer {
         ChromeShade.note(measured ? mInk.polarity() : ChromeShade.polarityOf(base), base);
     }
 
-    private void runTopPaneFrost() {
+    private void runTerminalFrost() {
         mFrostRanOnce = true;
         // Whatever pass was owed is this one: it cuts against the state as it is now.
         mFrostOwedToCommit = false;
-        Trace.beginSection("Frost.updateTopPane");
+        Trace.beginSection("Frost.updateTerminal");
         try {
-            mFrost.updateTopPane();
+            mFrost.updateTerminal();
         } finally {
             Trace.endSection();
         }
@@ -882,7 +749,7 @@ public final class ChromeRenderer {
     // ------------------------------------------------------- first-frame frost hold
 
     /**
-     * Whether this top-pane frost pass waits for the first frame's pre-draw instead of running now.
+     * Whether this terminal frost pass waits for the first frame's pre-draw instead of running now.
      *
      * <p>A cold start asked for the pass from onCreate, onStart, both onResumes and every apply
      * before anything was drawn — 6 to 19 ms each on Pong, nine of them ahead of the first frame,
@@ -906,11 +773,11 @@ public final class ChromeRenderer {
         if (mCommitPending) commit();
         if (mFrostHeld && !mFrames.isBeforeFirstFrame()) {
             mFrostHeld = false;
-            if (!mDestroyed) runTopPaneFrost();
+            if (!mDestroyed) runTerminalFrost();
         }
     }
 
-    /** True while a top-pane frost pass waits for the first frame. */
+    /** True while a terminal frost pass waits for the first frame. */
     boolean isFrostHeldForFirstFrame() {
         return mFrostHeld;
     }
@@ -985,7 +852,7 @@ public final class ChromeRenderer {
         // A frost asked for while this commit was booked, which its apply did not run itself.
         if (mFrostOwedToCommit) {
             mFrostOwedToCommit = false;
-            if (!holdFrostForFirstFrame()) runTopPaneFrost();
+            if (!holdFrostForFirstFrame()) runTerminalFrost();
         }
     }
 
@@ -1003,7 +870,7 @@ public final class ChromeRenderer {
      */
     public void onWallpaperChanged() {
         mBlurCache.clearForWallpaperChange();
-        requestSync(SCOPE_BACKDROPS | SCOPE_ACCESSORY_RENDER);
+        requestSync(SCOPE_ACCESSORY_RENDER);
     }
 
     /**
@@ -1023,7 +890,7 @@ public final class ChromeRenderer {
      */
     public void onArrangementChanged() {
         mBlurCache.dropIfSourceMoved();
-        mLedger.markAllBackdropsDirty();
+        mLedger.markKeyboardStale();
     }
 
     /**
@@ -1035,33 +902,27 @@ public final class ChromeRenderer {
      */
     public void onTrimMemory() {
         mBlurCache.clear();
-        mLedger.markAllBackdropsDirty();
+        mLedger.markKeyboardStale();
     }
 
     /**
-     * Drops every pending chrome pass — the frame's commit, the coalesced render, the blur backstop
-     * heartbeat and the short recovery retry. For the paths that are tearing the visible chrome
-     * down (onStop).
+     * Drops every pending chrome pass: the frame's commit and the coalesced render. For the paths
+     * that are tearing the visible chrome down (onStop).
      */
     public void cancelPendingWork() {
         unscheduleCommit();
         mFrostOwedToCommit = false;
         mHandler.removeCallbacks(mRenderSyncRunnable);
-        mHandler.removeCallbacks(mBlurHeartbeatRunnable);
-        mHandler.removeCallbacks(mBlurRecoveryRunnable);
         mRenderSyncPending = false;
         mRenderSyncAskedForItself = false;
     }
 
     /**
-     * The narrower cancel the in-place session recovery does: the pending render and the backstop
-     * heartbeat go, but the short recovery retry stays armed so a reset that lands mid-blur still
-     * gets its follow-up pass, and a commit already booked for this frame still lands — the
-     * activity stays on screen through a recovery.
+     * The narrower cancel the in-place session recovery does: the pending render goes, but a commit
+     * already booked for this frame still lands, as the activity stays on screen through a recovery.
      */
     public void cancelPendingRender() {
         mHandler.removeCallbacks(mRenderSyncRunnable);
-        mHandler.removeCallbacks(mBlurHeartbeatRunnable);
         mRenderSyncPending = false;
         mRenderSyncAskedForItself = false;
     }
@@ -1076,8 +937,6 @@ public final class ChromeRenderer {
             mBlurCache.abandonQueuedJobs();
         }
         unscheduleCommit();
-        mHandler.removeCallbacks(mBlurHeartbeatRunnable);
-        mHandler.removeCallbacks(mBlurRecoveryRunnable);
         mBlurCache.clear();
     }
 
@@ -1120,24 +979,6 @@ public final class ChromeRenderer {
     @NonNull
     public WallpaperFrostPainter frost() {
         return mFrost;
-    }
-
-    // ------------------------------------------------------------- blur health
-
-    private void restartBlurHeartbeat() {
-        mHandler.removeCallbacks(mBlurHeartbeatRunnable);
-        ChromeSpec spec = mSurfaces.buildChromeSpec();
-        if (mSurfaces.isActivityVisible() && spec.toolbarShown && spec.blurEnabled) {
-            mHandler.postDelayed(mBlurHeartbeatRunnable, ACCESSORY_BLUR_BACKSTOP_MS);
-        }
-    }
-
-    private void scheduleBlurRecovery() {
-        mHandler.removeCallbacks(mBlurRecoveryRunnable);
-        ChromeSpec spec = mSurfaces.buildChromeSpec();
-        if (mSurfaces.isActivityVisible() && spec.toolbarShown && spec.blurEnabled) {
-            mHandler.postDelayed(mBlurRecoveryRunnable, ACCESSORY_BLUR_RECOVERY_RETRY_MS);
-        }
     }
 
     /** How many Home pages' glass frames a Layered photo keeps a radius, by memory tier. */

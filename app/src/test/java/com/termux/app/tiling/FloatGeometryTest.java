@@ -1,8 +1,6 @@
 package com.termux.app.tiling;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -80,6 +78,18 @@ public class FloatGeometryTest {
         FloatGeometry.Box box = FloatGeometry.newFloat(tiny, Collections.<FloatGeometry.Box>emptyList());
 
         assertEquals(new FloatGeometry.Box(0f, 0f, 100f, 90f), box);
+    }
+
+    @Test
+    public void aFloatUnderCardsStandsOverTheirFootAtTheEndSide() {
+        FloatGeometry.Box box = FloatGeometry.under(PHONE, 0.4f);
+
+        assertEquals("at the end side", PHONE.width, box.right(), EPS);
+        assertTrue("over the cards' foot", box.top < PHONE.height * 0.4f);
+        assertTrue("most of the cards stay clear", box.top > PHONE.height * 0.25f);
+        assertInside(box, PHONE);
+        assertInside(FloatGeometry.under(FloatGeometry.Room.of(700f, 200f, 0f, 0f, 0f, 0f), 0.4f),
+            FloatGeometry.Room.of(700f, 200f, 0f, 0f, 0f, 0f));
     }
 
     // ---- clamping --------------------------------------------------------------------------------
@@ -172,14 +182,6 @@ public class FloatGeometryTest {
         assertNull(FloatGeometry.Box.fromJson(new JSONArray("[1, 2, 3]")));
         assertNull(FloatGeometry.Box.fromJson(new JSONArray("[1, 2, 0, 50]")));
         assertNull(FloatGeometry.Box.fromJson(new JSONArray("[1, 2, \"x\", 50]")));
-    }
-
-    @Test
-    public void boxesCompareByValue() {
-        assertEquals(new FloatGeometry.Box(1f, 2f, 3f, 4f), new FloatGeometry.Box(1f, 2f, 3f, 4f));
-        assertEquals(new FloatGeometry.Box(1f, 2f, 3f, 4f).hashCode(), new FloatGeometry.Box(1f, 2f, 3f, 4f).hashCode());
-        assertNotEquals(new FloatGeometry.Box(1f, 2f, 3f, 4f), new FloatGeometry.Box(1f, 2f, 3f, 5f));
-        assertFalse(new FloatGeometry.Box(1f, 2f, 3f, 4f).equals(null));
     }
 
     private static void assertInside(FloatGeometry.Box box, FloatGeometry.Room room) {

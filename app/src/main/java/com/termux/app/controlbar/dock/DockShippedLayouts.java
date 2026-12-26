@@ -39,15 +39,6 @@ public final class DockShippedLayouts {
         default void watch(@NonNull Runnable changed) {}
 
         /**
-         * Where status stands now ({@code StatusPlacement}); null when it cannot be told, which
-         * leaves the saved layouts as they are (the store's one-time step waits for the next start).
-         */
-        @Nullable
-        default String statusPlace() {
-            return null;
-        }
-
-        /**
          * The readings the older per-reading switches left on ({@code bar.show_*}): the shipped
          * status row and an older layout's readings cluster hold these. Every one by default.
          */
@@ -101,12 +92,6 @@ public final class DockShippedLayouts {
         TERMUX_APP.KEY_TRMX_BAR_READING, TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, TERMUX_APP.KEY_USE_AS,
         TERMUX_APP.KEY_TRMX_DRAWER_TOOL)));
 
-    /**
-     * Which install's new default Docks were adopted ({@link Source#newSetsDue}); raised only for
-     * another one-time replacement of every Dock.
-     */
-    static final int NEW_SETS = 1;
-
     private DockShippedLayouts() {}
 
     /** The shipped layouts for Use as ({@code terminalOnly}), the status place and the two switches. */
@@ -120,7 +105,21 @@ public final class DockShippedLayouts {
     @NonNull
     public static DockLayouts derive(@NonNull UseAs useAs, @Nullable String place, boolean drawerTool,
                                      boolean azCarried) {
-        return DockLayoutDefaults.sets(useAs, place == null ? StatusPlacement.TOP : place, drawerTool, azCarried);
+        return derive(DockLayoutDefaults.FIRST_SETS, useAs, place, drawerTool, azCarried);
+    }
+
+    /** {@link #derive}, out of the {@code sets} this install adopted. */
+    @NonNull
+    public static DockLayouts derive(int sets, @NonNull UseAs useAs, @Nullable String place, boolean drawerTool,
+                                     boolean azCarried) {
+        return DockLayoutDefaults.sets(sets, useAs, place == null ? StatusPlacement.TOP : place, drawerTool, azCarried);
+    }
+
+    /** The sets this device's install adopted. */
+    public static int adoptedSets(@NonNull Context context) {
+        return context.getSharedPreferences(
+            TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE)
+            .getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, 0);
     }
 
     /**
@@ -148,7 +147,7 @@ public final class DockShippedLayouts {
         public DockLayouts layouts() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return derive(false, StatusPlacement.TOP, false, false);
-            return derive(UseAs.read(preferences.getUseAs()),
+            return derive(adoptedSets(mApp), UseAs.read(preferences.getUseAs()),
                 preferences.getTrmxBarStatusPlace(),
                 preferences.isTrmxDrawerToolShown(), false);
         }
@@ -168,7 +167,7 @@ public final class DockShippedLayouts {
 
         @Override
         public boolean newSetsDue() {
-            return file().getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, 0) < NEW_SETS;
+            return adoptedSets(mApp) < DockLayoutDefaults.FIRST_SETS;
         }
 
         @Override
@@ -180,7 +179,10 @@ public final class DockShippedLayouts {
                 preferences.setTrmxBarStatusPlace(StatusPlacement.TOP, StatusPlacement.TOP);
             }
             preferences.setTrmxDrawerToolShown(false);
-            file.edit().putInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, NEW_SETS).apply();
+            // The newest sets are drawn for the look a new install starts on: one that keeps an
+            // older look takes the first.
+            int sets = Math.max(DockLayoutDefaults.FIRST_SETS, file.getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS_SHIPPED, 0));
+            file.edit().putInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, sets).apply();
         }
 
         @NonNull
@@ -195,13 +197,6 @@ public final class DockShippedLayouts {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return null;
             return new DockSwitchPolicy.Switches(preferences.isTrmxDrawerToolShown());
-        }
-
-        @Nullable
-        @Override
-        public String statusPlace() {
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
-            return preferences == null ? null : preferences.getTrmxBarStatusPlace();
         }
 
         @NonNull

@@ -13,6 +13,10 @@ and a tile. "Swipe on the Dock to move" was built but shipped switched off.
 
 ## The gestures
 
+> Since 2026-12-23 a swipe on the Dock drags the screen instead of flicking one pane
+> ([dock-drag-navigation](dock-drag-navigation-2026-12-23.md)). The four-arrow button's flick, and
+> Directional swipes, still follow the tables below.
+
 | You do | Where | What happens |
 |---|---|---|
 | Flick | Anywhere on the Dock outside the apps row, and on the four-arrow button | The focus moves one pane that way. One flick is one step. |

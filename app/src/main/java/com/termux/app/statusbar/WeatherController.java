@@ -14,6 +14,7 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
 
 import com.termux.R;
@@ -307,6 +308,14 @@ public final class WeatherController {
         syncPlace(place);
         register();
         startFetch(place);
+    }
+
+    /** Another place was picked: everything showing the weather asks for the new place's. Main thread. */
+    public static void placeChanged() {
+        for (WeakReference<WeatherController> ref : new ArrayList<>(sLive)) {
+            WeatherController c = ref.get();
+            if (c != null) c.forceRefresh();
+        }
     }
 
     /** The surface is gone: stop being handed fetch results until the next refresh. */
@@ -928,30 +937,30 @@ public final class WeatherController {
      * is a rate, not a different sky.
      */
     enum Condition {
-        CLEAR("Clear", 0),
-        MAINLY_CLEAR("Mainly clear", 1),
-        PARTLY_CLOUDY("Partly cloudy", 2),
-        OVERCAST("Overcast", 3),
-        FOG("Fog", 45),
-        RIME_FOG("Fog", 48),
-        DRIZZLE("Drizzle", 51, 53, 55),
-        FREEZING_DRIZZLE("Drizzle", 56, 57),
-        RAIN("Rain", 61, 63, 65),
-        FREEZING_RAIN("Rain", 66, 67),
-        SNOW("Snow", 71, 73, 75),
-        SNOW_GRAINS("Snow", 77),
+        CLEAR(R.string.weather_condition_clear, 0),
+        MAINLY_CLEAR(R.string.weather_condition_mainly_clear, 1),
+        PARTLY_CLOUDY(R.string.weather_condition_partly_cloudy, 2),
+        OVERCAST(R.string.weather_condition_overcast, 3),
+        FOG(R.string.weather_condition_fog, 45),
+        RIME_FOG(R.string.weather_condition_fog, 48),
+        DRIZZLE(R.string.weather_condition_drizzle, 51, 53, 55),
+        FREEZING_DRIZZLE(R.string.weather_condition_drizzle, 56, 57),
+        RAIN(R.string.weather_condition_rain, 61, 63, 65),
+        FREEZING_RAIN(R.string.weather_condition_rain, 66, 67),
+        SNOW(R.string.weather_condition_snow, 71, 73, 75),
+        SNOW_GRAINS(R.string.weather_condition_snow, 77),
         /** Rain showers fall from broken cloud, not an overcast lid. */
-        SHOWERS("Showers", 80, 81, 82),
-        SNOW_SHOWERS("Snow showers", 85, 86),
-        THUNDERSTORM("Thunderstorm", 95),
-        THUNDERSTORM_HAIL("Thunderstorm with hail", 96, 99),
+        SHOWERS(R.string.weather_condition_showers, 80, 81, 82),
+        SNOW_SHOWERS(R.string.weather_condition_snow_showers, 85, 86),
+        THUNDERSTORM(R.string.weather_condition_thunderstorm, 95),
+        THUNDERSTORM_HAIL(R.string.weather_condition_thunderstorm_hail, 96, 99),
         /** An unknown code is not "cloudy": it gets no label. */
-        UNKNOWN("\u2014");
+        UNKNOWN(R.string.weather_condition_unknown);
 
-        @NonNull final String label;
+        @StringRes final int label;
         @NonNull final int[] codes;
 
-        Condition(@NonNull String label, int... codes) {
+        Condition(@StringRes int label, int... codes) {
             this.label = label;
             this.codes = codes;
         }
@@ -966,7 +975,7 @@ public final class WeatherController {
     }
 
     @NonNull
-    public static String describe(int code) {
-        return Condition.forCode(code).label;
+    public static String describe(@NonNull Context context, int code) {
+        return context.getString(Condition.forCode(code).label);
     }
 }

@@ -153,83 +153,6 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(3, repository.records().size());
     }
 
-    @Test public void removeFromFolderPutsTheAppOnThePageInFront() {
-        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = wall(memory);
-        assertNotNull(repository.mergeIntoFolder(-1, -2, "Folder"));
-        LauncherWidgetRecord mail = repository.addApp(MAIL, 0, label("Mail"));
-        assertNotNull(repository.mergeIntoFolder(mail.appWidgetId, -2, "Folder"));
-
-        LauncherWidgetRecord placed = repository.removeFromFolder(-2, MAIL.stableId(), 0);
-        assertNotNull(placed);
-        assertTrue(placed.isApp());
-        assertEquals(0, placed.page);
-        assertEquals("Mail", placed.appLabel());
-        assertEquals(MAIL.stableId(), placed.appRef().stableId());
-        LauncherWidgetRecord folder = repository.get(-2);
-        assertTrue(folder.isFolder());
-        assertEquals(2, folder.folderApps().size());
-    }
-
-    @Test public void moveInFolderKeepsTheNewOrderInOneCommitAndOnDisk() {
-        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = wall(memory);
-        assertNotNull(repository.mergeIntoFolder(-1, -2, "Folder"));
-        LauncherWidgetRecord mail = repository.addApp(MAIL, 0, label("Mail"));
-        assertNotNull(repository.mergeIntoFolder(mail.appWidgetId, -2, "Folder"));
-        // Clock, Maps, Mail.
-        long before = repository.revision();
-
-        assertTrue(repository.moveInFolder(-2, MAIL.stableId(), 0));
-        assertEquals("one commit", before + 1, repository.revision());
-        LauncherWidgetRecord folder = repository.get(-2);
-        assertEquals(MAIL.stableId(), folder.folderApps().get(0).stableId());
-        assertEquals(CLOCK.stableId(), folder.folderApps().get(1).stableId());
-        assertEquals(MAPS.stableId(), folder.folderApps().get(2).stableId());
-
-        LauncherWidgetRecord read = new LauncherWidgetRepository(memory).get(-2);
-        assertEquals("the order survives a restart", MAIL.stableId(),
-            read.folderApps().get(0).stableId());
-        assertEquals(MAPS.stableId(), read.folderApps().get(2).stableId());
-
-        String stored = memory.value;
-        assertTrue("already there", repository.moveInFolder(-2, MAIL.stableId(), 0));
-        assertFalse("past the end", repository.moveInFolder(-2, MAIL.stableId(), 3));
-        assertFalse("not in it", repository.moveInFolder(-2, "nothing", 0));
-        assertFalse("not a folder", repository.moveInFolder(7, MAIL.stableId(), 0));
-        assertEquals(stored, memory.value);
-    }
-
-    @Test public void removingOneOfTwoLeavesTheOtherAppsIconInTheFoldersCell()
-        throws Exception {
-        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = wall(memory);
-        LauncherWidgetRecord folder = repository.mergeIntoFolder(-1, -2, "Folder");
-        long before = repository.revision();
-
-        LauncherWidgetRecord placed = repository.removeFromFolder(-2, MAPS.stableId(), 0);
-        assertNotNull(placed);
-        assertEquals("one commit", before + 1, repository.revision());
-        LauncherWidgetRecord left = repository.get(-2);
-        assertTrue("the folder is Clock's icon again", left.isApp());
-        assertEquals(CLOCK.stableId(), left.appRef().stableId());
-        assertEquals("Clock", left.appLabel());
-        assertEquals(folder.cell, left.cell);
-        assertEquals(MAPS.stableId(), placed.appRef().stableId());
-        assertFalse(placed.cell.equals(left.cell));
-        assertEquals(6, new JSONObject(memory.value).optInt("version"));
-    }
-
-    @Test public void removeOfAnAppNotThereChangesNothing() {
-        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = wall(memory);
-        assertNotNull(repository.mergeIntoFolder(-1, -2, "Folder"));
-        String before = memory.value;
-        assertNull(repository.removeFromFolder(-2, MAIL.stableId(), 0));
-        assertNull("not a folder", repository.removeFromFolder(7, MAIL.stableId(), 0));
-        assertEquals(before, memory.value);
-    }
-
     /** A folder off the dock keeps what it carries (FolderTransfer's options) through a reload. */
     @Test public void aDockFoldersOptionsSurviveAReload() {
         WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
@@ -275,27 +198,6 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(2, repository.pageCount());
         assertNull("a folder of no app is refused",
             repository.addFolder("None", java.util.Collections.emptyList(), 0, null));
-    }
-
-    @Test public void aFullPageInFrontSendsTheRemovedAppToANewPage() {
-        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
-        assertTrue(repository.setGridDefinition(new WidgetGridDefinition(1, 2)));
-        assertNotNull(repository.addApp(MAPS, 0, label("Maps")));
-        assertNotNull(repository.addApp(CLOCK, 0, label("Clock")));
-        assertNotNull(repository.mergeIntoFolder(-1, -2, "Folder"));
-        // The cell Maps left takes Mail, so the one page is full again.
-        LauncherWidgetRecord mail = repository.addApp(MAIL, 0, label("Mail"));
-        assertNotNull(mail);
-        assertEquals(0, mail.page);
-        assertEquals(1, repository.pageCount());
-
-        LauncherWidgetRecord placed = repository.removeFromFolder(-2, MAPS.stableId(), 0);
-        assertNotNull(placed);
-        assertEquals("a new page after the last, in the same commit", 1, placed.page);
-        assertEquals(2, repository.pageCount());
-        assertTrue("the folder is Clock's icon again", repository.get(-2).isApp());
-        assertEquals(0, repository.get(-2).page);
     }
 
     @Test public void renameTrimsAndFallsBack() {
@@ -376,38 +278,4 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(4, new JSONObject(memory.value).getInt("version"));
     }
 
-    @Test public void anAppCarriedOutOfATwoAppFolderGoesBackAndTheFolderReturns() {
-        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = wall(memory);
-        LauncherWidgetRecord folder = repository.mergeIntoFolder(-1, -2, "Folder");
-        assertNotNull(folder);
-        LauncherWidgetRecord placed = repository.removeFromFolder(folder.appWidgetId,
-            MAPS.stableId(), 0);
-        assertNotNull(placed);
-        assertTrue("dissolved into Clock's icon", repository.get(folder.appWidgetId).isApp());
-
-        assertTrue(repository.restoreFolder(folder, placed.appWidgetId, MAPS.stableId()));
-        LauncherWidgetRecord back = repository.get(folder.appWidgetId);
-        assertTrue(back.isFolder());
-        assertEquals(folder.cell, back.cell);
-        assertEquals(folder.page, back.page);
-        assertEquals(CLOCK.stableId(), back.folderApps().get(0).stableId());
-        assertEquals(MAPS.stableId(), back.folderApps().get(1).stableId());
-        assertNull("the carried icon went", repository.get(placed.appWidgetId));
-    }
-
-    @Test public void aFolderChangedSinceTheCarryIsNotPutBack() {
-        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
-        LauncherWidgetRepository repository = wall(memory);
-        LauncherWidgetRecord folder = repository.mergeIntoFolder(-1, -2, "Folder");
-        LauncherWidgetRecord placed = repository.removeFromFolder(folder.appWidgetId,
-            MAPS.stableId(), 0);
-        assertNotNull(placed);
-        assertTrue(repository.removeRecord(folder.appWidgetId));
-        long revision = repository.revision();
-
-        assertFalse(repository.restoreFolder(folder, placed.appWidgetId, MAPS.stableId()));
-        assertEquals(revision, repository.revision());
-        assertNotNull("the icon stays where it was placed", repository.get(placed.appWidgetId));
-    }
 }

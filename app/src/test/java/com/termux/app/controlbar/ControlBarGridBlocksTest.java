@@ -63,7 +63,6 @@ public class ControlBarGridBlocksTest {
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { heard.add("held app " + index); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
             @Override public void onDockAct(@NonNull DockAct act, boolean hold) { heard.add("act " + act.value()); }
             @Override public boolean onAzRaise(float downRawX) { heard.add("az raise"); return true; }
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
@@ -364,6 +363,40 @@ public class ControlBarGridBlocksTest {
         assertTrue("the last item ends before the curve", last.drawn.right < last.rect.right);
     }
 
+    /** A bar draws again for the readings its own items show, not for each one that moves. */
+    @Test public void aBarRedrawsOnlyForTheReadingsItShows() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.setItems(true);
+        glyphs.update(10, 20, 30, false, "21\u00b0");
+        view.setReadingGlyphs(glyphs);
+        com.termux.app.statusbar.WeatherController.Weather weather = new com.termux.app.statusbar.WeatherController.Weather();
+        weather.valid = true;
+        weather.currentCode = 0;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, now));
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.WEATHER, 2, 3)));
+        rows.add(shippedAppsRow());
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
+        android.graphics.Canvas canvas = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+            view.getWidth(), view.getHeight(), android.graphics.Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        assertFalse("drawn", view.isDirty());
+
+        glyphs.update(55, 66, 29, true, "21\u00b0");
+        view.setReadingGlyphs(glyphs);
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, now));
+        assertFalse("no processor here, and the same weather again", view.isDirty());
+
+        glyphs.update(55, 66, 29, true, "22\u00b0");
+        view.setReadingGlyphs(glyphs);
+        assertTrue("another temperature", view.isDirty());
+        view.draw(canvas);
+        weather.currentCode = 61;
+        view.setDockWeather(DockWeather.of(view.getContext(), weather, false, now));
+        assertTrue("another sky", view.isDirty());
+    }
+
     /** The line scale of each of three one-cell readings drawn, then 1 when they drop their unit. */
     private float[] narrowReadingsScales(boolean grouped) {
         ReadingGlyphs glyphs = new ReadingGlyphs();
@@ -623,6 +656,21 @@ public class ControlBarGridBlocksTest {
         show(deck, shipped, ControlBarFront.home(1, 0));
         tap(pin.centerX(), pin.centerY());
         assertEquals(Collections.singletonList("app 0"), heard);
+    }
+
+    /** An icon dragged on edit mode's miniature passes over the Dock and is not dropped into it. */
+    @Test public void theDeckTakesNoIconWhileItIsEdited() {
+        activity.setContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 200));
+        pins(3);
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 5), key("esc", 5)));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(1, 0));
+        assertTrue(view.deckTakes());
+
+        view.setEditing(true);
+        assertFalse(view.deckTakes());
+        view.setEditing(false);
+        assertTrue(view.deckTakes());
     }
 
     @Test public void narrowDeckRejectsDropsOverAdjacentCells() {

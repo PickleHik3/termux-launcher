@@ -90,10 +90,6 @@ public final class FieldIntake implements TerminalKeyEventHandler.KeyValueInterc
         mFieldEditor = new FieldEditor(clipboard);
     }
 
-    public boolean isActive() {
-        return mEditor.isActive();
-    }
-
     /** A new edit begins (a rename, a find, the palette opening): undo history and select all go. */
     public void reset() {
         mFieldEditor.reset();

@@ -14,7 +14,7 @@ import com.termux.R;
  * no longer offers it while the records placed under it keep loading.
  */
 public enum BuiltinWidgetKind {
-    /** The one Clock, on eight faces; {@code clock.analog} and {@code clock.digital} open as it. */
+    /** The one Clock, on nine faces; {@code clock.analog} and {@code clock.digital} open as it. */
     CLOCK("clock", R.string.builtin_widget_clock, 2, 1,
         BuiltinWidgetSpan.ONE_BY_ONE, BuiltinWidgetSpan.FOUR_BY_TWO, R.string.builtin_widget_clock_description),
     /** The first look of the day, drawn Bare: the date and the weather, then one thing that matters. */

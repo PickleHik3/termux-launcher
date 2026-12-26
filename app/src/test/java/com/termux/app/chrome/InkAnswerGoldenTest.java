@@ -8,7 +8,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
-import com.termux.app.wall.pageswitch.PageBarGlass;
+import com.termux.app.launcher.drawer.AppDrawerPillGlass;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -74,14 +74,13 @@ public class InkAnswerGoldenTest {
                         out.append("home card ").append(dark ? "dark" : "day")
                             .append(glassWorn ? " glass " : " solid ").append(body(card))
                             .append('\n');
-                        WidgetBody.Answer wellBody = new WidgetBody.Answer();
-                        PageBarGlass.Ink well = new PageBarGlass.Ink();
-                        PageBarGlass.solveWell(context, source(ink(dim, base, wallpaper)),
-                            new Rect(RECT), glassWorn, tint, 0xFF345CA8, 0.3f, 0.7f, dark,
-                            wellBody, well);
-                        out.append("page bar ").append(dark ? "floor" : "bare")
-                            .append(glassWorn ? " glass " : " solid ").append(well(well))
-                            .append(" body ").append(body(wellBody)).append('\n');
+                        if (dark) continue;
+                        WidgetBody.Answer pillBody = new WidgetBody.Answer();
+                        AppDrawerPillGlass.Ink pill = new AppDrawerPillGlass.Ink();
+                        AppDrawerPillGlass.solveOnGlass(context, source(ink(dim, base, wallpaper)),
+                            new Rect(RECT), glassWorn, tint, 0xFF345CA8, pillBody, pill);
+                        out.append("drawer pill").append(glassWorn ? " glass " : " solid ")
+                            .append(pill(pill)).append(" body ").append(body(pillBody)).append('\n');
                     }
                 }
             }
@@ -135,9 +134,9 @@ public class InkAnswerGoldenTest {
     }
 
     @NonNull
-    private static String well(@NonNull PageBarGlass.Ink w) {
+    private static String pill(@NonNull AppDrawerPillGlass.Ink w) {
         return String.format(Locale.ROOT,
-            "ground %08X veil %08X ink %08X other %08X accent %08X wellDark %b bodyKept %b",
-            w.ground, w.veil, w.ink, w.other, w.accent, w.wellDark, w.bodyKept);
+            "ground %08X veil %08X ink %08X other %08X accent %08X bodyKept %b",
+            w.ground, w.veil, w.ink, w.other, w.accent, w.bodyKept);
     }
 }

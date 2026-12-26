@@ -2,7 +2,6 @@
 <resources>
     <!-- The status popover (#494): a tab per reading of the status group. -->
     <string name="status_popover">Status</string>
-    <string name="status_popover_tab">%1$s tab</string>
 
     <string name="status_popover_cpu_in_use">CPU utilization</string>
     <string name="status_popover_temperature">Temperature</string>
@@ -24,7 +23,6 @@
     <string name="status_popover_charge_rate">Charge rate</string>
     <string name="status_popover_power_source">Power source</string>
     <string name="status_popover_now">Current weather</string>
-    <string name="status_popover_condition">Sky</string>
     <string name="status_popover_condition_feels">%1$s · Feels like %2$s</string>
     <string name="status_popover_high_low">High / Low</string>
     <string name="status_popover_feels_like">Feels like</string>

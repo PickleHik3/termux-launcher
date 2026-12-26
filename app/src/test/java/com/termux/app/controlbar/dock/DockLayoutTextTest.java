@@ -80,7 +80,7 @@ public class DockLayoutTextTest {
             DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(onTop)))), kept);
     }
 
-    /** Terminal Home screen's set, whose tool group stands off the cell grid, comes back exactly. */
+    /** Terminal first's set, whose tool group stands off the cell grid, comes back exactly. */
     @org.junit.Test
     public void terminalHomeScreensSetRoundTrips() {
         for (String at : Arrays.asList(com.termux.app.controlbar.StatusPlacement.TOP,

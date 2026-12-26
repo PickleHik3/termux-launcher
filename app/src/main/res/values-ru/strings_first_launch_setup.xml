@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_setup_gui_title">Приложения Linux</string>
+    <string name="first_setup_gui_line">Настольные приложения, каждое в своём окне</string>
+    <string name="first_setup_linux_app">%1$s (%2$s)</string>
+    <string name="first_setup_linux_more">Другие варианты</string>
+    <string name="first_setup_linux_on_the_way">Устанавливается. Нажмите, чтобы посмотреть</string>
+    <string name="first_setup_linux_account">Для %1$s нужны имя пользователя и пароль. Нажмите «Другие варианты», чтобы установить.</string>
+    <string name="first_setup_key_pasted">Ключ вставлен, оканчивается на %1$s. Нажмите, чтобы вставить другой.</string>
+    <string name="first_setup_key_page">Где взять бесплатный ключ</string>
+    <string name="first_setup_unavailable_models">Телефон не может запускать модели.</string>
+    <string name="first_setup_installed_note">Установлено</string>
+    <string name="first_setup_installed">Уже настроено.</string>
+    <string name="install_title_first_setup">Первая настройка</string>
+</resources>

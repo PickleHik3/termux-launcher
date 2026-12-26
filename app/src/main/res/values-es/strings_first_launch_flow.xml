@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flow_progress">%1$d / %2$d</string>
+    <string name="flow_progress_spoken">Paso %1$d de %2$d: %3$s</string>
+    <string name="flow_terminal_preparing">Preparando la terminal…</string>
+    <string name="flow_terminal_failed">La terminal no está lista</string>
+    <string name="flow_try_again">Reintentar</string>
+    <string name="flow_details">Detalles</string>
+
+    <string name="flow_welcome_title">Tu terminal,\n<i>en tu Inicio</i></string>
+    <string name="flow_use_as_title">Usar <i>como</i></string>
+    <string name="flow_use_as_home_line_up">Al ir a Inicio ves tus apps y widgets. Desliza hacia arriba en el Dock para abrir tus terminales.</string>
+    <string name="flow_use_as_home_line_down">Al ir a Inicio ves tus apps y widgets. Desliza hacia abajo en el Dock para abrir tus terminales.</string>
+    <string name="flow_use_as_terminal_home_line_up">Al ir a Inicio ves tus terminales. Desliza hacia arriba en el Dock para ver tus apps y widgets.</string>
+    <string name="flow_use_as_terminal_home_line_down">Al ir a Inicio ves tus terminales. Desliza hacia abajo en el Dock para ver tus apps y widgets.</string>
+    <string name="flow_use_as_terminal_line">Conserva tu launcher actual. Abre Trmx como cualquier otra app.</string>
+
+    <string name="flow_text_name">Texto de la terminal</string>
+    <string name="flow_text_title">Texto <i>de la terminal</i></string>
+    <string name="flow_text_value">%1$s, %2$d\u00A0dp</string>
+    <string name="flow_text_download">Trmx descargará esta fuente (%1$s) después de la configuración. Hasta entonces, las terminales usarán %2$s.</string>
+
+    <string name="flow_ai_name">IA</string>
+    <string name="flow_ai_title">Opciones <i>de IA</i></string>
+    <string name="flow_ai_line">Haz preguntas, corrige el texto dictado y ordena tus apps con IA.</string>
+    <string name="flow_ai_phone">En este teléfono</string>
+    <string name="flow_ai_phone_line">Funciona gratis en tu teléfono. Trmx descargará %1$s después de la configuración.</string>
+    <string name="flow_ai_phone_here">Funciona gratis en tu teléfono. No hace falta descargar nada.</string>
+    <string name="flow_ai_phone_memory">Este teléfono no tiene memoria suficiente para ejecutar la IA.</string>
+    <string name="flow_ai_key">Usar una clave de API</string>
+    <string name="flow_ai_key_line">Elige Groq, OpenRouter, NVIDIA o Google. El proveedor recibe tus solicitudes, incluida la lista de apps para ordenarlas.</string>
+    <string name="flow_ai_key_paste">Pegar tu clave de API</string>
+    <string name="flow_ai_none">Ahora no</string>
+    <string name="flow_ai_none_line">Puedes configurar la IA más tarde en Ajustes.</string>
+    <string name="flow_ai_none_line_download">Omite la descarga de la IA. Puedes configurarla más tarde en Ajustes.</string>
+    <string name="flow_ai_foot">Dictado y Leer en voz alta pueden funcionar en tu teléfono. Si hace falta descargar algo, Trmx pregunta antes.</string>
+    <string name="flow_linux_on">Activado</string>
+    <string name="flow_linux_off">Desactivado</string>
+    <string name="flow_linux_installing">Instalando</string>
+    <string name="flow_linux_install">Instalar al terminar la configuración</string>
+
+    <string name="flow_look_own">El tuyo</string>
+    <string name="flow_wallpaper_photo">Foto</string>
+    <string name="flow_wallpaper_own">El tuyo</string>
+    <string name="flow_wallpaper_phone">Teléfono</string>
+    <string name="flow_dock_name">Dock</string>
+    <string name="flow_dock_none">Ninguna app fijada</string>
+    <string name="flow_dock_home">Tarjetas y una terminal</string>
+    <string name="flow_dock_home_line">La fecha, el tiempo o un reloj y una terminal flotante en tu primera página de Inicio. Allí puedes moverlos o quitarlos.</string>
+    <string name="flow_dock_pinned">Apps fijadas</string>
+    <string name="flow_dock_add">Añadir una app</string>
+    <string name="flow_dock_earlier">Mover %1$s hacia delante</string>
+    <string name="flow_dock_later">Mover %1$s hacia atrás</string>
+    <string name="flow_dock_remove">Soltar %1$s</string>
+    <string name="flow_dock_foot">Las apps fijadas se quedan donde las pones. Las frecuentes van aparte y cambian según usas el teléfono.</string>
+
+    <string name="flow_extras_name">Extras</string>
+    <string name="flow_extras_line">Nada de esto hace falta para empezar. Más tarde lo tienes todo en Ajustes.</string>
+    <string name="flow_extras_none">Ninguno</string>
+    <string name="flow_extras_sleep">Doble toque para apagar</string>
+    <string name="flow_extras_sleep_line">Toca dos veces una parte vacía de Inicio para apagar la pantalla.</string>
+    <string name="flow_access_sleep_line">Activa Trmx en Accesibilidad. Solo se usa para apagar la pantalla y abrir el panel de notificaciones.</string>
+
+    <string name="flow_review_title">Revisa la <i>configuración</i></string>
+    <string name="flow_review_title_preparing">Preparando tu <i>terminal</i></string>
+    <string name="flow_review_title_failed">No se pudo configurar <i>la terminal</i></string>
+    <string name="flow_review_title_unsupported">Terminal <i>no disponible</i></string>
+    <string name="flow_review_preparing_home">Ya puedes abrir Inicio y empezar una terminal cuando termine la configuración.</string>
+    <string name="flow_review_preparing">Podrás continuar cuando termine la configuración.</string>
+    <string name="flow_review_failed_home">Inicio sigue funcionando. Inténtalo de nuevo ahora o más tarde.</string>
+    <string name="flow_review_failed">Revisa la conexión y el espacio libre y vuelve a intentarlo.</string>
+    <string name="flow_review_unsupported">Este teléfono no puede ejecutar la terminal. Toca Detalles para saber por qué.</string>
+    <string name="flow_review_foot">Puedes cambiar estas opciones más tarde en Ajustes.</string>
+    <string name="flow_review_access">Acceso para las funciones elegidas</string>
+    <string name="flow_review_home_app_line">Al ir a Inicio se abre otro launcher.</string>
+    <string name="flow_review_choose">Elegir app</string>
+    <string name="flow_review_open_home">Abrir Inicio</string>
+    <string name="flow_review_open_terminal">Abrir terminal</string>
+    <string name="flow_review_open_anyway">Abrir de todos modos</string>
+    <string name="setup_progress_waits_terminal">%1$s espera a la terminal</string>
+
+    <plurals name="flow_dock_count">
+        <item quantity="one">%d app fijada</item>
+        <item quantity="many">%d de apps fijadas</item>
+        <item quantity="other">%d apps fijadas</item>
+    </plurals>
+    <plurals name="flow_extras_count">
+        <item quantity="one">%d añadido</item>
+        <item quantity="many">%d de añadidos</item>
+        <item quantity="other">%d añadidos</item>
+    </plurals>
+</resources>

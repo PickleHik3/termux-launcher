@@ -18,9 +18,7 @@ import java.util.List;
 
 /**
  * The palette's rows that depend on the place in front, read from {@link CommandPaletteTrmxHost}
- * on every open: Home's own rows while Home is in front, and a jump row per open pane: the Trmx
- * desktop's, or on v1's wall the current session's windows and its Home floats. Off Trmx Home is v1's wall, so its rows also reach the Terminal page and the Home
- * floats; under Trmx those are panes, which the jump rows and the registry's pane rows cover.
+ * on every open: Home's own rows while Home is in front, and a jump row per open pane.
  *
  * <p>These rows run through the host, under {@code home.*} and {@code palette.window} names the
  * registry does not know and the dispatcher is never asked to run ({@link #runHostRow}). Pure, so
@@ -32,8 +30,6 @@ public final class CommandPalettePlaceRows {
     static final String CATEGORY_HOME = "home";
     static final String CATEGORY_WINDOWS = "windows";
 
-    static final String TOOL_OPEN_TERMINAL_HERE = "home.open_terminal_here";
-    static final String TOOL_GO_TO_TERMINAL = "home.go_to_workspace";
     static final String TOOL_ADD_WIDGET = "home.add_widget";
     /** A window's jump row; carries {@code window_id}. */
     static final String TOOL_FOCUS_WINDOW = "palette.window";
@@ -42,8 +38,7 @@ public final class CommandPalettePlaceRows {
     }
 
     /**
-     * The rows the place in front adds: Home's (Open terminal here and Go to Terminal on v1's wall;
-     * Add widget either way) while Home is in front, then a jump row
+     * The rows the place in front adds: Home's (Add widget) while Home is in front, then a jump row
      * per open window.
      */
     @NonNull
@@ -51,55 +46,29 @@ public final class CommandPalettePlaceRows {
                                                  @NonNull CommandPaletteTrmxHost host) {
         List<CommandPaletteFilter.Entry> out = new ArrayList<>();
         if (host.homeInFront()) {
-            if (!host.desktopOn()) {
-                out.add(homeRow(context, TOOL_OPEN_TERMINAL_HERE, R.string.palette_home_open_terminal,
-                    R.string.palette_home_open_terminal_hint));
-                out.add(homeRow(context, TOOL_GO_TO_TERMINAL, R.string.palette_home_go_to_terminal,
-                    R.string.palette_home_go_to_terminal_hint));
-            }
             out.add(homeRow(context, TOOL_ADD_WIDGET, R.string.widget_add,
                 R.string.palette_home_add_widget_hint));
         }
         for (CommandPaletteTrmxHost.Window window : host.windows()) {
             JSONObject arguments = new JSONObject();
-            switch (window.kind) {
-                case SESSION:
-                    put(arguments, "index", window.place);
-                    out.add(row(LauncherToolRegistry.TOOL_WINDOW_SELECT, window.title,
-                        context.getString(window.focused ? R.string.palette_jump_window_current
-                            : R.string.palette_jump_window, window.workspace),
-                        arguments, CATEGORY_WINDOWS));
-                    break;
-                default:
-                    put(arguments, "window_id", window.id);
-                    out.add(row(TOOL_FOCUS_WINDOW, window.title,
-                        context.getString(window.focused ? R.string.palette_window_row_current
-                            : R.string.palette_window_row, window.workspace),
-                        arguments, CATEGORY_WINDOWS));
-            }
+            put(arguments, "window_id", window.id);
+            out.add(row(TOOL_FOCUS_WINDOW, window.title,
+                context.getString(window.focused ? R.string.palette_window_row_current
+                    : R.string.palette_window_row, window.workspace),
+                arguments, CATEGORY_WINDOWS));
         }
         return out;
     }
 
     /**
-     * Whether a key typed on Home opens the palette with it: on Home with its keyboard always on,
-     * nothing open, no Home float holding the typing, and text that starts with something visible
-     * (a space or a control character is the caller's to handle, never a query's first character).
+     * Whether a key typed on Home opens the palette with it, as a launcher's search does: Home in
+     * front, nothing open, no Home float holding the typing, and text that starts with something
+     * visible (a space or a control character is the caller's to handle, never a query's first
+     * character).
      */
-    public static boolean typingOpens(boolean onHome, boolean alwaysOn, boolean paletteOpen,
-                                      boolean floatHasFocus, @Nullable String text) {
-        return typingOpens(false, onHome, alwaysOn, paletteOpen, floatHasFocus, text);
-    }
-
-    /**
-     * {@link #typingOpens(boolean, boolean, boolean, boolean, String)} with the Trmx desktop: there
-     * Home has no terminal of its own to type into, so a key typed on it opens the palette whether
-     * or not its keyboard is always on, as a launcher's search does.
-     */
-    public static boolean typingOpens(boolean trmx, boolean onHome, boolean alwaysOn,
-                                      boolean paletteOpen, boolean floatHasFocus,
+    public static boolean typingOpens(boolean onHome, boolean paletteOpen, boolean floatHasFocus,
                                       @Nullable String text) {
-        return onHome && (trmx || alwaysOn) && !floatHasFocus && opensOnTyped(paletteOpen, text);
+        return onHome && !floatHasFocus && opensOnTyped(paletteOpen, text);
     }
 
     /** Whether {@code text} may open a shut palette as its first query characters. */
@@ -116,8 +85,6 @@ public final class CommandPalettePlaceRows {
     static boolean runHostRow(@NonNull CommandPaletteFilter.Entry entry,
                               @NonNull CommandPaletteTrmxHost host) {
         switch (entry.toolName) {
-            case TOOL_OPEN_TERMINAL_HERE: host.openTerminalHere(); return true;
-            case TOOL_GO_TO_TERMINAL: host.goToTerminal(); return true;
             case TOOL_ADD_WIDGET: host.addWidget(); return true;
             case TOOL_FOCUS_WINDOW: {
                 long id = entry.arguments == null ? -1 : entry.arguments.optLong("window_id", -1);

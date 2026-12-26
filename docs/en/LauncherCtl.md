@@ -2,7 +2,7 @@
 <!-- asked: how do I control the launcher from a shell script | launcherctl command not found in my terminal | open apps from command line -->
 
 `launcherctl` drives the launcher from a shell: open apps, open and drive panes and windows, post
-notifications, set the progress ring, use the clipboard, read notification history, raise or lower
+notifications, report progress, use the clipboard, read notification history, raise or lower
 the keyboard, and reach a few phone functions (vibration, the torch, the battery, volume, toasts and
 the wallpaper). It is installed in `$PREFIX/bin` when the launcher starts, and works from any
 shell, script or coding agent on the phone. For local AI models the companion command is `tai`;
@@ -41,6 +41,30 @@ from the drawer opens on [the Linux display](X11_Display.md).
 
 ```sh
 launcherctl launch whatsapp
+```
+
+## action
+<!-- asked: how do I go to a workspace from a script | launcherctl action says needs_user | run command palette action from shell -->
+
+```text
+launcherctl action list [--json]
+launcherctl action run <id> [NAME=VALUE...]
+```
+
+Runs what the command palette runs, by id: go Home or to a Workspace, open the app drawer, Overview,
+edit mode or Settings, change the focused pane's size. `list` prints one action per line, separated by
+tabs: its id, its name in the palette, and `NAME=` for each value it takes. The launcher has to be on
+screen.
+
+Not every action is open to a script. Closing a pane, pasting, copying or sharing a terminal's text,
+dictation, restarting the phone and a few more are refused with `needs_user`: pick those in the
+palette yourself. New panes and windows are refused too, since [`pane open`](#pane) and
+[`window open`](#window) do that and give the script a pane of its own.
+
+```sh
+launcherctl action run wall.widgets       # Home
+launcherctl action run workspace.go.2
+launcherctl action list | grep -i drawer
 ```
 
 ## pane
@@ -156,14 +180,16 @@ launcherctl notify --title Build '42 tests passed'
 ```
 
 ## progress
-<!-- asked: how do I show progress on the window chip | the progress ring will not clear after my build | update progress ring -->
+<!-- asked: how do I report progress from a script | my pane still asks for attention after a failed build | progress ring -->
 
 ```text
 launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]
 ```
 
-Sets the progress ring on the window's chip, as the OSC 9;4 escape does. `error` and `paused` keep
-the last percentage when none is given. Always `clear` when the work is done.
+Reports how far a command has got, as the OSC 9;4 escape does. `error` marks the pane as needing
+you until you go to it. The percentage is kept with the pane, but 2.0 draws no progress ring for it.
+`error` and `paused` keep the last percentage when none is given. Always `clear` when the work is
+done.
 
 ```sh
 launcherctl progress 42; launcherctl progress clear
@@ -180,6 +206,8 @@ launcherctl clipboard paste
 Writes or reads the Android clipboard, the one the terminal, the keyboard, the display and every
 app share. `copy` works whether or not the launcher is on screen. `paste` only answers while the
 launcher is on screen and **Settings → Workspace → Clipboard → Let programs read the clipboard** is on.
+The clipboard holds 102,400 characters; `copy` keeps the start of a longer text and answers
+`"truncated": true`.
 
 ```sh
 git diff | launcherctl clipboard copy
@@ -433,8 +461,9 @@ launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready
 ```
 
 Says which graphics profile fits this phone for Linux apps on the display, and whether its packages
-are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` follows the
-ranking) and `in_use` / `in_use_env` what an app is started with now. `--env` prints the exports
+are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` uses the best one
+that passed the benchmark on this phone, software until then), `in_use` / `in_use_env` what an app is
+started with now, and `froze` the profiles that froze this phone. `--env` prints the exports an app gets
 instead, ready to `eval`; `--table` prints the list of profiles the graphics benchmark tries.
 `--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window.
 `--lent-ready` prints `ready` when the benchmark can check on this phone that frames reach the
@@ -482,7 +511,7 @@ reads the active network again now. With a private DNS host set in Android, the 
 8.8.8.8 instead of the network's servers and `dns` says so.
 
 ## Termux:API commands on top of launcherctl
-<!-- asked: how do I install termux api shims | tlstore refuses because termux-api is installed | install termux api shims -->
+<!-- asked: how do I install termux api shims | tlstore refuses because the Termux:API app is installed | install termux api shims -->
 
 The tlstore item `termux-api-shims` puts the familiar Termux:API commands in `~/.local/bin`, built
 on these commands, so scripts written for Termux:API run without the Termux:API app:
@@ -499,5 +528,5 @@ on these commands, so scripts written for Termux:API run without the Termux:API 
 | `termux-volume` | `volume` |
 | `termux-wallpaper` | `wallpaper set` |
 
-Install them with `tlstore install termux-api-shims`; tlstore refuses while the real `termux-api`
-package is installed. See [Tlstore](Tlstore.md#termux-api-commands).
+Install them with `tlstore install termux-api-shims`; tlstore refuses while the Termux:API
+app is installed. See [Tlstore](Tlstore.md#termux-api-commands).

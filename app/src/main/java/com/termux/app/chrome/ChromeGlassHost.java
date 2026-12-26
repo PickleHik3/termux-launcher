@@ -121,7 +121,10 @@ public final class ChromeGlassHost {
         boolean samples = SheetGlass.asksLive(opacityPercent);
         // A floored sheet stands on the stored wallpaper frame, never Live (Wearer#standsOnFrame).
         boolean liveAllowed = !floored;
-        return wear().wear(anchor, wearer, blurDp * density, samples, liveAllowed,
+        // The Dock and the keyboard are the equipment's plastic under a CRT.
+        final RetroCaseSkin retroCase = !onFrame && (wearer == Wearer.DOCK || wearer == Wearer.DOCKED_KEYBOARD
+            || wearer == Wearer.FLOATING_KEYBOARD) ? mSurfaces.retroCase() : null;
+        Drawable dressed = wear().wear(anchor, wearer, blurDp * density, samples, liveAllowed,
             new TrmxGlassWear.Builder() {
                 @Nullable @Override
                 public Drawable build(@Nullable LivePicture live) {
@@ -144,6 +147,11 @@ public final class ChromeGlassHost {
                     return mChrome.blurCache().isPending(blurDp);
                 }
             });
+        if (retroCase != null && dressed instanceof TrmxGlassWear.SwappingGlass) {
+            ((TrmxGlassWear.SwappingGlass) dressed).setCase(retroCase, radiusPx);
+            retroCase.follow(anchor);
+        }
+        return dressed;
     }
 
     /** Trmx's glass as {@link #glass} builds it: over {@code live}, else over the stored frame. */
@@ -179,6 +187,8 @@ public final class ChromeGlassHost {
             // Every Trmx glass wears the dock's physical glass on its Live picture (ADR 0033), as
             // Home's widget cards do: the bar, the sheets, the keyboard and the palette alike. Its
             // bend pass is counted with its effect layer (TrmxGlassWear.routeChrome).
+            // The Dock and the keyboard may stand under a Linux window, on its colour.
+            if (worn.wearer == Wearer.DOCK || worn.wearer == Wearer.DOCKED_KEYBOARD) spec = spec.withGround(true);
             return TrmxGlassWear.overLive(glass, spec, density, live, true);
         }
         // Over the stored frame the glass draws the ground beneath it, as its Live picture records
@@ -198,6 +208,25 @@ public final class ChromeGlassHost {
         return floored ? OpaqueBacking.under(
             spec.tintColor != null ? spec.tintColor : mSurfaces.glassBaseColor(), stack,
             radiusPx) : stack;
+    }
+
+    /**
+     * {@code wearer}'s glass on the stored wallpaper frame, showing the wallpaper at {@code origin}: a
+     * picture of it for a list, in no Live slot. Null where that glass shows no wallpaper (an opaque
+     * Look, or none to read) or its frame is still being made.
+     */
+    @Nullable
+    public Drawable sampleGlass(@NonNull Wearer wearer, float radiusPx, @NonNull GlassAnchor.Origin origin) {
+        TrmxLookStore looks = mSurfaces.trmxLooks();
+        if (looks == null || mSurfaces.preferences() == null) return null;
+        TrmxGlass.Worn worn = looks.wear(wearer);
+        Bitmap frame = glassFrame(worn.blurDp, worn.opacityPercent);
+        if (frame == null) return null;
+        GlassStack.Spec spec = TrmxGlassSpecs.surface(radiusPx, mSurfaces.fancierGlassLook(), worn.blurDp,
+            worn.opacityPercent, worn.grainAt(worn.blurDp), worn.tintAmountPercent, worn.rim);
+        return GlassStack.build(tintedGlass(TrmxGlassSpecs.hueName(worn)), spec, density(),
+            new SharedFrameDrawable(frame, new Rect(mChrome.blurCache().frameRectRef()),
+                mSurfaces.wallpaperParallax(), origin));
     }
 
     /** Whether the wallpaper scene has a published frame a sampling glass can draw now. */

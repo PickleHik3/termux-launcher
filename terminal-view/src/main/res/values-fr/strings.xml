@@ -3,4 +3,13 @@
     <string name="paste_text">Coller</string>
     <string name="copy_text">Copier</string>
     <string name="text_selection_more">Plus…</string>
+    <string name="text_selection_read_aloud">Lire à voix haute</string>
+    <string name="text_selection_stop_reading">Arrêter la lecture</string>
+    <string name="copied_to_clipboard_text">Écran copié dans le presse-papiers</string>
+    <string name="a11y_termux_menu_text">Plus…</string>
+    <string name="a11y_copy_screen_text">Copier l’écran</string>
+    <string name="a11y_speak_cursor_position_text">Énoncer la position du curseur</string>
+    <string name="a11y_speak_cursor_line_text">Énoncer la ligne du curseur</string>
+    <string name="a11y_line_text">Ligne</string>
+    <string name="a11y_column_text">Colonne</string>
 </resources>

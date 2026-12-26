@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-
 import org.junit.Test;
 
 import java.util.HashSet;
@@ -21,8 +20,6 @@ public class EditorDoorTest {
     @Test
     public void aScreensDoorOpensThatScreensCard() {
         for (PageKind page : pagesAndNone()) {
-            assertEquals("the Home sheet's Appearance opens Global, from any page",
-                EditorCard.APPEARANCE, EditorDoor.HOME_SHEET_APPEARANCE.cardFor(page, null));
             assertEquals("the terminal's sheet opens the Terminal card, not the editor at rest",
                 EditorCard.TERMINAL, EditorDoor.TERMINAL_SHEET_APPEARANCE.cardFor(page, null));
         }
@@ -30,8 +27,8 @@ public class EditorDoorTest {
 
     @Test
     public void theWallpaperThePaletteAndSettingsLookOpenGlobal() {
-        for (EditorDoor door : new EditorDoor[] {EditorDoor.HOME_SHEET_WALLPAPER,
-                EditorDoor.TERMINAL_SHEET_WALLPAPER, EditorDoor.EDITOR_PALETTE, EditorDoor.EDITOR_GLOBAL_CHIP, EditorDoor.SETTINGS_LOOK,
+        for (EditorDoor door : new EditorDoor[] {EditorDoor.TERMINAL_SHEET_WALLPAPER,
+                EditorDoor.EDITOR_PALETTE, EditorDoor.EDITOR_GLOBAL_CHIP, EditorDoor.SETTINGS_LOOK,
                 EditorDoor.LAUNCHERCTL_WALLPAPER}) {
             for (PageKind page : pagesAndNone())
                 assertEquals(door.doorName, EditorCard.APPEARANCE, door.cardFor(page, null));
@@ -40,18 +37,17 @@ public class EditorDoorTest {
 
     @Test
     public void everyWallpaperDoorOpensThePicker() {
-        // Home long-press › Wallpaper, the palette's Wallpaper (launcherctl set_wallpaper) and
-        // the Terminal's More › Wallpaper: no card holds a Change row, so each opens the picker.
-        for (EditorDoor door : new EditorDoor[] {EditorDoor.HOME_SHEET_WALLPAPER,
-                EditorDoor.LAUNCHERCTL_WALLPAPER, EditorDoor.TERMINAL_SHEET_WALLPAPER}) {
+        // The palette's Wallpaper (launcherctl set_wallpaper) and the Terminal's More › Wallpaper:
+        // no card holds a Change row, so each opens the picker.
+        for (EditorDoor door : new EditorDoor[] {EditorDoor.LAUNCHERCTL_WALLPAPER,
+                EditorDoor.TERMINAL_SHEET_WALLPAPER}) {
             assertTrue(door.doorName, door.opensWallpaperPicker());
         }
         int pickers = 0;
         for (EditorDoor door : EditorDoor.values()) {
             if (door.opensWallpaperPicker()) pickers++;
         }
-        assertEquals("only the Wallpaper doors", 3, pickers);
-        assertFalse(EditorDoor.HOME_SHEET_APPEARANCE.opensWallpaperPicker());
+        assertEquals("only the Wallpaper doors", 2, pickers);
         assertFalse(EditorDoor.TERMINAL_SHEET_APPEARANCE.opensWallpaperPicker());
     }
 
@@ -88,9 +84,9 @@ public class EditorDoorTest {
     public void theAiPageLedDoorsStayOnItsLook() {
         // Home shown: the caller passes HOME for the AI page, and the Home card opens.
         assertEquals(EditorCard.HOME, EditorDoor.EDITOR_PAGE_LABEL.cardFor(
-            com.termux.app.place.SeamDress.editorLookScreenOf(PageKind.ASSISTANT, true), null));
+            com.termux.app.place.LookScreen.editorLookScreenOf(PageKind.ASSISTANT, true), null));
         // Terminal only: the Global look card, never the Terminal's.
-        PageKind look = com.termux.app.place.SeamDress.editorLookScreenOf(PageKind.ASSISTANT, false);
+        PageKind look = com.termux.app.place.LookScreen.editorLookScreenOf(PageKind.ASSISTANT, false);
         assertEquals(EditorCard.APPEARANCE, EditorDoor.EDITOR_PAGE_LABEL.cardFor(look, null));
         assertEquals(EditorCard.APPEARANCE, EditorDoor.EDITOR_PAGE_SWIPE.cardFor(look, null));
         assertEquals(EditorCard.APPEARANCE, EditorDoor.LAUNCHERCTL.cardFor(look, null));
@@ -104,29 +100,6 @@ public class EditorDoorTest {
         assertEquals(EditorCard.TERMINAL,
             EditorDoor.PANE_CONTROLS.cardFor(PageKind.DISPLAY, null));
         assertEquals(EditorCard.TERMINAL, EditorDoor.PANE_CONTROLS.cardFor(null, null));
-    }
-
-    @Test
-    public void aHomeDoorFromTheTerminalPageEndsOnHomeWithTheHomeCard() {
-        EditorCard card = EditorDoor.SETTINGS_HOME.cardFor(null, null);
-        assertEquals(EditorCard.HOME, card);
-        assertEquals(PageKind.HOME,
-            EditorDoor.placeFor(card, null, PageKind.TERMINAL));
-        assertEquals(PageKind.HOME,
-            EditorDoor.placeFor(card, null, PageKind.DISPLAY));
-        assertNull(EditorDoor.placeFor(card, null, PageKind.HOME));
-    }
-
-    @Test
-    public void aTerminalCardFromHomeEndsOnTheTerminalPage() {
-        assertEquals(PageKind.TERMINAL,
-            EditorDoor.placeFor(EditorCard.TERMINAL, null, PageKind.HOME));
-        assertNull("the display stays", EditorDoor.placeFor(EditorCard.TERMINAL, null,
-            PageKind.DISPLAY));
-        assertEquals("an explicit place wins", PageKind.DISPLAY,
-            EditorDoor.placeFor(EditorCard.HOME, PageKind.DISPLAY, PageKind.TERMINAL));
-        assertNull(EditorDoor.placeFor(EditorCard.APPEARANCE, null, PageKind.TERMINAL));
-        assertNull(EditorDoor.placeFor(null, null, PageKind.TERMINAL));
     }
 
     @Test
@@ -144,16 +117,6 @@ public class EditorDoorTest {
     public void theSectionIntentNamesTheTerminalCard() {
         assertEquals(EditorCard.TERMINAL, EditorDoor.SECTION_INTENT.cardFor(null,
             AppearanceEditorEntry.cardOf("workspace")));
-    }
-
-    @Test
-    public void eachDoorLogsOneLineNamingItAndItsCard() {
-        assertEquals("home-sheet-appearance -> APPEARANCE",
-            EditorDoor.HOME_SHEET_APPEARANCE.line(EditorCard.APPEARANCE));
-        assertEquals("terminal-sheet-appearance -> TERMINAL",
-            EditorDoor.TERMINAL_SHEET_APPEARANCE.line(EditorCard.TERMINAL));
-        assertEquals("pane-controls-appearance -> REST", EditorDoor.PANE_CONTROLS.line(null));
-        assertEquals("EditorDoor", EditorDoor.LOG_TAG);
     }
 
     @Test
@@ -177,5 +140,4 @@ public class EditorDoorTest {
         System.arraycopy(pages, 0, out, 0, pages.length);
         return out;
     }
-
 }

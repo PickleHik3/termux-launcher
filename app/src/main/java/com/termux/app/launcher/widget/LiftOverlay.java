@@ -46,8 +46,17 @@ public final class LiftOverlay {
     private float pictureDx, pictureDy;
     @Nullable private HomeDropTargetsDrawable targets;
     private boolean targetsUp;
+    @Nullable private Place place;
     /** The picture's flight back to its place, while one is under way. */
     @Nullable private android.animation.ValueAnimator flight;
+
+    /** What the targets stand just above: the Dock, or what covers it. */
+    public interface Place {
+        /** It as it is drawn now, on screen; null while none shows. Asked once, as the targets come up. */
+        @Nullable Rect onScreen();
+        /** The targets came up over it, or have gone: a hint that stands there makes room. */
+        void onTargets(boolean up);
+    }
 
     /** {@code anchor} is any view in the window the lift happens in. */
     public LiftOverlay(@NonNull View anchor) {
@@ -119,16 +128,14 @@ public final class LiftOverlay {
     }
 
     /**
-     * Puts {@code kinds} up in {@code hostBand} (the status chrome along the top, on screen), or
-     * just under the system bar when there is none, dressed as the notice pill {@code dress}
-     * wears. Returns where they are, or null when there is no window or nothing to show. A picture
-     * already carried stays on top of them.
+     * Puts {@code kinds} up just above {@code place} (at the window's foot for null), dressed as
+     * the notice pill {@code dress} wears. Returns where they are, or null when there is no window
+     * or nothing to show. A picture already carried stays on top of them.
      */
     @Nullable
     public HomeDropTargets.Layout showTargets(@NonNull List<HomeDropTargets.Target> kinds,
-                                              @Nullable Rect hostBand,
                                               @Nullable TerminalDress.Source dress,
-                                              boolean animate) {
+                                              @Nullable Place place, boolean animate) {
         if (kinds.isEmpty()) return null;
         View root = root();
         if (root == null) return null;
@@ -139,17 +146,15 @@ public final class LiftOverlay {
             labels.add(context.getString(kind == HomeDropTargets.Target.UNINSTALL
                 ? R.string.app_menu_uninstall : R.string.home_drop_remove));
         }
-        HomeDropTargets.Box band;
-        if (hostBand != null && !hostBand.isEmpty()) {
-            band = new HomeDropTargets.Box(hostBand.left, hostBand.top, hostBand.right,
-                hostBand.bottom);
-        } else {
-            WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(root);
-            int insetTop = insets == null ? 0
-                : insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
-            band = HomeDropTargets.fallbackBand(windowLocation[0], windowLocation[1],
-                root.getWidth(), insetTop, density);
-        }
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(root);
+        int insetBottom = insets == null ? 0
+            : insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+        Rect dock = place == null ? null : place.onScreen();
+        HomeDropTargets.Box window = new HomeDropTargets.Box(windowLocation[0], windowLocation[1],
+            windowLocation[0] + root.getWidth(), windowLocation[1] + root.getHeight());
+        HomeDropTargets.Box band = HomeDropTargets.band(window, dock == null ? null
+            : new HomeDropTargets.Box(dock.left, dock.top, dock.right, dock.bottom), insetBottom,
+            density);
         HomeDropTargetsDrawable drawable = targets;
         if (drawable == null) {
             drawable = new HomeDropTargetsDrawable(context);
@@ -163,11 +168,14 @@ public final class LiftOverlay {
         int[] widths = drawable.setTargets(context, kinds, labels);
         HomeDropTargets.Layout layout = HomeDropTargets.layout(band, widths,
             Math.round(HomeDropTargets.PILL_HEIGHT_DP * density),
-            Math.round(HomeDropTargets.GAP_DP * density));
+            Math.round(HomeDropTargets.GAP_DP * density),
+            Math.round(HomeDropTargets.SLOP_DP * density));
         drawable.place(layout.pills, windowLocation[0], windowLocation[1]);
         drawable.setBounds(0, 0, root.getWidth(), root.getHeight());
         root.getOverlay().add(drawable);
         targetsUp = true;
+        this.place = place;
+        if (place != null) place.onTargets(true);
         Drawable carried = picture;
         if (carried != null) {
             // The overlay draws in the order it was given: the picture goes back on top.
@@ -193,6 +201,9 @@ public final class LiftOverlay {
         drawable.cancelFade();
         drawable.setHighlighted(-1);
         root.getOverlay().remove(drawable);
+        Place stoodAt = place;
+        place = null;
+        if (stoodAt != null) stoodAt.onTargets(false);
     }
 
     /**
@@ -252,11 +263,6 @@ public final class LiftOverlay {
     public void land() {
         android.animation.ValueAnimator animator = flight;
         if (animator != null) animator.end();
-    }
-
-    /** Whether a picture is flying back. */
-    public boolean flying() {
-        return flight != null;
     }
 
     /** Lets go of the picture and takes the targets down. */

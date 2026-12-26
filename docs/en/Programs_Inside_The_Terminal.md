@@ -51,7 +51,7 @@ Send these and they work. Details and limits are in
 | OSC 5522 | kitty's clipboard protocol: text and pictures, same rules as OSC 52, and paste events (`CSI ? 5522 h`), where a paste reaches the program as an offer it reads; `kitten clipboard` uses it |
 | OSC 133 A/C/D | Prompt marks; the window title shows whether the foreground is a command or an idle prompt |
 | OSC 7 `file:///path` | New panes opened from this one start in that folder |
-| OSC 9;4;state;pct | Progress ring on the window's title (ConEmu style) |
+| OSC 9;4;state;pct | Progress (ConEmu style): an error marks the pane as needing you. 2.0 draws no ring for the percentage |
 | OSC 9;9;path | The working directory, as OSC 7 reports it (ConEmu style). The other numbered ConEmu reports, 9;1 to 9;12, are ignored |
 | OSC 9 / OSC 777 / OSC 99 | Notifications. 9 and 777 are one-line in-app notices; 99 is kitty's, in the phone's shade: title, body, urgency, chunked, buttons that report back by number, tap returns to the pane |
 | OSC 22 | Pointer shape for a hardware mouse |
@@ -82,7 +82,7 @@ printf '\033]99;i=1:d=1:p=body;42 tests passed\033\\'
 <!-- asked: how do I check my AI agent status | my notifications are not appearing | agent status -->
 
 `launcherctl` drives the launcher from the shell: open apps and panes, report agent status, post
-notifications and the progress ring, use the clipboard, and more. It shares one implementation with
+notifications and progress, use the clipboard, and more. It shares one implementation with
 the escapes above, so a notification posted either way is the same notification, and
 `launcherctl clipboard copy` also works while the launcher is off screen. The full command list is
 in [LauncherCtl](LauncherCtl.md); the HTTP routes are in [LauncherCtl API](LauncherCtl_API.md).

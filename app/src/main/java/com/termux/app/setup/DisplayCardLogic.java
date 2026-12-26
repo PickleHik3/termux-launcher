@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.AppEdition;
 import com.termux.app.x11.GuiAppsSetup;
+import com.termux.app.x11.GuiAppsSetupGuide;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,17 @@ final class DisplayCardLogic {
                                            @NonNull List<GuiAppsSetup.Route> offered) {
         for (GuiAppsSetup.Route route : offered) if (route.key.equals(stored)) return route;
         return offered.isEmpty() ? null : offered.get(0);
+    }
+
+    /**
+     * The display a run prepares, stored when it is a first choice: Linux apps already set up stay on
+     * the display they open on, and the first set-up takes the guide's.
+     */
+    @NonNull
+    static com.termux.app.wayland.LinuxDisplayBackend settleDisplay(@NonNull android.content.Context context) {
+        return GuiAppsSetupGuide.markerPresent.getAsBoolean()
+            ? com.termux.app.wayland.LinuxDisplayBackend.current(context)
+            : GuiAppsSetupGuide.settleDisplay(context);
     }
 
     /** The command a run executes: the one the guide would copy, with the default starter apps. */

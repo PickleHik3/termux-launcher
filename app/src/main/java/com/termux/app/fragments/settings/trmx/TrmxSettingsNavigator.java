@@ -7,7 +7,6 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
-import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsTree;
 
@@ -62,6 +61,13 @@ final class TrmxSettingsNavigator {
             settings.openScreen(screenClass(activity, page), link.titleRes, landedOn(key));
             return;
         }
+        if (TrmxSettingsTree.isLayoutEditor(page)) {
+            TrmxSettingsTree.Item link = TrmxSettingsTree.linkTo(page);
+            if (link == null) return;
+            openGroup(activity, link.group, null);
+            openLayoutEditor((SettingsActivity) activity, link.titleRes);
+            return;
+        }
         TrmxSettingsTree.Route route = TrmxSettingsTree.routeTo(page);
         if (route == null) return;
         SettingsActivity settings = (SettingsActivity) activity;
@@ -75,6 +81,16 @@ final class TrmxSettingsNavigator {
             settings.openScreen(screenClass(activity, screen.className), screen.titleRes,
                 last ? landedOn(key) : null);
         }
+    }
+
+    /**
+     * The keyboard editor on the launcher layout (it opens only with the layout named); saving it
+     * makes it the one in use, nothing before.
+     */
+    static void openLayoutEditor(@NonNull SettingsActivity activity, int titleRes) {
+        Bundle args = new Bundle();
+        args.putString(com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.ARG_LAYOUT_ID, "main");
+        activity.openScreen(com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.class, titleRes, args);
     }
 
     @Nullable

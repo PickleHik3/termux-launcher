@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Overview under the Trmx switch (#430): a row per place, a card per window. -->
+    <!-- Overview (#430): a row per place, a card per window. -->
     <string name="overview_stack_home">Home</string>
     <string name="overview_stack_home_page">Page %1$d</string>
     <string name="overview_stack_remove_page">Remove %1$s?</string>
@@ -17,13 +17,12 @@
     <string name="overview_stack_go_to">Go to %1$s</string>
     <string name="overview_stack_card">%1$s in %2$s</string>
     <string name="overview_stack_close">Close</string>
+    <string name="overview_stack_close_workspace">Close %1$s?</string>
+    <string name="overview_stack_close_workspace_message">Its windows close and what runs in them ends.</string>
+    <!-- Said of the card of the terminal that holds the wake lock (termux-wake-lock); its sign is a cup. -->
+    <string name="overview_stack_awake">Keeps the phone awake</string>
     <string name="overview_stack_trash_description">Drop here to close</string>
     <string name="overview_stack_move_to">Move to %1$s</string>
-    <string name="pages_view_workspaces">Workspaces</string>
-    <string name="pages_view_add_home_page">Add a page</string>
-    <string name="pages_view_add_workspace">Add a Workspace</string>
-    <string name="pages_view_kind_home_page">Home page</string>
-    <string name="pages_view_kind_workspace">Workspace</string>
     <!-- The Display place (ADR 0055): a place of its own for Linux apps' screen. -->
     <string name="display_place_name">Display</string>
     <string name="display_place_empty">Open a Linux app</string>
@@ -31,8 +30,4 @@
     <string name="overview_place_ai_page">Add the AI page</string>
     <string name="overview_place_display">Add the Display</string>
     <string name="overview_ai_page_hide">Hide</string>
-    <string name="pages_view_close_workspace">Close %1$s?</string>
-    <string name="pages_view_close_workspace_message">Its windows close and what runs in them ends. Undo can\'t bring them back.</string>
-    <string name="pages_view_remove_page_undoable">Its apps and folders go with it. Undo brings them back.</string>
-    <string name="pages_view_remove_page_final">Its widgets go for good, with its apps and folders. Undo can\'t bring them back.</string>
 </resources>

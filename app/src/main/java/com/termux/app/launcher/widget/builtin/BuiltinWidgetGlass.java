@@ -3,13 +3,6 @@ package com.termux.app.launcher.widget.builtin;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import android.os.Bundle;
-
-import com.termux.app.launcher.widget.LauncherWidgetRecord;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,52 +31,23 @@ public final class BuiltinWidgetGlass {
 
     private BuiltinWidgetGlass() {}
 
-    /**
-     * The built-in widgets among {@code records} whose own Glass choice is On or Off, each put
-     * back to following the page (the choice left out, as Page is stored), so the Home card's
-     * "Glass widgets" switch shows on every widget. Bare stays: it is a look of its own, not a
-     * glass setting. What each widget held lands in {@code cleared}, by its id.
-     *
-     * @return the records to write, changed
-     */
-    @NonNull
-    public static List<LauncherWidgetRecord> followPage(
-            @NonNull Collection<LauncherWidgetRecord> records,
-            @NonNull Map<Integer, String> cleared) {
-        List<LauncherWidgetRecord> out = new ArrayList<>();
-        for (LauncherWidgetRecord record : records) {
-            if (!record.isBuiltin())
-                continue;
-            Bundle config = record.sizeOptions();
-            String choice = config.getString(CONFIG_KEY);
-            if (!ON.equals(choice) && !OFF.equals(choice))
-                continue;
-            config.remove(CONFIG_KEY);
-            cleared.put(record.appWidgetId, choice);
-            out.add(record.withSizeOptions(config));
-        }
-        return out;
-    }
-
     /** Whether the stored choice is Bare. */
     public static boolean choseBare(@Nullable String stored) { return BARE.equals(stored); }
 
     /**
      * The values the Glass row offers a kind, in order ("" follows the page): Page, On, Off and
-     * Bare. Glance is always Bare, so it has no row: empty. The Terminal is a pane on the home
-     * screen and keeps its card, and a null kind (unknown) gets the three that need nothing of the
-     * view.
+     * Bare. Glance is always Bare, so it has no row: empty. A null kind (unknown) gets the three
+     * that need nothing of the view.
      */
     @NonNull public static String[] choices(@Nullable BuiltinWidgetKind kind) {
         if (kind == BuiltinWidgetKind.GLANCE) return new String[0];
-        if (kind == null || kind == BuiltinWidgetKind.TERMINAL) return new String[] {"", ON, OFF};
+        if (kind == null) return new String[] {"", ON, OFF};
         return new String[] {"", ON, OFF, BARE};
     }
 
     /**
      * {@code stored} when the Glass row offers it to {@code kind}, else "" (follow the page): a choice
-     * the kind no longer offers, such as Bare on a Terminal stored before it lost the choice, reads
-     * as Page, as its row shows it.
+     * the kind does not offer, such as Bare on an unknown kind, reads as Page, as its row shows it.
      */
     @NonNull public static String offeredChoice(@Nullable BuiltinWidgetKind kind, @Nullable String stored) {
         if (stored == null || stored.isEmpty()) return "";

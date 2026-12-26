@@ -11,7 +11,6 @@ import android.view.ViewGroup;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
-import com.termux.app.dock.TestDockLayouts;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 
 import org.junit.Before;
@@ -64,8 +63,6 @@ public class AppDrawerEdgeToEdgeTest {
         mHost = new FakeAppDrawerHost(activity, null);
         mHost.viewRoot = mRoot;
         mHost.sheetsBandPx = NAV_INSET_PX;
-        mHost.dockLayout = TestDockLayouts.defaultStyle(
-            activity.getResources().getDisplayMetrics().density, DOCK_INSET_PX);
         mController = new AppDrawerController(mHost);
         assertTrue((Boolean) ReflectionHelpers.callInstanceMethod(mController, "bindViews"));
         ReflectionHelpers.setField(mController, "mOpenRadiusPx", OPEN_RADIUS_PX);
@@ -166,23 +163,6 @@ public class AppDrawerEdgeToEdgeTest {
         assertEquals(0f, host.getElevation(), 0.001f);
     }
 
-    /** The strip leaves on the fade of the pane whose glass it continues, and comes back at 1. */
-    @Test public void theInsetStripFadesWithThePaneItContinues() {
-        View strip = mRoot.findViewById(R.id.terminal_status_bar_background);
-        ReflectionHelpers.setField(mController, "mStatusInsetStripView", strip);
-        ReflectionHelpers.setField(mController, "mStatusBarView",
-            mRoot.findViewById(R.id.terminal_window_bar_host));
-        ReflectionHelpers.setField(mController, "mStatusBand",
-            new AppDrawerAccessoryChoreography.Band(0f, 300f));
-        ReflectionHelpers.setField(mController, "mStatusCompactHeightPx", 200f);
-
-        applyStatusBand(0f);
-        assertEquals("a dock-sized plane leaves the strip alone", 1f, strip.getAlpha(), 0.001f);
-
-        applyStatusBand(1f);
-        assertEquals("a full drawer has no second material at the top", 0f, strip.getAlpha(), 0.01f);
-    }
-
     // ------------------------------------------------------------------ helpers
 
     /** The host bleeds at the top only; the bottom band is the sheets layer's, from the host. */
@@ -212,11 +192,6 @@ public class AppDrawerEdgeToEdgeTest {
             ClassParameter.from(Frame.class, openRect));
         assertNotNull(rect);
         return rect;
-    }
-
-    private void applyStatusBand(float progress) {
-        ReflectionHelpers.callInstanceMethod(mController, "applyStatusBand",
-            ClassParameter.from(float.class, progress));
     }
 
     private void applyFrame(float progress) {

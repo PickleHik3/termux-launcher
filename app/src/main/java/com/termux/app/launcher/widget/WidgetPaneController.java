@@ -50,13 +50,10 @@ import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
 
 /** Production coordinator from the real picker through placement into the A-1 transaction. */
 public final class WidgetPaneController implements LauncherWidgetHostController.Listener {
-    /** Listens for a tap on Home's empty grid space (edit mode's wallpaper card); null stops. */
-    public void setEmptyTap(@Nullable Runnable tap) {
-        pane.grid().setEmptyTap(tap);
-    }
-
     public interface Host {
         boolean reducedMotion();
+        /** The Add widget card has closed and is hidden; its frame stays in the sheets layer. */
+        default void onPickerGone() { }
         /**
          * Whether a point on screen is over the dock: an app dragged in from the drawer and let go
          * there is not put on the page under it.
@@ -67,6 +64,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * the action (Trmx's deck can be one row, a rail or hidden).
          */
         default boolean dockTakesItems() { return true; }
+        /** What this edit mode visit did to Home's pages, with their own Undo; null for nothing. */
+        @Nullable default com.termux.app.overview.PagesJournal visitPages() { return null; }
         /** True while the surface holding the widget grid is on screen. */
         boolean isWidgetSurfaceShowing();
         /**
@@ -104,15 +103,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         /** Brings Home in front: the Add sheet selected a widget while a Workspace was. */
         default void showHome() { }
 
-        /** A widget card's replace glyph: opens the Add sheet in replace mode for {@code thingId}. */
-        default void openAddReplacing(@NonNull String thingId) { }
+        /** Edit mode's rows, for a widget's card. */
+        @NonNull default com.termux.app.chrome.wallpaper.CardRows cardRows() {
+            throw new IllegalStateException("a host whose widgets have cards hands their rows");
+        }
         /** The face of every built-in widget numeral. */
         @NonNull default BuiltinWidgetStyle.Numerals builtinWidgetNumerals() {
             return BuiltinWidgetStyle.Numerals.SANS;
         }
         /**
-         * A long press on the page's free area: the host puts up Home's long-press sheet, whose
-         * rows act on the page on screen. The raw point is where the finger rested.
+         * A long press on the page's free area: the host opens Home's menu. The raw point is
+         * where the finger rested.
          */
         default void onHomeLongPressed(float rawX, float rawY) { }
         /**
@@ -141,7 +142,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         default void onHomeDoubleTap() { }
         /** A two-finger swipe up ({@code up}) or down on the page's free area. */
         default void onHomeTwoFingerSwipe(boolean up) { }
-        /** Two fingers pinched in on the page's free area: the page overview. */
+        /** Two fingers pinched in on the page's free area: Overview. */
         default void onHomePinchIn() { }
         /**
          * The Home page's content moved sideways under Home's own swipe, or as a page slides in
@@ -188,12 +189,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         /** The finger holding the menu travelled on and lifted the icon: the menu closes. */
         default void dismissHomeAppMenu() { }
-        /**
-         * The status chrome along the top of the screen, on screen, where the Remove and Uninstall
-         * targets go while a Home icon is dragged. False when there is none along the top; the
-         * targets then sit just under the system bar.
-         */
-        default boolean homeDropTargetBand(@NonNull Rect outOnScreen) { return false; }
         /** What the terminal is wearing, for the targets to wear the notice pill's dress. */
         @Nullable default com.termux.app.notice.TerminalDress.Source homeDropTargetDress() {
             return null;
@@ -203,6 +198,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * where there is none. What is put there moves: it leaves Home.
          */
         @Nullable default ItemTarget dockTarget() { return null; }
+        /** The Dock, which the Remove and Uninstall targets stand just above; null for the window's foot. */
+        @Nullable default LiftOverlay.Place dropTargetPlace() { return null; }
         /**
          * Whether a second finger's tap adds Home items to a carry (a multi-pick,
          * {@link HomeMultiPick}): Trmx's Home only; v1 keeps its single carry.
@@ -232,10 +229,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private int currentPage;
     /** Settings › Home › Lock Home layout: nothing on the pages moves or changes by hand. */
     private boolean layoutLocked;
-    /** Settings › Home › Folders: how many apps a folder takes, and how its popup lays them out. */
-    private int folderCapacity = HomeFolderPolicy.MAX_APPS;
     /** Home's records as the one writer's items (spec step 3b); made on first use. */
     @Nullable private HomeItemBackend homeItems;
+    /** How a folder's popup lays its apps out. */
     @NonNull private HomeFolderDensity folderDensity = HomeFolderDensity.DEFAULT;
     private boolean editorFocusActive;
 
@@ -291,6 +287,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // system keyboard through the same seam a provider's own editor does, and never by asking
         // for it here.
         pane.picker().setSearchFocusListener(this::relayEditorFocus);
+        pane.picker().setOnCloseListener(host::onPickerGone);
         pane.grid().setListener(new WidgetGridView.Listener() {
             @Override public void onWidgetLongPressed(int appWidgetId, float rawX, float rawY) {
                 onItemLongPressed(appWidgetId, rawX, rawY);
@@ -497,12 +494,20 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             (int) (longDp - current.statusBarDp - navDp), current.statusBarDp, current.key);
     }
 
+    /** The system's {@code status_bar_height}, found once; every layout of the page asks for it. */
+    private static int statusBarHeightId = -1;
+
+    @android.annotation.SuppressLint({"DiscouragedApi", "InternalInsetResource"})
+    private static int statusBarHeightId(@NonNull android.content.res.Resources res) {
+        return res.getIdentifier("status_bar_height", "dimen", "android");
+    }
+
     /** The system's status bar height, dp, or a fallback where it names none. */
     private float statusBarDp() {
         android.content.res.Resources res = pane.getResources();
         float density = res.getDisplayMetrics().density;
-        @android.annotation.SuppressLint({"DiscouragedApi", "InternalInsetResource"})
-        int statusId = res.getIdentifier("status_bar_height", "dimen", "android");
+        int statusId = statusBarHeightId;
+        if (statusId < 0) statusBarHeightId = statusId = statusBarHeightId(res);
         return statusId != 0 && density > 0f
             ? res.getDimensionPixelSize(statusId) / density
             : WidgetGridCaps.FALLBACK_STATUS_BAR_DP;
@@ -679,12 +684,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * The Appearance editor's session ended. The cells may have passed through several sizes in
-     * it (a Margin's ticks, a Style's chrome, an Undo back) while Home's settled Margin ends where
-     * it began, so no rim change is left to deliver them: each widget whose cell moved is told
-     * its size again once the wall rests here ({@link WidgetGridView#resyncSizes}).
+     * Edit mode closed. The cells may have passed through several sizes in it (a Margin's ticks, a
+     * Style's chrome, an Undo back) while Home's settled Margin ends where it began, so no rim
+     * change is left to deliver them: each widget whose cell moved is told its size again once
+     * the wall rests here ({@link WidgetGridView#resyncSizes}).
      */
-    public void onEditorSessionEnded() {
+    public void onEditModeLeft() {
         pane.grid().resyncSizes();
     }
 
@@ -713,6 +718,26 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return pane.contentShiftFraction();
     }
 
+    // ---- a drag from outside the page (the Dock, its top row) ---------------------------------------
+
+    /** Whether a Home page stands {@code step} away. */
+    public boolean canDragPage(int step) {
+        return pane.canDragPage(step);
+    }
+
+    /** See {@link WidgetPaneView#beginPageDrag}. */
+    public boolean beginPageDrag() {
+        return pane.beginPageDrag();
+    }
+
+    public void dragPage(float travelPx) {
+        pane.dragPage(travelPx);
+    }
+
+    public void endPageDrag(int step, float travelPx, float velocityPx) {
+        pane.endPageDrag(step, travelPx, velocityPx);
+    }
+
     /** Whether the Home page in front is settling, sliding in or back; see WidgetPaneView. */
     public boolean isHomePageSettling() {
         return pane.isContentSettling();
@@ -735,49 +760,39 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (currentPage != before) pane.slideInFrom(currentPage > before ? 1 : -1);
     }
 
-    /**
-     * The run of Home pages the one Home frame pages inside (ADR 0015, A2a), global indexes,
-     * both included; {@code last} below 0 for every page.
-     */
-    public void setHomeRun(int first, int last) {
-        pane.setRun(first, last);
-        // Re-bound to another run, the frame turns to that run's arrival page, the end nearest the
-        // page it showed: it never shows one run's page while bound to another (W5).
-        int lo = Math.max(0, first);
-        int hi = last < 0 ? Integer.MAX_VALUE : Math.max(lo, last);
-        if (currentPage < lo) setCurrentPage(lo);
-        else if (currentPage > hi) setCurrentPage(hi);
+    /** Animation speed's multiplier on a page's settle; the activity pushes it in as it comes to the front. */
+    public void setPageMotion(float speedMultiplier) {
+        pane.setPageMotion(speedMultiplier);
     }
 
     /**
-     * How a Home page moves while a swipe turns it, and Animation speed's multiplier on its
-     * settle; the activity pushes both in as it comes to the front.
-     */
-    public void setPageMotion(@NonNull com.termux.app.launcher.home.HomePageTransition effect,
-                              float speedMultiplier) {
-        pane.setPageMotion(effect, speedMultiplier);
-    }
-
-    /**
-     * Settings › Home › Lock Home layout, and the Home sheet's Lock and Unlock. Locking while the
-     * widgets are being edited closes the edit as its tick would.
+     * Settings › Home › Lock Home layout. Locking while the widgets are being edited closes the
+     * edit as its tick would; told again that it is locked, nothing changes (every restyle says so).
      */
     public void setLayoutLocked(boolean locked) {
+        boolean locking = locked && !layoutLocked;
         layoutLocked = locked;
-        if (locked && pane.widgetEditActive()) commitEditSession();
+        if (locking && pane.widgetEditActive()) commitEditSession();
     }
 
     public boolean isLayoutLocked() {
         return layoutLocked;
     }
 
+    /** Unlocks the layout from Home itself (its menu, a pin's Unlock and add), and saves it so. */
+    public void unlockLayout() {
+        setLayoutLocked(false);
+        com.termux.app.launcher.home.HomeSettings.setLayoutLocked(pane.getContext(), false);
+    }
+
     /**
      * Whether {@code edit} is refused because the layout is locked; a refusal says so on the page,
-     * with the way to unlock.
+     * with the way to unlock: Home's menu, or Settings from edit mode, where a hold opens no menu.
      */
     public boolean refusedWhileLocked(@NonNull HomeLayoutLock.Edit edit) {
         if (HomeLayoutLock.allows(layoutLocked, edit)) return false;
-        pane.showNotice(pane.getContext().getString(R.string.home_layout_locked_refusal));
+        pane.showNotice(pane.getContext().getString(editModeVisit
+            ? R.string.home_layout_locked_refusal_editing : R.string.home_layout_locked_refusal));
         return true;
     }
 
@@ -787,26 +802,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     public void setFolderStyle(@NonNull HomeFolderDensity density) {
         folderDensity = density;
-    }
-
-    /** The page bar under the grid: what the wall has pages for and where the user is. */
-    public void setPageBar(@Nullable com.termux.app.wall.pageswitch.PageBarModel model) {
-        pane.setPageBar(model);
-    }
-
-    /** Where a touch on the page bar goes. */
-    public void setPageBarEntry(@Nullable com.termux.app.wall.pageswitch.PageBarView.Entry entry) {
-        pane.setPageBarEntry(entry);
-    }
-
-    /** The glyphs under the grid, or none (Settings › Home › Page indicator). */
-    public void setPageIndicator(@NonNull com.termux.app.launcher.home.HomePageIndicator indicator) {
-        pane.setPageIndicator(indicator);
-    }
-
-    /** Under the Marks look Home gives the pill's band to its grid (Status bar card › Page bar). */
-    public void setPageBarLook(@NonNull com.termux.app.wall.pageswitch.PageBarLook look) {
-        pane.setPageBarLook(look);
     }
 
     /** How Home's app icons and folders are drawn (Settings › Home › Icons and labels). */
@@ -819,9 +814,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setSwipeUpAction(action);
     }
 
-    /** Whether the page watches for a double tap and a two-finger swipe (each set to something). */
-    public void setExtraGestures(boolean doubleTap, boolean twoFinger) {
-        pane.setExtraGestures(doubleTap, twoFinger);
+    /** Whether the page watches for a double tap (it is set to something). */
+    public void setDoubleTapWatched(boolean watched) {
+        pane.setDoubleTapWatched(watched);
     }
 
     /** The wall's seam out of the last Home page; see {@link WidgetPaneView.Seam}. */
@@ -879,6 +874,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setOnDragListener(null);
         pane.setDragPager(null);
         pane.removeCallbacks(edgeFlip);
+        pane.removeCallbacks(giveBackRemoved);
+        widgets.giveBackRemoved();
         widgets.setListener(null); catalog.cancel();
     }
 
@@ -906,8 +903,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * The Widgets page's edit pencil, and Home's long-press sheet's Edit pages: one entry,
-     * with the same gestures and the same ways out.
+     * The Widgets page's edit pencil.
      */
     public boolean editWidgets() {
         // Locked, the pencil is spent on the notice: no edit mode, and no grid wheels either.
@@ -946,21 +942,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         currentPage = appended;
         render();
-    }
-
-    /** Whether the Home page on screen holds no widget. */
-    public boolean currentPageEmpty() {
-        return widgets.repository().recordsOnPage(currentPage).isEmpty();
-    }
-
-    /**
-     * Puts {@code app} on Home as an icon: the page in front when it has room, else the first page
-     * that has, else a new page after the last. Returns the page it landed on, counting from 0,
-     * or -1 when it could not be written. The page in front stays in front.
-     */
-    public int addApp(@NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
-        LauncherWidgetRecord placed = widgets.addApp(app.appRef, app.label, currentPage);
-        return placed == null ? -1 : placed.page;
     }
 
     /**
@@ -1284,10 +1265,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         @Override public boolean layoutLocked() { return layoutLocked; }
 
-        @Override public void unlockLayout() {
-            setLayoutLocked(false);
-            com.termux.app.launcher.home.HomeSettings.setLayoutLocked(pane.getContext(), false);
-        }
+        @Override public void unlockLayout() { WidgetPaneController.this.unlockLayout(); }
 
         @Override public void notice(@Nullable String text) {
             if (text != null && !text.isEmpty()) pane.showNotice(text);
@@ -1472,8 +1450,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearDisplacementPreview(false);
         iconLiftSession = true;
         if (editSnapshot == null) {
-            editSnapshot = new EditSnapshot(widgets.repository().records(),
-                widgets.repository().pageCount(), widgets.repository().freshPages());
+            editSnapshot = layoutNow();
         }
         edit = new EditState(record.appWidgetId, 1, 1, 0, 0, false, false);
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
@@ -2028,7 +2005,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         if (refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
         if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
-        host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
+        host.confirmWidgetRemoval(appWidgetId, () -> takeOffHome(appWidgetId, null, true));
         return true;
     }
 
@@ -2051,6 +2028,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         HomeMultiPick held = stack;
         LauncherWidgetRepository repository = widgets.repository();
         syncNewPageCue(null);
+        setOverBin(false, false);
         boolean overTarget = edit.dropTarget >= 0;
         hideDropTargets();
         pane.removeCallbacks(edgeFlip);
@@ -2080,7 +2058,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             moved = dropStackOnDock(held, dock);
         } else {
             if (overDock && dock != null) dock.leave();
-            if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, folderCapacity)) {
+            if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, HomeFolderPolicy.MAX_APPS)) {
                 moved = mergeStack(held, mergeTarget);
                 undoable = moved;
             } else if (!canceled && !overTarget && candidate != null) {
@@ -2366,24 +2344,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The folder popup's look when the host lends none: light ink on the default glass. */
     private static final com.termux.app.launcher.popup.AnchoredMenuTheme PLAIN_MENU_THEME =
         new com.termux.app.launcher.popup.AnchoredMenuTheme() {
-            @Override public int textColor() { return 0xFFFFFFFF; }
-            @Override public int selectedTextColor() { return 0xFFFFFFFF; }
             @Override public int opacityPercent() { return 85; }
             @Override public boolean blurEnabled() { return false; }
             @Override public int blurRadiusDp() { return 0; }
         };
-
-    /** Home's long-press sheet's Remove page: the page on screen goes, if it may. */
-    public void removeCurrentPage() {
-        menuRemovePage();
-    }
-
-    void menuRemovePage() {
-        // The sheet offers it only for an empty page, and asks nothing: a page that has gained
-        // something since is not taken away from here (Edit pages asks first).
-        if (itemsOnPage(currentPage) > 0) return;
-        removePage(currentPage);
-    }
 
     /** How many things page {@code page} holds: widgets, icons and folders. */
     public int itemsOnPage(int page) {
@@ -2391,61 +2355,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * What Overview's card for Home page {@code pageId} is drawn from: the grid and each item's
-     * cells and kind, nothing of the items' own artwork. Null when the page is not there.
-     */
-    @Nullable
-    public com.termux.app.overview.CardFacts.Home overviewFacts(int pageId) {
-        LauncherWidgetRepository repository = widgets.repository();
-        int index = repository.indexOfPage(pageId);
-        if (index < 0) return null;
-        WidgetGridDefinition grid = repository.gridDefinition();
-        List<com.termux.app.overview.CardFacts.Cell> cells = new java.util.ArrayList<>();
-        for (LauncherWidgetRecord record : repository.recordsOnPage(index)) {
-            com.termux.app.overview.CardFacts.CellKind kind = record.isFolder()
-                ? com.termux.app.overview.CardFacts.CellKind.FOLDER
-                : record.kind == LauncherWidgetRecord.Kind.APP
-                    || record.kind == LauncherWidgetRecord.Kind.SHORTCUT
-                    ? com.termux.app.overview.CardFacts.CellKind.ICON
-                    : com.termux.app.overview.CardFacts.CellKind.WIDGET;
-            cells.add(new com.termux.app.overview.CardFacts.Cell(record.cell.left,
-                record.cell.top, record.cell.right, record.cell.bottom, kind));
-        }
-        return new com.termux.app.overview.CardFacts.Home(grid.rows, grid.columns, cells);
-    }
-
-    /** How many apps the folders on page {@code page} hold between them. */
-    public int folderAppsOnPage(int page) {
-        int apps = 0;
-        for (LauncherWidgetRecord record : widgets.repository().recordsOnPage(page)) {
-            if (record.isFolder()) apps += record.folderApps().size();
-        }
-        return apps;
-    }
-
-    /**
-     * Edit pages: the page with id {@code pageId} moves to position {@code toIndex} with
-     * everything on it. The page on screen follows its page; what else names a page (the floats)
-     * follows the Home pages' order through the wall's page store.
-     */
-    public boolean movePage(int pageId, int toIndex) {
-        if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_PAGES)) return false;
-        LauncherWidgetRepository repository = widgets.repository();
-        int from = repository.indexOfPage(pageId);
-        int count = repository.pageCount();
-        if (from < 0 || !com.termux.app.launcher.home.HomePageEdits.canMove(count, from, toIndex)) {
-            return false;
-        }
-        int viewingId = repository.pageIdAt(currentPage);
-        if (!repository.movePage(from, toIndex)) return false;
-        int viewing = repository.indexOfPage(viewingId);
-        if (viewing >= 0) currentPage = viewing;
-        render();
-        return true;
-    }
-
-    /**
-     * Edit pages: the page with id {@code pageId} goes, and with it every widget, icon and folder
+     * The Home page with id {@code pageId} goes, and with it every widget, icon and folder
      * on it (the caller has asked first when it held any); a widget's allocation is given back as
      * its own removal does. Never the last page. False when the page could not be taken away.
      */
@@ -2465,24 +2375,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         dismissFolderPopup();
         int viewingId = repository.pageIdAt(currentPage);
         int viewingWas = currentPage;
-        for (LauncherWidgetRecord record : repository.recordsOnPage(page)) {
-            if (widgets.removeWidget(record.appWidgetId)
-                    == LauncherWidgetHostController.AddResult.REMOVE_FAILED) {
-                // Stop where the store refused. What did go has been trimmed with its removals;
-                // the page stays with what is left on it.
-                pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
-                render();
-                return false;
-            }
-        }
-        // A page emptied by those removals went with its last widget, and the trim that took it
-        // is done; a page added by hand is still there and goes now.
-        int now = repository.indexOfPage(pageId);
-        if (now >= 0 && !repository.removePage(now)) {
+        int left = blankPageLeftBy(page);
+        int leftId = left < 0 ? -1 : repository.pageIdAt(left);
+        // Each removal below trims, and with that page gone this one would be Home's last.
+        boolean stands = left < 0 || setFresh(left, true);
+        boolean removed = stands && removeWithItems(pageId);
+        if (stands && left >= 0) setFresh(repository.indexOfPage(leftId), false);
+        if (!removed) {
             pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
             render();
             return false;
         }
+        releaseLoneWaitingPage();
         int viewing = repository.indexOfPage(viewingId);
         // The page on screen keeps its place; when it was the one removed, the page now in its place.
         currentPage = viewing >= 0 ? viewing : viewingWas;
@@ -2491,35 +2395,44 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return true;
     }
 
-    /** What page {@code pageId} holds, as it stands (the pages view keeps it before a removal). */
-    @NonNull
-    public List<LauncherWidgetRecord> recordsOfPage(int pageId) {
-        int page = widgets.repository().indexOfPage(pageId);
-        return page < 0 ? new ArrayList<>() : new ArrayList<>(widgets.repository().recordsOnPage(page));
+    /** Page {@code pageId} goes, its items first; false when the store refused, with what is left on it. */
+    private boolean removeWithItems(int pageId) {
+        LauncherWidgetRepository repository = widgets.repository();
+        for (LauncherWidgetRecord record : repository.recordsOnPage(repository.indexOfPage(pageId))) {
+            // Stop where the store refused. What did go has been trimmed with its removals;
+            // the page stays with what is left on it.
+            if (widgets.removeWidget(record.appWidgetId)
+                    == LauncherWidgetHostController.AddResult.REMOVE_FAILED) return false;
+        }
+        // A page emptied by those removals went with its last widget, and the trim that took it
+        // is done; a page added by hand is still there and goes now.
+        int now = repository.indexOfPage(pageId);
+        return now < 0 || repository.removePage(now);
     }
 
-    /**
-     * The pages view's Undo of a removal: {@code records}, kept from the removed page, go on page
-     * {@code pageId} at their cells. An app's widget never comes back (its id went back to Android
-     * with the removal), so such a record is refused whole; a key taken since is given a new one.
-     */
-    public boolean putBackOnPage(int pageId, @NonNull List<LauncherWidgetRecord> records) {
-        if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_PAGES)) return false;
+    /** The page Home is left with once {@code page} goes, when the others are all blank and none was added by hand; or -1. */
+    private int blankPageLeftBy(int page) {
         LauncherWidgetRepository repository = widgets.repository();
-        int page = repository.indexOfPage(pageId);
-        if (page < 0) return false;
-        // New keys come from below every key the store and the batch hold, one each.
-        int free = repository.allocateBuiltinId();
-        for (LauncherWidgetRecord was : records) free = Math.min(free, was.appWidgetId - 1);
-        List<LauncherWidgetRecord> batch = new ArrayList<>(records.size());
-        for (LauncherWidgetRecord was : records) {
-            if (was.kind == LauncherWidgetRecord.Kind.APP_WIDGET) return false;
-            int id = repository.get(was.appWidgetId) == null ? was.appWidgetId : free--;
-            batch.add(HomeItemUndo.rekeyed(was, id).withPage(page));
+        int left = -1;
+        for (int other = 0; other < repository.pageCount(); other++) {
+            if (other == page) continue;
+            if (repository.freshPages().contains(other) || !repository.recordsOnPage(other).isEmpty()) return -1;
+            if (left < 0) left = other;
         }
-        if (!batch.isEmpty() && !repository.putRecords(batch)) return false;
-        render();
-        return true;
+        return left;
+    }
+
+    /** Has trims leave blank page {@code page} standing, as one added by hand, or no more; false when nothing was saved. */
+    private boolean setFresh(int page, boolean fresh) {
+        LauncherWidgetRepository repository = widgets.repository();
+        java.util.Set<Integer> pages = new java.util.LinkedHashSet<>(repository.freshPages());
+        if (page < 0 || !(fresh ? pages.add(page) : pages.remove(page))) return false;
+        return repository.setPages(repository.pageCount(), pages);
+    }
+
+    /** Whether the drag under way made a page for what it carries, empty until it lands. */
+    private boolean dragMadePage() {
+        return carry != null && carry.turn.createdPage >= 0 || appDrop != null && appDrop.turn.createdPage >= 0;
     }
 
     /** Takes away every empty page ({@link LauncherWidgetRepository#trimEmptyPages}). */
@@ -2557,7 +2470,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @NonNull
     private ItemWriter homeWriter() {
         ItemWriter writer = new ItemWriter(homeItems(),
-            ItemRules.Capacities.withHomeSetting(folderCapacity), ItemUndo.shared(),
+            ItemRules.Capacities.withHomeSetting(HomeFolderPolicy.MAX_APPS), ItemUndo.shared(),
             new ItemUndoNotices(pane.getContext()));
         writer.snapshot();
         return writer;
@@ -2580,7 +2493,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         render();
     }
 
-    /** Edit pages' Add page: an empty page after the last, kept until something lands on it. */
+    /** Adds an empty page after the last, kept until something lands on it. */
     public int addPage() {
         if (refusedWhileLocked(HomeLayoutLock.Edit.ADD_PAGE)) return -1;
         int appended = widgets.repository().addFreshPage();
@@ -2769,8 +2682,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Override public void onWidgetRepositoryChanged(@NonNull LauncherWidgetHostController.AddResult result) {
         // A widget arrived or left: a page with nothing on it goes with it. A carry that has made
         // a page for the widget in the air keeps it until the carry ends, which trims it then.
-        if ((carry == null || carry.turn.createdPage < 0)
-            && (appDrop == null || appDrop.turn.createdPage < 0)) trimPages();
+        if (!dragMadePage()) trimPages();
         clampCurrentPage();
         render();
         if (result == LauncherWidgetHostController.AddResult.REMOVE_FAILED) {
@@ -2826,6 +2738,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          */
         boolean targetsShown;
         int dropTarget = -1;
+        /** The dragged item is over the edit bar's bin, which takes it off Home when let go. */
+        boolean overBin;
+        /**
+         * The drag has been clear of the bin, and of the targets: until then one that came up under
+         * the finger is not on offer, or picking an item up there would take it off Home.
+         */
+        boolean clearOfBin, clearOfTargets;
         /** The dragged app icon is over the dock, which has opened a gap for it. */
         boolean overDock;
         /** What the dock is shown while this drag hovers it ({@link #dragPayload}), and for what. */
@@ -2901,30 +2820,54 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private static final class EditSnapshot {
         @NonNull final List<LauncherWidgetRecord> records;
-        final int pageCount;
+        /** Its pages by wall id: one can be moved, taken away or put back under a new one since. */
+        @NonNull final List<Integer> pageIds;
         /** Which of those pages were the user's own empty ones, so the cross puts them back too. */
         @NonNull final java.util.Set<Integer> freshPages;
-        EditSnapshot(@NonNull List<LauncherWidgetRecord> records, int pageCount,
+        /** What a Revert put away: going back to it brings back what the visit had added. */
+        boolean beforeRevert;
+        EditSnapshot(@NonNull List<LauncherWidgetRecord> records, @NonNull List<Integer> pageIds,
                      @NonNull java.util.Set<Integer> freshPages) {
             this.records = records;
-            this.pageCount = pageCount;
+            this.pageIds = pageIds;
             this.freshPages = freshPages;
         }
 
-        /** Whether no widget here holds another own Opacity than in {@code other}. */
-        boolean sameOwnGlass(@NonNull EditSnapshot other) {
+        /** These pages by the ids they have now, after what {@code visit} put back. */
+        @NonNull List<Integer> pageIds(@Nullable com.termux.app.overview.PagesJournal visit) {
+            List<Integer> now = new ArrayList<>(pageIds.size());
+            for (int id : pageIds) now.add(visit == null ? id : visit.homePageNow(id));
+            return now;
+        }
+
+        /** The id page {@code page} has now; -1 for none. */
+        int pageId(int page, @Nullable com.termux.app.overview.PagesJournal visit) {
+            if (page < 0 || page >= pageIds.size()) return -1;
+            return visit == null ? pageIds.get(page) : visit.homePageNow(pageIds.get(page));
+        }
+
+        /** The pages with nothing on them: the user's own, and the one a bare Home has. */
+        @NonNull java.util.Set<Integer> emptyPages() {
+            java.util.Set<Integer> empty = new java.util.HashSet<>();
+            for (int page = 0; page < pageIds.size(); page++) empty.add(page);
+            for (LauncherWidgetRecord record : records) empty.remove(record.page);
+            return empty;
+        }
+
+        /** Whether every widget here holds the settings its card changes as in {@code other}. */
+        boolean sameSettings(@NonNull EditSnapshot other) {
             java.util.Map<Integer, LauncherWidgetRecord> theirs = new java.util.HashMap<>();
             for (LauncherWidgetRecord record : other.records) theirs.put(record.appWidgetId, record);
             for (LauncherWidgetRecord mine : records) {
                 LauncherWidgetRecord their = theirs.get(mine.appWidgetId);
-                if (their != null && ownGlassDiffers(mine, their)) return false;
+                if (their != null && settingsDiffer(mine, their)) return false;
             }
             return true;
         }
 
         /** Whether {@code other} holds every widget on the same page and cells, and the same pages. */
         boolean sameLayout(@NonNull EditSnapshot other) {
-            if (pageCount != other.pageCount || records.size() != other.records.size()) return false;
+            if (!pageIds.equals(other.pageIds) || records.size() != other.records.size()) return false;
             java.util.Map<Integer, LauncherWidgetRecord> theirs = new java.util.HashMap<>();
             for (LauncherWidgetRecord record : other.records) theirs.put(record.appWidgetId, record);
             for (LauncherWidgetRecord mine : records) {
@@ -2938,6 +2881,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     @Nullable private EditSnapshot editSnapshot;
+    /** Home as the edit mode visit opened on it, for its pages: the visit can change those first. */
+    @Nullable private EditSnapshot visitPagesOpened;
     /** The layout before each change the session made, oldest first: Undo takes the last. */
     private final StepStack<EditSnapshot> editHistory = new StepStack<>();
     @Nullable private EditJournal editJournal;
@@ -2968,12 +2913,42 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return undoEditSession();
         }
 
+        @Override public void undone() {
+            if (dragMadePage()) return;
+            LauncherWidgetRepository repository = widgets.repository();
+            com.termux.app.overview.PagesJournal visit = host.visitPages();
+            // An added page that stood in for none is the user's own again with its step.
+            java.util.Set<Integer> own = new java.util.HashSet<>(repository.freshPages());
+            for (int page = 0; visit != null && page < repository.pageCount(); page++) {
+                if (repository.recordsOnPage(page).isEmpty() && visit.takesBack(repository.pageIdAt(page))) own.add(page);
+            }
+            repository.setPages(repository.pageCount(), own);
+            // The blank page Home had for want of another goes once a step has put one back.
+            if (repository.pageCount() < 2 || repository.trimEmptyPageIds().isEmpty()) return;
+            clampCurrentPage();
+            render();
+        }
+
+        @Override public boolean revertAsStep() {
+            if (!sessionOpen() || editSnapshot == null) return true;
+            EditSnapshot before = layoutNow();
+            if (!restoreOpening(editSnapshot, true)) return false;
+            EditSnapshot after = layoutNow();
+            if (!before.sameLayout(after) || !before.sameSettings(after)) {
+                before.beforeRevert = true;
+                long token = editHistory.push(before);
+                if (editJournal != null) editJournal.recorded(editDomain, token);
+            }
+            publishEditChanges();
+            return true;
+        }
+
         @Override public boolean revertAll() {
             // The opening layout is put back whatever the step window still holds.
             if (sessionOpen() && editSnapshot != null) {
                 // The steps go only once the store took the layout back: a refusal keeps them.
-                if (!restoreLayout(editSnapshot)) return false;
-                editHistory.clear();
+                // The journal lets go of them, once the pages are back too.
+                if (!restoreOpening(editSnapshot, false)) return false;
                 publishEditChanges();
             }
             return true;
@@ -2992,10 +2967,35 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The layout when the gesture under way began; a change once it ends is one step of history. */
     @Nullable private EditSnapshot gestureMark;
 
+    /**
+     * The pages {@link #restoreLayout} let stand empty until the pages' own history had its turn, by
+     * wall id: the store counts them as the user's own, and they are not.
+     */
+    @NonNull private java.util.Set<Integer> waitingPages = java.util.Collections.emptySet();
+
     @NonNull private EditSnapshot layoutNow() {
         LauncherWidgetRepository repository = widgets.repository();
-        return new EditSnapshot(repository.records(), repository.pageCount(),
-            repository.freshPages());
+        List<Integer> pageIds = repository.pageIds();
+        java.util.Set<Integer> own = new java.util.HashSet<>(repository.freshPages());
+        own.removeIf(page -> page < pageIds.size() && waitingPages.contains(pageIds.get(page)));
+        return new EditSnapshot(repository.records(), pageIds, own);
+    }
+
+    /** The layout before a drag's item lands: the page the drag made is not of it, and goes with the item. */
+    @NonNull private EditSnapshot layoutBefore(@NonNull PageTurn turn) {
+        EditSnapshot now = layoutNow();
+        int made = turn.createdPage;
+        if (made < 0 || made >= now.pageIds.size()) return now;
+        return new EditSnapshot(now.records, now.pageIds.subList(0, made), now.freshPages);
+    }
+
+    /**
+     * A waiting page that is Home's only one is no more counted as the user's own: Home keeps its
+     * last page anyway, and the next one to come takes the blank one's place.
+     */
+    private void releaseLoneWaitingPage() {
+        LauncherWidgetRepository repository = widgets.repository();
+        if (repository.pageCount() == 1 && waitingPages.contains(repository.pageIdAt(0))) setFresh(0, false);
     }
 
     /** A move or resize begins: remember the layout it starts from. */
@@ -3009,7 +3009,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         gestureMark = null;
         if (mark == null || edit == null) return;
         EditSnapshot now = layoutNow();
-        if (!mark.sameLayout(now) || !mark.sameOwnGlass(now)) {
+        if (!mark.sameLayout(now) || !mark.sameSettings(now)) {
             long token = editHistory.push(mark);
             if (editJournal != null) editJournal.recorded(editDomain, token);
         }
@@ -3022,14 +3022,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * The edit bar's bin. Only this widget goes: its ID is handed back to Android, and the
+     * The edit bar's bin, tapped. Only this widget goes, with the Undo a drop on the bin gives; the
      * provider's app and its data are left alone.
      */
     private void removeSelectedWidget() {
         if (edit == null) return;
         int appWidgetId = edit.appWidgetId;
         exitEditMode();
-        host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
+        host.confirmWidgetRemoval(appWidgetId, () -> takeOffHome(appWidgetId, null, true));
     }
 
     private final WidgetEditOverlayView.Listener overlayListener =
@@ -3088,8 +3088,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // The first widget of a session is where the discard button's "as it was" comes from;
         // selecting another widget later is the same session and must not move that mark.
         if (editSnapshot == null) {
-            editSnapshot = new EditSnapshot(widgets.repository().records(),
-                widgets.repository().pageCount(), widgets.repository().freshPages());
+            editSnapshot = layoutNow();
         }
         // Only an app widget has a provider to ask; an app icon is 1×1 with no handles.
         AppWidgetProviderInfo info = record.hasPlatformId()
@@ -3144,8 +3143,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId));
         overlay.setTouchOwnedElsewhere(editModeVisit);
-        pane.setWidgetEditSelection(appWidgetId,
-            record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
+        selectInEditBar(record);
         overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
         WidgetGridDefinition definition = metrics.definition();
         overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
@@ -3214,6 +3212,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void exitEditMode(boolean releaseDragLayer) {
         pane.removeCallbacks(edgeFlip);
         clearMergeTarget();
+        setOverBin(false, false);
         hideDropTargets();
         leaveDock();
         endStack();
@@ -3252,14 +3251,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (edit == null) return;
         EditSnapshot snapshot = editSnapshot;
         exitEditMode();
-        if (snapshot != null) restoreLayout(snapshot);
+        if (snapshot != null) restoreOpening(snapshot, false);
     }
 
     /** The edit bar's Undo: the layout as it stood before the session's last change. */
     boolean undoEditSession() {
         if (!sessionOpen() || editHistory.isEmpty()) return false;
         // The step is taken off only once the store took the layout back; a refusal keeps it.
-        if (!restoreLayout(editHistory.peekLast())) {
+        EditSnapshot last = editHistory.peekLast();
+        if (!restoreLayout(last, last.beforeRevert)) {
             pane.showNotice(pane.getContext().getString(R.string.widget_undo_failed));
             return false;
         }
@@ -3271,7 +3271,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The edit bar's Revert: the layout as the session found it; the session stays open. */
     void revertEditSession() {
         if (!sessionOpen() || editSnapshot == null || editHistory.isEmpty()) return;
-        if (!restoreLayout(editSnapshot)) {
+        if (!restoreOpening(editSnapshot, false)) {
             pane.showNotice(pane.getContext().getString(R.string.widget_undo_failed));
             return;
         }
@@ -3282,13 +3282,43 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /**
      * Puts every widget still here back where {@code snapshot} had it, pages and all, and draws the
      * page again (which brings an open session's chrome back at its widget's new bounds). A widget
-     * dropped in the bin does not come back: it was handed to Android the moment it was dropped,
-     * and nothing here still holds it.
+     * dropped in the bin does not come back with it: its own notice offers that.
      */
-    private boolean restoreLayout(@NonNull EditSnapshot snapshot) {
+    private boolean restoreLayout(@NonNull EditSnapshot snapshot, boolean hold) {
+        return restoreLayout(snapshot, snapshot, false, hold);
+    }
+
+    /**
+     * {@link #restoreLayout(EditSnapshot, boolean)} for {@code snapshot}, the layout before the
+     * session's first change, as Revert and leaving put it back: in an edit mode visit the pages may
+     * have changed before that, so they and what stood on them are Home's as the visit opened. The
+     * same layout as Undo's first step is only what that step says.
+     */
+    private boolean restoreOpening(@NonNull EditSnapshot snapshot, boolean hold) {
+        com.termux.app.overview.PagesJournal visit = host.visitPages();
+        return restoreLayout(snapshot, visitPagesOpened == null ? snapshot : visitPagesOpened,
+            visit != null && visit.homePagesChanged(), hold);
+    }
+
+    /**
+     * Puts {@code snapshot} back, on the pages of {@code opened}. {@code pagesToCome} says that the
+     * pages' own history has still to take its turn, so they keep the order they have. With {@code
+     * hold} (a Revert, and its undo) the widgets that go are held until edit mode closes, their host
+     * IDs with them, so a later step back can put them where they stood.
+     */
+    private boolean restoreLayout(@NonNull EditSnapshot snapshot, @NonNull EditSnapshot opened,
+                                  boolean pagesToCome, boolean hold) {
         LauncherWidgetRepository repository = widgets.repository();
+        com.termux.app.overview.PagesJournal visit = host.visitPages();
+        // Each item of the layout, and the page it belongs on. What stood on a page that was away
+        // when a Revert's layout was taken is told by Home as the visit opened on it.
+        java.util.Map<LauncherWidgetRecord, Integer> layout = new java.util.LinkedHashMap<>();
         java.util.Set<Integer> held = new java.util.HashSet<>();
-        for (LauncherWidgetRecord was : snapshot.records) held.add(was.appWidgetId);
+        for (EditSnapshot from : new EditSnapshot[] {snapshot, opened}) {
+            for (LauncherWidgetRecord was : from.records) {
+                if (held.add(was.appWidgetId)) layout.put(was, from.pageId(was.page, visit));
+            }
+        }
         // What the visit added through the Add sheet since then goes, all in the one save that puts
         // the layout back: a widget's host ID is given back only once that save is in (it waits on
         // the store's releasing set), so a refused save leaves the widget, its ID and the step.
@@ -3298,54 +3328,122 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (held.contains(id) || !visitAdds.contains(id)) continue;
             remove.add(id);
         }
+        java.util.Set<Integer> waiting = repository.releasing();
+        // A built-in a replacement took off comes back, and what a Revert holds; anything binned
+        // does not.
+        java.util.function.Predicate<LauncherWidgetRecord> comesBack = was ->
+            visitReplaced.containsKey(was.appWidgetId) || (visitHeld.contains(was.appWidgetId)
+                && (!was.hasPlatformId() || waiting.contains(was.appWidgetId)));
+        List<Integer> standing = repository.pageIds();
+        java.util.Set<Integer> holding = new java.util.HashSet<>();
+        for (LauncherWidgetRecord was : layout.keySet()) {
+            if (repository.get(was.appWidgetId) != null || comesBack.test(was)) holding.add(layout.get(was));
+        }
+        List<Integer> pages = pagesOf(snapshot, opened, pagesToCome, holding);
         List<LauncherWidgetRecord> batch = new ArrayList<>();
-        int pages = snapshot.pageCount;
-        for (LauncherWidgetRecord was : snapshot.records) {
+        for (LauncherWidgetRecord was : layout.keySet()) {
+            int page = pages.indexOf(layout.get(was));
+            // Its page is still to be put back: it stays where it is until then.
+            if (page < 0) continue;
             LauncherWidgetRecord now = repository.get(was.appWidgetId);
             if (now == null) {
-                // A built-in a replacement took off comes back; anything binned does not.
-                if (visitReplaced.containsKey(was.appWidgetId)) batch.add(was);
+                if (comesBack.test(was)) batch.add(was.withPage(page));
                 continue;
             }
-            boolean glass = ownGlassDiffers(now, was);
-            if (now.page != was.page || !now.cell.equals(was.cell) || glass) {
-                LauncherWidgetRecord back = now.withPage(was.page).withCell(was.cell);
-                // The widget's own Opacity goes back as it was; its other settings stay.
-                if (glass) back = back.withSizeOptions(ownGlassOf(now.sizeOptions(), was.sizeOptions()));
+            boolean settings = settingsDiffer(now, was);
+            if (!pages.get(page).equals(standing.get(now.page)) || !now.cell.equals(was.cell) || settings) {
+                LauncherWidgetRecord back = now.withPage(page).withCell(was.cell);
+                // What its card changed goes back as it was; what the widget itself keeps stays.
+                if (settings) back = back.withSizeOptions(cardSettingsOf(now.sizeOptions(), was.sizeOptions()));
                 batch.add(back);
             }
         }
-        // A page something outside this layout's records still stands on stays.
-        for (LauncherWidgetRecord now : repository.records()) {
-            if (!held.contains(now.appWidgetId) && !remove.contains(now.appWidgetId)) {
-                pages = Math.max(pages, now.page + 1);
-            }
+        java.util.Set<Integer> fresh = new java.util.HashSet<>();
+        for (int page : opened.freshPages) fresh.add(pages.indexOf(opened.pageId(page, visit)));
+        // An added page waits, empty, for its own step to take it away.
+        for (int id : pages) if (visit != null && visit.takesBack(id)) fresh.add(pages.indexOf(id));
+        java.util.Set<Integer> own = new java.util.HashSet<>(fresh);
+        // The one page of a bare Home stays beside an added one, or that one could not go again.
+        if (pages.size() > 1) for (int page : opened.emptyPages()) fresh.add(pages.indexOf(opened.pageId(page, visit)));
+        // What belongs on a page may come back only with the pages' turn: until then it stays.
+        if (pagesToCome) for (int id : opened.pageIds(visit)) fresh.add(pages.indexOf(id));
+        fresh.remove(-1);
+        boolean restored = repository.restoreLayout(remove, batch, pages, fresh);
+        List<Integer> stand = repository.pageIds();
+        if (restored) {
+            fresh.removeAll(own);
+            waitingPages = new java.util.HashSet<>();
+            for (int page : fresh) if (page < stand.size()) waitingPages.add(stand.get(page));
         }
-        boolean restored = repository.restoreLayout(remove, batch, pages, snapshot.freshPages);
+        for (int i = 0; restored && visit != null && i < pages.size() && i < stand.size(); i++) {
+            if (!standing.contains(pages.get(i))) visit.homePageCameBack(pages.get(i), stand.get(i));
+        }
         if (restored) {
             if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();
             visitAdds.removeAll(remove);
-            for (LauncherWidgetRecord back : batch) visitReplaced.remove(back.appWidgetId);
-            widgets.releasePending();
+            if (hold) visitHeld.addAll(remove);
+            for (LauncherWidgetRecord back : batch) {
+                // One that came back goes again when Undo or Revert reaches a layout without it.
+                boolean returned = visitReplaced.remove(back.appWidgetId) != null && hold;
+                if (visitHeld.remove(back.appWidgetId) || returned) visitAdds.add(back.appWidgetId);
+            }
+            widgets.releasePending(visitHeld);
         }
         // A widget binned during the session does not come back, so the page it was the last thing
         // on does not either: the restored count is trimmed to what the layout now holds.
         trimPages();
+        releaseLoneWaitingPage();
         clampCurrentPage();
         render();
         return restored;
     }
 
-    /** Whether two records of one widget hold another own Opacity. */
-    private static boolean ownGlassDiffers(@NonNull LauncherWidgetRecord a, @NonNull LauncherWidgetRecord b) {
-        if (!a.isBuiltin() || !b.isBuiltin()) return false;
-        return WidgetOwnGlass.opacityOf(a.sizeOptions()) != WidgetOwnGlass.opacityOf(b.sizeOptions());
+    /**
+     * Home's pages, by id and in order, for {@code layout} to go back on: the ones that stand, and
+     * those that have gone and hold something again ({@code holding}, by their ids now) or were
+     * empty. Which pages there were is what {@code opened} says: the layout of a Revert is only
+     * taken at the visit's first widget change, and the visit can change the pages before that.
+     * With {@code pagesToCome} they keep the order they have.
+     */
+    @NonNull
+    private List<Integer> pagesOf(@NonNull EditSnapshot layout, @NonNull EditSnapshot opened,
+                                  boolean pagesToCome, @NonNull java.util.Set<Integer> holding) {
+        com.termux.app.overview.PagesJournal visit = host.visitPages();
+        List<Integer> standing = widgets.repository().pageIds();
+        java.util.Set<Integer> held = new java.util.HashSet<>(standing);
+        held.addAll(holding);
+        for (int page : opened.emptyPages()) held.add(opened.pageId(page, visit));
+        // A page that came since by itself, for what a smaller grid left no room for, is Home's too.
+        List<Integer> order = joined(opened.pageIds(visit), layout.pageIds(visit));
+        order.removeIf(id -> !held.contains(id));
+        return pagesToCome ? joined(standing, order) : joined(order, standing);
     }
 
-    /** {@code now}'s settings with {@code was}'s own Opacity (left out where it held none). */
+    /** {@code pages}, with those only {@code more} has each after the one before it there. */
     @NonNull
-    private static Bundle ownGlassOf(@NonNull Bundle now, @NonNull Bundle was) {
-        return WidgetOwnGlass.withOpacity(now, WidgetOwnGlass.opacityOf(was));
+    private static List<Integer> joined(@NonNull List<Integer> pages, @NonNull List<Integer> more) {
+        List<Integer> all = new ArrayList<>(new java.util.LinkedHashSet<>(pages));
+        int at = 0;
+        for (int id : more) {
+            int has = all.indexOf(id);
+            if (has < 0) all.add(at, id);
+            at = (has < 0 ? at : has) + 1;
+        }
+        return all;
+    }
+
+    /** Whether two records of one widget differ in what its card changes: its Opacity and its own settings. */
+    private static boolean settingsDiffer(@NonNull LauncherWidgetRecord a, @NonNull LauncherWidgetRecord b) {
+        if (!a.isBuiltin() || !b.isBuiltin()) return false;
+        return WidgetOwnGlass.opacityOf(a.sizeOptions()) != WidgetOwnGlass.opacityOf(b.sizeOptions())
+            || com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.differ(a.sizeOptions(), b.sizeOptions());
+    }
+
+    /** {@code now}'s settings with what the card changes as {@code was} held it. */
+    @NonNull
+    private static Bundle cardSettingsOf(@NonNull Bundle now, @NonNull Bundle was) {
+        return com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.restored(
+            WidgetOwnGlass.withOpacity(now, WidgetOwnGlass.opacityOf(was)), was);
     }
 
     /** Whether the host has been told the edit chrome is up. */
@@ -3371,6 +3469,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.moveCandidate = null;
         edit.targetsShown = false;
         edit.dropTarget = -1;
+        setOverBin(false, false);
+        edit.clearOfBin = false;
+        edit.clearOfTargets = false;
         edit.turn.start(record.page, rawX);
         edit.lastRawX = rawX;
         edit.lastRawY = rawY;
@@ -3412,6 +3513,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             cell.setTranslationZ(dp(8));
         }
         placeCarried(rawX, rawY);
+        if (overBin(rawX, rawY)) {
+            leaveDock();
+            return;
+        }
         if (overDropTarget(record, rawX, rawY)) {
             leaveDock();
             return;
@@ -3656,6 +3761,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private boolean liftDraggedWidget(@NonNull LauncherWidgetRecord record) {
         if (edit.lifted) return true;
+        // Its picture is taken as it stands on the page, not on its way into the bin.
+        setOverBin(false, false);
         WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
         if (cell == null) return false;
         Rect carried = paneBounds(record.cell);
@@ -3752,7 +3859,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         syncNewPageCue(null);
         int over = edit.dropTarget;
         List<HomeDropTargets.Target> targets = dropKinds;
+        boolean binned = edit.overBin && !canceled;
+        setOverBin(false, !binned);
         hideDropTargets();
+        if (binned) {
+            dropInBin();
+            return;
+        }
         if (!canceled && targets != null && over >= 0 && over < targets.size()) {
             dropOnTarget(targets.get(over));
             return;
@@ -3776,7 +3889,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!canceled && record != null && edit.mergeTargetId != 0) {
             LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
             HomeFolderPolicy.Drop drop = HomeFolderPolicy.dropAction(record, target,
-                SystemClock.uptimeMillis() - edit.mergeSince, folderCapacity);
+                SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS);
             if (drop != HomeFolderPolicy.Drop.MOVE && finishMerge(record, target)) return;
         }
         clearMergeTarget();
@@ -3868,7 +3981,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         for (LauncherWidgetRecord other : widgets.repository().recordsOnPage(edit.turn.page)) {
             if (other.appWidgetId == dragged.appWidgetId) continue;
             if (!metrics.boundsFor(other.cell).contains(centerX, centerY)) continue;
-            return HomeFolderPolicy.canTarget(dragged, other, folderCapacity) ? other : null;
+            return HomeFolderPolicy.canTarget(dragged, other, HomeFolderPolicy.MAX_APPS) ? other : null;
         }
         return null;
     }
@@ -3879,7 +3992,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord dragged = widgets.repository().get(edit.appWidgetId);
         LauncherWidgetRecord target = widgets.repository().get(edit.mergeTargetId);
         if (dragged == null || HomeFolderPolicy.dropAction(dragged, target,
-            SystemClock.uptimeMillis() - edit.mergeSince, folderCapacity)
+            SystemClock.uptimeMillis() - edit.mergeSince, HomeFolderPolicy.MAX_APPS)
             == HomeFolderPolicy.Drop.MOVE) return;
         pane.widgetEditOverlay().setGhostBounds(paneBounds(target.cell), true);
         WidgetCellView cell = pane.grid().cellForId(target.appWidgetId);
@@ -3959,7 +4072,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @Nullable
     private LauncherWidgetRecord mergeOnHome(@NonNull LauncherWidgetRecord record,
                                              @NonNull LauncherWidgetRecord target) {
-        if (!HomeFolderPolicy.canTarget(record, target, folderCapacity)) return null;
+        if (!HomeFolderPolicy.canTarget(record, target, HomeFolderPolicy.MAX_APPS)) return null;
         LauncherWidgetRecord.FolderApp dropped = HomeFolderPolicy.entryOf(record);
         if (dropped == null) return null;
         String title = target.isFolder() ? target.folderName()
@@ -4039,7 +4152,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** Where the targets are, on screen, and which they are; null while none are up. */
     @Nullable private HomeDropTargets.Layout dropLayout;
     @Nullable private List<HomeDropTargets.Target> dropKinds;
-    private final Rect dropBand = new Rect();
     /** The cell the overlay's picture of the dragged icon stands in for, hidden meanwhile. */
     @Nullable private View carriedCell;
     private final int[] carriedLocation = new int[2];
@@ -4166,6 +4278,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         HomeDropTargets.Layout layout = dropLayout;
         if (layout == null) return false;
         int over = HomeDropTargets.hit(layout, rawX, rawY);
+        if (!edit.clearOfTargets) {
+            edit.clearOfTargets = over < 0
+                || HomeDropTargets.hit(layout, edit.dragStartRawX, edit.dragStartRawY) < 0;
+            if (!edit.clearOfTargets) over = -1;
+        }
         if (over == edit.dropTarget) return over >= 0;
         edit.dropTarget = over;
         if (liftOverlay != null) liftOverlay.highlight(over);
@@ -4192,9 +4309,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * Puts the targets up in the band the status chrome occupies along the top (or just under the
-     * system bar without one): Remove, and Uninstall for an app that can be uninstalled. Measured
-     * and placed once here; the drag only hit-tests them.
+     * Puts the targets up just above the Dock (or the edit bar, while that covers it): Remove, and
+     * Uninstall for an app that can be uninstalled. Measured and placed once here; the drag only
+     * hit-tests them.
      */
     private void showDropTargets(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
         LiftOverlay overlay = liftOverlay;
@@ -4204,9 +4321,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         List<HomeDropTargets.Target> kinds = LiftDropPolicy.targetsFor(record.isFolder()
             ? LiftDropPolicy.Item.HOME_FOLDER : LiftDropPolicy.Item.HOME_APP, canUninstall(record));
-        Rect band = host.homeDropTargetBand(dropBand) && !dropBand.isEmpty() ? dropBand : null;
-        HomeDropTargets.Layout layout = overlay.showTargets(kinds, band,
-            host.homeDropTargetDress(), !host.reducedMotion());
+        HomeDropTargets.Layout layout = overlay.showTargets(kinds,
+            host.homeDropTargetDress(), targetPlace, !host.reducedMotion());
         if (layout == null) return;
         dropLayout = layout;
         dropKinds = kinds;
@@ -4215,9 +4331,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * The dragged icon, while the targets are up: a picture of its cell drawn in the same overlay,
-     * over the pills, so it can travel up into the status chrome's band. The page clips its own
-     * cells (and the status bar is drawn over the page), so the icon in the grid is hidden for as
-     * long as the picture stands in for it. One cell's pixels, let go with the targets.
+     * over the pills and the Dock. The page clips its own cells (and the Dock and the status bar are
+     * drawn over the page), so the icon in the grid is hidden for as long as the picture stands in
+     * for it. One cell's pixels, let go with the targets.
      */
     private void carryInOverlay(@NonNull LiftOverlay overlay, float rawX, float rawY) {
         if (edit == null) return;
@@ -4293,6 +4409,105 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private boolean canUninstall(@NonNull LauncherWidgetRecord record) {
         return record.isApp() && LiftOverlay.canUninstall(pane.getContext(), record.appRef());
+    }
+
+    /** What the targets stand above: the Dock, or the edit bar while that is up over it. */
+    private final LiftOverlay.Place targetPlace = new LiftOverlay.Place() {
+        @Nullable @Override public Rect onScreen() {
+            LiftOverlay.Place place = host.dropTargetPlace();
+            Rect dock = place == null ? null : place.onScreen();
+            WidgetPaneView.WidgetBin bin = editModeVisit ? null : pane.widgetBin();
+            int barTop = bin == null ? Integer.MAX_VALUE : bin.barTopOnScreen();
+            if (barTop == Integer.MAX_VALUE) return dock;
+            // Beside a Dock on a side the bar is what stands under them.
+            if (dock != null && dock.width() >= dock.height()) barTop = Math.min(barTop, dock.top);
+            int[] at = new int[2];
+            pane.getLocationOnScreen(at);
+            return new Rect(at[0], barTop, at[0] + pane.getWidth(), barTop + 1);
+        }
+
+        @Override public void onTargets(boolean up) {
+            LiftOverlay.Place place = host.dropTargetPlace();
+            if (place != null) place.onTargets(up);
+        }
+    };
+
+    /**
+     * Whether the dragged item is over the edit bar's bin: while it is, nothing on the page is on
+     * offer and the item goes into the bin (it shrinks and fades, so the lit bin shows), to come
+     * back when the finger leaves. Edit mode's own visit has no such bar.
+     */
+    private boolean overBin(float rawX, float rawY) {
+        WidgetPaneView.WidgetBin bin = editModeVisit || iconLiftSession || stack != null ? null
+            : pane.widgetBin();
+        boolean over = bin != null && bin.isOver(rawX, rawY);
+        if (over && !edit.clearOfBin) {
+            over = edit.clearOfBin = !bin.isOver(edit.dragStartRawX, edit.dragStartRawY);
+        } else if (bin != null && !over && HomeIconLift.pastLiftDistance(
+                rawX - edit.dragStartRawX, rawY - edit.dragStartRawY,
+                ViewConfiguration.get(pane.getContext()).getScaledTouchSlop())) {
+            // Not from a finger still where it held: the bar may only be laid out after that move.
+            edit.clearOfBin = true;
+        }
+        if (over == edit.overBin) return over;
+        setOverBin(over, true);
+        if (!over) return false;
+        Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
+        edit.dropTarget = -1;
+        if (liftOverlay != null) liftOverlay.highlight(-1);
+        stopPageOffers();
+        return true;
+    }
+
+    /** How small a carried widget gets as it goes into the bin, and how long that takes. */
+    private static final float IN_BIN_SCALE = 0.4f;
+    private static final long IN_BIN_MS = 120L;
+
+    private void setOverBin(boolean over, boolean animate) {
+        if (edit == null || edit.overBin == over) return;
+        edit.overBin = over;
+        boolean moves = animate && !host.reducedMotion();
+        WidgetPaneView.WidgetBin bin = pane.widgetBin();
+        if (bin != null) bin.light(over, moves);
+        if (edit.lifted) {
+            // Off its page the widget is the drag layer's picture, which the window's overlay may
+            // be drawing instead.
+            pane.widgetDragLayer().setPictureHidden(over || dragLayerHidden);
+            return;
+        }
+        WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
+        // An icon's picture is the overlay's while its targets are up, and its cell stays hidden.
+        if (cell == null || cell == carriedCell) return;
+        float scale = over ? IN_BIN_SCALE : 1f, alpha = over ? 0f : 1f;
+        cell.animate().cancel();
+        if (moves) {
+            cell.animate().scaleX(scale).scaleY(scale).alpha(alpha).setDuration(IN_BIN_MS).start();
+        } else {
+            cell.setScaleX(scale);
+            cell.setScaleY(scale);
+            cell.setAlpha(alpha);
+        }
+    }
+
+    /**
+     * The item was let go on the edit bar's bin: it leaves Home from there, with an Undo. A Terminal
+     * widget with something running asks first, back in its cell meanwhile.
+     */
+    private void dropInBin() {
+        int appWidgetId = edit.appWidgetId;
+        boolean[] dropping = {true};
+        boolean[] gone = {false};
+        host.confirmWidgetRemoval(appWidgetId, () -> {
+            if (dropping[0]) {
+                gone[0] = true;
+                leaveHome(appWidgetId, true);
+                return;
+            }
+            if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
+            takeOffHome(appWidgetId, null, true);
+        });
+        dropping[0] = false;
+        if (!gone[0]) endMoveDrag(true);
     }
 
     /**
@@ -4462,7 +4677,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             return;
         }
-        if (widgets.removeWidget(appWidgetId) != LauncherWidgetHostController.AddResult.REMOVED) {
+        // An app's widget keeps its host ID while the Undo is on offer, or it could not come back.
+        boolean held = offerUndo && record.hasPlatformId();
+        LauncherWidgetHostController.AddResult result = held
+            ? widgets.removeForUndo(appWidgetId) : widgets.removeWidget(appWidgetId);
+        if (held) {
+            pane.removeCallbacks(giveBackRemoved);
+            pane.postDelayed(giveBackRemoved, GIVE_BACK_AFTER_MS);
+        }
+        if (result != LauncherWidgetHostController.AddResult.REMOVED) {
             // The store refused, and the page has said so: the icon is still there.
             if (hidden != null) hidden.setVisibility(View.VISIBLE);
             return;
@@ -4480,9 +4703,24 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             context.getString(R.string.home_item_removed), true, () -> restoreRemoved(snapshot));
     }
 
+    /**
+     * How long a removed widget keeps its host ID. Its Undo is on offer for as long as the notice
+     * is up, which may first wait for the ones before it and stays under a finger, so this is well
+     * past a full queue of them. The next widget removed, or the launcher starting, ends it sooner.
+     */
+    static final long GIVE_BACK_AFTER_MS = 60_000L;
+
+    /** The Undo of a removed app widget is no longer on offer: Android has its host ID back. */
+    private final Runnable giveBackRemoved = this::giveBackRemoved;
+
+    private void giveBackRemoved() { widgets.giveBackRemoved(); }
+
     /** The Undo: the item goes back where it was ({@link HomeItemUndo}), and the page turns to it. */
     private boolean restoreRemoved(@NonNull HomeItemUndo.Snapshot snapshot) {
         if (destroyed) return false;
+        // Its host ID went back to Android meanwhile: there is no widget left to put back.
+        if (snapshot.record.hasPlatformId()
+            && !widgets.repository().releasing().contains(snapshot.record.appWidgetId)) return false;
         HomeItemUndo.Result result = HomeItemUndo.restore(widgets.repository(), snapshot);
         if (result == null) return false;
         currentPage = result.record.page;
@@ -4554,8 +4792,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     private void dropApps(@NonNull java.util.function.Predicate<com.termux.app.launcher.model.AppRef> gone) {
         if (widgets.repository().removeApps(gone) <= 0) return;
-        if ((carry == null || carry.turn.createdPage < 0)
-            && (appDrop == null || appDrop.turn.createdPage < 0)) trimPages();
+        if (!dragMadePage()) trimPages();
         clampCurrentPage();
         render();
     }
@@ -4768,7 +5005,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // The page under the finger was taken away while the widget was in the air.
         if (state.turn.page < 0 || state.turn.page >= repository.pageCount()) return false;
         // Under edit mode the add (the neighbours it pushed aside with it) is one Undo step.
-        EditSnapshot addMark = editModeVisit ? layoutNow() : null;
+        EditSnapshot addMark = editModeVisit ? layoutBefore(state.turn) : null;
         List<LauncherWidgetRecord> restore = Collections.emptyList();
         if (!candidate.displaced.isEmpty()) {
             List<LauncherWidgetRecord> batch = new ArrayList<>();
@@ -5256,38 +5493,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return Math.round(value * pane.getResources().getDisplayMetrics().density);
     }
 
-    /**
-     * The Home card's "Glass widgets" switch moved: every built-in widget's own On or Off is shown
-     * following it, in the Appearance editor's draft
-     * ({@link LauncherWidgetRepository#draftGlassFollowsPage}), and the page draws again.
-     */
-    public void draftBuiltinGlassFollowsPage() {
-        if (widgets.repository().draftGlassFollowsPage())
-            render();
-    }
-
-    /** Whether the editor's glass draft shows a widget other than the store holds it. */
-    public boolean isBuiltinGlassDraftDirty() {
-        return widgets.repository().isGlassDraftDirty();
-    }
-
-    /** The editor's Done: the glass draft is written, once. */
-    public void commitBuiltinGlassDraft() {
-        if (widgets.repository().commitGlassDraft())
-            render();
-    }
-
-    /** The editor's Discard or Undo: the glass draft goes and the widgets show the store again. */
-    public void discardBuiltinGlassDraft() {
-        if (widgets.repository().discardGlassDraft())
-            render();
-    }
-
     private void render() {
         // A drop settling draws once it has (trimPagesUnderDrop).
         if (dropSettling) return;
         // Any surviving drag preview belongs to the layout this render is about to replace.
         clearDisplacementPreview(false);
+        setOverBin(false, false);
         currentPage = Math.max(0, Math.min(widgets.repository().pageCount() - 1, currentPage));
         pane.setReducedMotion(host.reducedMotion());
         pane.render(widgets.repository(), widgets.capability(), currentPage);
@@ -5327,8 +5538,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(new Rect(), false, false, editableOutlines(edit.appWidgetId));
-        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
+        // The bar keeps the carried widget's own actions: its bin takes it from this page too.
+        LauncherWidgetRecord carried = widgets.repository().get(edit.appWidgetId);
+        if (carried != null) selectInEditBar(carried);
         overlay.resumeMoveDrag();
+    }
+
+    /** The edit bar's bin, and its cog where the widget has settings, are for {@code record}. */
+    private void selectInEditBar(@NonNull LauncherWidgetRecord record) {
+        pane.setWidgetEditSelection(record.appWidgetId, record.isBuiltin()
+            ? builtins.hasSettings(record) : widgets.canReconfigure(record.appWidgetId));
     }
 
     @NonNull private String messageFor(LauncherWidgetHostController.AddResult result) {
@@ -5498,22 +5717,33 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * carried order finds them again. In memory, as edit mode's carry is.
      */
     private static final class ParkedHistory {
-        @NonNull final EditSnapshot opening;
+        /** Null while no widget has been touched. */
+        @Nullable final EditSnapshot opening;
+        @Nullable final EditSnapshot pagesOpened;
         @NonNull final StepStack<EditSnapshot> steps;
         /** The visit's adds and the built-ins its replacements took off, which Undo still answers for. */
         @NonNull final java.util.Set<Integer> adds;
         @NonNull final java.util.Map<Integer, LauncherWidgetRecord> replaced;
+        /** What a Revert holds; an app's widget among them does not outlive the window. */
+        @NonNull final java.util.Set<Integer> held;
+        /** The lowest key given to an item: the layouts here may name one that has gone. */
+        final int lowestKey;
         /** A sheet add waiting on Android's bind or configure screen, whose step is still to record. */
         @Nullable final PendingAdd pendingAdd;
 
-        ParkedHistory(@NonNull EditSnapshot opening, @NonNull StepStack<EditSnapshot> steps,
+        ParkedHistory(@Nullable EditSnapshot opening, @Nullable EditSnapshot pagesOpened,
+                      @NonNull StepStack<EditSnapshot> steps,
                       @NonNull java.util.Set<Integer> adds,
                       @NonNull java.util.Map<Integer, LauncherWidgetRecord> replaced,
+                      @NonNull java.util.Set<Integer> held, int lowestKey,
                       @Nullable PendingAdd pendingAdd) {
             this.opening = opening;
+            this.pagesOpened = pagesOpened;
             this.steps = steps;
             this.adds = new java.util.HashSet<>(adds);
             this.replaced = new java.util.HashMap<>(replaced);
+            this.held = new java.util.HashSet<>(held);
+            this.lowestKey = lowestKey;
             this.pendingAdd = pendingAdd;
         }
     }
@@ -5665,13 +5895,19 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 parkedHistory = null;
                 editModeVisit = true;
                 pane.setEditModeOwnsTouch(true);
-                // A rebuilt window's visit: the history parked over the rebuild is this visit's.
+                // A rebuilt window's visit: the history parked over the rebuild is this visit's. The
+                // pages join the journal after the widgets, so what they carried still waits here.
+                boolean carriesOn = parked != null && (journal.awaits(EditJournal.DOMAIN_WIDGETS)
+                    || journal.awaits(EditJournal.DOMAIN_PAGES));
+                visitPagesOpened = carriesOn ? parked.pagesOpened : layoutNow();
+                if (carriesOn) widgets.repository().keepKeysFrom(parked.lowestKey);
                 if (parked != null && editSnapshot == null && editHistory.isEmpty()
                     && journal.awaits(EditJournal.DOMAIN_WIDGETS)) {
                     editSnapshot = parked.opening;
                     editHistory.copyFrom(parked.steps);
                     visitAdds.addAll(parked.adds);
                     visitReplaced.putAll(parked.replaced);
+                    visitHeld.addAll(parked.held);
                     publishEditChanges();
                 }
                 attachEditJournal(journal);
@@ -5688,9 +5924,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             thingHandle = null;
             if (edit != null) exitEditMode();
             editSnapshot = null;
+            visitPagesOpened = null;
             editHistory.clear();
             visitAdds.clear();
             visitReplaced.clear();
+            if (!visitHeld.isEmpty()) {
+                visitHeld.clear();
+                widgets.releasePending();
+            }
             addNotices = null;
             publishEditChanges();
             pane.widgetEditOverlay().setAlsoSelected(java.util.Collections.emptySet());
@@ -5701,8 +5942,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Override public void park() {
             EditSnapshot opening = editSnapshot != null ? editSnapshot
                 : pendingAdd != null ? pendingAdd.mark : null;
-            parkedHistory = editModeVisit && opening != null
-                ? new ParkedHistory(opening, editHistory.copy(), visitAdds, visitReplaced, pendingAdd) : null;
+            parkedHistory = editModeVisit
+                ? new ParkedHistory(opening, visitPagesOpened, editHistory.copy(), visitAdds, visitReplaced, visitHeld,
+                    widgets.repository().lowestKey(), pendingAdd) : null;
         }
 
         @Override public void listen(@Nullable Runnable changed) {
@@ -5796,7 +6038,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         sheetDrop = null;
         HomeAppDrop.Follower follower = drop == null ? null : drop.follower();
         if (follower == null) return null;
-        EditSnapshot mark = layoutNow();
+        EditSnapshot mark = appDrop == null ? layoutNow() : layoutBefore(appDrop.turn);
         if (!follower.releaseAt(rawX, rawY)) return null;
         int added = addedSince(mark);
         if (added == NO_THING_WIDGET) return com.termux.app.things.ThingIds.HOME;
@@ -5936,6 +6178,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Revert can put them back where they stood.
      */
     private final java.util.Map<Integer, LauncherWidgetRecord> visitReplaced = new java.util.HashMap<>();
+    /** Widgets a Revert took off, by id, held for its Undo until edit mode closes. */
+    private final java.util.Set<Integer> visitHeld = new java.util.HashSet<>();
     /** Where an add's refusal is said while edit mode has the Add sheet; null says it on the pane. */
     @Nullable private java.util.function.Consumer<String> addNotices;
 
@@ -6046,39 +6290,30 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
     };
 
-    /** The widget card's size row: one cell wider or taller (a negative number, narrower or shorter). */
-    private void stepSize(int appWidgetId, int columns, int rows) {
-        if (thingEditRefused() || !selectForThing(appWidgetId) || edit == null) return;
+    /**
+     * A built-in's settings as its card changes them: stored at once, as one step Undo takes back.
+     * False when edit mode may not change this widget (the reason is said once).
+     */
+    private boolean storeSettings(int appWidgetId, @NonNull android.os.Bundle config) {
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
-        if (record == null) return;
-        WidgetCellRect now = record.cell;
-        WidgetCellRect wanted = new WidgetCellRect(now.left, now.top,
-            now.left + Math.max(1, now.columnSpan() + columns), now.top + Math.max(1, now.rowSpan() + rows));
-        WidgetEditPolicy.Handle handle = columns != 0 ? WidgetEditPolicy.Handle.RIGHT
-            : WidgetEditPolicy.Handle.BOTTOM;
-        Rect edge = paneBounds(wanted);
-        markGesture();
-        resizeDrag(handle, handle == WidgetEditPolicy.Handle.RIGHT ? edge.right : edge.bottom);
-        endResizeDrag();
+        if (record == null || !record.isBuiltin() || !beginOwnGlass(appWidgetId)) return false;
+        boolean stored = widgets.updateBuiltinConfig(appWidgetId, config);
         settleGesture();
+        if (!stored) return false;
+        render();
         thingsChanged();
+        return true;
     }
 
-    /** The widget card's Card or Bare: a built-in that offers Bare wears it, else it follows the page. */
-    private void setBare(int appWidgetId, boolean bare) {
+    /** The widget card's Glass choice: {@code value} of {@link BuiltinWidgetGlass}, empty to follow the page. */
+    private void setGlass(int appWidgetId, @NonNull String value) {
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
-        if (record == null || !record.isBuiltin() || thingEditRefused()) return;
-        android.os.Bundle config = record.sizeOptions();
-        boolean wasBare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(
-            config.getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY));
-        if (wasBare == bare) return;
-        if (bare) {
-            config.putString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY,
-                com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE);
-        } else {
-            config.remove(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
-        }
-        if (widgets.updateBuiltinConfig(appWidgetId, config)) render();
+        if (record == null) return;
+        String key = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY;
+        String now = record.sizeOptions().getString(key);
+        if (value.equals(now == null ? "" : now)) return;
+        storeSettings(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.with(
+            record.sizeOptions(), key, value));
     }
 
     /**
@@ -6150,7 +6385,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
         if (record == null || !record.isBuiltin()) { settleGesture(); return; }
         Bundle config = WidgetOwnGlass.withOpacity(record.sizeOptions(), opacity);
-        boolean same = !ownGlassDiffers(record, record.withSizeOptions(config));
+        boolean same = !settingsDiffer(record, record.withSizeOptions(config));
         if (same || widgets.updateBuiltinConfig(appWidgetId, config)) {
             settleGesture();
             render();
@@ -6203,21 +6438,33 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * One widget's card: its name, its own settings gear (when it has one) and its bin in the head.
+     * One widget's card: its name and its bin, then its rows as every edit card has them. A
+     * built-in has all its settings here; an app's widget has a door to that app's own screen,
+     * where it has one. Its size is the handles' on the picture, its place a drag's.
      * Each widget has its own, so a card edit mode keeps for a thing always speaks for that thing.
      */
     private final class WidgetThingCard implements com.termux.app.things.ThingCard {
+        /** The name's size, sp: edit mode's card titles'. */
+        private static final int CARD_TITLE_SP = 18;
         private final int appWidgetId;
         @Nullable private android.widget.TextView title;
-        @Nullable private android.widget.ImageView gear;
-        @Nullable private android.widget.ImageView bin;
-        @Nullable private android.widget.ImageView replace;
-        @Nullable private android.widget.LinearLayout bareRow;
+        @Nullable private View bin;
+        /** Every row; hidden for a widget with none. */
+        @Nullable private android.widget.LinearLayout rows;
+        /** Card or Bare, for the widgets that have a Bare look. */
+        @Nullable private View backgroundRow;
         @Nullable private android.widget.TextView cardChoice;
         @Nullable private android.widget.TextView bareChoice;
-        @Nullable private android.widget.TextView sizeText;
+        /** Whether a card wears glass; until it is moved it follows Home's. */
+        @Nullable private View glassSwitchRow;
+        @Nullable private android.widget.CompoundButton glassSwitch;
         /** The Opacity row, the one the surfaces' cards show; hidden where there is no glass. */
         @Nullable private OwnGlassRow glassRow;
+        /** The built-in's own settings. */
+        @Nullable private com.termux.app.launcher.widget.builtin.BuiltinWidgetRows settingsRows;
+        @Nullable private com.termux.app.statusbar.WeatherPlaceRow placeRow;
+        /** The app's own settings screen. */
+        @Nullable private View appSettings;
 
         WidgetThingCard(int appWidgetId) {
             this.appWidgetId = appWidgetId;
@@ -6225,106 +6472,94 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         @NonNull @Override public View build(@NonNull android.content.Context context,
                                              @NonNull com.termux.app.things.Thing thing) {
+            com.termux.app.chrome.wallpaper.CardRows kit = host.cardRows();
             float density = context.getResources().getDisplayMetrics().density;
             int pad = Math.round(16 * density);
             int touch = Math.round(48 * density);
-            int ink = com.google.android.material.color.MaterialColors.getColor(context,
-                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
             int error = com.google.android.material.color.MaterialColors.getColor(context,
                 androidx.appcompat.R.attr.colorError, 0xFFB3261E);
             android.widget.LinearLayout head = new android.widget.LinearLayout(context);
             head.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            head.setPadding(pad + pad / 4, pad / 2, pad / 2, pad / 2);
-            android.widget.TextView name = new android.widget.TextView(context);
-            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
-            name.setTextColor(ink);
-            name.setSingleLine(true);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            android.widget.TextView name = kit.label(context, "");
+            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,
+                CARD_TITLE_SP);
+            name.setMaxLines(1);
             head.addView(name, new android.widget.LinearLayout.LayoutParams(0,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            android.widget.ImageView swap = glyph(context, R.drawable.ic_ms_swap_horiz, ink,
-                R.string.edit_widget_replace, touch);
-            swap.setOnClickListener(view -> host.openAddReplacing(com.termux.app.things.ThingIds.widget(appWidgetId)));
-            head.addView(swap, new android.widget.LinearLayout.LayoutParams(touch, touch));
-            android.widget.ImageView settings = glyph(context, R.drawable.ic_rl_settings, ink,
-                R.string.widget_edit_settings_label, touch);
-            settings.setOnClickListener(view -> openWidgetSettings(appWidgetId));
-            head.addView(settings, new android.widget.LinearLayout.LayoutParams(touch, touch));
             android.widget.ImageView remove = glyph(context, R.drawable.ic_rl_delete, error,
                 R.string.widget_edit_remove_label, touch);
             remove.setOnClickListener(view -> removeThing(appWidgetId));
             head.addView(remove, new android.widget.LinearLayout.LayoutParams(touch, touch));
             title = name;
-            gear = settings;
             bin = remove;
-            replace = swap;
             android.widget.LinearLayout column = new android.widget.LinearLayout(context);
             column.setOrientation(android.widget.LinearLayout.VERTICAL);
+            column.setPadding(pad, pad / 2, pad, pad / 2);
             column.addView(head);
-            // Card or Bare, for the widgets that have a Bare look.
-            android.widget.LinearLayout looks = row(context, pad, touch);
-            cardChoice = choice(context, R.string.edit_widget_card, ink);
-            cardChoice.setOnClickListener(view -> { setBare(appWidgetId, false); reshow(); });
-            bareChoice = choice(context, R.string.edit_widget_bare, ink);
-            bareChoice.setOnClickListener(view -> { setBare(appWidgetId, true); reshow(); });
-            looks.addView(cardChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
-            looks.addView(bareChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
-            bareRow = looks;
-            column.addView(looks);
+
+            android.widget.LinearLayout group = new android.widget.LinearLayout(context);
+            group.setOrientation(android.widget.LinearLayout.VERTICAL);
+            rows = group;
+            android.widget.LinearLayout looks = new android.widget.LinearLayout(context);
+            cardChoice = kit.chip(context, looks, context.getString(R.string.edit_widget_card),
+                view -> { setGlass(appWidgetId, ""); reshow(); });
+            bareChoice = kit.chip(context, looks, context.getString(R.string.edit_widget_bare), view -> {
+                setGlass(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE);
+                reshow();
+            });
+            backgroundRow = kit.choiceRow(context, group, R.string.edit_widget_background, looks);
+            glassSwitch = kit.switchRow(context, group, R.string.builtin_widget_glass);
+            glassSwitchRow = group.getChildAt(group.getChildCount() - 1);
             // Opacity of this widget's glass: the surfaces' row, following the Look until moved,
             // with the marker that puts the widget back on it.
             OwnGlassRow glass = new OwnGlassRow(context);
-            glass.ui.view.setPadding(pad + pad / 4, 0, pad / 2, pad / 2);
             glassRow = glass;
-            column.addView(glass.ui.view);
-            // The size: one cell at a time, wider or narrower, taller or shorter.
-            android.widget.LinearLayout size = row(context, pad, touch);
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_left, R.string.edit_widget_narrower, ink,
-                touch, view -> stepSize(appWidgetId, -1, 0)));
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_right, R.string.edit_widget_wider, ink,
-                touch, view -> stepSize(appWidgetId, 1, 0)));
-            android.widget.TextView text = new android.widget.TextView(context);
-            text.setTextColor(ink);
-            text.setGravity(android.view.Gravity.CENTER);
-            text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
-            size.addView(text, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_up, R.string.edit_widget_shorter, ink,
-                touch, view -> stepSize(appWidgetId, 0, -1)));
-            size.addView(stepper(context, R.drawable.ic_rl_chevron_down, R.string.edit_widget_taller, ink,
-                touch, view -> stepSize(appWidgetId, 0, 1)));
-            sizeText = text;
-            column.addView(size);
+            group.addView(glass.ui.view);
+
+            LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+            BuiltinWidgetKind kind = record == null || !record.isBuiltin() ? null
+                : BuiltinWidgetKind.fromId(record.builtinKind);
+            if (record != null && kind != null) {
+                settingsRows = com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.add(context, kit, group,
+                    builtins.configFields(record), new Settings());
+            }
+            appSettings = kit.door(context, group, R.string.widget_edit_settings_label);
+            appSettings.setOnClickListener(view -> openWidgetSettings(appWidgetId));
+            kit.dress(group);
+            column.addView(group);
+            if (kind == BuiltinWidgetKind.WEATHER || kind == BuiltinWidgetKind.GLANCE) {
+                placeRow = com.termux.app.statusbar.WeatherPlaceRow.add(context, kit, column, group, changed ->
+                    com.termux.app.fragments.settings.termux.WeatherPlacePickerDialog.show(context, changed,
+                        () -> builtins.services().host().onSystemImeRequested(),
+                        () -> builtins.services().host().onSystemImeReleased()));
+            }
             return column;
         }
 
-        @NonNull
-        private android.widget.LinearLayout row(@NonNull android.content.Context context, int pad, int touch) {
-            android.widget.LinearLayout row = new android.widget.LinearLayout(context);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setPadding(pad + pad / 4, 0, pad / 2, pad / 2);
-            return row;
-        }
+        /** The widget as its settings' rows read and write it. */
+        private final class Settings implements com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.Widget {
+            @NonNull @Override public Bundle settings() {
+                LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+                return record == null ? new Bundle() : builtins.settingsOf(record);
+            }
 
-        @NonNull
-        private android.widget.TextView choice(@NonNull android.content.Context context, int label, int ink) {
-            android.widget.TextView view = new android.widget.TextView(context);
-            view.setText(label);
-            view.setTextColor(ink);
-            view.setGravity(android.view.Gravity.CENTER);
-            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
-            view.setSingleLine(true);
-            view.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            return view;
-        }
+            @Override public void set(@NonNull String key, @NonNull String value) {
+                LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+                if (record != null) {
+                    storeSettings(appWidgetId, com.termux.app.launcher.widget.builtin.BuiltinWidgetRows.with(
+                        record.sizeOptions(), key, value));
+                }
+                // Refused or stored, the rows say what the widget holds.
+                reshow();
+            }
 
-        @NonNull
-        private android.widget.ImageView stepper(@NonNull android.content.Context context, int drawable,
-                                                 int says, int ink, int touch,
-                                                 @NonNull android.view.View.OnClickListener click) {
-            android.widget.ImageView view = glyph(context, drawable, ink, says, touch);
-            view.setOnClickListener(click);
-            view.setLayoutParams(new android.widget.LinearLayout.LayoutParams(touch, touch));
-            return view;
+            @Override public void onSystemImeRequested() {
+                builtins.services().host().onSystemImeRequested();
+            }
+
+            @Override public void onSystemImeReleased() {
+                builtins.services().host().onSystemImeReleased();
+            }
         }
 
         @Nullable private com.termux.app.things.Thing shownFor;
@@ -6337,41 +6572,63 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             shownFor = thing;
             LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
             if (title != null && !thing.label.contentEquals(title.getText())) title.setText(thing.label);
-            boolean settings = record != null && (record.isBuiltin() ? builtins.hasSettings(record)
-                : widgets.canReconfigure(appWidgetId));
-            if (gear != null) gear.setVisibility(settings ? View.VISIBLE : View.GONE);
             if (bin != null) bin.setVisibility(record != null ? View.VISIBLE : View.GONE);
-            boolean widget = isWidgetRecord(record);
-            if (replace != null) replace.setVisibility(widget ? View.VISIBLE : View.GONE);
-            boolean bare = offersBare(record);
-            if (bareRow != null) bareRow.setVisibility(bare ? View.VISIBLE : View.GONE);
-            if (bare && cardChoice != null && bareChoice != null) {
-                boolean isBare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(
-                    record.sizeOptions().getString(
-                        com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY));
-                cardChoice.setAlpha(isBare ? 0.5f : 1f);
-                bareChoice.setAlpha(isBare ? 1f : 0.5f);
-                cardChoice.setSelected(!isBare);
-                bareChoice.setSelected(isBare);
+            String glass = record == null || !record.isBuiltin() ? null : record.sizeOptions().getString(
+                com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
+            boolean bare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(glass);
+            boolean background = offersBare(record);
+            show(backgroundRow, background);
+            if (background && cardChoice != null && bareChoice != null) {
+                host.cardRows().showChip(cardChoice, !bare);
+                host.cardRows().showChip(bareChoice, bare);
             }
-            boolean glassOffered = offersOwnGlass(record);
-            if (glassRow != null) glassRow.ui.view.setVisibility(glassOffered ? View.VISIBLE : View.GONE);
-            if (glassOffered && glassRow != null) glassRow.show(record);
-            if (sizeText != null && record != null) {
-                sizeText.setText(sizeText.getContext().getString(R.string.edit_widget_size,
-                    record.cell.columnSpan(), record.cell.rowSpan()));
+            show(glassSwitchRow, background && !bare);
+            if (glassSwitch != null) {
+                boolean page = pageWearsGlass();
+                glassSwitch.setOnCheckedChangeListener(null);
+                glassSwitch.setChecked(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.resolve(glass, page));
+                // Put where Home's own switch stands, it follows that again.
+                glassSwitch.setOnCheckedChangeListener((button, on) -> {
+                    setGlass(appWidgetId, on == page ? ""
+                        : on ? com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.ON
+                        : com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.OFF);
+                    reshow();
+                });
             }
+            boolean opacity = offersOwnGlass(record);
+            if (glassRow != null) {
+                show(glassRow.ui.view, opacity);
+                if (opacity) glassRow.show(record);
+            }
+            if (settingsRows != null) settingsRows.show();
+            if (placeRow != null) placeRow.show();
+            show(appSettings, record != null && !record.isBuiltin() && widgets.canReconfigure(appWidgetId));
+            if (rows != null) {
+                boolean any = false;
+                for (int i = 0; i < rows.getChildCount(); i++) {
+                    any |= rows.getChildAt(i).getVisibility() == View.VISIBLE;
+                }
+                show(rows, any);
+            }
+        }
+
+        private void show(@Nullable View view, boolean shown) {
+            int visibility = shown ? View.VISIBLE : View.GONE;
+            if (view != null && view.getVisibility() != visibility) view.setVisibility(visibility);
         }
 
         @Override public void released() {
             title = null;
-            gear = null;
             bin = null;
-            replace = null;
-            bareRow = null;
+            rows = null;
+            backgroundRow = null;
             cardChoice = null;
             bareChoice = null;
-            sizeText = null;
+            glassSwitchRow = null;
+            glassSwitch = null;
+            settingsRows = null;
+            placeRow = null;
+            appSettings = null;
             if (glassRow != null) glassRow.settle.cancel();
             glassRow = null;
         }

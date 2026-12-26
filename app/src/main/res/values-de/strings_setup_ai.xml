@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_ai_need_wifi">Verbinde dich mit einem WLAN oder schalte „Nur WLAN“ aus.</string>
+    <string name="setup_ai_no_models">Dieses Handy kann keine lokalen Modelle ausführen.</string>
+    <string name="setup_ai_done">Fertig</string>
+    <string name="setup_ai_row_progress">%1$s von %2$s</string>
+    <string name="setup_ai_footer_progress">Heruntergeladen: %1$s von %2$s</string>
+</resources>

@@ -1,7 +1,6 @@
 package com.termux.app.tiling;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -23,14 +22,6 @@ public class WorkspaceLayoutTest {
         assertEquals(WorkspaceLayout.AUTO, WorkspaceLayout.fromKey("spiral"));
         assertEquals(WorkspaceLayout.AUTO, WorkspaceLayout.fromKey(null));
         assertEquals("auto", WorkspaceLayout.AUTO.key);
-    }
-
-    @Test
-    public void onlyDwindleNeedsAResync() {
-        assertTrue(WorkspaceLayout.needsResync("dwindle"));
-        assertFalse(WorkspaceLayout.needsResync("scrolling"));
-        assertFalse(WorkspaceLayout.needsResync("auto"));
-        assertFalse(WorkspaceLayout.needsResync(null));
     }
 
     /** A stack with a tab group (b, c) and a stack (d over e), saved under {@code word} with a layout state. */

@@ -73,14 +73,6 @@ public final class TerminalRenameChipView extends View {
         invalidate();
     }
 
-    /** Redraw for a draft change without re-measuring when the width already fits. */
-    public void refresh() {
-        InlineRenameModel current = model;
-        if (current != null) setContentDescription(label + " name " + current.text());
-        requestLayout();
-        invalidate();
-    }
-
     @Override
     public boolean onCheckIsTextEditor() {
         return false;

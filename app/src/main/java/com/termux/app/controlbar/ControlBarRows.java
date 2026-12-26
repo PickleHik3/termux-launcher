@@ -36,9 +36,6 @@ public final class ControlBarRows {
         Collections.singletonList(ControlBarTool.NEW_TERMINAL);
     private static final List<ControlBarTool> LINUX_APP_TOOLS = Collections.unmodifiableList(
         Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE));
-    private static final List<ControlBarTool> ASSISTANT_TOOLS = TERMINAL_TOOLS;
-    private static final List<ControlBarTool> EMPTY_TOOLS = TERMINAL_TOOLS;
-
 
     /** The tools each place has stored (#452); a null part is that place's own list. */
     public static final class StoredTools {

@@ -592,6 +592,9 @@ public final class TerminalEmulator {
 
     private boolean ESC_P_sixel = false;
 
+    /** Draws the sixel being received; holds a picture only while {@link #ESC_P_sixel} is set. */
+    private final SixelReader mSixelReader = new SixelReader();
+
     private int mOscStringMaxLength = MAX_STRING_SEQUENCE_LENGTH;
     private int mCsiSequenceLength;
     private int mApcSequenceLength;
@@ -644,6 +647,12 @@ public final class TerminalEmulator {
      * this will move to the next line.
      */
     private boolean mAboutToAutoWrap;
+
+    /**
+     * The cell a change of width left the cursor on while the wrap was held back and the row got
+     * room after it, or -1. See {@link #stepPastFilledRow}.
+     */
+    private int mFilledRowCursorCol = -1, mFilledRowCursorRow = -1;
 
     /**
      * If the cursor blinking is enabled. It requires cursor itself to be enabled, which is controlled
@@ -939,10 +948,10 @@ public final class TerminalEmulator {
 
     public TerminalEmulator(TerminalOutput session, boolean boldWithBright, int columns, int rows, int cellWidthPixels, int cellHeightPixels, Integer transcriptRows, TerminalSessionClient client) {
         mSession = session;
-        mScreen = mMainBuffer = new TerminalBuffer(client, columns, getTerminalTranscriptRows(transcriptRows), rows);
-        mAltBuffer = new TerminalBuffer(client, columns, rows, rows);
-        mMainBuffer.setScrollCount(mScrolls);
-        mAltBuffer.setScrollCount(mScrolls);
+        mScreen = mMainBuffer = new TerminalBuffer(columns, getTerminalTranscriptRows(transcriptRows), rows);
+        mAltBuffer = new TerminalBuffer(columns, rows, rows);
+        mMainBuffer.setScrollCount(mScrolls, false);
+        mAltBuffer.setScrollCount(mScrolls, true);
         mClient = client;
         mBoldWithBright = boldWithBright;
         mRows = rows;
@@ -1313,16 +1322,25 @@ public final class TerminalEmulator {
 
     private void resizeScreen() {
         final int[] cursor = { mCursorCol, mCursorRow };
+        final boolean onFilledRow = mAboutToAutoWrap
+            && (mCursorCol == mScreen.mColumns - 1
+                || (mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow));
+        final boolean keptCursorRow;
         if (mScreen == mAltBuffer) {
             // In place, as kitty does: the ring below would wrap the alternate screen's rows at
             // its new, smaller total and show them rotated until the program repaints.
-            mAltBuffer.resizeWithoutRewrap(mColumns, mRows, cursor, getStyle());
+            keptCursorRow = mAltBuffer.resizeWithoutRewrap(mColumns, mRows, cursor, getStyle());
         } else {
-            mScreen.resize(mColumns, mRows, mMainBuffer.mTotalRows, cursor, getStyle(),
+            keptCursorRow = mScreen.resize(mColumns, mRows, mMainBuffer.mTotalRows, cursor, getStyle(),
                 isAlternateBufferActive());
         }
         mCursorCol = cursor[0];
         mCursorRow = cursor[1];
+        // The held back wrap was that of the row the cursor was on.
+        if (!keptCursorRow) mAboutToAutoWrap = false;
+        final boolean hasRoom = onFilledRow && keptCursorRow && mCursorCol < mColumns - 1;
+        mFilledRowCursorCol = hasRoom ? mCursorCol : -1;
+        mFilledRowCursorRow = hasRoom ? mCursorRow : -1;
         resetGraphemeTracking();
     }
 
@@ -1591,6 +1609,13 @@ public final class TerminalEmulator {
                 if (i > start && !mKittyGraphics.streamFeed(buffer, start, i - start)) {
                     startApcAbsorb();
                 }
+                if (i >= length) return;
+            } else if (ESC_P_sixel && mEscapeState == ESC_P && !ESC_P_escape && mUtf8ToFollow == 0) {
+                // A picture's text, up to the escape that ends it, goes to its reader the same way.
+                int start = i;
+                int end = (int) Math.min(length, (long) i + mDcsSequenceMaxLength - mDcsSequenceLength);
+                while (i < end && buffer[i] >= 32) mSixelReader.read(buffer[i++]);
+                mDcsSequenceLength += i - start;
                 if (i >= length) return;
             }
             processByte(buffer[i++]);
@@ -1867,8 +1892,8 @@ public final class TerminalEmulator {
         mGhosttyLinks = new GhosttyLinks(mHyperlinks, new GhosttyLinks.UsedIds() {
             @Override
             public void markUsed(boolean[] used) {
-                mMainBuffer.markUsedHyperlinkIds(used);
-                mAltBuffer.markUsedHyperlinkIds(used);
+                mMainBuffer.keepNewestHyperlinkIds(used, 0, Integer.MAX_VALUE);
+                mAltBuffer.keepNewestHyperlinkIds(used, 0, Integer.MAX_VALUE);
                 GhosttyContent content = mGhosttyContent;
                 if (content != null) content.markUsedHyperlinkIds(used);
             }
@@ -1890,41 +1915,47 @@ public final class TerminalEmulator {
 
     /** Whether the Ghostty core is parsing this session's output. */
     public boolean isGhosttyCoreActive() {
-        return mGhostty != null;
+        return mGhostty != null && mGhostty.isAlive();
     }
 
     /**
-     * Free the Ghostty core. The screen it left stays in this emulator's buffers, its readable
-     * history is handed to the Java transcript (one native read per row, once), and any later
-     * output (the "[Process completed]" line) goes through the Java parser.
+     * Free the Ghostty core of a session that is gone for good. Its history is not copied anywhere
+     * first: a finished session that stays on screen keeps its core until it is dropped. A closing
+     * pane may still draw, so reads are answered as before, the screen and the history rows last
+     * drawn as they were and older history blank. Later output is ignored.
+     */
+    public void closeGhosttyCore() {
+        releaseGhosttyImages();
+        if (mGhostty != null) mGhostty.release();
+    }
+
+    /**
+     * Leave a Ghostty core that would not start: free it and parse with the Java core from here on.
+     * The screen stays; history does not, and a core that never ran has none.
      */
     public void releaseGhosttyCore() {
         GhosttyCore core = mGhostty;
-        GhosttyContent content = mGhosttyContent;
         mGhostty = null;
         mGhosttyContent = null;
+        mGhosttyPending = false;
         releaseGhosttyCompanions();
-        if (core == null) return;
-        try {
-            // Output parsed since the last sync would move history under the rows handed over.
-            if (!mGhosttyPending && core.isAlive()) content.handOverHistory();
-        } catch (RuntimeException e) {
-            Logger.logStackTraceWithMessage(mClient, LOG_TAG, "Terminal core: ghostty history not handed over", e);
-        } finally {
-            mGhosttyPending = false;
-            core.release();
-        }
+        if (core != null) core.release();
     }
 
-    /**
-     * Give back what a pane keeps beside its Ghostty core: the image bitmaps (with their budget and
-     * their memory-trim registration) and the link-id bridge. Every way off the core goes through
-     * here: a pane closing ({@link #releaseGhosttyCore}) and a Ghostty error ({@link #ghosttyFailed}).
-     */
-    private void releaseGhosttyCompanions() {
+    /** Give back the image bitmaps, their budget and their memory-trim registration. */
+    private void releaseGhosttyImages() {
         GhosttyImages images = mGhosttyImages;
         mGhosttyImages = null;
         if (images != null) images.release();
+    }
+
+    /**
+     * Give back what a pane keeps beside its Ghostty core, the images and the link-id bridge, when
+     * the Java core takes over: a core that would not start ({@link #releaseGhosttyCore}) and a
+     * Ghostty error ({@link #ghosttyFailed}).
+     */
+    private void releaseGhosttyCompanions() {
+        releaseGhosttyImages();
         mGhosttyLinks = null;
         mGhosttyCursorShape = -1;
         mGhosttyMouseShape = -1;
@@ -2333,7 +2364,7 @@ public final class TerminalEmulator {
                         mScreen.clearLineWrap(previousRow);
                         setCursorRowCol(previousRow, mRightMargin - 1);
                     }
-                } else {
+                } else if (mCursorCol > 0) {
                     setCursorCol(mCursorCol - 1);
                 }
                 break;
@@ -2346,7 +2377,9 @@ public final class TerminalEmulator {
                 //       printf "\033[41m\t\r\033[42m\tXX\033[0m\n"
                 // the first cells are created with a red background, but when tabbing over
                 // them again with a green background they are not overwritten.
-                mCursorCol = nextTabStop(1);
+                int tabCol = nextTabStop(1);
+                if (tabCol != mCursorCol) mAboutToAutoWrap = false;
+                mCursorCol = tabCol;
                 break;
             // Line feed (LF, \n).
             case 10:
@@ -2518,11 +2551,12 @@ public final class TerminalEmulator {
                             't':
                                 // Reverse attributes in rectangular area (DECRARA - http://www.vt100.net/docs/vt510-rm/DECRARA).
                                 boolean reverse = b == 't';
-                                // FIXME: "coordinates of the rectangular area are affected by the setting of origin mode (DECOM)".
-                                int top = Math.min(getArg(0, 1, true) - 1, effectiveBottomMargin) + effectiveTopMargin;
-                                int left = Math.min(getArg(1, 1, true) - 1, effectiveRightMargin) + effectiveLeftMargin;
-                                int bottom = Math.min(getArg(2, mRows, true) + 1, effectiveBottomMargin - 1) + effectiveTopMargin;
-                                int right = Math.min(getArg(3, mColumns, true) + 1, effectiveRightMargin - 1) + effectiveLeftMargin;
+                                // "Coordinates of the rectangular area are affected by the setting of origin mode (DECOM)".
+                                // The bottom and right are inclusive in the sequence and exclusive here.
+                                int top = Math.min(getArg(0, 1, true) - 1 + effectiveTopMargin, effectiveBottomMargin);
+                                int left = Math.min(getArg(1, 1, true) - 1 + effectiveLeftMargin, effectiveRightMargin);
+                                int bottom = Math.min(getArg(2, mRows, true) + effectiveTopMargin, effectiveBottomMargin);
+                                int right = Math.min(getArg(3, mColumns, true) + effectiveLeftMargin, effectiveRightMargin);
                                 if (mArgIndex >= 4) {
                                     if (mArgIndex >= mArgs.length)
                                         mArgIndex = mArgs.length - 1;
@@ -2735,17 +2769,20 @@ public final class TerminalEmulator {
             finishSequence();
             return;
         }
-        boolean firstSixel = false;
-        if (!ESC_P_sixel && (b == '$' || b == '-' || b == '#')) {
-            //Check if sixel sequence that needs breaking
-            String dcs = mOSCOrDeviceControlArgs.toString();
-            if (dcs.matches("[0-9;]*q.*")) {
-                firstSixel = true;
+        if (ESC_P_sixel) {
+            ESC_P_escape = false;
+            if (!stringTerminator) {
+                mSixelReader.read(b);
+                continueSequence(mEscapeState);
+                return;
             }
-        }
-        if (firstSixel || (ESC_P_escape && b == '\\') || (ESC_P_sixel && (b == '$' || b == '-' || b == '#'))) // ESC \ terminates OSC
-        // Sixel sequences may be very long. '$' and '!' are natural for breaking the sequence.
-        {
+            ESC_P_sixel = false;
+            int lines = mScreen.addSixel(mSixelReader.finish(), mCursorRow, mCursorCol, cellW, cellH);
+            for (; lines > 0; lines--) {
+                doLinefeed();
+            }
+            finishSequence();
+        } else if (stringTerminator) { // ESC \ terminates the string
             String dcs = mOSCOrDeviceControlArgs.toString();
             // DCS $ q P t ST. Request Status String (DECRQSS)
             if (dcs.startsWith("$q")) {
@@ -2862,112 +2899,18 @@ public final class TerminalEmulator {
                         Logger.logError(mClient, LOG_TAG, "Invalid device termcap/terminfo name of odd length: " + part);
                     }
                 }
-            } else if (ESC_P_sixel || dcs.matches("[0-9;]*q.*")) {
-                int pos = 0;
-                if (!ESC_P_sixel) {
-                    ESC_P_sixel = true;
-                    mDcsSequenceMaxLength = MAX_IMAGE_SEQUENCE_LENGTH;
-                    mScreen.sixelStart(100, 100);
-                    while (dcs.codePointAt(pos) != 'q') {
-                        pos++;
-                    }
-                    pos++;
-                }
-                if (b == '$' || b == '-') {
-                    // Add to string
-                    dcs = dcs + (char) b;
-                }
-                int rep = 1;
-                while (pos < dcs.length()) {
-                    if (dcs.codePointAt(pos) == '"') {
-                        pos++;
-                        int[] args = { 0, 0, 0, 0 };
-                        int arg = 0;
-                        while (pos < dcs.length() && ((dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') || dcs.codePointAt(pos) == ';')) {
-                            if (dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                                args[arg] = args[arg] * 10 + dcs.codePointAt(pos) - '0';
-                            } else {
-                                arg++;
-                                if (arg > 3) {
-                                    break;
-                                }
-                            }
-                            pos++;
-                        }
-                        if (arg == 3 && args[2] > 0 && args[3] > 0) {
-                            mScreen.sixelResize(args[2], args[3]);
-                        }
-                        if (pos == dcs.length()) {
-                            break;
-                        }
-                    } else if (dcs.codePointAt(pos) == '#') {
-                        int col = 0;
-                        pos++;
-                        while (pos < dcs.length() && dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                            col = col * 10 + dcs.codePointAt(pos++) - '0';
-                        }
-                        if (pos == dcs.length() || dcs.codePointAt(pos) != ';') {
-                            mScreen.sixelSetColor(col);
-                        } else {
-                            pos++;
-                            int[] args = { 0, 0, 0, 0 };
-                            int arg = 0;
-                            while (pos < dcs.length() && ((dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') || dcs.codePointAt(pos) == ';')) {
-                                if (dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                                    args[arg] = args[arg] * 10 + dcs.codePointAt(pos) - '0';
-                                } else {
-                                    arg++;
-                                    if (arg > 3) {
-                                        break;
-                                    }
-                                }
-                                pos++;
-                            }
-                            if (args[0] == 2) {
-                                mScreen.sixelSetRGBColor(col, args[1], args[2], args[3]);
-                            }
-                        }
-                    } else if (dcs.codePointAt(pos) == '!') {
-                        rep = 0;
-                        pos++;
-                        while (pos < dcs.length() && dcs.codePointAt(pos) >= '0' && dcs.codePointAt(pos) <= '9') {
-                            rep = rep * 10 + dcs.codePointAt(pos++) - '0';
-                        }
-                        if (rep > TerminalSixel.SIXEL__MAX_REPEAT) {
-                            Logger.logError(mClient, LOG_TAG,
-                                "The sixel repeat command Pn value " + rep + " is greater than max repeat value " +
-                                    TerminalSixel.SIXEL__MAX_REPEAT);
-                            mScreen.sixelIgnore();
-                            rep = 1;
-                            break;
-                        }
-                    } else if (dcs.codePointAt(pos) == '$' || dcs.codePointAt(pos) == '-' || (dcs.codePointAt(pos) >= '?' && dcs.codePointAt(pos) <= '~')) {
-                        mScreen.sixelChar(dcs.codePointAt(pos++), rep);
-                        rep = 1;
-                    } else {
-                        pos++;
-                    }
-                }
-                if (b == '\\') {
-                    ESC_P_sixel = false;
-                    int n = mScreen.sixelEnd(mCursorRow, mCursorCol, cellW, cellH);
-                    for (; n > 0; n--) {
-                        doLinefeed();
-                    }
-                } else {
-                    mOSCOrDeviceControlArgs.setLength(0);
-                    if (b == '#') {
-                        mOSCOrDeviceControlArgs.appendCodePoint(b);
-                    }
-                    // Do not finish sequence
-                    continueSequence(mEscapeState);
-                    return;
-                }
             } else {
                 if (LOG_ESCAPE_SEQUENCES)
                     Logger.logError(mClient, LOG_TAG, "Unrecognized device control string: " + dcs);
             }
             finishSequence();
+        } else if (b == 'q' && holdsOnlyNumbers(mOSCOrDeviceControlArgs)) {
+            // DCS P1;P2;P3 q: a sixel picture. It may be very long, so it is drawn as it arrives.
+            ESC_P_escape = false;
+            ESC_P_sixel = true;
+            mDcsSequenceMaxLength = MAX_IMAGE_SEQUENCE_LENGTH;
+            mSixelReader.begin(mClient, (mColumns - mCursorCol) * cellW, SixelReader.MAX_PIXEL_BYTES);
+            continueSequence(mEscapeState);
         } else {
             ESC_P_escape = false;
             if (!appendStringSequenceCodePoint(b)) {
@@ -2976,6 +2919,15 @@ public final class TerminalEmulator {
                 continueSequence(mEscapeState);
             }
         }
+    }
+
+    /** Whether {@code args} is nothing but digits and {@code ;}, which an empty string is too. */
+    private static boolean holdsOnlyNumbers(CharSequence args) {
+        for (int i = 0; i < args.length(); i++) {
+            char c = args.charAt(i);
+            if (c != ';' && (c < '0' || c > '9')) return false;
+        }
+        return true;
     }
 
     /**
@@ -3090,9 +3042,10 @@ public final class TerminalEmulator {
     }
 
     private int nextTabStop(int numTabs) {
-        for (int i = mCursorCol + 1; i < mColumns; i++) if (mTabStop[i] && --numTabs == 0)
-            return Math.min(i, mRightMargin);
-        return mRightMargin - 1;
+        final int lastColumn = lineEnd(mCursorCol) - 1;
+        for (int i = mCursorCol + 1; i < lastColumn; i++) if (mTabStop[i] && --numTabs == 0)
+            return i;
+        return lastColumn;
     }
 
     /**
@@ -3368,6 +3321,7 @@ public final class TerminalEmulator {
                                 // Restore cursor position _not_ clipped to current screen (let resizeScreen() handle that):
                                 mCursorCol = col;
                                 mCursorRow = row;
+                                mAboutToAutoWrap = mSavedStateMain.mSavedAboutToAutoWrap;
                             }
                         }
                         // Check if buffer size needs to be updated:
@@ -3771,8 +3725,10 @@ public final class TerminalEmulator {
                 break;
             case // Back index (http://www.vt100.net/docs/vt510-rm/DECBI). Move left, insert blank column if start.
             '6':
-                if (mCursorCol > mLeftMargin) {
-                    mCursorCol--;
+                if (mCursorCol != mLeftMargin) {
+                    // Left of the margin it moves too, and at the edge of the screen it stays.
+                    if (mCursorCol > 0) mCursorCol--;
+                    mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
                     mScreen.blockCopy(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin - 1, rows, mLeftMargin + 1, mTopMargin);
@@ -3789,8 +3745,9 @@ public final class TerminalEmulator {
                 break;
             case // Forward Index (http://www.vt100.net/docs/vt510-rm/DECFI). Move right, insert blank column if end.
             '9':
-                if (mCursorCol < mRightMargin - 1) {
-                    mCursorCol++;
+                if (mCursorCol != mRightMargin - 1) {
+                    if (mCursorCol < mColumns - 1) mCursorCol++;
+                    mAboutToAutoWrap = false;
                 } else {
                     int rows = mBottomMargin - mTopMargin;
                     mScreen.blockCopy(mLeftMargin + 1, mTopMargin, mRightMargin - mLeftMargin - 1, rows, mLeftMargin, mTopMargin);
@@ -3815,7 +3772,7 @@ public final class TerminalEmulator {
                 break;
             case // Cursor to lower-left corner of screen
             'F':
-                setCursorRowCol(0, mBottomMargin - 1);
+                setCursorRowCol(mBottomMargin - 1, 0);
                 break;
             case // Tab set
             'H':
@@ -3826,8 +3783,7 @@ public final class TerminalEmulator {
                 // http://www.vt100.net/docs/vt100-ug/chapter3.html: "Move the active position to the same horizontal
                 // position on the preceding line. If the active position is at the top margin, a scroll down is performed".
                 if (mCursorRow <= mTopMargin) {
-                    mScreen.blockCopy(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin, mBottomMargin - (mTopMargin + 1), mLeftMargin, mTopMargin + 1);
-                    blockClear(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin);
+                    scrollRegionDown(1);
                 } else {
                     mCursorRow--;
                 }
@@ -3882,6 +3838,10 @@ public final class TerminalEmulator {
         state.mSavedUnderlineStyle = mUnderlineStyle;
         state.mSavedUnderlineColor = mUnderlineColor;
         state.mSavedDecFlags = mCurrentDecSetFlags;
+        state.mSavedOnFilledRow = mAboutToAutoWrap && mCursorCol == mFilledRowCursorCol
+            && mCursorRow == mFilledRowCursorRow;
+        state.mSavedAboutToAutoWrap = state.mSavedOnFilledRow
+            || (mAboutToAutoWrap && mCursorCol == lineEnd(mCursorCol) - 1);
         state.mUseLineDrawingG0 = mUseLineDrawingG0;
         state.mUseLineDrawingG1 = mUseLineDrawingG1;
         state.mUseLineDrawingUsesG0 = mUseLineDrawingUsesG0;
@@ -3893,6 +3853,11 @@ public final class TerminalEmulator {
     private void restoreCursor() {
         SavedScreenState state = (mScreen == mMainBuffer) ? mSavedStateMain : mSavedStateAlt;
         setCursorRowCol(state.mSavedCursorRow, state.mSavedCursorCol);
+        mAboutToAutoWrap = state.mSavedAboutToAutoWrap && mCursorCol == state.mSavedCursorCol
+            && (state.mSavedOnFilledRow || mCursorCol == lineEnd(mCursorCol) - 1);
+        final boolean onFilledRow = mAboutToAutoWrap && state.mSavedOnFilledRow;
+        mFilledRowCursorCol = onFilledRow ? mCursorCol : -1;
+        mFilledRowCursorRow = onFilledRow ? mCursorRow : -1;
         mEffect = state.mSavedEffect;
         mForeColor = state.mSavedForeColor;
         mBackColor = state.mSavedBackColor;
@@ -3951,7 +3916,7 @@ public final class TerminalEmulator {
             case 'C':
             case // "CSI${n}a" - Horizontal position relative (HPR). From ISO-6428/ECMA-48.
             'a':
-                setCursorCol(Math.min(mRightMargin - 1, mCursorCol + getArg0(1)));
+                setCursorCol(Math.min(lineEnd(mCursorCol) - 1, mCursorCol + getArg0(1)));
                 break;
             case // "CSI${n}D" - Cursor backward (CUB) ${n} columns.
             'D':
@@ -4041,9 +4006,7 @@ public final class TerminalEmulator {
                 {
                     int linesAfterCursor = mBottomMargin - mCursorRow;
                     int linesToInsert = Math.min(getArg0(1), linesAfterCursor);
-                    int linesToMove = linesAfterCursor - linesToInsert;
-                    mScreen.blockCopy(0, mCursorRow, mColumns, linesToMove, 0, mCursorRow + linesToInsert);
-                    blockClear(0, mCursorRow, mColumns, linesToInsert);
+                    if (linesToInsert > 0) mScreen.shiftRows(mCursorRow, mBottomMargin, linesToInsert, getStyle());
                 }
                 break;
             case // "${CSI}${N}M" - delete N lines (DL).
@@ -4052,9 +4015,7 @@ public final class TerminalEmulator {
                     mAboutToAutoWrap = false;
                     int linesAfterCursor = mBottomMargin - mCursorRow;
                     int linesToDelete = Math.min(getArg0(1), linesAfterCursor);
-                    int linesToMove = linesAfterCursor - linesToDelete;
-                    mScreen.blockCopy(0, mCursorRow + linesToDelete, mColumns, linesToMove, 0, mCursorRow);
-                    blockClear(0, mCursorRow + linesToMove, mColumns, linesToDelete);
+                    if (linesToDelete > 0) mScreen.shiftRows(mCursorRow, mBottomMargin, -linesToDelete, getStyle());
                 }
                 break;
             case // "${CSI}{N}P" - delete ${N} characters (DCH).
@@ -4086,11 +4047,7 @@ public final class TerminalEmulator {
                     // http://vt100.net/docs/vt510-rm/SD: "N is the number of lines to move the user window up in page
                     // memory. N new lines appear at the top of the display. N old lines disappear at the bottom of the
                     // display. You cannot pan past the top margin of the current page".
-                    final int linesToScrollArg = getArg0(1);
-                    final int linesBetweenTopAndBottomMargins = mBottomMargin - mTopMargin;
-                    final int linesToScroll = Math.min(linesBetweenTopAndBottomMargins, linesToScrollArg);
-                    mScreen.blockCopy(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin, linesBetweenTopAndBottomMargins - linesToScroll, mLeftMargin, mTopMargin + linesToScroll);
-                    blockClear(mLeftMargin, mTopMargin, mRightMargin - mLeftMargin, linesToScroll);
+                    scrollRegionDown(Math.min(mBottomMargin - mTopMargin, getArg0(1)));
                 } else {
                     // "${CSI}${func};${startx};${starty};${firstrow};${lastrow}T" - initiate highlight mouse tracking.
                     unimplementedSequence(b);
@@ -4111,6 +4068,7 @@ public final class TerminalEmulator {
                         break;
                     }
                 }
+                if (newCol != mCursorCol) mAboutToAutoWrap = false;
                 mCursorCol = newCol;
                 break;
             case '?': // Esc [ ? -- start of a private parameter byte
@@ -4524,11 +4482,12 @@ public final class TerminalEmulator {
         }
         mCurrentHyperlinkId = mHyperlinks.intern(id, uri);
         if (mCurrentHyperlinkId == TerminalHyperlinks.NO_LINK && mHyperlinks.isFull()) {
-            // Saturation is rare. Pay for one complete live-buffer scan here rather than maintaining
-            // fragile reference counts across every erase, copy, scroll, resize, and reflow path.
+            // Pay for one complete live-buffer scan here rather than maintaining fragile reference
+            // counts across every erase, copy, scroll, resize, and reflow path. The scan leaves
+            // room for many links, so a long listing of links does not scan again for each one.
             boolean[] used = new boolean[TerminalHyperlinks.MAX_LINKS + 1];
-            mMainBuffer.markUsedHyperlinkIds(used);
-            mAltBuffer.markUsedHyperlinkIds(used);
+            int marked = mAltBuffer.keepNewestHyperlinkIds(used, 0, TerminalHyperlinks.KEPT_WHEN_FULL);
+            mMainBuffer.keepNewestHyperlinkIds(used, marked, TerminalHyperlinks.KEPT_WHEN_FULL);
             if (mHyperlinks.reclaimUnused(used) > 0)
                 mCurrentHyperlinkId = mHyperlinks.intern(id, uri);
         }
@@ -5010,7 +4969,7 @@ public final class TerminalEmulator {
         if (request == null) return;
         if (request.width > 0) {
             // Text wider than the cells the program asked for is cut, not shrunk.
-            String text = KittyTextSizing.cutToCells(request.text, request.width);
+            String text = KittyTextSizing.cutToCells(request.text, request.textCells());
             if (text.isEmpty()) return;
             writeTextSizeBlock(text, packTextSizeRecord(request, request.width));
         } else {
@@ -5037,7 +4996,9 @@ public final class TerminalEmulator {
         if (blockColumns > mRightMargin - mLeftMargin || blockRows > mBottomMargin - mTopMargin)
             return;
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
-        if (mCursorCol + blockColumns > mRightMargin) {
+        stepPastFilledRow();
+        if (mCursorCol + blockColumns > lineEnd(mCursorCol)
+            || (autoWrap && mAboutToAutoWrap && mCursorCol == lineEnd(mCursorCol) - 1)) {
             // Like a wide character, a block that does not fit goes to the next line whole.
             if (!autoWrap) return;
             mScreen.setLineWrap(mCursorRow);
@@ -5053,10 +5014,7 @@ public final class TerminalEmulator {
         final int topRow = (rowsBelowMargin > 0) ? mCursorRow - rowsBelowMargin : mCursorRow;
         final int anchorColumn = mCursorCol;
         if (mInsertMode) {
-            int destinationColumn = anchorColumn + blockColumns;
-            if (destinationColumn < mRightMargin)
-                mScreen.blockCopy(anchorColumn, topRow, mRightMargin - destinationColumn, 1,
-                    destinationColumn, topRow);
+            insertCells(anchorColumn, topRow, blockColumns);
         }
         mScreen.writeTextBlock(anchorColumn, topRow, text, record, getStyle(), mUnderlineColor,
             mCurrentHyperlinkId);
@@ -5069,8 +5027,8 @@ public final class TerminalEmulator {
         mLastGraphemeRow = topRow;
         mLastGraphemeColumn = anchorColumn;
         mCursorRow = topRow;
-        if (autoWrap) mAboutToAutoWrap = (anchorColumn == mRightMargin - blockColumns);
-        mCursorCol = Math.min(anchorColumn + blockColumns, mRightMargin - 1);
+        if (autoWrap) mAboutToAutoWrap = (anchorColumn == lineEnd(anchorColumn) - blockColumns);
+        mCursorCol = Math.min(anchorColumn + blockColumns, lineEnd(anchorColumn) - 1);
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
@@ -5275,8 +5233,20 @@ public final class TerminalEmulator {
         setCursorRowCol(newRow, newCol);
     }
 
+    /** Move what is between the margins down, blanking the rows it leaves; what passes the bottom margin is gone. */
+    private void scrollRegionDown(int lines) {
+        if (mLeftMargin == 0 && mRightMargin == mColumns) {
+            mScreen.shiftRows(mTopMargin, mBottomMargin, lines, getStyle());
+            return;
+        }
+        int width = mRightMargin - mLeftMargin;
+        mScreen.blockCopy(mLeftMargin, mTopMargin, width, mBottomMargin - mTopMargin - lines, mLeftMargin, mTopMargin + lines);
+        blockClear(mLeftMargin, mTopMargin, width, lines);
+    }
+
     private void scrollDownOneLine() {
-        mScrolls.add(1);
+        if (isAlternateBufferActive()) mScrolls.addAlternate(1);
+        else mScrolls.add(1);
         long currentStyle = getStyle();
         if (mLeftMargin != 0 || mRightMargin != mColumns) {
             // Horizontal margin: Do not put anything into scroll history, just non-margin part of screen up.
@@ -5487,7 +5457,7 @@ public final class TerminalEmulator {
         mDcsSequenceMaxLength = MAX_STRING_SEQUENCE_LENGTH;
         ESC_P_escape = false;
         if (ESC_P_sixel) {
-            mScreen.sixelIgnore();
+            mSixelReader.drop();
             ESC_P_sixel = false;
         }
         clearStringSequenceArgs();
@@ -5644,18 +5614,13 @@ public final class TerminalEmulator {
             && mAboutToAutoWrap == mLastGraphemeAboutToAutoWrap;
         if (mGraphemeClusterer.accept(codePoint, precedingCellIsCurrent)) {
             mScreen.appendCodePointToCell(mLastGraphemeColumn, mLastGraphemeRow, codePoint);
-            if (mGraphemeClusterer.shouldWidenCell()
-                && mScreen.widenCell(mLastGraphemeColumn, mLastGraphemeRow)) {
-                mCursorCol = Math.min(mCursorCol + 1, mRightMargin - 1);
-                mAboutToAutoWrap = mCursorCol == mRightMargin - 1;
-                mLastGraphemeCursorCol = mCursorCol;
-                mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
-            }
+            if (mGraphemeClusterer.shouldWidenCell()) widenFlag(codePoint);
             return;
         }
         final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
         final int displayWidth = WcWidth.width(codePoint);
-        final boolean cursorInLastColumn = mCursorCol == mRightMargin - 1;
+        if (displayWidth > 0) stepPastFilledRow();
+        final boolean cursorInLastColumn = mCursorCol == lineEnd(mCursorCol) - 1;
         if (autoWrap) {
             if (cursorInLastColumn && ((mAboutToAutoWrap && displayWidth == 1) || displayWidth == 2)) {
                 mScreen.setLineWrap(mCursorRow);
@@ -5671,11 +5636,9 @@ public final class TerminalEmulator {
             // autowrap is disabled is not obvious - it's ignored here.
             return;
         }
+        final int lineEnd = lineEnd(mCursorCol);
         if (mInsertMode && displayWidth > 0) {
-            // Move character to right one space.
-            int destCol = mCursorCol + displayWidth;
-            if (destCol < mRightMargin)
-                mScreen.blockCopy(mCursorCol, mCursorRow, mRightMargin - destCol, 1, destCol, mCursorRow);
+            insertCells(mCursorCol, mCursorRow, displayWidth);
         }
         int offsetDueToCombiningChar = ((displayWidth <= 0 && mCursorCol > 0 && !mAboutToAutoWrap) ? 1 : 0);
         int column = mCursorCol - offsetDueToCombiningChar;
@@ -5689,11 +5652,80 @@ public final class TerminalEmulator {
         mLastGraphemeRow = mCursorRow;
         mLastGraphemeColumn = column;
         if (autoWrap && displayWidth > 0)
-            mAboutToAutoWrap = (mCursorCol == mRightMargin - displayWidth);
-        mCursorCol = Math.min(mCursorCol + displayWidth, mRightMargin - 1);
+            mAboutToAutoWrap = (mCursorCol == lineEnd - displayWidth);
+        mCursorCol = Math.min(mCursorCol + displayWidth, lineEnd - 1);
         mLastGraphemeCursorRow = mCursorRow;
         mLastGraphemeCursorCol = mCursorCol;
         mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /**
+     * The column a line written at {@code column} ends before: the right margin, or the edge of the
+     * screen for a cursor that was put to the right of that margin, as in xterm.
+     */
+    private int lineEnd(int column) {
+        return column < mRightMargin ? mRightMargin : mColumns;
+    }
+
+    /**
+     * The flag whose second letter just joined the first takes two cells. Its first letter was
+     * written as a character of one cell, so what a wide character does as it is written is done
+     * here: going to the next line when the row has one cell left, and inserting its other cell.
+     */
+    private void widenFlag(int secondLetter) {
+        // A sized block says itself how many cells its text takes.
+        if (mScreen.isTextSizeCell(mLastGraphemeColumn, mLastGraphemeRow)) return;
+        final boolean autoWrap = isDecsetInternalBitSet(DECSET_BIT_AUTOWRAP);
+        if (mLastGraphemeColumn == lineEnd(mLastGraphemeColumn) - 1) {
+            // Without a next line to go to it stays in its one cell.
+            if (!autoWrap || mRightMargin - mLeftMargin < 2) return;
+            mScreen.setChar(mLastGraphemeColumn, mLastGraphemeRow, ' ', getStyle(), mUnderlineColor,
+                mCurrentHyperlinkId);
+            mScreen.setLineWrap(mCursorRow);
+            if (mCursorRow + 1 < mBottomMargin) {
+                mCursorRow++;
+            } else {
+                scrollDownOneLine();
+            }
+            if (mInsertMode) insertCells(mLeftMargin, mCursorRow, 1);
+            mScreen.setChar(mLeftMargin, mCursorRow, mGraphemeClusterer.firstCodePoint(), getStyle(),
+                mUnderlineColor, mCurrentHyperlinkId);
+            mScreen.appendCodePointToCell(mLeftMargin, mCursorRow, secondLetter);
+            mLastGraphemeColumn = mLeftMargin;
+            mLastGraphemeRow = mCursorRow;
+        }
+        final int column = mLastGraphemeColumn;
+        if (mInsertMode && mScreen.canWidenCell(column, mLastGraphemeRow))
+            insertCells(column + 1, mLastGraphemeRow, 1);
+        final int width = mScreen.widenCell(column, mLastGraphemeRow) ? 2 : 1;
+        if (autoWrap) mAboutToAutoWrap = column == lineEnd(column) - width;
+        mCursorCol = Math.min(column + width, lineEnd(column) - 1);
+        mLastGraphemeCursorRow = mCursorRow;
+        mLastGraphemeCursorCol = mCursorCol;
+        mLastGraphemeAboutToAutoWrap = mAboutToAutoWrap;
+    }
+
+    /** Move what is at {@code column} and after it {@code cells} to the right, up to the right margin. */
+    private void insertCells(int column, int row, int cells) {
+        final int destination = column + cells;
+        final int end = lineEnd(column);
+        if (destination < end)
+            mScreen.blockCopy(column, row, end - destination, 1, destination, row);
+    }
+
+    /**
+     * While the wrap is held back the cursor stands on the character that filled the row. When a
+     * resize gave that row room, output goes on after the character instead of over it, unless the
+     * cursor was moved since.
+     */
+    private void stepPastFilledRow() {
+        if (mFilledRowCursorCol < 0) return;
+        if (mAboutToAutoWrap && mCursorCol == mFilledRowCursorCol && mCursorRow == mFilledRowCursorRow
+            && mCursorCol < lineEnd(mCursorCol) - 1) {
+            mCursorCol++;
+            mAboutToAutoWrap = false;
+        }
+        mFilledRowCursorCol = mFilledRowCursorRow = -1;
     }
 
     private void setCursorRow(int row) {
@@ -5778,6 +5810,8 @@ public final class TerminalEmulator {
         // Initial wrap-around is not accurate but makes terminal more useful, especially on a small screen:
         setDecsetinternalBit(DECSET_BIT_AUTOWRAP, true);
         setDecsetinternalBit(DECSET_BIT_CURSOR_ENABLED, true);
+        mSavedStateMain.mSavedAboutToAutoWrap = mSavedStateAlt.mSavedAboutToAutoWrap = false;
+        mSavedStateMain.mSavedOnFilledRow = mSavedStateAlt.mSavedOnFilledRow = false;
         mSavedDecSetFlags = mSavedStateMain.mSavedDecFlags = mSavedStateAlt.mSavedDecFlags = mCurrentDecSetFlags;
         // XXX: Should we set terminal driver back to IUTF8 with termios?
         mUtf8Index = mUtf8ToFollow = 0;
@@ -5788,6 +5822,7 @@ public final class TerminalEmulator {
         mLastReportedDark = isDefaultBackgroundDark();
         ESC_P_escape = false;
         ESC_P_sixel = false;
+        mSixelReader.drop();
         mOscStringMaxLength = MAX_STRING_SEQUENCE_LENGTH;
         mCsiSequenceLength = 0;
         mApcSequenceLength = 0;
@@ -6067,8 +6102,19 @@ public final class TerminalEmulator {
 
     /** Release every kitty graphics resource, including the pending animation tick. */
     public void shutdownKittyGraphics() {
-        if (mGhosttyImages != null) mGhosttyImages.release();
+        releaseGhosttyImages();
+        if (mGhostty != null) mGhostty.dropImages();
         mKittyGraphics.shutdown();
+    }
+
+    /**
+     * Write the line that says the process has ended. The process may have died in the middle of an
+     * escape sequence, which would take the line as its own text, so a Ghostty core is told to
+     * abandon it (CAN) first.
+     */
+    void appendExitLine(String line) {
+        byte[] bytes = (isGhosttyCoreActive() ? "\030" + line : line).getBytes(StandardCharsets.UTF_8);
+        append(bytes, bytes.length);
     }
 
     /**
@@ -6218,6 +6264,12 @@ public final class TerminalEmulator {
         int mSavedUnderlineColor = TextStyle.DECORATION_COLOR_DEFAULT;
 
         int mSavedDecFlags;
+
+        /** The cursor stood on the character that filled its row, so the next one wraps. */
+        boolean mSavedAboutToAutoWrap;
+
+        /** That row has got room since, see {@link #stepPastFilledRow}. */
+        boolean mSavedOnFilledRow;
 
         boolean mUseLineDrawingG0, mUseLineDrawingG1, mUseLineDrawingUsesG0 = true;
     }

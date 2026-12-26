@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -78,7 +77,6 @@ public class ShizukuBackend implements PrivilegedBackend {
         }
     };
     
-    @Override
     public CompletableFuture<Boolean> initialize(Context context) {
         this.context = context.getApplicationContext();
         return CompletableFuture.supplyAsync(() -> {
@@ -146,7 +144,6 @@ public class ShizukuBackend implements PrivilegedBackend {
         return hasPermission;
     }
     
-    @Override
     public boolean requestPermission(int requestCode) {
         if (callback == null) {
             Log.w(TAG, "Cannot request permission: no callback");
@@ -177,148 +174,6 @@ public class ShizukuBackend implements PrivilegedBackend {
     }
     
     @Override
-    public CompletableFuture<List<String>> getInstalledPackages() {
-        return CompletableFuture.supplyAsync(() -> {
-            if (!hasPermission()) {
-                Log.w(TAG, "No permission to get installed packages");
-                return List.of();
-            }
-            
-            try {
-                List<String> packages = new ArrayList<>();
-                
-                // Use PackageManager with Shizuku's elevated privileges
-                // This would require a UserService for true privileged access
-                // For now, we'll use the standard approach with elevated context
-                
-                // TODO: Implement proper UserService for full privileged access
-                // This is a simplified implementation
-                
-                Log.i(TAG, "Getting installed packages via Shizuku...");
-                
-                // For demonstration, we'll use a simple shell command approach
-                // In a real implementation, this would use proper Shizuku UserService
-                String output = executeShizukuCommand(List.of("pm", "list", "packages"));
-                
-                if (output != null) {
-                    String[] lines = output.split("\n");
-                    for (String line : lines) {
-                        if (line.startsWith("package:")) {
-                            packages.add(line.substring("package:".length()));
-                        }
-                    }
-                }
-                
-                return packages;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to get installed packages", e);
-                return List.of();
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
-    public CompletableFuture<Boolean> installPackage(String apkPath) {
-        return CompletableFuture.supplyAsync(() -> {
-            if (!hasPermission()) {
-                Log.w(TAG, "No permission to install packages");
-                return false;
-            }
-            
-            try {
-                if (apkPath == null || apkPath.trim().isEmpty()) {
-                    Log.e(TAG, "Invalid APK path");
-                    return false;
-                }
-                
-                Log.i(TAG, "Installing package via Shizuku: " + apkPath);
-                
-                String output = executeShizukuCommand(List.of("pm", "install", "-r", apkPath));
-                
-                if (output != null) {
-                    boolean success = output.contains("Success") || output.contains("success");
-                    Log.i(TAG, "Install result: " + output);
-                    return success;
-                }
-                
-                return false;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to install package: " + apkPath, e);
-                return false;
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
-    public CompletableFuture<Boolean> uninstallPackage(String packageName) {
-        return CompletableFuture.supplyAsync(() -> {
-            if (!hasPermission()) {
-                Log.w(TAG, "No permission to uninstall packages");
-                return false;
-            }
-            
-            try {
-                if (packageName == null || packageName.trim().isEmpty()) {
-                    Log.e(TAG, "Invalid package name");
-                    return false;
-                }
-                
-                Log.i(TAG, "Uninstalling package via Shizuku: " + packageName);
-                
-                String output = executeShizukuCommand(List.of("pm", "uninstall", packageName));
-                
-                if (output != null) {
-                    boolean success = output.contains("Success") || output.contains("success");
-                    Log.i(TAG, "Uninstall result: " + output);
-                    return success;
-                }
-                
-                return false;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to uninstall package: " + packageName, e);
-                return false;
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
-    public CompletableFuture<Boolean> setComponentEnabled(String packageName, String componentName, boolean enabled) {
-        return CompletableFuture.supplyAsync(() -> {
-            if (!hasPermission()) {
-                Log.w(TAG, "No permission to modify components");
-                return false;
-            }
-            
-            try {
-                if (packageName == null || componentName == null) {
-                    Log.e(TAG, "Invalid package or component name");
-                    return false;
-                }
-                
-                String action = enabled ? "enable" : "disable";
-                Log.i(TAG, "Setting component via Shizuku: " + packageName + "/" + componentName + " to " + action);
-                
-                String output = executeShizukuCommand(List.of("pm", action, packageName + "/" + componentName));
-                
-                if (output != null) {
-                    boolean success = output.contains("Success") || output.contains("success");
-                    Log.i(TAG, "Component " + action + " result: " + output);
-                    return success;
-                }
-                
-                return false;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to set component enabled: " + componentName, e);
-                return false;
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
     public CompletableFuture<String> executeCommand(String command) {
         return CompletableFuture.supplyAsync(() -> {
             if (!hasPermission()) {
@@ -340,22 +195,6 @@ public class ShizukuBackend implements PrivilegedBackend {
         }, PrivilegedExecutors.commands());
     }
 
-    @Override
-    public boolean isOperationSupported(PrivilegedOperation operation) {
-        // Shizuku backend supports most operations through UserService
-        // For now, we'll return true for most operations
-        return operation != null;
-    }
-    
-    @Override
-    public String getStatusDescription() {
-        int uid = Shizuku.getUid();
-        String privilegeLevel = (uid == 0) ? "ROOT" : (uid == 2000 ? "ADB" : "UNKNOWN(" + uid + ")");
-        
-        return String.format("Shizuku backend - Available: %s, HasPermission: %s, SuiInit: %s, Privilege: %s", 
-            isAvailable, hasPermission, suiInitialized, privilegeLevel);
-    }
-    
     @Override
     public void cleanup() {
         try {

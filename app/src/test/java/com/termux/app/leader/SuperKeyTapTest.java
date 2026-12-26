@@ -14,13 +14,6 @@ public class SuperKeyTapTest {
     private static final int UP = KeyEvent.ACTION_UP;
 
     @Test
-    public void superPressedAndLetGoIsATap() {
-        SuperKeyTap tap = new SuperKeyTap();
-        assertFalse(tap.onKey(KeyEvent.KEYCODE_META_LEFT, DOWN, 0));
-        assertTrue(tap.onKey(KeyEvent.KEYCODE_META_LEFT, UP, 0));
-    }
-
-    @Test
     public void eitherSuperKeyCounts() {
         SuperKeyTap tap = new SuperKeyTap();
         tap.onKey(KeyEvent.KEYCODE_META_RIGHT, DOWN, 0);

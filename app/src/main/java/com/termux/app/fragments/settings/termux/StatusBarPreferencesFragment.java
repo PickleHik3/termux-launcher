@@ -24,7 +24,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
  *
  * <p>Splits the status half out of the old combined Terminal &amp; status page; the terminal half
  * is now {@link TerminalPreferencesFragment}. The clock's face and position, and the status bar's
- * surface, are set in the Appearance editor, so this page repeats none of them.
+ * surface, are set in edit mode, so this page repeats none of them.
  */
 @Keep
 public final class StatusBarPreferencesFragment extends MaterialPreferenceFragment {

@@ -10,7 +10,5 @@ public enum GlassKind {
     /** One picture of what is beneath, taken as the surface opens. */
     SNAPSHOT,
     /** The live backdrop layers of what is beneath: ground, pages and local. */
-    LIVE,
-    /** The system's blur of what is behind the window (the keyboard over the X11 screen). */
-    COMPOSITOR
+    LIVE
 }

@@ -51,7 +51,8 @@ import java.util.Objects;
  * coordinates are the view's own — which is what the anchor's origin describes.</p>
  */
 public final class SharedFrameDrawable extends Drawable
-        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded, FrameGlide.Surface {
+        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded, FrameGlide.Surface,
+        ScreenCurve.Curved, GlassTop.Topped, GlassEdge.Edged {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -212,6 +213,24 @@ public final class SharedFrameDrawable extends Drawable
         if (listener != null && hadLens != hasLensZone()) listener.run();
     }
 
+    private float mCurveBend;
+    @NonNull private final float[] mCurveRect = new float[4];
+
+    /** Drawn by the program alone: below Android 13, where no screen effect runs, it stays flat. */
+    @Override
+    public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+        float[] r = mCurveRect;
+        if (bend == mCurveBend && (bend == 0f
+            || (r[0] == left && r[1] == top && r[2] == right && r[3] == bottom))) return;
+        mCurveBend = bend;
+        r[0] = left;
+        r[1] = top;
+        r[2] = right;
+        r[3] = bottom;
+        mPrograms.curve(bend, r);
+        invalidateSelf();
+    }
+
     /** The outline's radius in px, the program's rim; a drag box clamps it to its size. */
     @Override
     public void setCornerRadiusPx(float radiusPx) {
@@ -259,12 +278,6 @@ public final class SharedFrameDrawable extends Drawable
         mSource.storedBound();
         syncClarity();
         invalidateSelf();
-    }
-
-    /** The clearer frame last set, or null. */
-    @Nullable
-    public Bitmap clearFrame() {
-        return mClearFrame;
     }
 
     /** Hands the program the clear frame at its pixel size against the frame's, or nothing. */
@@ -361,11 +374,6 @@ public final class SharedFrameDrawable extends Drawable
         return mRimRadiusPx;
     }
 
-    @VisibleForTesting
-    int refractionSeams() {
-        return mSeams;
-    }
-
     /**
      * Points the paints at the program or at the frame's own shader, whichever the look asks for
      * and the phone can run. On every frame change and look change, never per draw: the program
@@ -378,14 +386,37 @@ public final class SharedFrameDrawable extends Drawable
         syncTouch();
         syncRimRect();
         syncUnderLight();
+        mPrograms.curve(mCurveBend, mCurveRect);
+    }
+
+    /** The rim's top edge below the bounds' own ({@link GlassTop}). */
+    private int mTopPx;
+
+    @Override
+    public void setGlassTopPx(int topPx) {
+        if (mTopPx == topPx) return;
+        mTopPx = topPx;
+        syncRimRect();
+        invalidateSelf();
+    }
+
+    private float mEdgeOut = GlassEdge.AS_DRESSED;
+
+    @Override
+    public void setEdgeOut(float share) {
+        if (mEdgeOut == share) return;
+        mEdgeOut = share;
+        syncRimRect();
+        invalidateSelf();
     }
 
     /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */
     private void syncRimRect() {
         GlassRefraction.Look look = mLook;
         if (look == null) return;
-        GlassRefraction.rimRect(mRim, getBounds(),
-            GlassRefraction.seamReachPx(look, mLookDensity, mRimRadiusPx), mSeams);
+        Rect bounds = getBounds();
+        GlassRefraction.rimRect(mRim, bounds.left, bounds.top + mTopPx, bounds.right, bounds.bottom,
+            GlassRefraction.seamReachPx(look, mLookDensity, mRimRadiusPx), mSeams, mEdgeOut);
     }
 
     @Override
@@ -499,6 +530,14 @@ public final class SharedFrameDrawable extends Drawable
         return null;
     }
 
+    /** The ground its stack lays over this frame; null for none. */
+    @Nullable private GroundUnderGlass mGround;
+
+    /** Names the ground laid over this frame, which may cover it whole ({@link GroundUnderGlass#hidesFrame}). */
+    void setGround(@Nullable GroundUnderGlass ground) {
+        mGround = ground;
+    }
+
     /**
      * Draws the frame {@link GlassSource} picks: the scene's live frame while one is out, else the
      * stored frame. Either is one shared shader re-aimed by this surface's anchor and drawn through
@@ -508,6 +547,7 @@ public final class SharedFrameDrawable extends Drawable
      */
     @Override
     public void draw(@NonNull Canvas canvas) {
+        if (mGround != null && mGround.hidesFrame()) return;
         Rect bounds = getBounds();
         // Only a GPU draw of the stored frame glides: a software pass (a window capture) and a
         // scene's live frame leave the glide as it stands.
@@ -584,9 +624,9 @@ public final class SharedFrameDrawable extends Drawable
                 mPreviousPaint.setShader(previousShader);
             }
             mPreviousPaint.setAlpha(mAlpha);
-            canvas.drawRect(bounds, mPreviousPaint);
+            mPrograms.drawPrevious(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
             mPaint.setAlpha(Math.round(mAlpha * progress));
-            canvas.drawRect(bounds, mPaint);
+            mPrograms.draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
             // A glide is drawn again as the slide moves (FrameGlide.moved), a fade by the clock.
             if (!gliding) invalidateSelf();
             return;
@@ -598,7 +638,7 @@ public final class SharedFrameDrawable extends Drawable
             mPrograms.endCrossfade();
         }
         mPaint.setAlpha(mAlpha);
-        canvas.drawRect(bounds, mPaint);
+        mPrograms.draw(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
     }
 
     /**

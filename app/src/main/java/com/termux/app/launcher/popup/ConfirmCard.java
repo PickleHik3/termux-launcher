@@ -82,13 +82,13 @@ public final class ConfirmCard {
     }
 
     /**
-     * Asks {@code title} and {@code message}: {@code cancel} keeps things as they are,
-     * {@code confirm} runs {@code onConfirm} once the card has gone. The card stands over
-     * {@code over}, a rect on screen (null: the screen's middle).
+     * Asks {@code title} and {@code message}: {@code cancel} runs {@code onCancel}, which leaving the
+     * card any other way does not, and {@code confirm} runs {@code onConfirm}, both once the card has
+     * gone. The card stands over {@code over}, a rect on screen (null: the screen's middle).
      */
     public void show(@NonNull CharSequence title, @NonNull CharSequence message,
-                     @NonNull CharSequence cancel, @NonNull CharSequence confirm,
-                     @Nullable Rect over, @NonNull Runnable onConfirm) {
+                     @NonNull CharSequence cancel, @NonNull Runnable onCancel,
+                     @NonNull CharSequence confirm, @Nullable Rect over, @NonNull Runnable onConfirm) {
         dismiss();
         Context context = mOwner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -101,7 +101,7 @@ public final class ConfirmCard {
         boolean layered = PopupGlassPolicy.hostedInLayer(WindowLayers.layerOf(mOwner));
         ViewGroup host = layered
             ? WindowLayers.host(mOwner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
-        Rect viewport = viewport(host);
+        Rect viewport = viewport(mOwner, host);
 
         int edge = Math.round(EDGE_DP * density);
         int width = Math.min(Math.round(MAX_WIDTH_DP * density), Math.max(0, viewport.width() - 2 * edge));
@@ -124,7 +124,10 @@ public final class ConfirmCard {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actionsParams.topMargin = Math.round(14f * density);
         body.addView(actions, actionsParams);
-        TextView cancelAction = action(context, cancel, ink, density, this::dismiss);
+        TextView cancelAction = action(context, cancel, ink, density, () -> {
+            dismiss();
+            onCancel.run();
+        });
         actions.addView(cancelAction);
         actions.addView(action(context, confirm, accent, density, () -> {
             dismiss();
@@ -174,7 +177,7 @@ public final class ConfirmCard {
             final Rect over0 = target;
             ((LayerPopupWindow) popup).setOnImeMoved(() -> {
                 if (mPopup != popup) return;
-                int[] again = place(width, height, over0, viewport(host), edge);
+                int[] again = place(width, height, over0, viewport(mOwner, host), edge);
                 popup.update(again[0], again[1], -1, -1);
             });
         }
@@ -199,25 +202,25 @@ public final class ConfirmCard {
      * without shrinking it.
      */
     @NonNull
-    private Rect viewport(@Nullable ViewGroup host) {
-        View frame = host != null ? host : mOwner.getRootView();
+    public static Rect viewport(@NonNull View owner, @Nullable ViewGroup host) {
+        View frame = host != null ? host : owner.getRootView();
         Rect viewport = new Rect();
         int[] origin = new int[2];
         if (host != null) host.getLocationInWindow(origin);
         else frame.getLocationOnScreen(origin);
         viewport.set(origin[0], origin[1], origin[0] + frame.getWidth(), origin[1] + frame.getHeight());
         if (viewport.isEmpty()) {
-            viewport.set(0, 0, mOwner.getResources().getDisplayMetrics().widthPixels,
-                mOwner.getResources().getDisplayMetrics().heightPixels);
+            viewport.set(0, 0, owner.getResources().getDisplayMetrics().widthPixels,
+                owner.getResources().getDisplayMetrics().heightPixels);
         }
-        WindowInsets insets = mOwner.getRootWindowInsets();
+        WindowInsets insets = owner.getRootWindowInsets();
         if (insets != null) {
             viewport.top = Math.max(viewport.top, insets.getStableInsetTop());
             viewport.bottom = Math.min(viewport.bottom,
                 Math.max(viewport.top, viewport.bottom - insets.getStableInsetBottom()));
         }
         if (host != null) {
-            int imeTop = LayerPopups.imeTopInWindow(mOwner);
+            int imeTop = LayerPopups.imeTopInWindow(owner);
             if (imeTop != Integer.MAX_VALUE) {
                 viewport.bottom = Math.max(viewport.top, Math.min(viewport.bottom, imeTop));
             }

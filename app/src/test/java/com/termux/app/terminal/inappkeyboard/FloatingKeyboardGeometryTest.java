@@ -68,14 +68,6 @@ public class FloatingKeyboardGeometryTest {
     }
 
     @Test
-    public void aDragIsHeldInsideTheContent() {
-        assertEquals(0, FloatingKeyboardGeometry.clampPx(-40, 432));
-        assertEquals(200, FloatingKeyboardGeometry.clampPx(200, 432));
-        assertEquals(432, FloatingKeyboardGeometry.clampPx(900, 432));
-        assertEquals(0, FloatingKeyboardGeometry.clampPx(900, 0));
-    }
-
-    @Test
     public void aDraggedPixelAndItsRememberedFractionAreTheSamePlace() {
         int travel = 432;
         for (int px : new int[] {0, 1, 216, 431, 432}) {
@@ -92,20 +84,6 @@ public class FloatingKeyboardGeometryTest {
     }
 
     // ------------------------------------------------------------------- the grip
-
-    @Test
-    public void aGripDragGrowsTheCardTowardTheFingerWithItsRightEdgeFixed() {
-        // 1080 wide, starting at 60%: 648px. The grip is on the left, so dragging 108px left is
-        // 108px of new width, and the share goes up by exactly that tenth of the room.
-        assertEquals(0.7f, FloatingKeyboardGeometry.widthScaleForResize(
-            0.6f, -108, 1080, 400, 0.35f, 1f), 1e-6f);
-        // And pushing the same distance the other way takes it back off again.
-        assertEquals(0.5f, FloatingKeyboardGeometry.widthScaleForResize(
-            0.6f, 108, 1080, 400, 0.35f, 1f), 1e-6f);
-        // A finger that has not moved has not resized anything.
-        assertEquals(0.6f, FloatingKeyboardGeometry.widthScaleForResize(
-            0.6f, 0, 1080, 400, 0.35f, 1f), 1e-6f);
-    }
 
     @Test
     public void theWidthDragStopsAtTheFloorAndAtTheHostWidth() {

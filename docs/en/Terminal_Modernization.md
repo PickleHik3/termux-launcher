@@ -12,7 +12,7 @@ This page moved. Its content is now split across these pages:
 - [Keyboard shortcuts](Keyboard_Shortcuts.md): the default shortcut table
 - [Custom keybindings](Custom_Keybindings.md): `termux-launcher-bindings.conf`, chords, modes and app launching
 - [Keyboard](Keyboard.md): the built-in keyboard, its layouts and types
-- [Touch, links and the clipboard](Touch_Links_And_Clipboard.md): touch, mouse mode, links, search, prompt jumps and the clipboard
+- [Touch, links and the clipboard](Touch_Links_And_Clipboard.md): touch, Trackpad, links, search, prompt jumps and the clipboard
 - [Terminal fonts](Terminal_Fonts.md): the font picker, `fonts.conf`, symbols, box drawing and metrics
 - [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md): rendering, kitty protocols, the cursor trail and current limitations
 - [Configuration files](Config_Files.md): every file the launcher reads or writes

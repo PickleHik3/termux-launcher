@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_ai_need_wifi">Conéctate al wifi o desactiva Solo wifi.</string>
+    <string name="setup_ai_no_models">Este teléfono no puede ejecutar modelos locales.</string>
+    <string name="setup_ai_done">Listo</string>
+    <string name="setup_ai_row_progress">%1$s de %2$s</string>
+    <string name="setup_ai_footer_progress">Descargado: %1$s de %2$s</string>
+</resources>

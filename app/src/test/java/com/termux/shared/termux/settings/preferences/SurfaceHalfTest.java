@@ -97,8 +97,7 @@ public class SurfaceHalfTest {
         preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, TermuxAppSharedPreferences.PAGE_WALL, 20);
         assertEquals(20, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP,
             TermuxAppSharedPreferences.terminalPageId()));
-        assertEquals(20, preferences.getLayoutMarginDp(false));
-        assertEquals(20, preferences.getLayoutMarginDp(true));
+        assertEquals(20, preferences.getGlobalMarginDp());
     }
 
     // ------------------------------------------------------------------ writes that name no half
@@ -116,34 +115,6 @@ public class SurfaceHalfTest {
         for (String suffix : new String[]{"_home", "_workspace",
             "@" + TerminalPageIdFixture.TERMINAL_PAGE_ID})
             assertFalse(store.contains(SurfaceProperty.OPACITY.globalKey + suffix));
-    }
-
-    @Test
-    public void settingsSlider_landsOnBothHalves_whateverEachHalfsLink() {
-        preferences.setSurfaceGlobalValue(SurfaceProperty.OPACITY, 30);
-        // Home's status bar holds its own number; the link is wall-wide, so the Terminal's does
-        // too.
-        preferences.detachSurfaceValue(SurfaceSlot.STATUS, SurfaceProperty.OPACITY,
-            TermuxAppSharedPreferences.PAGE_WALL, 90);
-
-        preferences.setStatusBarOpacity(55);
-
-        assertEquals(55, preferences.getStatusBarOpacity(TermuxAppSharedPreferences.PAGE_WALL));
-        assertEquals(55, preferences.getStatusBarOpacity(TermuxAppSharedPreferences.terminalPageId()));
-        // It wrote the wall's own value, so the surface stays detached on both halves.
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.STATUS, SurfaceProperty.OPACITY,
-            TermuxAppSharedPreferences.PAGE_WALL));
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.STATUS, SurfaceProperty.OPACITY,
-            TermuxAppSharedPreferences.terminalPageId()));
-    }
-
-    @Test
-    public void sharedDetach_clearsBothHalvesOwnValues() {
-        preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.BLUR, TermuxAppSharedPreferences.PAGE_WALL, 3);
-        preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.BLUR, 17);
-
-        assertEquals(17, preferences.getExtraKeysBlurRadius(TermuxAppSharedPreferences.PAGE_WALL));
-        assertEquals(17, preferences.getExtraKeysBlurRadius(TermuxAppSharedPreferences.terminalPageId()));
     }
 
     @Test

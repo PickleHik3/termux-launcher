@@ -50,8 +50,7 @@ public final class CornerTabGlyphs {
     public static final String CATALOGUE = "";
 
     /**
-     * nf-md-view_dashboard (U+F056E, a surrogate pair): the Layout editor — where a place's bars,
-     * dock, keyboard and grid sit. The Material Design icons Nerd Fonts carries live in plane 15,
+     * nf-md-view_dashboard (U+F056E, a surrogate pair): a page's layout. The Material Design icons Nerd Fonts carries live in plane 15,
      * so this one is two chars where the Font Awesome glyphs above are one.
      */
     public static final String LAYOUT = "󰕮";

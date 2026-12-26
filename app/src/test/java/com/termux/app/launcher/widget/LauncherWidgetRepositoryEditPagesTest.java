@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * The store's side of Settings › Home: a folder past the old cap of 16 is written under a version
- * an older build will not overwrite, the empty-page trim says how it renumbered, and Edit pages
+ * an older build will not overwrite, the empty-page trim says how it renumbered, and removing a page
  * renumbers the shelved orientation with the live one.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -123,7 +123,7 @@ public class LauncherWidgetRepositoryEditPagesTest {
         assertFalse(repository.applyOrientation("portrait", PORTRAIT));
         assertTrue(repository.applyOrientation("landscape", LANDSCAPE));
 
-        // Edit pages empties page 0 of the wall on screen and removes it; the shelf names pages
+        // Page 0 of the wall on screen is emptied and removed; the shelf names pages
         // by id, so the removed page's cells leave it with the page.
         assertTrue(repository.removeRecord(10));
         assertTrue(repository.removePage(0));

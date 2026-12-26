@@ -49,13 +49,33 @@ public class WindowCardPictureTest {
         card.setCornerRadius(0f);
         card.bind(kind, null, null, null, false);
         card.setPicture(pane());
-        int size = 100;
+        return drawn(card, 100).getPixel(50, 4);
+    }
+
+    private static Bitmap drawn(WindowCard card, int size) {
         card.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY));
         card.layout(0, 0, size, size);
         Bitmap drawn = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         card.draw(new Canvas(drawn));
-        return drawn.getPixel(size / 2, 4);
+        return drawn;
+    }
+
+    /** The card in front was ringed only beside its title: its picture covered the rest. */
+    @Test
+    public void theLitBorderRunsRoundThePictureToo() {
+        WindowCard card = new WindowCard(ApplicationProvider.getApplicationContext(), Color.BLACK,
+            Color.GREEN, false);
+        card.setCornerRadius(0f);
+        card.bind(PaneKind.SHELL, null, null, null, true);
+        card.setTitleBar("~");
+        Bitmap picture = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        picture.eraseColor(MIDDLE);
+        card.setPicture(picture);
+        Bitmap drawn = drawn(card, 100);
+        assertEquals(Color.GREEN, drawn.getPixel(0, 70));
+        assertEquals(Color.GREEN, drawn.getPixel(50, 99));
+        assertEquals(MIDDLE, drawn.getPixel(50, 70));
     }
 
     @Test

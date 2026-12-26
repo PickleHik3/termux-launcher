@@ -2,7 +2,6 @@ package com.termux.app.fragments.settings.termux;
 
 import android.animation.ObjectAnimator;
 import android.content.Context;
-import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.animation.CycleInterpolator;

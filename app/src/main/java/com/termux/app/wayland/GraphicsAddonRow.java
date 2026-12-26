@@ -58,8 +58,8 @@ public final class GraphicsAddonRow {
     /**
      * The row for {@code state}. {@code listed} is whether the store's catalogue offers the
      * add-on; an add-on that is not installed and not offered says so instead of offering it.
-     * {@code turnipMissing} ({@link #turnipMissing}) adds Turnip's package: without it an Adreno
-     * phone's graphics pick falls back to software, add-on or not. The command installs Mesa,
+     * {@code turnipMissing} (Turnip is the driver in use and has no driver file) adds its package:
+     * without it the graphics fall back to software, add-on or not. The command installs Mesa,
      * Turnip and the add-on in that order, whichever of them are missing.
      */
     @NonNull
@@ -83,21 +83,5 @@ public final class GraphicsAddonRow {
         return new Row(state == MesaWaylandOverlay.State.MISMATCH
             ? R.string.settings_gui_apps_addon_update
             : R.string.settings_gui_apps_addon_install, command);
-    }
-
-    /**
-     * Whether Turnip is missing where it is wanted: a phone with an Adreno GPU ({@code kgsl}) whose
-     * prefix has no Turnip driver file ({@code turnipIcd}).
-     */
-    public static boolean turnipMissing(boolean kgsl, boolean turnipIcd) {
-        return kgsl && !turnipIcd;
-    }
-
-    /** Whether any of the catalogue texts (the refreshed one, the shipped one) names the add-on. */
-    public static boolean listed(@NonNull String... catalogues) {
-        for (@Nullable String text : catalogues) {
-            if (text != null && text.contains(MesaWaylandOverlay.ITEM_ID)) return true;
-        }
-        return false;
     }
 }

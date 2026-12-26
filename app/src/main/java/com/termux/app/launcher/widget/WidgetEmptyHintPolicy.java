@@ -16,7 +16,7 @@ public final class WidgetEmptyHintPolicy {
      *     bar and do not count)
      * @param drawerUp the app drawer's plane is engaged: open, or on its way in or out
      * @param paletteUp the command palette is open
-     * @param editorUp an editor is open over Home (edit mode, or the Appearance editor and its sheets)
+     * @param editorUp an editor is open over Home (edit mode)
      * @param overviewUp Overview is open
      * @param behindWidgetUp a widget stands behind the Layered photo's subject
      */

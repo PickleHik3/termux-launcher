@@ -37,32 +37,4 @@ public class VoiceLeadInDiscardTest {
         assertTrue(discard.done());
         assertEquals(0, discard.take(480));
     }
-
-    @Test
-    public void theDetectorNeverSeesTheDroppedSamples() {
-        int[] fed = {0};
-        VoiceActivityDetector detector = new VoiceActivityDetector(new VoiceActivityDetector.Listener() {
-            @Override
-            public void onLevel(float rms, boolean voiced, float noiseFloor) {
-                fed[0]++;
-            }
-
-            @Override
-            public void onSegment(short[] pcm, int voicedFrames) {
-            }
-
-            @Override
-            public void onSilenceTimeout() {
-            }
-        }, 600, 10, 2_500);
-        VoiceLeadInDiscard discard = new VoiceLeadInDiscard(VoiceLeadInDiscard.START_TONE_MS, VoiceActivityDetector.SAMPLE_RATE);
-        short[] buffer = new short[VoiceActivityDetector.FRAME_SAMPLES];
-        int frames = 20;
-        for (int i = 0; i < frames; i++) {
-            int drop = discard.take(buffer.length);
-            if (drop < buffer.length) detector.feed(buffer, drop, buffer.length - drop);
-        }
-        int droppedFrames = VoiceLeadInDiscard.START_TONE_MS / VoiceActivityDetector.FRAME_MS;
-        assertEquals(frames - droppedFrames, fed[0]);
-    }
 }

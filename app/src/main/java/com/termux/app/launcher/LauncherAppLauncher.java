@@ -127,11 +127,6 @@ public final class LauncherAppLauncher {
         if (terminalAppRunner == runner) terminalAppRunner = null;
     }
 
-    @Nullable
-    static TerminalAppRunner terminalAppRunner() {
-        return terminalAppRunner;
-    }
-
     /**
      * Runs the launcher's own entries ({@link LauncherEntries}): Terminal and Display. Installed
      * by the activity that owns the wall, with the same lifecycle rules as {@link #linuxAppRunner}.

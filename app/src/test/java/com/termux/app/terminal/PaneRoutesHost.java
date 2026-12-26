@@ -35,10 +35,21 @@ final class PaneRoutesHost extends FakeTerminalHost {
         super(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
         trmxPanes = new TrmxPanes() {
             @NonNull @Override public List<Pane> panes() {
-                return new ArrayList<>(stack);
+                List<Pane> now = new ArrayList<>();
+                for (Pane p : stack) {
+                    now.add(new Pane(p.id, p.place, p.name, p.kind, p.shell != null && p.shell == currentSession,
+                        p.floating, p.onScreen, p.shell));
+                }
+                return now;
             }
             @Override public boolean focus(long id) {
-                return true;
+                for (Pane window : stack) {
+                    if (window.id != id) continue;
+                    currentSession = window.shell;
+                    setCurrent(window.shell);
+                    return true;
+                }
+                return false;
             }
             @Override public boolean close(long id) {
                 return stack.removeIf(window -> window.id == id);
@@ -55,7 +66,7 @@ final class PaneRoutesHost extends FakeTerminalHost {
         TerminalSession session = newShell();
         session.mSessionName = name;
         shells.put(session.mHandle, session);
-        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", name, "shell", false, session));
+        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", name, "shell", false, false, true, session));
         if (currentSession == null) {
             currentSession = session;
             setCurrent(session);
@@ -101,7 +112,7 @@ final class PaneRoutesHost extends FakeTerminalHost {
         TerminalSession session = newShell();
         session.mSessionName = title;
         shells.put(session.mHandle, session);
-        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", title, "shell", false, session));
+        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", title, "shell", false, false, true, session));
         if (focus) {
             currentSession = session;
             setCurrent(session);
@@ -115,7 +126,7 @@ final class PaneRoutesHost extends FakeTerminalHost {
             TrmxPanes.Pane pane = stack.get(i);
             boolean now = pane.shell == target;
             if (pane.current != now) {
-                stack.set(i, new TrmxPanes.Pane(pane.id, pane.place, pane.name, pane.kind, now, pane.shell));
+                stack.set(i, new TrmxPanes.Pane(pane.id, pane.place, pane.name, pane.kind, now, pane.floating, pane.onScreen, pane.shell));
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.termux.app.overview;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.overview.PlaceGlyphs.Kind;
@@ -29,14 +28,6 @@ public class PlaceGlyphsTest {
     public void aPlaceThatCannotBeAddedHereShowsNoGlyph() {
         // The AI page off but Home not shown (the wall would not lay it out); no Display editor.
         assertTrue(PlaceGlyphs.shown(false, false, false, false).isEmpty());
-    }
-
-    @Test
-    public void theAiPageTakesOnlyOnHomesRow() {
-        assertTrue(PlaceGlyphs.takes(Kind.AI_PAGE, true));
-        assertFalse(PlaceGlyphs.takes(Kind.AI_PAGE, false));
-        assertTrue(PlaceGlyphs.takes(Kind.DISPLAY, false));
-        assertTrue(PlaceGlyphs.takes(Kind.DISPLAY, true));
     }
 
     @Test

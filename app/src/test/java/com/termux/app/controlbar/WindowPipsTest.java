@@ -130,6 +130,18 @@ public class WindowPipsTest {
         org.junit.Assert.assertTrue("the tab", out[2] - out[0] > 2f * (out[3] - out[1]));
     }
 
+    /** Terminal only on a 420 dpi phone: the narrowest tab drew a round pip behind its glyph and number. */
+    @Test public void theNarrowestTabIsLitWholeWhereverItStands() {
+        float d = 2.625f;
+        float cell = WindowPips.TAB_LEAST_DP * d;
+        org.junit.Assert.assertEquals(WindowPips.Form.TAB, WindowPips.form(cell, 41f * d, d));
+        float[] out = new float[4];
+        for (float start : new float[] {225f, 225.3f, 225.48f}) {
+            WindowPips.lit(start, start + cell, 0f, 41f * d, d, out);
+            org.junit.Assert.assertTrue("at " + start, out[2] - out[0] > 1.1f * (out[3] - out[1]));
+        }
+    }
+
     @Test
     public void aTabWrapsItsNameBetweenItsLeastAndItsMost() {
         float d = 2f;

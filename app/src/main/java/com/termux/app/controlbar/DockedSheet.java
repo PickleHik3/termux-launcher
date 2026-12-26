@@ -61,14 +61,12 @@ public final class DockedSheet {
      * edge behind the keyboard, its grip band and the peek card, which paint no glass of their own,
      * so the three read as one picture whose top rides with the bar and whose bottom never moves.
      * Needs the bar shown in the sheet ({@link #barJoins}), the keyboard in the stack wearing plain
-     * glass ({@code keyboardOnSheet}: not floating, not frosting a display behind it), no rows drawn
-     * in the stack (they wear glass of their own) and Android 13, which cuts a view to the card's
-     * outline (a path). Both the bar and the keyboard's dressing ask this one question.
+     * glass ({@code keyboardOnSheet}: not floating, not frosting a display behind it) and Android 13,
+     * which cuts a view to the card's outline (a path). Both the bar and the keyboard's dressing ask this one question.
      */
     public static boolean sheetBehindKeyboard(boolean docked, boolean rail, boolean barShown,
-                                              boolean keyboardOnSheet, boolean rowsDrawn,
-                                              int sdkInt) {
-        return barJoins(docked, rail) && barShown && keyboardOnSheet && !rowsDrawn
+                                              boolean keyboardOnSheet, int sdkInt) {
+        return barJoins(docked, rail) && barShown && keyboardOnSheet
             && sdkInt >= PATH_OUTLINE_SDK;
     }
 
@@ -83,7 +81,7 @@ public final class DockedSheet {
     /**
      * Whether one of the keyboard's top corners is square because the Docked bar stands on it:
      * the row across its whole top, or a rail whose outer edge meets that end of the keyboard
-     * ({@code railMeetsEnd}: a rail pushed in by a camera cutout stands off it). The bar is
+     * ({@code railMeetsEnd}: {@link #railMeetsKeyboardEnd}). The bar is
      * square there, so a round keyboard corner under it would leave a wedge of wallpaper. Needs
      * the bar shown and the keyboard in the stack.
      */
@@ -96,13 +94,14 @@ public final class DockedSheet {
 
     /**
      * Whether a rail's outer edge meets the keyboard's {@code left} (else right) end, in window
-     * px: within a pixel, so rounding never splits a flush rail from its keyboard. A rail stood
-     * in by a camera cutout or side navigation meets neither end.
+     * px: within a pixel, so rounding never splits a flush rail from its keyboard, or in by less
+     * than the keyboard's corner there ({@code keysCornerPx}), as the room round a camera stands
+     * it: the rail's square end would hang over the curve. Further in it stands on the flat top.
      */
     public static boolean railMeetsKeyboardEnd(boolean left, int railLeft, int railWidth,
-                                               int keysLeft, int keysWidth) {
-        return left ? Math.abs(railLeft - keysLeft) <= 1
-            : Math.abs(railLeft + railWidth - keysLeft - keysWidth) <= 1;
+                                               int keysLeft, int keysWidth, float keysCornerPx) {
+        int in = left ? railLeft - keysLeft : keysLeft + keysWidth - railLeft - railWidth;
+        return in >= -1 && in <= Math.max(1f, keysCornerPx);
     }
 
     /**

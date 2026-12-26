@@ -46,16 +46,6 @@ public class EditSessionKeyedTest {
     }
 
     @Test
-    public void foldingWindowsIntoTabsWritesAtOnceAndUndoes() {
-        fake.values.put(EditSession.Keyed.FOLD_TABS, 1);
-        EditSession session = begin();
-        session.set(EditSession.Setting.keyedNumber(EditSession.Keyed.FOLD_TABS), 0);
-        assertEquals(0, fake.values.get(EditSession.Keyed.FOLD_TABS));
-        session.undo();
-        assertEquals(1, fake.values.get(EditSession.Keyed.FOLD_TABS));
-    }
-
-    @Test
     public void marginAppliesAtOnceAndOneDragIsOneStep() {
         EditSession session = begin();
         EditSession.Setting gap = EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN);
@@ -85,16 +75,6 @@ public class EditSessionKeyedTest {
         assertEquals("accent", fake.values.get(EditSession.Keyed.RIM_COLOUR));
         assertEquals("none", fake.values.get(EditSession.Keyed.EFFECT));
         assertEquals(0, session.changeCount());
-    }
-
-    @Test
-    public void aFontPickIsOneStepAndUndoGoesBackToTheFontBefore() {
-        EditSession session = begin();
-        session.setKeyedChoice(EditSession.Keyed.FONT, "hack");
-        assertEquals("hack", fake.values.get(EditSession.Keyed.FONT));
-        assertEquals(1, session.changeCount());
-        session.undo();
-        assertEquals("", fake.values.get(EditSession.Keyed.FONT));
     }
 
     @Test

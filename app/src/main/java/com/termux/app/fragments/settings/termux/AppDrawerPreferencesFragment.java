@@ -104,6 +104,32 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
         if (searchOnOpen != null) searchOnOpen.setVisible(false);
         updateRefreshSummary(context);
         if (LauncherCategorySortService.isRunning()) handler.postDelayed(refreshRunnable, POLL_INTERVAL_MS);
+        CategorySuggestDialogs.attach(context);
+        openSuggestionsIfAsked(context);
+    }
+
+    @Override
+    public void onDestroyView() {
+        android.app.Activity activity = getActivity();
+        if (activity != null) CategorySuggestDialogs.detach(activity, activity.isChangingConfigurations());
+        super.onDestroyView();
+    }
+
+    /** Opened from the drawer's "Get categories that fit your apps": once, then the extra is spent. */
+    private void openSuggestionsIfAsked(@NonNull Context context) {
+        android.app.Activity activity = getActivity();
+        if (activity == null) return;
+        android.content.Intent intent = activity.getIntent();
+        if (intent == null || !intent.getBooleanExtra(com.termux.app.activities.SettingsActivity.EXTRA_SUGGEST_CATEGORIES, false)) return;
+        intent.removeExtra(com.termux.app.activities.SettingsActivity.EXTRA_SUGGEST_CATEGORIES);
+        appListExecutor.execute(() -> {
+            LauncherCategorySortPlan plan = CategorySortDialogs.resolvePlan(context);
+            handler.post(() -> {
+                if (!isAdded()) return;
+                Context current = getContext();
+                if (current != null) CategorySuggestDialogs.showRoutes(plan);
+            });
+        });
     }
 
     @Override

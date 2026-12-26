@@ -102,6 +102,13 @@ public final class X11AppSettingsStore {
             old == null ? null : old.scale, profileId, old == null ? null : old.pasteShortcut));
     }
 
+    /** Apps that picked {@code profileId} follow the display setting again. */
+    void dropGpuProfile(@NonNull String profileId) {
+        for (String appId : appsWithOverrides()) {
+            if (profileId.equals(gpuProfile(appId))) setGpuProfile(appId, null);
+        }
+    }
+
     /** The app's paste shortcut, or null to follow the display. */
     @Nullable
     public String pasteShortcut(@NonNull String appId) {

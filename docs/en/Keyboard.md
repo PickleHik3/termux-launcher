@@ -15,10 +15,10 @@ your system keyboard in other apps is unchanged.
 
 - **Tap a terminal** to bring the keyboard up. A text field in a Linux app raises it too, and a
   program can raise and lower it with `launcherctl`.
-- On a Workspace the keyboard has a short **handle** at its top: tap it to put the keyboard away,
-  or drag it up or down.
-- With the keyboard down, its top edge **peeks** from the bottom of the screen: tap it, or pull it
-  up, to bring the keyboard back.
+- The keyboard has a short **handle** at its top: swipe it down, or tap it, to put the keyboard
+  away. On Home, a swipe down on an empty spot does the same.
+- On a Workspace with the keyboard down, its top edge **peeks** from the bottom of the screen: tap
+  it, or pull it up, to bring the keyboard back.
 - Whatever raised the keyboard lowers it: leaving a page puts away the keyboard its search, palette
   or text field raised.
 
@@ -46,14 +46,13 @@ your system keyboard in other apps is unchanged.
 | Ctrl | down-right | Numeric layer |
 | Alt | up-left | Fn layer |
 | Alt | up-right | Clipboard history (see [Clipboard history](Touch_Links_And_Clipboard.md#clipboard-history)) |
-| Alt | down-left | Switch keyboard (the phone's keyboard picker) |
 | Alt | down-right | Open Settings |
 | Space bar | up | [Command palette](Command_Palette_And_Actions.md) |
 | Space bar | slide left / right | Move the text cursor |
 | Space bar | down | Previous layout in your layout cycle |
 | Key right of the space bar | up, down, left, right | Arrow keys |
 | Key right of the space bar | up-left / up-right / down-left / down-right | Home / Page Up / Page Down / End |
-| Enter | up | Voice input (see [Voice input](Voice_Input.md)) |
+| Enter | up | Dictation (see [Dictation](Voice_Input.md)) |
 
 Shift's up-right swipe is Caps Lock and Backspace's is Delete.
 
@@ -72,8 +71,8 @@ Fn is the up-left swipe on the Alt key; there is no separate Fn key. While it is
 <!-- asked: how do I change the keyboard layout? | my custom layout file is not used | keyboard layout cycle -->
 
 **Settings → Keyboard & input → Keyboard layout** picks the letters (QWERTY, QWERTZ, AZERTY,
-Dvorak, Colemak or Custom), and **Your layout** edits the keys and their swipes.
-**Settings → Keyboard & input → Keyboard layouts** ("The layouts you switch between")
+Dvorak, Colemak or Custom), and **Edit layout** edits the keys and their swipes.
+**Settings → Keyboard & input → Layouts and keys** ("The layouts you switch between")
 picks which layouts the keyboard steps through, in order, up to 16. The first entry, **Launcher
 layout (layout.xml, else QWERTY)**, is your own `~/.termux/keyboard/layout.xml` when it exists and
 the bundled QWERTY otherwise. A swipe down on the space bar steps through the cycle. The palette
@@ -97,11 +96,15 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
 - **Settings → Keyboard & input → Keyboard style** ("Theme, key colours and typeface") holds a live
   preview, the colour groups (**Key fill**, **Border**, **Label**, **Corner labels**, **Bottom
   label**, **Background**), swatches you tap or drag across keys to paint them, and a hex editor.
+- Typing into a Linux app or desktop on Wayland Display, the keyboard takes its colours from that
+  window. A keyboard you painted yourself keeps your colours, and a **Light** or **Dark** theme
+  stays light or dark.
 - **Font**, on the same page: **Choose font file…** takes a TTF or OTF file from internal storage;
   **Use system default** goes back. With a custom font the space bar's icons keep the bundled
   symbols font.
 
-The floating and split keyboards of 1.x are gone; the keyboard has one docked form.
+**Form**, on the card's Layout tab, docks the keyboard along the bottom or lets it float. The split
+keyboard of 1.x is gone.
 
 ## Typing and feedback
 <!-- asked: how do I turn off key vibration? | keyboard clicks are driving me crazy | key sound vibrate -->

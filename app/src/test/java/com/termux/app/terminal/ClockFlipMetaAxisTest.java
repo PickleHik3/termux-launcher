@@ -18,7 +18,6 @@ import android.util.DisplayMetrics;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.statusbar.TopPaneClockForm;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 import org.junit.Before;
@@ -69,7 +68,7 @@ public class ClockFlipMetaAxisTest {
         ClockFaceRenderer renderer = new ClockFaceRenderer(mContext.getResources());
         configure(renderer);
         int width = Math.round(340f * DENSITY), height = Math.round(65f * DENSITY);
-        renderer.setFitBudget(width, 49f * DENSITY, false);
+        renderer.setFitBudget(width, 49f * DENSITY);
         check(renderer, width, height, "bar");
     }
 
@@ -77,7 +76,7 @@ public class ClockFlipMetaAxisTest {
         ClockFaceRenderer renderer = ClockFaceRenderer.forWidget(mContext.getResources());
         configure(renderer);
         int width = Math.round(160f * DENSITY), height = Math.round(70f * DENSITY);
-        renderer.setFitBudget(width, height, false);
+        renderer.setFitBudget(width, height);
         check(renderer, width, height, "widget");
     }
 
@@ -85,7 +84,6 @@ public class ClockFlipMetaAxisTest {
         renderer.setPalette(new ClockFaceRenderer.Palette(0xFFE6E1E5, 0xFF958DA5, 0xFF6750A4,
             0xFF1C1B1F, 0xFF2B2930, 0xFF36343B, 0xFF48464F, 0xFF49454F, 0xFFCAC4D0));
         renderer.setStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP);
-        renderer.setForm(TopPaneClockForm.FULL);
         renderer.setAlignment(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_ALIGNMENT_LEFT);
         renderer.setLazyMode(true);
         renderer.setSeconds(true);
@@ -105,7 +103,7 @@ public class ClockFlipMetaAxisTest {
         assertTrue(renderer.flipEndPinsPx(width, height, 3, left, right));
         Rect period = inkBounds(all, noPeriod);
         Rect seconds = columnInk(noPeriod, (int) Math.ceil(right.right) + 1,
-            Math.round(renderer.fullBandCenterYPx(height) + renderer.fullBandHeightPx(height) / 2f));
+            Math.round(right.bottom));
         assertFalse(where + ": a period is drawn", period.isEmpty());
         assertFalse(where + ": seconds are drawn", seconds.isEmpty());
         float periodCentre = (period.left + period.right) / 2f;

@@ -28,12 +28,12 @@ import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
  * the only per-frame call, and it does no allocation.
  *
  * <p><b>Why the slab is drawn rather than laid out.</b> A child view sized to the frame would need
- * a measure/layout pass per frame, on a view tree whose accessory stack is deliberately frozen for
+ * a measure/layout pass per frame, on a view tree whose keyboard container is deliberately frozen for
  * exactly that reason. Drawing a {@link Drawable} into the frame costs one {@code setBounds} and
  * one {@code draw}, and the outline clip trims the overdrawn edge.
  *
  * <p><b>Closing drag.</b> A downward drag anywhere on the plane runs the transition backwards. It
- * reuses {@link AppDrawerGestureArbiter} — the same one-way latch the dock uses to open — rather
+ * reuses {@link AppDrawerGestureArbiter} — the same one-way latch the drawer's pages use — rather
  * than a second ad-hoc state machine, so "downward, dominated by its vertical component, past
  * 1.15x slop" means one thing in this app and not two. The plane reports raw screen-Y to
  * {@link Callbacks}; the controller owns every decision about what that Y means.
@@ -75,18 +75,6 @@ public final class AppDrawerPlaneView extends FrameLayout
          */
         boolean ownsPoint(float x, float y);
     }
-
-    /**
-     * The plane's own eligibility snapshot: every veto cleared.
-     *
-     * <p>{@link AppDrawerGestureArbiter.Eligibility} exists to stop the <em>dock</em> claiming a
-     * drag that belongs to a search field, an A-Z scrub or a pinned-icon pickup. None of those
-     * surfaces exist on the plane — it is a full-screen sheet that is, by the time it can be
-     * touched at all, already open — so what is left of the arbiter here is precisely the direction
-     * and dominance test, which is the part being reused.
-     */
-    private static final AppDrawerGestureArbiter.Eligibility PLANE_ELIGIBILITY =
-        AppDrawerGestureArbiter.Eligibility.allClear();
 
     /** Content fades in behind the leading edge of the sprout, as the palette's body does. */
     private static final float CONTENT_FADE_START = 0.22f;
@@ -318,7 +306,7 @@ public final class AppDrawerPlaneView extends FrameLayout
         mDeferToContent = gate != null && gate.ownsPoint(x, y);
         if (mDeferToContent) return false;
         mDownRawY = ev.getRawY();
-        mArbiter.begin(ev.getRawX(), ev.getRawY(), PLANE_ELIGIBILITY);
+        mArbiter.begin(ev.getRawX(), ev.getRawY());
         if (mVelocityTracker == null) mVelocityTracker = VelocityTracker.obtain();
         mVelocityTracker.clear();
         mVelocityTracker.addMovement(ev);

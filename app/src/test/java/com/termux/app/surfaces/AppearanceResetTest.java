@@ -34,10 +34,8 @@ import org.robolectric.annotation.Config;
 
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.Assert.assertEquals;
@@ -284,10 +282,9 @@ public class AppearanceResetTest {
         startUp(store, prefs[0], true);
         com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
 
-        assertEquals(TERMUX_APP.TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL, prefs[0].getTrmxWindowsCornersDp());
-        assertEquals(4, prefs[0].getTrmxWindowsTileGapDp());
+        assertEquals("a new install's corners", 14, prefs[0].getTrmxWindowsCornersDp());
+        assertEquals("a new install's gap", 8, prefs[0].getTrmxWindowsTileGapDp());
         assertFalse(prefs[0].isTrmxWindowsTitleBarAtBottom());
-        assertFalse(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS));
         assertTrue("the pin stays done", store.getBoolean(TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, false));
     }
 
@@ -332,18 +329,6 @@ public class AppearanceResetTest {
         assertFalse(AppearanceReset.inScope("layout.portrait.voice_pill_x"));
         assertFalse(AppearanceReset.inScope(GlassResetNudge.KEY));
         assertFalse(AppearanceReset.inScope(AppearanceReset.KEY_SEEN));
-    }
-
-    @Test
-    public void everyValueTheEditorsSnapshotWritesIsInScope() {
-        TermuxAppSharedPreferences[] prefs = new TermuxAppSharedPreferences[1];
-        upgradedAndCustomised(prefs);
-        SharedPreferences empty = store("appearance-reset-snapshot");
-        AppearanceSnapshot.capture(prefs[0]).restore(new TermuxAppSharedPreferences(app, empty, null));
-        Set<String> outside = new HashSet<>();
-        for (String key : empty.getAll().keySet())
-            if (!AppearanceReset.inScope(key)) outside.add(key);
-        assertEquals(Collections.emptySet(), outside);
     }
 
     // ------------------------------------------------------------------------------ (c) once

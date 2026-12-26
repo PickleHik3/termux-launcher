@@ -67,7 +67,7 @@ public class TaiDeviceCapabilitiesTest {
         assertFalse(device.mnnBundledLibrariesAvailable);
         assertNotNull(device.mnnUnsupportedReason);
         assertTrue("Expected SDK reason, got: " + device.mnnUnsupportedReason,
-            device.mnnUnsupportedReason.contains("requires Android 7.0"));
+            device.mnnUnsupportedReason.contains("requires Android 11"));
     }
 
     /**

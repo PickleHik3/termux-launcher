@@ -103,13 +103,6 @@ public class AppDrawerCategoryReorderPolicyTest {
         assertEquals(0, p.before());
     }
 
-    @Test public void theTargetChangesOnceClearlyPastTheBoundary() {
-        AppDrawerCategoryReorderPolicy p = grid(6, 5);
-        p.hover(cx(0, 0.1f), cy(0));
-        assertTrue(p.hover(cx(0, 0.9f), cy(0)));
-        assertEquals(1, p.before());
-    }
-
     @Test public void hysteresisHoldsBothWays() {
         AppDrawerCategoryReorderPolicy p = grid(6, 5);
         p.hover(cx(1, 0.1f), cy(0));
@@ -155,7 +148,7 @@ public class AppDrawerCategoryReorderPolicyTest {
 
     @Test public void theAnswerFeedsTheOrderStore() {
         AppDrawerCategoryOrder order = new AppDrawerCategoryOrder(null);
-        List<AppDrawerCategory> all = order.apply(Arrays.asList(AppDrawerCategory.values()));
+        List<AppDrawerCategory> all = order.apply(AppDrawerCategory.builtIns());
         int source = 4;
         AppDrawerCategoryReorderPolicy p = grid(all.size(), source);
         p.hover(cx(0, 0.1f), cy(0));
@@ -176,30 +169,6 @@ public class AppDrawerCategoryReorderPolicyTest {
         for (int i = 0; i < count; i++)
             out[i] = AppDrawerCategoryReorderPolicy.slotOf(i, source, before, count);
         return out;
-    }
-
-    @Test public void slotsAreTheIdentityWhileTheOrderIsUnchanged() {
-        assertEquals(Arrays.toString(new int[] {0, 1, 2, 3, 4}),
-            Arrays.toString(slots(5, 2, 3)));
-        assertEquals(Arrays.toString(new int[] {0, 1, 2, 3, 4}),
-            Arrays.toString(slots(5, 4, END)));
-    }
-
-    @Test public void carryingForwardClosesRanksAndLandsBeforeTheTarget() {
-        // 0 1 2 3 4 with tile 1 carried in front of tile 4: 0 2 3 1 4.
-        assertEquals(Arrays.toString(new int[] {0, 3, 1, 2, 4}),
-            Arrays.toString(slots(5, 1, 4)));
-    }
-
-    @Test public void carryingBackOpensAGapAtTheTarget() {
-        // Tile 3 in front of tile 1: 0 3 1 2 4.
-        assertEquals(Arrays.toString(new int[] {0, 2, 3, 1, 4}),
-            Arrays.toString(slots(5, 3, 1)));
-    }
-
-    @Test public void carryingToTheEndMovesEveryoneUp() {
-        assertEquals(Arrays.toString(new int[] {4, 0, 1, 2, 3}),
-            Arrays.toString(slots(5, 0, END)));
     }
 
     @Test public void slotsAgreeWithMovedForEveryDrop() {

@@ -7,8 +7,8 @@ import com.termux.shared.termux.settings.registry.SettingRefresh;
 /**
  * What the Settings applier asks of the resumed launcher ({@link LauncherSettings.Screen}): each
  * refresh is posted onto the main thread, so one owed at resume runs after the resume, never
- * inside it, and then carried out through the {@link Host} the way the Settings row or the
- * Appearance editor carries it out.
+ * inside it, and then carried out through the {@link Host} the way the Settings row or
+ * edit mode carries it out.
  */
 public final class SettingsRefreshScreen implements LauncherSettings.Screen {
 

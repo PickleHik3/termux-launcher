@@ -5,7 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.PlaceMap;
-import com.termux.app.tiling.ScrollingLayoutPolicy;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingStack;
@@ -146,23 +145,6 @@ public final class StackOverviewModel {
         public final int shownNumber;
 
         Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
-            boolean front, boolean waiting, @NonNull List<Card> cards) {
-            this(place, name, layout, front, waiting, cards, 0, null, null);
-        }
-
-        Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
-            boolean front, boolean waiting, @NonNull List<Card> cards, int homePages) {
-            this(place, name, layout, front, waiting, cards, homePages, null, null);
-        }
-
-        Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
-            boolean front, boolean waiting, @NonNull List<Card> cards, int homePages,
-            @Nullable CardFacts.Workspace layoutFacts, @Nullable PaneKind frontKind) {
-            this(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind,
-                Collections.<String>emptyList());
-        }
-
-        Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
             boolean front, boolean waiting, @NonNull List<Card> cards, int homePages,
             @Nullable CardFacts.Workspace layoutFacts, @Nullable PaneKind frontKind,
             @NonNull List<String> pageNames) {
@@ -191,13 +173,6 @@ public final class StackOverviewModel {
 
         public boolean isHome() {
             return place.isHome();
-        }
-
-        /** This row with {@code cards} in place of its own (the Switcher's one card per window). */
-        @NonNull
-        public Row withCards(@NonNull List<Card> cards) {
-            return new Row(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind,
-                pageNames, display, shownNumber);
         }
     }
 
@@ -454,13 +429,22 @@ public final class StackOverviewModel {
         for (int r = 0; r < rows.size(); r++) {
             if (rows.get(r).isHome()) continue;
             int held = 0;
-            for (Card card : was.cards) if (now.rowOf(card.paneId) == r) held++;
+            for (Card card : was.cards) for (long pane : card.panes) if (now.rowOf(pane) == r) held++;
             if (held > most) {
                 most = held;
                 best = r;
             }
         }
         return best;
+    }
+
+    /** The row of {@code place} (any Home page: Home's), or -1. */
+    public int rowAt(@NonNull Place place) {
+        for (int r = 0; r < mRows.size(); r++) {
+            Place at = mRows.get(r).place;
+            if (place.isHome() ? at.isHome() : at.equals(place)) return r;
+        }
+        return -1;
     }
 
     /** The row of the place in front, or -1. */
@@ -470,10 +454,6 @@ public final class StackOverviewModel {
     }
 
     // ---- the card's picture ----------------------------------------------------------------------
-
-    /** The room a Dwindle tree is laid out in for a card: a portrait phone's shape, any unit. */
-    static final float ROOM_WIDTH = 1000f;
-    static final float ROOM_HEIGHT = 1600f;
 
     /**
      * {@code workspace}'s layout as a card draws it, pane {@code lit}'s tile (or Float) lit. Every
@@ -557,7 +537,7 @@ public final class StackOverviewModel {
 
     @NonNull
     private static CardFacts.Pane pane(boolean lit) {
-        return new CardFacts.Pane(false, lit, null);
+        return new CardFacts.Pane(lit);
     }
 
     private static boolean contains(@NonNull List<TilingPane> panes, long id) {

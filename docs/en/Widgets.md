@@ -10,7 +10,8 @@ App icons share the same grid; see [Home screen and apps](Home_Screen_And_Apps.m
 <!-- asked: how do I add a widget to my page? | I held an empty spot but no widget option appears -->
 
 1. **Hold an empty cell** on the page. The menu offers **Edit**, **Widgets**, **Wallpaper**,
-   **Float terminal** and **Settings**.
+   **Float terminal** and **Settings**. If it offers **Unlock Home** in place of **Widgets**, Home is
+   [locked](Home_Screen_And_Apps.md#lock-home): tap it, then hold again.
 2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Termux
    Launcher**, then the widgets of your other apps. Each card shows its sizes in cells and, for the launcher's own, what the widget is for.
 3. **Tap** a card to place the widget on the page you are on, at the size shown.
@@ -31,7 +32,7 @@ page. Hold the widget to place it on another page."
 Only a widget bigger than the whole grid is greyed out ("too big for this grid").
 
 ## The launcher's own widgets
-<!-- asked: how do I use the clock widget? | I cannot find the weather widget in the picker | weather widget sizes -->
+<!-- asked: how do I use the clock widget? | how do I show the whole month or a big date | I cannot find the weather widget in the picker | weather widget sizes -->
 
 Ten widgets come with the launcher, drawn in the launcher's colours and following its theme,
 wallpaper colours and glass. The picker shows one card per widget, with its sizes grouped on it and
@@ -39,10 +40,10 @@ a line that says what it is for:
 
 | Widget | What it does |
 |---|---|
-| **Clock** | Keep time on one of eight faces, the same ones as the Dock's Clock (Analog, Numerals, Slab, Flip, LCD, LED matrix, Tape, Minimal). The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
+| **Clock** | Keep time on one of nine faces: Analog, Bauhaus, Numerals, Slab, Flip, LCD, LED matrix, Tape or Minimal. The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
 | **Glance** | Glance at the date and the weather now, then the one thing that matters most: the next event, an alarm or a low battery. Drawn Bare, at 2 × 1 and 4 × 1 only. |
 | **Device** | Watch the battery first: charge and charging state, then time to full or the drain rate, storage, memory and temperature, and at 4 × 2 the last 24 hours of battery. |
-| **Calendar** | See what is next. Your next events at the smaller sizes, the month at the larger ones. |
+| **Calendar** | See the day, the week or the month, and what is next. The date at 1 × 1, your next event at 2 × 1, this week at 4 × 1. At 2 × 2 it shows today's **Events**, the **Month**, the month as **Dots** (bigger on days with events) or today's **Date**; at 4 × 2 it shows **Five weeks** from this one, an **Almanac** page or your **Day**. |
 | **Weather** | See the sky now, then the coming hours and days, for the phone's location or a place you pick. With no location, a tap offers the place picker. |
 | **Media** | Control what is playing, with play, pause, previous and next. |
 | **Notifications** | See messages and people first, grouped by app with counts, with **Clear all** on the larger sizes. It starts at 2 × 1. |
@@ -58,12 +59,11 @@ it had.
   anything. Clock and Calendar are fullest at 4 × 2, Glance at 4 × 1.
 - Tasks and Notes are plain markdown files, so the shell sees exactly what the card shows. Tap
   the note to open the file in your editor.
-- Clock, Tasks and Notes take settings from a cog that appears while you edit the page. The Clock's
-  are its **face**, **Seconds**, **24-hour time** and **Time zones** (a city like "Tokyo" or a zone
-  like "Asia/Kolkata"; leave one empty for none); Tasks and Notes take the file path (Notes can
-  switch between several files).
-- The Calendar's month view has arrows to step to the previous or next month; tap the month's name
-  to come back to this one.
+- Clock, Calendar, Tasks and Notes have settings of their own, on the card a tap raises in
+  [edit mode](Edit_Mode.md). The Clock's are its **face**, **Seconds**, **24-hour time** and
+  **Time zones** (a city like "Tokyo" or a zone like "Asia/Kolkata"; leave one empty for none). The
+  Calendar's are what it shows **At 2×2** and **At 4×2**; each size keeps its own choice. Tasks and
+  Notes take the file path (Notes can switch between several files).
 - Glance and Calendar ask for calendar access on the card itself. Notifications and Media ask for
   notification access the same way.
 
@@ -74,7 +74,10 @@ Every widget's settings have a **Glass** row:
 
 - **Page** follows the Look, so one switch changes every widget at once.
 - **On** and **Off** set this widget apart from the page.
-- **Bare** draws no card at all, only the content on the wallpaper. Glance is always Bare; the Terminal keeps its card.
+- **Bare** draws no card at all, only the content on the wallpaper. Glance is always Bare. A Bare Terminal keeps a thin outline so you can still see where it is.
+
+The Terminal's card in [edit mode](Edit_Mode.md) has an **Outline** switch. It starts on for a Bare
+Terminal and off for one with a card, and draws the thin line round either.
 
 Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
 
@@ -84,12 +87,13 @@ row puts it back. Bare widgets, Glance, app widgets and a widget whose Glass is 
 glass to change, so they show no slider.
 
 ## Move, resize and remove
-<!-- asked: how do I resize a widget on the screen? | I dragged a widget but it will not shrink | resize move delete widget -->
+<!-- asked: how do I resize a widget on the screen? | I dragged a widget but it will not shrink | resize move delete widget | how do I remove a widget from Home -->
 
 **Hold a widget** to pick it up where it stands, without opening edit mode:
 
 - drag it to move it; widgets in the way slide aside into free space;
 - drag its handles to resize it;
+- drop it on the bin in the bar to remove it; the notice that follows brings it back with a tap;
 - a bar offers **Add widget**, the grid, the widget's settings, a bin, **Undo**, **Revert** and
   **Done**.
 
@@ -100,8 +104,8 @@ and raises its card, with its own options and replace and bin glyphs.
 <!-- asked: how do I add a new home page? | I cannot swipe to the next home page | add home page -->
 
 - Swipe sideways anywhere on a Home page to move between pages.
-- Add, reorder and remove pages in edit mode's pages view (pinch in), or with **+** in
-  [Overview](Panes_Windows_And_Sessions.md#overview).
+- Add, move and remove pages in [Overview](Panes_Windows_And_Sessions.md#overview): tap **+** after
+  the last page, or hold a page to drag it or open its menu.
 
 ## Grid size
 <!-- asked: how do I change the home screen grid size? | my widgets moved to another page after I shrunk the grid | change grid size -->

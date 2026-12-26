@@ -1,6 +1,5 @@
 package com.termux.app.terminal;
 
-import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Camera;
 import android.graphics.Canvas;
@@ -18,14 +17,10 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
-import com.google.android.material.color.MaterialColors;
-import com.termux.R;
 import com.termux.app.chrome.GlassTokens;
 import com.termux.app.chrome.OnGlass;
-import com.termux.app.statusbar.TopPaneClockForm;
 import com.termux.app.theme.SchemeTone;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
@@ -38,12 +33,12 @@ import java.util.TimeZone;
  * Draws the clock faces — Flip, LCD, Minimal, LED matrix, Tape and Slab — into a box its host
  * hands it, out of a palette its host hands it. It owns everything a face is: the time snapshot
  * and the per-digit animation clock, the face's bounds at any size, the palette it derives from
- * the host's Material roles, and the fit plan that scales the FULL face uniformly to a width and
+ * the host's Material roles, and the fit plan that scales the face uniformly to a width and
  * height budget. It owns nothing a host is: no measuring, no ticker, no touch, no invalidation.
  * Setters report whether anything changed so the host can re-measure or repaint.
  *
  * <p>Every face shares one grid: a left-aligned time band with the seconds and period folded onto
- * its baseline, and — in the full form — a date row that ends in a hairline running to the right
+ * its baseline, and a date row that ends in a hairline running to the right
  * edge of the box it is drawn into. Colors come from the {@link Palette} roles rather than
  * per-face literals, toned against the backdrop the host measured (see {@link #setBandInk}).
  *
@@ -88,38 +83,6 @@ public final class ClockFaceRenderer {
             this.onSurfaceVariant = onSurfaceVariant;
         }
 
-        /** The roles as {@code context}'s theme resolves them, with the app's colours as fallback. */
-        @NonNull
-        public static Palette fromTheme(@NonNull Context context) {
-            return new Palette(
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorOnSurface,
-                    ContextCompat.getColor(context, R.color.termux_on_surface)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorSecondary,
-                    ContextCompat.getColor(context, R.color.termux_secondary)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorPrimary,
-                    ContextCompat.getColor(context, R.color.termux_primary)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorSurfaceBase,
-                    ContextCompat.getColor(context, R.color.termux_surface_base)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorSurfacePanel,
-                    ContextCompat.getColor(context, R.color.termux_surface_panel)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
-                    ContextCompat.getColor(context, R.color.termux_surface_panel_high)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorSurfacePanelHighest,
-                    ContextCompat.getColor(context, R.color.termux_surface_panel_highest)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorOutlineVariant,
-                    ContextCompat.getColor(context, R.color.termux_outline_variant)),
-                MaterialColors.getColor(context,
-                    com.termux.shared.R.attr.termuxColorOnSurfaceVariant,
-                    ContextCompat.getColor(context, R.color.termux_on_surface_variant)));
-        }
     }
 
     /** One fold of a flip digit; the Home Clock's Flip tiles fold on it too. */
@@ -139,14 +102,10 @@ public final class ClockFaceRenderer {
 
     /**
      * The Label role (spec #101): the seconds and the date on every face, painted at this size
-     * whatever the face's scale. 12sp where it fits; {@link #LABEL_MIN_SP} only where a row is
-     * forced.
+     * whatever the face's scale.
      */
     @VisibleForTesting
     static final float LABEL_SP = 12f;
-    /** The Label role where the row is forced: the mono chip's one-line run beside the time. */
-    @VisibleForTesting
-    static final float LABEL_MIN_SP = 11f;
     /** No stroke, segment or cell paints thinner than this, at any scale. */
     @VisibleForTesting
     static final float STROKE_FLOOR_DP = 1f;
@@ -208,10 +167,8 @@ public final class ClockFaceRenderer {
     private static final float FULL_FLIP_DIGIT_SP = 30.5f;
     /** The gap between the two cards of the hour, and between the two of the minutes. */
     private static final float FULL_FLIP_DIGIT_GAP_DP = 5.7f;
-    private static final float COMPACT_FLIP_CARD_DP = 15f;
-    private static final float COMPACT_FLIP_DIGIT_GAP_DP = 1.5f;
     /**
-     * The hour pair stands off the minute pair by this many digit gaps, in every flip form: enough
+     * The hour pair stands off the minute pair by this many digit gaps, enough
      * to read as two groups, close enough that the time reads as one.
      */
     @VisibleForTesting
@@ -222,7 +179,6 @@ public final class ClockFaceRenderer {
      * left the descent, which digits never use, as dead room under the time.
      */
     private static final float CAP_BAND_DP = 31f;
-    private static final long[] FLIP_LOAD_STAGGER_MS = {300L, 430L, 560L, 690L};
     private static final float[] UPPER_FLIP_STOPS = {0f, .55f, .88f, 1f};
     private static final float[] LOWER_FLIP_STOPS = {0f, .07f, .28f, 1f};
 
@@ -247,7 +203,7 @@ public final class ClockFaceRenderer {
     @Nullable private ClockSnapshot mTimeTextSnapshot;
     private final RectF mRect = new RectF();
     private final RectF mFlipMetaCell = new RectF();
-    /** The FULL face's measured parts and its plan, refilled in place on every ask. */
+    /** The face's measured parts and its plan, refilled in place on every ask. */
     private final FitParts mFitParts = new FitParts();
     private final float[] mPlan = new float[3];
     /**
@@ -298,7 +254,6 @@ public final class ClockFaceRenderer {
     /** Minimal in its medium weight: the stored style is {@code minimal_medium}. */
     private boolean mMinimalMedium;
     private String mAlignment = TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TOP_PANE_CLOCK_ALIGNMENT;
-    private TopPaneClockForm mForm = TopPaneClockForm.FULL;
     private ClockSnapshot mSnapshot;
     private boolean mUseAmPm;
 
@@ -337,7 +292,7 @@ public final class ClockFaceRenderer {
     private boolean mColorsResolved;
     private int mColorSignature;
 
-    /** Largest scale the fit mode grows the FULL face to. */
+    /** Largest scale the fit mode grows the face to. */
     static final float FIT_MAX_SCALE = 1.35f;
     /**
      * The ceiling a widget host hands the fit ({@link #forWidget}): a Clock widget's face fills a
@@ -349,10 +304,10 @@ public final class ClockFaceRenderer {
      * its box can be most of a screen's width, past what the widget's ceiling reaches on a large phone.
      */
     public static final float WALLPAPER_FIT_MAX_SCALE = 24f;
-    /** The largest scale the fit grows the FULL face to; the bar's, unless a host hands another. */
+    /** The largest scale the fit grows the face to; the bar's, unless a host hands another. */
     private float mFitCeiling = FIT_MAX_SCALE;
     /**
-     * Whether the FULL face draws its own date row (with the bar's hairline out to the box edge).
+     * Whether the face draws its own date row (with the bar's hairline out to the box edge).
      * A widget host draws its date as a part of its own layout and turns it off.
      */
     private boolean mDateRow = true;
@@ -378,8 +333,6 @@ public final class ClockFaceRenderer {
     /** Budget the host hands the face; height 0 means no fit (the legacy shrink-only path). */
     private float mFitWidthPx;
     private float mFitHeightPx;
-    /** True while the compact face is the scale floor. */
-    private boolean mFitCompactFloor;
 
     /** Supplies the display metrics every dp and sp size is converted with, read on each use. */
     private final Resources mResources;
@@ -389,16 +342,15 @@ public final class ClockFaceRenderer {
     }
 
     /**
-     * A renderer for a host that is not the status bar: the Clock widget. It draws the FULL face's
+     * A renderer for a host that is not the status bar: the Clock widget. It draws the face's
      * time band alone, without the bar's date row and its hairline running to the box edge (the
      * widget sets its date in its own layout), fits it to whatever box the host hands it up to
      * {@link #WIDGET_FIT_MAX_SCALE}, and turns the seconds without animating them, so the face
-     * moves only on the minute. The host never sees the bar's {@link TopPaneClockForm}.
+     * moves only on the minute.
      */
     @NonNull
     public static ClockFaceRenderer forWidget(@NonNull Resources resources) {
         ClockFaceRenderer renderer = new ClockFaceRenderer(resources);
-        renderer.mForm = TopPaneClockForm.FULL;
         renderer.mDateRow = false;
         renderer.mSecondsAnimated = false;
         renderer.mFitCeiling = WIDGET_FIT_MAX_SCALE;
@@ -424,17 +376,13 @@ public final class ClockFaceRenderer {
         return true;
     }
 
-    public boolean isShowingPeriod() {
-        return mShowPeriod;
-    }
-
-    /** The FULL fit's ceiling, {@link #FIT_MAX_SCALE} unless a host asks for more. */
+    /** The fit's ceiling, {@link #FIT_MAX_SCALE} unless a host asks for more. */
     public float fitCeiling() {
         return mFitCeiling;
     }
 
     /**
-     * The largest the fit grows the FULL face to, for a host that is neither the bar nor a widget
+     * The largest the fit grows the face to, for a host that is neither the bar nor a widget
      * (one whose clock grows with its row). A ceiling of 0 or less restores the bar's {@link #FIT_MAX_SCALE}.
      * Returns true if it changed; the face's scale and width move with it.
      */
@@ -446,25 +394,25 @@ public final class ClockFaceRenderer {
     }
 
     /**
-     * The FULL face's painted height in a {@code widthPx} by {@code heightPx} box, fitted as
+     * The face's painted height in a {@code widthPx} by {@code heightPx} box, fitted as
      * {@link #setFitBudget} would fit it there: what a host lays the face out at. Needs a snapshot.
      */
     public float fittedColumnPx(float widthPx, float heightPx) {
         if (mSnapshot == null || widthPx <= 0f || heightPx <= 0f) return 0f;
-        float[] plan = fitScalePlan(fullParts(), heightPx, widthPx, 0f, mFitCeiling, mPlan);
+        float[] plan = fitScalePlan(fullParts(), heightPx, widthPx, mFitCeiling, mPlan);
         return mFitParts.column(plan[0], plan[1] > 0f);
     }
 
-    /** The FULL face's scale in a {@code widthPx} by {@code heightPx} box; see {@link #fittedColumnPx}. */
+    /** The face's scale in a {@code widthPx} by {@code heightPx} box; see {@link #fittedColumnPx}. */
     public float fittedScale(float widthPx, float heightPx) {
         if (mSnapshot == null || widthPx <= 0f || heightPx <= 0f) return 0f;
-        return fitScalePlan(fullParts(), heightPx, widthPx, 0f, mFitCeiling, mPlan)[0];
+        return fitScalePlan(fullParts(), heightPx, widthPx, mFitCeiling, mPlan)[0];
     }
 
-    /** The FULL face's painted width in a {@code widthPx} by {@code heightPx} box. */
+    /** The face's painted width in a {@code widthPx} by {@code heightPx} box. */
     public float fittedWidthPx(float widthPx, float heightPx) {
         if (mSnapshot == null || widthPx <= 0f || heightPx <= 0f) return 0f;
-        return fitScalePlan(fullParts(), heightPx, widthPx, 0f, mFitCeiling, mPlan)[2];
+        return fitScalePlan(fullParts(), heightPx, widthPx, mFitCeiling, mPlan)[2];
     }
 
     /** The Label role's painted size, in sp: what the seconds and the period are drawn at. */
@@ -503,7 +451,7 @@ public final class ClockFaceRenderer {
     }
 
     /**
-     * Horizontal placement of the FULL-form time band and date text; compact forms ignore it.
+     * Horizontal placement of the time band and the date text.
      * An unknown value falls back to left. Returns true if it changed.
      */
     public boolean setAlignment(@Nullable String alignment) {
@@ -520,23 +468,6 @@ public final class ClockFaceRenderer {
             || TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_ALIGNMENT_RIGHT.equals(alignment);
     }
 
-    @NonNull
-    public String getAlignment() {
-        return mAlignment;
-    }
-
-    /** Which grid form renders. Returns true if it changed; the content width changes with it. */
-    public boolean setForm(@NonNull TopPaneClockForm form) {
-        if (mForm == form) return false;
-        mForm = form;
-        return true;
-    }
-
-    @NonNull
-    public TopPaneClockForm getForm() {
-        return mForm;
-    }
-
     /**
      * 12-hour time with a period label. Returns true if it changed; the host then takes a fresh
      * {@link #updateTime} so the digits follow.
@@ -549,20 +480,6 @@ public final class ClockFaceRenderer {
 
     public boolean isUsingAmPm() {
         return mUseAmPm;
-    }
-
-    /**
-     * The FULL flip face's load flourish: the four cards turn in on a stagger, as if the board
-     * just woke. Does nothing on any other face or form. Returns true if it was seeded, so the
-     * host knows to repaint.
-     */
-    public boolean playLoadFlourish(long animationTime) {
-        if (mForm != TopPaneClockForm.FULL
-            || !TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP.equals(mStyle)) {
-            return false;
-        }
-        seedFlipLoadFlourish(animationTime);
-        return true;
     }
 
     /**
@@ -702,23 +619,10 @@ public final class ClockFaceRenderer {
         mFlipRuleColor = alpha(mOutlineVariant, .8f);
     }
 
-    /** Width the current form actually paints, so a host can place content beside it. */
-    public float contentWidth() {
-        if (mSnapshot == null) return 0f;
-        switch (mForm) {
-            case MONO_CHIP:
-                return monoContentWidth();
-            case COMPACT:
-                return compactPaintedWidth(1f);
-            default:
-                return fullParts().paintedWidth(1f, true);
-        }
-    }
-
-    // ---- The FULL face's parts --------------------------------------------
+    // ---- The face's parts --------------------------------------------------
 
     /**
-     * What the FULL face measures, split into what scales with it and what holds its painted
+     * What the face measures, split into what scales with it and what holds its painted
      * size. All in pixels at scale 1; see {@link FitParts}.
      */
     @NonNull
@@ -761,7 +665,7 @@ public final class ClockFaceRenderer {
         return parts;
     }
 
-    /** The FULL time band's digits and the gap before the meta column, at scale 1. */
+    /** The time band's digits and the gap before the meta column, at scale 1. */
     private float fullTimeScaledPx() {
         float gap = hasMetaColumn() ? dp(fullMetaGapDp()) : 0f;
         switch (mStyle) {
@@ -780,7 +684,7 @@ public final class ClockFaceRenderer {
         }
     }
 
-    /** The FULL band's gap between the digits and the meta column, per face. */
+    /** The band's gap between the digits and the meta column, per face. */
     private float fullMetaGapDp() {
         switch (mStyle) {
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED:
@@ -800,7 +704,7 @@ public final class ClockFaceRenderer {
             || (mShowPeriod && mSnapshot != null && !mSnapshot.period.isEmpty());
     }
 
-    /** The FULL meta column — the seconds, with the period over them — at its painted size. */
+    /** The meta column — the seconds, with the period over them — at its painted size. */
     private float fullTimeLabelPx() {
         if (!hasMetaColumn()) return 0f;
         if (isStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP)) {
@@ -809,7 +713,7 @@ public final class ClockFaceRenderer {
         return stackedMetaWidth(secondsTypeface());
     }
 
-    /** The face the seconds are set in, per style; the same in both forms. */
+    /** The face the seconds are set in, per style. */
     @NonNull
     private Typeface secondsTypeface() {
         switch (mStyle) {
@@ -818,7 +722,7 @@ public final class ClockFaceRenderer {
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB:
                 return mediumTypeface();
             case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP:
-                return mForm == TopPaneClockForm.FULL ? condensedBoldTypeface() : Typeface.DEFAULT;
+                return condensedBoldTypeface();
             default:
                 return Typeface.MONOSPACE;
         }
@@ -841,67 +745,6 @@ public final class ClockFaceRenderer {
 
     private boolean isStyle(@NonNull String style) {
         return style.equals(mStyle);
-    }
-
-    // ---- The compact face's parts -----------------------------------------
-
-    /** The compact face's digits and gaps, at scale 1. */
-    private float compactScaledWidth() {
-        switch (mStyle) {
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD:
-                return dp(61f) + dp(5f);
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
-                return glyphRunWidth(timeText(), minimalTypeface(), 26f, -.02f) + dp(5f);
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED:
-                return dotTextWidth(timeText(), LED_CELL_FRACTION * dp(16f)) + dp(5f);
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE:
-                return glyphRunWidth(timeText(), Typeface.MONOSPACE, 18f, -.02f) + dp(4f);
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB:
-                return glyphRunWidth(timeText(), Typeface.DEFAULT_BOLD, 27f, -.045f) + dp(5f);
-            default:
-                // The cards, then the gap to the meta column plus the ink that glyphs and the card
-                // shadow carry past their advance.
-                return dp(flipRowWidthDp(COMPACT_FLIP_CARD_DP, COMPACT_FLIP_DIGIT_GAP_DP)) + dp(4f)
-                    + dp(2f);
-        }
-    }
-
-    /** What the compact face paints across at {@code scale}: its digits scale, its seconds hold. */
-    private float compactPaintedWidth(float scale) {
-        float painted = compactScaledWidth() * scale + stackedMetaWidth(secondsTypeface());
-        if (isStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE)) {
-            painted = Math.max(dp(100f) * scale, painted);
-        }
-        return painted;
-    }
-
-    /**
-     * Scale of the compact face in a box: it never grows, shrinks to the box's height, and — the
-     * host can hand it less than it paints (a wide meta column beside a media strip) — shrinks its
-     * digits to the width rather than let the seconds fall off the edge.
-     */
-    private float compactScale(int widthPx, int heightPx) {
-        float scale = Math.min(1f, heightPx / dp(compactColumnHeightDp()));
-        if (widthPx > 0 && widthPx < compactPaintedWidth(scale)) {
-            float fixed = stackedMetaWidth(secondsTypeface());
-            scale = Math.min(scale, (widthPx - fixed) / Math.max(.01f, compactScaledWidth()));
-            if (isStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE)) {
-                scale = Math.min(scale, widthPx / dp(100f));
-            }
-        }
-        return Math.max(MIN_SCALE, scale);
-    }
-
-    private float monoContentWidth() {
-        float label = LABEL_MIN_SP;
-        float width = spacedTextWidth(timeText(), Typeface.MONOSPACE, 14f, .02f) + dp(5f)
-            + spacedTextWidth(mSnapshot.ss, Typeface.MONOSPACE, label, 0f) + dp(5f);
-        if (!mSnapshot.period.isEmpty()) {
-            width += spacedTextWidth(mSnapshot.period, Typeface.MONOSPACE, label * PERIOD_SCALE,
-                .16f) + dp(5f);
-        }
-        return width + dp(2f) + dp(5f)
-            + spacedTextWidth(mSnapshot.date, Typeface.MONOSPACE, label, 0f);
     }
 
     /**
@@ -947,11 +790,6 @@ public final class ClockFaceRenderer {
 
     // ---- Drawing ----------------------------------------------------------
 
-    /** True once the first {@link #updateTime} has given the faces a time to draw. */
-    public boolean hasSnapshot() {
-        return mSnapshot != null;
-    }
-
     /**
      * Paints the current form and face into a box {@code widthPx} by {@code heightPx} with its
      * origin at the canvas origin. {@code now} is the animation clock ({@code uptimeMillis}) the
@@ -960,95 +798,10 @@ public final class ClockFaceRenderer {
      */
     public void draw(@NonNull Canvas canvas, int widthPx, int heightPx, long now) {
         if (mSnapshot == null || widthPx <= 0 || heightPx <= 0) return;
-        switch (mForm) {
-            case MONO_CHIP:
-                drawMonoChip(canvas, heightPx);
-                break;
-            case COMPACT:
-                drawCompact(canvas, widthPx, heightPx, now);
-                break;
-            default:
-                drawFull(canvas, widthPx, heightPx, now);
-                break;
-        }
+        drawFull(canvas, widthPx, heightPx, now);
         mScale = 1f;
         mLabelSp = LABEL_SP;
         mLabelGrowth = 1f;
-    }
-
-    /**
-     * True if the time in a box {@code widthPx} by {@code heightPx} is painted under
-     * ({@code x}, {@code y}): the time band alone in FULL form — the digits, not the date row
-     * beneath them — and the painted column in the compact forms.
-     */
-    public boolean isOverTime(float x, float y, int widthPx, int heightPx) {
-        float[] painted = paintedXRangePx(widthPx, heightPx);
-        if (x < painted[0] || x > painted[1]) return false;
-        float[] band = tapYRangePx(widthPx, heightPx);
-        return y >= band[0] && y <= band[1];
-    }
-
-    /**
-     * Vertical extent of the tap target, as {top, bottom} in box pixels: the time band alone in
-     * FULL form — the digits, not the date row beneath them — and the painted column in the
-     * compact forms, which draw no date row of their own.
-     */
-    private float[] tapYRangePx(int widthPx, int heightPx) {
-        if (mSnapshot == null) return new float[] {0f, heightPx};
-        switch (mForm) {
-            case MONO_CHIP: {
-                float rowHeight = dp(17f);
-                float top = Math.max(0f, (heightPx - rowHeight) / 2f);
-                return new float[] {top, top + rowHeight};
-            }
-            case COMPACT: {
-                float column = dp(compactColumnHeightDp()) * compactScale(widthPx, heightPx);
-                float top = Math.max(0f, (heightPx - column) / 2f);
-                return new float[] {top, top + column};
-            }
-            default: {
-                float[] plan = fullPlan(heightPx);
-                float scale = plan[0];
-                boolean date = plan[1] > 0f;
-                FitParts parts = mFitParts;
-                float top = Math.max(0f, (heightPx - parts.column(scale, date)) / 2f);
-                return new float[] {top, top + parts.band * scale};
-            }
-        }
-    }
-
-    /**
-     * The trailing edge of the painted clock in a box {@code widthPx} by {@code heightPx}.
-     *
-     * <p>In FULL form the face paints inside the whole box at its own alignment, so the box's
-     * right edge is nowhere near the clock's. Anything placed beside the clock has to ask for
-     * this rather than measure the box.
-     */
-    public float paintedRightPx(int widthPx, int heightPx) {
-        return paintedXRangePx(widthPx, heightPx)[1];
-    }
-
-    /** The leading edge of the painted clock; see {@link #paintedRightPx(int, int)}. */
-    public float paintedLeftPx(int widthPx, int heightPx) {
-        return paintedXRangePx(widthPx, heightPx)[0];
-    }
-
-    /** Where the clock actually paints across the box, as {left, right} in box pixels. */
-    private float[] paintedXRangePx(int widthPx, int heightPx) {
-        if (mSnapshot == null) return new float[] {0f, widthPx};
-        switch (mForm) {
-            case MONO_CHIP:
-                return new float[] {0f, contentWidth()};
-            case COMPACT:
-                return new float[] {0f, compactPaintedWidth(compactScale(widthPx, heightPx))};
-            default: {
-                float[] plan = fullPlan(heightPx);
-                float scale = plan[0];
-                float painted = mFitParts.paintedWidth(scale, plan[1] > 0f);
-                float left = alignmentDx(widthPx / scale, painted / scale) * scale;
-                return new float[] {left, left + painted};
-            }
-        }
     }
 
     private void drawFull(Canvas canvas, int widthPx, int heightPx, long now) {
@@ -1095,58 +848,11 @@ public final class ClockFaceRenderer {
         canvas.restore();
     }
 
-    /**
-     * Center Y, in box pixels, of the FULL-form time band — the digits' line, above the date row —
-     * in a box {@code heightPx} tall. -1 in any other form or for an empty box.
-     */
-    public float fullBandCenterYPx(int heightPx) {
-        if (mForm != TopPaneClockForm.FULL || heightPx <= 0 || mSnapshot == null) return -1f;
-        float[] plan = fullPlan(heightPx);
-        float scale = plan[0];
-        FitParts parts = mFitParts;
-        float translate = Math.max(0f, (heightPx - parts.column(scale, plan[1] > 0f)) / 2f);
-        return translate + parts.band * scale / 2f;
-    }
-
-    /** Height, in pixels, of the FULL-form time band; -1 in any other form or for an empty box. */
-    public float fullBandHeightPx(int heightPx) {
-        if (mForm != TopPaneClockForm.FULL || heightPx <= 0 || mSnapshot == null) return -1f;
-        float scale = fullPlan(heightPx)[0];
-        return mFitParts.band * scale;
-    }
-
-    /** The FULL column's painted height — band, gap and date row — in a box {@code heightPx} tall. */
+    /** The column's painted height — band, gap and date row — in a box {@code heightPx} tall. */
     @VisibleForTesting
     float fullColumnPx(int heightPx) {
         float[] plan = fullPlan(heightPx);
         return mFitParts.column(plan[0], plan[1] > 0f);
-    }
-
-    /**
-     * Center Y, in box pixels, of the FULL-form date hairline. -1 when the current form/style
-     * draws no hairline (compact forms, tape, a dropped date row) or for an empty box.
-     */
-    public float fullRuleCenterYPx(int heightPx) {
-        if (mForm != TopPaneClockForm.FULL || heightPx <= 0 || mSnapshot == null) return -1f;
-        if (isStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE)) return -1f;
-        float[] plan = fullPlan(heightPx);
-        if (plan[1] <= 0f) return -1f;
-        float scale = plan[0];
-        FitParts parts = mFitParts;
-        float translate = Math.max(0f, (heightPx - parts.column(scale, true)) / 2f);
-        return translate + parts.columnScaled * scale + parts.columnFixed / 2f;
-    }
-
-    /** The FULL-form hairline's half thickness in pixels, as the date row paints it. */
-    public float fullRuleHalfThicknessPx(int heightPx) {
-        float scale = heightPx <= 0 || mSnapshot == null ? 1f : fullPlan(heightPx)[0];
-        return Math.max(RULE_FRACTION * dp(fullBandHeightDp()) * scale, dp(STROKE_FLOOR_DP)) / 2f;
-    }
-
-    /** The FULL-form hairline colour. */
-    public int fullRuleColor() {
-        return isStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP)
-            ? mFlipRuleColor : mRuleColor;
     }
 
     /** Horizontal offset placing a run of {@code width} against {@code right} per the alignment. */
@@ -1159,65 +865,30 @@ public final class ClockFaceRenderer {
     }
 
     /**
-     * Left edge of a FULL-form date row. The text clears the pane edge by the same gap it leaves
+     * Left edge of a date row. The text clears the pane edge by the same gap it leaves
      * around its hairline, so the row reads inset on both sides rather than flush on the left.
      */
     private float dateRowTextX(float right, float width, float gapDp) {
         return Math.max(dp(gapDp), alignmentDx(right, width));
     }
 
-    /** Offset for the FULL time band, {@code band} wide in the scaled canvas's units. */
+    /** Offset for the time band, {@code band} wide in the scaled canvas's units. */
     private float fullBandDx(float right, float band) {
         return alignmentDx(right, band);
-    }
-
-    private void drawCompact(Canvas canvas, int widthPx, int heightPx, long now) {
-        float columnDp = compactColumnHeightDp();
-        float scale = compactScale(widthPx, heightPx);
-        mScale = scale;
-        mLabelSp = LABEL_SP;
-        mLabelGrowth = 1f;
-        canvas.save();
-        canvas.translate(0f, Math.max(0f, (heightPx - dp(columnDp) * scale) / 2f));
-        canvas.scale(scale, scale);
-        switch (mStyle) {
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD:
-                drawCompactLcd(canvas, now);
-                break;
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
-                drawCompactMinimal(canvas, now);
-                break;
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED:
-                drawCompactLed(canvas, now);
-                break;
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE:
-                drawCompactTape(canvas, now);
-                break;
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB:
-                drawCompactSlab(canvas, now);
-                break;
-            default:
-                drawCompactFlip(canvas, now);
-                break;
-        }
-        canvas.restore();
     }
 
     // ---- Fit ----------------------------------------------------------------
 
     /**
-     * Hands the FULL face the room its host can give it: a width and a height budget in pixels,
-     * which the face fills by one uniform scale (see {@link #fitPlan}). A height of 0 turns the
+     * Hands the face the room its host can give it: a width and a height budget in pixels,
+     * which the face fills by one uniform scale (see {@link #fitScalePlan}). A height of 0 turns the
      * fit off, and the face then only ever shrinks to the box it is drawn into.
-     * {@code compactFloor} keeps the compact face's size as the floor the scale never goes under,
-     * dropping the date row first. Returns true if the budget changed.
+     * Returns true if the budget changed.
      */
-    public boolean setFitBudget(float widthPx, float heightPx, boolean compactFloor) {
-        if (mFitWidthPx == widthPx && mFitHeightPx == heightPx
-            && mFitCompactFloor == compactFloor) return false;
+    public boolean setFitBudget(float widthPx, float heightPx) {
+        if (mFitWidthPx == widthPx && mFitHeightPx == heightPx) return false;
         mFitWidthPx = widthPx;
         mFitHeightPx = heightPx;
-        mFitCompactFloor = compactFloor;
         return true;
     }
 
@@ -1226,7 +897,7 @@ public final class ClockFaceRenderer {
     }
 
     /**
-     * The FULL face's plan in a box {@code heightPx} tall, into the shared scratch (and with
+     * The face's plan in a box {@code heightPx} tall, into the shared scratch (and with
      * {@link #mFitParts} filled for it): in fit mode it fills the budget, otherwise it only ever
      * shrinks to the box and always keeps the date.
      */
@@ -1234,8 +905,7 @@ public final class ClockFaceRenderer {
     private float[] fullPlan(int heightPx) {
         FitParts parts = fullParts();
         if (fitActive()) {
-            return fitScalePlan(parts, mFitHeightPx, mFitWidthPx, fullFloor(), mFitCeiling,
-                mPlan);
+            return fitScalePlan(parts, mFitHeightPx, mFitWidthPx, mFitCeiling, mPlan);
         }
         float scale = Math.max(MIN_SCALE, Math.min(1f, parts.solveColumn(heightPx)));
         mPlan[0] = scale;
@@ -1244,31 +914,18 @@ public final class ClockFaceRenderer {
         return mPlan;
     }
 
-    private float fullFloor() {
-        return mFitCompactFloor ? compactColumnHeightDp() / fullBandHeightDp() : 0f;
-    }
-
     /**
-     * The FULL face's plan for a width and height budget, for the current style and time:
+     * The face's plan for a width and height budget, for the current style and time:
      * {scale, 1 if the date row stays else 0, painted width in pixels}. Needs a snapshot.
      */
+    @VisibleForTesting
     @NonNull
-    public float[] fitPlan(float widthBudgetPx, float heightBudgetPx, boolean compactFloor) {
-        float floor = compactFloor ? compactColumnHeightDp() / fullBandHeightDp() : 0f;
-        return fitScalePlan(fullParts(), heightBudgetPx, widthBudgetPx, floor, mFitCeiling,
-            new float[3]);
-    }
-
-    /** Width the FULL face paints inside the given budget, so a host can size the clock to it. */
-    public float fitWidthPx(float widthBudgetPx, float heightBudgetPx, boolean compactFloor) {
-        if (mSnapshot == null || widthBudgetPx <= 0f || heightBudgetPx <= 0f) return 0f;
-        float floor = compactFloor ? compactColumnHeightDp() / fullBandHeightDp() : 0f;
-        return fitScalePlan(fullParts(), heightBudgetPx, widthBudgetPx, floor, mFitCeiling,
-            mPlan)[2];
+    public float[] fitPlan(float widthBudgetPx, float heightBudgetPx) {
+        return fitScalePlan(fullParts(), heightBudgetPx, widthBudgetPx, mFitCeiling, new float[3]);
     }
 
     /**
-     * A FULL face measured for its fit, in pixels at scale 1. Everything in the time band scales
+     * A face measured for its fit, in pixels at scale 1. Everything in the time band scales
      * with the face; the Label-role text (the seconds column, the date) keeps its painted size,
      * so each extent is {@code scaled × scale + fixed}.
      *
@@ -1337,33 +994,32 @@ public final class ClockFaceRenderer {
     }
 
     /**
-     * The one uniform scale for the FULL face. The date block stays while the whole column fits
-     * above the floor; below it the date is dropped and the band alone is fitted. Width is always
+     * The one uniform scale for the face. The date block stays while the box is taller
+     * than its text; below that the date is dropped and the band alone is fitted. Width is always
      * honoured, by shrinking what scales. Writes {scale, 1 if the date stays else 0, painted
      * width} into {@code out} and returns it.
      */
     @VisibleForTesting
     @NonNull
     static float[] fitScalePlan(@NonNull FitParts parts, float heightBudget, float widthBudget,
-                                float floor, @NonNull float[] out) {
-        return fitScalePlan(parts, heightBudget, widthBudget, floor, FIT_MAX_SCALE, out);
+                                @NonNull float[] out) {
+        return fitScalePlan(parts, heightBudget, widthBudget, FIT_MAX_SCALE, out);
     }
 
-    /** {@link #fitScalePlan(FitParts, float, float, float, float[])} under {@code ceiling}. */
+    /** {@link #fitScalePlan(FitParts, float, float, float[])} under {@code ceiling}. */
     @NonNull
     static float[] fitScalePlan(@NonNull FitParts parts, float heightBudget, float widthBudget,
-                                float floor, float ceiling, @NonNull float[] out) {
+                                float ceiling, @NonNull float[] out) {
         float byColumn = parts.solveColumn(heightBudget);
         float scale;
         boolean date;
-        if (byColumn >= floor) {
+        if (byColumn >= 0f) {
             scale = Math.min(byColumn, ceiling);
             scale = Math.min(scale, parts.timeWidthScale(widthBudget));
             scale = Math.min(scale, widthScale(widthBudget, parts.dateScaled, parts.dateFixed));
             date = true;
         } else {
-            float byBand = Math.max(floor,
-                Math.min(heightBudget / Math.max(.01f, parts.band), ceiling));
+            float byBand = Math.min(heightBudget / Math.max(.01f, parts.band), ceiling);
             scale = Math.min(byBand, parts.timeWidthScale(widthBudget));
             date = false;
         }
@@ -1441,23 +1097,6 @@ public final class ClockFaceRenderer {
                 return FLIP_SHADOW_BLUR_DP + FLIP_SHADOW_DROP_DP;
             default:
                 return 4f;
-        }
-    }
-
-    /** Compact drops the date row on every face; tape keeps a short minute track instead. */
-    private float compactColumnHeightDp() {
-        switch (mStyle) {
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD:
-                return 22f;
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB:
-                return 22f;
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED:
-                return 16f;
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE:
-                return 21f;
-            default:
-                return 24f;
         }
     }
 
@@ -1606,7 +1245,7 @@ public final class ClockFaceRenderer {
     @VisibleForTesting
     public boolean flipEndPinsPx(int widthPx, int heightPx, int digit, @NonNull RectF left,
                                  @NonNull RectF right) {
-        if (mForm != TopPaneClockForm.FULL || mSnapshot == null || widthPx <= 0 || heightPx <= 0
+        if (mSnapshot == null || widthPx <= 0 || heightPx <= 0
             || !isStyle(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP)) {
             return false;
         }
@@ -1804,107 +1443,6 @@ public final class ClockFaceRenderer {
             ruleY - half, right, ruleY + half, mFillPaint);
     }
 
-    private void drawCompactFlip(Canvas canvas, long now) {
-        float digitBaseline = capCenteredBaseline(dp(24f) / 2f, condensedBoldTypeface(), 19f);
-        float x = drawCompactFlipCards(canvas, now, digitBaseline);
-        drawStackedMetaColumn(canvas, x + dp(4f), dp(21f), Typeface.DEFAULT,
-            mediumTypeface(), false, now, FLIP_DURATION_MS);
-    }
-
-    /** Same departure-board face as {@link #drawFullFlipCards}, at compact scale. */
-    private float drawCompactFlipCards(Canvas canvas, long now, float digitBaseline) {
-        float x = 0f;
-        for (int digit = 0; digit < 4; digit++) {
-            x = drawCompactFlipDigit(canvas, digit, x, digitBaseline, now);
-            x += dp(flipGapAfterDp(digit, COMPACT_FLIP_DIGIT_GAP_DP));
-        }
-        return x;
-    }
-
-    private float drawCompactFlipDigit(Canvas canvas, int digit, float x, float digitBaseline,
-                                       long now) {
-        float w = dp(COMPACT_FLIP_CARD_DP), h = dp(24f);
-        RectF card = mRect;
-        card.set(x, 0f, x + w, h);
-        float p = progress(digit, now, FLIP_DURATION_MS);
-        boolean animating = p < 1f;
-
-        mFillPaint.setShader(null);
-        mFillPaint.setStyle(Paint.Style.FILL);
-        mFillPaint.setColor(mFlipBase);
-        mFillPaint.setShadowLayer(dp(2.2f), 0f, dp(.7f), mFlipShadow);
-        canvas.drawRoundRect(card, dp(1f), dp(1f), mFillPaint);
-        mFillPaint.clearShadowLayer();
-
-        if (!animating) {
-            drawCompactFlipHalf(canvas, card, true, mDigits[digit], true, digitBaseline, 0f);
-            drawCompactFlipHalf(canvas, card, false, mDigits[digit], true, digitBaseline, 0f);
-        } else if (p < .5f) {
-            float local = p * 2f;
-            drawCompactFlipHalf(canvas, card, true, mDigits[digit], false, digitBaseline, 0f);
-            drawCompactFlipHalf(canvas, card, false, mOldDigits[digit], true, digitBaseline, 0f);
-            drawCompactRotatedFlipHalf(canvas, card, true, mOldDigits[digit], digitBaseline,
-                foldTopDegrees(p), local);
-        } else {
-            float local = (p - .5f) * 2f;
-            float eased = 1f - (1f - local) * (1f - local);
-            drawCompactFlipHalf(canvas, card, true, mDigits[digit], true, digitBaseline, 0f);
-            drawCompactFlipHalf(canvas, card, false, mDigits[digit], false, digitBaseline, 0f);
-            drawCompactRotatedFlipHalf(canvas, card, false, mDigits[digit], digitBaseline,
-                foldBottomDegrees(p), 1f - eased);
-        }
-
-        drawFlipRimAndSeam(canvas, card, dp(1f), dp(24f));
-        return card.right;
-    }
-
-    private void drawCompactFlipHalf(Canvas canvas, RectF card, boolean top, char digit,
-                                     boolean drawDigit, float digitBaseline, float foldShade) {
-        float split = card.centerY();
-        if (top) {
-            mFlipHalfClip.set(card.left, card.top, card.right, split);
-        } else {
-            mFlipHalfClip.set(card.left, split, card.right, card.bottom);
-        }
-        canvas.save();
-        canvas.clipRect(mFlipHalfClip);
-        mFillPaint.setShader(top
-            ? upperFlipShader(card.top, split)
-            : lowerFlipShader(split, card.bottom));
-        canvas.drawRoundRect(card, dp(1f), dp(1f), mFillPaint);
-        mFillPaint.setShader(null);
-        if (drawDigit) {
-            mPaint.setTypeface(condensedBoldTypeface());
-            mPaint.setLetterSpacing(0f);
-            mPaint.setTextSize(sp(19f));
-            mPaint.setColor(mFlipDigitInk);
-            mPaint.setAlpha(255);
-            mPaint.setTextAlign(Paint.Align.CENTER);
-            canvas.drawText(CharAdvances.charString(digit), card.centerX(), digitBaseline, mPaint);
-        }
-        if (foldShade > 0f) {
-            mFillPaint.setColor(ColorUtils.setAlphaComponent(GlassTokens.SHADE,
-                Math.round(255f * .22f * clamp01(foldShade))));
-            canvas.drawRoundRect(card, dp(1f), dp(1f), mFillPaint);
-        }
-        canvas.restore();
-    }
-
-    private void drawCompactRotatedFlipHalf(Canvas canvas, RectF card, boolean top, char digit,
-                                            float digitBaseline, float angle, float foldShade) {
-        float pivotY = card.centerY();
-        mCamera.save();
-        mCamera.rotateX(angle);
-        mCamera.getMatrix(mMatrix);
-        mCamera.restore();
-        mMatrix.preTranslate(-card.centerX(), -pivotY);
-        mMatrix.postTranslate(card.centerX(), pivotY);
-        canvas.save();
-        canvas.concat(mMatrix);
-        drawCompactFlipHalf(canvas, card, top, digit, true, digitBaseline, foldShade);
-        canvas.restore();
-    }
-
     // ---- LCD --------------------------------------------------------------
 
     private void drawFullLcd(Canvas canvas, long now, float dateTop, float right, float bandDx) {
@@ -1916,13 +1454,6 @@ public final class ClockFaceRenderer {
             Typeface.MONOSPACE, true, now, LCD_DURATION_MS);
         canvas.restore();
         if (mDateRow) drawDateRow(canvas, dateTop, right, mSnapshot.date, Typeface.MONOSPACE);
-    }
-
-    private void drawCompactLcd(Canvas canvas, long now) {
-        float thickness = bandStroke(LCD_SEGMENT_FRACTION, dp(22f));
-        float x = drawLcdDigits(canvas, now, 12f, 22f, thickness, 2f, 5f, 11f, 2.75f);
-        drawStackedMetaColumn(canvas, x + dp(5f), dp(20f), Typeface.MONOSPACE,
-            Typeface.MONOSPACE, false, now, LCD_DURATION_MS);
     }
 
     private float drawLcdDigits(Canvas canvas, long now, float widthDp, float heightDp,
@@ -2034,14 +1565,6 @@ public final class ClockFaceRenderer {
         if (mDateRow) drawDateRow(canvas, dateTop, right, mSnapshot.date, Typeface.DEFAULT);
     }
 
-    private void drawCompactMinimal(Canvas canvas, long now) {
-        Typeface face = minimalTypeface();
-        float baseline = baseline(0f, dp(22f), face, 26f);
-        float x = drawFadingTime(canvas, now, face, 26f, -.02f, baseline);
-        drawStackedMetaColumn(canvas, x + dp(5f), baseline, Typeface.DEFAULT,
-            mediumTypeface(), false, now, TEXT_DURATION_MS);
-    }
-
     /** Minimal's digits: today's thin, or the heavier medium for a busy wallpaper. */
     @NonNull
     private Typeface minimalTypeface() {
@@ -2059,13 +1582,6 @@ public final class ClockFaceRenderer {
             Typeface.DEFAULT_BOLD, false, now, TEXT_DURATION_MS);
         canvas.restore();
         if (mDateRow) drawDateRow(canvas, dateTop, right, mSnapshot.date, mediumTypeface());
-    }
-
-    private void drawCompactSlab(Canvas canvas, long now) {
-        float baseline = baseline(0f, dp(22f), Typeface.DEFAULT_BOLD, 27f);
-        float x = drawFadingTime(canvas, now, Typeface.DEFAULT_BOLD, 27f, -.045f, baseline);
-        drawStackedMetaColumn(canvas, x + dp(5f), baseline, mediumTypeface(),
-            Typeface.DEFAULT_BOLD, false, now, TEXT_DURATION_MS);
     }
 
     // ---- Tape -------------------------------------------------------------
@@ -2099,14 +1615,6 @@ public final class ClockFaceRenderer {
             bandStroke(TAPE_TRACK_FRACTION, dp(22f)));
     }
 
-    private void drawCompactTape(Canvas canvas, long now) {
-        float baseline = baseline(0f, dp(15f), Typeface.MONOSPACE, 18f);
-        float x = drawFadingTime(canvas, now, Typeface.MONOSPACE, 18f, -.02f, baseline);
-        drawStackedMetaColumn(canvas, x + dp(4f), baseline, Typeface.MONOSPACE,
-            Typeface.MONOSPACE, false, now, TEXT_DURATION_MS);
-        drawMinuteTrack(canvas, dp(20f), dp(100f), bandStroke(TAPE_TRACK_FRACTION, dp(15f)));
-    }
-
     /** The minute as a fill: tape's stand-in for a seconds readout. */
     private void drawMinuteTrack(Canvas canvas, float top, float right, float height) {
         mFillPaint.setShader(null);
@@ -2131,13 +1639,6 @@ public final class ClockFaceRenderer {
             Typeface.MONOSPACE, false, now, LED_DURATION_MS);
         canvas.restore();
         if (mDateRow) drawDateRow(canvas, dateTop, right, mSnapshot.date, Typeface.MONOSPACE);
-    }
-
-    private void drawCompactLed(Canvas canvas, long now) {
-        float cell = bandStroke(LED_CELL_FRACTION, dp(16f));
-        float x = drawLedTime(canvas, now, cell);
-        drawStackedMetaColumn(canvas, x + dp(5f), cell * 7f, Typeface.MONOSPACE,
-            Typeface.MONOSPACE, false, now, LED_DURATION_MS);
     }
 
     private float drawLedTime(Canvas canvas, long now, float cell) {
@@ -2221,36 +1722,6 @@ public final class ClockFaceRenderer {
     }
 
     // ---- Mono chip --------------------------------------------------------
-
-    /** One row: the time, then its seconds, period and date at the Label role's forced 11sp. */
-    private void drawMonoChip(Canvas canvas, int heightPx) {
-        mScale = 1f;
-        mLabelSp = LABEL_MIN_SP;
-        mLabelGrowth = 1f;
-        float label = LABEL_MIN_SP;
-        float rowHeight = dp(17f);
-        float top = Math.max(0f, (heightPx - rowHeight) / 2f);
-        float x = 0f;
-        drawLabel(canvas, timeText(), x, baseline(top, rowHeight, Typeface.MONOSPACE, 14f), 14f,
-            Typeface.MONOSPACE, .02f, mDigitInk);
-        x += spacedTextWidth(timeText(), Typeface.MONOSPACE, 14f, .02f) + dp(5f);
-        drawLabel(canvas, mSnapshot.ss, x, baseline(top, rowHeight, Typeface.MONOSPACE, label),
-            label, Typeface.MONOSPACE, 0f, mSecondsInk);
-        x += spacedTextWidth(mSnapshot.ss, Typeface.MONOSPACE, label, 0f) + dp(5f);
-        if (!mSnapshot.period.isEmpty()) {
-            float periodSp = label * PERIOD_SCALE;
-            drawLabel(canvas, mSnapshot.period, x,
-                baseline(top, rowHeight, Typeface.MONOSPACE, periodSp), periodSp,
-                Typeface.MONOSPACE, .16f, mPeriodInk);
-            x += spacedTextWidth(mSnapshot.period, Typeface.MONOSPACE, periodSp, .16f) + dp(5f);
-        }
-        mFillPaint.setShader(null);
-        mFillPaint.setColor(mRuleColor);
-        canvas.drawCircle(x + dp(1f), top + rowHeight / 2f, dp(1f), mFillPaint);
-        x += dp(2f) + dp(5f);
-        drawLabel(canvas, mSnapshot.date, x, baseline(top, rowHeight, Typeface.MONOSPACE, label),
-            label, Typeface.MONOSPACE, 0f, mDateInk);
-    }
 
     // ---- Shared refined grid ---------------------------------------------
 
@@ -2345,8 +1816,7 @@ public final class ClockFaceRenderer {
 
     /**
      * Baseline for a period label that wants to sit at {@code wanted} but must keep its cap height
-     * (and box, when it has one) inside the band: the compact faces leave the label less room than
-     * its own ascent.
+     * (and box, when it has one) inside the band, where a face leaves the label less room than its own ascent.
      */
     private float periodBaselineAbove(float wanted, Typeface periodFace, float periodDp,
                                       boolean boxed) {
@@ -2590,27 +2060,6 @@ public final class ClockFaceRenderer {
         mSnapshot = next;
     }
 
-    /** What the face shows, for a host's content description; null before the first snapshot. */
-    @Nullable
-    public String contentDescription() {
-        if (mSnapshot == null) return null;
-        return mSnapshot.hh + ":" + mSnapshot.mm + ":" + mSnapshot.ss
-            + (mSnapshot.period.isEmpty() ? "" : " " + mSnapshot.period)
-            + ", " + mSnapshot.date + ", " + styleName() + " clock";
-    }
-
-    private String styleName() {
-        switch (mStyle) {
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LCD: return "LCD";
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_MINIMAL:
-                return mMinimalMedium ? "Minimal medium" : "Minimal";
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_LED: return "LED matrix";
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_TAPE: return "Tape";
-            case TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB: return "Slab";
-            default: return "Flip";
-        }
-    }
-
     @NonNull
     private LinearGradient upperFlipShader(float top, float bottom) {
         if (mUpperFlipShader == null || mUpperFlipShaderGeneration != mFlipShaderGeneration
@@ -2663,8 +2112,7 @@ public final class ClockFaceRenderer {
             if (changedAt > 0L && now - changedAt < duration) return true;
         }
         if (!mSecondsAnimated || !mShowSeconds) return false;
-        long secondsDuration = mForm == TopPaneClockForm.FULL
-            && TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP.equals(mStyle)
+        long secondsDuration = TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_FLIP.equals(mStyle)
             ? SECONDS_FLIP_DURATION_MS : duration;
         for (long changedAt : mSecondsChangedAt) {
             if (changedAt > 0L && now - changedAt < secondsDuration) return true;
@@ -2695,13 +2143,6 @@ public final class ClockFaceRenderer {
     float secondsProgress(int digit, long now, long duration) {
         if (mLazyMode || !mSecondsAnimated || mSecondsChangedAt[digit] <= 0L) return 1f;
         return clamp01((now - mSecondsChangedAt[digit]) / (float) duration);
-    }
-
-    private void seedFlipLoadFlourish(long now) {
-        for (int i = 0; i < mDigits.length; i++) {
-            mOldDigits[i] = mDigits[i];
-            mChangedAt[i] = now + FLIP_LOAD_STAGGER_MS[i];
-        }
     }
 
     /** Font-scale-aware px for a size in sp. */

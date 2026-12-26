@@ -215,14 +215,6 @@ public class DisplayTextFocusPolicyTest {
     }
 
     @Test
-    public void autoHide_onlyClosesWhatAutoShowOpened() {
-        // Nothing of ours is up: a tap on the desktop is not our business.
-        tapOver("left_ptr");
-        assertEquals(State.CLOSED, policy.state());
-        assertEquals(List.of(), keyboard.calls);
-    }
-
-    @Test
     public void userToggle_pins_andFocusIsIgnoredUntilItIsHiddenAgain() {
         policy.onUserKeyboardIntent(true);
         assertEquals(State.PINNED, policy.state());
@@ -490,18 +482,6 @@ public class DisplayTextFocusPolicyTest {
     // (at the pointer, or on the touchpad). These two stand for all three.
 
     @Test
-    public void aTapOverText_showsTheKeyboard_andANonTextTapPutsItDown() {
-        assertTrue(policy.isActive());
-        tapOver("xterm");
-        assertEquals(State.AUTO_OPEN, policy.state());
-        assertEquals(List.of("show"), keyboard.calls);
-
-        tapOver("left_ptr");
-        assertEquals(State.CLOSED, policy.state());
-        assertEquals(List.of("show", "hide"), keyboard.calls);
-    }
-
-    @Test
     public void aPinnedKeyboard_keepsItsPriority() {
         policy.onPlaceLeft();
         policy.onPlaceEntered(true);
@@ -554,14 +534,5 @@ public class DisplayTextFocusPolicyTest {
         tapOver("xterm");
         assertEquals(State.AUTO_OPEN, policy.state());
         assertEquals(List.of("show"), keyboard.calls);
-    }
-
-    @Test
-    public void everyDecisionIsTraced() {
-        trace.clear();
-        tapOver("xterm");
-        assertEquals(1, trace.size());
-        assertTrue(trace.get(0).contains("xterm"));
-        assertTrue(trace.get(0).contains("show"));
     }
 }

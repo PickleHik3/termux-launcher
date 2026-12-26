@@ -6,8 +6,6 @@ import android.app.Application;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.Configuration;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -129,20 +127,6 @@ public final class LayerPopupWindow extends PopupWindow {
     public void setTouchInterceptor(@Nullable View.OnTouchListener interceptor) {
         super.setTouchInterceptor(interceptor);
         mInterceptor = interceptor;
-    }
-
-    /**
-     * Dims what is beneath the card by {@code amount} (0..1), as a popup window's dim behind did;
-     * 0 for none. Drawn once as the layer frame's background.
-     */
-    public void setDimBehind(float amount) {
-        float clamped = Math.max(0f, Math.min(1f, amount));
-        int alpha = Math.round(255f * clamped);
-        int dim = Color.argb(alpha, 0, 0, 0);
-        mFrame.setBackground(alpha == 0 ? null : new ColorDrawable(dim));
-        // The glass inside is dimmed as what is beneath it: its picture never holds the frame's dim.
-        View content = getContentView();
-        if (content instanceof PopupGlass.Slab) ((PopupGlass.Slab) content).setVeil(alpha == 0 ? 0 : dim);
     }
 
     /**

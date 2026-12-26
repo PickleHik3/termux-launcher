@@ -35,6 +35,10 @@ import java.util.List;
 public class WallpaperPickerGridTest {
 
     private static WallpaperPickerPage page(int recents, boolean homeApp) {
+        return page(recents, homeApp, java.util.Collections.emptyMap());
+    }
+
+    private static WallpaperPickerPage page(int recents, boolean homeApp, java.util.Map<String, File> trmx) {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ContextThemeWrapper themed = new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         WallpaperPickerPage.Slots slots = new WallpaperPickerPage.Slots() {
@@ -49,14 +53,12 @@ public class WallpaperPickerGridTest {
         };
         List<File> files = new ArrayList<>();
         for (int i = 0; i < recents; i++) files.add(new File("/nonexistent/recent" + i + ".png"));
-        WallpaperPickerPage.Loaded loaded = new WallpaperPickerPage.Loaded(slots.read(), files, homeApp, false);
+        WallpaperPickerPage.Loaded loaded = new WallpaperPickerPage.Loaded(slots.read(), files, homeApp, false, trmx);
         WallpaperPickerPage page = new WallpaperPickerPage(themed, slots, new WallpaperPickerPage.Listener() {
             @Override public void onPickPhoto(@NonNull WallpaperSlots.Slot slot,
                                               @NonNull WallpaperPickerPage.ReturnState back) { }
             @Override public void onApplied(@NonNull WallpaperSlots.Slot slot,
                                             @NonNull WallpaperSlots.Choice choice) { }
-            @Override public void onOpenLook() { }
-            @Override public void onOpenIcons() { }
         }, () -> { }, null, new WallpaperThumbs(), loaded, WallpaperPickerPage.Io.INLINE);
         page.forCard();
         return page;
@@ -132,5 +134,27 @@ public class WallpaperPickerGridTest {
         ((android.widget.CompoundButton) row).setChecked(true);
         assertTrue(page.alsoPhone().isChecked());
         assertNull(page(2, true).alsoPhoneRow());
+    }
+
+    @Test
+    public void theAppsOwnWallpapersStandInARowUnderThePhotosAndStayThere() {
+        java.util.Map<String, File> trmx = new java.util.LinkedHashMap<>();
+        for (String id : TrmxWallpapers.ids()) trmx.put(id, new File("/nonexistent/" + id + ".webp"));
+        WallpaperPickerPage page = page(5, true, trmx);
+        LinearLayout strip = strip(page);
+        assertEquals("the photos and the app's own", 2, strip.getChildCount());
+        View ridge = ((LinearLayout) strip.getChildAt(1)).getChildAt(0);
+        assertEquals("Ridge", ridge.getContentDescription());
+        ridge.performClick();
+        assertEquals("a try takes no photo's place", 4, page.recentTileCount());
+
+        // With few photos the row above is mostly empty cells, which leave the height to the row below.
+        strip = strip(page(1, true, trmx));
+        strip.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.AT_MOST));
+        assertEquals(strip.getChildAt(0).getMeasuredHeight(), strip.getChildAt(1).getMeasuredHeight());
+
+        assertEquals("with no photos they stand beside the plus tile", 1,
+            strip(page(0, true, trmx)).getChildCount());
     }
 }

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.launcher.data.LauncherCategoryRemoteSort.Answer;
 import com.termux.app.launcher.data.LauncherCategorySortPrompt.AppEntry;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 
 import org.junit.Test;
 
@@ -33,10 +34,10 @@ public class LauncherCategoryLocalSortTest {
 
     @Test
     public void appsGoEightToARequestInOrder() {
-        List<List<AppEntry>> batches = LauncherCategoryLocalSort.batches(apps(20));
+        List<List<AppEntry>> batches = LauncherCategoryLocalSort.batches(AppDrawerCategoryList.defaults(), apps(20));
         assertEquals(Arrays.asList(8, 8, 4), sizes(batches));
         assertEquals("com.example.app8", batches.get(1).get(0).packageName);
-        assertTrue(LauncherCategoryLocalSort.batches(Collections.<AppEntry>emptyList()).isEmpty());
+        assertTrue(LauncherCategoryLocalSort.batches(AppDrawerCategoryList.defaults(), Collections.<AppEntry>emptyList()).isEmpty());
     }
 
     @Test
@@ -46,10 +47,10 @@ public class LauncherCategoryLocalSortTest {
             apps.add(new AppEntry("com.example.an.unusually.long.package.name.for.an.app" + i,
                 "一二三四五六七八九十一二三四五六"));
         }
-        List<List<AppEntry>> batches = LauncherCategoryLocalSort.batches(apps);
+        List<List<AppEntry>> batches = LauncherCategoryLocalSort.batches(AppDrawerCategoryList.defaults(), apps);
         int total = 0;
         for (List<AppEntry> batch : batches) {
-            assertTrue(LauncherCategorySortPrompt.fitsWindow(batch));
+            assertTrue(LauncherCategorySortPrompt.fitsWindow(AppDrawerCategoryList.defaults(), batch));
             total += batch.size();
         }
         assertEquals(8, total);
@@ -64,7 +65,7 @@ public class LauncherCategoryLocalSortTest {
         fake.batchAnswers.put("com.unasked.app", "games");
         fake.singleAnswers.put("com.example.app1", "finance");
 
-        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(apps(4), fake);
+        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(AppDrawerCategoryList.defaults(), apps(4), fake);
 
         // One batch, then app1 and app3 alone; app3's single answer is a miss and is not retried.
         assertEquals(3, result.requests);
@@ -81,7 +82,7 @@ public class LauncherCategoryLocalSortTest {
     public void cancellingStopsBeforeTheNextRequest() {
         Fake fake = new Fake();
         fake.cancelAfterBatches = 1;
-        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(apps(20), fake);
+        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(AppDrawerCategoryList.defaults(), apps(20), fake);
         // The first batch, nothing it missed (cancelled meanwhile), no second batch.
         assertEquals(1, result.requests);
         assertEquals(8, fake.settledCount);
@@ -105,7 +106,7 @@ public class LauncherCategoryLocalSortTest {
     public void aDeadRuntimeStopsTheRunAfterThreeFailedRequests() {
         Fake fake = new Fake();
         fake.failing = true;
-        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(apps(40), fake);
+        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(AppDrawerCategoryList.defaults(), apps(40), fake);
         // The first batch fails, then two of its apps alone: three in a row, and nothing more is sent.
         assertTrue(result.stalled);
         assertEquals(LauncherCategoryLocalSort.FAILURES_TO_STOP, result.requests);
@@ -117,7 +118,7 @@ public class LauncherCategoryLocalSortTest {
     @Test
     public void unparseableRepliesNeverStopTheRun() {
         Fake fake = new Fake();
-        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(apps(16), fake);
+        LauncherCategoryLocalSort.Result result = LauncherCategoryLocalSort.run(AppDrawerCategoryList.defaults(), apps(16), fake);
         assertFalse(result.stalled);
         assertEquals(2, fake.batches);
         assertEquals(16, fake.singles.size());

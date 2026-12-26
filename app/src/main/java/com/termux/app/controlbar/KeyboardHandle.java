@@ -11,7 +11,8 @@ import androidx.annotation.Nullable;
  * §6), pure. On a Workspace the launcher keyboard wears a short glass bar at the top centre of its
  * own glass, in a thin band above its keys; with the keyboard down the same band peeks from the
  * screen's bottom as a card, above Android's home gesture. A tap on the handle hides the keyboard,
- * a tap on the card shows it; a drag on either moves the keyboard with the finger (#490).
+ * a tap on the card shows it; a drag on either moves the keyboard with the finger (#490). On Home
+ * the keyboard has the same handle and leaves no card: a tap on a terminal or a field raises it.
  *
  * <p>A hide by the person (a tap, or a swipe down) puts the keyboard away for now: a tap on a
  * terminal or a field taking focus brings it back. Who raised the keyboard, and so who lowers it,
@@ -45,6 +46,9 @@ public final class KeyboardHandle {
          * and no hardware or phone keyboard in its place. Read on every ride; cheap.
          */
         default boolean applies() { return true; }
+
+        /** Whether Home keeps the keyboard up (always on): its keyboard then has no handle to put it away with. */
+        default boolean homeKeepsKeyboardUp() { return false; }
 
         /**
          * A long press on the handle in the keyboard ({@code owner}, the view it stands on): the
@@ -190,8 +194,7 @@ public final class KeyboardHandle {
      * glass top is at or below the card's rest ({@code peekRideTyPx} 0, a half pixel of slack),
      * where the card is all the strip there is; once the keyboard has risen past it, the keyboard's
      * own glass and the handle in it own the strip and the card is out. At the switch the card
-     * stands where the keyboard's band does, so the hand-off moves nothing. Exactly one of this and
-     * {@link #gripOwnsStrip} holds where a handle stands.
+     * stands where the keyboard's band does, so the hand-off moves nothing.
      */
     public static boolean peekOwnsStrip(boolean handleShown, boolean peekRides, float peekRideTyPx) {
         return handleShown && peekRides && peekRideTyPx > -0.5f;
@@ -238,8 +241,8 @@ public final class KeyboardHandle {
      * under the keyboard's drawn bottom ({@code keyboardBottomAbovePx}), where the keyboard draws
      * no glass of its own. With no keyboard drawn ({@code keyboardTopAbovePx} not above its bottom,
      * or negative for none) the whole foot ({@code peekBottomPx}). A keyboard that wears the band
-     * under the pill as its own foot reveals it from the inset line down as it rises
-     * ({@code BottomInsets#keyboardTravelHiddenPx}): the card's foot yields to it row by row and
+     * under the pill as its own foot reveals it from the inset line down as it rises:
+     * the card's foot yields to it row by row and
      * is gone once the keyboard reaches the edge, so no row carries the glass twice and none under
      * the pill is left bare. A keyboard that never reaches the edge (a capsule) leaves the foot
      * whole until it stands up at rest. 0 while the card does not ride ({@code rides}).
@@ -271,14 +274,22 @@ public final class KeyboardHandle {
         return Math.round(Math.max(foot, Math.min(line, keyboardTopAbovePx)));
     }
 
+    /**
+     * The keyboard's top on a frame where its rounded top corners show under the card's band, px up
+     * from the screen's bottom, else 0: the card fills what they leave open ({@code KeyboardPeekView}),
+     * which nothing drew, two dark notches under the band as the keyboard went. Its corners are
+     * {@code radiusPx} round; standing further than that over the card's foot line ({@code
+     * peekBottomPx}) they are above the cut ({@link #glassCutPx}).
+     */
+    public static int peekCornersTopPx(boolean peekOwns, float keyboardTopAbovePx,
+                                       float keyboardBottomAbovePx, float radiusPx, int peekBottomPx) {
+        if (!peekOwns || radiusPx <= 0f || !keyboardDrawn(keyboardTopAbovePx, keyboardBottomAbovePx)) return 0;
+        return keyboardTopAbovePx - radiusPx >= Math.max(0, peekBottomPx) ? 0 : Math.round(keyboardTopAbovePx);
+    }
+
     /** Whether the keyboard draws any glass above the screen's bottom on this frame. */
     private static boolean keyboardDrawn(float topAbovePx, float bottomAbovePx) {
         return topAbovePx > 0f && topAbovePx > Math.max(0f, bottomAbovePx);
-    }
-
-    /** The keyboard's glass and its handle own the strip: the handle stands and the card does not own it. */
-    public static boolean gripOwnsStrip(boolean handleShown, boolean peekRides, float peekRideTyPx) {
-        return handleShown && !peekOwnsStrip(handleShown, peekRides, peekRideTyPx);
     }
 
     /**

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_failure_memory">Nicht genug freier Speicher für dieses Modell. Schließe einige Apps und versuche es erneut.</string>
+    <string name="tai_failure_file">Die Datei des Modells fehlt oder ist nicht lesbar. Lade sie erneut herunter.</string>
+    <string name="tai_failure_busy">Die KI ist mit etwas anderem beschäftigt. Versuche es erneut, wenn sie fertig ist.</string>
+    <string name="tai_failure_load_stopped">Das Laden wurde gestoppt.</string>
+    <string name="tai_failure_no_answer">Die KI auf dem Gerät hat nicht geantwortet. Versuche es erneut.</string>
+    <string name="tai_download_insecure">der Link muss mit https:// beginnen</string>
+    <string name="tai_download_failed">der Download wurde abgebrochen</string>
+    <string name="tai_download_channel">KI-Modelldownloads</string>
+    <string name="tai_download_channel_description">Fortschritt der Modelldownloads</string>
+    <string name="tai_runtime_notice_title">KI auf dem Gerät</string>
+    <string name="tai_runtime_channel_description">Wird angezeigt, während ein KI-Modell in Verwendung ist</string>
+    <string name="tai_runtime_notice_preparing">Wird vorbereitet</string>
+    <string name="tai_runtime_notice_loading">Modell wird geladen</string>
+    <string name="tai_runtime_notice_ready">Modell bereit</string>
+    <string name="tai_runtime_notice_generating">Antwort wird geschrieben</string>
+    <string name="tai_runtime_notice_speaking">Spricht</string>
+    <string name="tai_runtime_notice_image">Bild wird erzeugt</string>
+    <string name="tai_runtime_notice_depth">Tiefenbild wird erstellt</string>
+    <string name="tai_runtime_notice_bench">Leistungstest läuft</string>
+    <string name="tai_override_auto">auto</string>
+    <string name="tai_override_profile">Profil</string>
+    <string name="tai_override_on">an</string>
+    <string name="tai_override_off">aus</string>
+    <string name="tai_override_minutes">%1$s min</string>
+</resources>

@@ -7,10 +7,10 @@ import java.util.Set;
 
 /**
  * When Linux windows keep the screen on: while a window that holds an idle inhibitor (a video
- * player playing, {@code zwp_idle_inhibit_v1}) is shown in front. The host says which windows
+ * player playing, {@code zwp_idle_inhibit_v1}) is in a tile on screen. The host says which windows
  * hold one ({@link #inhibit}); the controller asks again whenever what is in front may have
- * changed ({@link #update}). It lets go when the inhibitor is destroyed, the window leaves the
- * front, the window closes ({@link #forget}) or the host is gone ({@link #clear}).
+ * changed ({@link #update}). It lets go when the inhibitor is destroyed, the window's tile leaves the
+ * screen, the window closes ({@link #forget}) or the host is gone ({@link #clear}).
  *
  * <p>Pure: the window flag is behind {@link Screen}. Main thread.
  */
@@ -21,7 +21,7 @@ final class LinuxIdleInhibit {
         void keepOn(boolean on);
     }
 
-    /** Whether a window is shown in front right now. */
+    /** Whether a window's tile is on screen right now. */
     interface Front {
         boolean isInFront(long id);
     }

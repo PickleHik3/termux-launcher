@@ -251,11 +251,6 @@ public final class NotificationsWidgetData {
     }
 
     @NonNull
-    static Item toItem(@NonNull LauncherCtlNotificationEvent row) {
-        return toItem(row, false);
-    }
-
-    @NonNull
     static Item toItem(@NonNull LauncherCtlNotificationEvent row, boolean canReply) {
         String app = firstNonBlank(row.appLabel, row.packageName);
         String who = firstNonBlank(row.sender, row.title, row.conversation, app);

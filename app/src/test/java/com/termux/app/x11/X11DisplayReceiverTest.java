@@ -25,6 +25,7 @@ import com.termux.x11.CmdEntryPoint;
 import com.termux.x11.LorieHost;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -40,6 +41,11 @@ import org.robolectric.annotation.Config;
 public class X11DisplayReceiverTest {
 
     private final Context context = ApplicationProvider.getApplicationContext();
+
+    @Before public void freshProcess() {
+        // An activity another test left undestroyed would take the announcement.
+        X11DisplayReceiver.setUnclaimedListener(null);
+    }
 
     @After public void clearProcessState() {
         X11DisplayReceiver.takeAnnouncement();

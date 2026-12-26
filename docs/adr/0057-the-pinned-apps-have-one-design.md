@@ -2,6 +2,7 @@
 
 Date: 2026-12-16. Status: accepted (the developer, 2026-12-16). Amends ADR 0020 (the one icon size
 paragraph), ADR 0023 §1 (the Dock design is global) and ADR 0018 §4 (the Dock design in a kind's rest).
+Amended 2026-12-23: a switch that is off leaves its room to a bigger Icon size (`AppDeckLayout.largestIconDp`).
 
 ## Context
 
@@ -20,7 +21,7 @@ the tests. Every change to the Dock had to be built and checked four times.
 - The Appearance editor's Dock design picker, the `dock_design` layout field and the
   `wall_strip_height` size field are gone, as is the Wall strip's first row.
 - Two switches on the Pinned apps item's card (Dock > Layout tab, in edit mode): **Reflection**
-  (the mirrored reflection under each pinned app icon) and **Outline** (off leaves bare app icons,
+  (the mirrored reflection under each pinned app icon) and **Outline** (on screen **Background** since 2026-12-23; off leaves bare app icons,
   with no border or tint plane around the item). Both default on and are kept for each Dock layout
   (Home, Terminal, Display), as lines `bar.<home|terminal|linux_apps>.reflection = off` and
   `bar.<...>.outline = off` in the Dock layout text, written only when off.

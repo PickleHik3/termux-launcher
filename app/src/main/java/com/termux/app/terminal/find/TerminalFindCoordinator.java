@@ -1,7 +1,6 @@
 package com.termux.app.terminal.find;
 
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -16,6 +15,7 @@ import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.terminal.ClipboardCleanup;
 import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalFindOverlay;
 import com.termux.view.TerminalView;
 
@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs scrollback search as a strip above the dock with the matches lit in the transcript itself.
+ * Runs scrollback search as a strip in the Dock's place with the matches lit in the transcript itself.
  *
  * <p>Search used to open on the sheet plane: a full-screen blurred backdrop with a list of snippets
  * on it, which took the transcript away from the reader at the exact moment they were trying to
@@ -44,14 +44,20 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     private static final long EXIT_DURATION_MS = 100L;
 
     public interface Host {
-        /** Full-width container above the dock the strip is added to, or null before layout. */
+        /** The container the strip is added to, or null before layout. */
         @Nullable ViewGroup findBarHost();
 
-        /** The pane being searched, or null when there is none. */
-        @Nullable TerminalView terminalView();
+        /**
+         * The strip opens, {@code heightPx} tall: the Dock steps aside for it, and {@code strip}
+         * stands in its place wearing the glass of the launcher's own search.
+         */
+        void placeBar(@NonNull ViewGroup strip, int heightPx);
 
-        /** Glass background for the strip, from the same builder as the other dock surfaces. */
-        @NonNull Drawable barBackground();
+        /** The search ended: the Dock comes back. The strip may still be fading out. */
+        void giveBackDock();
+
+        /** The strip is gone: its glass is let go. */
+        void releaseBar(@NonNull ViewGroup strip);
 
         /** Query, dim and caret colours, in that order. */
         @NonNull int[] barColors();
@@ -73,13 +79,6 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         /** Told what was yanked, so the host can say so however it says things. */
         void onYanked(@NonNull String text);
 
-        /**
-         * The legend for the mode the session is in, or {@code null} once it is over. A session
-         * changes what every key means twice — typing a query, then vim over the transcript — and
-         * the strip has room for three words about it.
-         */
-        void showModeHint(@Nullable com.termux.app.terminal.TerminalModeHintCard.Mode mode);
-
         boolean isReducedMotionEnabled();
     }
 
@@ -90,6 +89,8 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     /** A Home exit is ending the search: the strip goes at once rather than fading itself. */
     private boolean instantHide;
     @Nullable private TerminalView pane;
+    /** The size the pane had when its rows were last asked for. */
+    private int readRows, readColumns;
 
     public TerminalFindCoordinator(@NonNull Host host, @NonNull ClipboardText clipboardSource) {
         this.host = host;
@@ -117,9 +118,84 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
             return true;
         }
         pane = terminalView;
+        // The keys go through the pane; one that was just floated has lost the focus.
+        if (!terminalView.isFocused()) terminalView.requestFocus();
+        terminalView.addOnLayoutChangeListener(paneRoom);
         showBar(container, terminalView);
         host.installFindInterceptor(controller);
-        return controller.begin(snapshot(terminalView.mEmulator), this);
+        return controller.begin(rowsOf(terminalView.mEmulator), this);
+    }
+
+    /**
+     * A pane took another size. When it is the one being searched its rows lie elsewhere now: the
+     * keyboard a search raises to be typed on makes the pane shorter just after the search opened.
+     */
+    public void onPaneResized() {
+        TerminalView view = pane;
+        if (!controller.isActive() || view == null || view.mEmulator == null) return;
+        if (view.mEmulator.mRows == readRows && view.mEmulator.mColumns == readColumns) return;
+        controller.rowsMoved(rowsOf(view.mEmulator));
+        // With its new size the view goes back to its newest rows; the match is shown after that.
+        view.post(() -> {
+            TerminalFindModel model = controller.model();
+            if (model != null && pane == view) reveal(view, model);
+        });
+    }
+
+    @NonNull
+    private TerminalFindModel.Rows rowsOf(@NonNull TerminalEmulator emulator) {
+        readRows = emulator.mRows;
+        readColumns = emulator.mColumns;
+        return new PaneRows(emulator);
+    }
+
+    /** The searched pane's rows, numbered as they lay when they were first read ({@link #overlay}). */
+    private final class PaneRows implements TerminalFindModel.Rows {
+        @NonNull private final TerminalEmulator emulator;
+        /** The first row that was on the screen at the last read: those above it change no more. */
+        private int settled;
+
+        PaneRows(@NonNull TerminalEmulator emulator) { this.emulator = emulator; }
+
+        @NonNull
+        @Override
+        public List<TerminalFindModel.Line> read() {
+            overlay.rowsReadFrom(emulator);
+            settled = 0;
+            return readFrom(-emulator.getContent().historyRows());
+        }
+
+        @Nullable
+        @Override
+        public TerminalFindModel.Newer newer() {
+            if (!overlay.readFromScreenOf(emulator)) {
+                // A full-screen program opened or ended: none of the rows read are there.
+                List<TerminalFindModel.Line> all = read();
+                return new TerminalFindModel.Newer(all.get(0).row, all);
+            }
+            int oldest = oldest();
+            List<TerminalFindModel.Line> lines = readFrom(Math.max(oldest, settled));
+            settled = overlay.rowThen(emulator, 0);
+            return new TerminalFindModel.Newer(oldest, lines);
+        }
+
+        @Override
+        public int oldest() {
+            return overlay.readFromScreenOf(emulator)
+                ? overlay.rowThen(emulator, -emulator.getContent().historyRows()) : Integer.MIN_VALUE;
+        }
+
+        @NonNull
+        private List<TerminalFindModel.Line> readFrom(int firstRow) {
+            TerminalContent content = emulator.getContent();
+            int first = overlay.rowNow(emulator, firstRow);
+            List<TerminalFindModel.Line> lines = new ArrayList<>(emulator.mRows - first);
+            for (int row = first; row < emulator.mRows; row++) {
+                lines.add(new TerminalFindModel.Line(overlay.rowThen(emulator, row),
+                    content.text(0, row, emulator.mColumns, row, false, false)));
+            }
+            return lines;
+        }
     }
 
     /** Ends any running session; safe to call from pause, teardown and pane switches. */
@@ -164,21 +240,27 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
             view.bind(model.query(), model.counter(), modeTag(model), hint(model),
                 model.mode() == TerminalFindModel.Mode.TYPING);
         }
-        host.showModeHint(hintFor(model));
         TerminalView terminalView = pane;
         if (terminalView == null) return;
         applyOverlay(model);
         terminalView.setFindOverlay(overlay);
+        reveal(terminalView, model);
+    }
+
+    private void reveal(@NonNull TerminalView view, @NonNull TerminalFindModel model) {
         Integer focus = model.focusRow();
-        if (focus != null) terminalView.revealBufferRow(focus, REVEAL_MARGIN_ROWS);
+        if (focus != null && view.mEmulator != null && overlay.readFromScreenOf(view.mEmulator))
+            view.revealBufferRow(overlay.rowNow(view.mEmulator, focus), REVEAL_MARGIN_ROWS);
     }
 
     @Override
     public void onFindEnded(@Nullable String yankedText) {
-        host.showModeHint(null);
         host.installFindInterceptor(null);
         TerminalView terminalView = pane;
-        if (terminalView != null) terminalView.setFindOverlay(null);
+        if (terminalView != null) {
+            terminalView.setFindOverlay(null);
+            terminalView.removeOnLayoutChangeListener(paneRoom);
+        }
         boolean clipboardCleanupEnabled = terminalView != null && terminalView.mEmulator != null
             && terminalView.mEmulator.isClipboardCleanupEnabled();
         pane = null;
@@ -219,6 +301,25 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         }
     }
 
+    /** The shell being searched, or null while no search is open. */
+    @Nullable
+    public TerminalSession session() {
+        return pane == null ? null : pane.getCurrentSession();
+    }
+
+    /**
+     * A turn of the screen can leave a small pane without height for one pass, and Android takes
+     * the focus from it: with its height back it takes the keys again, unless another pane has them.
+     */
+    private final View.OnLayoutChangeListener paneRoom =
+        (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (oldBottom > oldTop || bottom <= top) return;
+            view.post(() -> {
+                if (pane == view && !(view.getRootView().findFocus() instanceof TerminalView))
+                    view.requestFocus();
+            });
+        };
+
     private void showBar(@NonNull ViewGroup container, @NonNull TerminalView terminalView) {
         TerminalFindBarView view = bar;
         if (view == null) {
@@ -231,19 +332,19 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
         Typeface typeface = terminalView.getTerminalTypeface();
         view.setTerminalTextAppearance(typeface, terminalView.getTerminalTextSizePixels());
         view.bind("", "", "", "", true);
-        container.setBackground(host.barBackground());
+        view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         container.addView(view, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER_VERTICAL));
         container.setVisibility(View.VISIBLE);
+        host.placeBar(container, view.getMeasuredHeight());
         if (host.isReducedMotionEnabled()) {
             container.setAlpha(1f);
-            container.setTranslationY(0f);
             return;
         }
+        // It fades in as the Dock fades out, in one place: it does not slide.
         container.setAlpha(0f);
-        container.setTranslationY(container.getResources().getDisplayMetrics().density * 10f);
-        container.animate().alpha(1f).translationY(0f).setDuration(ENTER_DURATION_MS).start();
+        container.animate().alpha(1f).setDuration(ENTER_DURATION_MS).start();
     }
 
     private void hideBar() {
@@ -256,25 +357,15 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
             container.removeView(view);
             container.setVisibility(View.GONE);
             container.setAlpha(1f);
-            container.setTranslationY(0f);
+            host.releaseBar(container);
         };
+        host.giveBackDock();
         if (instantHide || host.isReducedMotionEnabled()) {
             container.animate().cancel();
             detach.run();
             return;
         }
         container.animate().alpha(0f).setDuration(EXIT_DURATION_MS).withEndAction(detach).start();
-    }
-
-    /** Which legend the session's current state calls for. */
-    @NonNull
-    private static com.termux.app.terminal.TerminalModeHintCard.Mode hintFor(
-            @NonNull TerminalFindModel model) {
-        if (model.mode() == TerminalFindModel.Mode.TYPING)
-            return com.termux.app.terminal.TerminalModeHintCard.Mode.SEARCH;
-        return model.selection() == TerminalFindModel.Selection.NONE
-            ? com.termux.app.terminal.TerminalModeHintCard.Mode.COPY
-            : com.termux.app.terminal.TerminalModeHintCard.Mode.COPY_SELECTING;
     }
 
     @NonNull
@@ -291,23 +382,5 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     @NonNull
     private String hint(@NonNull TerminalFindModel model) {
         return model.mode() == TerminalFindModel.Mode.TYPING ? "search scrollback" : "n/N · v · y";
-    }
-
-    /**
-     * The transcript as rows, in the emulator's own row coordinates, so a match's row can be handed
-     * straight back to the view. Taken once per session: a search reads what was on screen when it
-     * was asked, and re-reading under a running command would move every match under the cursor.
-     */
-    @NonNull
-    public static List<TerminalFindModel.Line> snapshot(@NonNull TerminalEmulator emulator) {
-        TerminalContent screen = emulator.getContent();
-        int first = -screen.historyRows();
-        List<TerminalFindModel.Line> lines = new ArrayList<>(
-            screen.historyRows() + emulator.mRows);
-        for (int row = first; row < emulator.mRows; row++) {
-            lines.add(new TerminalFindModel.Line(row,
-                screen.text(0, row, emulator.mColumns, row, false, false)));
-        }
-        return lines;
     }
 }

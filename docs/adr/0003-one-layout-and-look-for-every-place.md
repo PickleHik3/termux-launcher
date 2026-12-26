@@ -1,10 +1,17 @@
 ---
-status: accepted; the "every place" scope is superseded by 0008 (Home has a layout of its own, places are gone)
+status: accepted; the "every place" scope is superseded by 0008 (Home has a layout of its own, places are gone), and the layout itself by 0051 (the Dock's three layouts)
 date: 2026-09-26
 supersedes: the per-place scope of 0001 (sizes stay in the layout store; the store stops being keyed by place)
 ---
 
 # One layout and one look for every place; places differ only in state
+
+> Amended 2026-12-24: the bars this record lays out are gone. What stands along the screen's edges
+> is the Dock (ADR 0038), whose rows come from its own three layouts (ADR 0051), and the terminal is
+> no page of the wall (ADR 0037), so no slide resizes it. `PlaceLayoutStore` keeps only what is
+> still read: the keyboard's type and sizes, Home's widget grid, and where a floating keyboard and
+> the dictation pill were left. Minimal mode went too: a stored minimal layout is carried along and
+> never shown.
 
 Home, Terminal and Display each kept their own layout (per orientation) and their own appearance
 overrides. Switching places re-applied the arriving place's layout, look, status-bar height and

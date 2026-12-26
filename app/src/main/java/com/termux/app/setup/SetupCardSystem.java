@@ -12,11 +12,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationManagerCompat;
 
+import com.termux.ai.AiModelDownloads;
 import com.termux.app.launcher.LauncherLockAccessibilityAccess;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.settings.UseAsSetting;
 import com.termux.app.statusbar.EssentialNotificationRules;
-import com.termux.app.wall.UseAs;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -95,11 +95,6 @@ public final class SetupCardSystem {
         return SetupCards.build(facts(context), stored(context), systemDone(context));
     }
 
-    /** How many cards are open, for the Settings row. */
-    public static int openCount(@NonNull Context context) {
-        return SetupCards.openCount(cards(context));
-    }
-
     /** Open cards that can be completed in this build (what brings the sheet back on start). */
     public static int completableOpenCount(@NonNull Context context) {
         boolean aiSelected = !AiModelDownloads.selected(context).isEmpty();
@@ -121,7 +116,7 @@ public final class SetupCardSystem {
     }
 
     /** This launcher holds the home role (Q and up), or is what the HOME intent resolves to. */
-    static boolean isDefaultHome(@NonNull Context context) {
+    public static boolean isDefaultHome(@NonNull Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             RoleManager roles = context.getSystemService(RoleManager.class);
             if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME))

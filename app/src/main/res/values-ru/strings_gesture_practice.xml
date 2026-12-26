@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_start">Практика с подсказками</string>
+    <string name="practice_line">Попробуйте жесты в окнах для практики. Ваша раскладка не изменится.</string>
+    <string name="practice_go">Начать</string>
+    <string name="practice_count">%1$d из %2$d</string>
+    <string name="practice_show_me">Показать</string>
+    <string name="practice_end">Закончить практику</string>
+    <string name="practice_swipe_up">Проведите вверх по Dock</string>
+    <string name="practice_swipe_down">Проведите вниз по Dock</string>
+    <string name="practice_swipe_left">Проведите влево по Dock</string>
+    <string name="practice_swipe_right">Проведите вправо по Dock</string>
+    <string name="practice_terminals_line">Откройте терминалы для практики.</string>
+    <string name="practice_back_line">Вернитесь к окнам для практики.</string>
+    <string name="practice_home_line">Вернитесь на главный экран.</string>
+    <string name="practice_window_line">Перейдите к следующему окну.</string>
+    <string name="practice_overview">Нажмите «Обзор»</string>
+    <string name="practice_overview_line">Посмотрите все открытые окна.</string>
+    <string name="practice_pick">Нажмите окно с календарём</string>
+    <string name="practice_pick_line">Сразу перейдите к этому окну.</string>
+    <string name="practice_terminal">Нажмите «Новый терминал»</string>
+    <string name="practice_terminal_line">Trmx освободит место для нового терминала.</string>
+    <string name="practice_gap">Потяните разделитель между терминалами</string>
+    <string name="practice_gap_line">Один терминал станет больше, другой меньше.</string>
+    <string name="practice_done">Практика завершена</string>
+    <string name="practice_done_line">Ваша обычная раскладка вернётся сама.</string>
+    <string name="practice_wait">Терминалы готовятся…</string>
+    <string name="practice_wait_line">Практика начнётся сама.</string>
+    <string name="practice_pane_letters">Падающие буквы</string>
+    <string name="practice_pane_clock">Часы</string>
+    <string name="practice_pane_calendar">Календарь</string>
+    <string name="everyday_section">Повседневные действия</string>
+    <string name="everyday_apps">Открыть меню приложений</string>
+    <string name="everyday_apps_line">Проведите вверх по пустому месту главного экрана.</string>
+    <string name="everyday_keyboard_line">В терминале нажмите «Клавиатура» в Dock. Чтобы скрыть её, нажмите ручку на её верхнем крае.</string>
+    <string name="everyday_terminal">Открыть ещё один терминал</string>
+    <string name="everyday_terminal_line">Нажмите «Новый терминал» в Dock.</string>
+    <string name="everyday_settings">Открыть настройки</string>
+    <string name="everyday_settings_line">Удерживайте пустое место главного экрана и нажмите «Настройки».</string>
+    <string name="everyday_keyboard">Показать или скрыть клавиатуру</string>
+    <string name="everyday_settings_line_terminal">Нажмите «Поиск» в Dock, введите «настройки» и нажмите «Настройки Trmx».</string>
+    <string name="everyday_terminal_line_key">В терминале нажмите клавишу Trmx, затем %1$s.</string>
+    <string name="everyday_terminal_line_keys">Нажмите %1$s, затем %2$s.</string>
+</resources>

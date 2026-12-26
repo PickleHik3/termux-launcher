@@ -152,11 +152,6 @@ public final class AzRailModel {
         mLocked = false;
     }
 
-    @NonNull
-    public Side side() {
-        return mSide;
-    }
-
     public float railLeft() {
         return mRailLeft;
     }

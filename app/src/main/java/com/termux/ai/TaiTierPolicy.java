@@ -40,9 +40,6 @@ public final class TaiTierPolicy {
     public static final String NOTE_GPU_UNCONFIRMED = "Not confirmed on this GPU yet";
     /** The picker's note on the GPU choice of a CPU-first phone. */
     public static final String NOTE_GPU_OFTEN_FAILS = "Often fails on this GPU";
-    /** The subtext under a function whose model may make Android close cached apps (spec §4.4). */
-    public static final String NOTE_BACKGROUND_APPS = "May close apps running in the background";
-
     /** Whisper ACFT ids; the {@code -en} files are English-only. */
     public static final String WHISPER_BASE = "whisper-acft-base";
     public static final String WHISPER_BASE_EN = "whisper-acft-base-en";

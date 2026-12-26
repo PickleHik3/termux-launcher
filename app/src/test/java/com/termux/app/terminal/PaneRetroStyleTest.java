@@ -15,13 +15,6 @@ import java.util.Set;
 
 public class PaneRetroStyleTest {
 
-    @Test public void onlyStarfieldAndNoneLeaveTheCardPlain() {
-        for (PaneRetroStyle s : PaneRetroStyle.values())
-            assertEquals(s.name(), s != PaneRetroStyle.NONE && s != PaneRetroStyle.STARFIELD,
-                s.drawsOnCard());
-        assertFalse(PaneRetroStyle.STARFIELD.usesCrt());
-    }
-
     @After public void resetMaterialPrimary() {
         PaneRetroStyle.setMaterialPrimary(PaneRetroStyle.BASELINE_PRIMARY);
     }
@@ -42,15 +35,6 @@ public class PaneRetroStyleTest {
         assertEquals(PaneRetroStyle.NONE, PaneRetroStyle.fromId(null));
         assertEquals(PaneRetroStyle.NONE, PaneRetroStyle.fromId("nope"));
         assertEquals(PaneRetroStyle.NONE, PaneRetroStyle.fromId("CRT"));
-    }
-
-    @Test public void tints() {
-        float[] zero = {0f, 0f, 0f, 0f};
-        assertArrayEquals(zero, PaneRetroStyle.NONE.tint(), 0f);
-        assertArrayEquals(zero, PaneRetroStyle.CRT.tint(), 0f);
-        assertArrayEquals(zero, PaneRetroStyle.TFT.tint(), 0f);
-        assertArrayEquals(new float[]{0.35f, 1.0f, 0.55f, 0.85f}, PaneRetroStyle.CRT_GREEN.tint(), 0f);
-        assertArrayEquals(new float[]{1.0f, 0.68f, 0.25f, 0.85f}, PaneRetroStyle.CRT_AMBER.tint(), 0f);
     }
 
     @Test public void crtFamily() {

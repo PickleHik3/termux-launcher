@@ -86,7 +86,7 @@ final class DockClockArt {
      * of digits. The Dock gives the face a box of this shape so it scales as one piece.
      */
     float widthOverHeight() {
-        return mFace == ClockFace.ANALOG ? 1f : DIGITS_WIDTH_OVER_HEIGHT;
+        return mFace.isDial() ? 1f : DIGITS_WIDTH_OVER_HEIGHT;
     }
 
     /** A written face's box: wide enough for "12:34" at the height its digits stand. */
@@ -101,12 +101,6 @@ final class DockClockArt {
     @NonNull
     String date() {
         return mDate;
-    }
-
-    /** "Alarm 07:30", or empty with no alarm set or none asked for. */
-    @NonNull
-    String alarm() {
-        return mAlarm;
     }
 
     /** "Wed 9 Dec · Alarm 07:30", or the date alone with no alarm. */
@@ -140,9 +134,9 @@ final class DockClockArt {
         return mDrawer;
     }
 
-    /** Paints the face into {@code box} in the ink at rest. */
-    void drawFace(@NonNull Canvas canvas, @NonNull RectF box) {
-        int ink = mInk;
+    /** Paints the face into {@code box} in {@code glow}, or in the ink at rest for 0. */
+    void drawFace(@NonNull Canvas canvas, @NonNull RectF box, @ColorInt int glow) {
+        int ink = glow == 0 ? mInk : glow;
         int width = Math.round(box.width());
         int height = Math.round(box.height());
         if (width <= 0 || height <= 0) return;

@@ -79,3 +79,14 @@ The research is `project-docs/active/widget-redesign-research.md`.
 **Amended 2026-12-18.** Bare is offered on every widget with a Glass row, not only Clock and
 Weather: testers asked for cardless Device, Notes and other widgets, and a widget's ink already
 measures the wallpaper the same way whatever its kind. Glance stays always Bare, and the Terminal keeps its card (the developer, the same day).
+
+**Amended 2026-12-21.** The Terminal offers Bare again (the developer reversed the 12-18 call).
+Bare, it draws a hairline at its edge in its measured ink, at the least alpha that stands 3:1 on
+the wallpaper: with no card, and a palette ground that may be see-through, an idle prompt would
+leave nothing to show where the widget is. The hairline is drawn over the pane, which fills the
+card with its own ground.
+
+**Amended 2026-12-25.** The Terminal's hairline is a switch of its own, Outline, on its edit card, for
+the card and for Bare. Until it is moved it follows the background (on while Bare, off on a card), and
+put back where that stands it follows it again. It is measured on the terminal's ground as worn, not
+on the wallpaper alone: a dark palette on a light card would swallow the card's ink.

@@ -149,16 +149,16 @@ public class GlassInkFollowsWallpaperTest {
     }
 
     @Test
-    public void aSavedCustomHoldingObsidianIsRewrittenToo() {
+    public void aSavedCustomHoldingObsidianIsRewrittenToo() throws Exception {
         storePre8();
-        SurfacePresets.saveCustom(preferences);
-        assertEquals(TERMUX_APP.GLASS_TINT_OBSIDIAN,
-            SurfacePresets.custom(preferences).values.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
+        preferences.setSurfaceCustomPreset(new org.json.JSONObject()
+            .put(TERMUX_APP.KEY_SURFACE_GLASS_TINT, TERMUX_APP.GLASS_TINT_OBSIDIAN).toString());
 
         startUp(false);
 
         assertEquals(TERMUX_APP.GLASS_TINT_SCHEME,
-            SurfacePresets.custom(preferences).values.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
+            new org.json.JSONObject(preferences.getSurfaceCustomPreset())
+                .get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
     }
 
     @Test

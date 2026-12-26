@@ -34,11 +34,6 @@ public class X11ElectronSandboxStoreTest {
         preferences.edit().remove(KEY).commit();
     }
 
-    @Test public void unknownAppIsNotRememberedYet() {
-        X11ElectronSandboxStore store = new X11ElectronSandboxStore(context);
-        assertFalse(store.needsNoSandbox("distro:debian:typora"));
-    }
-
     @Test public void aRememberedAppReadsBackAsNeedingTheFlag() {
         X11ElectronSandboxStore store = new X11ElectronSandboxStore(context);
         store.remember("distro:debian:typora");

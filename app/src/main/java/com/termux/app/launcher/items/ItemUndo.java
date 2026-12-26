@@ -68,16 +68,6 @@ public final class ItemUndo {
         notices.undoable(label, removal, () -> run(notices, offer));
     }
 
-    /** Whether an Undo is held (the notice for it may have gone). */
-    public boolean holding() {
-        return held != null;
-    }
-
-    /** Drops the held Undo: its notice's button does nothing after this. */
-    public void forget() {
-        held = null;
-    }
-
     private void run(@NonNull Notices notices, int offer) {
         Undo undo = held;
         if (undo == null || offer != offers) return;

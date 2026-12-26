@@ -4,10 +4,7 @@ package com.termux.app.terminal.extrakeys;
 public final class ExtraKeyGesturePolicy {
 
     public static final float FLIP_FRACTION = 0.30f;
-    public static final int SLIDE_MS = 160;
     public static final float END_RESISTANCE = 0.25f;
-    public static final float BUBBLE_MAX_LIFT_DP = 60f;
-
     private ExtraKeyGesturePolicy() {}
 
     public static float swipeProgress(float upPx, float fireDistancePx) {

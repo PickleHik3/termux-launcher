@@ -1,7 +1,6 @@
 package com.termux.app.fragments.settings.termux;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -28,7 +27,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
-/** The Display Input page's "Keyboard behavior" row reads and writes both orientations. */
+/** The Display Input page's "Keyboard behaviour" row reads and writes both orientations. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -53,15 +52,6 @@ public class X11DisplayKeyboardOverDisplayTest {
         Fragment fragment = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
         assertTrue(fragment instanceof X11DisplayPreferencesFragment);
         return (X11DisplayPreferencesFragment) fragment;
-    }
-
-    @Test
-    public void aFreshInstallShowsOverlay() {
-        ListPreference row = launch().findPreference(KEY);
-        assertNotNull(row);
-        assertFalse(row.isPersistent());
-        assertEquals("overlay", row.getValue());
-        assertEquals("Overlay", String.valueOf(row.getSummary()));
     }
 
     @Test

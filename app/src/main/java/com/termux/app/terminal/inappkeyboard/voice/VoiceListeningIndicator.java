@@ -37,7 +37,7 @@ import com.termux.app.terminal.inappkeyboard.FloatingKeyboardGeometry;
  * The dictation card (agreed design 1b, "Single control bar"): by default top right, under the
  * status bar, as wide as the room allows up to {@link #MAX_WIDTH_DP}, growing down from there,
  * toward the thumb, over the pane's right side. It lives in the window's content frame rather
- * than the accessory stack, so it never takes part in the keyboard's geometry passes; the room it
+ * than the keyboard's container, so it never takes part in the keyboard's geometry passes; the room it
  * may sit in is re-read from the place viewport ({@code terminal_surface_host}, the frame the
  * pane wall slides inside, so the same room on Home, Terminal and Display - ADR 0003, and above
  * the keyboard and under the status bar and the top bars) on every level update, which is cheap
@@ -577,10 +577,6 @@ public final class VoiceListeningIndicator implements VoiceCardEdit.Card {
         if (java.util.Objects.equals(spokenLanguage, next)) return;
         spokenLanguage = next;
         refreshHeader();
-    }
-
-    public void setListening() {
-        setStatus(R.string.voice_input_listening);
     }
 
     /**

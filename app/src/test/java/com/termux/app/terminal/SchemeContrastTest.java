@@ -13,6 +13,8 @@ import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.terminal.TerminalColorScheme;
 import com.termux.terminal.TerminalColors;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TextStyle;
 
 import org.junit.After;
@@ -164,6 +166,37 @@ public class SchemeContrastTest {
         prefs.setTerminalContrastLevel(TerminalContrastLevel.DEFAULT.value);
         client.refreshMaterialTerminalColorsIfNeeded();
         assertEquals(0xffffffff, foreground());
+    }
+
+    /** A new activity builds its palette before the shells the last one left are at hand. */
+    @Test
+    public void shellsFoundAfterThePaletteWasBuiltTakeIt() throws Exception {
+        FakeTerminalHost host = new FakeTerminalHost(FakeTerminalHost.testContext(),
+            FakeTerminalHost.testProperties());
+        host.preferences().setTerminalDynamicColorsEnabled(false);
+        host.preferences().setTerminalContrastLevel(TerminalContrastLevel.DEFAULT.value);
+        TermuxTerminalSessionActivityClient client =
+            new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
+        int stale = 0xff123456;
+        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = stale;
+        TerminalEmulator[] shell = new TerminalEmulator[1];
+        TerminalSession session = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 100, client) {
+            @Override public TerminalEmulator getEmulator() {
+                return shell[0];
+            }
+        };
+        shell[0] = new TerminalEmulator(session, false, 20, 5, 10, 20, 100, client);
+        assertEquals(stale, shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+
+        client.applyTerminalColors();
+        host.currentSession = session;
+        client.onServiceConnected();
+        assertEquals(0xffffffff, shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
+
+        // Colours a program set since then are its own: another connection leaves them.
+        shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] = stale;
+        client.onServiceConnected();
+        assertEquals(stale, shell[0].mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]);
     }
 
     @Test

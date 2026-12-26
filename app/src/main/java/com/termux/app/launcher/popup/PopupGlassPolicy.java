@@ -65,14 +65,6 @@ public final class PopupGlassPolicy {
     }
 
     /**
-     * Whether the popup asks for a Live picture at all: standing in the layer, with a
-     * blur to cut it at. Otherwise it is the solid card from the start.
-     */
-    public static boolean asksLive(boolean hostedInLayer, int blurDp) {
-        return hostedInLayer && blurDp > 0;
-    }
-
-    /**
      * Whether a popup stands on another glass surface: it opens from a sheet (Overview, the
      * drawer, the palette), which it always stands on, or a glass surface lies under its middle
      * once it is placed (a window, the dock, the bar, a widget). There it is a fill, not more

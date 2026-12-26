@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_sheet_title">Hinzufügen</string>
+    <string name="add_sheet_replace_title">Ersetzen durch</string>
+    <string name="add_section_widgets">Widgets</string>
+    <string name="add_section_apps">Apps</string>
+    <string name="add_section_pages">Seiten</string>
+    <string name="add_search_widgets">Widgets suchen</string>
+    <string name="add_search_apps">Apps suchen</string>
+    <string name="add_apps_no_matches">Keine Apps passen zu dieser Suche.</string>
+    <string name="add_pages_no_matches">Keine Seiten passen zu dieser Suche.</string>
+    <string name="add_nothing_fits">Hier passt nichts an diese Stelle</string>
+    <string name="add_widgets_unavailable">Widgets gehören auf Home. Öffne Home, um eines hinzuzufügen.</string>
+    <string name="add_page_home">Home-Seite</string>
+    <string name="add_page_workspace">Workspace</string>
+    <string name="widget_undo_failed">Die Anordnung konnte nicht wiederhergestellt werden</string>
+    <string name="edit_widget_background">Hintergrund</string>
+    <string name="edit_widget_card">Karte</string>
+    <string name="edit_widget_bare">Ohne Karte</string>
+</resources>

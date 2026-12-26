@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_lock">Pantalla de bloqueo</string>
+    <string name="wallpaper_picker_slot_home">Pantalla de inicio</string>
+    <string name="wallpaper_picker_back">Atrás</string>
+    <string name="wallpaper_picker_same_as_home">Igual que Inicio</string>
+    <string name="wallpaper_picker_photo">Elegir foto</string>
+    <string name="wallpaper_picker_glass_hint">Pon tu fondo de pantalla aquí para ver un cristal más vistoso.</string>
+    <string name="wallpaper_picker_recent_photo">Foto reciente %1$d</string>
+    <string name="wallpaper_picker_apply_failed">No se pudo aplicar el fondo</string>
+</resources>

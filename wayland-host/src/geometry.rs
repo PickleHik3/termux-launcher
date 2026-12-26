@@ -7,6 +7,8 @@
 //! differ by the client's buffer scale (wl_surface.set_buffer_scale, for wl_output scale) or by
 //! its viewport (wp_viewport, for fractional scale); `SurfaceMap` turns one into the other.
 
+use crate::region::{clip, Region};
+
 /// x, y, width, height.
 pub type Rect = (i32, i32, i32, i32);
 /// x, y, width, height in logical (surface) coordinates.
@@ -176,9 +178,18 @@ pub fn integer_scale_view(view: Option<(i32, i32)>, scale: f64, output_integer: 
     Some((grow(w), grow(h)))
 }
 
+/// The size a window that is not told its pane (a dialog, a fixed one) is given: its `own`, cut to
+/// the `view`, but on neither axis under the `least` its client can draw at (0: unsaid). An X11
+/// client takes any size it is given and cuts its own contents; the launcher shows a window bigger
+/// than its pane smaller.
+pub fn kept_size(own: (i32, i32), view: (i32, i32), least: (i32, i32)) -> (i32, i32) {
+    let keep = |own: i32, view: i32, least: i32| own.min(view).max(least.min(own));
+    (keep(own.0, view.0, least.0), keep(own.1, view.1, least.1))
+}
+
 /// The largest side a posted frame may have, whatever the view: below every GPU's texture limit
-/// the launcher could meet.
-pub const MAX_POST_SIDE: i32 = 4096;
+/// the launcher could meet. The launcher keeps the views it lays out bigger than their pane in it.
+pub const MAX_POST_SIDE: i32 = crate::protocol::MAX_FRAME_SIDE;
 /// The margin over the configured view size a frame may have: an eighth of the view plus this
 /// many pixels per axis. It absorbs a client still answering an older, larger configure and
 /// integer-scale rounding; anything past it is cropped, never allocated on the launcher's side.
@@ -240,59 +251,68 @@ pub enum DamageRect {
     Buffer(Rect),
 }
 
-/// The bounding rectangle in buffer pixels of what a commit damaged, at integer buffer `scale`.
+/// The buffer pixels a commit damaged, at integer buffer `scale`.
 /// None (all of it) when it cannot be told exactly: no damage given with a new buffer (taken as a
 /// careless client, not as nothing changed), surface damage through a viewport, or a buffer
 /// transform.
-pub fn buffer_damage(rects: impl IntoIterator<Item = DamageRect>, scale: i32, viewport: bool, transformed: bool) -> Option<Rect> {
+pub fn buffer_damage(rects: impl IntoIterator<Item = DamageRect>, scale: i32, viewport: bool, transformed: bool) -> Option<Region> {
     if transformed {
         return None;
     }
     let s = scale.max(1);
-    let mut out: Option<Rect> = None;
+    let mut out: Option<Region> = None;
     for r in rects {
         let r = match r {
             DamageRect::Buffer(r) => r,
             DamageRect::Surface(_) if viewport => return None,
             DamageRect::Surface(r) => (r.0.saturating_mul(s), r.1.saturating_mul(s), r.2.saturating_mul(s), r.3.saturating_mul(s)),
         };
-        if r.2 <= 0 || r.3 <= 0 {
-            continue;
+        if r.2 > 0 && r.3 > 0 {
+            out.get_or_insert(Region::EMPTY).add(r);
         }
-        out = Some(match out {
-            None => r,
-            Some(o) => crate::frame_pool::union(o, r),
-        });
     }
     out
 }
 
 /// `damage` in buffer pixels moved into the `shown` part of the buffer (x, y, width, height) and
 /// clipped to it; None stays None.
-pub fn damage_in_shown(damage: Option<Rect>, shown: Rect) -> Option<Rect> {
-    damage.map(|d| crate::frame_pool::clip((d.0 - shown.0, d.1 - shown.1, d.2, d.3), (shown.2, shown.3)))
+pub fn damage_in_shown(damage: Option<Region>, shown: Rect) -> Option<Region> {
+    damage.map(|d| d.map(|r| clip((r.0 - shown.0, r.1 - shown.1, r.2, r.3), (shown.2, shown.3))))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// A GTK file chooser through Xwayland in half a phone's width: cut to 510 px it drew its
+    /// buttons over each other.
+    #[test]
+    fn a_dialog_is_cut_to_its_view_but_not_under_its_least_size() {
+        assert_eq!(kept_size((1400, 900), (510, 1600), (1100, 600)), (1100, 900));
+        assert_eq!(kept_size((1400, 900), (1080, 700), (0, 0)), (1080, 700));
+        assert_eq!(kept_size((400, 300), (510, 1600), (300, 200)), (400, 300));
+        // A client whose least size is over the size it gave itself keeps its own.
+        assert_eq!(kept_size((400, 300), (200, 200), (900, 900)), (400, 300));
+    }
+
     #[test]
     fn commit_damage_in_buffer_pixels() {
         use DamageRect::*;
-        assert_eq!(buffer_damage([], 1, false, false), None);
-        assert_eq!(buffer_damage([Surface((1, 2, 3, 4))], 2, false, false), Some((2, 4, 6, 8)));
-        assert_eq!(buffer_damage([Buffer((1, 2, 3, 4)), Surface((10, 10, 1, 1))], 1, false, false), Some((1, 2, 10, 9)));
-        assert_eq!(buffer_damage([Buffer((1, 1, 1, 1))], 1, true, false), Some((1, 1, 1, 1)));
-        assert_eq!(buffer_damage([Surface((1, 1, 1, 1))], 1, true, false), None);
-        assert_eq!(buffer_damage([Buffer((1, 1, 1, 1))], 1, false, true), None);
-        assert_eq!(buffer_damage([Surface((0, 0, i32::MAX, i32::MAX))], 2, false, false), Some((0, 0, i32::MAX, i32::MAX)));
+        let damage = |rects: &[DamageRect], scale, viewport, transformed| buffer_damage(rects.iter().copied(), scale, viewport, transformed).map(|d| d.bounds());
+        assert_eq!(damage(&[], 1, false, false), None);
+        assert_eq!(damage(&[Surface((1, 2, 3, 4))], 2, false, false), Some((2, 4, 6, 8)));
+        assert_eq!(damage(&[Buffer((1, 2, 3, 4)), Surface((10, 10, 1, 1))], 1, false, false), Some((1, 2, 10, 9)));
+        assert_eq!(damage(&[Buffer((1, 1, 1, 1))], 1, true, false), Some((1, 1, 1, 1)));
+        assert_eq!(damage(&[Surface((1, 1, 1, 1))], 1, true, false), None);
+        assert_eq!(damage(&[Buffer((1, 1, 1, 1))], 1, false, true), None);
+        assert_eq!(damage(&[Surface((0, 0, i32::MAX, i32::MAX))], 2, false, false), Some((0, 0, i32::MAX, i32::MAX)));
     }
 
     #[test]
     fn damage_moves_into_the_shown_part() {
-        assert_eq!(damage_in_shown(Some((30, 30, 10, 10)), (20, 20, 100, 100)), Some((10, 10, 10, 10)));
-        assert_eq!(damage_in_shown(Some((0, 0, 10, 10)), (20, 20, 100, 100)), Some((0, 0, 0, 0)));
+        let moved = |r: Rect| damage_in_shown(Some(r.into()), (20, 20, 100, 100)).unwrap();
+        assert_eq!(moved((30, 30, 10, 10)), (10, 10, 10, 10).into());
+        assert!(moved((0, 0, 10, 10)).is_empty());
         assert_eq!(damage_in_shown(None, (0, 0, 5, 5)), None);
     }
 

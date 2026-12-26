@@ -64,13 +64,14 @@ final class ReadingDrawer {
         com.termux.app.statusbar.WeatherIcons.Icon sky = glyphs == null ? null : glyphs.sky();
         if (mSky == null || sky == null) return;
         boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
-        if (sky == mSkyIcon && mKit.accent == mSkyAccent && lightInk == mSkyLightInk) return;
+        int accent = mKit.keptAccent();
+        if (sky == mSkyIcon && accent == mSkyAccent && lightInk == mSkyLightInk) return;
         mSkyIcon = sky;
-        mSkyAccent = mKit.accent;
+        mSkyAccent = accent;
         mSkyLightInk = lightInk;
         mSky.set(sky, com.termux.app.statusbar.WeatherIcons.Set.FILLED,
             com.termux.app.statusbar.WeatherPalette.of(com.termux.app.statusbar.WeatherPalette.Mode.FULL,
-                mKit.accent, mKit.ink, mKit.accent));
+                accent, mKit.ink, accent));
     }
 
     /** Draws the weather's icon in {@code cell}: the sky {@code glyphs} carries, or the plain cloud. */
@@ -149,6 +150,20 @@ final class ReadingDrawer {
         mText.setTypeface(was);
         mText.setTextSize(size);
         return height;
+    }
+
+    /** The empty height at the top of that line, over its digits. */
+    private float airOverDigits() {
+        Typeface was = mText.getTypeface();
+        float size = mText.getTextSize();
+        mText.setTypeface(mKit.readingFace);
+        mText.setTextSize(mKit.sp(BarType.READING_SP));
+        mText.getFontMetrics(mMetrics);
+        mText.getTextBounds("0", 0, 1, mKit.iconBounds);
+        float air = mKit.iconBounds.top - mMetrics.ascent;
+        mText.setTypeface(was);
+        mText.setTextSize(size);
+        return Math.max(0f, air);
     }
 
     /**
@@ -564,6 +579,7 @@ final class ReadingDrawer {
     private void drawMedia(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
                            @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
         com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
+        if (state == null) state = mSampleMedia;
         if (state == null) {
             // Nothing plays: the item draws nothing. The Layout board shows its note, so the item can be found and moved.
             releaseCover();
@@ -721,11 +737,32 @@ final class ReadingDrawer {
         mClockArt = art;
     }
 
+    /**
+     * The time on its own, whole in {@code cell}: shrunk to it, and without its AM or PM where the
+     * two do not fit at the least size a reading stands at (a column of the side Dock).
+     */
+    private void drawPlainClock(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull String clock) {
+        float room = cell.width() - 2f * dp(ITEM_PAD_DP);
+        float most = mKit.sp(BarType.READING_SP);
+        if (!clock.equals(mClockWritten)) {
+            mClockWritten = clock;
+            mClockFigures = StatusClock.figures(clock);
+        }
+        String shown = tabularWidth(clock, leastPx(), mKit.readingFace) <= room ? clock : mClockFigures;
+        float fit = WordsFit.scale(tabularWidth(shown, most, mKit.readingFace), room, 1f, leastScale());
+        drawValueAt(canvas, shown, cell.centerX(),
+            cell.centerY() - wordsHeight(most * fit, mKit.readingFace) / 2f, fit);
+    }
+
+    /** The time last drawn on its own, and its figures. */
+    @NonNull private String mClockWritten = "";
+    @NonNull private String mClockFigures = "";
+
     /** One line, four cells: the time, then the date in the caption's size, centred as a pair. */
     private void drawClockDateLine(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull String clock) {
         DockClockArt art = mClockArt;
         if (art == null) {
-            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            drawPlainClock(canvas, cell, clock);
             return;
         }
         art.setTime(System.currentTimeMillis(), false);
@@ -792,12 +829,12 @@ final class ReadingDrawer {
         float faceWidth = Math.min(width, faceHeight * art.widthOverHeight());
         if (faceWidth < dp(CLOCK_FACE_LEAST_DP)) {
             // Too small for a face to read: the plain time stands in.
-            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            drawPlainClock(canvas, cell, clock);
             return;
         }
         float top = cell.centerY() - (faceHeight + gap + wordsLine) / 2f;
         mClockBox.set(cell.centerX() - faceWidth / 2f, top, cell.centerX() + faceWidth / 2f, top + faceHeight);
-        art.drawFace(canvas, mClockBox);
+        art.drawFace(canvas, mClockBox, mKit.glow);
         if (words.isEmpty()) return;
         float wordsSize = fitSize(words, width, caption, mKit.labelFace);
         String shown = mClockWords.fit(mMeasure, words, width, wordsSize, wordsSize, mKit.labelFace, FittedWords.Cut.END).shown();
@@ -837,11 +874,12 @@ final class ReadingDrawer {
                 drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
                 break;
             case CLOCK:
-                drawValue(canvas, clock, cx, cy - textHeight / 2f);
+                drawPlainClock(canvas, cell, clock);
                 break;
             case MEDIA: {
                 float pad = dp(ITEM_PAD_DP);
                 String title = glyphs == null ? "" : glyphs.mediaTitle();
+                if (title.isEmpty() && mSampleMedia != null) title = mSampleMedia.title;
                 // Nothing plays: the item draws nothing, but for its note on the Layout board.
                 if (title.isEmpty()) {
                     if (mBoard) drawIdleNote(canvas, cell);
@@ -864,11 +902,35 @@ final class ReadingDrawer {
         }
     }
 
+    /**
+     * Whether {@code block} has something to draw: Now playing with nothing playing, and a list of
+     * no notifications, keep their place and draw nothing in it.
+     */
+    boolean shows(@NonNull com.termux.app.controlbar.dock.DockBlock block, float widthDp, int lines,
+                  @Nullable ReadingGlyphs glyphs) {
+        switch (block) {
+            case MEDIA:
+                return mBoard || mSampleMedia != null
+                    || (glyphs != null && (glyphs.mediaState() != null || !glyphs.mediaTitle().isEmpty()));
+            case NOTIFICATIONS:
+                return !mNotes.items.isEmpty() || DockItemForm.of(block, widthDp, lines) != DockItemForm.Form.NOTE_LIST;
+            default:
+                return true;
+        }
+    }
+
     /** Whether this drawer draws the Layout board, where an item with nothing to show still marks its place. */
     private boolean mBoard;
 
     void setBoard(boolean board) {
         mBoard = board;
+    }
+
+    /** What Now playing shows while nothing plays: a song in the widget list's picture, null on the Dock itself. */
+    @Nullable private com.termux.app.statusbar.TopPaneMediaState mSampleMedia;
+
+    void setSampleMedia(@Nullable com.termux.app.statusbar.TopPaneMediaState sample) {
+        mSampleMedia = sample;
     }
 
     /** Now playing's note, dim, in the middle of {@code cell}: what the Layout board shows while nothing plays. */
@@ -1111,12 +1173,13 @@ final class ReadingDrawer {
         com.termux.app.statusbar.WeatherIconDrawable[] skies = mHourSkies;
         if (skies == null) return;
         boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
-        if (mHourSkiesFor == mDockWeather && mHourSkyAccent == mKit.accent && mHourSkyLightInk == lightInk) return;
+        int accent = mKit.keptAccent();
+        if (mHourSkiesFor == mDockWeather && mHourSkyAccent == accent && mHourSkyLightInk == lightInk) return;
         mHourSkiesFor = mDockWeather;
-        mHourSkyAccent = mKit.accent;
+        mHourSkyAccent = accent;
         mHourSkyLightInk = lightInk;
         com.termux.app.statusbar.WeatherPalette palette = com.termux.app.statusbar.WeatherPalette.of(
-            com.termux.app.statusbar.WeatherPalette.Mode.QUIET, mKit.accent, mKit.ink, mKit.accent);
+            com.termux.app.statusbar.WeatherPalette.Mode.QUIET, accent, mKit.ink, accent);
         for (int i = 0; i < skies.length && i < mDockWeather.hours.size(); i++) {
             skies[i].set(mDockWeather.hours.get(i).sky, com.termux.app.statusbar.WeatherIcons.Set.LINE, palette);
         }
@@ -1485,7 +1548,7 @@ final class ReadingDrawer {
                 return "";
             case MEMORY:
                 return stats == null || stats.memTotalKb <= 0 ? ""
-                    : StatusPopoverPage.gigabytes(stats.memUsedKb) + " of " + StatusPopoverPage.gigabytes(stats.memTotalKb);
+                    : StatusPopoverPage.gigabytes(stats.memUsedKb) + " / " + StatusPopoverPage.gigabytes(stats.memTotalKb);
             case BATTERY:
                 return details.batteryTenths > 0 ? StatusPopoverPage.degrees(details.batteryTenths / 10f, fahrenheit, true) : "";
             default:
@@ -1559,14 +1622,20 @@ final class ReadingDrawer {
         // Memory at 2×1 and font scale 1.3 read "76%" cut at its "%"); the pair centres on the wider
         // of the number and the meter.
         float textWidth = readingTextWidth(text);
-        float textScale = GlyphLineFit.fitScale(textWidth, room);
-        float column = Math.max(meter, textWidth * textScale);
         float thick = dp(ReadingMeter.THICK_DP);
+        // In a low cell (the top row, turned on its side) the pair keeps clear of the capsule's rim: the air
+        // over the digits stands in it, and the number shrinks if that is not enough.
+        float edge = DockMetrics.edgePx(itemNumberPx()) + dp(DockButtonRows.ITEM_AIR_DP);
+        float under = dp(ITEM_GAP_DP) + thick;
+        float overDigits = airOverDigits();
+        float textScale = Math.min(GlyphLineFit.fitScale(textWidth, room), GlyphLineFit.fitScale(
+            textHeight() - overDigits, cell.height() - 2f * edge - under));
+        float column = Math.max(meter, textWidth * textScale);
         float textHeight = textHeight() * textScale;
         float left = cell.centerX() - (glyph + gap + column) / 2f;
         float cy = cell.centerY();
         drawItemGlyph(canvas, block, left + glyph / 2f, cy, glyph, glyphs);
-        float top = cy - (textHeight + dp(ITEM_GAP_DP) + thick) / 2f;
+        float top = Math.min(cy - (textHeight + under) / 2f, cell.bottom - edge - under - textHeight);
         float meterLeft = left + glyph + gap;
         drawWords(canvas, text, meterLeft, top, mKit.sp(BarType.READING_SP) * textScale, mKit.readingFace, mKit.ink,
             Paint.Align.LEFT);

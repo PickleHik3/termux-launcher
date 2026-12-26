@@ -26,18 +26,10 @@ public final class TerminalHintSurface {
 
     private TerminalHintSurface() {}
 
-    /** Alpha a hint settles at: enough to read, not enough to hide the transcript behind it. */
-    public static final float REST_ALPHA = 0.94f;
     /**
-     * Flat material, so the fill and the hairline are the whole surface. Near opaque: at 224 the
-     * transcript's glyphs still read through the card beside its own words, and a line of the
-     * legend with a URL showing between its letters looked like two things drawn on one spot.
-     */
-    private static final int SURFACE_ALPHA = 246;
-    /**
-     * The same material for a panel that is worked in rather than read past: the session prompts and
-     * the search bar carry a field, a list and the answer the user is about to give, and at a hint's
-     * alpha the transcript's own glyphs came through the rows and made both hard to read.
+     * Near opaque: the session prompts and the search bar carry a field, a list and the answer the
+     * user is about to give, and any thinner the transcript's own glyphs came through the rows and
+     * made both hard to read.
      */
     private static final int WORKING_SURFACE_ALPHA = 250;
     private static final int OUTLINE_ALPHA = 70;
@@ -73,24 +65,6 @@ public final class TerminalHintSurface {
         float minimum = MIN_FREE_CORNER_DP * density;
         float free = Math.min(Math.max(minimum, terminalRadiusPx), MAX_FREE_CORNER_DP * density);
         return heightPx > 0 ? Math.min(free, heightPx / 2f) : free;
-    }
-
-    /**
-     * @param topStartRadiusPx the terminal's own radius where the hint's leading top corner sits on
-     *     it, or 0 where the hint hangs clear of that corner.
-     * @param topEndRadiusPx the same for the trailing top corner.
-     * @param free where the hint leaves the terminal's edge, from
-     *     {@link #freeCornerRadiusPx}.
-     */
-    @NonNull
-    public static GradientDrawable background(@NonNull Context context, float topStartRadiusPx,
-                                              float topEndRadiusPx, float free) {
-        // top-left, top-right, bottom-right, bottom-left (x and y per corner)
-        return shape(context, SURFACE_ALPHA, new float[]{
-            topStartRadiusPx, topStartRadiusPx,
-            topEndRadiusPx, topEndRadiusPx,
-            free, free,
-            free, free});
     }
 
     /**

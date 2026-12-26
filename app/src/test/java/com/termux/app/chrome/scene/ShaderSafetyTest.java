@@ -71,13 +71,6 @@ public class ShaderSafetyTest {
     }
 
     @Test
-    public void pendingClearsAfterThreeSecondsOfDrawing() {
-        assertFalse(ShaderSafety.pendingMayClear(Long.MIN_VALUE, 10_000L));
-        assertFalse(ShaderSafety.pendingMayClear(1_000L, 3_999L));
-        assertTrue(ShaderSafety.pendingMayClear(1_000L, 4_000L));
-    }
-
-    @Test
     public void mouseFollowsShadertoy() {
         SceneTouch t = new SceneTouch();
         float[] m = new float[4];

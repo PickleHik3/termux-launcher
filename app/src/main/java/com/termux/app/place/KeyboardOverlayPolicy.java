@@ -4,19 +4,15 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
-import com.termux.app.place.PlaceLayout.KeyboardMode;
 
 /**
  * When an open keyboard floats over the place instead of shrinking it, and what that does to the
  * geometry underneath.
  *
- * <p>Two places are floated over. The Linux display draws a screen of its own, at a size the guest
- * chose, and has nothing to reflow — taking room away from it scales the whole picture rather than
- * giving the keyboard somewhere to go; it is the one place where this is a choice. The home place
- * is a fixed field of cells, and every widget in it is laid out against that field: a keyboard that
- * took room from it would move and re-cut every widget on the way in and again on the way out, so
- * it always floats there, whatever is stored. Everywhere else the content is text that wants the
- * room, so the keyboard takes it, and a stored overlay is ignored rather than obeyed.
+ * <p>Home is floated over. It is a fixed field of cells, and every widget in it is laid out against
+ * that field: a keyboard that took room from it would move and re-cut every widget on the way in and
+ * again on the way out. Everywhere else the content is text that wants the room, so the keyboard
+ * takes it.
  *
  * <p>A floating keyboard is the exception on every place, the terminal included: it is a frame the
  * user has moved somewhere of their own choosing, so it is over the content by definition and
@@ -30,59 +26,12 @@ public final class KeyboardOverlayPolicy {
 
     /** Whether an open keyboard floats over the place on screen rather than shrinking it. */
     public static boolean overlays(@NonNull PageKind place, @NonNull PlaceLayout layout) {
-        if (layout.keyboardForm == KeyboardForm.FLOATING) return true;
-        if (place == PageKind.HOME) return true;
-        return place == PageKind.DISPLAY && layout.keyboardMode == KeyboardMode.OVERLAY;
-    }
-
-    /**
-     * The place a keyboard question is asked of, derived from what is in front now: the display's
-     * place is the Terminal with a display window in front of it, so a committed
-     * {@link PageKind#DISPLAY} stands only while that window is the one in front. Whatever
-     * left it unrecorded (a window closed, another window brought forward, the display gone), the
-     * answer is the terminal's again, and the stored Overlay/Resize choice, which is the display's
-     * alone, is not read. Only a stale display is demoted: arriving at one is the settle's to
-     * commit, never a pass mid-slide.
-     */
-    @NonNull
-    public static PageKind keyboardPlace(@NonNull PageKind committed,
-                                             boolean displayWindowInFront) {
-        return committed == PageKind.DISPLAY && !displayWindowInFront
-            ? PageKind.TERMINAL : committed;
-    }
-
-    /** {@link #overlays(PageKind, PlaceLayout)} for the place {@link #keyboardPlace} derives. */
-    public static boolean overlays(@NonNull PageKind committed, boolean displayWindowInFront,
-                                   @NonNull PlaceLayout layout) {
-        return overlays(keyboardPlace(committed, displayWindowInFront), layout);
-    }
-
-    /** Read once: {@code Element.values()} copies its array on every call. */
-    private static final Element[] ELEMENTS = Element.values();
-
-    /**
-     * Whether the content behind an overlaying keyboard's bed runs under the whole of it, top to
-     * bottom: true while no band stands over the keyboard along the bottom. The bands over it
-     * take their room at rest, below the content, and the keyboard rises from the top of them, so
-     * the strip of bed in front of their rest room has the wallpaper behind it, not the content.
-     * Bands standing under the keyboard stay under its bed and leave the content reaching it.
-     * Allocates nothing: asked on every keyboard material pass.
-     */
-    public static boolean contentUnderWholeBed(@NonNull PlaceLayout layout) {
-        for (Element element : ELEMENTS) {
-            if (EdgeStackPolicy.claimsBand(layout, element)
-                && EdgeStackPolicy.edgeOf(layout, element) == PlaceLayout.Edge.BOTTOM
-                && !EdgeStackPolicy.standsUnderKeyboard(layout, element))
-                return false;
-        }
-        return true;
+        return layout.keyboardForm == KeyboardForm.FLOATING || place == PageKind.HOME;
     }
 
     /**
      * Whether a move from {@code from} to {@code to} changes whether the keyboard floats, and so
-     * the room the content keeps: the pass that settles the move has to lay the content out again
-     * even when no slide held it, as when the display window goes off the Terminal and a
-     * terminal window takes its place.
+     * the room the content keeps: the pass that settles the move has to lay the content out again.
      */
     public static boolean changesBetween(@NonNull PageKind from, @NonNull PageKind to,
                                          @NonNull PlaceLayout layout) {
@@ -90,7 +39,7 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * How far the content root reaches past the top of the accessory stack: the keyboard's own
+     * How far the content root reaches past the top of the keyboard's container: the keyboard's own
      * height while it floats, and nothing at all otherwise.
      *
      * <p>Applied as a negative bottom margin on the content root, this hands back exactly the room
@@ -105,7 +54,7 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * How far the content root reaches past the top of the accessory stack once the dock is
+     * How far the content root reaches past the top of the keyboard's container once the dock is
      * counted too: on a Home page, where the dock floats over the grid, the whole stack and the
      * margin under it, so the widget grid keeps its full height and the dock and the keyboard draw
      * over it; everywhere else the keyboard's share alone, as {@link #contentOverlapPx} says.
@@ -145,34 +94,6 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * Where the dock's top stands on screen with no system keyboard under it, given the bottom of
-     * the accessory stack as the next layout leaves it ({@code stackBottomPx}) and how far a
-     * system keyboard has pushed the stack up ({@code imePushPx}). Home floats are laid out above
-     * this: the system keyboard, like the in-app one, is no resize of their room.
-     */
-    public static int homeDockRestTopPx(int stackBottomPx, int dockPx, int imePushPx) {
-        return stackBottomPx + Math.max(0, imePushPx) - Math.max(0, dockPx);
-    }
-
-    /**
-     * The band at the bottom of the widget pane the dock takes at rest (#104): on a Home page,
-     * where the content reaches under the whole stack ({@link #overlapPx}) and the dock floats over
-     * the grid, the dock's rows ({@code dockRestPx}, what the dock's layout reports for them, a
-     * bottom status band included) and the edge gap under them; the grid's rows end above it.
-     * Zero on the Terminal half, whose content already ends at the stack's top, and zero with no
-     * dock rows on screen.
-     *
-     * <p>The rest height, not the stack's: a keyboard, the system's or the in-app one, still floats
-     * over the grid with the dock riding on it, so it never re-cuts a widget on its way in or out.
-     * With the dock the same on both halves the last row stands in the same place either side of
-     * the seam.
-     */
-    public static int homeGridDockReservePx(boolean dockOverlays, int dockRestPx, int edgeGapPx) {
-        if (!dockOverlays || dockRestPx <= 0) return 0;
-        return dockRestPx + Math.max(0, edgeGapPx);
-    }
-
-    /**
      * The top of what covers Home from below while a keyboard is up, on screen, or -1 while none
      * is: the keyboard's true top, since the dock no longer rides it on Home
      * ({@link HomeKeyboardCover}). For the in-app keyboard ({@code inAppKeyboardShown}) it is the
@@ -204,14 +125,14 @@ public final class KeyboardOverlayPolicy {
     }
 
     /**
-     * The room the chrome takes from the content: the accessory stack and the margin below it, less
+     * The room the chrome takes from the content: the keyboard's container and the margin below it, less
      * whatever the overlay hands back. This is what the content root is measured from, so a pass
      * that leaves it where it was is a pass the terminal and the display never have to hear about.
      */
-    public static int contentReservationPx(int accessoryStackHeightPx, int accessoryBottomMarginPx,
+    public static int contentReservationPx(int keyboardHostHeightPx, int keyboardHostMarginPx,
                                            int contentOverlapPx) {
-        return Math.max(0, Math.max(0, accessoryStackHeightPx)
-            + Math.max(0, accessoryBottomMarginPx)
+        return Math.max(0, Math.max(0, keyboardHostHeightPx)
+            + Math.max(0, keyboardHostMarginPx)
             - Math.max(0, contentOverlapPx));
     }
 

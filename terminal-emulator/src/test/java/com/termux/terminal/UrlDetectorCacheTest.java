@@ -42,19 +42,6 @@ public class UrlDetectorCacheTest {
     }
 
     @Test
-    public void streamingANewLineAtTheBottomRescansOnlyThatLine() {
-        streamLines(0, 20);
-        visible();
-
-        streamLines(20, 1);
-        List<UrlDetector.UrlSpan> spans = visible();
-
-        assertEquals(1, mCache.mScannedGroups);
-        assertEquals(1, mCache.mScannedLines);
-        assertEquals("https://example.com/20", spans.get(spans.size() - 1).url);
-    }
-
-    @Test
     public void anUnchangedScreenRescansNothing() {
         streamLines(0, 20);
         visible();

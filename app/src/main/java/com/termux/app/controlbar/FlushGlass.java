@@ -35,11 +35,26 @@ final class FlushGlass extends DrawableWrapper {
         mBottomPx = Math.max(0, bottomPx);
     }
 
+    private int mCutTopPx;
+    private int mCutBottomPx;
+
+    /**
+     * Ends the glass {@code topPx} and {@code bottomPx} short of where it reaches (below 0: past it),
+     * its rim with it: a sheet that draws in towards the bar it joins. Compares first; the glass is
+     * not made again.
+     */
+    void cut(int topPx, int bottomPx) {
+        if (topPx == mCutTopPx && bottomPx == mCutBottomPx) return;
+        mCutTopPx = topPx;
+        mCutBottomPx = bottomPx;
+        onBoundsChange(getBounds());
+    }
+
     @Override
     protected void onBoundsChange(@NonNull Rect bounds) {
         Drawable glass = getDrawable();
         if (glass == null) return;
-        glass.setBounds(bounds.left - mLeftPx, bounds.top - mTopPx, bounds.right + mRightPx,
-            bounds.bottom + mBottomPx);
+        glass.setBounds(bounds.left - mLeftPx, bounds.top - mTopPx + mCutTopPx, bounds.right + mRightPx,
+            bounds.bottom + mBottomPx - mCutBottomPx);
     }
 }

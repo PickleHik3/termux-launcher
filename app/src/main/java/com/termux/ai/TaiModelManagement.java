@@ -170,11 +170,6 @@ public final class TaiModelManagement {
     }
 
     @NonNull
-    public JSONObject importModelDocument(@NonNull Uri uri, @Nullable String modelId) throws JSONException {
-        return new TaiModelImporter(manager.appContext, manager.modelStore).importDocument(uri, modelId);
-    }
-
-    @NonNull
     public TaiModelImporter.DocumentMetadata modelDocumentMetadata(@NonNull Uri uri) {
         return new TaiModelImporter(manager.appContext, manager.modelStore).readMetadata(uri);
     }

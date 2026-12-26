@@ -81,28 +81,32 @@ public final class ShaderEditorLogic {
         }
     }
 
-    /** One tile slot of the Shader list. */
+    /** One tile of the Shader list. */
     public static final class Slot {
-        public static final int USER = 0, EXAMPLES_HEADING = 1, EXAMPLE = 2;
-        public final int kind;
-        /** Index into the user shaders or the examples; -1 for the heading. */
+        /** Whether it is one of the app's own shaders. */
+        public final boolean bundled;
+        /** Index into the user's shaders or the app's. */
         public final int index;
 
-        Slot(int kind, int index) {
-            this.kind = kind;
+        Slot(boolean bundled, int index) {
+            this.bundled = bundled;
             this.index = index;
         }
     }
 
-    /** The list's order: the user's shaders, then the "Examples" heading and the examples (none, no heading). */
+    /**
+     * The row's order: the one in use, then the user's shaders, then the app's.
+     *
+     * @param ownInUse     the user's shader in use, or -1
+     * @param bundledInUse the app's shader in use, or -1
+     */
     @NonNull
-    public static List<Slot> listOrder(int userCount, int exampleCount) {
+    public static List<Slot> listOrder(int ownCount, int bundledCount, int ownInUse, int bundledInUse) {
         List<Slot> out = new java.util.ArrayList<>();
-        for (int i = 0; i < userCount; i++) out.add(new Slot(Slot.USER, i));
-        if (exampleCount > 0) {
-            out.add(new Slot(Slot.EXAMPLES_HEADING, -1));
-            for (int i = 0; i < exampleCount; i++) out.add(new Slot(Slot.EXAMPLE, i));
-        }
+        if (ownInUse >= 0) out.add(new Slot(false, ownInUse));
+        if (bundledInUse >= 0) out.add(new Slot(true, bundledInUse));
+        for (int i = 0; i < ownCount; i++) if (i != ownInUse) out.add(new Slot(false, i));
+        for (int i = 0; i < bundledCount; i++) if (i != bundledInUse) out.add(new Slot(true, i));
         return out;
     }
 

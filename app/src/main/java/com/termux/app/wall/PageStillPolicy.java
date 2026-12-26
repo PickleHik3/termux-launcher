@@ -23,31 +23,6 @@ public final class PageStillPolicy {
 
     private PageStillPolicy() {}
 
-    /** What a page's cell shows. */
-    public enum Shows {
-        /** The kind's view itself: the page its binding is on, the view ready to show it. */
-        LIVE,
-        /** The page's last picture, kept from when it was last live. */
-        PICTURE,
-        /** A card: the page's name over its kind's icon. */
-        CARD,
-        /** Nothing of its own: the bound page is in front and its view is down, so the view's empty state is all there is. */
-        NONE
-    }
-
-    /**
-     * What page {@code pageId} shows, with its kind's view bound to {@code boundPageId} (-1: to
-     * none) and {@code ready} to show it (built, or for the display: running).
-     *
-     * @param hasPicture the page has a picture kept from when it was last live
-     */
-    @NonNull
-    public static Shows shows(int pageId, int boundPageId, boolean ready, boolean hasPicture) {
-        if (ready && pageId == boundPageId) return Shows.LIVE;
-        if (hasPicture) return Shows.PICTURE;
-        return pageId == boundPageId ? Shows.NONE : Shows.CARD;
-    }
-
     /**
      * The page whose picture a binding takes as it moves from {@code boundPageId} to
      * {@code nextPageId}: the page it leaves, which stops being live here; -1 when the binding
@@ -85,11 +60,6 @@ public final class PageStillPolicy {
             return mByPage.get(pageId);
         }
 
-        /** Whether page {@code pageId} has a picture to show in its still. */
-        public boolean has(int pageId) {
-            return mByPage.containsKey(pageId);
-        }
-
         /**
          * Keep {@code picture} as page {@code pageId}'s (null forgets it: the page is live
          * again).
@@ -122,21 +92,5 @@ public final class PageStillPolicy {
             return dropped;
         }
 
-        /**
-         * Let go of every picture: the view that took them goes for good.
-         *
-         * @return the pictures let go of
-         */
-        @NonNull
-        public List<P> clear() {
-            List<P> dropped = new ArrayList<>(mByPage.values());
-            mByPage.clear();
-            return dropped;
-        }
-
-        /** How many pages have a picture kept. */
-        public int size() {
-            return mByPage.size();
-        }
     }
 }

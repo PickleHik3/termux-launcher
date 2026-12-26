@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.store.InstalledPackageVersion;
+import com.termux.app.store.TlstoreInstaller;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.File;
@@ -11,13 +12,15 @@ import java.io.File;
 /**
  * Whether the patched {@code libEGL_mesa.so.0} that tlstore's {@code mesa-wayland-egl} item
  * installs can be used. The item puts the library and a {@code MESA_VERSION} line (the Termux
- * {@code mesa} package version it was built from) in {@link #DIR_PATH}; it is used only while
- * that version names the same Mesa release as the installed one: the {@code Version:} of package
- * {@code mesa} in dpkg's status file, else the {@code %VERSION%} of the pacman local database
- * entry whose {@code %NAME%} is {@code mesa}. Only the upstream release is compared (epoch and
- * package revision dropped): the library must match Mesa's release, while the package revision
- * differs between package managers ({@code 26.3.1-0} on pacman, {@code 26.3.1-1} on apt).
- * {@link #resolve} is pure; {@link #check} reads the files.
+ * {@code mesa} package version it was built from) in {@link #DIR_PATH}. The library loads the
+ * driver library named after its own release ({@link #driverLibrary}). An item that carries that
+ * one too works beside any installed {@code mesa}, which it still needs for the files that lead
+ * apps to Mesa. An older item takes the driver from the installed {@code mesa}, so it is used only
+ * while both name the same Mesa release: the {@code Version:} of package {@code mesa} in dpkg's
+ * status file, else the {@code %VERSION%} of the pacman local database entry whose
+ * {@code %NAME%} is {@code mesa}. Only the upstream release is compared (epoch and package
+ * revision dropped): the package revision differs between package managers ({@code 26.3.1-0} on
+ * pacman, {@code 26.3.1-1} on apt). {@link #resolve} is pure; {@link #check} reads the files.
  */
 public final class MesaWaylandOverlay {
 
@@ -29,6 +32,9 @@ public final class MesaWaylandOverlay {
      * to the Wayland display: the ICD file naming it. Items from before it carry none.
      */
     public static final String VULKAN_ICD_PATH = DIR_PATH + "/share/vulkan/icd.d/freedreno_icd.aarch64.json";
+
+    /** The Mesa release of the store's first item with its own driver library: from it on, any Mesa fits. */
+    static final String OWN_DRIVER_SINCE = "26.3.3";
 
     public enum State { USE, MISSING, MISMATCH, NO_MESA }
 
@@ -83,19 +89,41 @@ public final class MesaWaylandOverlay {
     @NonNull
     public static Answer resolveVersion(boolean libPresent, @Nullable String overlayVersion,
                                         @Nullable String mesa, @NonNull String libDir) {
-        return resolveVersion(libPresent, overlayVersion, mesa, libDir, null);
+        return resolveVersion(libPresent, overlayVersion, false, mesa, libDir, null);
     }
 
-    /** As above; {@code vulkanIcd} is the overlay's Turnip ICD file when it has one. */
+    /**
+     * As above; {@code ownDriver} is whether the overlay carries its {@link #driverLibrary}, and
+     * {@code vulkanIcd} its Turnip ICD file when it has one.
+     */
     @NonNull
     public static Answer resolveVersion(boolean libPresent, @Nullable String overlayVersion,
-                                        @Nullable String mesa, @NonNull String libDir,
+                                        boolean ownDriver, @Nullable String mesa, @NonNull String libDir,
                                         @Nullable String vulkanIcd) {
         String overlay = firstLine(overlayVersion);
         if (!libPresent || overlay.isEmpty()) return new Answer(State.MISSING, null, null, null);
         if (mesa == null) return new Answer(State.NO_MESA, null, overlay, null);
-        if (!upstreamVersion(mesa).equals(upstreamVersion(overlay))) return new Answer(State.MISMATCH, null, overlay, mesa);
+        if (!ownDriver && !upstreamVersion(mesa).equals(upstreamVersion(overlay)))
+            return new Answer(State.MISMATCH, null, overlay, mesa);
         return new Answer(State.USE, libDir, overlay, mesa, vulkanIcd);
+    }
+
+    /** The file name of the driver library the overlay's EGL library loads, for its {@code MESA_VERSION}. */
+    @NonNull
+    static String driverLibrary(@Nullable String overlayVersion) {
+        return "libgallium-" + upstreamVersion(firstLine(overlayVersion)) + ".so";
+    }
+
+    /**
+     * Whether the store's item, listed at {@code listed} (say {@code 26.3.3+tl.7}), would answer USE
+     * beside the installed {@code mesa}: any one for an item with its own driver, else the same release.
+     */
+    public static boolean listedFits(@Nullable String listed, @Nullable String mesa) {
+        if (listed == null || mesa == null) return false;
+        int plus = listed.indexOf('+');
+        String release = upstreamVersion(plus > 0 ? listed.substring(0, plus) : listed);
+        return release.equals(upstreamVersion(mesa))
+            || release.matches("[0-9]+(\\.[0-9]+)*") && !TlstoreInstaller.isNewerVersion(OWN_DRIVER_SINCE, release);
     }
 
     /** The {@code Version:} of package {@code mesa} in dpkg status text, or null. */
@@ -122,7 +150,8 @@ public final class MesaWaylandOverlay {
         File dir = new File(DIR_PATH);
         boolean lib = new File(dir, "lib/libEGL_mesa.so.0").isFile();
         String icd = new File(VULKAN_ICD_PATH).isFile() ? VULKAN_ICD_PATH : null;
-        return resolveVersion(lib, InstalledPackageVersion.firstLine(new File(dir, "MESA_VERSION")),
+        String version = InstalledPackageVersion.firstLine(new File(dir, "MESA_VERSION"));
+        return resolveVersion(lib, version, new File(LIB_DIR_PATH, driverLibrary(version)).isFile(),
             InstalledPackageVersion.installed("mesa"), LIB_DIR_PATH, icd);
     }
 

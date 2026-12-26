@@ -176,11 +176,6 @@ public final class InstallUi {
             if (!name.contentEquals(label.getText())) label.setText(name);
         }
 
-        /** Only the value: the bars keep what they drew. */
-        public void setText(@NonNull String text) {
-            if (!text.contentEquals(value.getText())) value.setText(text);
-        }
-
         /** The bars' colour: the primary by default; a warning or error tone for a reading that is. */
         public void setColor(@ColorInt int color) {
             bars.setColor(color);
@@ -318,6 +313,7 @@ public final class InstallUi {
         }
         switch (failure) {
             case NO_NETWORK: return new int[] {R.string.install_fail_network_title, R.string.install_fail_network};
+            case SERVER: return new int[] {R.string.install_fail_server_title, R.string.install_fail_server};
             case NO_SPACE: return new int[] {R.string.install_fail_space_title, R.string.install_fail_space};
             case LOCKED: return new int[] {R.string.install_fail_locked_title, R.string.install_fail_locked};
             case NOT_FOUND: return new int[] {R.string.install_fail_not_found_title, R.string.install_fail_not_found};

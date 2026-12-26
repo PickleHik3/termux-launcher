@@ -1,9 +1,13 @@
 //! The few ANativeWindow calls the presenter needs (libandroid, API 26).
 
+use std::hash::{BuildHasher, Hasher};
 use std::os::raw::{c_int, c_void};
 use std::time::Instant;
 
-use crate::geometry::Rect;
+use crate::buffer_age::BufferAges;
+use crate::region::Region;
+
+use super::surface_ndk::ARect;
 
 #[repr(C)]
 pub struct ANativeWindow {
@@ -19,14 +23,6 @@ struct ANativeWindowBuffer {
     format: i32,
     bits: *mut c_void,
     reserved: [u32; 6],
-}
-
-#[repr(C)]
-pub(super) struct ARect {
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
 }
 
 pub const WINDOW_FORMAT_RGBA_8888: i32 = 1;
@@ -121,6 +117,7 @@ pub fn trace_counter(prefix: &str, id: Option<i64>, value: i64) {
 pub struct NativeWindow {
     ptr: *mut ANativeWindow,
     geometry: (i32, i32),
+    ages: BufferAges,
 }
 
 // The window is created on the JNI thread and then only touched by the compositor thread.
@@ -142,7 +139,9 @@ impl NativeWindow {
         if ptr.is_null() {
             None
         } else {
-            Some(NativeWindow { ptr, geometry: (0, 0) })
+            // Std's hasher keys are the random number at hand.
+            let number = std::collections::hash_map::RandomState::new().build_hasher().finish() as u32;
+            Some(NativeWindow { ptr, geometry: (0, 0), ages: BufferAges::new(number) })
         }
     }
 
@@ -152,10 +151,9 @@ impl NativeWindow {
     }
 
     /// Posts a `width` x `height` frame that `fill` draws: it gets the locked RGBA_8888 buffer,
-    /// its stride in bytes, the size it may draw (never more than asked) and the rectangle it must
-    /// draw at least. `damage` is what changed since the last frame, None for all of it: the
-    /// Surface copies the rest back from the frame before when it can, else asks for everything.
-    pub fn post_with(&mut self, width: i32, height: i32, damage: Option<Rect>, fill: impl FnOnce(&mut [u8], usize, (usize, usize), Rect)) -> Result<PostTiming, i32> {
+    /// its stride in bytes, the size it may draw (never more than asked) and the rectangles it must
+    /// draw at least. `damage` is what changed since the last frame, None for all of it.
+    pub fn post_with(&mut self, width: i32, height: i32, damage: Option<Region>, fill: impl FnOnce(&mut [u8], usize, (usize, usize), &Region)) -> Result<PostTiming, i32> {
         let start = Instant::now();
         unsafe {
             let lock_span = TraceSection::begin(b"Wl.lock\0");
@@ -176,12 +174,9 @@ impl NativeWindow {
                 bits: std::ptr::null_mut(),
                 reserved: [0; 6],
             };
-            let all = ARect { left: 0, top: 0, right: width, bottom: height };
-            let mut dirty = match damage {
-                Some(d) => ARect { left: d.0, top: d.1, right: d.0 + d.2, bottom: d.1 + d.3 },
-                None => all,
-            };
-            let rc = ANativeWindow_lock(self.ptr, &mut buf, &mut dirty);
+            // Locked whole whatever the damage: for a part the Surface copies the rest back from the
+            // frame before, which costs as much as drawing it (`buffer_age`).
+            let rc = ANativeWindow_lock(self.ptr, &mut buf, std::ptr::null_mut());
             if rc != 0 {
                 return Err(rc);
             }
@@ -193,9 +188,8 @@ impl NativeWindow {
                 let h = height.min(buf.height).max(0) as usize;
                 let dst_stride = buf.stride as usize * 4;
                 let dst = std::slice::from_raw_parts_mut(buf.bits as *mut u8, dst_stride * buf.height as usize);
-                // What the Surface says must be drawn, which may be more than the damage.
-                let copy = crate::frame_pool::clip((dirty.left, dirty.top, dirty.right - dirty.left, dirty.bottom - dirty.top), (w as i32, h as i32));
-                fill(dst, dst_stride, (w, h), copy);
+                let copy = self.ages.next(dst, dst_stride, (w as i32, h as i32), damage);
+                fill(dst, dst_stride, (w, h), &copy);
             }
             drop(copy_span);
             let copy_us = copy_start.elapsed().as_micros() as u64;

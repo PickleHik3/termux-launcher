@@ -15,6 +15,9 @@ import java.util.List;
  * groups, what changes Home first and the rest after a divider. Widgets opens the widget
  * picker straight over Home, without edit mode's Add sheet; Float terminal opens a terminal as a
  * Float on the Home page in view, its glass over the widgets beneath.
+ *
+ * <p>While Home's layout is locked ({@link HomeLayoutLock}) Unlock Home stands in Widgets' place:
+ * a widget could not land, and the lock's notice sends the person here to unlock.
  */
 public final class HomeHoldMenu {
 
@@ -26,6 +29,8 @@ public final class HomeHoldMenu {
         EDIT,
         /** Opens the widget picker over the Home page in view; a picked widget lands on it. */
         ADD_WIDGET,
+        /** Unlocks Home's layout; only while it is locked. */
+        UNLOCK_LAYOUT,
         /** Opens edit mode with the wallpaper selected and its card up. */
         WALLPAPER,
         /** Opens a terminal as a Float on the Home page in view, focused. */
@@ -38,6 +43,7 @@ public final class HomeHoldMenu {
     public interface Actions {
         void edit();
         void addWidget();
+        void unlockLayout();
         void wallpaper();
         void floatTerminal();
         void settings();
@@ -46,10 +52,13 @@ public final class HomeHoldMenu {
     private static final List<Row> ROWS = Collections.unmodifiableList(
         Arrays.asList(Row.EDIT, Row.ADD_WIDGET, Row.WALLPAPER, Row.FLOAT_TERMINAL, Row.SETTINGS));
 
-    /** The rows, top to bottom. */
+    private static final List<Row> LOCKED_ROWS = Collections.unmodifiableList(
+        Arrays.asList(Row.EDIT, Row.UNLOCK_LAYOUT, Row.WALLPAPER, Row.FLOAT_TERMINAL, Row.SETTINGS));
+
+    /** The rows, top to bottom, while Home's layout is {@code locked} or not. */
     @NonNull
-    public static List<Row> rows() {
-        return ROWS;
+    public static List<Row> rows(boolean locked) {
+        return locked ? LOCKED_ROWS : ROWS;
     }
 
     /** Whether a divider stands above {@code row}: it opens the second group, the non-Home rows. */
@@ -62,6 +71,7 @@ public final class HomeHoldMenu {
         switch (row) {
             case EDIT: actions.edit(); break;
             case ADD_WIDGET: actions.addWidget(); break;
+            case UNLOCK_LAYOUT: actions.unlockLayout(); break;
             case WALLPAPER: actions.wallpaper(); break;
             case FLOAT_TERMINAL: actions.floatTerminal(); break;
             case SETTINGS:

@@ -16,7 +16,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
  * Slides a modal sheet's card in and out in {@link ModalSheetMotion#OPEN_CLOSE_MS}, which the
  * stock {@link BottomSheetBehavior} settle cannot be told to do. One per sheet: it drives the
  * card's translationY between {@code travel} (the card off the bottom of its parent) and 0, and
- * the sheet's {@link Frame} sets what follows it (the dim, Home's cover of the nav band). The
+ * the sheet's {@link Frame} sets what follows it (the dim). The
  * behavior stays expanded and keeps the drag; only an open from a state other than expanded needs
  * {@link #armExpanded}. The animator follows the system animator scale, so with animations off the
  * slide jumps to its end and {@code onEnd} still runs.
@@ -92,11 +92,6 @@ public final class ModalSheetSlide {
             out, onEnd);
     }
 
-    /** Stops where it is, without running {@code onEnd}. */
-    public void cancel() {
-        stop();
-    }
-
     /** Jumps to the end of the running slide, and runs its {@code onEnd}. */
     public void end() {
         if (animator.isStarted()) animator.end();
@@ -140,6 +135,8 @@ public final class ModalSheetSlide {
         fresh.setSkipCollapsed(current.getSkipCollapsed());
         fresh.setFitToContents(current.isFitToContents());
         fresh.setDraggable(current.isDraggable());
+        // Zero on a behavior built in code: the slowest slip down would count as a fling and hide.
+        fresh.setSignificantVelocityThreshold(current.getSignificantVelocityThreshold());
         if (!current.isFitToContents()) fresh.setExpandedOffset(current.getExpandedOffset());
         fresh.addBottomSheetCallback(callback);
         current.removeBottomSheetCallback(callback);

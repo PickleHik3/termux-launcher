@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_picker_title">Ajouter un widget</string>
+    <string name="widget_picker_close">Fermer le sélecteur de widgets</string>
+    <string name="widget_picker_loading">Chargement des widgets…</string>
+    <string name="widget_picker_empty">Aucun widget disponible</string>
+    <string name="widget_picker_grid_full_title">La grille est pleine</string>
+    <string name="widget_picker_grid_full">Aucun widget ne tient dans la grille.</string>
+    <string name="widget_picker_no_room_on_page">Pas de place sur cette page. Maintenez le widget pour le placer sur une autre.</string>
+    <string name="widget_picker_card_span">%1$d × %2$d cases</string>
+    <string name="widget_picker_card_span_minimum">%1$d × %2$d cases · minimum %3$d × %4$d</string>
+    <string name="widget_picker_card_description">%1$s, %2$s, maintenez pour le placer sur une page</string>
+    <string name="widget_picker_card_description_too_big">%1$s, %2$s, trop grand pour cette grille</string>
+</resources>

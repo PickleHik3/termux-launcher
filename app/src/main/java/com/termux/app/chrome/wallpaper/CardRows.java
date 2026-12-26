@@ -43,15 +43,28 @@ public interface CardRows {
     /** A label and its switch in the end column, added to {@code group}; returns the switch. */
     @NonNull CompoundButton switchRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes);
 
+    /** As above, for a label already in words. */
+    @NonNull CompoundButton switchRow(@NonNull Context context, @NonNull LinearLayout group, @NonNull CharSequence words);
+
+    /**
+     * A door that shows what it opens: its label, the value muted at the end, then ›. The label
+     * keeps its width and a long value is cut. Returns the value ({@link #showValue}).
+     */
+    @NonNull TextView valueDoor(@NonNull Context context, @NonNull LinearLayout group, @NonNull CharSequence words,
+                                @NonNull View.OnClickListener open);
+
+    /** What a {@link #valueDoor} shows, and says after its label. */
+    void showValue(@NonNull TextView value, @NonNull CharSequence words);
+
     /** A door (label, then ›) added to {@code group}; returns the row, which takes the tap. */
     @NonNull View door(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes);
 
-    /** A door that also turns on and off: {@code open} on the label, the switch returned. */
-    @NonNull CompoundButton doorWithSwitch(@NonNull Context context, @NonNull LinearLayout group,
-                                           @StringRes int labelRes, @NonNull View.OnClickListener open);
-
     /** Choices on their label's line, folded into a menu where they do not fit. */
     @NonNull View choiceRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes,
+                   @NonNull View controls);
+
+    /** As above, for a label already in words. */
+    @NonNull View choiceRow(@NonNull Context context, @NonNull LinearLayout group, @NonNull CharSequence words,
                    @NonNull View controls);
 
     /** A ringed chip added to {@code controls}. */
@@ -61,10 +74,21 @@ public interface CardRows {
     /** Shows {@code chip} chosen or not. */
     void showChip(@NonNull TextView chip, boolean chosen);
 
+    /** Gives {@code chip} other words, also in the menu its row folds into. */
+    void nameChip(@NonNull TextView chip, @NonNull CharSequence words);
+
     /** A slider row (label and {@code value} over the slider) added to {@code group}. */
     @NonNull SeekBar sliderRow(@NonNull Context context, @NonNull LinearLayout group, @StringRes int labelRes,
                                @NonNull TextView value);
 
-    /** Edit mode's slider. */
-    @NonNull SeekBar slider(@NonNull Context context, @StringRes int nameRes);
+    /** Edit mode's tab row (one segment per label), not added anywhere yet; {@code chosen} hears a tap's index. */
+    @NonNull Tabs tabs(@NonNull Context context, @NonNull int[] labels, @NonNull java.util.function.IntConsumer chosen);
+
+    /** A {@link #tabs} row. */
+    interface Tabs {
+        @NonNull View row();
+
+        /** Shows tab {@code index} without telling the listener. */
+        void select(int index);
+    }
 }

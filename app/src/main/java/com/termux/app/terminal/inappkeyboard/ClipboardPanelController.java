@@ -17,7 +17,7 @@ import com.termux.app.terminal.Motion;
  *
  * <p>The panel stands in the keyboard's own view host, with the keyboard's height — whatever the
  * user set — and the keyboard's place, exactly as mouse mode's touchpad does: so it takes a
- * floating keyboard's card and rides along with it, and never changes what the accessory stack
+ * floating keyboard's card and rides along with it, and never changes what the keyboard's container
  * reserves. The keys fade under it and come back when it goes; the panel itself arrives from a
  * few dp below on the shared settle curve and leaves the same way, or at once with reduced
  * motion. Nothing animates while it is up. A keyboard that is laid out again while the panel

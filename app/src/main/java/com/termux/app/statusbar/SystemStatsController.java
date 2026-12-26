@@ -56,10 +56,6 @@ public final class SystemStatsController {
         public final long rssKb;
         public final boolean kernel;
 
-        Proc(@NonNull String name, double cpu, long rssKb) {
-            this(-1, name, cpu, rssKb, false);
-        }
-
         Proc(int pid, @NonNull String name, double cpu, long rssKb, boolean kernel) {
             this.pid = pid;
             this.name = name;

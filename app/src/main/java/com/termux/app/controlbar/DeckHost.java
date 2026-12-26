@@ -1,6 +1,5 @@
 package com.termux.app.controlbar;
 
-import android.graphics.Rect;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -28,12 +27,7 @@ public interface DeckHost {
         return null;
     }
 
-    /** Where the Remove and Uninstall targets stand while an app is lifted, on screen. */
-    default boolean dropTargetBand(@NonNull Rect outOnScreen) {
-        return false;
-    }
-
-    /** What the terminal is wearing, for those targets to wear the notice pill's dress. */
+    /** What the terminal is wearing, for the Remove and Uninstall targets to wear the notice pill's dress. */
     @Nullable
     default TerminalDress.Source dropTargetDress() {
         return null;

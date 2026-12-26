@@ -10,9 +10,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The drawn half of a find session: one strip the width of the dock, one text line tall.
+ * The drawn half of a find session: one strip in the Dock's place, one text line tall.
  *
- * <p>A search bar, not a search screen. It sits above the dock at the height of the terminal's own
+ * <p>A search bar, not a search screen. It takes the Dock's place at the height of the terminal's own
  * line, so the transcript it is searching stays on screen and keeps its highlights — the whole
  * reason the sheet plane was wrong for this. The prompt and query sit at the leading edge, the mode
  * tag and the match counter at the trailing one.</p>

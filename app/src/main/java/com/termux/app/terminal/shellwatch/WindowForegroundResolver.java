@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
-import com.termux.app.terminal.TerminalWindowBar;
+import com.termux.app.terminal.ProcessNames;
 import com.termux.privileged.PrivilegedBackendManager;
 
 import java.util.ArrayList;
@@ -256,17 +256,6 @@ public final class WindowForegroundResolver implements ShellWatch.Foreground {
         });
     }
 
-    /**
-     * The program running in the foreground of shell {@code pid} right now, as argv, or an empty
-     * list when the pane is idle or its foreground cannot be read. Read from the system at the
-     * call, never from a resolver's cache: a saved session keeps what runs when it is saved, not
-     * what the pills last showed.
-     */
-    @NonNull
-    public static List<String> captureCommand(int pid) {
-        return captureCommand(pid, ProcSource.SYSTEM);
-    }
-
     @NonNull
     @VisibleForTesting
     public static List<String> captureCommand(int pid, @NonNull ProcSource fs) {
@@ -405,11 +394,6 @@ public final class WindowForegroundResolver implements ShellWatch.Foreground {
         return rest.isEmpty() ? null : rest.split("\\s+");
     }
 
-    public void clear() {
-        mCache.clear();
-        mCpuSamples.clear();
-    }
-
     @NonNull
     @VisibleForTesting
     static String buildCommand(@NonNull List<Integer> pids) {
@@ -524,7 +508,7 @@ public final class WindowForegroundResolver implements ShellWatch.Foreground {
         String process = processName(argv);
         if (process == null) return null;
         String openFile = null;
-        if (TerminalWindowBar.isEditor(process)) {
+        if (ProcessNames.isEditor(process)) {
             for (int i = argv.length - 1; i >= 1; i--) {
                 String arg = argv[i];
                 if (arg.isEmpty() || arg.startsWith("-") || arg.startsWith("+")) continue;

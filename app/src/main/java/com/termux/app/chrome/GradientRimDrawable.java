@@ -19,7 +19,7 @@ import androidx.annotation.Nullable;
  * top-left to {@code end} at the bottom-right, over the drawable's bounds. Fills nothing. Its
  * outline is the rounded rect, so it can stand in for the hairline as a capsule's background.
  */
-final class GradientRimDrawable extends Drawable {
+final class GradientRimDrawable extends Drawable implements GlassTop.Topped {
 
     private final float mRadiusPx;
     private final float mStrokePx;
@@ -47,10 +47,26 @@ final class GradientRimDrawable extends Drawable {
         return mStart;
     }
 
+    /** The top edge's distance below the bounds' own ({@link GlassTop}). */
+    private int mTopPx;
+
+    @Override
+    public void setGlassTopPx(int topPx) {
+        if (mTopPx == topPx) return;
+        mTopPx = topPx;
+        shade();
+        invalidateSelf();
+    }
+
     @Override
     protected void onBoundsChange(@NonNull Rect bounds) {
-        mPaint.setShader(new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
-            mStart, mEnd, Shader.TileMode.CLAMP));
+        shade();
+    }
+
+    private void shade() {
+        Rect bounds = getBounds();
+        mPaint.setShader(new LinearGradient(bounds.left, bounds.top + mTopPx, bounds.right,
+            bounds.bottom, mStart, mEnd, Shader.TileMode.CLAMP));
     }
 
     @Override
@@ -58,7 +74,7 @@ final class GradientRimDrawable extends Drawable {
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
         float half = mStrokePx / 2f;
-        mRect.set(bounds.left + half, bounds.top + half, bounds.right - half, bounds.bottom - half);
+        mRect.set(bounds.left + half, bounds.top + mTopPx + half, bounds.right - half, bounds.bottom - half);
         float radius = Math.max(0f, mRadiusPx - half);
         canvas.drawRoundRect(mRect, radius, radius, mPaint);
     }

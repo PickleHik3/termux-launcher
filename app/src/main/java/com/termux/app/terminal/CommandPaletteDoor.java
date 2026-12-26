@@ -12,7 +12,7 @@ public final class CommandPaletteDoor {
 
     /** The kind of window in front when the palette opens, as far as the palette cares. */
     public enum Front {
-        /** A terminal pane: its actions, session writes and the shell fallback on ⏎ are offered. */
+        /** A terminal pane: its actions, session writes and the row that runs the line in the shell are offered. */
         TERMINAL,
         /**
          * The Display (X11) window: typing goes through the keyboard the Display uses, and nothing
@@ -27,7 +27,7 @@ public final class CommandPaletteDoor {
 
     /**
      * Whether the palette lists the terminal's own rows (its terminal-only actions)
-     * and hands an unmatched query to the shell on ⏎: only over a terminal pane.
+     * and the row that runs the typed line in the shell: only over a terminal pane.
      */
     public static boolean offersTerminalRows(@NonNull Front front) {
         return front == Front.TERMINAL;

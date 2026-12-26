@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flow_progress">%1$d / %2$d</string>
+    <string name="flow_progress_spoken">Шаг %1$d из %2$d: %3$s</string>
+    <string name="flow_terminal_preparing">Терминал готовится…</string>
+    <string name="flow_terminal_failed">Терминал не готов</string>
+    <string name="flow_try_again">Повторить</string>
+    <string name="flow_details">Подробнее</string>
+
+    <string name="flow_welcome_title">Ваш терминал\n<i>на главном экране</i></string>
+    <string name="flow_use_as_title">Использовать <i>как</i></string>
+    <string name="flow_use_as_home_line_up">Жест или кнопка «Домой» открывает приложения и виджеты. Проведите вверх по Dock, чтобы открыть терминалы.</string>
+    <string name="flow_use_as_home_line_down">Жест или кнопка «Домой» открывает приложения и виджеты. Проведите вниз по Dock, чтобы открыть терминалы.</string>
+    <string name="flow_use_as_terminal_home_line_up">Жест или кнопка «Домой» открывает терминалы. Проведите вверх по Dock, чтобы увидеть приложения и виджеты.</string>
+    <string name="flow_use_as_terminal_home_line_down">Жест или кнопка «Домой» открывает терминалы. Проведите вниз по Dock, чтобы увидеть приложения и виджеты.</string>
+    <string name="flow_use_as_terminal_line">Оставьте прежний лаунчер. Trmx открывается как обычное приложение.</string>
+
+    <string name="flow_text_name">Текст терминала</string>
+    <string name="flow_text_title">Текст <i>терминала</i></string>
+    <string name="flow_text_value">%1$s, %2$d\u00A0dp</string>
+    <string name="flow_text_download">Trmx скачает этот шрифт (%1$s) после настройки. До этого терминалы используют %2$s.</string>
+
+    <string name="flow_ai_name">ИИ</string>
+    <string name="flow_ai_title">Варианты <i>ИИ</i></string>
+    <string name="flow_ai_line">Задавайте вопросы, правьте надиктованный текст и раскладывайте приложения с помощью ИИ.</string>
+    <string name="flow_ai_phone">На этом телефоне</string>
+    <string name="flow_ai_phone_line">Работает на телефоне бесплатно. Trmx скачает %1$s после настройки.</string>
+    <string name="flow_ai_phone_here">Работает на телефоне бесплатно. Скачивать ничего не нужно.</string>
+    <string name="flow_ai_phone_memory">На этом телефоне не хватает памяти, чтобы запускать ИИ.</string>
+    <string name="flow_ai_key">С ключом API</string>
+    <string name="flow_ai_key_line">Выберите Groq, OpenRouter, NVIDIA или Google. Сервис получает ваши запросы, в том числе список приложений для сортировки.</string>
+    <string name="flow_ai_key_paste">Вставить ключ API</string>
+    <string name="flow_ai_none">Не сейчас</string>
+    <string name="flow_ai_none_line">ИИ можно настроить позже в настройках.</string>
+    <string name="flow_ai_none_line_download">Без скачивания ИИ. Его можно настроить позже в настройках.</string>
+    <string name="flow_ai_foot">«Диктовка» и «Чтение вслух» могут работать на телефоне. Если нужно что-то скачать, Trmx сначала спросит.</string>
+    <string name="flow_linux_on">Вкл.</string>
+    <string name="flow_linux_off">Выкл.</string>
+    <string name="flow_linux_installing">Установка</string>
+    <string name="flow_linux_install">Установить после настройки</string>
+
+    <string name="flow_look_own">Ваш</string>
+    <string name="flow_wallpaper_photo">Фото</string>
+    <string name="flow_wallpaper_own">Ваши</string>
+    <string name="flow_wallpaper_phone">Телефон</string>
+    <string name="flow_dock_name">Dock</string>
+    <string name="flow_dock_none">Нет закреплённых</string>
+    <string name="flow_dock_home">Карточки и терминал</string>
+    <string name="flow_dock_home_line">Дата, погода или часы и плавающий терминал на первой странице главного экрана. Там их можно переместить или убрать.</string>
+    <string name="flow_dock_pinned">Закреплённые приложения</string>
+    <string name="flow_dock_add">Добавить приложение</string>
+    <string name="flow_dock_earlier">Переместить %1$s ближе к началу</string>
+    <string name="flow_dock_later">Переместить %1$s ближе к концу</string>
+    <string name="flow_dock_remove">Открепить %1$s</string>
+    <string name="flow_dock_foot">Закреплённые приложения остаются на своих местах. Частые приложения показаны отдельно и меняются по мере использования.</string>
+
+    <string name="flow_extras_name">Дополнения</string>
+    <string name="flow_extras_line">Для начала ничего из этого не нужно. Всё это есть в настройках.</string>
+    <string name="flow_extras_none">Нет</string>
+    <string name="flow_extras_sleep">Двойное нажатие выключает экран</string>
+    <string name="flow_extras_sleep_line">Дважды нажмите пустое место на главном экране, чтобы выключить экран.</string>
+    <string name="flow_access_sleep_line">Включите Trmx в разделе «Спец. возможности». Это нужно только для выключения экрана и открытия шторки.</string>
+
+    <string name="flow_review_title">Проверьте <i>настройку</i></string>
+    <string name="flow_review_title_preparing">Готовим <i>терминал</i></string>
+    <string name="flow_review_title_failed">Не удалось настроить <i>терминал</i></string>
+    <string name="flow_review_title_unsupported">Терминал <i>недоступен</i></string>
+    <string name="flow_review_preparing_home">Главный экран можно открыть уже сейчас, а терминал — когда настройка закончится.</string>
+    <string name="flow_review_preparing">Продолжить можно, когда настройка закончится.</string>
+    <string name="flow_review_failed_home">Главный экран всё равно работает. Повторите сейчас или позже.</string>
+    <string name="flow_review_failed">Проверьте подключение и свободное место, затем повторите.</string>
+    <string name="flow_review_unsupported">На этом телефоне терминал не работает. Нажмите «Подробнее», чтобы узнать причину.</string>
+    <string name="flow_review_foot">Этот выбор можно изменить позже в настройках.</string>
+    <string name="flow_review_access">Доступ для выбранных функций</string>
+    <string name="flow_review_home_app_line">По жесту или кнопке «Домой» открывается другой лаунчер.</string>
+    <string name="flow_review_choose">Выбрать</string>
+    <string name="flow_review_open_home">Открыть главный экран</string>
+    <string name="flow_review_open_terminal">Открыть терминал</string>
+    <string name="flow_review_open_anyway">Всё равно открыть</string>
+    <string name="setup_progress_waits_terminal">%1$s: ожидает терминал</string>
+
+    <plurals name="flow_dock_count">
+        <item quantity="one">%d закреплённое</item>
+        <item quantity="few">%d закреплённых</item>
+        <item quantity="many">%d закреплённых</item>
+        <item quantity="other">%d закреплённых</item>
+    </plurals>
+    <plurals name="flow_extras_count">
+        <item quantity="one">%d добавлено</item>
+        <item quantity="few">%d добавлено</item>
+        <item quantity="many">%d добавлено</item>
+        <item quantity="other">%d добавлено</item>
+    </plurals>
+</resources>

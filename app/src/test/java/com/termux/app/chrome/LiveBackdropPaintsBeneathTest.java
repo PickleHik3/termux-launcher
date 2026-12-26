@@ -111,16 +111,4 @@ public class LiveBackdropPaintsBeneathTest {
         layout();
         assertFalse(paintsBeneath());
     }
-
-    @Test
-    public void aViewLeftOutOfRecordingsPaintsNothing() {
-        mFrameGlass.setVisibility(View.VISIBLE);
-        layout();
-        mRecording.leaveOut(mFrameGlass);
-        try {
-            assertFalse(paintsBeneath());
-        } finally {
-            mRecording.keepIn(mFrameGlass);
-        }
-    }
 }

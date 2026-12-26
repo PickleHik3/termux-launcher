@@ -79,27 +79,7 @@ public final class MesaSetupRun {
             MesaFirstSetup.Phase stored = MesaFirstSetup.phaseOf(store.getString(KEY_PHASE, null));
             MesaFirstSetup.Phase phase = MesaFirstSetup.onStart(stored, installedBootstrapNow);
             if (phase != stored) store.edit().putString(KEY_PHASE, phase.name()).commit();
-            if (phase == MesaFirstSetup.Phase.PENDING) check(app, runner);
-        });
-    }
-
-    /**
-     * Asks for the graphics packages: the First time setup card's GUI apps row, once the flow has
-     * finished. Arms a step never armed (or given up) and checks; a step already pending or done
-     * is left as it is. Cheap and silent off the Termux edition. Main thread.
-     */
-    public static void arm(@NonNull Context context) {
-        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        if (AppEdition.of(app.getPackageName()) != AppEdition.TERMUX) return;
-        InstallRun runner = InstallRun.get(app);
-        EXECUTOR.execute(() -> {
-            SharedPreferences store = store(app);
-            if (store == null) return;
-            MesaFirstSetup.Phase stored = MesaFirstSetup.phaseOf(store.getString(KEY_PHASE, null));
-            if (stored == MesaFirstSetup.Phase.NOT_ARMED || stored == MesaFirstSetup.Phase.GAVE_UP)
-                store.edit().putString(KEY_PHASE, MesaFirstSetup.Phase.PENDING.name())
-                    .remove(KEY_FAILED_AT).putInt(KEY_TRIES, 0).commit();
-            check(app, runner);
+            if (phase == MesaFirstSetup.Phase.PENDING) checkAndTell(app, runner);
         });
     }
 
@@ -124,8 +104,17 @@ public final class MesaSetupRun {
         return MesaFirstSetup.downloadSize(text.toString());
     }
 
+    /** Whoever shows what setup still has going looks again after it. */
+    private static void checkAndTell(@NonNull Context app, @NonNull InstallRun runner) {
+        try {
+            check(app, runner);
+        } finally {
+            com.termux.app.setup.progress.SetupProgress.checkSoon(app);
+        }
+    }
+
     private static void recheck(@NonNull Context app, @NonNull InstallRun runner) {
-        if (!RUNNING.get()) EXECUTOR.execute(() -> check(app, runner));
+        if (!RUNNING.get()) EXECUTOR.execute(() -> checkAndTell(app, runner));
     }
 
     private static void check(@NonNull Context app, @NonNull InstallRun runner) {
@@ -146,7 +135,7 @@ public final class MesaSetupRun {
                 return;
             case WAIT:
                 if (!online) watchNetwork(app, runner);
-                else if (busy) EXECUTOR.schedule(() -> check(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
+                else if (busy) EXECUTOR.schedule(() -> checkAndTell(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
                 return;
             case INSTALL:
                 break;
@@ -158,7 +147,7 @@ public final class MesaSetupRun {
             // Another install may have started since the check: wait behind it rather than queue.
             if (runner.isRunning()) {
                 RUNNING.set(false);
-                EXECUTOR.schedule(() -> check(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
+                EXECUTOR.schedule(() -> checkAndTell(app, runner), BUSY_RECHECK_MS, TimeUnit.MILLISECONDS);
                 return;
             }
             runner.start(InstallJob.of(InstallJob.Kind.GRAPHICS, MesaFirstSetup.command())
@@ -198,7 +187,7 @@ public final class MesaSetupRun {
     }
 
     /** Some network reaches the internet: any kind, metered or not (the developer's decision). */
-    private static boolean isOnline(@NonNull Context app) {
+    public static boolean isOnline(@NonNull Context app) {
         ConnectivityManager connectivity = app.getSystemService(ConnectivityManager.class);
         if (connectivity == null) return true;
         try {

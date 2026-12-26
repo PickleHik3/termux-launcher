@@ -20,7 +20,6 @@ public class TouchDispatchTest {
     private ThingRegistry registry;
     private Selection selection;
     private final List<String> said = new ArrayList<>();
-    private int taps;
     private TouchDispatch touch;
 
     @Before public void setUp() {
@@ -41,10 +40,6 @@ public class TouchDispatchTest {
                 selection.select(hit.thing.id);
                 said.add("select " + hit.thing.id);
             }
-            @Override public void tap(@NonNull ThingRegistry.Hit hit) {
-                taps++;
-                select(hit);
-            }
             @Override public void add(@NonNull ThingRegistry.Hit hit) {
                 selection.add(hit.thing.id);
                 said.add("add " + hit.thing.id);
@@ -59,27 +54,7 @@ public class TouchDispatchTest {
             }
             @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { hit.provider.size(x, y); }
             @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { hit.provider.endSize(canceled); }
-            @Override public void pinchIn() { said.add("pinch"); }
         }, 10f);
-    }
-
-    /** Only a press let go where it began is a tap: travel and a hold select without one (the Dock opens Layout on a tap alone). */
-    @Test public void onlyAStillShortPressIsATap() {
-        touch.down(50, 50);
-        touch.up();
-        assertEquals(1, taps);
-        // Pressed, then travelled, on a thing not selected: selected and moved, no tap.
-        touch.down(250, 50);
-        touch.move(280, 50);
-        touch.up();
-        assertEquals("[select widget:1, select widget:2]", said.toString());
-        // A still hold with nothing selected selects, no tap.
-        selection.clear();
-        touch.down(50, 50);
-        touch.hold();
-        touch.up();
-        assertEquals("[select widget:1, select widget:2, select widget:1]", said.toString());
-        assertEquals("travel and a hold are no taps", 1, taps);
     }
 
     @Test public void aPressOnNoThingIsNotClaimed() {
@@ -149,7 +124,6 @@ public class TouchDispatchTest {
             @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) { return false; }
             @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { }
             @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { }
-            @Override public void pinchIn() { }
             @Override public void releasedAt(@NonNull ThingRegistry.Hit hit, float x, float y) {
                 hit.provider.releasedAt(x - 100f, y);
             }
@@ -272,6 +246,26 @@ public class TouchDispatchTest {
         assertEquals("[select widget:1]", said.toString());
     }
 
+    /** Edit Dock: the finger's travel carries at once, selects nothing and is no swipe; a long press let go is a tap. */
+    @Test public void aThingCarriedOnTravelGoesWithTheFingerAndIsNotSelected() {
+        widgets.carriesOnTravel = true;
+        widgets.swipesSideways = true;
+        touch.down(50, 50);
+        assertFalse("no hold is timed", touch.waitsForHold());
+        touch.move(80, 52);
+        touch.up();
+        assertEquals("[beginMove widget:1, move 80,52, endMove false]", widgets.calls.toString());
+        assertTrue(said.isEmpty());
+
+        widgets.calls.clear();
+        selection.select("widget:1");
+        touch.down(50, 50);
+        touch.hold();
+        assertTrue("a press alone lifts nothing, picked or not", widgets.calls.isEmpty() && widgets.holds.isEmpty());
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
+    }
+
     @Test public void aSelectedThingMovesFromThePress() {
         selection.select("widget:1");
         touch.down(50, 50);
@@ -299,21 +293,13 @@ public class TouchDispatchTest {
         assertEquals("[select widget:1]", said.toString());
     }
 
-    @Test public void twoFingersClosingArePinchIn() {
+    @Test public void twoFingersOnAThingAreNothing() {
         touch.down(50, 50);
         touch.secondDown(400f);
         touch.span(250f);
         touch.up();
-        assertEquals("[pinch]", said.toString());
-        assertTrue("a pinch selects nothing", selection.isEmpty());
-    }
-
-    @Test public void twoFingersThatBarelyCloseAreNothing() {
-        touch.down(50, 50);
-        touch.secondDown(400f);
-        touch.span(380f);
-        touch.up();
         assertTrue(said.isEmpty());
+        assertTrue("and select nothing", selection.isEmpty());
     }
 
     @Test public void aCanceledPressDoesNothing() {
@@ -380,7 +366,6 @@ public class TouchDispatchTest {
         touch.span(50f);
         touch.up(500, 450);
         assertEquals("[begin clock, scale 1.5, scale 0.5, end]", scaler.told.toString());
-        assertFalse("a scale is no pinch in", said.contains("pinch"));
     }
 
     @Test public void aMoveUnderWayHandsOverToTheScale() {
@@ -396,16 +381,9 @@ public class TouchDispatchTest {
         assertEquals("[begin clock, scale 1.2, cancel]", scaler.told.toString());
     }
 
-    @Test public void aThingThatDoesNotScaleLeavesTwoFingersToThePinch() {
+    @Test public void aMovingThingThatDoesNotScaleKeepsMoving() {
         Scaler scaler = scaler();
         scaler.scales = false;
-        touch.down(500, 450);
-        touch.secondDown(100f);
-        assertEquals(TouchDispatch.State.PINCHING, touch.state());
-        touch.span(60f);
-        touch.up();
-        assertTrue(said.contains("pinch"));
-        // A moving thing that does not scale keeps moving.
         selection.select("clock");
         touch.down(500, 450);
         touch.secondDown(100f);

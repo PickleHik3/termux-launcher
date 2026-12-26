@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_start">Exercice guidé</string>
+    <string name="practice_line">Essayez les gestes dans des fenêtres d’exercice. Votre disposition ne change pas.</string>
+    <string name="practice_go">Commencer</string>
+    <string name="practice_count">%1$d sur %2$d</string>
+    <string name="practice_show_me">Montrez-moi</string>
+    <string name="practice_end">Arrêter l’exercice</string>
+    <string name="practice_swipe_up">Balayez le Dock vers le haut</string>
+    <string name="practice_swipe_down">Balayez le Dock vers le bas</string>
+    <string name="practice_swipe_left">Balayez le Dock vers la gauche</string>
+    <string name="practice_swipe_right">Balayez le Dock vers la droite</string>
+    <string name="practice_terminals_line">Ouvrez vos terminaux d’exercice.</string>
+    <string name="practice_back_line">Revenez aux fenêtres d’exercice.</string>
+    <string name="practice_home_line">Revenez à votre écran d’accueil.</string>
+    <string name="practice_window_line">Passez à la fenêtre suivante.</string>
+    <string name="practice_overview">Appuyez sur Vue d’ensemble</string>
+    <string name="practice_overview_line">Voyez toutes les fenêtres ouvertes.</string>
+    <string name="practice_pick">Appuyez sur la fenêtre avec le calendrier</string>
+    <string name="practice_pick_line">Passez directement à cette fenêtre.</string>
+    <string name="practice_terminal">Appuyez sur Nouveau terminal</string>
+    <string name="practice_terminal_line">Trmx fait de la place au nouveau terminal.</string>
+    <string name="practice_gap">Faites glisser le séparateur entre les terminaux</string>
+    <string name="practice_gap_line">Agrandissez un terminal et réduisez l’autre.</string>
+    <string name="practice_done">Exercice terminé</string>
+    <string name="practice_done_line">Votre disposition habituelle revient toute seule.</string>
+    <string name="practice_wait">Vos terminaux se préparent…</string>
+    <string name="practice_wait_line">L’exercice commencera tout seul.</string>
+    <string name="practice_pane_letters">Lettres qui tombent</string>
+    <string name="practice_pane_clock">Horloge</string>
+    <string name="practice_pane_calendar">Calendrier</string>
+    <string name="everyday_section">Gestes du quotidien</string>
+    <string name="everyday_apps">Ouvrir le tiroir d’applis</string>
+    <string name="everyday_apps_line">Balayez vers le haut une partie vide de l’accueil.</string>
+    <string name="everyday_keyboard_line">Dans un terminal, appuyez sur Clavier dans le Dock. Pour masquer le clavier, appuyez sur la poignée en haut de celui-ci.</string>
+    <string name="everyday_terminal">Ouvrir un autre terminal</string>
+    <string name="everyday_terminal_line">Appuyez sur Nouveau terminal dans le Dock.</string>
+    <string name="everyday_settings">Ouvrir les Paramètres</string>
+    <string name="everyday_settings_line">Maintenez une partie vide de l’accueil, puis appuyez sur Paramètres.</string>
+    <string name="everyday_keyboard">Afficher ou masquer le clavier</string>
+    <string name="everyday_settings_line_terminal">Appuyez sur Rechercher dans le Dock, tapez paramètres, puis appuyez sur Paramètres de Trmx.</string>
+    <string name="everyday_terminal_line_key">Dans un terminal, appuyez sur la touche Trmx, puis sur %1$s.</string>
+    <string name="everyday_terminal_line_keys">Appuyez sur %1$s, puis sur %2$s.</string>
+</resources>

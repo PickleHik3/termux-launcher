@@ -1,6 +1,8 @@
 package com.termux.app.launcher.drawer;
 
 import android.app.Application;
+import android.content.ComponentName;
+import android.content.IntentFilter;
 import android.os.Build;
 
 import org.junit.Before;
@@ -9,11 +11,16 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowPackageManager;
 
 import java.util.Map;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -24,29 +31,57 @@ public class AppDrawerSystemRoleResolverTest {
         AppDrawerSystemRoleResolver.invalidate();
     }
 
-    /**
-     * A classify pass runs two or three times per drawer open on identical input, and each used to
-     * ask the PackageManager for every default role again. The answer is held between passes.
-     */
+    /** An app is what it declares, whatever its name; a package change asks again. */
     @Test
-    public void repeatedResolvesReuseTheCachedRoleMap() {
-        Map<String, AppDrawerCategory> first =
-            AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
-        Map<String, AppDrawerCategory> again =
-            AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
+    public void anAppThatDeclaresAVpnIsAToolOnceThePackageChangeIsRead() throws Exception {
+        assertNull(offMain().get("com.example.tailnet"));
+        declareVpn("com.example.tailnet");
 
-        assertSame(first, again);
+        // Held between passes: a drawer opens on the answer it has.
+        assertNull(offMain().get("com.example.tailnet"));
+        AppDrawerSystemRoleResolver.invalidate();
+
+        assertEquals(AppDrawerCategory.UTILITIES, offMain().get("com.example.tailnet"));
     }
 
-    /** A package change can be a default-role change, so it drops the cache. */
+    /** The same answer keeps its map, or every drawer open would sort the apps again. */
     @Test
-    public void invalidateForcesAFreshResolve() {
-        Map<String, AppDrawerCategory> first =
-            AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
+    public void anUnchangedAnswerIsTheSameMap() throws Exception {
+        Map<String, AppDrawerCategory> first = offMain();
         AppDrawerSystemRoleResolver.invalidate();
-        Map<String, AppDrawerCategory> again =
-            AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
 
-        assertNotSame(first, again);
+        assertSame(first, offMain());
+    }
+
+    /** The drawer opens on the main thread: it gets the answer it had, and the new one behind it. */
+    @Test
+    public void theDrawerIsNotKeptWaitingForAPackageChange() throws Exception {
+        Map<String, AppDrawerCategory> before = offMain();
+        declareVpn("com.example.other");
+
+        AppDrawerSystemRoleResolver.prepare(RuntimeEnvironment.getApplication());
+
+        long end = System.currentTimeMillis() + 20_000L;
+        Map<String, AppDrawerCategory> now = AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
+        while (!now.containsKey("com.example.other") && System.currentTimeMillis() < end) {
+            assertSame(before, now);
+            Thread.sleep(10L);
+            now = AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication());
+        }
+        assertEquals(AppDrawerCategory.UTILITIES, now.get("com.example.other"));
+    }
+
+    private static void declareVpn(String packageName) throws Exception {
+        ComponentName service = new ComponentName(packageName, "Tunnel");
+        ShadowPackageManager packages = shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        packages.addServiceIfNotPresent(service);
+        packages.addIntentFilterForService(service, new IntentFilter("android.net.VpnService"));
+    }
+
+    private static Map<String, AppDrawerCategory> offMain() throws Exception {
+        FutureTask<Map<String, AppDrawerCategory>> task = new FutureTask<>(
+            () -> AppDrawerSystemRoleResolver.resolve(RuntimeEnvironment.getApplication()));
+        new Thread(task).start();
+        return task.get(20, TimeUnit.SECONDS);
     }
 }

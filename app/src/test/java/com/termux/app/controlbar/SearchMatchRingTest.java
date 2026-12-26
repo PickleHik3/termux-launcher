@@ -130,9 +130,9 @@ public class SearchMatchRingTest {
         assertEquals(g.targetPx, band.width(), EPS);
     }
 
-    @Test public void inADeckOfTwoRowsEachRowsBandIsItsOwnSliceAboveTheRail() {
+    @Test public void inADeckOfTwoRowsEachRowsBandIsItsOwnSlice() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 0, 1f, 2);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 2);
         assertEquals(2, g.rows);
         float border = AppDeckLayout.BORDER_DP;
         RectF first = new RectF();
@@ -143,10 +143,8 @@ public class SearchMatchRingTest {
         assertEquals(g.deckTop + border, first.top, EPS);
         assertEquals(g.rowsTop + g.rowPx, first.bottom, EPS);
         assertEquals(first.bottom, second.top, EPS);
-        // The second row ends where the rows do, above the rail's band and inside the border.
-        assertEquals(g.rowsTop + 2f * g.rowPx, second.bottom, EPS);
-        assertTrue(second.bottom <= g.deckBottom - border + EPS);
-        assertTrue(second.bottom < g.railCentreY);
+        // The second row ends inside the border, clear of the page line on it.
+        assertEquals(g.deckBottom - border, second.bottom, EPS);
         // A ring in either row stays in its own slice, clear of the other row's icons.
         float icon = AppDeckGeometry.diameterPx(g.iconDensity(1f));
         for (RectF band : new RectF[] {first, second}) {

@@ -4,8 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.wayland.WaylandAppRunner;
-import com.termux.shared.termux.TermuxConstants;
 
 import org.junit.Test;
 
@@ -18,12 +16,6 @@ public class X11LinuxAppRunnerWaylandTest {
 
     private static LinuxAppCatalog.LinuxApp app(String exec) {
         return new LinuxAppCatalog.LinuxApp("gedit", "Text Editor", exec, "gedit", "");
-    }
-
-    @Test public void theSocketIsAnAbsolutePathUnderThePrefixTmp() {
-        assertEquals(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH + "/wayland-0",
-            WaylandAppRunner.socketPath());
-        assertTrue(WaylandAppRunner.socketPath().startsWith("/"));
     }
 
     @Test public void theEnvironmentIsTheWindowsEnvThenTheAppsOwnLines() {
@@ -52,19 +44,6 @@ public class X11LinuxAppRunnerWaylandTest {
         assertEquals("GALLIUM_DRIVER=zink", env.get(env.size() - 1));
         String script = X11LinuxAppRunner.script(app("code"), ":1", env);
         assertTrue(script, script.contains("\nexport WAYLAND_DISPLAY=\n"));
-    }
-
-    @Test public void noXwaylandDisplayLeavesDisplayOut() {
-        for (String line : X11LinuxAppRunner.waylandEnv("/s/wayland-0", null, null, Collections.emptyList())) {
-            assertFalse(line, line.startsWith("DISPLAY="));
-        }
-    }
-
-    @Test public void theRuntimeDirectoryIsTheShellsDefaultNotTheEnvironments() {
-        List<String> env = X11LinuxAppRunner.waylandEnv("/s/wayland-0", null, null, Collections.emptyList());
-        for (String line : env) assertFalse(line, line.startsWith("XDG_RUNTIME_DIR="));
-        String script = X11LinuxAppRunner.script(app("gedit"), ":2", env);
-        assertTrue(script.contains(RuntimeFolderProfile.prefixLaunchBlock()));
     }
 
     @Test public void theScriptExportsTheXwaylandDisplayAndTheSocketBeforeTheGpuLines() {

@@ -7,28 +7,34 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The user's order for the Categories tiles. Built from stored category slugs, it always holds
- * every category: unknown slugs are dropped, repeats keep the first, and a category the store
- * has not seen (added in a later version) sits right after its enum-order predecessor. With
- * nothing stored the order is the enum's declaration order. Categories that are empty right now
- * keep their slot, so they return where the user left them.
+ * The user's order for the Categories tiles. Built from stored category slugs and the phone's
+ * {@link AppDrawerCategoryList}, it always holds every category the list has: unknown slugs are
+ * dropped, repeats keep the first, and a category the store has not seen (one made since, or added
+ * in a later version) sits right after its predecessor in the list's own order. With nothing
+ * stored the order is the list's. Categories that are empty right now keep their slot, so they
+ * return where the user left them.
  */
 public final class AppDrawerCategoryOrder {
 
     private final List<AppDrawerCategory> full = new ArrayList<>();
 
     public AppDrawerCategoryOrder(@Nullable List<String> storedSlugs) {
+        this(storedSlugs, AppDrawerCategoryList.defaults());
+    }
+
+    public AppDrawerCategoryOrder(@Nullable List<String> storedSlugs,
+                                  @NonNull AppDrawerCategoryList list) {
         if (storedSlugs != null) {
             for (String slug : storedSlugs) {
-                AppDrawerCategory category = AppDrawerCategory.fromSlug(slug);
+                AppDrawerCategory category = list.fromSlug(slug);
                 if (category != null && !full.contains(category)) full.add(category);
             }
         }
-        AppDrawerCategory[] all = AppDrawerCategory.values();
-        for (int i = 0; i < all.length; i++) {
-            if (full.contains(all[i])) continue;
-            // Enum order is walked front to back, so the predecessor is already placed.
-            full.add(i == 0 ? 0 : full.indexOf(all[i - 1]) + 1, all[i]);
+        List<AppDrawerCategory> all = list.all();
+        for (int i = 0; i < all.size(); i++) {
+            if (full.contains(all.get(i))) continue;
+            // The list is walked front to back, so the predecessor is already placed.
+            full.add(i == 0 ? 0 : full.indexOf(all.get(i - 1)) + 1, all.get(i));
         }
     }
 
@@ -48,7 +54,7 @@ public final class AppDrawerCategoryOrder {
     @NonNull
     public List<String> moved(@NonNull AppDrawerCategory what, @Nullable AppDrawerCategory before) {
         List<AppDrawerCategory> next = new ArrayList<>(full);
-        if (before != what) {
+        if (!what.equals(before)) {
             next.remove(what);
             int index = before == null ? -1 : next.indexOf(before);
             if (index < 0) next.add(what);

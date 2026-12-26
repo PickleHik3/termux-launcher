@@ -38,28 +38,6 @@ public class TrmxKeyboardLayoutTest {
             InAppKeyboardExtraKeys.resolve(InAppKeyboardExtraKeys.defaultStoredValue()));
     }
 
-    private KeyboardData.Row bottomRow() {
-        KeyboardData data = InAppKeyboardLayoutSource.load(resources, home.getRoot(), null,
-            defaults());
-        assertNotNull(data);
-        return data.rows.get(data.rows.size() - 1);
-    }
-
-    @Test
-    public void onlyTheLauncherLayoutIsSwapped() {
-        assertEquals(TrmxKeyboardLayout.TRMX, TrmxKeyboardLayout.forTrmx(
-            TrmxKeyboardLayout.LAUNCHER, TrmxKeyboardLayout.QWERTY, null));
-        assertEquals(juloo.keyboard2.R.xml.latn_colemak, TrmxKeyboardLayout.forTrmx(
-            juloo.keyboard2.R.xml.latn_colemak, TrmxKeyboardLayout.QWERTY, null));
-    }
-
-    @Test
-    public void ctrlCarriesTheTrmxKeyAndAltTheClipboard() {
-        KeyboardData.Row row = bottomRow();
-        assertEquals(KeyValue.getKeyByName("terl"), row.keys.get(0).getKeyValue(2));
-        assertEquals(KeyValue.getKeyByName("switch_clipboard"), row.keys.get(1).getKeyValue(2));
-    }
-
     @Test
     public void theSpaceBarKeepsTypingGesturesAndTheEditKeysAreOn() {
         KeyboardData trmx = InAppKeyboardLayoutSource.load(resources, home.getRoot(), null,

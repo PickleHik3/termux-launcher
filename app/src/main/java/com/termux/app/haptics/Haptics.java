@@ -43,11 +43,6 @@ public final class Haptics {
         view.performHapticFeedback(hapticFeedbackConstant);
     }
 
-    /** A one-shot vibration; a no-op when the master setting is off. */
-    public static void vibrate(Context context, long durationMs) {
-        vibrate(context, durationMs, false);
-    }
-
     /**
      * A one-shot vibration, clamped to 1..5000 ms. {@code force} ignores the master setting, for
      * vibrations a shell command asked for by name.

@@ -27,4 +27,11 @@ public class LauncherConfigRepositoryNormalizedFolderTest {
         assertTrue(unpinned.dockItems.isEmpty());
         assertNotNull(unpinned.folder("pinned"));
     }
+
+    @Test public void clearedNameBecomesTheStoresDefaultName() {
+        TestLauncherStore store = new TestLauncherStore(); store.raw = V5;
+        LauncherConfigRepository repo = new LauncherConfigRepository(store);
+        repo.renameFolder(repo.loadSnapshot().revision, "drawer", "  ");
+        assertEquals(store.defaultFolderName(), repo.loadSnapshot().folder("drawer").title);
+    }
 }

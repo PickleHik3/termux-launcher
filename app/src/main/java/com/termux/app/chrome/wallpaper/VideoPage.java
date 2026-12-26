@@ -4,6 +4,8 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -87,6 +89,79 @@ public final class VideoPage {
     @NonNull
     public View root() {
         return mRoot;
+    }
+
+    /** The card's rate chips by {@link #RATES}, once {@link #forCard} made them; null elsewhere. */
+    @Nullable private TextView[] mRateChips;
+    private static final int[] RATES = {15, 30, 60};
+
+    /**
+     * The page as edit mode's Wallpaper card holds it: under the card's own Video tab it needs no
+     * heading, its button is the cards', and Frame rate is a row of theirs with the note as its
+     * second line.
+     */
+    void forCard(@NonNull com.termux.app.chrome.wallpaper.CardRows rows) {
+        if (mRateChips != null) return;
+        Context context = mRoot.getContext();
+        mRoot.findViewById(R.id.video_heading).setVisibility(View.GONE);
+        com.termux.app.surfaces.EditSurfaceLook.cardButton(mChoose);
+        LinearLayout content = (LinearLayout) mScroll.getChildAt(0);
+        content.setPadding(0, 0, 0, 0);
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View child = content.getChildAt(i);
+            LinearLayout.LayoutParams at = (LinearLayout.LayoutParams) child.getLayoutParams();
+            at.setMarginStart(0);
+            at.setMarginEnd(0);
+        }
+        ((LinearLayout.LayoutParams) mChoose.getLayoutParams()).topMargin =
+            Math.round(4 * context.getResources().getDisplayMetrics().density);
+        View old = mRoot.findViewById(R.id.video_knob_rate);
+        int at = content.indexOfChild(old);
+        old.setVisibility(View.GONE);
+        LinearLayout group = new LinearLayout(context);
+        group.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.VERTICAL);
+        rows.single(row);
+        LinearLayout controls = new LinearLayout(context);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        TextView[] chips = new TextView[RATES.length];
+        int[] names = {R.string.live_rate_15, R.string.live_rate_30, R.string.live_rate_60};
+        for (int i = 0; i < RATES.length; i++) {
+            View pill = mRate.getChildAt(i);
+            chips[i] = rows.chip(context, controls, context.getString(names[i]), v -> mRate.check(pill.getId()));
+        }
+        rows.choiceRow(context, row, R.string.live_knob_frame_rate, controls);
+        content.removeView(mRateNote);
+        mRateNote.setPaddingRelative(0, 0, 0,
+            Math.round(8 * context.getResources().getDisplayMetrics().density));
+        row.addView(mRateNote);
+        group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        rows.dress(group);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Math.round(8 * context.getResources().getDisplayMetrics().density);
+        params.bottomMargin = params.topMargin;
+        content.addView(group, at, params);
+        mRateChips = chips;
+        mRateRows = rows;
+        mRate.addOnButtonCheckedListener((g, id, checked) -> showRateChips());
+        showRateChips();
+    }
+
+    @Nullable private CardRows mRateRows;
+
+    /** The chips as the pills under them stand: the rate in force ringed, one the clip cannot play dimmed. */
+    private void showRateChips() {
+        TextView[] chips = mRateChips;
+        if (chips == null || mRateRows == null) return;
+        for (int i = 0; i < chips.length; i++) {
+            View pill = mRate.getChildAt(i);
+            mRateRows.showChip(chips[i], mRate.getCheckedButtonId() == pill.getId());
+            chips[i].setEnabled(pill.isEnabled());
+            chips[i].setAlpha(pill.isEnabled() ? 1f : 0.38f);
+        }
     }
 
     /** The page's whole height at {@code widthPx}, measured from what it shows now. */
@@ -238,6 +313,7 @@ public final class VideoPage {
                 ? com.termux.app.chrome.scene.VideoVariantRules.rateIndex((Integer) b.getTag()) : -1;
             b.setEnabled(rates && (idx < 0 || mAvailable[idx]));
         }
+        showRateChips();
         if (resized) contentChanged();
     }
 

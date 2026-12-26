@@ -2,7 +2,6 @@ package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import com.termux.app.look.WallPagesMigration;
 import com.termux.app.page.PageKind;
@@ -40,55 +39,11 @@ public class TrmxWallTest {
         assertEquals(1f, WallParallax.pageFraction(2f, count), 1e-4f);
     }
 
-    @Test public void underTrmxOnlyHomePagesAreLaidOut() {
-        assertTrue(TrmxWall.laysOut(PageKind.HOME, true));
-        assertFalse(TrmxWall.laysOut(PageKind.TERMINAL, true));
-        assertFalse(TrmxWall.laysOut(PageKind.DISPLAY, true));
-        assertFalse(TrmxWall.laysOut(PageKind.ASSISTANT, true));
-    }
-
-    @Test public void underTrmxTheGlyphRowIsAlwaysOff() {
-        com.termux.app.launcher.home.HomePageIndicator glyphs = com.termux.app.launcher.home.HomePageIndicator.GLYPHS;
-        com.termux.app.launcher.home.HomePageIndicator off = com.termux.app.launcher.home.HomePageIndicator.OFF;
-        assertEquals(off, TrmxWall.indicator(glyphs, true));
-        assertEquals("v1's choice with the switch off", glyphs, TrmxWall.indicator(glyphs, false));
-    }
-
-    @Test public void withTheSwitchOffEveryPageIsLaidOut() {
-        for (PageKind kind : PageKind.values()) assertTrue(kind.name(), TrmxWall.laysOut(kind, false));
-    }
-
-    @Test public void theAssistantPageIsLaidOutUnderTrmxOnlyWhileTheAiPageIsOn() {
-        assertTrue(TrmxWall.laysOut(PageKind.ASSISTANT, true, true));
-        assertFalse(TrmxWall.laysOut(PageKind.ASSISTANT, true, false));
-        assertTrue(TrmxWall.laysOut(PageKind.HOME, true, true));
-        // The AI page brings no Terminal or Display page back.
-        assertFalse(TrmxWall.laysOut(PageKind.TERMINAL, true, true));
-        assertFalse(TrmxWall.laysOut(PageKind.DISPLAY, true, true));
-    }
-
-    @Test public void underTrmxTheAiPageIsLaidOutFirstWithoutTouchingTheWallsPages() {
-        WallPages pages = WallPagesMigration.seed("home", 0, "home", 2);
-        java.util.List<Integer> before = new java.util.ArrayList<>();
-        for (WallPages.Page page : pages.pages()) before.add(page.id);
-        java.util.List<Integer> ids = TrmxWall.laidOutIds(pages, true);
-        // No Assistant page on the wall: the AI page goes by the wall's kind id for it.
-        assertEquals(Integer.valueOf(PaneWallLayout.kindPageId(PageKind.ASSISTANT)), ids.get(0));
-        java.util.List<Integer> homes = new java.util.ArrayList<>();
-        for (WallPages.Page page : pages.homePages()) homes.add(page.id);
-        assertEquals(homes, ids.subList(1, ids.size()));
-        java.util.List<Integer> after = new java.util.ArrayList<>();
-        for (WallPages.Page page : pages.pages()) after.add(page.id);
-        assertEquals("the wall's pages are not changed", before, after);
-        assertFalse(TrmxWall.laidOutIds(pages, false).contains(PaneWallLayout.kindPageId(PageKind.ASSISTANT)));
-    }
-
-    @Test public void theAssistantPageIsTheAiPageAndStandsFirst() {
+    @Test public void theAssistantPageIsTheAiPage() {
         WallPages pages = WallPagesMigration.seed("home", 0, "home", 2);
         WallPages withAssistant = pages.add(PageKind.ASSISTANT, WallPages.END, null).pages;
         int assistant = withAssistant.assistant().id;
-        // The same page stands first, by its own id, with its chats.
-        assertEquals(Integer.valueOf(assistant), TrmxWall.laidOutIds(withAssistant, true).get(0));
+        // The same page, by its own id, with its chats.
         assertEquals(assistant, TrmxWall.aiPageId(withAssistant));
     }
 

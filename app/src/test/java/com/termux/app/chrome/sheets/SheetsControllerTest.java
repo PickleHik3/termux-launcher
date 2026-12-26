@@ -16,7 +16,6 @@ import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeHostView;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.notice.TerminalDress;
-import com.termux.app.surfaces.SurfaceEditorController;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
@@ -115,13 +114,6 @@ public class SheetsControllerTest {
         ReflectionHelpers.setField(mSheets, "mDrawerRaisedKeyboard", true);
         mSheets.lowerDrawerSearchKeyboard();
         assertFalse(mSheets.drawerRaisedKeyboard());
-    }
-
-    @Test
-    public void claimingTheRaisedKeyboardIsRemembered() {
-        assertFalse(mSheets.drawerRaisedKeyboardClaimed());
-        mSheets.claimDrawerRaisedKeyboard();
-        assertTrue(mSheets.drawerRaisedKeyboardClaimed());
     }
 
     /** A launcher keyboard on a fake host, shown and hidden at once (no mover), up at start. */
@@ -233,18 +225,9 @@ public class SheetsControllerTest {
     // ------------------------------------------------------------------ interceptors
 
     @Test
-    public void theDrawerInterceptorIsSwitchedOnAndOff() {
-        mSheets.setAppDrawerInterceptorActive(true);
-        mSheets.setAppDrawerInterceptorActive(false);
-        assertEquals(java.util.Arrays.asList("claim palette=false sheet=false drawer=true",
-            "claim palette=false sheet=false drawer=false"), mHost.claims);
-    }
-
-    @Test
-    public void thePaletteInterceptorMovesTheSearchFieldAndClaimsOnlyWithAKeyboard() {
+    public void anInterceptorClaimsOnlyWithAKeyboard() {
         mSheets.setCommandPaletteInterceptorActive(true);
         mSheets.setCommandPaletteInterceptorActive(false);
-        assertEquals(java.util.Arrays.asList(true, false), mHost.promptUnderPalette);
         assertTrue("no in-app keyboard, no claim", mHost.claims.isEmpty());
 
         mSheets.setTerminalSheetInterceptorActive(true);
@@ -278,9 +261,17 @@ public class SheetsControllerTest {
         assertNull("nothing is built for nothing", mSheets.terminalActionsSheetIfBuilt());
     }
 
+    /** The Trackpad's pointer hides under a sheet by this word; the sheet never leaves its layer. */
     @Test
-    public void noTouchIsARenameTypingTouchWhileNoRenameIsActive() {
-        assertFalse(mSheets.isFolderRenameTypingTouch(10f, 10f));
+    public void theTerminalActionsSheetTellsItsHostOnceItIsUpAndOnceItIsHidden() {
+        mHost.session = new com.termux.terminal.TerminalSession("/bin/sh", "/", new String[0],
+            new String[0], 2000, null);
+        mHost.onActionsSheetChanged = () -> mHost.sheetShown.add(
+            mSheets.terminalActionsSheetIfBuilt().getVisibility() == android.view.View.VISIBLE);
+        assertTrue(mSheets.showTerminalActionSheet(null));
+        assertEquals(java.util.Arrays.asList(true), mHost.sheetShown);
+        mSheets.terminalActionsSheetIfBuilt().closeImmediately();
+        assertEquals(java.util.Arrays.asList(true, false), mHost.sheetShown);
     }
 
     // ------------------------------------------------------------------ lazy builders
@@ -333,32 +324,6 @@ public class SheetsControllerTest {
         mSheets.getCommandPaletteController().open();
         mSheets.getCommandPaletteController().open();
         assertEquals("open, nothing is raised again", 1, mHost.barKeyboardRaises);
-    }
-
-    @Test
-    public void thePaletteTileRestylesTheDockOncePerChangeOfItsStoredValue() {
-        mHost.preferences = com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
-            .build(mHost.activity, false);
-        mHost.hasBar = true;
-        com.termux.app.SuggestionBarView bar = new com.termux.app.SuggestionBarView(mHost.activity, null);
-        mSheets.syncPaletteTile(bar);
-        mSheets.syncPaletteTile(bar);
-        assertEquals("syncing restyles nothing itself", 0, mHost.dockRestyles);
-
-        android.content.SharedPreferences store = mHost.preferences.getSharedPreferences();
-        boolean on = store.getBoolean(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON,
-            com.termux.app.surfaces.cards.DockCard.DEFAULT_COMMAND_PALETTE_BUTTON);
-        store.edit().putBoolean(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON, !on).commit();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("heard once though synced twice", 1, mHost.dockRestyles);
-
-        store.edit().putString("some_other_key", "x").commit();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("another key is not the tile's", 1, mHost.dockRestyles);
-
-        store.edit().putBoolean(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_BUTTON, on).commit();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals(2, mHost.dockRestyles);
     }
 
     // ------------------------------------------------------------------ glass and shape
@@ -430,12 +395,14 @@ public class SheetsControllerTest {
     private static final class FakeHost implements SheetsController.Host {
         @Override public android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx) { return null; }
         final Activity activity;
+        @Nullable com.termux.terminal.TerminalSession session;
+        final List<Boolean> sheetShown = new ArrayList<>();
+        Runnable onActionsSheetChanged = () -> { };
         int systemImeRequests;
         int typingKeyboardAsks;
         int typingClaimRestores;
         int hostsMade;
         final List<String> claims = new ArrayList<>();
-        final List<Boolean> promptUnderPalette = new ArrayList<>();
         int barKeyboardRaises;
         boolean hasBar;
         int dockRestyles;
@@ -461,7 +428,7 @@ public class SheetsControllerTest {
 
         @NonNull @Override public Activity activity() { return activity; }
         @Override public boolean isActivityVisible() { return true; }
-        @Override public boolean hasSuggestionBarView() { return hasBar; }
+        @Override public boolean hasAppShelf() { return hasBar; }
         @Override public boolean hasPreferences() { return false; }
         @NonNull @Override public TerminalDress.Source terminalDressSource() {
             return new TerminalDress.Source() {
@@ -469,7 +436,7 @@ public class SheetsControllerTest {
                 @Override public int terminalFillColor() { return 0; }
             };
         }
-        @Override public SurfaceEditorController surfaceEditor() { return null; }
+        @Override public boolean isWallpaperPickerOpen() { return false; }
         @Override public void showToast(String text, boolean longDuration) { }
         @Nullable @Override public LauncherConfigRepository launcherConfigRepository() { return null; }
         @Override public void restoreInAppKeyboardTypingClaim() { typingClaimRestores++; }
@@ -501,32 +468,18 @@ public class SheetsControllerTest {
         @NonNull @Override public com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() {
             return proxy(com.termux.app.launcher.drawer.AppDrawerController.Host.class);
         }
-        @Nullable @Override public com.termux.app.launcher.drawer.AppDrawerController.AppDrawerDockChoreographyTarget dockChoreographyTarget() { return null; }
-        @Nullable @Override public com.termux.terminal.TerminalSession currentSession() { return null; }
-        @Override public void prepareWallpaperDoor() { }
-        @Override public void releasePreparedWallpaper() { }
+        @Nullable @Override public com.termux.terminal.TerminalSession currentSession() { return session; }
+        @Override public void onActionsSheetChanged() { onActionsSheetChanged.run(); }
         @Override public boolean shouldUseWallpaperPassthroughMode() { return false; }
         @Override public boolean isTerminalStylingAvailable() { return false; }
         @Override public void handleTerminalAction(@NonNull com.termux.app.launcher.home.TerminalActionsSheet.Action action) { }
-        @Override public void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) { }
-        @Nullable @Override public WidgetPaneController widgetPaneController() { return null; }
-        @Override public boolean isDefaultHomeApp() { return false; }
-        @NonNull @Override public com.termux.app.wall.UseAs useAs() { return com.termux.app.wall.UseAs.TERMINAL; }
-        @Override public void setHomeActionsAnchor(float rawX, float rawY) { }
-        @NonNull @Override public com.termux.app.place.PlaceLayout.Edge appsEdge() {
-            return com.termux.app.place.PlaceLayout.Edge.values()[0];
-        }
         @Nullable @Override public com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences() { return preferences; }
-        @Override public void restyleDockSurface() { dockRestyles++; }
-        @Override public boolean openHomeFloatHere() { return false; }
         @SuppressWarnings("ConstantConditions")
         @NonNull @Override public com.termux.app.chrome.WallpaperFrostPainter chromeFrost() { return null; }
         @SuppressWarnings("ConstantConditions")
         @NonNull @Override public com.termux.app.chrome.GlassSurfaceFactory chromeGlass() { return null; }
-        @Override public int restingPage() { return 0; }
         @Override public float dpToPx(float dp) { return dp; }
         @Override public void flushPendingAccessoryGeometry() { }
-        @Override public void setPromptFieldUnderPalette(boolean under) { promptUnderPalette.add(under); }
         @Override public void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) {
             claims.add("claim palette=" + palette + " sheet=" + sheet + " drawer=" + drawer);
         }

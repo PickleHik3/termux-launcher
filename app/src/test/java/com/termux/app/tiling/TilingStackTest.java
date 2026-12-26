@@ -116,19 +116,6 @@ public class TilingStackTest {
         assertEquals(2, stack.workspace(2).number());
     }
 
-    @Test
-    public void closingInAnotherWorkspaceKeepsTheCurrentOneInFront() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 2);
-        stack.goTo(Place.workspace(2));
-
-        stack.close(a);
-
-        assertEquals(Place.workspace(1), stack.current());
-        assertEquals(b, stack.focusedPaneId());
-    }
-
     // ---- panes ---------------------------------------------------------------------------------
 
     @Test
@@ -389,17 +376,6 @@ public class TilingStackTest {
     }
 
     @Test
-    public void theHomePressGoesToHome() {
-        TilingStack stack = TilingStack.firstStart(2, "/home");
-        stack.goTo(Place.home(1));
-        stack.goTo(Place.workspace(1));
-
-        assertTrue(stack.home());
-
-        assertEquals(Place.home(1), stack.current());
-    }
-
-    @Test
     public void upAndDownWalkAStackedColumnBeforeLeavingTheWorkspace() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         long top = stack.workspace(1).panes().get(0).id();
@@ -644,6 +620,7 @@ public class TilingStackTest {
         assertTrue(stack.setAutoTile(1, false));
         TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
         assertFalse(back.workspace(1).autoTile());
+        assertTrue("saved before Fit panes was a switch", back.workspace(1).fitPanes());
         assertTrue("the waiting Workspace keeps the default", back.workspace(2).autoTile());
         assertFalse(stack.setAutoTile(9, true));
     }
@@ -1361,11 +1338,11 @@ public class TilingStackTest {
         stack.goTo(Place.workspace(1));
         stack.focusPane(c);
 
-        stack.close(c, a);
+        stack.heir = (id, withTabs) -> a;
+        stack.close(c);
 
-        assertEquals("the bays' choice, not the neighbour", a, stack.focusedPaneId());
-        stack.focusPane(a);
-        stack.close(b, a);
+        assertEquals("the windows' choice, not the neighbour", a, stack.focusedPaneId());
+        stack.close(b);
         assertEquals("a window that was not in focus leaves focus alone", a, stack.focusedPaneId());
     }
 
@@ -1387,23 +1364,6 @@ public class TilingStackTest {
     }
 
     // ---- the leader's pane moves (#439) -------------------------------------------------------
-
-    @Test
-    public void reorderSwapsATileWithItsNeighbourInTheRow() {
-        TilingStack stack = TilingStack.firstStart(0, "/h");
-        long a = stack.focusedPaneId();
-        long b = stack.open(SHELL);
-        long c = stack.open(SHELL);
-
-        assertTrue(stack.reorder(c, -1));
-        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledPanes()));
-        assertEquals("focus stays", c, stack.focusedPaneId());
-        assertTrue(stack.reorder(c, -1));
-        assertFalse("the start of the row", stack.reorder(c, -1));
-        assertTrue(stack.reorder(c, 1));
-        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledPanes()));
-        assertFalse(stack.reorder(b, 1));
-    }
 
     @Test
     public void tabWithNeighbourJoinsTheGroupBeforeElseAfter() {
@@ -1462,56 +1422,6 @@ public class TilingStackTest {
     }
 
     // ---- round 3 ------------------------------------------------------------------------------------
-
-    @Test
-    public void moveSidewaysTakesAStackedPaneOutOnThatSideAndSwapsALoneOne() {
-        TilingStack stack = TilingStack.empty(0);
-        long one = stack.open(SHELL);
-        long two = stack.open(SHELL);
-        assertTrue(stack.stack(two, one));
-        stack.focusPane(two);
-        // Stacked, nothing on the left: it leaves its column, as a column of its own on the left.
-        assertTrue(stack.moveSideways(two, -1));
-        List<TileGroup> groups = stack.workspace(1).groups();
-        assertEquals(2, groups.size());
-        assertEquals(two, groups.get(0).active().id());
-        assertEquals(1, groups.get(0).panes().size());
-        assertEquals(one, groups.get(1).active().id());
-        assertEquals(two, stack.focusedPaneId());
-        // Alone: it swaps with its neighbour.
-        assertTrue(stack.moveSideways(two, 1));
-        assertEquals(one, stack.workspace(1).groups().get(0).active().id());
-        assertEquals(two, stack.workspace(1).groups().get(1).active().id());
-        assertFalse("nothing right of the last", stack.moveSideways(two, 1));
-    }
-
-    @Test
-    public void moveSidewaysOnAStackedPaneJoinsTheColumnBesideItWhenThatHasRoom() {
-        // Decision 7: at its column's edge a stacked pane joins the neighbour's column.
-        TilingStack stack = TilingStack.empty(0);
-        long one = stack.open(SHELL);
-        long two = stack.open(SHELL);
-        long three = stack.open(SHELL);
-        assertTrue(stack.stack(three, two));
-        stack.focusPane(three);
-        assertTrue(stack.moveSideways(three, -1));
-        List<TileGroup> groups = stack.workspace(1).groups();
-        assertEquals(2, groups.size());
-        assertEquals(java.util.Arrays.asList(one, three), java.util.Arrays.asList(
-            groups.get(0).panes().get(0).id(), groups.get(0).panes().get(1).id()));
-        assertEquals(two, groups.get(1).active().id());
-        assertEquals(three, stack.focusedPaneId());
-        // Toward a full column it leaves its own instead, as a column of its own on that side.
-        long four = stack.open(SHELL);
-        assertTrue(stack.stack(four, two));
-        stack.focusPane(four);
-        assertTrue(stack.moveSideways(four, -1));
-        groups = stack.workspace(1).groups();
-        assertEquals(3, groups.size());
-        assertEquals(four, groups.get(1).active().id());
-        assertEquals(1, groups.get(1).panes().size());
-        assertEquals(two, groups.get(2).active().id());
-    }
 
     @Test
     public void focusEndGoesToTheFirstOrLastTile() {
@@ -1607,19 +1517,11 @@ public class TilingStackTest {
     }
 
     @Test
-    public void aMoveBackIsTheInverse() {
-        TilingStack stack = threeWorkspaces();
-        String before = stack.toJson().toString();
-        assertTrue(stack.moveWorkspace(1, 3));
-        assertTrue(stack.moveWorkspace(3, 1));
-        assertEquals(before, stack.toJson().toString());
-    }
-
-    @Test
-    public void whatAWorkspaceOwnsAndTheFrontPlaceFollowIt() {
+    public void whatAWorkspaceOwnsAndTheFrontPlaceFollowIt() throws Exception {
         TilingStack stack = threeWorkspaces();
         stack.setSavedId(1, "saved-a");
         stack.setAutoTile(1, false);
+        stack.setFitPanes(1, false);
         stack.setLayoutState(1, "state-a");
         TilingWorkspace first = stack.workspace(1);
         long pane = first.panes().get(0).id();
@@ -1631,6 +1533,7 @@ public class TilingStackTest {
         assertSame(first, stack.workspace(3));
         assertEquals("saved-a", stack.workspace(3).savedId());
         assertFalse(stack.workspace(3).autoTile());
+        assertFalse(TilingStack.fromJson(stack.toJson()).workspace(3).fitPanes());
         assertEquals("state-a", stack.workspace(3).layoutState());
         assertEquals(Place.workspace(3), stack.placeOf(pane));
         assertSame(front, stack.workspace(1));

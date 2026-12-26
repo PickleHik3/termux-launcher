@@ -11,7 +11,7 @@ replaced without warning.
 |---|---|---|
 | `~/.termux/termux-launcher-bindings.conf` | yes, if absent | Key bindings, chords, modal keymaps, launching Android apps from a chord |
 | `~/.termux/fonts.conf` | yes, if absent | Terminal faces, symbol maps, fallback chain, ligatures, OpenType features, variable axes, box drawing, cell metrics |
-| `~/.termux/termux.properties` | yes, if absent | `TERM`, volume and back keys, extra keys, cursor, scrollback, margins, colours, app behaviour |
+| `~/.termux/termux.properties` | yes, if absent | `TERM`, volume and back keys, cursor, scrollback, margins, colours, app behaviour |
 | `~/.termux/keyboard/layout.xml` | no — copy it yourself | In-app keyboard layout, including the space bar's swipe slots |
 | `~/.config/kitty/kitty.conf` | no — never created by the app | Font directives only, in kitty's own spelling; every other kitty setting is ignored |
 
@@ -26,7 +26,7 @@ the app leaves it alone and seeds nothing.
 
 ## Fonts: three tiers
 
-You do not have to write `fonts.conf` at all. Settings > Appearance > Terminal
+You do not have to write `fonts.conf` at all. Settings > Workspace > Terminal
 fonts lists seven families — a star marks the suggested one — and installing any
 of them writes the faces plus Nerd Font icons and
 `~/.termux/fonts.d/10-launcher.conf` itself. It never touches `~/.termux/font.ttf`

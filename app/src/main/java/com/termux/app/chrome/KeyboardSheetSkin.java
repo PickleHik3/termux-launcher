@@ -27,10 +27,6 @@ public final class KeyboardSheetSkin {
         return mFraction > 0f && mSheet != null;
     }
 
-    public float fraction() {
-        return mFraction;
-    }
-
     /**
      * Sets the glass the sheet is drawn with; null lets go of it (and its backdrop). The glass
      * runs {@code extendBelowPx} past the host's bottom, so its own bottom corners fall outside

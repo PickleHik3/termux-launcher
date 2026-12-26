@@ -1,6 +1,5 @@
 package com.termux.app.sound;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.store.InstalledPackageVersion;
@@ -38,9 +37,15 @@ public final class SoundOverlay {
         return InstalledPackageVersion.upstream(overlayVersion).equals(InstalledPackageVersion.upstream(installed));
     }
 
+    /** Whether the item's module is here, for whichever PulseAudio release. */
+    static boolean present() {
+        return new File(MODULE_DIR, "module-aaudio-sink.so").isFile();
+    }
+
     /** Reads the item's files and the package database. Off the main thread; never throws. */
     public static boolean check() {
-        return usable(new File(MODULE_DIR, "module-aaudio-sink.so").isFile(),
+        // Without the module there is no reading the package database for it.
+        return present() && usable(true,
             InstalledPackageVersion.firstLine(new File(DIR, "PULSEAUDIO_VERSION")),
             InstalledPackageVersion.installed("pulseaudio"));
     }

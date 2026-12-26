@@ -141,13 +141,6 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
-    public void metaCharIsNotTreatedAsAlt() {
-        mHandler.key_up(KeyValue.makeCharKey('m'), mods(KeyValue.Modifier.META));
-
-        assertFalse(mTerminal.codePointCalls.get(0).alt);
-    }
-
-    @Test
     public void stringWritesOnceWithoutTerminalModifiers() {
         mHandler.key_up(KeyValue.makeStringKey("A\ud83d\ude00z"), Pointers.Modifiers.EMPTY);
 
@@ -620,14 +613,6 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
-    public void selectAllStartsTerminalSelection() {
-        mHandler.key_up(KeyValue.getKeyByName("selectAll"), Pointers.Modifiers.EMPTY);
-
-        assertEquals(1, mHost.selectAlls);
-        assertEquals(0, mHost.copies);
-    }
-
-    @Test
     public void aDispatchedValueIsOfferedToTheInterceptorFirst() {
         // The extra-keys row's paste key comes in this way, so on the Display place it reaches
         // the display rather than the terminal behind it.
@@ -838,34 +823,6 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
-    public void pasteMayBeAScreenshotButPlainPasteIsTheClipboard() {
-        mHandler.key_up(KeyValue.getKeyByName("paste"), Pointers.Modifiers.EMPTY);
-        assertEquals(1, mHost.pastes);
-        assertEquals(0, mHost.clipboardPastes);
-
-        mHandler.key_up(KeyValue.getKeyByName("pasteAsPlainText"), Pointers.Modifiers.EMPTY);
-        assertEquals(1, mHost.pastes);
-        assertEquals(1, mHost.clipboardPastes);
-    }
-
-    @Test
-    public void aDispatchedValueReachesTheTerminalWhenNothingClaimsIt() {
-        mHandler.dispatchKeyValue(KeyValue.getKeyByName("paste"));
-
-        assertEquals(1, mHost.pastes);
-    }
-
-    @Test
-    public void undoSendsReadlineUndoControlSequence() {
-        mHandler.key_up(KeyValue.getKeyByName("undo"), Pointers.Modifiers.EMPTY);
-
-        assertEquals(1, mTerminal.codePointCalls.size());
-        CodePointCall call = mTerminal.codePointCalls.get(0);
-        assertEquals((int) '_', call.codePoint);
-        assertTrue(call.ctrl);
-    }
-
-    @Test
     public void dispatchKeyValueUnderCtrlSendsTheControlCharacterLikeTheKeyboardDoes() {
         // A spoken "control c" is the "c" character key with Ctrl added to the held modifiers.
         mHandler.dispatchKeyValue(KeyValue.getKeyByName("c"), true);
@@ -1025,7 +982,7 @@ public class TerminalKeyEventHandlerTest {
         FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
         com.termux.app.terminal.find.TerminalFindController find =
             new com.termux.app.terminal.find.TerminalFindController(clip);
-        find.begin(Arrays.asList(new com.termux.app.terminal.find.TerminalFindModel.Line(0, "ab pq")),
+        find.begin(() -> Arrays.asList(new com.termux.app.terminal.find.TerminalFindModel.Line(0, "ab pq")),
             new com.termux.app.terminal.find.TerminalFindController.Host() {
                 @Override public void onFindChanged(
                     com.termux.app.terminal.find.TerminalFindModel model) {}

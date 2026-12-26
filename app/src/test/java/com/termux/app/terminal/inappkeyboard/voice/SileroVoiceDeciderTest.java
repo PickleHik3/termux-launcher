@@ -188,7 +188,7 @@ public class SileroVoiceDeciderTest {
             @Override
             public void onSilenceTimeout() {
             }
-        }, 600, 10, VoiceSilenceTimeout.UNTIL_TAP, speech, sensitivity);
+        }, 600, 10, VoiceActivityDetector.UNTIL_TAP, speech, sensitivity);
     }
 
     /** {@code frames} frames of a 440 Hz tone at about −12 dBFS: loud enough for the energy decision. */

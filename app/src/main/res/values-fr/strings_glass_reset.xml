@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_reset_nudge_title">Options du verre</string>
+    <string name="glass_reset_nudge_line">Il est conseillé de réinitialiser les options du verre pour passer sans risque à la nouvelle version. Choisissez ci-dessous.</string>
+    <string name="glass_reset_nudge_decline">Refuser</string>
+    <string name="glass_reset_nudge_accept">Accepter</string>
+</resources>

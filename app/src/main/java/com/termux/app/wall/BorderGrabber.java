@@ -58,7 +58,7 @@ public final class BorderGrabber {
      * stroke, which is painted just inside the outline, so the pill sits on the line it pulls.
      */
     public static float rimCentreInsetPx(float density) {
-        return com.termux.app.GlassRimRenderer.strokePx(density) / 2f;
+        return com.termux.app.terminal.PaneRim.glassStrokePx(density) / 2f;
     }
     static final float REST_ALPHA = 0.3f;
     /**
@@ -174,11 +174,6 @@ public final class BorderGrabber {
             Math.min(255, Math.round(alpha * android.graphics.Color.alpha(mHomeColor))));
     }
 
-    /** The Home grabber's colour at rest, alpha included, for tests. */
-    int homeColor() {
-        return mHomeColor;
-    }
-
     /**
      * A finger is on the band ({@code pressed}) and has moved {@code dyPx} since it landed. The
      * emphasis eases to where the press puts it, unless motion is reduced, where nothing moves.
@@ -250,11 +245,6 @@ public final class BorderGrabber {
             ContextCompat.getColor(context, com.termux.R.color.termux_primary));
     }
 
-    /** Whether it marks the top border. */
-    boolean isTop() {
-        return mTop;
-    }
-
     /**
      * Draw the grabber for a page whose marked edge's centre is at ({@code centreX},
      * {@code edgeY}) as drawn, at {@code visibility} of its full alpha and scaled by
@@ -264,18 +254,6 @@ public final class BorderGrabber {
         if (!(visibility > 0f)) return;
         float density = mHost.getResources().getDisplayMetrics().density;
         bounds(mRect, centreX, edgeY, mEmphasis, mTrackPx, scale, density, mTop);
-        drawRect(canvas, visibility);
-    }
-
-    /**
-     * Draw the status bar's pill over a window: hung from the bar's bottom border at
-     * {@code borderY} ({@link #borderBounds}), in the air between the bar and the window.
-     */
-    void drawUnderBorder(@NonNull Canvas canvas, float centreX, float borderY, float scale,
-                         float visibility) {
-        if (!(visibility > 0f)) return;
-        float density = mHost.getResources().getDisplayMetrics().density;
-        borderBounds(mRect, centreX, borderY, mEmphasis, mTrackPx, scale, density);
         drawRect(canvas, visibility);
     }
 
@@ -338,21 +316,6 @@ public final class BorderGrabber {
         float centreY = edgeY - lift + (Float.isNaN(trackPx) ? 0f : trackPx);
         out.set(centreX - halfWidth, centreY - halfThickness, centreX + halfWidth,
             centreY + halfThickness);
-    }
-
-    /**
-     * The status bar's pill over a window: centred sideways at {@code centreX}, its top edge on
-     * the bar's bottom border at {@code borderY}, so it hangs from the border into the air below
-     * it (inside the wall, never under the bar's own glass); {@code trackPx} along the swipe,
-     * wider with {@code emphasis}, and sized with its page.
-     */
-    public static void borderBounds(@NonNull RectF out, float centreX, float borderY,
-                                    float emphasis, float trackPx, float scale, float density) {
-        float s = Float.isNaN(scale) || scale <= 0f ? 1f : scale;
-        float halfWidth = (WIDTH_DP + PRESSED_EXTRA_WIDTH_DP * clamp01(emphasis)) * density * s
-            / 2f;
-        float top = borderY + (Float.isNaN(trackPx) ? 0f : trackPx);
-        out.set(centreX - halfWidth, top, centreX + halfWidth, top + THICKNESS_DP * density * s);
     }
 
     /**

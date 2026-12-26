@@ -43,6 +43,7 @@ import com.termux.ai.TaiFunctionModels;
 import com.termux.ai.TaiLayeredPhoto;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiPlatformCaps;
+import com.termux.ai.TaiFailureText;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
@@ -432,7 +433,9 @@ public class TaiModelCentreFragment extends Fragment
             final TaiFunction gpuCheckFor = gpuCheck;
             TaiDeviceCapabilities capabilities = TaiDeviceCapabilities.detect(app);
             String soc = capabilities.socModel == null || capabilities.socModel.trim().isEmpty() ? capabilities.model : capabilities.socModel;
-            String device = TaiFunctionRows.deviceLine(models.env(), soc, Build.VERSION.RELEASE);
+            String device = TaiFunctionRows.deviceLine(
+                app.getString(R.string.tai_fn_device_tier, models.env().tier.number()),
+                models.env(), soc, Build.VERSION.RELEASE);
             Map<String, String> used = new HashMap<>();
             Map<String, String> warnings = new HashMap<>();
             for (String id : installed.keySet()) {
@@ -565,7 +568,7 @@ public class TaiModelCentreFragment extends Fragment
     }
 
     /**
-     * The Get models list: the catalogue under Assistants, Speech, Voice output and Search, minus what
+     * The Get models list: the catalogue under Assistants, Speech, Read aloud and Search, minus what
      * is installed or downloading. Image generation has no group (spec §3.6). Each entry says its size, how it fits this phone and what
      * it can serve.
      */
@@ -651,6 +654,8 @@ public class TaiModelCentreFragment extends Fragment
         if (error != null) {
             row.note = error;
             row.noteIsError = true;
+            // The failed download said it in the app's language, which needsToken cannot read.
+            gatedNote = error.equals(getString(R.string.tai_centre_gated_note));
         } else if (gpuAdvice != null) {
             row.note = TaiSpeechActions.gpuAdviceLine(context, gpuAdvice, false);
             row.dimmed = gpuAdvice == TaiSpeechGpuAdvice.Advice.NO_GPU;
@@ -1141,8 +1146,7 @@ public class TaiModelCentreFragment extends Fragment
                 if (current == null) return;
                 // Success needs no word: the hub pushes the new state to the row at once.
                 if (finalResult == null || !finalResult.optBoolean("ok", false)) {
-                    AppNotice.show(current, finalResult == null ? getString(R.string.termux_ai_model_action_failed)
-                        : finalResult.optString("message", getString(R.string.termux_ai_model_action_failed)), true);
+                    AppNotice.show(current, TaiFailureText.of(current, finalResult, R.string.termux_ai_model_action_failed), true);
                 }
             });
         });
@@ -1262,8 +1266,7 @@ public class TaiModelCentreFragment extends Fragment
             MAIN.post(() -> {
                 String failure = null;
                 if (finalResult == null || !finalResult.optBoolean("ok", false)) {
-                    failure = finalResult == null ? app.getString(R.string.termux_ai_model_action_failed)
-                        : finalResult.optString("message", app.getString(R.string.termux_ai_model_action_failed));
+                    failure = TaiFailureText.of(app, finalResult, R.string.termux_ai_model_action_failed);
                 }
                 listener.onInstallState(modelId, false, failure);
             });
@@ -1592,8 +1595,7 @@ public class TaiModelCentreFragment extends Fragment
                 if (finalResult != null && finalResult.optBoolean("ok", false)) {
                     AppNotice.show(current, R.string.termux_ai_model_loaded, false);
                 } else {
-                    AppNotice.show(current, finalResult == null ? getString(R.string.termux_ai_runtime_action_failed)
-                        : finalResult.optString("message", getString(R.string.termux_ai_runtime_action_failed)), true);
+                    AppNotice.show(current, TaiFailureText.of(current, finalResult, R.string.termux_ai_runtime_action_failed), true);
                 }
                 fetchLoadedModel(current);
             });
@@ -1726,8 +1728,7 @@ public class TaiModelCentreFragment extends Fragment
                     AppNotice.show(current, finalResult.optBoolean("deleted", false)
                         ? R.string.termux_ai_model_deleted : R.string.termux_ai_model_delete_missing, false);
                 } else {
-                    AppNotice.show(current, finalResult == null ? getString(R.string.termux_ai_model_action_failed)
-                        : finalResult.optString("message", getString(R.string.termux_ai_model_action_failed)), true);
+                    AppNotice.show(current, TaiFailureText.of(current, finalResult, R.string.termux_ai_model_action_failed), true);
                 }
                 banners.remove(modelId);
                 loadInstalled(current);

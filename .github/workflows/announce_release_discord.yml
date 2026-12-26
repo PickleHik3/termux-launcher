@@ -1,8 +1,8 @@
 name: Announce Release On Discord
 
 # Posts a published release to the Discord server: a stable `vX.Y.Z` to #releases, a pre-release
-# channel drop `vX.Y.Z-pre.N` to #pre-release. Every version ships three GitHub releases (plain,
-# nix-, vaj-); only the plain tag posts, once, linking all three editions. Nightlies are workflow
+# channel drop `vX.Y.Z-pre.N` to #pre-release. Every version ships one GitHub release per
+# edition (plain, nix-, vaj-, trmx-); only the plain tag posts, once, linking them all. Nightlies are workflow
 # artifacts, not releases, so they never post. The tag name decides the channel, not GitHub's
 # Pre-release flag (reserved for -pre drops since 1.0.4; the nix- stables before that carried it).
 #
@@ -12,9 +12,9 @@ name: Announce Release On Discord
 # A pre-release pings the Testers role (members opt in through the server's Onboarding). Nothing
 # else is ever pinged: allowed_mentions names that one role and parses nothing from the notes.
 #
-# The notes are tidied for Discord before posting: HTML comments (maintainer notes GitHub hides) are
-# stripped, a first heading that only repeats the tag is dropped, headings are rescaled so the top
-# level is ## (Discord renders # to ### only; deeper ones become bold lines), and #N links its issue.
+# The post is the notes' `## Highlights` list alone, with the download links (docs/agents/releasing.md,
+# "Release notes"): HTML comments (maintainer notes GitHub hides) are stripped and #N links its issue.
+# Notes without the list post the links alone, with a warning in the run.
 # A manual run with edit_message_id re-renders an existing post in place, so nobody is pinged again.
 
 on:
@@ -78,6 +78,11 @@ jobs:
           base = f"https://github.com/{repo}/releases/tag/"
           editions = (f"[Termux edition]({base}{tag}) · [Nix edition]({base}nix-{tag}) · "
                       f"[VAJ edition]({base}vaj-{tag})")
+          # Versions before 2.0.0-pre.13 have no Trmx edition: re-announcing one must not link it.
+          trmx = subprocess.run(["gh", "release", "view", f"trmx-{tag}", "-R", repo, "--json", "isDraft",
+                                 "--jq", ".isDraft"], capture_output=True, text=True).stdout.strip()
+          if trmx == "false":
+              editions += f" · [Trmx edition]({base}trmx-{tag})"
           note = ("APKs are attached to each release within a few minutes of this post."
                   if kind == "release" else
                   "⚠️ Pre-release: may break. Install only from these GitHub links, and back up "
@@ -107,14 +112,26 @@ jobs:
               return re.sub(r"(?<![\w/&\[])#(\d+)\b",
                             lambda m: f"[#{m.group(1)}](https://github.com/{repo}/issues/{m.group(1)})", md)
 
-          limit = 4096 - 400  # embed description cap, minus the links and note below
-          text = tidy(body)
-          if len(text) > limit:
-              text = text[:limit].rsplit("\n", 1)[0] + "\n\n…full notes on GitHub."
+          # Discord caps an embed's description at 4096 characters, the links and note included.
+          tail = f"\n\n**Download:** {editions}\n{note}"
+          more = "\n\n…full notes on GitHub."
+          # The post is the notes' Highlights list alone (docs/agents/releasing.md, "Release notes").
+          found = re.search(r"^##\s+Highlights\s*\n(.*?)(?=^#{1,2}\s|\Z)",
+                            re.sub(r"<!--.*?-->", "", body, flags=re.S), flags=re.S | re.M)
+          text = tidy(found.group(1)) if found else ""
+          if not text:
+              print(f"::warning::{tag}'s notes have no ## Highlights list; posting the links alone.")
+              text = "Full notes on GitHub."
+          if len(text) + len(tail) > 4096:
+              lines = text[:4096 - len(tail) - len(more)].rsplit("\n", 1)[0].rstrip().splitlines()
+              # A heading left with nothing under it goes too.
+              while lines and (not lines[-1].strip() or re.fullmatch(r"(#+\s.*|\*\*[^*]+\*\*)", lines[-1].strip())):
+                  lines.pop()
+              text = "\n".join(lines) + more
           embed = {
               "title": f"Termux Launcher {tag}" + (" (pre-release)" if kind == "pre-release" else ""),
               "url": base + tag,
-              "description": f"{text}\n\n**Download:** {editions}\n{note}",
+              "description": text + tail,
               "color": color,
           }
           payload = {"username": "Termux Launcher releases", "embeds": [embed],

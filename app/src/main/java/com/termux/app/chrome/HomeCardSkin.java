@@ -88,10 +88,13 @@ public final class HomeCardSkin {
     /** The door of a page's own slab: declared through that page, sitting as a widget's card. */
     @NonNull
     public static GlassDoor declaredDoor(@NonNull DeclaredSlabs slabs) {
+        // A card like Home's: it follows the ground, and keeps the frosted edge Live glass draws.
+        slabs.followGround();
         return new GlassDoor() {
             @Nullable @Override
             public LivePicture wear(@NonNull PaneGlassBackdropView slab, int blurDp,
                                     @Nullable Runnable redress) {
+                slab.setFrostsWhileLive(true);
                 return slabs.wear(com.termux.app.glass.GlassSeat.WIDGET, slab, blurDp, redress);
             }
 

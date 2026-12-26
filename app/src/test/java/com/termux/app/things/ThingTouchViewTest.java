@@ -56,7 +56,6 @@ public class ThingTouchViewTest {
             @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) { return false; }
             @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { }
             @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { }
-            @Override public void pinchIn() { said.add("pinch"); }
         });
     }
 
@@ -110,7 +109,6 @@ public class ThingTouchViewTest {
             @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) { return false; }
             @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { }
             @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { }
-            @Override public void pinchIn() { }
             @Override public boolean beginSwipe(@NonNull ThingRegistry.Hit hit, float fromX, float fromY,
                                                 float x, float y) {
                 downX[0] = fromX;

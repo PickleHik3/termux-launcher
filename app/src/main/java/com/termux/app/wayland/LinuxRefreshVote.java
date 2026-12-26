@@ -3,10 +3,10 @@ package com.termux.app.wayland;
 import androidx.annotation.NonNull;
 
 /**
- * Whether the Linux windows ask for the display's fastest refresh: from the second of two frames
- * within {@link #ANIMATION_GAP_MS} until {@link #IDLE_MS} pass with none, so the display runs
- * fast only while one animates. A lone frame (a cursor's blink, a clock's tick) asks nothing.
- * Main thread.
+ * Whether the Linux windows ask for the display's faster refresh
+ * ({@link com.termux.app.window.TopRefreshMode}): from the second of two frames within
+ * {@link #ANIMATION_GAP_MS} until {@link #IDLE_MS} pass with none, so the display runs fast only
+ * while one animates. A lone frame (a cursor's blink, a clock's tick) asks nothing. Main thread.
  */
 final class LinuxRefreshVote {
 

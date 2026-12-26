@@ -51,6 +51,16 @@ public final class DockPages {
         return pages;
     }
 
+    /** How many pages the turning rows Edit Dock shows go through ({@link DockLayout#standsOnBoard}). */
+    public static int boardPageCount(@Nullable DockLayout layout) {
+        if (layout == null) return 1;
+        int pages = 1;
+        for (DockRow row : layout.rows()) {
+            if (turns(row) && layout.standsOnBoard(row)) pages = Math.max(pages, row.pages().size());
+        }
+        return pages;
+    }
+
     /** Whether a sideways swipe turns pages: more than one page and a turning row among {@code shown}. */
     static boolean swipes(@NonNull List<DockRow> shown, int pages) {
         if (pages <= 1) return false;

@@ -1,0 +1,16 @@
+package com.termux.view;
+import android.app.Activity; import android.graphics.*; import android.os.*; import android.widget.TextView; import com.termux.terminal.*; import java.io.*; import java.nio.charset.StandardCharsets;
+public class ProbeActivity extends Activity {
+  static TerminalEmulator emu(int cols, int rows, String text) { TerminalEmulator e = new TerminalEmulator(new TerminalOutput() { public void write(byte[] d,int o,int c){} public void titleChanged(String a,String b){} public void onCopyTextToClipboard(String t){} public void onPasteTextFromClipboard(){} public void onBell(){} public void onColorsChanged(){} }, false, cols, rows, 10, 20, 100, null); byte[] b = text.getBytes(StandardCharsets.UTF_8); e.append(b, b.length); return e; }
+  Typeface f(String n) throws Exception { File o = new File(getFilesDir(), n); InputStream i = getAssets().open(n); FileOutputStream w = new FileOutputStream(o); byte[] u = new byte[65536]; int k; while ((k = i.read(u)) > 0) w.write(u, 0, k); w.close(); return Typeface.createFromFile(o); }
+  static String screen(String u, int cells) { StringBuilder s = new StringBuilder(); for (int y = 0; y < 40; y++) { if (y > 0) s.append("\r\n"); StringBuilder l = new StringBuilder(); while (l.codePointCount(0, l.length()) < cells) l.append(u); s.append(l, 0, l.offsetByCodePoints(0, cells)); } return s.toString(); }
+  @Override protected void onCreate(Bundle b) { super.onCreate(b); setContentView(new TextView(this)); final int run = getIntent().getIntExtra("run", 0);
+    new Thread(() -> { try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); Typeface jb = f("jb.ttf"), ds = f("ds.ttf");
+      String[] n = {"ascii", "cyrillic", "cjk", "korean", "symbols", "emoji", "sans", "arabic"};
+      String[] u = {screen("the quick brown fox jump ", 48), screen("съешь ещё этих мягких ", 48), screen("漢字テスト", 24), screen("한국어 ", 27), screen("⏺ ok ★ a ⚠ b → ", 48), screen("🙂 a 🚀 b ", 34), screen("the quick brown fox jump ", 48), screen("مرحبا بك ", 48)};
+      TerminalRenderer[] r = new TerminalRenderer[n.length]; TerminalEmulator[] e = new TerminalEmulator[n.length];
+      for (int i = 0; i < n.length; i++) { r[i] = new TerminalRenderer(37, i == 6 ? ds : jb, null); r[i].setRowCacheBypassed(true); e[i] = emu(48, 40, u[i]); }
+      RenderNode node = new RenderNode("x"); StringBuilder out = new StringBuilder();
+      for (int pass = 0; pass < 3; pass++) for (int i = 0; i < n.length; i++) { int N = 40; long[] v = new long[N]; for (int k = 0; k < N; k++) { Canvas c = node.beginRecording(1200, 2400); long s = System.nanoTime(); r[i].render(e[i], c, 0, -1, -1, -1, -1, false, 0, 0f); v[k] = System.nanoTime() - s; node.endRecording(); }
+        java.util.Arrays.sort(v); if (pass > 0) android.util.Log.i("FBENCH", String.format("%s run%d pass%d %s %.3f %.3f", getPackageName(), run, pass, n[i], v[N / 2] / 1e6, v[N * 9 / 10] / 1e6)); }
+      android.util.Log.i("FBENCH", getPackageName() + " run" + run + " END"); } catch (Throwable t) { android.util.Log.e("FBENCH", "fail END", t); } }).start(); } }

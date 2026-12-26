@@ -10,7 +10,6 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.app.processlimit.ProcessLimitPolicy.Card;
@@ -27,8 +26,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * The process-limit notice's one state, for the three places that draw it (the Settings root,
- * Home's long-press sheet, the Terminal's More sheet). A kill reported here raises it unless the
+ * The process-limit notice's one state, for the two places that draw it (the Settings root
+ * and the Terminal's More sheet). A kill reported here raises it unless the
  * limit reads off; it stays, across restarts, until the limit reads off or the user dismisses it.
  * {@link ProcessLimitPolicy} decides; this class only reads, remembers and tells.
  *
@@ -59,11 +58,6 @@ public final class ProcessLimitNotice {
     public static synchronized ProcessLimitNotice get(@NonNull Context context) {
         if (sInstance == null) sInstance = new ProcessLimitNotice(context.getApplicationContext());
         return sInstance;
-    }
-
-    @VisibleForTesting
-    static synchronized void resetForTest() {
-        sInstance = null;
     }
 
     @NonNull private final Context context;

@@ -43,15 +43,4 @@ public final class RootAppCommands {
             + "/cache/* /data/data/" + quoted + "/code_cache/*";
     }
 
-    /** {@code signal} is {@code "TERM"} or {@code "KILL"}; {@code pid} must be above 1. */
-    public static String killPid(int pid, String signal) {
-        if (pid <= 1) return null;
-        if (!"TERM".equals(signal) && !"KILL".equals(signal)) return null;
-        return "kill -" + signal + " " + pid;
-    }
-
-    public static String isAlive(int pid) {
-        if (pid <= 1) return null;
-        return "kill -0 " + pid;
-    }
 }

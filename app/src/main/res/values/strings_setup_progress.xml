@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_title">Setup progress</string>
+    <string name="setup_progress_none">Nothing is being set up.</string>
+    <string name="setup_progress_installing">Setting up: %1$s</string>
+    <string name="setup_progress_failed">Not finished: %1$s</string>
+    <string name="setup_progress_font">Installing the terminal font</string>
+    <string name="setup_progress_font_failed">The terminal font did not download</string>
+    <string name="setup_progress_models">Downloading AI models</string>
+    <string name="setup_progress_models_waiting">AI model download is waiting</string>
+    <string name="setup_progress_models_failed">An AI model did not download</string>
+    <string name="setup_progress_graphics_waiting">Graphics setup is waiting</string>
+    <string name="setup_progress_short_working">Setting up</string>
+    <string name="setup_progress_short_waiting">Waiting</string>
+    <string name="setup_progress_short_attention">Not finished</string>
+    <string name="setup_progress_dismiss">Hide setup progress</string>
+</resources>

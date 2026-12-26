@@ -330,6 +330,14 @@ public final class LauncherWidgetRecord {
             folderName, folderApps);
     }
 
+    /** The same item under another key. An app's widget has none: its key is the host's id. */
+    @NonNull public LauncherWidgetRecord withId(int value) {
+        if (kind == Kind.APP_WIDGET) throw new IllegalStateException("an app widget's id is the host's");
+        return new LauncherWidgetRecord(value, provider, builtinKind, kind, appRef,
+            profileSerial, state, cell, page, sizeOptions, lastRenderFailure,
+            folderName, folderApps);
+    }
+
     @NonNull public LauncherWidgetRecord withCell(@NonNull WidgetCellRect value) {
         return new LauncherWidgetRecord(appWidgetId, provider, builtinKind, kind, appRef,
             profileSerial, state, value, page, sizeOptions, lastRenderFailure,

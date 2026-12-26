@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flow_progress">%1$d / %2$d</string>
+    <string name="flow_progress_spoken">Étape %1$d sur %2$d : %3$s</string>
+    <string name="flow_terminal_preparing">Préparation du terminal…</string>
+    <string name="flow_terminal_failed">Terminal non prêt</string>
+    <string name="flow_try_again">Réessayer</string>
+    <string name="flow_details">Détails</string>
+
+    <string name="flow_welcome_title">Votre terminal,\n<i>dès l’accueil</i></string>
+    <string name="flow_use_as_title">Utiliser <i>comme</i></string>
+    <string name="flow_use_as_home_line_up">En allant à l’accueil, vous voyez vos applis et widgets. Balayez le Dock vers le haut pour ouvrir vos terminaux.</string>
+    <string name="flow_use_as_home_line_down">En allant à l’accueil, vous voyez vos applis et widgets. Balayez le Dock vers le bas pour ouvrir vos terminaux.</string>
+    <string name="flow_use_as_terminal_home_line_up">En allant à l’accueil, vous voyez vos terminaux. Balayez le Dock vers le haut pour voir vos applis et widgets.</string>
+    <string name="flow_use_as_terminal_home_line_down">En allant à l’accueil, vous voyez vos terminaux. Balayez le Dock vers le bas pour voir vos applis et widgets.</string>
+    <string name="flow_use_as_terminal_line">Gardez votre lanceur actuel. Ouvrez Trmx comme toute autre appli.</string>
+
+    <string name="flow_text_name">Texte du terminal</string>
+    <string name="flow_text_title">Texte <i>du terminal</i></string>
+    <string name="flow_text_value">%1$s, %2$d\u00A0dp</string>
+    <string name="flow_text_download">Trmx téléchargera cette police (%1$s) après la configuration. D’ici là, les terminaux utiliseront %2$s.</string>
+
+    <string name="flow_ai_name">IA</string>
+    <string name="flow_ai_title">Options <i>d’IA</i></string>
+    <string name="flow_ai_line">Posez des questions, corrigez le texte dicté et classez vos applis avec l’IA.</string>
+    <string name="flow_ai_phone">Sur ce téléphone</string>
+    <string name="flow_ai_phone_line">Fonctionne gratuitement sur votre téléphone. Trmx téléchargera %1$s après la configuration.</string>
+    <string name="flow_ai_phone_here">Fonctionne gratuitement sur votre téléphone. Aucun téléchargement nécessaire.</string>
+    <string name="flow_ai_phone_memory">Ce téléphone n’a pas assez de mémoire pour exécuter l’IA en local.</string>
+    <string name="flow_ai_key">Utiliser une clé API</string>
+    <string name="flow_ai_key_line">Choisissez Groq, OpenRouter, NVIDIA ou Google. Le fournisseur reçoit vos demandes, y compris la liste de vos applis pour le classement.</string>
+    <string name="flow_ai_key_paste">Coller votre clé API</string>
+    <string name="flow_ai_none">Pas maintenant</string>
+    <string name="flow_ai_none_line">Vous pourrez configurer l’IA plus tard dans les Paramètres.</string>
+    <string name="flow_ai_none_line_download">Passez le téléchargement de l’IA. Vous pourrez la configurer plus tard dans les Paramètres.</string>
+    <string name="flow_ai_foot">Dictée et Lire à voix haute peuvent fonctionner sur votre téléphone. Si un téléchargement est nécessaire, Trmx vous le demandera d’abord.</string>
+    <string name="flow_linux_on">Activé</string>
+    <string name="flow_linux_off">Désactivé</string>
+    <string name="flow_linux_installing">Installation</string>
+    <string name="flow_linux_install">Installer à la fin de la configuration</string>
+
+    <string name="flow_look_own">La vôtre</string>
+    <string name="flow_wallpaper_photo">Photo</string>
+    <string name="flow_wallpaper_own">Le vôtre</string>
+    <string name="flow_wallpaper_phone">Téléphone</string>
+    <string name="flow_dock_name">Dock</string>
+    <string name="flow_dock_none">Aucune appli épinglée</string>
+    <string name="flow_dock_home">Des cartes et un terminal</string>
+    <string name="flow_dock_home_line">La date, la météo ou une horloge, et un terminal flottant sur votre première page d’accueil. Vous pourrez les déplacer ou les retirer.</string>
+    <string name="flow_dock_pinned">Applis épinglées</string>
+    <string name="flow_dock_add">Ajouter une appli</string>
+    <string name="flow_dock_earlier">Avancer %1$s</string>
+    <string name="flow_dock_later">Reculer %1$s</string>
+    <string name="flow_dock_remove">Désépingler %1$s</string>
+    <string name="flow_dock_foot">Les applis épinglées restent où vous les mettez. Les applis fréquentes sont à part et changent avec l’usage.</string>
+
+    <string name="flow_extras_name">Suppléments</string>
+    <string name="flow_extras_line">Rien de tout cela n’est nécessaire pour commencer. Tout reste dans les Paramètres.</string>
+    <string name="flow_extras_none">Aucun</string>
+    <string name="flow_extras_sleep">Double appui pour éteindre l’écran</string>
+    <string name="flow_extras_sleep_line">Appuyez deux fois sur une partie vide de l’accueil pour éteindre l’écran.</string>
+    <string name="flow_access_sleep_line">Activez Trmx dans Accessibilité. Cela sert seulement à éteindre l’écran et à ouvrir les notifications.</string>
+
+    <string name="flow_review_title">Vérifiez la <i>configuration</i></string>
+    <string name="flow_review_title_preparing">Préparation de votre <i>terminal</i></string>
+    <string name="flow_review_title_failed">Échec de la configuration <i>du terminal</i></string>
+    <string name="flow_review_title_unsupported">Terminal <i>indisponible</i></string>
+    <string name="flow_review_preparing_home">Vous pouvez ouvrir l’accueil dès maintenant et lancer un terminal une fois la configuration terminée.</string>
+    <string name="flow_review_preparing">Vous pourrez continuer une fois la configuration terminée.</string>
+    <string name="flow_review_failed_home">Vous pouvez quand même utiliser l’accueil. Réessayez maintenant ou plus tard.</string>
+    <string name="flow_review_failed">Vérifiez votre connexion et l’espace disponible, puis réessayez.</string>
+    <string name="flow_review_unsupported">Ce téléphone ne peut pas exécuter le terminal. Appuyez sur Détails pour savoir pourquoi.</string>
+    <string name="flow_review_foot">Vous pourrez modifier ces choix plus tard dans les Paramètres.</string>
+    <string name="flow_review_access">Accès pour les fonctions choisies</string>
+    <string name="flow_review_home_app_line">Un autre lanceur s’ouvre quand vous allez à l’accueil.</string>
+    <string name="flow_review_choose">Choisir l’appli</string>
+    <string name="flow_review_open_home">Ouvrir l’accueil</string>
+    <string name="flow_review_open_terminal">Ouvrir le terminal</string>
+    <string name="flow_review_open_anyway">Ouvrir quand même</string>
+    <string name="setup_progress_waits_terminal">%1$s attend le terminal</string>
+
+    <plurals name="flow_dock_count">
+        <item quantity="one">%d appli épinglée</item>
+        <item quantity="many">%d d’applis épinglées</item>
+        <item quantity="other">%d applis épinglées</item>
+    </plurals>
+    <plurals name="flow_extras_count">
+        <item quantity="one">%d ajouté</item>
+        <item quantity="many">%d d’ajoutés</item>
+        <item quantity="other">%d ajoutés</item>
+    </plurals>
+</resources>

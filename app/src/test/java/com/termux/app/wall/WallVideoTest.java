@@ -108,16 +108,6 @@ public class WallVideoTest {
     }
 
     @Test
-    public void aVideoWithNoReachStaysStill() {
-        // The pan rule gives 0 with no reach on either side, whatever the row does.
-        float[] home = {0.3f, 0f, 0.5f, 1f};
-        float[] window = new float[4];
-        float pan = WallCanvas.anchoredPanPx(2.5f, 5, 0, 0, 0) / SW;
-        WallVideo.windowInto(home, pan, 0f, window);
-        assertArrayEquals(home, window, EPS);
-    }
-
-    @Test
     public void theUvRectFlipsToABottomLeftOrigin() {
         float[] uv = new float[4];
         WallVideo.uvRectInto(new float[] {0.25f, 0.1f, 0.75f, 0.9f}, uv);

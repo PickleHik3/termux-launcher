@@ -304,7 +304,8 @@ public final class ModelExportService extends Service {
 
     private void ensureChannel() {
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
         manager.createNotificationChannel(new NotificationChannel(CHANNEL_ID,
             getString(R.string.settings_backup_models_saving), NotificationManager.IMPORTANCE_LOW));
     }

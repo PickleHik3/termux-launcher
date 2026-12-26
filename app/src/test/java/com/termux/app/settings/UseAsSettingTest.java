@@ -38,7 +38,7 @@ public class UseAsSettingTest {
         assertTrue(WallPagesStore.open(context).current().detached().isEmpty());
     }
 
-    /** Terminal Home screen opens on Workspace 1; going back to Home screen opens on Home again. */
+    /** Terminal first opens on Workspace 1; going back to Home screen opens on Home again. */
     @Test
     public void terminalHomeScreenSetsStartInAndHomeScreenTakesItBack() {
         Context context = RuntimeEnvironment.getApplication();

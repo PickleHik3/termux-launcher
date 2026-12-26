@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_showcase_name">Добро пожаловать</string>
+    <string name="first_launch_showcase_continue">Начать</string>
+    <string name="first_launch_terminal_name">Терминал</string>
+    <string name="first_launch_getting_around_name">Как перемещаться</string>
+    <string name="first_launch_look_name">Внешний вид</string>
+    <string name="first_launch_done">Готово</string>
+    <string name="first_launch_look_line_updater">Это заменит текущий вид. Стекло, углы и оттенок начнутся с выбранного Look. Обои, страницы и раскладки останутся.</string>
+    <string name="first_launch_look_wallpaper">Размытие обоев</string>
+    <string name="first_launch_look_wallpaper_line">Сначала Android запросит доступ к хранилищу. Без него панели останутся сплошными.</string>
+    <string name="first_launch_look_text_size">Размер текста</string>
+    <string name="first_launch_look_text_size_value">Размер текста · %1$d dp</string>
+    <string name="first_launch_look_font_android">Моноширинный Android</string>
+    <string name="first_launch_look_font_now">Текущий шрифт</string>
+    <string name="first_launch_look_picture">Обои</string>
+    <string name="first_launch_look_foot">Сменить можно в любой момент в разделе «Оформление».</string>
+
+    <string name="first_launch_review_name">Проверка</string>
+    <string name="first_launch_review_attention">Требует внимания</string>
+    <string name="first_launch_review_key">Добавьте ключ, чтобы пользоваться выбранным сервисом.</string>
+    <string name="first_launch_review_linux_account">Для Linux нужны имя пользователя и пароль.</string>
+    <string name="first_launch_review_under_way">Выполняется</string>
+    <string name="first_launch_review_installs">Установится после завершения</string>
+    <string name="first_launch_review_total">Загрузка около %1$s</string>
+    <string name="first_launch_review_total_at_least">Загрузка не менее %1$s</string>
+    <string name="first_launch_review_follow_line">Во время установки можно пользоваться Trmx.</string>
+</resources>

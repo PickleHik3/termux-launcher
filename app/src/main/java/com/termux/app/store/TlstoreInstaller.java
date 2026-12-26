@@ -191,8 +191,9 @@ public final class TlstoreInstaller {
             release = "unknown";
         }
         return new TlstoreInstaller(new File(BIN_DIR), new File(LIBEXEC_DIR),
-            new File(DATA_HOME_DIR), app.getPackageName(), release,
-            name -> app.getAssets().open(name));
+            new File(DATA_HOME_DIR), app.getPackageName(), release + "/"
+                + app.getResources().getConfiguration().getLocales().get(0).getLanguage(),
+            name -> MOTD_ASSET.equals(name) ? MotdScript.open(app) : app.getAssets().open(name));
     }
 
     // ---- The static face the launcher uses -------------------------------------------------
@@ -433,7 +434,7 @@ public final class TlstoreInstaller {
     }
 
     @NonNull
-    private static byte[] readAll(@NonNull InputStream in) throws IOException {
+    static byte[] readAll(@NonNull InputStream in) throws IOException {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int read;
@@ -527,8 +528,7 @@ public final class TlstoreInstaller {
     }
 
     /** True when dotted version {@code a} is newer than {@code b}; false when either is unknown. */
-    @VisibleForTesting
-    static boolean isNewerVersion(@Nullable String a, @Nullable String b) {
+    public static boolean isNewerVersion(@Nullable String a, @Nullable String b) {
         if (a == null || b == null) return false;
         String[] x = a.split("\\."), y = b.split("\\.");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {

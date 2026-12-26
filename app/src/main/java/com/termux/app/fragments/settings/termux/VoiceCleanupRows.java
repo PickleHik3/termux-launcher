@@ -15,15 +15,11 @@ import com.termux.ai.ModelAvailability;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
-import com.termux.ai.TaiModelSpec;
-import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiRemoteProvider;
 import com.termux.ai.TaiSettings;
 import com.termux.app.fragments.settings.SegmentedPillPreference;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 

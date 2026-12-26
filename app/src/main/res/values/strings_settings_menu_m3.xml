@@ -3,23 +3,11 @@
      pages, and App behavior. Short titles; a sentence only where the consequence is not obvious. -->
 <resources>
     <!-- The settings tree by the wall's halves (project-docs/active/settings-restructure-2026-10-19.md) -->
-    <string name="settings_root_your_launcher_header">Your launcher</string>
-    <string name="settings_root_shared_header">Everywhere</string>
-    <string name="settings_root_system_header">System</string>
     <string name="settings_section_home">Home</string>
-    <string name="settings_section_home_summary">Pages, widgets and gestures</string>
     <string name="settings_section_dock_drawer">Apps</string>
-    <string name="settings_section_dock_drawer_summary">Drawer, dock items and search</string>
-    <string name="settings_section_terminal_summary">Windows, status bar and text</string>
     <string name="settings_section_look">Appearance</string>
-    <string name="settings_section_look_summary">Wallpaper, glass, theme and icons</string>
-    <string name="settings_section_keyboard_summary">Layouts, typing and voice</string>
-    <string name="settings_section_notifications_summary">Dots, pinned alerts and history</string>
-    <string name="settings_section_ai_summary">Models, voice and assistant</string>
     <string name="settings_section_general">General</string>
-    <string name="settings_section_general_summary">Motion, vibration, backup and about</string>
 
-    <string name="settings_search_in">Search %1$s</string>
     <string name="settings_search_no_results">No settings match</string>
     <string name="settings_search_group_on_screen">On the screen itself</string>
     <string name="settings_search_group_in_settings">In Settings</string>
@@ -27,8 +15,6 @@
     <!-- Every door into the Appearance editor goes by one name (spec §4). -->
     <string name="settings_layout_editor_title">Edit on screen</string>
     <string name="settings_appearance_door_summary">Edit how it looks and sits</string>
-    <string name="settings_layout_editor_home_summary">Arrange Home in the Layout editor</string>
-    <string name="settings_layout_editor_terminal_summary">Arrange the Terminal in the Layout editor</string>
 
     <string name="settings_home_gestures_header">Gestures</string>
     <string name="settings_home_pages_header">Pages</string>
@@ -48,7 +34,6 @@
     <string name="settings_terminal_sub_clipboard_title">Clipboard &amp; compatibility</string>
     <string name="settings_terminal_sub_clipboard_summary">Clipboard access and the system keyboard</string>
     <string name="settings_terminal_sub_linux_apps_title">Linux apps</string>
-    <string name="settings_terminal_sub_linux_apps_summary">Set up, window and start-up</string>
 
     <string name="settings_keyboard_look_title">Look</string>
 
@@ -72,11 +57,7 @@
     <!-- Root groups and the new destination -->
 
     <!-- App behavior -->
-    <string name="settings_behavior_battery_header">Battery</string>
     <string name="settings_behavior_idle_title">Reduce idle activity</string>
-    <string name="settings_behavior_idle_summary">Saves battery while you\'re away. Idle animations pause, status updates slow down and glass stops bending.</string>
-    <string name="settings_behavior_low_memory_title">Low-memory preset</string>
-    <string name="settings_behavior_low_memory_summary">Smoothest and lightest. Plain frosted glass and an opaque terminal, with no trail, effects, parallax or glass motion. Turn off to get your look back.</string>
     <string name="settings_behavior_vibration_header">Vibration</string>
     <string name="settings_behavior_vibration_title">Allow vibration</string>
     <string name="settings_behavior_vibration_summary">Master control. Turn off to silence launcher and keyboard vibration</string>
@@ -84,18 +65,17 @@
     <string name="settings_behavior_launcher_vibration_summary">Dock and app-index feedback</string>
     <string name="settings_behavior_keyboard_vibration_title">Keyboard vibration</string>
     <string name="settings_behavior_keyboard_vibration_summary">Key press feedback</string>
-    <string name="settings_behavior_home_header">Home behavior</string>
 
     <!-- Keyboard overview and subpages -->
     <string name="settings_keyboard_built_in_header">Keyboard &amp; extra keys</string>
     <string name="settings_keyboard_hardware_header">Hardware keyboard</string>
     <string name="settings_keyboard_layout_keys_header">Layouts and keys</string>
     <string name="settings_keyboard_docs_credits_header">Documentation and credits</string>
-    <string name="settings_keyboard_sub_layout_title">Layouts</string>
+    <string name="settings_keyboard_sub_layout_title">Layouts and keys</string>
     <string name="settings_keyboard_sub_layout_summary">Extra keys and documentation</string>
     <string name="settings_keyboard_sub_typing_title">Typing and feedback</string>
     <string name="settings_keyboard_sub_typing_summary">Touch accuracy, sound and key preview</string>
-    <string name="settings_keyboard_sub_voice_title">Voice input</string>
+    <string name="settings_keyboard_sub_voice_title">Dictation</string>
     <string name="settings_keyboard_sub_voice_summary">Speech and dictation cleanup</string>
     <string name="settings_keyboard_sub_hardware_title">Hardware keyboard</string>
     <string name="settings_keyboard_sub_hardware_summary">Visibility and language shortcut</string>
@@ -111,15 +91,11 @@
     <string name="settings_keys_leader_custom_message">Two or more keys with Ctrl or Alt. Keys like Ctrl+Shift are held with the shortcut\'s key; with a letter, like Ctrl+B, they are pressed first.</string>
     <string name="settings_keys_leader_custom_hint">ctrl+b</string>
     <string name="settings_keys_leader_custom_save">Use these keys</string>
-    <string name="settings_keyboard_vibration_link_title">Vibration</string>
-    <string name="settings_keyboard_vibration_link_summary">App-wide and keyboard vibration</string>
     <string name="settings_keyboard_tap_correction_reset_confirm_title">Reset learned taps?</string>
     <string name="settings_keyboard_tap_correction_reset_confirm_message">Deletes learned touch accuracy only. Layouts and other keyboard settings stay.</string>
     <string name="settings_keyboard_tap_correction_reset_confirm_action">Reset</string>
 
     <!-- Apps overview and subpages -->
-    <string name="settings_apps_sub_search_title">App search</string>
-    <string name="settings_apps_sub_search_summary">Terminal search prefix and ranking</string>
     <string name="settings_apps_sub_lock_title">Double-tap to lock</string>
     <string name="settings_apps_sub_lock_summary">Shizuku, or optional accessibility access</string>
     <string name="settings_lock_method_header">Lock method</string>
@@ -139,9 +115,9 @@
     <string name="settings_x11_sub_resolution_title">Resolution and scaling</string>
     <string name="settings_x11_sub_resolution_summary">Size in percent, filtering and density in dpi</string>
     <string name="settings_x11_sub_startup_title">Startup</string>
-    <string name="settings_x11_sub_startup_summary">Auto-start and shell connection</string>
+    <string name="settings_x11_sub_startup_summary">Auto-start, what opens first and the window manager</string>
     <string name="settings_x11_sub_troubleshooting_title">Fixes</string>
-    <string name="settings_x11_sub_troubleshooting_summary">Black screen or wrong colors</string>
+    <string name="settings_x11_sub_troubleshooting_summary">Black screen or wrong colours</string>
 
     <!-- Other destinations: group headings -->
     <string name="settings_terminal_compat_header">Compatibility</string>
@@ -151,7 +127,6 @@
     <string name="settings_termux_api_logs_summary">Termux:API log level, with the app\'s logs</string>
     <string name="settings_diagnostics_alerts_header">Alerts</string>
     <string name="settings_diagnostics_checks_header">Checks</string>
-    <string name="settings_about_help_header">Help</string>
     <string name="settings_about_app_header">App</string>
     <string name="settings_about_project_header">Project</string>
 
@@ -163,7 +138,6 @@
     <string name="settings_voice_group_cleanup">Dictation cleanup</string>
     <string name="settings_voice_group_listening">Listening</string>
     <string name="settings_voice_details_title">Fine-tuning</string>
-    <string name="settings_voice_details_summary">What cleanup does, and shell commands</string>
     <string name="settings_voice_details_header">Dictation cleanup</string>
     <string name="settings_voice_details_cleanup_title">When it runs</string>
     <string name="settings_voice_details_cleanup_summary">When you stop dictating, a local chat model cleans up the whole text in one pass. The panel marks what changed before you insert or copy it. Needs a cleanup model installed.</string>
@@ -189,7 +163,7 @@
     <string name="termux_ai_advanced_summary">Model parameters, overrides and memory</string>
 
     <!-- On-device AI: Runtime page -->
-    <string name="termux_ai_runtime_screen_title">Runtime</string>
+    <string name="termux_ai_runtime_screen_title">Runtime controls</string>
     <string name="termux_ai_controls_header">Controls</string>
     <string name="termux_ai_runtime_row_stop_title">Stop current run</string>
     <string name="termux_ai_runtime_row_stop_summary">Cancel the reply being written</string>

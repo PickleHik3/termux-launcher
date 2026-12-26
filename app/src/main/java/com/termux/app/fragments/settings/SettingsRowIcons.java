@@ -115,7 +115,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_admin_panel_settings, "services_permissions");
         key(R.drawable.ic_ms_troubleshoot, "advanced_diagnostics");
         key(R.drawable.ic_ms_home, "app_launcher_set_home");
-        key(R.drawable.ic_ms_restart_alt, "app_launcher_restart", "in_app_keyboard_tap_correction_reset");
+        key(R.drawable.ic_ms_restart_alt, "app_launcher_restart", "restart_launcher", "in_app_keyboard_tap_correction_reset");
         key(R.drawable.ic_ms_history, "show_in_recents_when_not_default", "notification_history_shell");
 
         // Linux apps
@@ -175,7 +175,6 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_widgets, "app_launcher_widget_pane_enabled", "widgets_on_glass");
         key(R.drawable.ic_ms_schedule, "app_launcher_builtin_widget_style", "top_pane_clock_am_pm");
         key(R.drawable.ic_ms_more_horiz, "app_launcher_home_page_indicator");
-        key(R.drawable.ic_ms_view_carousel, "home_edit_pages");
         key(R.drawable.ic_ms_panorama, "wallpaper_parallax");
         key(R.drawable.ic_ms_lock, "app_launcher_home_layout_locked", "app_launcher_az_lock_method",
             "app_launcher_sub_lock");
@@ -185,7 +184,6 @@ public final class SettingsRowIcons {
 
         // Dock & drawer, app search
         key(R.drawable.ic_ms_push_pin, "app_launcher_default_buttons", "essential_notification_rules_manage");
-        key(R.drawable.ic_ms_star, "app_launcher_most_used_page");
         key(R.drawable.ic_ms_grid_view, "app_launcher_drawer_layout");
         key(R.drawable.ic_ms_search, "app_launcher_sub_search");
         key(R.drawable.ic_ms_tag, "app_launcher_input_char");
@@ -200,7 +198,7 @@ public final class SettingsRowIcons {
 
         // Battery & performance
         key(R.drawable.ic_ms_bedtime, "lazy_mode");
-        key(R.drawable.ic_ms_memory, "low_memory_preset", "status_widget_ram", "tai_memory_limits");
+        key(R.drawable.ic_ms_memory, "status_widget_ram", "tai_memory_limits");
         key(R.drawable.ic_ms_battery_full, "status_widget_battery");
         key(R.drawable.ic_ms_blur_on, "fancier_glass");
         key(R.drawable.ic_ms_tv, "terminal_retro_effect");

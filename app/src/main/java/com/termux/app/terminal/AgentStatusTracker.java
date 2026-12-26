@@ -178,10 +178,6 @@ public final class AgentStatusTracker {
         mEntries.keySet().retainAll(livePids);
     }
 
-    public void clear() {
-        mEntries.clear();
-    }
-
     @NonNull
     private Entry entryFor(int pid) {
         Entry entry = mEntries.get(pid);

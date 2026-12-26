@@ -667,8 +667,14 @@ public class TouchInputHandler {
         private static final long CURSOR_SYNC_RELEASE_GRACE_MS = 50;
         private final Runnable mCursorSyncTimeout = () -> {
             mPendingCursorSyncSerial = -1;
-            mActivity.getLorieView().clearPinchZoomFocus();
+            clearPinchZoomFocus();
         };
+
+        /** The page can go, and its view with it, before a timer or the server's reply comes. */
+        private void clearPinchZoomFocus() {
+            LorieView view = mActivity.getLorieView();
+            if (view != null) view.clearPinchZoomFocus();
+        }
 
         /** Fires once the X server confirms the post-pinch cursor correction has taken effect. */
         void onCursorMoveSynced(int serial) {
@@ -677,7 +683,7 @@ public class TouchInputHandler {
             mGestureListenerHandler.removeCallbacks(mCursorSyncTimeout);
             mPendingCursorSyncSerial = -1;
             // Small grace period on top of the server's own confirmation, as extra safety margin.
-            mGestureListenerHandler.postDelayed(() -> mActivity.getLorieView().clearPinchZoomFocus(), CURSOR_SYNC_RELEASE_GRACE_MS);
+            mGestureListenerHandler.postDelayed(this::clearPinchZoomFocus, CURSOR_SYNC_RELEASE_GRACE_MS);
         }
 
         private final Handler mGestureListenerHandler = new Handler(msg -> {

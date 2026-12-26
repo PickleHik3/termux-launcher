@@ -11,7 +11,6 @@ import androidx.preference.PreferenceScreen;
 
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
-import com.termux.app.settings.LowMemoryPresetAdapter;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
@@ -50,10 +49,8 @@ public final class RegistryPreferenceDataStore extends PreferenceDataStore {
         Map<String, String> rows = new LinkedHashMap<>();
         // Battery & performance
         rows.put("lazy_mode", SettingDeclarations.REDUCE_IDLE.id);
-        rows.put("low_memory_preset", LowMemoryPresetAdapter.ID);
         rows.put("fancier_glass", SettingDeclarations.GLASS_REFRACTION.id);
         rows.put("live_blur", com.termux.app.settings.LiveBlurSettingAdapter.ID);
-        rows.put("live_windows_while_swiping", SettingDeclarations.LIVE_WINDOWS.id);
         rows.put("wallpaper_parallax", SettingDeclarations.WALLPAPER_PARALLAX.id);
         rows.put("terminal_cursor_trail", SettingDeclarations.CURSOR_TRAIL.id);
         rows.put("terminal_retro_effect", SettingDeclarations.TERMINAL_EFFECT.id);

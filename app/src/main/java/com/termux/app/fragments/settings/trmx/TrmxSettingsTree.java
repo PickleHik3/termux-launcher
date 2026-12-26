@@ -9,7 +9,7 @@ import androidx.annotation.StringRes;
 import com.termux.R;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.settings.InputMethodAdapter;
-import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.EffectsPresetAdapter;
 import com.termux.app.settings.SearchPrefixSettingAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -51,7 +51,9 @@ public final class TrmxSettingsTree {
         /** A build with the Wayland host: the display server row. */
         WAYLAND,
         /** A phone that can load libghostty: Terminal core. */
-        TERMINAL_ENGINE
+        TERMINAL_ENGINE,
+        /** An Android that can draw the glass effects: System's Glass rows. */
+        GLASS_EFFECTS
     }
 
     /** The groups, in the order the root lists them. */
@@ -113,7 +115,7 @@ public final class TrmxSettingsTree {
         @Nullable public final String id;
         /** A link's page, by class name, a card row's card ({@code EditModeController.Card}) or an action's name; null otherwise. */
         @Nullable public final String page;
-        /** A heading's, a link's or a card row's title; 0 for a setting, whose declaration names it. */
+        /** A heading's, a link's or a card row's title; 0 for a setting, which {@link TrmxSettingWords} names. */
         @StringRes public final int titleRes;
         /** A link's or card row's one-line summary, or 0. */
         @StringRes public final int summaryRes;
@@ -145,6 +147,12 @@ public final class TrmxSettingsTree {
         }
     }
 
+    /** Words people type for a linked page beside its title and summary, old names of it among them, or 0. */
+    @StringRes
+    static int searchWords(@Nullable String page) {
+        return (PAGES + "KeyboardVoicePreferencesFragment").equals(page) ? R.string.help_topic_voice_aliases : 0;
+    }
+
     /** A card row's key: this, then the card's name. */
     public static final String CARD_KEY_PREFIX = "terl_card_";
 
@@ -153,9 +161,20 @@ public final class TrmxSettingsTree {
 
     /** The action that closes Settings and opens the Dock editor over the live desktop. */
     public static final String ACTION_ARRANGE_DOCK = "ARRANGE_DOCK";
+    /** Android's own choice of the phone's home app. */
+    public static final String ACTION_HOME_APP = "HOME_APP";
 
     /** The action that clears the learned app-use ranking (the drawer's A-Z and search order). */
     public static final String ACTION_RESET_USAGE_RANKING = "RESET_USAGE_RANKING";
+
+    /**
+     * The key of Workspace's Linux apps heading: where the Display's own settings button lands,
+     * Linux apps having one page in Settings.
+     */
+    @NonNull
+    public static String linuxAppsHeadingKey() {
+        return "terl_heading_" + R.string.trmx_settings_heading_linux_apps;
+    }
 
     /** The page v1 already has for a group, opened as the group's own page; null for every group now. */
     @Nullable
@@ -268,6 +287,7 @@ public final class TrmxSettingsTree {
         // Home is chosen in Overview ("Set as home" on a Home page or Workspace 1); no row here.
         heading(R.string.trmx_settings_heading_home_pages);
         row(SettingDeclarations.HOME_AI_PAGE.id);
+        row(SettingDeclarations.HOME_LOCK_LAYOUT.id);
         heading(R.string.trmx_settings_heading_icons_labels);
         row(SettingDeclarations.HOME_LABELS.id);
         row(SettingDeclarations.HOME_LABEL_SIZE.id, R.array.trmx_settings_label_size_labels);
@@ -295,6 +315,7 @@ public final class TrmxSettingsTree {
         // old bar's.
         group(Group.GESTURES);
         heading(R.string.trmx_settings_heading_gestures_dock);
+        row(SettingDeclarations.DOCK_HINTS.id);
         row(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id);
         row(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, R.array.trmx_settings_dock_swipe_direction_labels);
         heading(R.string.trmx_settings_heading_gestures_home);
@@ -318,7 +339,7 @@ public final class TrmxSettingsTree {
         row(SettingDeclarations.TERMINAL_BELL.id, R.array.trmx_settings_bell_labels);
         link(PAGES + "TermuxFontsPreferencesFragment", R.string.trmx_settings_fonts_summary);
         link(PAGES + "TuiAppThemesPreferencesFragment", R.string.trmx_settings_tool_colours_summary);
-        link(PAGES + "TerminalClipboardPreferencesFragment", R.string.trmx_settings_clipboard_title,
+        link(PAGES + "TerminalClipboardPreferencesFragment", R.string.settings_terminal_sub_clipboard_title,
             R.string.trmx_settings_clipboard_summary);
         row(SettingDeclarations.TERMINAL_CORE.id, R.array.trmx_settings_terminal_core_labels,
             Need.TERMINAL_ENGINE);
@@ -326,14 +347,19 @@ public final class TrmxSettingsTree {
         link(PAGES + "GuiAppsSetupGuideFragment", R.string.trmx_settings_linux_setup_summary);
         row(SettingDeclarations.LINUX_DISPLAY_SERVER.id, R.array.trmx_settings_display_server_labels,
             Need.WAYLAND);
+        row(SettingDeclarations.LINUX_APPS_ALONE.id, 0, Need.WAYLAND);
         link(PAGES + "DesktopsPreferencesFragment", R.string.trmx_settings_desktops_summary);
-        link(PAGES + "X11AppsPreferencesFragment", R.string.trmx_settings_linux_apps_title,
+        link(PAGES + "X11AppsPreferencesFragment", R.string.settings_x11_apps_title,
             R.string.trmx_settings_linux_apps_summary);
-        link(PAGES + "X11DisplayResolutionPreferencesFragment", 0);
+        link(PAGES + "X11DisplayResolutionPreferencesFragment", R.string.settings_x11_sub_resolution_summary);
         link(PAGES + "GraphicsAccelerationFragment", R.string.trmx_settings_graphics_summary);
-        link(PAGES + "X11DisplayStartupPreferencesFragment", 0);
+        link(PAGES + "X11DisplayStartupPreferencesFragment", R.string.settings_x11_sub_startup_summary);
         link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
-        link(PAGES + "X11DisplayTroubleshootingPreferencesFragment", 0);
+        link(PAGES + "X11DisplayTroubleshootingPreferencesFragment",
+            R.string.settings_x11_sub_troubleshooting_summary);
+        heading(R.string.settings_x11_group_sound);
+        row(SettingDeclarations.SOUND.id);
+        row(SettingDeclarations.MEDIA_CONTROLS.id);
         heading(R.string.trmx_settings_heading_search);
         row(SettingDeclarations.SEARCH_PREFIX_ENABLED.id);
         row(SearchPrefixSettingAdapter.ID);
@@ -358,13 +384,13 @@ public final class TrmxSettingsTree {
         link(BINDINGS_PAGE, R.string.trmx_settings_bindings_title, R.string.trmx_settings_bindings_summary);
         heading(R.string.trmx_settings_heading_launcher_keyboard);
         row(SettingDeclarations.KEYBOARD_LAYOUT.id, R.array.trmx_settings_keyboard_layout_labels);
-        link(PAGES + "KeyboardLayoutEditorFragment", R.string.trmx_settings_custom_layout_title,
+        link(PAGES + "KeyboardLayoutEditorFragment", R.string.settings_keyboard_layout_editor_title,
             R.string.trmx_settings_custom_layout_summary);
-        link(PAGES + "KeyboardLayoutPreferencesFragment", R.string.trmx_settings_layouts_title,
+        link(PAGES + "KeyboardLayoutPreferencesFragment", R.string.settings_keyboard_sub_layout_title,
             R.string.trmx_settings_layouts_summary);
         card("KEYBOARD", R.string.trmx_settings_keyboard_size_title,
             R.string.trmx_settings_keyboard_size_summary);
-        link(PAGES + "KeyboardColorSchemeFragment", R.string.trmx_settings_keyboard_style_title,
+        link(PAGES + "KeyboardColorSchemeFragment", R.string.keyboard_theme_title,
             R.string.trmx_settings_keyboard_style_summary);
         row(SettingDeclarations.KEYBOARD_KEY_SOUND.id);
         row(SettingDeclarations.KEYBOARD_KEY_POPUP.id);
@@ -372,6 +398,7 @@ public final class TrmxSettingsTree {
         heading(R.string.trmx_settings_heading_dock);
         action(ACTION_ARRANGE_DOCK, R.string.trmx_settings_arrange_dock_title,
             R.string.trmx_settings_arrange_dock_summary);
+        row(SettingDeclarations.DOCK_NAMES.id);
         heading(R.string.trmx_settings_heading_voice);
         link(PAGES + "KeyboardVoicePreferencesFragment", R.string.trmx_settings_voice_summary);
         heading(R.string.trmx_settings_heading_hardware_keyboard);
@@ -382,15 +409,21 @@ public final class TrmxSettingsTree {
         // System: battery, backup, permissions, diagnostics, about and updates.
         group(Group.SYSTEM);
         row(UseAsAdapter.ID, R.array.trmx_settings_use_as_labels);
+        action(ACTION_HOME_APP, R.string.first_launch_perm_home_app,
+            R.string.settings_set_default_launcher_summary);
+        row(SettingDeclarations.SHOW_IN_RECENTS.id);
+        heading(R.string.settings_behavior_vibration_header);
+        row(SettingDeclarations.VIBRATION.id);
+        row(SettingDeclarations.LAUNCHER_VIBRATION.id);
         heading(R.string.trmx_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
-        row(LowMemoryPresetAdapter.ID);
-        // Each glass and motion switch says what it gives on and gives up off (TrmxSwitchSummaries).
-        heading(R.string.settings_performance_glass_header);
+        // The presets name where the switches around them stand; each switch says what it gives on
+        // and gives up off (TrmxEffectRows).
+        row(EffectsPresetAdapter.ID);
+        heading(R.string.settings_performance_glass_header, Need.GLASS_EFFECTS);
         row(SettingDeclarations.GLASS_REFRACTION.id);
         row(com.termux.app.settings.LiveBlurSettingAdapter.ID);
         heading(R.string.settings_performance_motion_header);
-        row(SettingDeclarations.LIVE_WINDOWS.id);
         row(SettingDeclarations.ANIMATION_SPEED.id, R.array.trmx_settings_animation_speed_labels);
         heading(R.string.trmx_settings_heading_app);
         link(PAGES + "BackupRestorePreferencesFragment", R.string.settings_destination_backup_restore_summary);
@@ -407,6 +440,10 @@ public final class TrmxSettingsTree {
 
     /** The key of System's Tips row (#443): a row of its own, not a declared setting. */
     public static final String TIPS_KEY = "terl_tips";
+    /** The row that opens what setup still has going (#529). */
+    public static final String SETUP_PROGRESS_KEY = "setup_progress";
+    /** The row that starts the first launch's setup over. */
+    public static final String SETUP_AGAIN_KEY = "setup_again";
 
     /** The groups, in root order. */
     @NonNull
@@ -487,6 +524,11 @@ public final class TrmxSettingsTree {
             return new Route(group, new ArrayList<>(path.subList(i, path.size())));
         }
         return null;
+    }
+
+    /** Whether {@code page} is the keyboard's layout editor, which opens on a layout and not as a plain page. */
+    public static boolean isLayoutEditor(@Nullable String page) {
+        return page != null && page.endsWith(".KeyboardLayoutEditorFragment");
     }
 
     /** A way down to a v1 page: its group, then the v1 pages to open in order. */

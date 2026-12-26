@@ -17,7 +17,7 @@ public class AppDrawerCategoryOrderTest {
     }
 
     private static List<AppDrawerCategory> all() {
-        return new ArrayList<>(Arrays.asList(AppDrawerCategory.values()));
+        return new ArrayList<>(AppDrawerCategory.builtIns());
     }
 
     @Test public void nothingStoredIsEnumOrder() {
@@ -47,7 +47,7 @@ public class AppDrawerCategoryOrderTest {
         List<String> next = new AppDrawerCategoryOrder(null).moved(AppDrawerCategory.SOCIAL, null);
         List<AppDrawerCategory> result = new AppDrawerCategoryOrder(next).apply(all());
         assertEquals(AppDrawerCategory.SOCIAL, result.get(result.size() - 1));
-        assertEquals(AppDrawerCategory.values().length, next.size());
+        assertEquals(AppDrawerCategory.builtIns().size(), next.size());
     }
 
     @Test public void movedBeforeItselfChangesNothing() {
@@ -55,20 +55,12 @@ public class AppDrawerCategoryOrderTest {
         assertEquals(order.toSlugs(), order.moved(AppDrawerCategory.GAMES, AppDrawerCategory.GAMES));
     }
 
-    @Test public void movedPutsItInFrontOfTheTarget() {
-        List<String> next = new AppDrawerCategoryOrder(null)
-            .moved(AppDrawerCategory.OTHER, AppDrawerCategory.SOCIAL);
-        List<AppDrawerCategory> result = new AppDrawerCategoryOrder(next).apply(all());
-        assertEquals(AppDrawerCategory.OTHER, result.get(2));
-        assertEquals(AppDrawerCategory.SOCIAL, result.get(3));
-    }
-
-    @Test public void missingCategoryTakesItsEnumPlaceNotTheEnd() {
+    @Test public void missingCategoryTakesItsListPlaceNotTheEnd() {
         // A store written before UTILITIES existed: reversed tail, no UTILITIES.
-        List<String> stored = slugs(AppDrawerCategory.OTHER, AppDrawerCategory.PRODUCTIVITY,
-            AppDrawerCategory.SOCIAL);
+        List<String> stored = slugs(AppDrawerCategory.OTHER, AppDrawerCategory.AI,
+            AppDrawerCategory.PRODUCTIVITY, AppDrawerCategory.SOCIAL);
         List<AppDrawerCategory> result = new AppDrawerCategoryOrder(stored).apply(all());
-        assertEquals(result.indexOf(AppDrawerCategory.PRODUCTIVITY) + 1,
+        assertEquals(result.indexOf(AppDrawerCategory.AI) + 1,
             result.indexOf(AppDrawerCategory.UTILITIES));
     }
 
@@ -84,7 +76,7 @@ public class AppDrawerCategoryOrderTest {
             AppDrawerCategory.GAMES.slug));
         AppDrawerCategoryOrder order = new AppDrawerCategoryOrder(stored);
         List<AppDrawerCategory> result = order.apply(all());
-        assertEquals(AppDrawerCategory.values().length, result.size());
+        assertEquals(AppDrawerCategory.builtIns().size(), result.size());
         // GAMES stays ahead of SOCIAL (the first GAMES wins); the rest slot in by enum order.
         assertEquals(true, result.indexOf(AppDrawerCategory.GAMES)
             < result.indexOf(AppDrawerCategory.SOCIAL));

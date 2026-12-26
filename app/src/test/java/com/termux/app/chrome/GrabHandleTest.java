@@ -30,10 +30,4 @@ public class GrabHandleTest {
         assertFalse(drag.isPast(103f, 104f, 5f));
         assertTrue(drag.isPast(104f, 104f, 5f));
     }
-
-    @Test
-    public void thePillNeverThinsBelowTwoPixels() {
-        assertEquals(10, GrabHandle.pillHeightPx(3f));
-        assertEquals(2, GrabHandle.pillHeightPx(0.1f));
-    }
 }

@@ -109,6 +109,17 @@ public final class SettingsRegistry {
         return adapter == null ? read(declaration) : adapter.get(declaration);
     }
 
+    /**
+     * Whether {@code id} holds a value of its own: false for one that follows a default the phone
+     * decides or only names other settings ({@link SettingAdapter#overrides}), and for an unknown id.
+     */
+    public boolean holdsOwn(@Nullable String id) {
+        SettingDeclaration declaration = declaration(id);
+        if (declaration == null) return false;
+        SettingAdapter adapter = adapterOf(declaration);
+        return adapter == null || adapter.overrides(declaration);
+    }
+
     /** The current value of {@code id} as text, or null for an unknown id. */
     @Nullable
     public String get(@Nullable String id) {
@@ -319,28 +330,8 @@ public final class SettingsRegistry {
     }
 
     /**
-     * What a settings file carries: the declared settings that are exported, and the adapters' ids
-     * that are exported and hold a value of their own ({@link SettingAdapter#overrides}), so a
-     * value that follows another stays following after an apply.
-     */
-    @NonNull
-    public List<Entry> exported() {
-        List<Entry> entries = new ArrayList<>();
-        for (SettingDeclaration each : mDeclarations) {
-            if (each.exported) entries.add(new Entry(each, valueOf(each)));
-        }
-        for (SettingAdapter adapter : mAdapters) {
-            for (SettingDeclaration each : adapter.declarations()) {
-                if (each.exported && adapter.overrides(each))
-                    entries.add(new Entry(each, valueForFile(adapter, each)));
-            }
-        }
-        return entries;
-    }
-
-    /**
-     * What a settings file is built from: {@link #exported} with {@code follow} in place of the
-     * value for each surface setting that follows Global, so an apply leaves it following.
+     * What a settings file is built from: each setting, with {@code follow} in place of the value
+     * for each surface setting that follows Global, so an apply leaves it following.
      */
     @NonNull
     public List<Entry> exportedForFile() {

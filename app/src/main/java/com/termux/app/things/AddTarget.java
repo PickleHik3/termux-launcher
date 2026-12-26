@@ -41,6 +41,36 @@ public interface AddTarget {
     }
 
     /**
+     * {@code item} as it stands once placed, {@code widthPx} wide or as near as it may be (0: as wide as it is added), for the
+     * shelf to show in place of a glyph tile; null for one that has a glyph tile (a button, a key).
+     */
+    @Nullable
+    default android.graphics.Picture picture(@NonNull AddItem item, int widthPx) {
+        return null;
+    }
+
+    /**
+     * What {@link #picture} stands on where it will go, cut at {@code radiusPx}: the shelf puts it under a
+     * tile {@code leftPx} in from its own left edge. Null where there is no such ground to show.
+     */
+    @Nullable
+    default android.graphics.drawable.Drawable pictureGround(float radiusPx,
+                                                             @NonNull java.util.function.IntSupplier leftPx) {
+        return null;
+    }
+
+    /** The ink {@link #picture} is drawn in, so the shelf stands it on a ground that shows it. */
+    default int pictureInk() {
+        return 0xFFFFFFFF;
+    }
+
+    /** The keys of the entries offered first, before any section is chosen; empty for none. */
+    @NonNull
+    default java.util.List<String> suggested() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
      * Why {@code item} cannot work on this phone now, in the words a tap on its greyed tile shows;
      * null when it can. The GPU reading, where only Shizuku or root could read it and neither is up.
      */
@@ -49,18 +79,13 @@ public interface AddTarget {
         return null;
     }
 
-    /** Whether {@code item} is a kind that stands once here and already stands: the shelf dims it. */
+    /** Whether {@code item} stands here already and may not go in again: the shelf greys it. */
     default boolean stands(@NonNull AddItem item) {
         return false;
     }
 
-    /**
-     * The size a new {@code item} takes and its range, into {@code out}: columns, rows (the tile's
-     * drawing), most columns, most rows, fewest columns, fewest rows (the range's start). False
-     * where this target has no sizes for it.
-     */
-    default boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
-        return false;
+    /** A tap on an entry that {@link #stands}: shows where. */
+    default void showStanding(@NonNull AddItem item) {
     }
 
     /**
@@ -102,6 +127,14 @@ public interface AddTarget {
     @Nullable
     default String dropAt(@NonNull AddItem item, float rawX, float rawY) {
         return null;
+    }
+
+    /** {@code item} was picked up from the sheet, wherever the finger is: show where it can go. */
+    default void carryBegan(@NonNull AddItem item) {
+    }
+
+    /** The carry {@link #carryBegan} told of is over, dropped here or not. */
+    default void carryEnded(@NonNull AddItem item) {
     }
 
     /** The carry moved off this target, or ended without a drop here: let go of what it showed. */

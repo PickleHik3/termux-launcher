@@ -2,7 +2,8 @@
 //!
 //! Holding the current wl_buffer (as Weston's pixman renderer does) lets the host repaint a
 //! fresh Surface at once, from the client's own pixels, without a host-side copy. The protocol
-//! allows it: a client must not touch a buffer until wl_buffer.release.
+//! allows it: a client must not touch a buffer until wl_buffer.release. A shm buffer is released
+//! once it is copied and held all the same (`Paced::give_back`).
 
 /// Generic over the buffer type so the rules are testable without a Wayland connection.
 pub struct Held<T> {

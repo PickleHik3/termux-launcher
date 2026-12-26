@@ -8,7 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
@@ -19,17 +19,17 @@ import java.util.List;
  * The drawer grid's cells: an icon over a single-line label, bound to one {@link LauncherAppEntry}.
  *
  * <p>Every visual and behavioural decision is delegated to the dock rather than reproduced here.
- * The artwork comes from {@link SuggestionBarView#bindRenderedIcon} — the same rendered, byte-budgeted
+ * The artwork comes from {@link AppShelf#bindRenderedIcon} — the same rendered, byte-budgeted
  * cache the dock draws from, so a drawer cell and a dock icon of the same pixel size are literally
- * one drawable, rendered on the worker and faded in when it is not held yet — the tint from {@link SuggestionBarView#applyIconColorFilter}, the label colour from
- * {@link SuggestionBarView#getLauncherTextColor()}, the tap from
- * {@link SuggestionBarView#launchEntryFromDrawer} and the long press from
- * {@link SuggestionBarView#bindDrawerAppContextLongPress}. A cell that owned any of those would be
+ * one drawable, rendered on the worker and faded in when it is not held yet — the label colour
+ * from {@link AppShelf#getLauncherTextColor()}, the tap from
+ * {@link AppShelf#launchEntryFromDrawer} and the long press from
+ * {@link AppShelf#bindDrawerAppContextLongPress}. A cell that owned any of those would be
  * the second copy that drifts: the dock's launch ladder alone carries the clone-profile branch, the
  * activity fallbacks, the launch transition and the usage recording.
  *
  * <p>Cells are built in code, like every other launcher surface in this app
- * ({@code SuggestionBarView#createEntryButton}, {@code #createPopupEntryButton}) — inflating an XML
+ * ({@code AppShelf#createEntryButton}, {@code #createPopupEntryButton}) — inflating an XML
  * cell per row would put a parser on the scroll path for a two-view layout.
  *
  * <p>The dock reference is nullable so the grid can be measured and driven without one; a cell then
@@ -50,7 +50,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     private static final int VIEW_TYPE_FOLDER = 1;
     private static final int VIEW_TYPE_SEARCH_ROW = 2;
 
-    @Nullable private SuggestionBarView mDock;
+    @Nullable private AppShelf mShelf;
     @NonNull private List<LauncherAppEntry> mEntries = new ArrayList<>();
     @NonNull private List<AppDrawerItem> mItems = new ArrayList<>();
     /**
@@ -80,8 +80,8 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     private int mResultVeil;
     private static final Object VEIL_PAYLOAD = new Object();
 
-    public AppDrawerAppsAdapter(@Nullable SuggestionBarView dock) {
-        mDock = dock;
+    public AppDrawerAppsAdapter(@Nullable AppShelf shelf) {
+        mShelf = shelf;
         // Positions are the ranked list's own order and change wholesale on every query, so stable
         // ids would claim a continuity that does not exist.
         setHasStableIds(false);
@@ -91,9 +91,9 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
      * The Dock the cells take their icons, tint and text colour from. Every open hands the same
      * Dock over again; the cells rebind only for another Dock or one whose look has changed.
      */
-    public void setDock(@Nullable SuggestionBarView dock) {
-        if (mDock == dock && mBoundLook == AppDrawerSameList.lookOf(dock)) return;
-        mDock = dock;
+    public void setShelf(@Nullable AppShelf shelf) {
+        if (mShelf == shelf && mBoundLook == AppDrawerSameList.lookOf(shelf)) return;
+        mShelf = shelf;
         rebindAll();
     }
 
@@ -123,7 +123,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     /** Every cell binds again, and the count the Dock's look stood at is noted for the next ask. */
     private void rebindAll() {
         mRebindOwed = false;
-        mBoundLook = AppDrawerSameList.lookOf(mDock);
+        mBoundLook = AppDrawerSameList.lookOf(mShelf);
         prefetchLeadingIcons();
         notifyDataSetChanged();
     }
@@ -133,7 +133,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
      * now: the list handed in again by an open, a close or a setting that changed nothing here.
      */
     private boolean shows(@NonNull List<AppDrawerItem> next, @NonNull char[] letters) {
-        return !mRebindOwed && mBoundLook == AppDrawerSameList.lookOf(mDock)
+        return !mRebindOwed && mBoundLook == AppDrawerSameList.lookOf(mShelf)
             && AppDrawerSameList.rows(mItems, next)
             && java.util.Arrays.equals(mPositionLetters, letters);
     }
@@ -231,10 +231,10 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
      * and a fresh list leave them in the cache and the cells bind them at once, without a tile.
      */
     private void prefetchLeadingIcons() {
-        SuggestionBarView dock = mDock;
+        AppShelf shelf = mShelf;
         AppDrawerGridMetrics metrics = mMetrics;
-        if (dock == null || metrics == null || metrics.iconPx <= 0f || mEntries.isEmpty()) return;
-        dock.prefetchRenderedIcons(
+        if (shelf == null || metrics == null || metrics.iconPx <= 0f || mEntries.isEmpty()) return;
+        shelf.prefetchRenderedIcons(
             mEntries.subList(0, Math.min(mEntries.size(), AsyncIconBinder.MAX_PREFETCH)),
             Math.max(1, Math.round(metrics.iconPx)));
     }
@@ -242,16 +242,6 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     @Nullable
     public AppDrawerGridMetrics getMetrics() {
         return mMetrics;
-    }
-
-    @Nullable
-    public LauncherAppEntry entryAt(int position) {
-        return position >= 0 && position < mItems.size() ? mItems.get(position).app : null;
-    }
-
-    @NonNull
-    public List<LauncherAppEntry> entries() {
-        return mEntries;
     }
 
     /** The composed rows as bound, for drop-position resolution during a drag. */
@@ -355,9 +345,9 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         AppDrawerItem item = mItems.get(position);
         AppDrawerGridMetrics metrics = mMetrics;
         if (item.kind == AppDrawerItem.Kind.FOLDER)
-            ((AppDrawerFolderCellView) holder.cell).bindFolder(mDock, item.folder, metrics,
+            ((AppDrawerFolderCellView) holder.cell).bindFolder(mShelf, item.folder, metrics,
                 mClickGate, mPickupEnabled ? mDragController : null);
-        else holder.cell.bind(mDock, item.app, metrics, mClickGate,
+        else holder.cell.bind(mShelf, item.app, metrics, mClickGate,
             mPickupEnabled ? mDragController : null);
         if (mPickupEnabled && mDragController != null) mDragController.bindTarget(holder.cell, item);
         if (holder.cell instanceof AppDrawerSearchResultRowView && item.app != null) {

@@ -7,9 +7,6 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.page.PageKind;
 import com.termux.app.page.Rest;
 import com.termux.app.place.PlaceKeyboard;
-import com.termux.app.wall.PaneWallPolicy;
-import com.termux.app.wall.WallPages;
-import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
@@ -18,39 +15,25 @@ public class HomeRestTest {
     private static Rest.Inputs inputs(int bits) {
         return new Rest.Inputs.Builder()
             .keyboardRemembered((bits & 1) != 0)
-            .minimal((bits & 2) != 0)
-            .homeAlwaysOn((bits & 4) != 0)
-            .overviewPreviewing((bits & 8) != 0)
-            .inAppKeyboard((bits & 16) != 0)
-            .floatAsksKeyboard((bits & 32) != 0)
-            .floatFocused((bits & 64) != 0)
-            .floatIsDisplay((bits & 128) != 0)
-            .barShown((bits & 256) != 0)
+            .homeAlwaysOn((bits & 2) != 0)
+            .inAppKeyboard((bits & 4) != 0)
+            .floatFocused((bits & 8) != 0)
             .build();
     }
 
     @Test
     public void everyInputCombinationMatchesToday() {
-        for (int bits = 0; bits < 512; bits++) {
+        for (int bits = 0; bits < 16; bits++) {
             Rest.Inputs in = inputs(bits);
             Rest rest = HomeRest.of(in);
             String at = in.toString();
-            boolean today = !in.overviewPreviewing && (in.floatAsksKeyboard
-                || PlaceKeyboard.keyboardOnEnter(PageKind.HOME, in.keyboardRemembered,
-                    in.minimal, in.homeAlwaysOn));
+            boolean today = PlaceKeyboard.keyboardOnEnter(PageKind.HOME, in.keyboardRemembered,
+                in.homeAlwaysOn);
             assertEquals(at, today, rest.keyboardUp);
-            assertEquals(at, !in.floatFocused ? PageKind.HOME
-                : in.floatIsDisplay ? PageKind.DISPLAY : PageKind.TERMINAL, rest.keys);
+            assertEquals(at, in.floatFocused ? PageKind.TERMINAL : PageKind.HOME, rest.keys);
             assertTrue(at, rest.systemIme);
-            assertEquals(at, in.barShown, rest.statusBar);
-            assertEquals(at, PaneWallPolicy.showsWindowChips(PageKind.HOME),
-                rest.windowChips);
             assertEquals(at, PageKind.HOME, rest.look);
         }
-    }
-
-    @Test
-    public void theLookIsHomes() {
     }
 
     @Test
@@ -66,10 +49,4 @@ public class HomeRestTest {
         }
     }
 
-    @Test
-    public void theOverviewPreviewKeepsTheKeyboardDown() {
-        Rest rest = HomeRest.of(new Rest.Inputs.Builder().homeAlwaysOn(true)
-            .floatAsksKeyboard(true).overviewPreviewing(true).build());
-        assertFalse(rest.keyboardUp);
-    }
 }

@@ -12,6 +12,19 @@ public class PaneLookTest {
         assertEquals(28f, PaneLook.cornerPx(14, 2f, 400, 600), 0f);
     }
 
+    /** Halves of two fades laid over each other let the wallpaper through: the middle of the way was darker than its ends. */
+    @Test public void aGroundComingInBehindWhatFadesCoversTheSameAllTheWay() {
+        for (float opacity : new float[] {0f, 0.4f, 0.8f, 1f}) {
+            for (float shown = 1f; shown > 0f; shown -= 0.125f) {
+                float ground = opacity * PaneLook.groundBehind(shown, opacity);
+                assertEquals("opacity " + opacity + " at " + shown, opacity,
+                    1f - (1f - ground) * (1f - opacity * shown), 1e-4f);
+            }
+            assertEquals("none behind what shows whole", 0f, PaneLook.groundBehind(1f, opacity), 0f);
+            assertEquals("whole once it is gone", 1f, PaneLook.groundBehind(0f, opacity), 0f);
+        }
+    }
+
     @Test public void aPaneWithNoSizeYetHasNoRadius() {
         assertEquals(0f, PaneLook.cornerPx(14, 2f, 0, 0), 0f);
     }
@@ -52,17 +65,6 @@ public class PaneLookTest {
         assertEquals(0, PaneLook.glassAlpha(0));
         assertEquals(255, PaneLook.glassAlpha(100));
         assertEquals(255, PaneLook.glassAlpha(300));
-    }
-
-    @Test public void theDefaultsAreTheDesktopsOwn() {
-        assertEquals(4, PaneLook.DEFAULT.gapDp());
-        assertEquals(0, PaneLook.DEFAULT.unfocusedDimPercent());
-        assertEquals(100, PaneLook.DEFAULT.linuxOpacity("any"));
-    }
-
-    @Test public void theRimColourNamesAreTheDeclarations() {
-        assertEquals(com.termux.shared.termux.settings.registry.SettingDeclarations.WINDOWS_RIM_COLOUR.choices,
-            PaneLook.RIM_COLOURS);
     }
 
     @Test public void theFingerprintChangesWithAnythingTheFramesWear() {
@@ -204,11 +206,11 @@ public class PaneLookTest {
     /** Round 3: navigation mode dims the panes (the prototype's brightness .82), not the screen. */
     @org.junit.Test public void navigationModeDimsEveryPaneTheFocusedOneToo() {
         // Review of round 3: the prototype darkens every pane, the focused one too.
-        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(true, 40, true));
-        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(false, 0, true));
+        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(true, 40, 1f));
+        assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(false, 0, 1f));
         assertEquals("on top of the unfocused dim", Math.round((1f - (1f - 102 / 255f) * 0.82f) * 255f),
-            PaneLook.veilAlpha(false, 40, true));
-        assertEquals("off the mode, the dim alone", PaneLook.dimAlpha(false, 40), PaneLook.veilAlpha(false, 40, false));
+            PaneLook.veilAlpha(false, 40, 1f));
+        assertEquals("off the mode, the dim alone", PaneLook.dimAlpha(false, 40), PaneLook.veilAlpha(false, 40, 0f));
     }
 
     /**

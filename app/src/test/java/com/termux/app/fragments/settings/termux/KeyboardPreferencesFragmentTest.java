@@ -109,41 +109,6 @@ public class KeyboardPreferencesFragmentTest {
         assertNull(fragment.getPreferenceScreen().findPreference("in_app_keyboard_bottom_padding"));
     }
     @Test
-    public void theVoiceRowsReadTheirDefaultsThroughTheStore() {
-        KeyboardPreferencesDataStore store = store();
-        assertEquals("system", store.getString("keyboard_voice_engine", null));
-        assertEquals("auto", store.getString("keyboard_voice_language", null));
-        assertEquals("600", store.getString("keyboard_voice_pause_ms", null));
-        assertEquals("5000", store.getString("keyboard_voice_silence_timeout_ms", null));
-        assertTrue(store.getBoolean("keyboard_voice_sounds", false));
-        assertTrue(store.getBoolean("keyboard_voice_polish", false));
-        assertEquals("polished", store.getString("keyboard_voice_polish_level", null));
-        assertEquals("normal", store.getString("keyboard_voice_mic_sensitivity", null));
-
-        KeyboardPreferencesFragment fragment = launch(KeyboardVoicePreferencesFragment.class);
-        assertNotNull(fragment.getPreferenceScreen().findPreference("keyboard_voice_engine"));
-        assertNotNull(fragment.getPreferenceScreen().findPreference("speech_model_pick"));
-        assertNotNull(fragment.getPreferenceScreen().findPreference("speech_model_accelerator"));
-        assertNotNull(fragment.getPreferenceScreen().findPreference("speech_model_idle_unload"));
-        assertNotNull(fragment.getPreferenceScreen().findPreference("keyboard_voice_details"));
-        assertNotNull(fragment.getPreferenceScreen().findPreference("keyboard_voice_polish_model"));
-        assertNotNull(fragment.getPreferenceScreen().findPreference("keyboard_voice_polish_level"));
-        KeyboardPreferencesFragment fineTuning = launch(KeyboardVoiceDetailsPreferencesFragment.class);
-        assertNotNull(fineTuning.getPreferenceScreen().findPreference("keyboard_voice_mic_sensitivity"));
-        assertNotNull(fineTuning.getPreferenceScreen().findPreference("keyboard_voice_pause_ms"));
-        assertNotNull(fineTuning.getPreferenceScreen().findPreference("keyboard_voice_silence_timeout_ms"));
-    }
-
-    @Test
-    public void theCleanupRowsAreOnThePage() {
-        KeyboardPreferencesFragment fragment = launch(KeyboardVoicePreferencesFragment.class);
-        assertNotNull(fragment.getPreferenceScreen().findPreference("keyboard_voice_polish_model"));
-        assertNotNull(fragment.getPreferenceScreen().findPreference("keyboard_voice_polish_accelerator"));
-        assertTrue(fragment.getPreferenceScreen().findPreference("keyboard_voice_polish_level")
-            instanceof com.termux.app.fragments.settings.SegmentedPillPreference);
-    }
-
-    @Test
     public void thePassCtrlSpaceRowRoundTripsThroughTheStore() {
         KeyboardPreferencesDataStore.resetForTesting();
         KeyboardPreferencesDataStore store = store();

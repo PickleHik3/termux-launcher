@@ -10,8 +10,8 @@ import com.termux.R;
  * <p>Each topic's page shows one vector drawable, 360dp wide, drawn in the app's theme colours
  * and regenerated from {@code project-docs/reference/help-diagrams/generate.py}. The table is
  * written out rather than looked up by name, so resource shrinking keeps every drawable and a
- * topic with no diagram is a compile-time fact, not a runtime surprise. Only Mouse mode moves:
- * its drawable is an animated vector.
+ * topic with no diagram is a compile-time fact, not a runtime surprise. Only Touch and
+ * Trackpad's moves: its drawable is an animated vector.
  */
 public final class HelpDiagrams {
     private HelpDiagrams() {}

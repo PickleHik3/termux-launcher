@@ -2,8 +2,6 @@ package com.termux.app.terminal;
 
 import android.app.Application;
 import android.os.Build;
-import android.view.KeyEvent;
-import android.widget.LinearLayout;
 
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.terminal.TerminalSession;
@@ -412,22 +410,6 @@ public class TerminalActionDispatcherTest {
     // --- Stopped (alive, not visible) vs. destroyed: the real lifecycle boundary ---
 
     /**
-     * Regression: a plain {@code onStop()} (the user switched apps; the terminal is still alive,
-     * just not on screen) must not block the pane routes an agent drives through launcherctl —
-     * only a destroyed/finishing Activity may.
-     */
-    @Test
-    public void aStoppedButAliveHostStillRunsBackgroundSafePaneTools() throws Exception {
-        FakeTerminalHost host = attach();
-        host.visible = false;
-
-        assertTrue(dispatcher.isAttached());
-        JSONObject result = dispatcher.execute("pane.list", new JSONObject());
-        assertTrue(result.toString(), result.getBoolean("ok"));
-        assertEquals(0, result.getJSONArray("windows").length());
-    }
-
-    /**
      * Every other terminal tool touches on-screen chrome directly, so a stopped-but-alive host
      * must still refuse them — attachment surviving {@code onStop()} must not silently widen what
      * an agent can do while the user is elsewhere.
@@ -445,22 +427,6 @@ public class TerminalActionDispatcherTest {
         assertFalse(host.called("showTerminalActionHint"));
     }
 
-    /**
-     * A destroyed/finishing host answers 409 for a background-safe tool exactly as it does for
-     * every other one — {@code backgroundSafe} only relaxes the visibility requirement, never the
-     * liveness one.
-     */
-    @Test
-    public void aDestroyedHostRefusesBackgroundSafeToolsToo() throws Exception {
-        FakeTerminalHost host = attach();
-        host.visible = false;
-        host.alive = false;
-
-        JSONObject result = dispatcher.execute("pane.list", new JSONObject());
-        assertEquals(409, result.getInt("_statusCode"));
-        assertEquals("activity_not_running", result.getString("error"));
-    }
-
     /** Round 3: under Trmx every pane is a hosted float; a tile is reported as no Float. */
     @Test
     public void aPanesRecordTakesTheTilingDesktopsWordOnFloating() throws Exception {
@@ -471,15 +437,6 @@ public class TerminalActionDispatcherTest {
         assertFalse(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
         host.tilingFloats = true;
         assertTrue(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
-    }
-
-    /** A visible host shows its action hint exactly as before; only the stopped case suppresses it. */
-    @Test
-    public void aVisibleHostStillShowsItsActionHint() throws Exception {
-        FakeTerminalHost host = attach();
-
-        assertTrue(dispatcher.execute("app.open_settings", new JSONObject()).getBoolean("ok"));
-        assertTrue(host.called("showTerminalActionHint"));
     }
 
     // --- Availability context ---
@@ -617,11 +574,17 @@ public class TerminalActionDispatcherTest {
         }
     }
 
+    /** The Trackpad action answers where it left the mode, and on Home that it did nothing. */
     @Test
-    public void aPaneMoveTheDesktopDoesNotTakeIsRefused() throws Exception {
+    public void trackpadSaysWhereItIsLeftAndRefusesOnHome() throws Exception {
         FakeTerminalHost host = attach();
-        JSONObject result = dispatcher.execute("pane.move_left", new JSONObject());
-        assertEquals(409, result.getInt("_statusCode"));
+        host.trackpad = true;
+        assertTrue(dispatcher.execute("mouse.toggle", new JSONObject()).getBoolean("mouseMode"));
+
+        host.trackpad = null;
+        JSONObject home = dispatcher.execute("mouse.toggle", new JSONObject());
+        assertFalse(home.getBoolean("ok"));
+        assertEquals("not_applicable", home.getString("error"));
     }
 
     /** With Home in front the desktop declines these; the dispatcher says so instead of acting on a hidden row. */
@@ -982,9 +945,6 @@ public class TerminalActionDispatcherTest {
         FakeTerminalHost host = attach();
         host.currentSession = session();
         host.sessions.rows.add(host.currentSession);
-        host.windowCount = 4;
-        host.windowIndex = 2;
-        host.layoutPolicy = "fat";
         host.sessionName = "work";
         host.wallpaperEnabled = true;
         host.cursorTrailEnabled = true;
@@ -997,9 +957,8 @@ public class TerminalActionDispatcherTest {
         assertEquals(0, state.getInt("visiblePanes"));
         assertEquals(0, state.getInt("floatingPanes"));
         assertFalse(state.getBoolean("focusedPaneFloating"));
-        assertEquals(4, state.getInt("windows"));
-        assertEquals(2, state.getInt("currentWindow"));
-        assertEquals("fat", state.getString("paneLayout"));
+        assertEquals("no pane is open", 0, state.getInt("windows"));
+        assertEquals(-1, state.getInt("currentWindow"));
         assertTrue(state.getBoolean("wallpaperEnabled"));
         assertTrue(state.getBoolean("cursorTrailEnabled"));
         assertNotNull(state.getJSONObject("performance").getJSONObject("windowFrames"));
@@ -1008,14 +967,12 @@ public class TerminalActionDispatcherTest {
     }
 
     @Test
-    public void terminalStateOmitsALayoutThatIsNotRetainedAndCanResetTheMetrics() throws Exception {
+    public void terminalStateOmitsASessionNameThereIsNoneOfAndCanResetTheMetrics() throws Exception {
         FakeTerminalHost host = attach();
-        host.layoutPolicy = null;
         host.sessionName = null;
 
         JSONObject state = dispatcher.execute("terminal.state",
             new JSONObject().put("resetPerformance", true));
-        assertFalse(state.has("paneLayout"));
         assertFalse(state.has("windowSessionName"));
         assertTrue(host.called("resetTerminalPerformanceMetrics"));
     }

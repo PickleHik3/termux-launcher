@@ -33,9 +33,6 @@ public final class TerminalDrawerMetrics {
      */
     public static final float MAX_AREA_WIDTH_SHARE = 0.65f;
 
-    /** The scrim over the rest of the terminal area, as an alpha. */
-    public static final int SCRIM_ALPHA = 71;   // 28% of 255
-
     private TerminalDrawerMetrics() {}
 
     /** A drawer's rectangle, in the coordinates of the plane it is laid out on. */

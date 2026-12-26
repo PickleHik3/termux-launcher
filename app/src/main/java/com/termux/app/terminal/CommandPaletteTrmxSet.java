@@ -1,10 +1,13 @@
 package com.termux.app.terminal;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.app.launcher.AppOpen;
@@ -21,6 +24,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The rows the palette leads with when the Trmx control bar's search opens it
@@ -65,6 +69,9 @@ final class CommandPaletteTrmxSet {
         }
     }
 
+    /** Null until asked for; empty when nothing answers for the phone's settings. */
+    @Nullable private static volatile Optional<ComponentName> sAndroidSettings;
+
     private CommandPaletteTrmxSet() {}
 
     /** The section an app is listed in. */
@@ -97,28 +104,69 @@ final class CommandPaletteTrmxSet {
     }
 
     /**
+     * Android's own Settings, named so in search: Trmx has settings too, and two rows that both
+     * say "Settings" leave the tap to luck.
+     */
+    static boolean isAndroidSettings(@NonNull Context context, @NonNull LauncherAppEntry app) {
+        if (app.appRef == null || LauncherEntries.isEntry(app.appRef)) return false;
+        ComponentName settings = androidSettingsActivity(context);
+        return settings != null && settings.getPackageName().equals(app.appRef.packageName)
+            && settings.getClassName().equals(app.appRef.activityName);
+    }
+
+    @Nullable
+    private static LauncherAppEntry androidSettings(@NonNull Context context,
+                                                    @NonNull List<LauncherAppEntry> apps) {
+        for (LauncherAppEntry app : apps) if (isAndroidSettings(context, app)) return app;
+        return null;
+    }
+
+    /** The launcher activity of whatever answers for the phone's settings; asked for once. */
+    @Nullable
+    private static ComponentName androidSettingsActivity(@NonNull Context context) {
+        Optional<ComponentName> known = sAndroidSettings;
+        if (known == null) {
+            PackageManager packages = context.getPackageManager();
+            ComponentName answers = new Intent(Settings.ACTION_SETTINGS).resolveActivity(packages);
+            Intent launch = answers == null ? null
+                : packages.getLaunchIntentForPackage(answers.getPackageName());
+            known = Optional.ofNullable(launch == null ? null : launch.getComponent());
+            sAndroidSettings = known;
+        }
+        return known.orElse(null);
+    }
+
+    /**
      * The one list a typed query shows: the apps matching {@code query} (the drawer's filter, each
      * scored by {@link CommandPaletteAppMatch}) ranked together with {@code others} (the actions,
      * sessions and contacts the caller scored) by {@link CommandPaletteRanking#rank}, so match
      * level decides first and use only orders rows within a level. No headers: an app row says
      * what it is in its own subtitle and how a tap opens it in its hint. At most {@code limit}
-     * rows; Appearance, when {@code editLook} and the query offers it, leads and counts toward
-     * the limit. {@code appsByKey} receives each listed app by its row's icon key, for artwork.
+     * rows; Appearance, when the query offers it, leads and counts toward the limit. {@code appsByKey} receives each listed app by its row's icon key, for artwork.
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> rankSearch(
         @NonNull Context context, @NonNull List<LauncherAppEntry> apps, @NonNull String query,
-        boolean editLook, @NonNull List<CommandPaletteRanking.Candidate> others,
+        @NonNull List<CommandPaletteRanking.Candidate> others,
         @NonNull Map<String, Double> appUsage, @NonNull Map<String, Double> rowUsage,
         @NonNull Map<String, CommandPaletteQueryMemory.Remembered> remembered,
         @NonNull WindowOpen windowOpen, @NonNull Map<String, String> shortcuts, int limit,
         @NonNull Map<String, LauncherAppEntry> appsByKey) {
         String typed = query.trim();
         List<CommandPaletteRanking.Candidate> candidates = new ArrayList<>(others);
+        LauncherAppEntry settings = androidSettings(context, apps);
         if (!typed.isEmpty()) {
-            for (LauncherAppEntry app : LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE)) {
+            List<LauncherAppEntry> matches =
+                new ArrayList<>(LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE));
+            // The name search gives it finds it too, not only its own label.
+            boolean named = settings != null && context.getString(R.string.palette_android_settings)
+                .toLowerCase(Locale.ROOT).startsWith(typed.toLowerCase(Locale.ROOT));
+            if (named && !matches.contains(settings)) matches.add(settings);
+            for (LauncherAppEntry app : matches) {
                 if (isLauncherItself(context, app)) continue;
                 int score = CommandPaletteAppMatch.score(app, typed);
+                if (named && app == settings)
+                    score = Math.max(score, CommandPaletteFilter.SCORE_TITLE_PREFIX);
                 if (score <= 0) continue;
                 Row row = new Row(sectionOf(app), app);
                 CommandPaletteFilter.Entry entry = entryFor(context, row,
@@ -130,7 +178,7 @@ final class CommandPaletteTrmxSet {
         List<CommandPaletteFilter.Entry> ranked =
             CommandPaletteRanking.rank(candidates, appUsage, rowUsage, remembered);
         List<CommandPaletteFilter.Entry> out = new ArrayList<>(Math.min(ranked.size(), limit) + 1);
-        if (editLook && offersEditLook(typed)) {
+        if (offersEditLook(typed)) {
             Row row = new Row(Section.EDIT_LOOK, null);
             out.add(entryFor(context, row, hintText(context, hintOf(row, windowOpen)), shortcuts));
         }
@@ -218,7 +266,8 @@ final class CommandPaletteTrmxSet {
         else subtitle = context.getString(R.string.palette_app_row_subtitle, app.appRef.packageName);
         String stroke = shortcuts.get(stableId);
         return new CommandPaletteFilter.Entry(LauncherToolRegistry.TOOL_APP_LAUNCH,
-            app.label == null ? "" : app.label, subtitle, categoryOf(row.section),
+            isAndroidSettings(context, app) ? context.getString(R.string.palette_android_settings)
+                : app.label == null ? "" : app.label, subtitle, categoryOf(row.section),
             stroke == null ? Collections.<String>emptyList() : Collections.singletonList(stroke),
             true, null, false, LauncherToolRegistry.ToolRisk.MEDIUM, arguments, null, null,
             stableId).withHint(hint);
@@ -233,11 +282,6 @@ final class CommandPaletteTrmxSet {
             LauncherToolRegistry.ToolRisk.LOW, null).withHint(hint);
     }
 
-    /** Whether {@code toolName} is a row only the Trmx host runs. */
-    static boolean isHostRow(@NonNull String toolName) {
-        return TOOL_ALL_APPS.equals(toolName) || TOOL_EDIT_LOOK.equals(toolName);
-    }
-
     /** Finds the app a row's stable id names, or null. */
     interface AppLookup {
         @Nullable LauncherAppEntry find(@NonNull String stableId);
@@ -245,9 +289,8 @@ final class CommandPaletteTrmxSet {
 
     /**
      * Runs a row the Trmx host owns: Appearance, All apps, and every app row (the bar's search and
-     * its strip open an app as the desktop does). False for any other row, for an app row off the
-     * desktop (v1), and for an app the catalogue no longer has, which the caller hands to the
-     * dispatcher.
+     * its strip open an app as the desktop does). False for any other row and for an app the
+     * catalogue no longer has, which the caller hands to the dispatcher.
      */
     static boolean runHostRow(@NonNull CommandPaletteFilter.Entry entry,
                               @NonNull CommandPaletteTrmxHost host, @NonNull AppLookup apps) {
@@ -259,16 +302,11 @@ final class CommandPaletteTrmxSet {
             host.openDrawer();
             return true;
         }
-        // Off the desktop an app row is the dispatcher's app.launch, the one launch path there.
-        if (!host.desktopOn() || !entry.isAppRow() || entry.arguments == null) return false;
+        if (!entry.isAppRow() || entry.arguments == null) return false;
         String stableId = entry.arguments.optString("query", "");
         LauncherAppEntry app = stableId.isEmpty() ? null : apps.find(stableId);
         if (app == null) return false;
         host.open(app);
         return true;
-    }
-
-    private static boolean isTerminal(@NonNull LauncherAppEntry entry) {
-        return LauncherEntries.TERMINAL.equals(LauncherEntries.idOf(entry.appRef));
     }
 }

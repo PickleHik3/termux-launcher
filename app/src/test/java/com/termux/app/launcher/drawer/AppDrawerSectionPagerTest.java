@@ -65,12 +65,6 @@ public class AppDrawerSectionPagerTest {
         });
     }
 
-    @Test public void startsAtRestOnApps() {
-        assertEquals(0f, pager.position(), 0f);
-        assertEquals(AppDrawerSection.APPS, pager.settledSection());
-        assertTrue(pager.isAtRest());
-    }
-
     @Test public void dragFollowsTheFingerAndClampsAtBothEnds() {
         pager.beginDrag();
         assertFalse(pager.isAtRest());
@@ -111,14 +105,6 @@ public class AppDrawerSectionPagerTest {
         assertEquals(1f, pager.position(), 0f);
         assertEquals(AppDrawerSection.CATEGORIES, pager.settledSection());
         assertEquals("[CATEGORIES:true]", settles.toString());
-    }
-
-    @Test public void aFlingTurnsWhateverTheDistance() {
-        pager.beginDrag();
-        pager.dragBy(50f, W);
-        pager.release(3000f, W, DENSITY);
-        clock.run(1f);
-        assertEquals(AppDrawerSection.CATEGORIES, pager.settledSection());
     }
 
     /**

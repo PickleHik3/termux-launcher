@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_ai_need_wifi">Подключитесь к Wi-Fi или выключите «Только Wi-Fi».</string>
+    <string name="setup_ai_no_models">Телефон не может запускать локальные модели.</string>
+    <string name="setup_ai_done">Готово</string>
+    <string name="setup_ai_row_progress">%1$s из %2$s</string>
+    <string name="setup_ai_footer_progress">Скачано: %1$s из %2$s</string>
+</resources>

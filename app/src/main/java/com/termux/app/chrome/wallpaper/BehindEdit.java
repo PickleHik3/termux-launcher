@@ -6,7 +6,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Bundle;
 
-import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -19,6 +18,7 @@ import com.termux.app.launcher.widget.WidgetGridMetrics;
 import com.termux.app.launcher.widget.WidgetProviderItem;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetConfigSheet;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetFactory;
+import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetHost;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetKind;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetView;
@@ -306,17 +306,23 @@ final class BehindEdit {
         BuiltinWidgetKind kind = BuiltinWidgetKind.fromId(widget.builtinKind);
         BuiltinWidgetHost builtins = mOwner.host().builtins();
         if (kind == null || builtins == null) return;
+        // Behind the subject a widget always stands Bare: a setting that starts elsewhere on Bare says so.
         Bundle current = bundleOf(widget.settings);
+        current.putString(BuiltinWidgetGlass.CONFIG_KEY, BuiltinWidgetGlass.BARE);
         BuiltinWidgetView sample = BuiltinWidgetFactory.create(context, kind, builtins.services(), builtins.style());
         sample.bind(current);
         List<BuiltinWidgetView.ConfigField> fields = sample.configFields();
         CharSequence title = context.getString(R.string.builtin_widget_settings_title, context.getString(kind.label));
         builtins.services().host().onSystemImeRequested();
-        // No Glass card: behind the subject a widget always stands Bare.
+        // No Glass card either, and the widget's own choice stays as it was stored.
         BuiltinWidgetConfigSheet.show(context, title, fields, current, config -> {
             DepthDraft.Values now = mOwner.values();
             if (now == null || now.look.behind == null || !now.look.behind.sameWidget(widget)) return false;
-            mOwner.change(now.withBehind(now.look.behind.withSettings(mapOf(config))));
+            Map<String, String> settings = mapOf(config);
+            String glass = widget.settings.get(BuiltinWidgetGlass.CONFIG_KEY);
+            if (glass == null) settings.remove(BuiltinWidgetGlass.CONFIG_KEY);
+            else settings.put(BuiltinWidgetGlass.CONFIG_KEY, glass);
+            mOwner.change(now.withBehind(now.look.behind.withSettings(settings)));
             return true;
         }, () -> builtins.services().host().onSystemImeReleased(), kind, false);
     }

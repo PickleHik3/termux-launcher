@@ -2,7 +2,7 @@ package com.termux.app.controlbar.dock;
 
 /**
  * What a Dock layout's Pinned apps item draws round its icons: the mirrored reflection under each
- * icon (Reflection) and the border and tint plane they stand on (Outline). Each layout holds its
+ * icon (Reflection) and the border and tint plane they stand on (Background on screen, Outline here). Each layout holds its
  * own, both on by default; off for both is bare icons. Immutable, pure: the drawer asks it, the
  * layout text stores it ({@code bar.<layout>.reflection} and {@code .outline}, written only when
  * off).

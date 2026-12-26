@@ -8,7 +8,7 @@ swipes, so this page also lists every action id you can use in those places.
 ## Open it
 <!-- asked: how do I open the command palette | tapping the dock magnifier does nothing | open palette -->
 
-- Tap **Command palette** (the magnifier) in the Dock.
+- Tap **Search** (the magnifier) in the Dock.
 - Press the leader, then `Space` or `Shift+P` (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
 - Swipe up on the space bar of the [launcher keyboard](Keyboard.md).
 
@@ -39,7 +39,10 @@ tap outside, or once the action is done. Leaving the page puts away the keyboard
   as your next event. Tap the event to open it, or the date to open the calendar. The line leaves
   when you start typing. To hide it, hold it and tap **Hide Glance**; **Settings → Workspace →
   Search → Glance in search** brings it back.
-- If nothing matches, **Enter** runs what you typed in the shell.
+- **Trmx settings** opens the launcher's settings; **Android Settings** opens your phone's.
+- If nothing matches, **Enter** does nothing. Over a terminal, a **Run … in the shell** row runs what
+  you typed: tap it, or press **Down** and then **Enter**.
+- Start with `!` to run a command in the shell without searching: `!ls` and **Enter**.
 - Rows marked **›** open a list of choices (a layout, an edge). Some rows ask you to type a
   value, such as a new window name, then **Enter** applies it.
 - Actions that end shells (**Close pane**, **Close window**) ask first.
@@ -57,7 +60,8 @@ Besides the actions, the palette has three sections of its own:
 <!-- asked: how do I add a widget from home | my open windows are missing from the list | add widget -->
 
 On Home the palette adds a **Home** section with **Add widget**. Actions that work on a terminal
-pane (its text, splits, clipboard and mouse mode) show only while a terminal is in front.
+pane (its text, splits and clipboard) show only while a terminal is in front, and **Trackpad** in any
+Workspace.
 
 **Windows** lists every open window by name, each with its Workspace. Pick one to go to it.
 
@@ -178,7 +182,7 @@ and the session actions are gone; a key naming one does nothing.
 ### Keyboard
 <!-- asked: how do I show the on screen keyboard | the keyboard will not hide when I tap away | show keyboard -->
 
-Most of these need the built-in keyboard; **Keyboard on/off**, **Dictate** and **Mouse mode** do
+Most of these need the built-in keyboard; **Keyboard on/off**, **Dictation** and **Trackpad** do
 not.
 
 | Id | Title | Arguments | Default shortcut |
@@ -191,8 +195,8 @@ not.
 | `keyboard.toggle_enabled` | Keyboard on/off |  |  |
 | `keyboard.cycle_layout` | Cycle keyboard layout | `direction`: `forward` (default), `backward` |  |
 | `keyboard.select_layout` | Switch keyboard layout | `layout`: a layout id such as `latn_dvorak`, or `main` for your `layout.xml` (required) |  |
-| `voice.dictate` | Dictate |  |  |
-| `mouse.toggle` | Mouse mode |  |  |
+| `voice.dictate` | Dictation |  |  |
+| `mouse.toggle` | Trackpad |  |  |
 
 ### Wall
 <!-- asked: how do I go to the display page | I cannot open the assistant from search | go to terminal -->
@@ -225,7 +229,7 @@ The old id `appearance.glass_lab` still runs **Appearance**.
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
 | `app.command_palette` | Command palette |  | `leader+Shift+P` |
-| `app.open_settings` | Open settings |  |  |
+| `app.open_settings` | Trmx settings |  |  |
 | `app.open_help` | Help |  |  |
 | `app.open_look_and_feel` | Look and feel settings (the theme, wallpaper and icon settings as a list) |  |  |
 | `app.open_apps_bar` | Apps bar settings |  |  |

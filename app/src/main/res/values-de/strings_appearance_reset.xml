@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_reset_card_title">Darstellung wurde zurückgesetzt</string>
+    <string name="appearance_reset_card_line">Dieses Update hat das Aussehen auf die Standards zurückgesetzt. Richte es unter „Darstellung“ neu ein.</string>
+    <string name="appearance_reset_card_dismiss">Schließen</string>
+    <string name="appearance_reset_card_open">Darstellung öffnen</string>
+</resources>

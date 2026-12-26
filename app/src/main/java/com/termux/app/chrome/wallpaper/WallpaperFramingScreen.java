@@ -17,7 +17,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 import com.termux.app.notice.TerminalDress;
 import com.termux.app.page.PageKind;
-import com.termux.app.statusbar.StatusBarLensView;
+import com.termux.app.page.PageAccent;
 
 /**
  * The framing step's screen: the {@link WallpaperFramingView} over a bar holding Cancel, a glyph
@@ -40,7 +40,7 @@ public final class WallpaperFramingScreen {
     public WallpaperFramingScreen(@NonNull Context context) {
         TerminalDress dress = TerminalDress.stored(context);
         int fill = ColorUtils.setAlphaComponent(dress.fillColor, 255);
-        int accent = StatusBarLensView.accentFor(context, PageKind.HOME);
+        int accent = PageAccent.of(context, PageKind.HOME);
         float density = context.getResources().getDisplayMetrics().density;
         int target = Math.round(TARGET_DP * density);
         int pad = Math.round(BAR_PADDING_DP * density);

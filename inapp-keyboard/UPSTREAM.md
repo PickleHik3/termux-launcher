@@ -104,6 +104,8 @@ fails when the catalogue has gone stale.
   system or the launcher taking the stream (home, quick switch, a page swipe)
   and committing typed keys never tapped, such as a space at the start of a
   space-bar cursor slide. A sliding pointer ends as on release (no key).
+  A host that takes the stream for its own popup calls `dropPresses` first,
+  so a hold on the frame inside a strip types nothing either.
 - `Theme.Palette` accepts resolved ARGB roles, upstream label-dimming factors,
   palette opacity, and border geometry; static keyboard styles remain a
   fallback. `Keyboard2View` exposes its resolved keyboard and label colors for
@@ -286,16 +288,16 @@ fails when the catalogue has gone stale.
   launcher's popup.
 - Logging, utilities, and haptics are reduced to the retained embedded needs.
 - Per-key color overrides (local addition: `KeyColorOverride`, the host's color-scheme
-  overrides and the keybind hint lighting with its breath and fade-out) reach the draw path as
-  primitives. `onDraw` resolves a key's overrides into one reused `OverrideSlots` (a set flag
-  and an `int` per slot) instead of passing boxed `Integer`s, and the hint fade-out blends into
-  that same instance instead of allocating a `KeyColorOverride` per lit key per frame. So
+  overrides) reach the draw path as primitives. `onDraw` resolves a key's overrides into one
+  reused `OverrideSlots` (a set flag and an `int` per slot) instead of passing boxed `Integer`s. So
   `drawKeyFrame`, `drawLabel` and `drawSubLabel` take `(boolean has…, int color)` pairs where
   upstream's `drawKeyFrame` takes no override and the labels take none. Upstream draws no
   overrides, so a refresh keeps upstream's drawing and re-applies these parameters.
   A border override on a theme whose border width is 0 (the launcher's palettes draw no key
-  borders) is stroked at 1dp, so the colour scheme's Border role is visible; the keybind hint
-  lighting's border does not add one.
+  borders) is stroked at 1dp, so the colour scheme's Border role is visible.
+- Push-button keys (local addition, 2026-12-26): `Keyboard2View.setKeyFoot(px)` draws every key on a
+  dark foot with a lit top edge (`drawRaisedKey`), sunk on the foot while it is down; 0, the
+  default, keeps the theme's flat caps. The launcher sets it while a CRT effect is on.
 - Enter's north swipe in the bundled `termux_launcher_qwerty.xml` (2026-10-09) is
   `tool:voice.dictate` — the launcher's own dictation — not upstream's `voice_typing`, which hands
   off to the voice engine the settings name (possibly the system's).
@@ -318,11 +320,13 @@ fails when the catalogue has gone stale.
 
 - Palette blend (local addition, 2026-11-17): `Theme.Palette.blend(from, to, t)` returns the palette
   `t` of the way between two palettes, every colour blended channel by channel in ARGB and
-  everything else (geometry, dimming, indicator, deck) taken from `from`; exactly `from` at 0 and
+  everything else (geometry, dimming, indicator) taken from `from`; exactly `from` at 0 and
   `to` at 1. `Keyboard2View.setPaletteColors(palette)` is `setPalette` without `requestLayout`, for a
-  palette that differs only in colours. The launcher blends the legends' ink between two page looks
-  as a crossing moves (ADR 0029 section 8), so they drift pale to dark with no flip and no layout.
-  Upstream has no such state.
+  palette that differs only in colours; it computes the caps' paints again at the measured size
+  (2026-12-23). The launcher blends the legends' ink between two page looks as a crossing moves
+  (ADR 0029 section 8), so they drift pale to dark with no flip and no layout, and the whole
+  keyboard between its own look and the colours of the Linux window it types into. Upstream has
+  no such state.
 
 - Symbol icons (deliberate deviation, 2026-11-21): a key's symbol can be drawn from a drawable
   instead of a font glyph, so the keyboard matches the extra-keys bar's Roundline icons. Upstream

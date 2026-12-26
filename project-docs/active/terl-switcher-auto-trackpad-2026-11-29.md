@@ -286,7 +286,7 @@ chips column are gone. **Decided.**
 | The press | `controlbar/ControlBarView.java`: a press on the navigation tool posts the hold at `ThumbGesture.HOLD_MS` (not Overview's long press); lifted before it, `ThumbGesture.onLift` says tap (`onTool(NAVIGATION)`) or flick (`Listener.onThumbFlick`); held, `Listener.onJoystickOpen` then `JoystickSteps` drives `onJoystickStep`, repeating by `postDelayed`. The bar-wide `SLIDE_UP` no longer raises anything but Search's A–Z rail. |
 | The Switcher | `controlbar/Switcher` (flick, joystick, held, carry; the free room; the hint) and `controlbar/SwitcherView` (the pills and the joystick, drawn in one view over one glass panel); `SwitcherView` joins `WindowLayer.SHEETS` through `WindowLayers.add`. `SwitcherChips` and `SwitcherAnchor` are gone with the chips column. |
 | Wiring | `controlbar/ControlBar.java`: `onThumbFlick`, `onJoystickOpen/Step/Release/Cancel`, `onListHeldOpen` (badge), `onMarkLifted/Dropped` (carry). |
-| One card renderer | `overview/WindowCard` stays Overview's only card; the Switcher's pills are not cards and never build a `CardView` (`WindowCardParityTest`). |
+| One card renderer | `overview/WindowCard` stays Overview's only card; the Switcher's pills are not cards and never build a `CardView`. |
 | Pictures | `tiling/desktop/WindowPictureStore` and `WindowPictures`, unchanged by the thumb switcher. |
 | Trim | `TermuxActivity.onTrimMemory` and `ChromePolicy` gain the store's lines |
 | Haptics | `Haptics.tick` for every step |

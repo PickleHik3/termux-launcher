@@ -177,7 +177,7 @@ public class DisplayTouchpadPlacementTest {
     }
 
     /**
-     * The switch writes the one stored mode the Layout editor reads, for the orientation on
+     * The switch writes the one stored mode, for the orientation on
      * screen only, and a second tap puts it back.
      */
     @Test
@@ -190,30 +190,12 @@ public class DisplayTouchpadPlacementTest {
         assertEquals(KeyboardMode.OVERLAY,
             DisplayTouchpadPlacement.switchKeyboardMode(store, PlaceOrientation.PORTRAIT));
         assertEquals(KeyboardMode.OVERLAY, store.keyboardMode(PlaceOrientation.PORTRAIT));
-        assertEquals("what the Layout editor resolves", KeyboardMode.OVERLAY,
-            store.resolve(PlaceOrientation.PORTRAIT).keyboardMode);
         assertEquals("the other orientation keeps its own", KeyboardMode.RESIZE,
             store.keyboardMode(PlaceOrientation.LANDSCAPE));
 
         assertEquals(KeyboardMode.RESIZE,
             DisplayTouchpadPlacement.switchKeyboardMode(store, PlaceOrientation.PORTRAIT));
         assertEquals(KeyboardMode.RESIZE, store.keyboardMode(PlaceOrientation.PORTRAIT));
-    }
-
-    @Test
-    public void theSwitchFlipsAStoredOverlayToResize() {
-        PlaceLayoutStore store = store();
-        store.setKeyboardMode(PlaceOrientation.LANDSCAPE, KeyboardMode.OVERLAY);
-
-        assertEquals(KeyboardMode.RESIZE,
-            DisplayTouchpadPlacement.switchKeyboardMode(store, PlaceOrientation.LANDSCAPE));
-        assertEquals(KeyboardMode.RESIZE, store.keyboardMode(PlaceOrientation.LANDSCAPE));
-        // The switch saves what it shows: a fresh store over the same preferences reads it back.
-        assertEquals(KeyboardMode.RESIZE,
-            new PlaceLayoutStore(new TermuxAppSharedPreferences(RuntimeEnvironment.getApplication(),
-                RuntimeEnvironment.getApplication().getSharedPreferences(
-                    "display-touchpad-placement-test", Context.MODE_PRIVATE), null))
-                .keyboardMode(PlaceOrientation.LANDSCAPE));
     }
 
     /** A floating keyboard floats over the display whatever is stored, so there is nothing to switch. */

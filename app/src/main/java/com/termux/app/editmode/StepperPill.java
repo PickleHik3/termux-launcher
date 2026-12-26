@@ -44,7 +44,14 @@ public final class StepperPill {
         value.setMinWidth(Math.round(VALUE_DP * density));
         value.setMinimumWidth(Math.round(VALUE_DP * density));
         ViewGroup.LayoutParams at = value.getLayoutParams();
-        if (at instanceof ViewGroup.MarginLayoutParams) ((ViewGroup.MarginLayoutParams) at).setMargins(0, 0, 0, 0);
+        if (at instanceof ViewGroup.MarginLayoutParams) noMargins((ViewGroup.MarginLayoutParams) at);
+    }
+
+    /** The parts touch inside the pill: a gap a chip was given at its start goes too. */
+    private static void noMargins(@NonNull ViewGroup.MarginLayoutParams at) {
+        at.setMargins(0, 0, 0, 0);
+        at.setMarginStart(0);
+        at.setMarginEnd(0);
     }
 
     private static void sign(@NonNull TextView sign, int height, float density) {
@@ -65,7 +72,7 @@ public final class StepperPill {
         ViewGroup.LayoutParams at = sign.getLayoutParams();
         if (at instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) at;
-            params.setMargins(0, 0, 0, 0);
+            noMargins(params);
             params.width = width;
             params.height = height;
         }

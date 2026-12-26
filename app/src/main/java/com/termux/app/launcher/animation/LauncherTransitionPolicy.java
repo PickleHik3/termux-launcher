@@ -10,7 +10,7 @@ public final class LauncherTransitionPolicy {
     public static final int FAILURE_THRESHOLD = 3;
 
     /** Where the end position of a handoff comes from. */
-    public enum Source { DOCK, HOME, DRAWER, NONE }
+    public enum Source { HOME, DRAWER, NONE }
 
     private LauncherTransitionPolicy() {}
 
@@ -28,11 +28,10 @@ public final class LauncherTransitionPolicy {
     }
 
     /**
-     * The dock icon when the app is pinned, else the icon on what is in front: the drawer's when
-     * it is open, otherwise the current Home page's. Without one, none.
+     * The icon on what is in front: the drawer's when it is open, otherwise the current Home
+     * page's. Without one, none.
      */
-    public static Source pickSource(boolean dock, boolean home, boolean drawer, boolean drawerOpen) {
-        if (dock) return Source.DOCK;
+    public static Source pickSource(boolean home, boolean drawer, boolean drawerOpen) {
         if (drawerOpen) return drawer ? Source.DRAWER : Source.NONE;
         return home ? Source.HOME : Source.NONE;
     }

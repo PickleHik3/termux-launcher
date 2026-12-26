@@ -2,6 +2,7 @@ package com.termux.app.launcher.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -9,8 +10,15 @@ import android.app.Application;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+
+import com.termux.app.notice.AppNotice;
+import com.termux.app.notice.AppNoticeHostView;
+
+import static org.robolectric.Shadows.shadowOf;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -18,6 +26,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -237,10 +246,214 @@ public class WidgetEditSessionExitTest {
         assertEquals(new WidgetCellRect(3, 4, 4, 5), fixture.repository.get(2).cell);
     }
 
+    // Letting go of a carried widget on the edit bar's bin.
+
+    @Test public void aWidgetLetGoOnTheBinLeavesHomeAndItsUndoPutsItBack() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+
+        fixture.dragWidgetToBin(new WidgetCellRect(0, 0, 1, 1));
+        fixture.idle(0);
+
+        assertNull("the widget left Home", fixture.repository.get(1));
+        assertFalse("and the session closed", fixture.pane.widgetEditActive());
+        assertEquals("the bin was lit under it, and put out", List.of(true, false),
+            fixture.binLit);
+
+        fixture.tapTheNotice();
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+        fixture.idle(10_000);
+        assertEquals("a widget back on Home keeps its Android id", List.of(),
+            fixture.platform.deleted);
+    }
+
+    @Test public void aBinnedWidgetGoesBackToAndroidOnceItsUndoIsOver() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+
+        fixture.dragWidgetToBin(new WidgetCellRect(0, 0, 1, 1));
+        fixture.idle(WidgetPaneController.GIVE_BACK_AFTER_MS + 1_000);
+
+        assertEquals(List.of(1), fixture.platform.deleted);
+    }
+
+    /** The second notice waits for the first to leave, and its Undo is good for as long as it shows. */
+    @Test public void theUndoOfASecondRemovalOutlivesItsWaitBehindTheFirst() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        fixture.dragWidgetToBin(new WidgetCellRect(0, 0, 1, 1));
+        fixture.idle(1_500);
+        fixture.layout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        fixture.dragWidgetToBin(new WidgetCellRect(3, 4, 4, 5));
+        fixture.idle(6_500);
+        assertNull(fixture.repository.get(2));
+
+        fixture.tapTheNotice();
+
+        assertEquals(new WidgetCellRect(3, 4, 4, 5), fixture.repository.get(2).cell);
+        assertEquals("only the first one is Android's again", List.of(1),
+            fixture.platform.deleted);
+    }
+
+    /** The bar comes up under the finger that holds a widget at the page's foot. */
+    @Test public void aWidgetPickedUpWhereTheBinComesUpStaysOnHome() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect at = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        fixture.binTop = at.top;
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, at.centerX(), at.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, at.centerX() + 3, at.centerY(), 20L);
+        fixture.dispatch(MotionEvent.ACTION_UP, at.centerX() + 3, at.centerY(), 40L);
+        fixture.idle(0);
+
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+        assertTrue("still selected", fixture.pane.widgetEditActive());
+    }
+
+    /** The first move can come before the bar is laid out, when its bin answers for nothing yet. */
+    @Test public void aMoveReadBeforeTheBarIsLaidOutDoesNotPutTheBinOnOffer() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect at = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, at.centerX(), at.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, at.centerX() + 3, at.centerY(), 20L);
+        fixture.binTop = at.top;
+        fixture.dispatch(MotionEvent.ACTION_MOVE, at.centerX() + 4, at.centerY(), 40L);
+        fixture.dispatch(MotionEvent.ACTION_UP, at.centerX() + 4, at.centerY(), 60L);
+        fixture.idle(0);
+
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+    }
+
+    /** A second finger's swipe turns the page while the widget is over the bin. */
+    @Test public void aPageTurnedOverTheBinBringsTheWidgetBackWhole() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(0, 0, 1, 1), 1);
+        // Page 0 keeps a widget, so it stays when this one leaves it.
+        fixture.put(3, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect start = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        Rect end = fixture.paneBounds(new WidgetCellRect(2, 0, 3, 1));
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, start.centerX(), start.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, Fixture.BIN_X, Fixture.BIN_Y, 20L);
+        assertTrue(fixture.controller.swipeDragPage(1));
+        fixture.layout();
+        fixture.dispatch(MotionEvent.ACTION_MOVE, end.centerX(), end.centerY(), 40L);
+        fixture.dispatch(MotionEvent.ACTION_UP, end.centerX(), end.centerY(), 60L);
+        fixture.idle(1_000);
+        fixture.layout();
+
+        assertEquals(1, fixture.repository.get(1).page);
+        View cell = fixture.pane.grid().cellForId(1);
+        assertEquals(1f, cell.getAlpha(), 0f);
+        assertEquals(1f, cell.getScaleX(), 0f);
+        assertFalse("the bin is out", fixture.binLit.get(fixture.binLit.size() - 1));
+    }
+
+    @Test public void aWidgetOnlyCarriedAcrossTheBinLandsWhereItIsLetGo() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect start = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        Rect end = fixture.paneBounds(new WidgetCellRect(2, 0, 3, 1));
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, start.centerX(), start.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, Fixture.BIN_X, Fixture.BIN_Y, 20L);
+        assertEquals("the bin shows through the widget over it", 0f,
+            fixture.pane.grid().cellForId(1).getAlpha(), 0f);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, end.centerX(), end.centerY(), 40L);
+        fixture.dispatch(MotionEvent.ACTION_UP, end.centerX(), end.centerY(), 60L);
+        fixture.idle(0);
+
+        assertEquals(new WidgetCellRect(2, 0, 3, 1), fixture.repository.get(1).cell);
+        assertEquals(1f, fixture.pane.grid().cellForId(1).getAlpha(), 0f);
+        assertEquals(List.of(true, false), fixture.binLit);
+    }
+
+    /** The bin is the carried widget's on whatever page it has been carried to. */
+    @Test public void aWidgetCarriedToAnotherPageCanStillBeLetGoOnTheBin() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(0, 0, 1, 1), 1);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect start = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, start.centerX(), start.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, PANE_WIDTH - 2, start.centerY(), 20L);
+        fixture.idle(WidgetPaneController.EDGE_FLIP_DELAY_MS + 50);
+        fixture.layout();
+        assertEquals("the page turned under it", 1, fixture.controller.currentPage());
+        assertEquals("and the bar's bin is still its own", 1, fixture.pane.widgetEditSelection());
+        fixture.dispatch(MotionEvent.ACTION_MOVE, Fixture.BIN_X, Fixture.BIN_Y, 40L);
+        fixture.dispatch(MotionEvent.ACTION_UP, Fixture.BIN_X, Fixture.BIN_Y, 60L);
+        fixture.idle(0);
+
+        assertNull(fixture.repository.get(1));
+        assertEquals(1, fixture.repository.records().size());
+    }
+
+    /** A Terminal widget with something running asks first; until the answer it is in its cell. */
+    @Test public void aWidgetThatAsksFirstWaitsInItsCell() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        fixture.asksFirst = true;
+
+        fixture.dragWidgetToBin(new WidgetCellRect(0, 0, 1, 1));
+        fixture.idle(0);
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+        View cell = fixture.pane.grid().cellForId(1);
+        assertEquals(View.VISIBLE, cell.getVisibility());
+        assertEquals(1f, cell.getAlpha(), 0f);
+
+        fixture.agree.run();
+        fixture.idle(0);
+        assertNull(fixture.repository.get(1));
+        assertFalse(fixture.pane.widgetEditActive());
+    }
+
     private static final class Fixture {
+        /** A finger on the bin of the stand-in bar, below the grid's cells. */
+        static final float BIN_X = 300f, BIN_Y = 795f;
         final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         final LauncherWidgetRepository repository;
         final LauncherWidgetHostController widgets;
+        final WidgetTestFixtures.Platform platform;
+        final List<Boolean> binLit = new ArrayList<>();
+        float binTop = BIN_Y;
+        boolean asksFirst;
+        Runnable agree;
         final WidgetPaneView pane;
         final WidgetPaneController controller;
         final List<Boolean> announced = new ArrayList<>();
@@ -248,7 +461,7 @@ public class WidgetEditSessionExitTest {
         Fixture() {
             activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             repository = WidgetTestFixtures.repository();
-            WidgetTestFixtures.Platform platform = new WidgetTestFixtures.Platform(activity);
+            platform = new WidgetTestFixtures.Platform(activity);
             widgets = new LauncherWidgetHostController(activity, repository, platform);
             pane = new WidgetPaneView(activity);
             activity.setContentView(pane);
@@ -260,6 +473,15 @@ public class WidgetEditSessionExitTest {
                 @Override public void onWidgetEditSessionChanged(boolean editing) {
                     announced.add(editing);
                 }
+                @Override public void confirmWidgetRemoval(int appWidgetId, Runnable remove) {
+                    if (asksFirst) agree = remove;
+                    else remove.run();
+                }
+            });
+            pane.setWidgetBin(new WidgetPaneView.WidgetBin() {
+                @Override public boolean isOver(float rawX, float rawY) { return rawY >= binTop; }
+                @Override public void light(boolean lit, boolean animate) { binLit.add(lit); }
+                @Override public int barTopOnScreen() { return Integer.MAX_VALUE; }
             });
         }
 
@@ -295,6 +517,28 @@ public class WidgetEditSessionExitTest {
             dispatch(MotionEvent.ACTION_DOWN, start.centerX(), start.centerY(), 0L);
             dispatch(MotionEvent.ACTION_MOVE, end.centerX(), end.centerY(), 20L);
             dispatch(MotionEvent.ACTION_UP, end.centerX(), end.centerY(), 40L);
+        }
+
+        void dragWidgetToBin(WidgetCellRect from) {
+            Rect start = paneBounds(from);
+            dispatch(MotionEvent.ACTION_DOWN, start.centerX(), start.centerY(), 0L);
+            dispatch(MotionEvent.ACTION_MOVE, BIN_X, BIN_Y, 20L);
+            dispatch(MotionEvent.ACTION_UP, BIN_X, BIN_Y, 40L);
+        }
+
+        void idle(long ms) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+        }
+
+        void tapTheNotice() {
+            AppNoticeHostView notice = AppNotice.hostFor(activity);
+            long now = SystemClock.uptimeMillis();
+            for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                MotionEvent event = MotionEvent.obtain(now, now, action, 10f, 10f, 0);
+                notice.onTouchEvent(event);
+                event.recycle();
+            }
+            idle(0);
         }
 
         void dispatch(int action, float x, float y, long time) {

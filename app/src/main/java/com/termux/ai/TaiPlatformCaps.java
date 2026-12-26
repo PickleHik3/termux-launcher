@@ -6,7 +6,6 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.BuildConfig;
 
@@ -50,7 +49,7 @@ public final class TaiPlatformCaps {
     public enum GpuPath {
         /** Known to work (Adreno): preselect the GPU. */
         YES,
-        /** Not confirmed on this GPU yet: preselect the GPU with a note. */
+        /** Not confirmed on this GPU yet: preselect the CPU, the GPU stays selectable with a note. */
         UNKNOWN,
         /** Often fails: preselect the CPU, the GPU stays selectable. */
         CPU_FIRST,
@@ -752,13 +751,5 @@ public final class TaiPlatformCaps {
     @NonNull
     private static String cacheBuild() {
         return BuildConfig.VERSION_CODE + ":" + BuildConfig.VERSION_NAME;
-    }
-
-    /** Forgets this process's probe answer and file read; tests only. */
-    @VisibleForTesting
-    static void resetForTesting() {
-        sProbed = null;
-        sProbeReader.forget();
-        sVerdict = null;
     }
 }

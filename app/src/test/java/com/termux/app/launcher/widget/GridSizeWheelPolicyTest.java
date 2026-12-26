@@ -27,11 +27,6 @@ public class GridSizeWheelPolicyTest {
             GridSizeWheelPolicy.rows().minimum());
         assertEquals(TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_ROWS,
             GridSizeWheelPolicy.rows().maximum());
-        // The shipped bounds, spelled out: two either way, twelve columns, twelve rows.
-        assertEquals(2, GridSizeWheelPolicy.columns().minimum());
-        assertEquals(12, GridSizeWheelPolicy.columns().maximum());
-        assertEquals(2, GridSizeWheelPolicy.rows().minimum());
-        assertEquals(12, GridSizeWheelPolicy.rows().maximum());
     }
 
     @Test

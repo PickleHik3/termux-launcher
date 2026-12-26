@@ -79,7 +79,7 @@ public class TermuxActivityKeyboardOwnershipTest {
         ReflectionHelpers.setField(mActivity, "mTerminalView", terminalView);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient", sessionClient);
         ReflectionHelpers.setField(mActivity, "mTermuxTerminalViewClient", viewClient);
-        ReflectionHelpers.setField(mActivity, "mAccessoryStackReady", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardHostReady", true);
         ViewGroup root = mActivity.findViewById(R.id.activity_termux_root_view);
         root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
@@ -101,7 +101,7 @@ public class TermuxActivityKeyboardOwnershipTest {
     }
 
     private void composerFocus(boolean focused) {
-        mPages.fieldFocusChanged(null, focused);
+        mPages.fieldFocusChanged(focused);
         shadowOf(Looper.getMainLooper()).idle();
     }
 
@@ -357,17 +357,17 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertEquals(KeyboardOwner.Memory.DOWN, stored());
     }
 
-    private com.termux.app.surfaces.SurfaceEditorController.Host appearanceHost() throws Exception {
-        return (com.termux.app.surfaces.SurfaceEditorController.Host) ReflectionHelpers.callConstructor(
-            Class.forName("com.termux.app.TermuxActivity$SurfaceEditorHost"),
+    private com.termux.app.editmode.EditModeController.Host editModeHost() throws Exception {
+        return (com.termux.app.editmode.EditModeController.Host) ReflectionHelpers.callConstructor(
+            Class.forName("com.termux.app.TermuxActivity$EditModeHost"),
             ReflectionHelpers.ClassParameter.from(TermuxActivity.class, mActivity));
     }
 
-    /** #3: the Appearance editor's keyboard is its own: down after a restart. */
+    /** #3: the Keyboard card's keyboard is its own: down after a restart. */
     @Test
-    public void appearanceKeyboardDoesNotSurviveRestart() throws Exception {
+    public void editModesKeyboardDoesNotSurviveRestart() throws Exception {
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-        assertTrue(appearanceHost().showInAppKeyboardForEditor());
+        assertTrue(editModeHost().showKeyboard());
         assertTrue(mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Raiser.EDITOR, mKeyboard.owner().owner());
         assertEquals("not remembered up", KeyboardOwner.Memory.DOWN, stored());
@@ -376,21 +376,21 @@ public class TermuxActivityKeyboardOwnershipTest {
             new KeyboardOwner().restoreState(mKeyboard.owner().owner(), mKeyboard.owner().away()));
     }
 
-    /** #3: the editor's end lowers what it raised, and keeps a keyboard you claimed meanwhile. */
+    /** #3: the card's end lowers what it raised, and keeps a keyboard you claimed meanwhile. */
     @Test
-    public void appearanceCloseKeepsAKeyboardYouClaimed() throws Exception {
-        com.termux.app.surfaces.SurfaceEditorController.Host host = appearanceHost();
+    public void editModesCloseKeepsAKeyboardYouClaimed() throws Exception {
+        com.termux.app.editmode.EditModeController.Host host = editModeHost();
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-        host.showInAppKeyboardForEditor();
-        host.endInAppKeyboardForEditor();
+        host.showKeyboard();
+        host.hideKeyboard();
         assertFalse("its own goes with it", mKeyboard.isVisible());
         assertNull(mKeyboard.owner().owner());
 
-        host.showInAppKeyboardForEditor();
+        host.showKeyboard();
         mKeyboard.onOwnerEvent(KeyboardOwner.Event.PULL_UP, TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
             TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-        host.endInAppKeyboardForEditor();
-        assertTrue("yours: the editor's end leaves it", mKeyboard.isVisible());
+        host.hideKeyboard();
+        assertTrue("yours: the card's end leaves it", mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
     }
 
@@ -425,8 +425,8 @@ public class TermuxActivityKeyboardOwnershipTest {
     public void focusMovingBetweenPageFieldsKeepsTheFieldsKeyboard() {
         mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         composerFocus(true);
-        mPages.fieldFocusChanged(null, false);
-        mPages.fieldFocusChanged(null, true);
+        mPages.fieldFocusChanged(false);
+        mPages.fieldFocusChanged(true);
         shadowOf(Looper.getMainLooper()).idle();
         assertTrue(mKeyboard.isVisible());
         assertEquals(KeyboardOwner.Raiser.FIELD, mKeyboard.owner().owner());

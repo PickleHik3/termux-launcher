@@ -59,6 +59,8 @@ public class OneShapeStoreTest {
         assertEquals("an element's own corner is not kept", 10, preferences.getLookCornersDp());
         preferences.lookGrid().write(LookGrid.Property.CORNERS, null, 99);
         assertEquals("held to the Look's cap", TERMUX_APP.MAX_LOOK_CORNERS_DP, preferences.getLookCornersDp());
+        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, -1);
+        assertEquals("no \"follow the style\" any more", 0, preferences.getLookCornersDp());
     }
 
     @Test public void theOldKeysGoOnceAndTheOneNumbersStay() {

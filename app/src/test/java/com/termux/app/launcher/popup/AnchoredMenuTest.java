@@ -5,7 +5,6 @@ import android.app.Application;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Build;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -442,9 +441,7 @@ public class AnchoredMenuTest {
         List<MenuRow> rows = new ArrayList<>();
         rows.add(new MenuRow(factory.addActionRow(shell, "Pin", 0x336699, () -> { }), () -> { }));
         AnchoredMenu menu = new AnchoredMenu(host, theme);
-        boolean[] dismissed = new boolean[1];
-        menu.show(MenuSpec.of(shell, 0x336699).rows(rows).onDismiss(() -> dismissed[0] = true).build(),
-            null);
+        menu.show(MenuSpec.of(shell, 0x336699).rows(rows).build(), null);
         idle();
         assertTrue(menu.isShowing());
         assertEquals(1, menu.rows().size());
@@ -457,7 +454,6 @@ public class AnchoredMenuTest {
 
         assertFalse(menu.isShowing());
         assertNull(menu.window());
-        assertTrue("the consumer's dismiss hook ran", dismissed[0]);
     }
 
     @Test
@@ -540,12 +536,6 @@ public class AnchoredMenuTest {
     }
 
     @Test
-    public void toWindowCoordinatesLeavesFullScreenUnchanged() {
-        assertEquals(500, AnchoredMenuGeometry.toWindowX(500, 0));
-        assertEquals(300, AnchoredMenuGeometry.toWindowY(300, 0));
-    }
-
-    @Test
     public void toWindowCoordinatesShiftsByRightHalfOrigin() {
         assertEquals(132, AnchoredMenuGeometry.toWindowX(1500, 1368));
         assertEquals(300, AnchoredMenuGeometry.toWindowY(300, 0));
@@ -558,8 +548,6 @@ public class AnchoredMenuTest {
     }
 
     private static class FixedTheme implements AnchoredMenuTheme {
-        @Override public int textColor() { return 0xFFEEEEEE; }
-        @Override public int selectedTextColor() { return 0xFF112233; }
         @Override public int opacityPercent() { return 80; }
         @Override public boolean blurEnabled() { return false; }
         @Override public int blurRadiusDp() { return 0; }

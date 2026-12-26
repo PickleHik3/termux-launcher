@@ -20,6 +20,19 @@ public final class DisplayWindowName {
     private DisplayWindowName() {}
 
     /**
+     * What a window's class or app id says when no installed app claims it: {@code
+     * org.xfce.mousepad} is Mousepad, anything else its own name with a capital.
+     */
+    @NonNull
+    public static String fromId(@NonNull String id) {
+        String name = id.trim();
+        int dot = name.lastIndexOf('.');
+        if (dot > name.indexOf('.') && dot + 1 < name.length() && Character.isLetter(name.charAt(dot + 1)))
+            name = name.substring(dot + 1);
+        return name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    /**
      * The app in front, as an index into the display's windows: the focused one, else the newest
      * open — a window manager can leave nothing focused (the desktop was tapped, the focused app
      * just closed) while apps are still open, and the chip should not read Display then. -1 when
@@ -46,24 +59,4 @@ public final class DisplayWindowName {
         return wmClass;
     }
 
-    /**
-     * The name for the display window: the front app's own name from its desktop entry, as the
-     * drawer lists it; else the window's own label (its class, or its title); else
-     * {@code fallback}, which is Display. Blank names count as none.
-     */
-    @NonNull
-    public static String of(@Nullable String appName, @Nullable String windowLabel,
-                            @NonNull String fallback) {
-        String app = clean(appName);
-        if (app != null) return app;
-        String window = clean(windowLabel);
-        return window != null ? window : fallback;
-    }
-
-    @Nullable
-    private static String clean(@Nullable String name) {
-        if (name == null) return null;
-        String trimmed = name.trim();
-        return trimmed.isEmpty() ? null : trimmed;
-    }
 }

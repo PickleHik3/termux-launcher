@@ -243,6 +243,11 @@ pub fn buffer_size(buffer: &WlBuffer) -> Option<(i32, i32)> {
     with_buffer_contents(buffer, |_, _, data| (data.width, data.height)).ok()
 }
 
+/// Whether the buffer may still be written after a commit that brought no fence: any but shm.
+pub fn may_settle(buffer: &WlBuffer) -> bool {
+    get_dmabuf(buffer).is_ok()
+}
+
 /// Whether the buffer's pixel format has no alpha (XRGB, XBGR), without reading its pixels.
 pub fn has_no_alpha(buffer: &WlBuffer) -> bool {
     if let Ok(dmabuf) = get_dmabuf(buffer) {

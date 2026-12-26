@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
+import com.termux.ai.TaiFailureText;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiSpeechModels;
@@ -31,14 +32,6 @@ final class TaiSpeechActions {
     static final int PARAKEET_WINDOW_SECONDS = 5;
 
     private TaiSpeechActions() {}
-
-    /** "Whisper · 97 MB · 10-second window", "Parakeet · 586 MB · 5-second window": engine, size, window when known. */
-    @NonNull
-    static String installedSummary(@NonNull Context context, @NonNull TaiModelSpec spec) {
-        int window = TaiSpeechModels.windowSeconds(spec);
-        String summary = TaiSpeechModels.engineLabel(spec) + " · " + TaiModelCentreRows.formatBytes(spec.sizeBytes);
-        return window > 0 ? summary + " · " + context.getString(R.string.speech_model_window_summary, window) : summary;
-    }
 
     /** The window this model can be re-downloaded with, or 0 when it has none (or only the one). */
     static int otherWindow(@NonNull TaiModelSpec spec) {
@@ -126,8 +119,8 @@ final class TaiSpeechActions {
                 try {
                     JSONObject result = TaiSpeechModels.startWindowSwitch(context, spec, otherWindow);
                     if (!result.optBoolean("ok", false)) {
-                        AppNotice.show(context, result.optString("message",
-                            context.getString(R.string.termux_ai_model_action_failed)), true);
+                        AppNotice.show(context, TaiFailureText.of(context, result,
+                            R.string.termux_ai_model_action_failed), true);
                     }
                 } catch (JSONException e) {
                     AppNotice.show(context, R.string.termux_ai_model_action_failed, true);

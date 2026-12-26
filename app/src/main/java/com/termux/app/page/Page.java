@@ -16,12 +16,6 @@ public interface Page {
 
     @NonNull PageKind kind();
 
-    /** The side the page belongs to. */
-    @NonNull
-    default Side side() {
-        return kind().side();
-    }
-
     /** The page's view, laid out once in its wall cell. */
     @NonNull View view();
 

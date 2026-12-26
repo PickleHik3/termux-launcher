@@ -64,6 +64,8 @@ public final class MinimisedPillsView extends View {
         setVisibility(GONE);
         setContentDescription(context.getString(R.string.minimised_pills_description));
         ViewCompat.setAccessibilityDelegate(this, mAccessibility);
+        // The helper makes this focusable: Android's own highlight would grey the whole row.
+        setDefaultFocusHighlightEnabled(false);
     }
 
     /**
@@ -99,12 +101,6 @@ public final class MinimisedPillsView extends View {
     /** Whether a pill is waiting. */
     public boolean hasPills() {
         return mIds.length > 0;
-    }
-
-    /** The pills' ids, for tests. */
-    @NonNull
-    long[] ids() {
-        return mIds.clone();
     }
 
     private int shownCount() {

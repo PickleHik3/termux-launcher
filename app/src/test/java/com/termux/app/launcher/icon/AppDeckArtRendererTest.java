@@ -1,6 +1,7 @@
 package com.termux.app.launcher.icon;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
 import android.app.Application;
@@ -44,13 +45,13 @@ public class AppDeckArtRendererTest {
     private AppDeckArt renderAdaptive() {
         Drawable foreground = new InsetDrawable(new ColorDrawable(FOREGROUND), 0.4f);
         AdaptiveIconDrawable icon = new AdaptiveIconDrawable(new ColorDrawable(BACKGROUND), foreground);
-        return AppDeckArtRenderer.render(resources, icon, DENSITY);
+        return AppDeckArtRenderer.render(resources, icon, DENSITY, DENSITY);
     }
 
     private AppDeckArt renderLegacy() {
         Bitmap square = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888);
         new Canvas(square).drawColor(FOREGROUND);
-        return AppDeckArtRenderer.render(resources, new BitmapDrawable(resources, square), DENSITY);
+        return AppDeckArtRenderer.render(resources, new BitmapDrawable(resources, square), DENSITY, DENSITY);
     }
 
     @Test
@@ -68,6 +69,26 @@ public class AppDeckArtRendererTest {
         assertEquals(BACKGROUND, art.icon.getPixel(d / 2, 4));
         assertEquals(BACKGROUND, art.icon.getPixel(4, d / 2));
         assertEquals(FOREGROUND, art.icon.getPixel(d / 2, d / 2));
+    }
+
+    /** Monochrome icons takes an icon's colour and nothing else: the Dock's picture keeps its shape. */
+    @Test
+    public void aGreyAdaptiveIconIsDrawnAsItsColouredSelfIs() {
+        Drawable foreground = new InsetDrawable(new ColorDrawable(FOREGROUND), 0.4f);
+        Drawable grey = GreyArtwork.of(resources,
+            new AdaptiveIconDrawable(new ColorDrawable(BACKGROUND), foreground));
+        Bitmap icon = AppDeckArtRenderer.render(resources, grey, DENSITY, DENSITY).icon;
+        Bitmap coloured = renderAdaptive().icon;
+        for (int y = 0; y < icon.getHeight(); y++) {
+            for (int x = 0; x < icon.getWidth(); x++) {
+                int pixel = icon.getPixel(x, y);
+                assertEquals(coloured.getPixel(x, y) >>> 24, pixel >>> 24);
+                assertEquals((pixel >> 16) & 0xFF, pixel & 0xFF);
+                assertEquals((pixel >> 8) & 0xFF, pixel & 0xFF);
+            }
+        }
+        int d = icon.getWidth();
+        assertNotEquals(icon.getPixel(d / 2, 4), icon.getPixel(d / 2, d / 2));
     }
 
     @Test

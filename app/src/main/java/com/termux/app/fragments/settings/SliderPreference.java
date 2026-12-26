@@ -24,7 +24,7 @@ import com.termux.R;
  * int under the preference's key.
  */
 @Keep
-public final class SliderPreference extends Preference {
+public class SliderPreference extends Preference {
 
     private int mMin;
     private int mMax = 100;
@@ -88,14 +88,6 @@ public final class SliderPreference extends Preference {
         notifyChanged();
     }
 
-    public int getMin() {
-        return mMin;
-    }
-
-    public int getMax() {
-        return mMax;
-    }
-
     /**
      * Unit text shown after the readout (for example {@code "dp"} or {@code " ms"}); only the
      * display changes, the persisted int is untouched. Null or empty clears it.
@@ -103,11 +95,6 @@ public final class SliderPreference extends Preference {
     public void setValueSuffix(@Nullable String suffix) {
         mValueSuffix = suffix == null || suffix.isEmpty() ? null : suffix;
         notifyChanged();
-    }
-
-    @Nullable
-    public String getValueSuffix() {
-        return mValueSuffix;
     }
 
     /** The readout text for a value: the number plus the suffix, if any. */
@@ -158,6 +145,7 @@ public final class SliderPreference extends Preference {
     @Override
     public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
         super.onBindViewHolder(holder);
+        SettingsLayoutUtils.keepTitleColor(holder);
         View sliderView = holder.findViewById(R.id.seekbar);
         TextView readout = (TextView) holder.findViewById(R.id.seekbar_value);
         if (!(sliderView instanceof Slider)) return;

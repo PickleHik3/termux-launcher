@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * The one install that runs at a time, owned by the app process rather than any page: a page
@@ -86,6 +87,21 @@ public final class InstallRun {
             this.spaceUsedBytes = spaceUsedBytes;
             this.elapsedMs = elapsedMs;
             this.packages = packages;
+        }
+    }
+
+    /** A job that did not finish, kept when another took its place. */
+    public static final class Unfinished {
+        @NonNull public final InstallJob job;
+        public final long startedAtMs;
+        /** How it stands: it failed, or the launcher closed before it was through. */
+        @NonNull final State state;
+
+        @androidx.annotation.VisibleForTesting
+        public Unfinished(@NonNull InstallJob job, long startedAtMs, @NonNull State state) {
+            this.job = job;
+            this.startedAtMs = startedAtMs;
+            this.state = state;
         }
     }
 
@@ -155,9 +171,11 @@ public final class InstallRun {
     static final String KEY_RUNNING_KEY = "launcher_install_running_key";
     static final String KEY_RUNNING_LIMIT = "launcher_install_running_limit";
     static final String KEY_RUNNING_INTERRUPTS = "launcher_install_running_interrupts";
+    /** The jobs in line, stored while they wait: found on a start, they never ran and are said to be unfinished. */
+    static final String KEY_WAITING = "launcher_install_waiting";
 
     @SuppressLint("StaticFieldLeak") // the application context only
-    @Nullable private static InstallRun instance;
+    @Nullable private static volatile InstallRun instance;
 
     @NonNull private final Context app;
     @NonNull private final Handler main = new Handler(Looper.getMainLooper());
@@ -168,6 +186,12 @@ public final class InstallRun {
     });
     @NonNull private final List<Listener> listeners = new ArrayList<>();
     @NonNull private final ArrayDeque<InstallJob> queue = new ArrayDeque<>();
+    /** Jobs that did not finish and were followed by another; {@link #recall} brings one back. */
+    @NonNull private final List<Unfinished> unfinished = new ArrayList<>();
+    /** What stood in line when Stop was pressed: Try again brings it back, anything else lets it go. */
+    @NonNull private final List<InstallJob> stoppedLine = new ArrayList<>();
+    /** Whether there is a terminal to run a job in; the terminal's installer says. */
+    @NonNull private BooleanSupplier terminalReady = () -> true;
     private final Object lock = new Object();
 
     // Main thread state.
@@ -190,6 +214,14 @@ public final class InstallRun {
         listeners.add(new InstallNotice(app, this));
         SharedPreferences store = store(app);
         InstallJob.Kind cut = store == null ? null : InstallJob.Kind.of(store.getString(KEY_RUNNING_KIND, null));
+        if (store != null && store.contains(KEY_WAITING)) {
+            // Each its own moment: Home tells one from another by it.
+            long now = System.currentTimeMillis();
+            for (InstallJob never : waitingFrom(store.getString(KEY_WAITING, null))) {
+                unfinished.add(new Unfinished(never, now++, State.INTERRUPTED));
+            }
+            store.edit().remove(KEY_WAITING).apply();
+        }
         if (cut != null) {
             String label = store.getString(KEY_RUNNING_LABEL, "");
             String command = store.getString(KEY_RUNNING_COMMAND, "");
@@ -219,6 +251,46 @@ public final class InstallRun {
         }
     }
 
+    /** Stores the line as it stands; a job with a password keeps its name but not its command. */
+    private void keepWaiting() {
+        SharedPreferences store = store(app);
+        if (store == null) return;
+        if (queue.isEmpty()) {
+            store.edit().remove(KEY_WAITING).apply();
+            return;
+        }
+        org.json.JSONArray jobs = new org.json.JSONArray();
+        try {
+            for (InstallJob waiting : queue) {
+                jobs.put(new org.json.JSONObject().put("kind", waiting.kind.name()).put("label", waiting.label)
+                    .put("key", waiting.key).put("command", waiting.secret == null ? waiting.command : "")
+                    .put("limit", waiting.limitMs).put("interrupts", waiting.interrupts));
+            }
+        } catch (org.json.JSONException e) {
+            return;
+        }
+        store.edit().putString(KEY_WAITING, jobs.toString()).apply();
+    }
+
+    @NonNull
+    private static List<InstallJob> waitingFrom(@Nullable String stored) {
+        List<InstallJob> jobs = new ArrayList<>();
+        try {
+            org.json.JSONArray read = new org.json.JSONArray(stored == null ? "[]" : stored);
+            for (int i = 0; i < read.length(); i++) {
+                org.json.JSONObject one = read.getJSONObject(i);
+                InstallJob.Kind kind = InstallJob.Kind.of(one.optString("kind"));
+                if (kind == null) continue;
+                InstallJob job = InstallJob.of(kind, one.optString("command"))
+                    .named(one.optString("label"), one.optString("key")).limit(one.optLong("limit"));
+                jobs.add(one.optBoolean("interrupts") ? job.interruptedToStop() : job);
+            }
+        } catch (org.json.JSONException e) {
+            Logger.logWarn(LOG_TAG, "Could not read the waiting installs");
+        }
+        return jobs;
+    }
+
     private static void forgetRunning(@NonNull SharedPreferences store) {
         store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).remove(KEY_RUNNING_COMMAND)
             .remove(KEY_RUNNING_KEY).remove(KEY_RUNNING_LIMIT).remove(KEY_RUNNING_INTERRUPTS).apply();
@@ -245,6 +317,12 @@ public final class InstallRun {
         return state == State.RUNNING;
     }
 
+    /** {@link #busy} for a caller off the main thread that has no run in hand; false before the first {@link #get}. */
+    public static boolean isBusy() {
+        InstallRun run = instance;
+        return run != null && run.busy();
+    }
+
     @MainThread
     @NonNull
     public State state() {
@@ -256,6 +334,12 @@ public final class InstallRun {
     @Nullable
     public InstallJob job() {
         return job;
+    }
+
+    /** When the job running or last run started. */
+    @MainThread
+    public long startedAtMs() {
+        return startedAtMs;
     }
 
     /** Whether {@code job} is running or waiting in line. */
@@ -281,8 +365,9 @@ public final class InstallRun {
     @MainThread
     public boolean start(@NonNull InstallJob next) {
         if (holds(next)) return true;
-        if (state == State.RUNNING) {
+        if (state == State.RUNNING || !terminalReady.getAsBoolean()) {
             queue.add(next);
+            keepWaiting();
             changed();
             return true;
         }
@@ -290,11 +375,34 @@ public final class InstallRun {
         return true;
     }
 
+    /** Whether there is a terminal to run a job in. Until there is, every job waits in line. */
+    @MainThread
+    public void setTerminalReady(@NonNull BooleanSupplier ready) {
+        terminalReady = ready;
+    }
+
+    /** The terminal's own setup ended: what waited in line for it starts. */
+    @MainThread
+    public void onTerminalSettled() {
+        if (state == State.RUNNING || !terminalReady.getAsBoolean()) return;
+        InstallJob next = queue.poll();
+        if (next != null) launch(next);
+    }
+
+    /** Whether the line stands still because there is no terminal yet. */
+    @MainThread
+    public boolean waitsForTerminal() {
+        return state != State.RUNNING && !queue.isEmpty() && !terminalReady.getAsBoolean();
+    }
+
     /** Stops the running job and drops the line behind it. */
     @MainThread
     public void stop() {
         if (state != State.RUNNING || stopRequested) return;
+        stoppedLine.clear();
+        stoppedLine.addAll(queue);
         queue.clear();
+        keepWaiting();
         stopRequested = true;
         signalStop();
         changed();
@@ -336,7 +444,61 @@ public final class InstallRun {
     /** Runs the last job again (its first step finishes what the last one left half-done). */
     @MainThread
     public void retry() {
-        if (canRetry() && job != null) launch(job);
+        InstallJob again = job;
+        if (!canRetry() || again == null) return;
+        boolean cut = state == State.INTERRUPTED;
+        List<InstallJob> line = new ArrayList<>(stoppedLine);
+        if (!terminalReady.getAsBoolean()) {
+            start(again);
+            return;
+        }
+        launch(again);
+        for (InstallJob waited : line) start(waited);
+        if (!cut) return;
+        // The launcher closed over all of them at once: one Try again picks them all up, in line.
+        for (Unfinished kept : new ArrayList<>(unfinished)) {
+            if (kept.state != State.INTERRUPTED || kept.job.command.isEmpty()) continue;
+            unfinished.remove(kept);
+            start(kept.job);
+        }
+    }
+
+    /** The jobs that did not finish and were followed by another, oldest first. */
+    @MainThread
+    @NonNull
+    public List<Unfinished> unfinished() {
+        return new ArrayList<>(unfinished);
+    }
+
+    /** The job that runs once the current one ends, or null. */
+    @MainThread
+    @Nullable
+    public InstallJob next() {
+        return queue.peek();
+    }
+
+    /** Puts the last job in {@link #unfinished} if it needs the user and another is taking its place. */
+    private void keepUnfinished() {
+        if (job != null && (state == State.FAILED || state == State.INTERRUPTED)) {
+            unfinished.add(new Unfinished(job, startedAtMs, state));
+        }
+    }
+
+    /** Makes {@code kept} the last job again, so the install screen offers it; not while one runs. */
+    @MainThread
+    public void recall(@NonNull Unfinished kept) {
+        if (state == State.RUNNING || !unfinished.remove(kept)) return;
+        stoppedLine.clear();
+        keepUnfinished();
+        job = kept.job;
+        startedAtMs = kept.startedAtMs;
+        state = kept.state;
+        summary = null;
+        synchronized (lock) {
+            // What it wrote went with the next job's log.
+            reader = new InstallLog.Reader(null);
+        }
+        changed();
     }
 
     /** The install screen is showing (counted: a screen behind another may still be up). */
@@ -356,6 +518,7 @@ public final class InstallRun {
     @MainThread
     public void dismiss() {
         if (state == State.RUNNING || state == State.IDLE) return;
+        stoppedLine.clear();
         state = State.IDLE;
         job = null;
         summary = null;
@@ -407,7 +570,7 @@ public final class InstallRun {
     /** Puts the run in {@code shown} with {@code log} read, for pictures of the screen. */
     @VisibleForTesting
     @MainThread
-    void showForTest(@NonNull State shown, @Nullable InstallJob shownJob, @NonNull String log,
+    public void showForTest(@NonNull State shown, @Nullable InstallJob shownJob, @NonNull String log,
                      @Nullable Summary shownSummary, @NonNull List<InstallJob> waiting) {
         state = shown;
         job = shownJob;
@@ -424,12 +587,18 @@ public final class InstallRun {
     }
 
     @VisibleForTesting
-    static void forgetForTest() {
+    public static void forgetForTest() {
         instance = null;
     }
 
     @MainThread
     private void launch(@NonNull InstallJob next) {
+        stoppedLine.clear();
+        keepUnfinished();
+        for (int i = unfinished.size() - 1; i >= 0; i--) {
+            InstallJob kept = unfinished.get(i).job;
+            if (kept != null && next.settles(kept)) unfinished.remove(i);
+        }
         job = next;
         state = State.RUNNING;
         summary = null;
@@ -450,6 +619,7 @@ public final class InstallRun {
             else edit.remove(KEY_RUNNING_COMMAND);
             edit.apply();
         }
+        keepWaiting();
         Logger.logInfo(LOG_TAG, "Starting " + next);
         changed();
         worker.execute(() -> run(next));

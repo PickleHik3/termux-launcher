@@ -51,7 +51,7 @@ import java.util.concurrent.Executors;
  * saved into its folder and made the wallpaper as the editor's Apply and Done would; one that
  * does not shows its first error with Copy error and the reply field again.
  *
- * <p>This is the one apply outside the Appearance editor's Done, and only on the user's paste.
+ * <p>This is the one apply outside edit mode's Done, and only on the user's paste.
  * An open wallpaper picker learns of it through its {@link Watcher}, so its own Done or discard
  * keeps the new wallpaper instead of writing back the one it opened with. While the notification
  * asks, it holds the shader's folder ({@link #holds}); closing it without an apply drops the
@@ -325,7 +325,8 @@ public final class PhotoShaderNotification {
     private static void ensureChannel(@NonNull Context app) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = app.getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
             app.getString(R.string.photo_shader_notification_channel), NotificationManager.IMPORTANCE_LOW);
         channel.setDescription(app.getString(R.string.photo_shader_notification_channel_description));
@@ -449,7 +450,7 @@ public final class PhotoShaderNotification {
         boolean depthOk = depth != null && depth.isFile();
         if (!hasMeta || (meta.texture != null && !textureOk) || (meta.depth != null && !depthOk)) {
             ShaderStore.writeMeta(app, id, new ShaderStore.Meta(meta.name, meta.quality, meta.rateHz,
-                textureOk ? meta.texture : null, depthOk ? meta.depth : null, meta.keepMoving, meta.knobs));
+                textureOk ? meta.texture : null, depthOk ? meta.depth : null, meta.keepMoving, meta.knobs, meta.about));
         }
         // The source this replaces is kept for Undo; with none, an older kept one goes.
         boolean hadSource = ShaderStore.sourceFile(app, id).isFile();
@@ -482,7 +483,11 @@ public final class PhotoShaderNotification {
             && !ShaderStore.restorePreviousSource(app, id)) {
             Logger.logWarn(LOG_TAG, "Putting the earlier shader back failed");
         }
-        MAIN.post(() -> undone(app, id, WallpaperMotion.parse(previousMotion)));
+        WallpaperMotion before = WallpaperMotion.parse(previousMotion);
+        // The shader from before may have been deleted since: the photo, not an empty wallpaper.
+        final WallpaperMotion previous = before.kind == WallpaperMotion.Kind.SHADER && before.id != null
+            && !ShaderStore.sourceFile(app, before.id).isFile() ? WallpaperMotion.photo() : before;
+        MAIN.post(() -> undone(app, id, previous));
     }
 
     /** The earlier source is back: the earlier wallpaper too, and the notification asks again. */

@@ -29,7 +29,7 @@ public final class UseAsSetting {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         if (prefs == null) return;
         UseAs was = UseAs.read(prefs.getUseAs());
-        // Terminal Home screen opens on Workspace 1; leaving it opens on Home again (Terminal only
+        // Terminal first opens on Workspace 1; leaving it opens on Home again (Terminal only
         // reads no Start in, so the Home it keeps is what a later Home screen opens on).
         if (useAs.opensOnWorkspace()) {
             prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_TERMINAL);

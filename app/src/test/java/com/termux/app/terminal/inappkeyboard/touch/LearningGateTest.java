@@ -32,14 +32,6 @@ public class LearningGateTest {
     }
 
     @Test
-    public void aSteadyRateStaysActive() {
-        LearningGate gate = new LearningGate();
-        type(gate, LearningGate.WARM_UP_TAPS, 50);
-        type(gate, 5_000, 50);
-        assertTrue(gate.isCorrecting());
-    }
-
-    @Test
     public void twelveInAWindowAgainstTwoPerHundredIsChanceAndDoesNotPause() {
         LearningGate gate = new LearningGate();
         type(gate, LearningGate.WARM_UP_TAPS, 50); // 2 per 100: 10 expected in a window

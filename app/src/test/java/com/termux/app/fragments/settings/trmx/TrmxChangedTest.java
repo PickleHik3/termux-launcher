@@ -51,6 +51,14 @@ public class TrmxChangedTest {
         assertEquals("beep", bell.value);
     }
 
+    /** Effects only names where its switches stand: they are what changed. */
+    @Test
+    public void theEffectsPresetIsNeverListedItself() {
+        registry.set(com.termux.app.settings.EffectsPresetAdapter.ID, "low_memory");
+        assertEquals("low_memory", registry.get(com.termux.app.settings.EffectsPresetAdapter.ID));
+        assertEquals(new ArrayList<>(), changedIds());
+    }
+
     @Test
     public void aRowThisPhoneDoesNotShowIsLeftOut() {
         registry.set(SettingDeclarations.TERMINAL_CORE.id, "libghostty");

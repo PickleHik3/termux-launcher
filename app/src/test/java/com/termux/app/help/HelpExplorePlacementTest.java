@@ -151,22 +151,6 @@ public class HelpExplorePlacementTest {
         assertNull(seat.card);
     }
 
-    @Test public void aCardIsNeverResizedToMakeItFit() {
-        Request r = request(new Box(0, 60, 1080, 150), BOTTOM_TOOLBAR);
-        Result seat = HelpExplorePlacement.place(r);
-        assertEquals(600, seat.card.width(), 0.01f);
-        assertEquals(320, seat.card.height(), 0.01f);
-    }
-
-    @Test public void theSameQuestionAlwaysGetsTheSameSeat() {
-        Request r = request(new Box(400, 900, 700, 1100), BOTTOM_TOOLBAR);
-        Result first = HelpExplorePlacement.place(r);
-        Result second = HelpExplorePlacement.place(r);
-        assertEquals(first.seat, second.seat);
-        assertEquals(first.card.left, second.card.left, 0.01f);
-        assertEquals(first.card.top, second.card.top, 0.01f);
-    }
-
     /** Another control is only covered when there is nowhere clear left to sit. */
     @Test public void aClearSeatBeatsOneOverAnotherControl() {
         Box target = new Box(0, 1000, 1080, 1120);

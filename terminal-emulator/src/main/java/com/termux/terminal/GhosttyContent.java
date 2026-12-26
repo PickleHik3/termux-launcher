@@ -205,23 +205,4 @@ final class GhosttyContent implements TerminalContent {
     public String textBlockText(@NonNull TerminalBuffer.TextBlock block) {
         return "";
     }
-
-    /**
-     * Hand the readable history to the Java main buffer, whose transcript is empty in Ghostty mode,
-     * so a pane whose core is released (its shell exited) can still be scrolled back. Once, at release:
-     * one native read per row.
-     */
-    void handOverHistory() {
-        if (mScreen != mMainBuffer) return;
-        int rows = historyRows();
-        if (rows <= 0) return;
-        mMainBuffer.openEmptyTranscript(rows);
-        int[] cells = mCore.historyCells();
-        int[] extra = mCore.historyExtra();
-        for (int y = -rows; y < 0; y++) {
-            int result = mCore.readHistoryRow(mLibraryHistory + y, cells, extra);
-            if (result >= 0) GhosttyMirror.applyRow(mMainBuffer.row(y), mMainBuffer.mColumns, cells, 0, extra, 0, result,
-                historyLinkIds(mMainBuffer.mColumns));
-        }
-    }
 }

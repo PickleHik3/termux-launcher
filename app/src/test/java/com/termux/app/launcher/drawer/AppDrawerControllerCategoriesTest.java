@@ -1,8 +1,6 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -11,7 +9,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import com.termux.R;
-import com.termux.app.Spring;
 import com.termux.app.TermuxActivity;
 import com.termux.app.launcher.drawer.AppDrawerTransitionGeometry.Frame;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -70,21 +67,6 @@ public class AppDrawerControllerCategoriesTest {
         assertEquals(720f, metrics.sidePaddingPx * 2f
             + metrics.spanWidthPx * metrics.columns
             + metrics.itemGapPx * (metrics.columns - 1), 0.01f);
-    }
-
-    @Test public void categoryExpansionMovesOnlyThroughContentsExistingFxReturn() {
-        content.setViewType(AppDrawerViewType.CATEGORIES);
-        content.setCategoryMetrics(AppDrawerCategoryTileAdapterTest.metrics());
-        AppDrawerCategoryBucket bucket = AppDrawerCategoryTileAdapterTest.bucket(
-            AppDrawerCategory.SOCIAL, 8);
-        content.getCategoryView().submitBuckets(java.util.Collections.singletonList(bucket));
-        AppDrawerCategoryTileAdapterTest.layout(content.getCategoryView(), 360, 640);
-        content.getCategoryView().onExpandRequested(bucket, (AppDrawerCategoryTileView)
-            content.getCategoryView().getOverview().getChildAt(0));
-        assertTrue(content.advanceDrawerFx(1f, 1f / 60f, false));
-        content.advanceDrawerFx(1f, 1f / 60f, true);
-        assertEquals(AppDrawerCategoryExpansionModel.State.EXPANDED,
-            content.getCategoryView().expansionState());
     }
 
     private void invokePrepare() {

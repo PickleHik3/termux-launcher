@@ -1,19 +1,14 @@
 package juloo.keyboard2;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.media.AudioManager;
 import android.view.KeyEvent;
 import android.graphics.Color;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RenderNode;
 import android.graphics.RectF;
-import android.graphics.SweepGradient;
 import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -21,7 +16,6 @@ import android.util.AttributeSet;
 import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
 import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -118,18 +112,11 @@ public class Keyboard2View extends View
   private Theme _theme;
   private Theme.Computed _tc;
   private final Paint _overrideBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  /** Fills the deck look's push-button layers; see [drawDeckKeyFrame]. */
-  private final Paint _deckPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint _overrideBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private SparseArray<KeyColorOverride> _keyColorOverrides = new SparseArray<>();
-  /** Transient keybind-hint lighting; sits above the color-scheme overrides. */
-  private SparseArray<KeyColorOverride> _hintColorOverrides = new SparseArray<>();
-  private ValueAnimator _hintBreathAnimator;
-  /** 0..1 sine wave driving the hint lighting's slow breathing. */
-  private float _hintBreathWave;
   private OnKeyPaintListener _keyPaintListener;
   private String _lastPaintedKeyId;
-  private float _launchWaveDensity;
+  private float _density;
   private final int[] _keyRectLocation = new int[2];
 
   /** Host-drawn pressed-key popup, or null. Local addition, see UPSTREAM.md. */
@@ -140,7 +127,6 @@ public class Keyboard2View extends View
   private final Paint _fxFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint _fxStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint _fxHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Paint _launchWavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final SparseArray<Trail> _trails = new SparseArray<Trail>();
   private final SparseArray<TouchFx> _touchFx = new SparseArray<TouchFx>();
   private final ArrayList<TouchFx> _releasedTouchFx = new ArrayList<TouchFx>();
@@ -226,15 +212,6 @@ public class Keyboard2View extends View
 
   private static final long PRESS_RAMP_MS = 60L;
   private static final long RELEASE_FADE_MS = 150L;
-  private static final long LAUNCH_WAVE_TRAVEL_MS = 250L;
-  private static final long LAUNCH_WAVE_TOTAL_MS = 400L;
-  private static final long LAUNCH_WAVE_FADE_MS = 80L;
-  private ValueAnimator _launchWaveAnimator;
-  private float _launchWaveProgress = -1f;
-  private float _launchWaveOriginX;
-  private float _launchWaveOriginY;
-  private float _launchWaveOpacity;
-  private int _launchWaveColor;
 
   private final RectF _tmpRect = new RectF();
 
@@ -287,7 +264,7 @@ public class Keyboard2View extends View
     _fxStrokePaint.setStrokeCap(Paint.Cap.ROUND);
     _fxHaloPaint.setStyle(Paint.Style.STROKE);
     _fxHaloPaint.setStrokeCap(Paint.Cap.ROUND);
-    _launchWaveDensity = getResources().getDisplayMetrics().density;
+    _density = getResources().getDisplayMetrics().density;
     applyTheme();
   }
 
@@ -299,74 +276,7 @@ public class Keyboard2View extends View
     _fxFillPaint.setColor(_theme.pressedColor);
     _fxStrokePaint.setColor(_theme.pressedColor);
     _fxHaloPaint.setColor(_theme.pressedColor);
-    Theme.Palette p = _theme.palette;
-    if (p.deck)
-    {
-      // The deck's bed is solid plastic, lit at the top. Square: the host clips the keyboard to
-      // its card's outline.
-      android.graphics.drawable.GradientDrawable bed =
-          new android.graphics.drawable.GradientDrawable(
-              android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-              new int[]{p.deckBedTop, p.deckBed});
-      setBackground(bed);
-    }
-    else
-      setBackgroundColor(withOpacity(_theme.colorKeyboard, _theme.opacity));
-  }
-
-  /** Brief host-triggered wave that subtly modulates each key as the dock front reaches it. */
-  public void animateLaunchWave(int color, float originX, float originY)
-  {
-    requireMainThread();
-    cancelLaunchWaveAnimator();
-    _launchWaveColor = color;
-    // Keep the real dock icon centre, including its normally-negative local Y. All key chips then
-    // sample one wavefront from that same source instead of behaving like independent emitters.
-    _launchWaveOriginX = originX;
-    _launchWaveOriginY = originY;
-    _launchWaveOpacity = 1f;
-    ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-    _launchWaveAnimator = animator;
-    animator.setDuration(LAUNCH_WAVE_TOTAL_MS);
-    animator.setInterpolator(new LinearInterpolator());
-    animator.addUpdateListener(animation -> {
-      _launchWaveProgress = (Float) animation.getAnimatedValue();
-      invalidate();
-    });
-    animator.addListener(new AnimatorListenerAdapter() {
-      @Override public void onAnimationEnd(Animator animation)
-      {
-        if (_launchWaveAnimator == animation)
-          resetLaunchWave();
-      }
-    });
-    animator.start();
-  }
-
-  /** Gracefully hands the key-chip modulation to a keyboard/style transition. */
-  public void fadeOutLaunchWave()
-  {
-    requireMainThread();
-    if (_launchWaveProgress < 0f || _launchWaveOpacity <= 0f)
-      return;
-    float startOpacity = _launchWaveOpacity;
-    cancelLaunchWaveAnimator();
-    ValueAnimator animator = ValueAnimator.ofFloat(startOpacity, 0f);
-    _launchWaveAnimator = animator;
-    animator.setDuration(LAUNCH_WAVE_FADE_MS);
-    animator.setInterpolator(new LinearInterpolator());
-    animator.addUpdateListener(animation -> {
-      _launchWaveOpacity = (Float) animation.getAnimatedValue();
-      invalidate();
-    });
-    animator.addListener(new AnimatorListenerAdapter() {
-      @Override public void onAnimationEnd(Animator animation)
-      {
-        if (_launchWaveAnimator == animation)
-          resetLaunchWave();
-      }
-    });
-    animator.start();
+    setBackgroundColor(withOpacity(_theme.colorKeyboard, _theme.opacity));
   }
 
   /** Per-key colors supplied by a host-side color-scheme editor. Null fields inherit the theme. */
@@ -410,65 +320,8 @@ public class Keyboard2View extends View
   }
 
   /**
-   * Transient lighting for the keybind hint popup: while a modifier prefix is latched, the
-   * bound caps take these colors on the live keyboard itself. Sits above (and never touches)
-   * the user's color-scheme overrides; null or empty clears it wholesale. While set, the lit
-   * fills and borders breathe slowly — a gentle brightness swell driven by one animator.
-   */
-  public void setKeybindHintOverrides(Map<String, KeyColorOverride> overrides)
-  {
-    requireMainThread();
-    boolean clearing = overrides == null || overrides.isEmpty();
-    if (clearing && _hintColorOverrides.size() > 0 && _hintFadeAnimator == null
-        && isAttachedToWindow() && ValueAnimator.areAnimatorsEnabled())
-    {
-      // Clearing snaps the whole keyboard back at once, which reads as a broad flash after
-      // every shortcut. Fade the lighting toward the underlying colors instead, then clear.
-      ValueAnimator fade = ValueAnimator.ofFloat(1f, 0f);
-      fade.setDuration(HINT_FADE_MS);
-      fade.addUpdateListener(a -> {
-        _hintFade = (Float) a.getAnimatedValue();
-        invalidate();
-      });
-      fade.addListener(new AnimatorListenerAdapter() {
-        @Override
-        public void onAnimationEnd(Animator animation)
-        {
-          _hintFadeAnimator = null;
-          _hintFade = 1f;
-          _hintColorOverrides.clear();
-          updateHintBreathAnimator();
-          invalidate();
-        }
-      });
-      _hintFadeAnimator = fade;
-      fade.start();
-      return;
-    }
-    if (_hintFadeAnimator != null)
-      _hintFadeAnimator.cancel(); // end listener clears the faded-out overrides first
-    _hintColorOverrides.clear();
-    if (overrides != null) {
-      for (Map.Entry<String, KeyColorOverride> e : overrides.entrySet()) {
-        int id = parseKeyId(e.getKey());
-        if (id >= 0)
-          _hintColorOverrides.put(id, e.getValue());
-      }
-    }
-    updateHintBreathAnimator();
-    invalidate();
-  }
-
-  /** Fade-out of the hint lighting after the prefix releases. */
-  private static final long HINT_FADE_MS = 260L;
-  private ValueAnimator _hintFadeAnimator;
-  /** 1 = hint colors at full strength, 0 = fully returned to the underlying colors. */
-  private float _hintFade = 1f;
-
-  /**
    * One key's override colors for one draw, as primitives: a set flag and a color per slot. The
-   * per-key loop fills a single instance, so lit keys box no Integers and the hint fade-out
-   * allocates no override per key per frame.
+   * per-key loop fills a single instance, so coloured keys box no Integers.
    */
   private static final class OverrideSlots
   {
@@ -497,190 +350,6 @@ public class Keyboard2View extends View
   }
 
   private final OverrideSlots _overrideSlots = new OverrideSlots();
-
-  /** The hint override blended toward what the key would paint without it, into [out]. */
-  private void fadeHintOverride(KeyColorOverride hint, KeyColorOverride base,
-      Theme.Computed.Key tc, OverrideSlots out)
-  {
-    out.hasBackground = fadeHintColor(hint.keyBackground,
-        base == null ? null : base.keyBackground, tc.bg_paint.getColor());
-    out.background = _fadedColor;
-    out.hasPrimary = fadeHintColor(hint.primaryLabel, base == null ? null : base.primaryLabel,
-        tc.labelColor);
-    out.primary = _fadedColor;
-    out.hasSecondary = fadeHintColor(hint.secondaryLabel,
-        base == null ? null : base.secondaryLabel, tc.subLabelColor);
-    out.secondary = _fadedColor;
-    out.hasSecondaryBottom = fadeHintColor(hint.secondaryBottomLabel,
-        base == null ? null : base.secondaryBottomLabel, tc.subLabelColor);
-    out.secondaryBottom = _fadedColor;
-    out.hasBorder = fadeHintColor(hint.borderColor, base == null ? null : base.borderColor,
-        tc.border_left_paint.getColor());
-    out.border = _fadedColor;
-  }
-
-  /** [fadeHintColor]'s answer when it has one. */
-  private int _fadedColor;
-
-  /**
-   * Whether the slot is overridden at all; when it is, its color is left in [_fadedColor]: the
-   * hint's color faded toward the base override, or toward the theme default without one.
-   */
-  private boolean fadeHintColor(Integer hintColor, Integer baseColor, int themeDefault)
-  {
-    if (hintColor == null)
-    {
-      if (baseColor == null)
-        return false;
-      _fadedColor = baseColor;
-      return true;
-    }
-    int target = baseColor != null ? baseColor : themeDefault;
-    _fadedColor = lerpColor(target, hintColor, _hintFade);
-    return true;
-  }
-
-  private static int lerpColor(int from, int to, float t)
-  {
-    return Color.argb(
-        Color.alpha(from) + Math.round((Color.alpha(to) - Color.alpha(from)) * t),
-        Color.red(from) + Math.round((Color.red(to) - Color.red(from)) * t),
-        Color.green(from) + Math.round((Color.green(to) - Color.green(from)) * t),
-        Color.blue(from) + Math.round((Color.blue(to) - Color.blue(from)) * t));
-  }
-
-  /** Period of one full breath of the hint lighting. Deliberately slow and shallow. */
-  private static final long HINT_BREATH_PERIOD_MS = 3800L;
-  /** How far a lit color sinks toward black at the bottom of a breath. */
-  private static final float HINT_BREATH_DEPTH = 0.18f;
-  /**
-   * The invitation's beacon. One cap — the ? that opens the full keymap — is not a binding among
-   * the lit ones but the way to see the rest of them, so it must not read as a louder version of
-   * what they are doing. They swell and sink on a slow sine; this snaps bright and eases back, and
-   * it lifts toward white rather than dimming, so the two signals differ in kind and not degree.
-   */
-  private static final float HINT_PULSE_LIFT = 0.62f;
-  private static final long HINT_PULSE_PERIOD_MS = 1400L;
-  /** Share of the beacon's period spent snapping to full brightness. */
-  private static final float HINT_PULSE_ATTACK = 0.12f;
-  /** Key the ? invitation sits on while the hints are up, or -1. */
-  private int _hintPulseKeyId = -1;
-  /** Phase of the faster pulse, on the same animator's clock as the breath. */
-  private float _hintPulseWave;
-
-  /**
-   * Marks one cap as the invitation rather than as a binding. Null clears it. Costs nothing when
-   * no hint lighting is up: the breath animator drives both waves and only runs while lit.
-   */
-  public void setKeybindHintPulseToken(String token)
-  {
-    requireMainThread();
-    int id = token == null ? -1 : parseKeyId(token);
-    if (_hintPulseKeyId == id)
-      return;
-    _hintPulseKeyId = id;
-    invalidate();
-  }
-
-  private void updateHintBreathAnimator()
-  {
-    boolean want = _hintColorOverrides.size() > 0 && isAttachedToWindow()
-      && ValueAnimator.areAnimatorsEnabled();
-    if (!want)
-    {
-      if (_hintBreathAnimator != null)
-      {
-        _hintBreathAnimator.cancel();
-        _hintBreathAnimator = null;
-      }
-      _hintBreathWave = 0f;
-      _hintPulseWave = 0f;
-      return;
-    }
-    if (_hintBreathAnimator != null)
-      return;
-    ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-    animator.setDuration(HINT_BREATH_PERIOD_MS);
-    animator.setRepeatCount(ValueAnimator.INFINITE);
-    animator.setInterpolator(null); // linear phase; the sine below shapes the ease
-    animator.addUpdateListener(a -> {
-      float phase = (Float) a.getAnimatedValue();
-      _hintBreathWave = 0.5f - 0.5f * (float) Math.cos(2.0 * Math.PI * phase);
-      // The beacon rides the same clock, so one animator still runs the whole surface. Its
-      // envelope is asymmetric on purpose: a fast rise and a long fall is a flash, and a flash is
-      // what says "press this" without joining the breath around it.
-      double pulsePhase = phase * (double) HINT_BREATH_PERIOD_MS / HINT_PULSE_PERIOD_MS;
-      float beat = (float) (pulsePhase - Math.floor(pulsePhase));
-      _hintPulseWave = beat < HINT_PULSE_ATTACK
-        ? beat / HINT_PULSE_ATTACK
-        : (float) Math.pow(1f - (beat - HINT_PULSE_ATTACK) / (1f - HINT_PULSE_ATTACK), 2.2);
-      invalidate();
-    });
-    animator.start();
-    _hintBreathAnimator = animator;
-  }
-
-  @Override
-  protected void onAttachedToWindow()
-  {
-    super.onAttachedToWindow();
-    updateHintBreathAnimator();
-  }
-
-  /** A lit hint color at the current point of the breath, or of the beacon for the ? cap. */
-  private int hintBreathe(int color, int keyIdValue)
-  {
-    if (_hintBreathAnimator == null)
-      return color;
-    if (keyIdValue >= 0 && keyIdValue == _hintPulseKeyId)
-      return lerpColor(color, Color.WHITE, HINT_PULSE_LIFT * _hintPulseWave);
-    float keep = 1f - HINT_BREATH_DEPTH * _hintBreathWave;
-    return Color.argb(Color.alpha(color), Math.round(Color.red(color) * keep),
-        Math.round(Color.green(color) * keep), Math.round(Color.blue(color) * keep));
-  }
-
-  /** TRACE loop: how long one light takes to travel a latched cap's border. */
-  private static final long HINT_TRACE_PERIOD_MS = 2400L;
-  private static final long HINT_TRACE_STAGGER_MS = 200L;
-
-  private SweepGradient _hintTraceGradient;
-  private int _hintTraceColor;
-  private final Matrix _hintTraceMatrix = new Matrix();
-  private final Paint _hintTracePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final RectF _hintTraceRect = new RectF();
-
-  /**
-   * While the keybind hint lighting is up, a light travels the border of each latched modifier
-   * cap — the prefix indicator. One rotating sweep gradient serves every cap; the shared breath
-   * animator's frame ticks drive the rotation, so this adds no animator of its own.
-   */
-  private void drawHintTrace(Canvas canvas, float x, float y, float keyW, float keyH,
-      Theme.Computed.Key tc, int traceIndex)
-  {
-    int light = _theme.activatedColor;
-    if (_hintTraceGradient == null || _hintTraceColor != light)
-    {
-      _hintTraceColor = light;
-      _hintTraceGradient = new SweepGradient(0f, 0f,
-          new int[] {0, 0, withAlpha(light, 230), 0}, new float[] {0f, 0.72f, 0.9f, 1f});
-    }
-    float phase = ((SystemClock.uptimeMillis() + HINT_TRACE_PERIOD_MS
-        - traceIndex * HINT_TRACE_STAGGER_MS) % HINT_TRACE_PERIOD_MS)
-        / (float) HINT_TRACE_PERIOD_MS;
-    float cx = x + keyW / 2f;
-    float cy = y + keyH / 2f;
-    _hintTraceMatrix.setRotate(phase * 360f);
-    _hintTraceMatrix.postTranslate(cx, cy);
-    _hintTraceGradient.setLocalMatrix(_hintTraceMatrix);
-    float strokeWidth = Math.max(tc.border_width * 1.5f, 2f);
-    float padding = Math.max(tc.border_width, strokeWidth) / 2f;
-    _hintTraceRect.set(x + padding, y + padding, x + keyW - padding, y + keyH - padding);
-    _hintTracePaint.setStyle(Paint.Style.STROKE);
-    _hintTracePaint.setStrokeWidth(strokeWidth);
-    _hintTracePaint.setShader(_hintTraceGradient);
-    canvas.drawRoundRect(_hintTraceRect, tc.border_radius, tc.border_radius, _hintTracePaint);
-    _hintTracePaint.setShader(null);
-  }
 
   private static int keyId(int rowIndex, int keyIndex)
   {
@@ -1490,6 +1159,14 @@ public class Keyboard2View extends View
     resetInputStateInternal(true);
   }
 
+  /** For a host about to take the touch stream for a gesture of its own: call it before the
+      ACTION_CANCEL, which then finds no press left to commit ([Pointers.dropPresses]). */
+  public void dropPresses()
+  {
+    requireMainThread();
+    _pointers.dropPresses();
+  }
+
   private void resetInputStateInternal(boolean notifyHandler)
   {
     _mods = Pointers.Modifiers.EMPTY;
@@ -1514,13 +1191,17 @@ public class Keyboard2View extends View
 
   /**
    * Local addition (see UPSTREAM.md, "Palette blend"): {@link #setPalette} for a palette that
-   * differs from the current one in colours alone. No layout is requested; only the keys repaint.
+   * differs from the current one in colours alone. No layout is requested; only the keys repaint,
+   * caps and legends, at the size they were measured at.
    */
   public void setPaletteColors(Theme.Palette palette)
   {
     requireMainThread();
     _theme = new Theme(getContext(), Objects.requireNonNull(palette, "palette"));
     applyTheme();
+    if (_tc != null)
+      _tc = new Theme.Computed(_theme, _config, _keyWidth, _keyboard, _tc.row_height,
+          _keyMarginScale, _keyCornerRadiusOverridePx, _keyOpacity);
     invalidate();
   }
 
@@ -2353,9 +2034,8 @@ public class Keyboard2View extends View
     pruneReleasedTouchFx(now);
     boolean overlay = pressFxOverlayOn(now, canvas.isHardwareAccelerated());
     _pressFxEntries.clear();
-    _launchWaveDensity = getResources().getDisplayMetrics().density;
+    _density = getResources().getDisplayMetrics().density;
     boolean animateNextFrame = false;
-    int hintTraceIndex = 0;
     float y = getPaddingTop() + _tc.margin_top;
     for (int rowIndex = 0; rowIndex < _keyboard.rows.size(); rowIndex++)
     {
@@ -2372,16 +2052,11 @@ public class Keyboard2View extends View
         if (overlay && touchFx != null && !touchFx.swiped && touchFx.strength(now) > 0f)
         {
           // Drawn by the press overlay, which animates without re-recording this view.
-          _pressFxEntries.add(new PressFxEntry(rowIndex, keyIndex, k, x, y, keyW, keyH,
-              hintTraceIndex, touchFx));
-          if (usesHintTrace(k, isKeyDownOf(k)))
-            hintTraceIndex++;
+          _pressFxEntries.add(new PressFxEntry(rowIndex, keyIndex, k, x, y, keyW, keyH, touchFx));
         }
         else
         {
-          if (drawKey(canvas, rowIndex, keyIndex, k, x, y, keyW, keyH, now, touchFx,
-                hintTraceIndex))
-            hintTraceIndex++;
+          drawKey(canvas, rowIndex, keyIndex, k, x, y, keyW, keyH, now, touchFx);
           if (touchFx != null && touchFx.needsFrame(now))
             animateNextFrame = true;
         }
@@ -2425,12 +2100,6 @@ public class Keyboard2View extends View
     return _pointers.isKeyDown(k) || (_voiceTypingActive && isVoiceTypingKey(k));
   }
 
-  private boolean usesHintTrace(KeyboardData.Key k, boolean isKeyDown)
-  {
-    return _hintColorOverrides.size() > 0 && _hintBreathAnimator != null && isKeyDown
-        && k.keys[0] != null && k.keys[0].getKind() == KeyValue.Kind.Modifier;
-  }
-
   /** A cap the press overlay draws: where the last onDraw put it, and the press it shows. */
   private static final class PressFxEntry
   {
@@ -2441,11 +2110,10 @@ public class Keyboard2View extends View
     final float y;
     final float keyW;
     final float keyH;
-    final int hintTraceIndex;
     final TouchFx fx;
 
     PressFxEntry(int rowIndex, int keyIndex, KeyboardData.Key key, float x, float y,
-        float keyW, float keyH, int hintTraceIndex, TouchFx fx)
+        float keyW, float keyH, TouchFx fx)
     {
       this.rowIndex = rowIndex;
       this.keyIndex = keyIndex;
@@ -2454,7 +2122,6 @@ public class Keyboard2View extends View
       this.y = y;
       this.keyW = keyW;
       this.keyH = keyH;
-      this.hintTraceIndex = hintTraceIndex;
       this.fx = fx;
     }
   }
@@ -2505,8 +2172,7 @@ public class Keyboard2View extends View
       for (int i = 0; i < _pressFxEntries.size(); i++)
       {
         PressFxEntry e = _pressFxEntries.get(i);
-        drawKey(rec, e.rowIndex, e.keyIndex, e.key, e.x, e.y, e.keyW, e.keyH, now, e.fx,
-            e.hintTraceIndex);
+        drawKey(rec, e.rowIndex, e.keyIndex, e.key, e.x, e.y, e.keyW, e.keyH, now, e.fx);
       }
     }
     finally
@@ -2571,22 +2237,13 @@ public class Keyboard2View extends View
     }
   }
 
-  /** Draws one key, its press highlight included; true when it drew the hint trace. */
-  private boolean drawKey(Canvas canvas, int rowIndex, int keyIndex, KeyboardData.Key k,
-      float x, float y, float keyW, float keyH, long now, TouchFx touchFx, int hintTraceIndex)
+  /** Draws one key, its press highlight included. */
+  private void drawKey(Canvas canvas, int rowIndex, int keyIndex, KeyboardData.Key k,
+      float x, float y, float keyW, float keyH, long now, TouchFx touchFx)
   {
-    boolean usedHintTrace = false;
-    int keyIdValue = keyId(rowIndex, keyIndex);
-    KeyColorOverride hintOverride = _hintColorOverrides.get(keyIdValue);
-    // Under the deck the deck's colours win over the colour scheme's; the hint lighting stays.
-    boolean deck = _theme.palette.deck;
-    KeyColorOverride schemeOverride = deck ? null : _keyColorOverrides.get(keyIdValue);
-    KeyColorOverride colorOverride =
-        hintOverride != null ? hintOverride : schemeOverride;
-    boolean isKeyDown = _pointers.isKeyDown(k)
-        || (_voiceTypingActive && isVoiceTypingKey(k));
+    KeyColorOverride colorOverride = _keyColorOverrides.get(keyId(rowIndex, keyIndex));
+    boolean isKeyDown = isKeyDownOf(k);
     float fxStrength = touchFx == null ? 0f : touchFx.strength(now);
-    float launchStrength = launchWaveStrength(x + keyW / 2f, y + keyH / 2f);
     int keySave = canvas.save();
     if (touchFx != null && !touchFx.swiped && fxStrength > 0f)
     {
@@ -2602,57 +2259,9 @@ public class Keyboard2View extends View
     OverrideSlots slots = _overrideSlots;
     slots.clear();
     if (!isKeyDown && colorOverride != null)
-    {
-      if (hintOverride != null && _hintFadeAnimator != null)
-        fadeHintOverride(hintOverride, schemeOverride, tc_key, slots);
-      else
-        slots.set(colorOverride);
-      if (hintOverride != null)
-      {
-        // Only the hint lighting breathes; color-scheme overrides stay steady.
-        if (slots.hasBackground)
-          slots.background = hintBreathe(slots.background, keyIdValue);
-        if (slots.hasBorder)
-          slots.border = hintBreathe(slots.border, keyIdValue);
-      }
-    }
-    // On a theme that draws no key borders only a colour-scheme border shows; the hint
-    // lighting's border stays a tint of an existing stroke, not a new outline.
-    boolean drawsBorder = slots.hasBorder && (tc_key.border_width > 0.f
-        || (schemeOverride != null && schemeOverride.borderColor != null));
-    if (deck)
-    {
-      boolean enter = isEnterKey(k);
-      drawDeckKeyFrame(canvas, x, y, keyW, keyH, isKeyDown, isLatched(k), enter);
-      // Return is lit, so its legends take the dark ink, unless the hint lighting colours them.
-      if (enter)
-      {
-        Theme.Palette p = _theme.palette;
-        if (!slots.hasPrimary) { slots.hasPrimary = true; slots.primary = p.deckLitInk; }
-        if (!slots.hasSecondary) { slots.hasSecondary = true; slots.secondary = p.deckLitInk; }
-      }
-    }
-    else
-      drawKeyFrame(canvas, x, y, keyW, keyH, tc_key, slots.hasBackground, slots.background,
-          drawsBorder, slots.border);
-    // The latched Ctrl/Alt/Shift caps are the hint popup's prefix indicator; trace them
-    // while the hint lighting is up. Latched modifiers render as key-down.
-    if (_hintColorOverrides.size() > 0 && _hintBreathAnimator != null && isKeyDown
-        && k.keys[0] != null && k.keys[0].getKind() == KeyValue.Kind.Modifier)
-    {
-      drawHintTrace(canvas, x, y, keyW, keyH, tc_key, hintTraceIndex);
-      usedHintTrace = true;
-    }
-    if (launchStrength > 0f)
-    {
-      _launchWavePaint.setColor(withAlpha(_launchWaveColor,
-          Math.round(30f * launchStrength)));
-      float chipInset = tc_key.border_width * 0.5f;
-      _tmpRect.set(x + chipInset, y + chipInset,
-          x + keyW - chipInset, y + keyH - chipInset);
-      float chipRadius = Math.max(0f, tc_key.border_radius - chipInset);
-      canvas.drawRoundRect(_tmpRect, chipRadius, chipRadius, _launchWavePaint);
-    }
+      slots.set(colorOverride);
+    drawKeyFrame(canvas, x, y, keyW, keyH, tc_key, slots.hasBackground, slots.background,
+        slots.hasBorder, slots.border);
     if (touchFx != null && fxStrength > 0f)
     {
       android.os.Trace.beginSection("Keyboard.pressFx");
@@ -2680,48 +2289,6 @@ public class Keyboard2View extends View
     }
     drawIndication(canvas, k, x, y, keyW, keyH, _tc);
     canvas.restoreToCount(keySave);
-    return usedHintTrace;
-  }
-
-  private float launchWaveStrength(float keyX, float keyY)
-  {
-    if (_launchWaveProgress < 0f || getWidth() <= 0 || getHeight() <= 0)
-      return 0f;
-    float farX = Math.max(Math.abs(_launchWaveOriginX),
-        Math.abs(getWidth() - _launchWaveOriginX));
-    float farY = Math.max(Math.abs(_launchWaveOriginY),
-        Math.abs(getHeight() - _launchWaveOriginY));
-    float maxRadius = Math.max(getWidth(), (float)Math.hypot(farX, farY));
-    float travel = Math.min(1f,
-        _launchWaveProgress * LAUNCH_WAVE_TOTAL_MS / LAUNCH_WAVE_TRAVEL_MS);
-    float easedTravel = travel * travel * (3f - 2f * travel);
-    float waveRadius = maxRadius * easedTravel;
-    float distance = (float)Math.hypot(keyX - _launchWaveOriginX,
-        keyY - _launchWaveOriginY);
-    float halfBand = _launchWaveDensity * 11f;
-    float delta = Math.abs(distance - waveRadius);
-    if (delta >= halfBand)
-      return 0f;
-    // A cosine shoulder keeps this a subtle brightness/tint pass over the existing chip geometry.
-    float strength = 0.5f + 0.5f
-        * (float)Math.cos(Math.PI * delta / Math.max(1f, halfBand));
-    return strength * _launchWaveOpacity;
-  }
-
-  private void cancelLaunchWaveAnimator()
-  {
-    ValueAnimator animator = _launchWaveAnimator;
-    _launchWaveAnimator = null;
-    if (animator != null)
-      animator.cancel();
-  }
-
-  private void resetLaunchWave()
-  {
-    _launchWaveAnimator = null;
-    _launchWaveProgress = -1f;
-    _launchWaveOpacity = 0f;
-    invalidate();
   }
 
   private void pruneReleasedTouchFx(long now)
@@ -2816,19 +2383,56 @@ public class Keyboard2View extends View
   @Override
   public void onDetachedFromWindow()
   {
-    cancelLaunchWaveAnimator();
-    _launchWaveProgress = -1f;
-    _launchWaveOpacity = 0f;
-    if (_hintBreathAnimator != null)
-    {
-      _hintBreathAnimator.cancel();
-      _hintBreathAnimator = null;
-      _hintBreathWave = 0f;
-      _hintPulseWave = 0f;
-    }
     resetInputStateInternal(true);
     requestDisallowIntercept(false);
     super.onDetachedFromWindow();
+  }
+
+  /** The foot every key stands on, px; 0 for flat caps. Local addition, see UPSTREAM.md. */
+  private float _keyFootPx = 0f;
+  private final Paint _raisedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+  /** Keys drawn as push-buttons on a foot {@code px} high, or as the theme's flat caps at 0. */
+  public void setKeyFoot(float px)
+  {
+    if (px == _keyFootPx)
+      return;
+    _keyFootPx = px;
+    invalidate();
+  }
+
+  /** The foot the keys stand on, px. */
+  public float getKeyFoot()
+  {
+    return _keyFootPx;
+  }
+
+  /** {@code color}, opaque, {@code share} of the way to the grey {@code level}. */
+  private static int toward(int color, int level, float share)
+  {
+    return Color.rgb(Math.round(Color.red(color) + (level - Color.red(color)) * share),
+        Math.round(Color.green(color) + (level - Color.green(color)) * share),
+        Math.round(Color.blue(color) + (level - Color.blue(color)) * share));
+  }
+
+  /** A push-button in its own fill: a dark foot, a lit top edge and the face; sunk on it while down. */
+  private void drawRaisedKey(Canvas canvas, float x, float y, float keyW, float keyH, float r,
+      int fill, boolean down)
+  {
+    float bottom = y + keyH;
+    fill |= 0xFF000000;
+    _raisedPaint.setColor(toward(fill, 0, 0.45f));
+    _tmpRect.set(x, y, x + keyW, bottom);
+    canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+    float top = down ? y + _keyFootPx : y;
+    if (!down)
+      bottom -= _keyFootPx;
+    _raisedPaint.setColor(toward(fill, 255, 0.18f));
+    _tmpRect.set(x, top, x + keyW, bottom);
+    canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+    _raisedPaint.setColor(fill);
+    _tmpRect.set(x, top + _density, x + keyW, bottom);
+    canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 
   /** Draw borders and background of the key. */
@@ -2836,11 +2440,18 @@ public class Keyboard2View extends View
       Theme.Computed.Key tc, boolean hasBackgroundOverride, int backgroundOverride,
       boolean hasBorderOverride, int borderOverride)
   {
+    if (_keyFootPx > 0.f)
+    {
+      drawRaisedKey(canvas, x, y, keyW, keyH, tc.border_radius,
+          hasBackgroundOverride ? backgroundOverride : tc.bg_paint.getColor(),
+          tc == _tc.key_activated);
+      return;
+    }
     float r = tc.border_radius;
     float w = tc.border_width;
     // A colour-scheme border on a theme that draws none still shows: 1dp in the chosen colour.
     if (w <= 0.f && hasBorderOverride)
-      w = _launchWaveDensity;
+      w = _density;
     float padding = w / 2.f;
     _tmpRect.set(x + padding, y + padding, x + keyW - padding, y + keyH - padding);
     tc.positionGradient(y, keyH);
@@ -2883,57 +2494,6 @@ public class Keyboard2View extends View
     }
   }
 
-  /** Whether a key's centre value is a modifier held latched or locked, not just pressed. */
-  private boolean isLatched(KeyboardData.Key k)
-  {
-    if (k.keys[0] == null)
-      return false;
-    int flags = _pointers.getKeyFlags(k.keys[0]);
-    return flags != -1
-        && (flags & (Pointers.FLAG_P_LATCHED | Pointers.FLAG_P_LOCKED)) != 0;
-  }
-
-  /**
-   * The deck look's key: an opaque push-button with a 6 dp corner, whatever radius or opacity
-   * the host set. Drawn in three layers so every edge keeps the round corner: the whole cap in
-   * the 2 dp foot's colour, the cap less the foot in the 1 dp top edge's colour, and the face
-   * below that edge. A key that is down sinks: no foot, the face 25 % toward the foot. A latched
-   * modifier carries a 2 dp bar in the light near its foot; return is filled with the light.
-   */
-  private void drawDeckKeyFrame(Canvas canvas, float x, float y, float keyW, float keyH,
-      boolean down, boolean latched, boolean lit)
-  {
-    Theme.Palette p = _theme.palette;
-    float dp = _launchWaveDensity;
-    float r = 6f * dp;
-    int face = lit ? p.deckLit : p.deckKey;
-    int foot = lit ? p.deckLitFoot : p.deckKeyFoot;
-    int top = lit ? lerpColor(p.deckLit, Color.WHITE, 0.14f) : p.deckKeyTop;
-    float footH = down ? 0f : 2f * dp;
-    if (down)
-      face = lerpColor(face, foot, 0.25f);
-    float bottom = y + keyH;
-    if (footH > 0f)
-    {
-      _deckPaint.setColor(foot);
-      _tmpRect.set(x, y, x + keyW, bottom);
-      canvas.drawRoundRect(_tmpRect, r, r, _deckPaint);
-    }
-    _deckPaint.setColor(top);
-    _tmpRect.set(x, y, x + keyW, bottom - footH);
-    canvas.drawRoundRect(_tmpRect, r, r, _deckPaint);
-    _deckPaint.setColor(face);
-    _tmpRect.set(x, y + dp, x + keyW, bottom - footH);
-    canvas.drawRoundRect(_tmpRect, r, r, _deckPaint);
-    if (latched)
-    {
-      _deckPaint.setColor(p.deckLit);
-      float inset = 6f * dp;
-      _tmpRect.set(x + inset, bottom - 5f * dp, x + keyW - inset, bottom - 3f * dp);
-      canvas.drawRect(_tmpRect, _deckPaint);
-    }
-  }
-
   /** Clip to draw a border at a time. This allows to call [drawRoundRect]
       several time with the same parameters but a different Paint. */
   void drawBorder(Canvas canvas, float clipl, float clipt, float clipr,
@@ -2954,9 +2514,6 @@ public class Keyboard2View extends View
       int flags = _pointers.getKeyFlags(k);
       if (flags != -1)
       {
-        // Under the deck a latched, locked or held modifier's legend is lit.
-        if (_theme.palette.deck)
-          return _theme.palette.deckLit;
         if ((flags & Pointers.FLAG_P_LOCKED) != 0)
           return _theme.lockedColor;
         return _theme.activatedColor;

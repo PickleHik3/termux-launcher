@@ -181,6 +181,8 @@ public final class TaiReadAloud {
     private static volatile long availabilityCheckedAt = -AVAILABILITY_CACHE_MS;
     private static volatile boolean availabilityKnown;
     private static volatile boolean available;
+    /** A voice is installed, or this phone can run one it does not have yet. */
+    private static volatile boolean offered;
 
     private TaiReadAloud() {}
 
@@ -190,8 +192,17 @@ public final class TaiReadAloud {
     }
 
     /**
-     * Whether a voice model is installed, so Read aloud is worth offering. The selection toolbar
-     * asks on every long press, so this answers from memory: the first answer in a process, and
+     * Whether the selection toolbar offers Read aloud: with a voice installed, or one this phone
+     * could run, which the first use asks for. Answers from memory, as {@link #isAvailable} does.
+     */
+    public static boolean isOffered(@NonNull Context context) {
+        isAvailable(context);
+        return offered;
+    }
+
+    /**
+     * Whether a voice model is installed. The selection toolbar asks on every long press, so this
+     * answers from memory: the first answer in a process, and
      * the first after {@link #invalidateAvailability}, is worked out here; from then on an answer
      * older than ten seconds is returned as it is while a background check refreshes it for the
      * next press.
@@ -245,6 +256,7 @@ public final class TaiReadAloud {
         boolean answer = TaiTtsModels.resolveActive(app, new TaiModelStore(app)) != null;
         if (generation != AVAILABILITY_GENERATION.get()) return;
         available = answer;
+        offered = answer || TaiTierPolicy.platformAllows(TaiTierPolicy.Env.forDevice(app), TaiFunction.READ_ALOUD);
         availabilityKnown = true;
         availabilityCheckedAt = startedAt;
     }
@@ -396,12 +408,6 @@ public final class TaiReadAloud {
     public static boolean resume() {
         Reading reading = current;
         return reading != null && reading.setPaused(false);
-    }
-
-    /** Whether the reading started here is paused. */
-    public static boolean isPaused() {
-        Reading reading = current;
-        return reading != null && reading.isPaused();
     }
 
     /**

@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 /**
  * The one first-layout helper (ADR 0028 section 3): a wait for a view's own first layout or draw
@@ -66,6 +67,51 @@ public class FirstLayoutTest {
 
         assertEquals(0, runs[0]);
         assertFalse(handle.isActive());
+    }
+
+    /** Every reload with a setup card up kept the activity before it: the card had left before its frame. */
+    @Test
+    public void aWaitTakenBeforeTheAttachIsOffTheWindowOnceTheViewHasLeft() {
+        android.widget.FrameLayout window = new android.widget.FrameLayout(RuntimeEnvironment.getApplication());
+        Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(window);
+        int before = waits(window);
+        View view = newView();
+        int[] runs = {0};
+        FirstLayout.beforeNextDraw(view, () -> runs[0]++);
+        window.addView(view);
+        window.removeView(view);
+
+        draws(window);
+
+        assertEquals(1, runs[0]);
+        assertEquals(before, waits(window));
+    }
+
+    @Test
+    public void aDrawWaitIsOffTheWindowThoughItsViewLeftBeforeTheDraw() {
+        android.widget.FrameLayout window = new android.widget.FrameLayout(RuntimeEnvironment.getApplication());
+        Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(window);
+        View view = newView();
+        window.addView(view);
+        int before = drawWaits(window);
+        FirstLayout.afterNextDraw(view, () -> { });
+        window.removeView(view);
+
+        window.getViewTreeObserver().dispatchOnDraw();
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        assertEquals(before, drawWaits(window));
+    }
+
+    /** The waits on the window {@code view} is in. */
+    private static int waits(View view) {
+        Object waits = ReflectionHelpers.getField(view.getViewTreeObserver(), "mOnPreDrawListeners");
+        return waits == null ? 0 : ReflectionHelpers.callInstanceMethod(waits, "size");
+    }
+
+    private static int drawWaits(View view) {
+        java.util.List<?> waits = ReflectionHelpers.getField(view.getViewTreeObserver(), "mOnDrawListeners");
+        return waits == null ? 0 : waits.size();
     }
 
     @Test

@@ -69,10 +69,4 @@ public final class PlaceSizePreferences implements TermuxAppSharedPreferences.Pl
         return places == null ? TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BOTTOM_PADDING
             : places.keyboardChinDp(mOrientation.get());
     }
-
-    @Override
-    public void setKeyboardChinDp(int value) {
-        PlaceLayoutStore places = places();
-        if (places != null) places.setKeyboardChinDp(mOrientation.get(), value);
-    }
 }

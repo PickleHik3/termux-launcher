@@ -72,6 +72,8 @@ public class TextSelectionHandleView extends View {
 
     private long mLastTime;
 
+    private final float[] mTempPoint = new float[2];
+
     public TextSelectionHandleView(TerminalView terminalView, CursorController cursorController, int initialOrientation) {
         super(terminalView.getContext());
         this.terminalView = terminalView;
@@ -167,6 +169,15 @@ public class TextSelectionHandleView extends View {
     public void positionAtCursor(final int cx, final int cy, boolean forceOrientationCheck) {
         int x = terminalView.getPointX(cx);
         int y = terminalView.getPointY(cy + 1);
+        // The handle stands on the character as it shows, which a bent picture moves.
+        TerminalView.PictureMap map = terminalView.getPictureMap();
+        if (map != null) {
+            mTempPoint[0] = x;
+            mTempPoint[1] = y;
+            map.shown(mTempPoint);
+            x = Math.round(mTempPoint[0]);
+            y = Math.round(mTempPoint[1]);
+        }
         moveTo(x, y, forceOrientationCheck);
     }
 
@@ -181,8 +192,10 @@ public class TextSelectionHandleView extends View {
                 terminalView.getLocationInWindow(coords);
                 int x1 = coords[0] + mPointX;
                 int y1 = coords[1] + mPointY;
+                // The size it is drawn at, not getWidth(): that is 0 until the first layout, and a
+                // window made that small stays empty.
                 if (mHandle != null)
-                    mHandle.update(x1, y1, getWidth(), getHeight());
+                    mHandle.update(x1, y1, mHandleWidth, mHandleHeight);
             } else {
                 show();
             }
@@ -307,8 +320,16 @@ public class TextSelectionHandleView extends View {
                 {
                     final float rawX = event.getRawX();
                     final float rawY = event.getRawY();
-                    final float newPosX = rawX - mTouchToWindowOffsetX + mHotspotX;
-                    final float newPosY = rawY - mTouchToWindowOffsetY + mHotspotY + mTouchOffsetY;
+                    float newPosX = rawX - mTouchToWindowOffsetX + mHotspotX;
+                    float newPosY = rawY - mTouchToWindowOffsetY + mHotspotY + mTouchOffsetY;
+                    TerminalView.PictureMap map = terminalView.getPictureMap();
+                    if (map != null) {
+                        mTempPoint[0] = newPosX;
+                        mTempPoint[1] = newPosY;
+                        map.source(mTempPoint);
+                        newPosX = mTempPoint[0];
+                        newPosY = mTempPoint[1];
+                    }
                     mCursorController.updatePosition(this, Math.round(newPosX), Math.round(newPosY));
                     break;
                 }

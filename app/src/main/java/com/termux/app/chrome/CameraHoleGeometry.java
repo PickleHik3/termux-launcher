@@ -3,14 +3,11 @@ package com.termux.app.chrome;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.statusbar.StatusRowKeepOut;
-
 /**
  * The one owner of the camera's keep-out box, and of how a surface at the screen's top gives way
  * to it. Pure arithmetic over window pixels, no Android types: the host reads Android's cutout
  * shape (the cutout path's bounds on API 31+, the bounding rects below) and the user's nudges,
- * and every reader (the status row's gap, the status bar's split, the pane's rim, the pane's
- * text inset) asks here.
+ * and every reader (the Dock's row along the top, the pane's rim, the pane's text inset) asks here.
  *
  * <p>The box runs from the screen's top edge down to the shape's bottom (a punch hole stands a
  * little in from the edge, but a card cannot pass over it from above), and sideways from the
@@ -19,6 +16,24 @@ import com.termux.app.statusbar.StatusRowKeepOut;
 public final class CameraHoleGeometry {
 
     private CameraHoleGeometry() {}
+
+    /** Whose box the camera gap follows. */
+    public enum Mode {
+        /** Android's display cutout box (the default). */
+        AUTO,
+        /** Android's shape nudged by the user (sideways, down, size), or their own box if missing. */
+        CUSTOM,
+        /** No gap at all. */
+        OFF;
+
+        /** The stored preference value, read leniently: anything unknown is {@link #AUTO}. */
+        @NonNull
+        public static Mode fromPreference(@Nullable String value) {
+            if ("custom".equals(value)) return CUSTOM;
+            if ("off".equals(value)) return OFF;
+            return AUTO;
+        }
+    }
 
     /** A Custom box's width when Android reports no shape, in dp. */
     public static final float CUSTOM_BASE_DP = 24f;
@@ -34,13 +49,13 @@ public final class CameraHoleGeometry {
      * {@code customBasePx} wide base the height of the top band, centred in the window.
      */
     @Nullable
-    public static int[] keepOutBox(@NonNull StatusRowKeepOut.Mode mode, boolean hasShape,
+    public static int[] keepOutBox(@NonNull Mode mode, boolean hasShape,
                                    int shapeLeft, int shapeTop, int shapeRight, int shapeBottom,
                                    int topBandPx, int dxPx, int dyPx, int scalePct, int marginPx,
                                    int customBasePx, int windowWidthPx) {
-        if (mode == StatusRowKeepOut.Mode.OFF) return null;
+        if (mode == Mode.OFF) return null;
         int margin = Math.max(0, marginPx);
-        if (mode == StatusRowKeepOut.Mode.AUTO) {
+        if (mode == Mode.AUTO) {
             if (!hasShape) return null;
             return new int[] {shapeLeft - margin, 0, shapeRight + margin, shapeBottom};
         }
@@ -152,65 +167,6 @@ public final class CameraHoleGeometry {
                                              int traceRight) {
         if (rectRight <= rectLeft || traceRight <= traceLeft) return false;
         return traceLeft < rectRight && traceRight > rectLeft;
-    }
-
-    /** {@link #barCardMargins}'s slots in its {@code out} array. */
-    public static final int MAIN_LEFT = 0, MAIN_RIGHT = 1, SIDE_LEFT = 2, SIDE_RIGHT = 3;
-
-    /**
-     * Where the status bar's glass stands for {@code split} of a bar laid out at
-     * {@code [left, right)} in window px: each card's margins from the bar's own edges, written to
-     * {@code out} at {@link #MAIN_LEFT}, {@link #MAIN_RIGHT}, {@link #SIDE_LEFT} and
-     * {@link #SIDE_RIGHT}. Every layer that draws a card (its tint and rim, its wallpaper frost)
-     * takes these same margins. The main card takes the wider side (the right one on a tie);
-     * {@code TRIM_*} trims the main card to the box's far edge; NONE and COVERED leave it whole.
-     * A card's inner edge is the box's edge: the margin is already in the box. Returns whether
-     * the side card shows.
-     */
-    public static boolean barCardMargins(@NonNull Split split, int left, int right,
-                                         @NonNull int[] out) {
-        out[MAIN_LEFT] = 0;
-        out[MAIN_RIGHT] = 0;
-        out[SIDE_LEFT] = 0;
-        out[SIDE_RIGHT] = 0;
-        switch (split.kind) {
-            case TRIM_LEFT:
-                out[MAIN_LEFT] = split.rightCardLeftPx - left;
-                return false;
-            case TRIM_RIGHT:
-                out[MAIN_RIGHT] = right - split.leftCardRightPx;
-                return false;
-            case TWO:
-                if (right - split.rightCardLeftPx >= split.leftCardRightPx - left) {
-                    out[MAIN_LEFT] = split.rightCardLeftPx - left;
-                    out[SIDE_RIGHT] = right - split.leftCardRightPx;
-                } else {
-                    out[MAIN_RIGHT] = right - split.leftCardRightPx;
-                    out[SIDE_LEFT] = split.rightCardLeftPx - left;
-                }
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    /**
-     * The span of a pane's top line to leave unstroked, in the pane's own x from its left edge,
-     * written to {@code out[0..1]} as {@code [start, end)}. False (and {@code out} zeroed) when the
-     * box does not reach the pane's top: the pane's top is at or below the box's bottom, or the
-     * box is beside it.
-     */
-    public static boolean paneTopGap(@Nullable int[] box, int paneLeft, int paneTop, int paneRight,
-                                     @NonNull int[] out) {
-        out[0] = 0;
-        out[1] = 0;
-        if (box == null || paneRight <= paneLeft || paneTop >= box[3]) return false;
-        int start = Math.max(0, box[0] - paneLeft);
-        int end = Math.min(paneRight - paneLeft, box[2] - paneLeft);
-        if (end <= start) return false;
-        out[0] = start;
-        out[1] = end;
-        return true;
     }
 
     /**

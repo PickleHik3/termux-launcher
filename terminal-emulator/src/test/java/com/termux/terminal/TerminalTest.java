@@ -388,4 +388,10 @@ public class TerminalTest extends TerminalTestCase {
 		withTerminalSized(11, 2).enterString("01234567890\033[44m\r\tXX").assertLinesAre("01234567XX0", "           ");
 	}
 
+	/** Text pushed along its row by an insert keeps its own colors, not those of the first character pushed. */
+	public void testInsertedCharactersLeaveTheColorsOfWhatTheyPush() {
+		withTerminalSized(8, 2).enterString("\033[31mA\033[32mB\033[33mC\033[0m\033[H\033[@").assertLinesAre(" ABC    ", "        ");
+		for (int color = 1; color <= 3; color++)
+			assertEquals(color, TextStyle.decodeForeColor(mTerminal.getScreen().getStyleAt(0, color)));
+	}
 }

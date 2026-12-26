@@ -36,7 +36,7 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     int floatingStyleReads;
     int drawerCloses;
     int sheetDismissals;
-    /** The shell behind asked for, as an unmatched ⏎ does before it writes there. */
+    /** The shell behind asked for, as running a line there does before it writes. */
     int sessionAsks;
     int contactsRequests;
     /** Whether a wallpaper frost is there to lay (the stored frame). */
@@ -59,10 +59,6 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     @SuppressWarnings("unchecked")
     @Nullable @Override public <T extends View> T findView(int viewId) {
         return viewRoot == null ? null : (T) viewRoot.findViewById(viewId);
-    }
-
-    @NonNull @Override public View decorView() {
-        return viewRoot != null ? viewRoot.getRootView() : decor;
     }
 
     @Nullable @Override public TermuxInAppKeyboard inAppKeyboard() {

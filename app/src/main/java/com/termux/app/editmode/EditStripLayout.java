@@ -49,6 +49,9 @@ final class EditStripLayout extends ViewGroup {
         mFlexible = flexible;
     }
 
+    /** The most a chip that fills its room is wide, dp. */
+    private static final int FILLED_MAX_DP = 320;
+
     private boolean isChip(@NonNull View child) {
         return !mButtons.contains(child);
     }
@@ -84,7 +87,12 @@ final class EditStripLayout extends ViewGroup {
         }
         if (flexible != null) {
             int room = Math.max(0, inner - others - buttons);
-            flexible.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), free);
+            // One that asks to match takes the room it has, up to a phone's width of it.
+            ViewGroup.LayoutParams asked = flexible.getLayoutParams();
+            boolean fills = asked != null && asked.width == ViewGroup.LayoutParams.MATCH_PARENT;
+            int most = Math.round(FILLED_MAX_DP * getResources().getDisplayMetrics().density);
+            flexible.measure(MeasureSpec.makeMeasureSpec(fills ? Math.min(room, most) : room,
+                fills ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), free);
         }
         for (int i = 0; i < mChips.size(); i++) chipWidths.set(i, mChips.get(i).getMeasuredWidth());
         int[] chips = new int[chipWidths.size()];

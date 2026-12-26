@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_permissions_line">O launcher e o terminal funcionam sem nada disto. Você pode permitir depois em Configurações.</string>
+    <string name="first_launch_perm_notifications">Notificações</string>
+    <string name="first_launch_perm_notifications_line">Mostra downloads, instalações e terminais em execução</string>
+    <string name="first_launch_perm_notification_access">Pontos de notificação</string>
+    <string name="first_launch_perm_notification_access_line">Pontos nos ícones, resposta rápida e controles de mídia. Lê suas notificações</string>
+    <string name="first_launch_perm_location">Clima local</string>
+    <string name="first_launch_perm_location_line">Usa sua localização aproximada. Se preferir, escolha um lugar em Configurações</string>
+    <string name="first_launch_perm_home_app">App de início padrão</string>
+    <string name="first_launch_perm_home_app_line">O Trmx abre quando você vai ao Início.</string>
+</resources>

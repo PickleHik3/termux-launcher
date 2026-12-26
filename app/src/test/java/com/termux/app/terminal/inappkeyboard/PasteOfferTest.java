@@ -6,8 +6,6 @@ import static com.termux.app.terminal.inappkeyboard.PasteOffer.FRESH_MILLIS;
 import static com.termux.app.terminal.inappkeyboard.PasteOffer.NONE_CONSUMED;
 import static com.termux.app.terminal.inappkeyboard.PasteOffer.SCREENSHOT;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -54,13 +52,6 @@ public class PasteOfferTest {
     public void noScreenshotIsTheClipboard() {
         assertEquals(CLIPBOARD, PasteOffer.decide(0, false, null, NONE_CONSUMED, NOW));
         assertEquals(CLIPBOARD_PICTURE, PasteOffer.decide(0, true, null, NONE_CONSUMED, NOW));
-    }
-
-    @Test
-    public void everyOfferButPlainClipboardShowsAPicture() {
-        assertFalse(CLIPBOARD.showsPicture());
-        assertTrue(CLIPBOARD_PICTURE.showsPicture());
-        assertTrue(SCREENSHOT.showsPicture());
     }
 
     @Test

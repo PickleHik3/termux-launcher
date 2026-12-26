@@ -8,11 +8,10 @@ from the OpenAI-compatible `/v1/audio/speech` route. No text leaves the phone.
 ## Quick start
 <!-- asked: How do I install the voice for reading text? | The read aloud option never shows up when I select text. | get voice model -->
 
-1. Open **Settings → AI features → On-device AI → Model centre → Get models → Voice output** and install
-   **KittenTTS Nano 0.8** (about 90 MB). The **Read aloud** row on the **Functions** segment
-   offers it too.
-2. Long-press text in the terminal to select it, then tap **Read aloud** in the selection toolbar.
-3. Or, in a shell:
+1. Long-press text in the terminal to select it, then tap **Read aloud** in the selection toolbar.
+2. The first time, the launcher asks **Read aloud on this phone?** **Download** gets the voice (90 MB)
+   and says when it is ready. It is also in the Model centre, under **Get models → Read aloud**.
+3. Or, once the voice is there, in a shell:
 
    ```sh
    tai speak "The build finished."
@@ -28,7 +27,7 @@ first asks it to speak, and never waits behind a chat generation.
 It has four voices: **Bruno**, **Hugo** and **Jasper** (male; Jasper is the default) and **Rosie**
 (female). Choose the voice and speed in any of these places; they share one setting:
 
-- **Settings → Keyboard & input → Voice input → Speech model**, under **Voice output**. **Voice settings**
+- **Settings → Keyboard & input → Dictation → Speech model**, under **Read aloud**. **Voice settings**
   in the installed voice model's menu in the Model centre opens the same place.
 - **Model centre → Functions → Read aloud**, under **Voice** and **Speed**.
 - The voice button on the Read aloud card, while it reads.
@@ -137,10 +136,10 @@ This route returns audio and plays nothing on the phone. To play on the phone fr
 ## Installing and removing the voice model
 <!-- asked: How do I remove the voice model if I don't need it anymore? | It says the voice model is not installed after I downloaded it. | remove voice model -->
 
-The voice model is in **Model centre → Get models → Voice output**. It downloads like any other
+The voice model is in **Model centre → Get models → Read aloud**. It downloads like any other
 model and can be paused and resumed. Deleting it removes **Read aloud** from the selection toolbar,
 and `tai speak` and `/v1/audio/speech` answer `tts_model_not_installed` until you download it again.
 
 When something goes wrong, see
 [Text to speech problems](Launcher_Troubleshooting.md#text-to-speech-is-silent-or-refuses). To turn
-speech into text instead, see [Voice input](Voice_Input.md).
+speech into text instead, see [Dictation](Voice_Input.md).

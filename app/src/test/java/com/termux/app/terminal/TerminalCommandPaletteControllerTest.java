@@ -270,7 +270,7 @@ public class TerminalCommandPaletteControllerTest {
     public void keysInTheStackNeverTakeTheDocksPlaceAsTheSeed() {
         FakeCommandPaletteHost host = hostWithViews();
         FrameLayout stack = new FrameLayout(host.context());
-        stack.setId(R.id.accessory_stack_container);
+        stack.setId(R.id.docked_keyboard_host);
         FrameLayout keys = new FrameLayout(host.context());
         keys.setId(R.id.inapp_keyboard_container);
         stack.addView(keys, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 350));
@@ -395,7 +395,8 @@ public class TerminalCommandPaletteControllerTest {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         float roomTop = ReflectionHelpers.<Float>getField(palette, "mBarRoomTop");
         float anchor = anchorY(palette);
-        assertTrue("the room is shorter than the glass was", anchor - roomTop < tall);
+        assertTrue("the room is shorter than the glass was: anchor " + anchor + ", room top "
+            + roomTop + ", glass " + tall, anchor - roomTop < tall);
         assertTrue("and than the old least height", anchor - roomTop
             < 120f * host.context().getResources().getDisplayMetrics().density);
         for (int i = 0; i < 120; i++) {
@@ -463,6 +464,19 @@ public class TerminalCommandPaletteControllerTest {
 
     /** A host over the three views the palette binds, in a plain activity's window. */
     private static FakeCommandPaletteHost hostWithViews() {
+        FakeCommandPaletteHost host = hostInAWindow();
+        if (host.viewRoot.getHeight() == 0) {
+            // On a busy machine Robolectric now and then starts a test on a display of 0 by 0 (#552).
+            org.robolectric.shadows.ShadowDisplay display =
+                org.robolectric.Shadows.shadowOf(org.robolectric.shadows.ShadowDisplay.getDefaultDisplay());
+            display.setWidth(320);
+            display.setHeight(470);
+            host = hostInAWindow();
+        }
+        return host;
+    }
+
+    private static FakeCommandPaletteHost hostInAWindow() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
         FrameLayout paletteHost = new FrameLayout(activity);
@@ -475,6 +489,7 @@ public class TerminalCommandPaletteControllerTest {
         paletteHost.addView(blur);
         root.addView(paletteHost);
         activity.setContentView(root);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         FakeCommandPaletteHost host = new FakeCommandPaletteHost(activity);
         host.viewRoot = root;
         return host;

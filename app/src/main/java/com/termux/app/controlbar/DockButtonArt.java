@@ -94,7 +94,7 @@ final class DockButtonArt {
 
     @NonNull private final Resources mResources;
     /** The side of each icon's own copy, px. */
-    private final int mIconPx;
+    private int mIconPx;
     /** What the icons held may cost together, bytes. */
     private int mBudgetBytes;
     /** What the icons held cost now, bytes ({@code DrawablePixels.heldBytes} of each). */
@@ -140,6 +140,15 @@ final class DockButtonArt {
         mChanged = changed;
     }
 
+    /** The density the buttons are drawn at, the largest they come to: icons of another size are read again. */
+    void setDensity(float density) {
+        int iconPx = iconPx(density);
+        if (iconPx == mIconPx) return;
+        mIconPx = iconPx;
+        mBudgetBytes = budgetBytes(iconPx);
+        refresh();
+    }
+
     /** Tests: where misses load and where they are published. */
     void setExecutors(@NonNull Executor worker, @NonNull Executor main) {
         mWorker = worker;
@@ -157,14 +166,6 @@ final class DockButtonArt {
         mSource = source;
         mCatalogue = catalogue;
         refresh();
-    }
-
-    /**
-     * The App buttons placed now: whether the entries they want differ from those held (or were
-     * given back), so the caller reads them ({@link #resolve}) once it is out of its layout pass.
-     */
-    boolean want(@NonNull List<DockItem> placed) {
-        return want(placed, java.util.Collections.<DockItem>emptyList());
     }
 
     /**

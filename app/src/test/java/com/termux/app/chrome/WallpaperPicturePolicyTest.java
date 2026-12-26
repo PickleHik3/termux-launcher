@@ -31,13 +31,6 @@ public class WallpaperPicturePolicyTest {
     }
 
     @Test
-    public void onlyTheMatchingPictureIsDrawnByTheLauncher() {
-        assertTrue(WallpaperPicture.MATCHES_SCREEN.allowsSelfDrawnBackdrop());
-        assertFalse(WallpaperPicture.BEST_EFFORT.allowsSelfDrawnBackdrop());
-        assertFalse(WallpaperPicture.NO_STILL.allowsSelfDrawnBackdrop());
-    }
-
-    @Test
     public void everythingButNoStillBlursAndEverythingButMatchingHints() {
         assertTrue(WallpaperPicture.MATCHES_SCREEN.blurs());
         assertTrue(WallpaperPicture.BEST_EFFORT.blurs());

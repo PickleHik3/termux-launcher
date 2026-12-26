@@ -32,7 +32,7 @@ public final class KeyboardGeometryChoreographer {
     static final long PREVIEW_GEOMETRY_SYNC_MS = 16L;
 
     /**
-     * The bounds a keyboard hosted outside the accessory stack is measured against — the floating
+     * The bounds a keyboard hosted outside the keyboard's container is measured against — the floating
      * frame's own width and the room it may be placed in.
      *
      * <p>The keyboard's fractional height cap needs one stable reference or its two {@code AT_MOST}
@@ -114,7 +114,7 @@ public final class KeyboardGeometryChoreographer {
         }
 
         /**
-         * Re-lays out the accessory stack around the keyboard, for {@code reason}, before the next
+         * Re-lays out the keyboard's container around the keyboard, for {@code reason}, before the next
          * traversal.
          */
         void applyAccessoryGeometry(@NonNull String reason);
@@ -123,11 +123,6 @@ public final class KeyboardGeometryChoreographer {
 
         /** Every geometry-dependent crop, rects included; the shared blur frames are preserved. */
         void invalidateTransitionCrops();
-
-        // ---- misc Activity behaviour on the transition
-
-        /** The keyboard just went away; linger-hide the keybind hints it was annotating. */
-        void onKeyboardClosed();
 
         /** Re-delivers window insets after an in-activity flow explicitly asked for the IME. */
         void requestApplyInsets();
@@ -160,9 +155,9 @@ public final class KeyboardGeometryChoreographer {
     private boolean mPreviewGeometrySyncPosted;
     /** Last height-cap reference handed to the keyboard view, for tests. */
     private int mHeightCapReferencePx;
-    /** Last {@code keyboardShown} the accessory stack was actually laid out for. */
+    /** Last {@code keyboardShown} the keyboard's container was actually laid out for. */
     private boolean mAppliedKeyboardShown;
-    /** The keyboard height the accessory stack was last sized to hold; 0 while it holds none. */
+    /** The keyboard height the keyboard's container was last sized to hold; 0 while it holds none. */
     private int mReservedHeightPx;
     /** The reservation and laid-out height of the last miss a correction was booked for. */
     private int mMissedReservationPx = -1;
@@ -209,7 +204,7 @@ public final class KeyboardGeometryChoreographer {
         View attached = mSurface.attachedKeyboardView();
         if (attached instanceof Keyboard2View) {
             // The keyboard is measured here against the full content root, but RelativeLayout later
-            // measures it inside the shorter exact accessory stack. Keep its fractional height cap
+            // measures it inside the shorter exact keyboard container. Keep its fractional height cap
             // tied to this stable root height so both AT_MOST passes resolve identically. A floating
             // keyboard is measured inside its frame instead, so the frame is the reference there.
             ((Keyboard2View) attached).setHeightCapReferencePx(Math.max(0, availableHeight));
@@ -224,7 +219,7 @@ public final class KeyboardGeometryChoreographer {
             && mAvailableHeightPx == availableHeight) {
             return mDesiredHeightPx;
         }
-        // Measure the wrap-content keyboard independently of accessory_stack_container. The stack's
+        // Measure the wrap-content keyboard independently of docked_keyboard_host. The host's
         // current exact height may have been computed from an older keyboard measurement, so using
         // its normal parent-provided spec here creates a shrinking feedback loop. This AT_MOST spec
         // is always based on the full content root and lets Keyboard2View apply its orientation cap.
@@ -358,7 +353,7 @@ public final class KeyboardGeometryChoreographer {
     }
 
     /**
-     * Re-measures the keyboard and re-lays out the accessory stack around its new height, once.
+     * Re-measures the keyboard and re-lays out the keyboard's container around its new height, once.
      * The height is measured independently of the stack ({@link #measureHeightPx}), so the pass
      * has the answer the container's own layout will reach; a laid-out height that still disagrees
      * with what the stack reserved ({@link #reservationMissedBy}) is caught by the container's
@@ -385,7 +380,7 @@ public final class KeyboardGeometryChoreographer {
     }
 
     /**
-     * Records the {@code keyboardShown} the accessory stack was just laid out for.
+     * Records the {@code keyboardShown} the keyboard's container was just laid out for.
      *
      * @return true when it differs from the previous layout, which is one of the triggers that
      *     makes the terminal re-measure its rows.
@@ -396,12 +391,12 @@ public final class KeyboardGeometryChoreographer {
         return changed;
     }
 
-    /** Records the keyboard height the accessory stack was just sized to hold; 0 for none. */
+    /** Records the keyboard height the keyboard's container was just sized to hold; 0 for none. */
     public void noteReservedHeightPx(int reservedHeightPx) {
         mReservedHeightPx = Math.max(0, reservedHeightPx);
     }
 
-    /** The keyboard height the accessory stack was last sized to hold. */
+    /** The keyboard height the keyboard's container was last sized to hold. */
     public int reservedHeightPx() {
         return mReservedHeightPx;
     }
@@ -477,7 +472,6 @@ public final class KeyboardGeometryChoreographer {
             mDownLaidOut = true;
             if (keyboardContainer.getVisibility() != View.VISIBLE)
                 keyboardContainer.setVisibility(View.VISIBLE);
-            mSurface.onKeyboardClosed();
             mSurface.requestStackRest();
             if (closing)
                 mSurface.requestAccessoryRenderSync();
@@ -487,7 +481,6 @@ public final class KeyboardGeometryChoreographer {
             if (closingToGone)
                 mSurface.invalidateTransitionCrops();
             keyboardContainer.setVisibility(View.GONE);
-            mSurface.onKeyboardClosed();
             if (closingToGone)
                 mSurface.requestAccessoryRenderSync();
         }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The first launch's films: a name, and what is said under it while it plays. -->
+    <string name="film_tiling">Tiled terminals</string>
+    <string name="film_tiling_line">New terminals fit into your layout automatically.</string>
+    <string name="film_tiling_share_line">Drag the divider to resize both terminals.</string>
+    <string name="film_tiling_push_line">Resize one terminal while the other keeps its size.</string>
+    <string name="film_floating">Floating terminals</string>
+    <string name="film_floating_line">Keep a terminal in view, even on Home.</string>
+    <string name="film_screens">Screen effects</string>
+    <string name="film_screens_line">Give your terminal a classic CRT or TFT look.</string>
+    <string name="film_pictures">Images</string>
+    <string name="film_pictures_line">View images directly in the terminal.</string>
+    <string name="film_linux">Linux apps</string>
+    <string name="film_linux_line">Run Linux desktop apps alongside your terminal.</string>
+    <string name="film_voice">Voice</string>
+    <string name="film_voice_line">Dictate text or hear selected text read aloud.</string>
+    <string name="film_sorting">App sorting</string>
+    <string name="film_sorting_line">Use AI to group apps by category.</string>
+</resources>
