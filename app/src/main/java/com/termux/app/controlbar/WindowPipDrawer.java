@@ -333,7 +333,7 @@ final class WindowPipDrawer {
         float cy = (mBox[1] + mBox[3]) / 2f;
         float r = (mBox[2] - mBox[0]) / 2f;
         if (r <= 0f) return;
-        int backing = ColorUtils.setAlphaComponent(mKit.capsuleBacking, 255);
+        int backing = mKit.haloBacking();
         mFill.setStyle(Paint.Style.FILL);
         mFill.setColor(backing);
         canvas.drawCircle(cx, cy, r + PaneMarkLook.PIP_HALO_DP * density * scale, mFill);

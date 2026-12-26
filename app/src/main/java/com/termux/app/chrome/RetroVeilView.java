@@ -95,7 +95,26 @@ public final class RetroVeilView extends View {
          * between the wallpaper and the window, and answers how many.
          */
         int surfaces(@NonNull float[] into);
+        /**
+         * Fills {@code into} the same way with where a pane lays these lines over itself: a veil that
+         * lies under the panes ({@link #setUnderPanes}) leaves those out.
+         */
+        default int screens(@NonNull float[] into) {
+            return 0;
+        }
     }
+
+    /**
+     * Whether it lies on the ground, under the panes and the chrome, and lines only what shows round them.
+     */
+    public void setUnderPanes(boolean under) {
+        mUnderPanes = under;
+    }
+
+    private boolean mUnderPanes;
+    @NonNull private final float[] mScreens = new float[MOST_SURFACES * 4];
+    @NonNull private final float[] mNextScreens = new float[MOST_SURFACES * 4];
+    private int mScreenCount;
 
     private static final int MOST_SURFACES = 16;
 
@@ -118,9 +137,9 @@ public final class RetroVeilView extends View {
         return mFrame;
     }
 
-    /** Whether {@link #followBehind} has anything to follow: a tint, in sight. */
+    /** Whether {@link #followBehind} has anything to follow: a tint, or panes to leave out, in sight. */
     public boolean followsBehind() {
-        return mBehind != null && share() > 0f && RetroVeil.tintAmount(mStyle) > 0f;
+        return mBehind != null && share() > 0f && (mUnderPanes || RetroVeil.tintAmount(mStyle) > 0f);
     }
 
     /**
@@ -130,7 +149,8 @@ public final class RetroVeilView extends View {
      */
     public void followBehind() {
         Behind behind = followsBehind() ? mBehind : null;
-        Bitmap frame = behind == null ? null : behind.frame();
+        followScreens(mUnderPanes ? behind : null);
+        Bitmap frame = behind == null || RetroVeil.tintAmount(mStyle) <= 0f ? null : behind.frame();
         int count = 0;
         if (frame != null) {
             // The place it is laid out: the editor scales the wallpaper with the shell.
@@ -151,6 +171,41 @@ public final class RetroVeilView extends View {
         System.arraycopy(mNextSurfaces, 0, mSurfaces, 0, count * 4);
         mPainter.setBehind(frame, mAim, mSurfaces, count);
         invalidate();
+    }
+
+    private void followScreens(@Nullable Behind behind) {
+        int count = behind == null ? 0 : Math.min(MOST_SURFACES, behind.screens(mNextScreens));
+        if (count > 0) getLocationOnScreen(mOrigin);
+        boolean same = count == mScreenCount;
+        for (int i = 0; i < count * 4; i++) {
+            mNextScreens[i] -= mOrigin[i & 1];
+            same &= mScreens[i] == mNextScreens[i];
+        }
+        if (same) return;
+        mScreenCount = count;
+        System.arraycopy(mNextScreens, 0, mScreens, 0, count * 4);
+        invalidate();
+    }
+
+    /**
+     * Lays the lines whole over {@code box} of {@code pane}, in whose px {@code canvas} is, on the rows
+     * they have on the screen: for a pane that draws none itself while the veil lays none
+     * (a Linux window under a case, {@link RetroCaseSkin}).
+     */
+    public void drawOver(@NonNull Canvas canvas, @NonNull View pane, @NonNull android.graphics.RectF box) {
+        if (mStyle == PaneRetroStyle.NONE || mPainter.failed()) return;
+        GlassAnchor.layoutOriginOnScreen(this, mOrigin, mRootScratch);
+        int x = mOrigin[0];
+        int y = mOrigin[1];
+        GlassAnchor.layoutOriginOnScreen(pane, mOrigin, mRootScratch);
+        x = mOrigin[0] - x;
+        y = mOrigin[1] - y;
+        int save = canvas.save();
+        canvas.clipRect(box);
+        canvas.translate(-x, -y);
+        mPainter.draw(canvas, box.left + x, box.top + y, box.right + x, box.bottom + y, mStyle,
+            getResources().getDisplayMetrics().density, mAmount, 1f);
+        canvas.restoreToCount(save);
     }
 
     @NonNull private final int[] mRootScratch = new int[2];
@@ -217,6 +272,9 @@ public final class RetroVeilView extends View {
     protected void onDraw(@NonNull Canvas canvas) {
         if (share() <= 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
         measureShell();
+        for (int i = 0; i < mScreenCount; i++) {
+            canvas.clipOutRect(mScreens[4 * i], mScreens[4 * i + 1], mScreens[4 * i + 2], mScreens[4 * i + 3]);
+        }
         mPainter.draw(canvas, mLeft, mTop, mRight, mBottom, mStyle,
             getResources().getDisplayMetrics().density, mAmount, mShare);
     }

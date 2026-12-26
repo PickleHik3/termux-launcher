@@ -123,8 +123,10 @@ On the Workspace card's **Look** tab, under the panes' own glass (**Opacity**, *
 terminal; tap one to use it.
 
 - **Screen effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**,
-  **TFT grid** and **Starfield**. The lines run over the whole Workspace, Dock and keyboard included,
-  and fade out as you go Home. Needs Android 13 or newer.
+  **TFT grid** and **Starfield**. A CRT makes each pane the screen of an old television and turns the
+  Dock, bars and keyboard into its solid case, with buttons to press and small displays for the
+  clock and readings; their own opacity, blur and tint come back when you choose another effect. The
+  TFT grid runs over the whole Workspace. Both fade out as you go Home. Needs Android 13 or newer.
 - **Effect strength**: how much of the effect you see.
 - **Screen curve** (CRT only): how far the picture bends, from flat to deeply curved.
 - **Composite signal** (CRT only, off by default): blends neighbouring pixels sideways so dithering

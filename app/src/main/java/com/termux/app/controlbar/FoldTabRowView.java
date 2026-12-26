@@ -86,10 +86,13 @@ final class FoldTabRowView extends FrameLayout {
     /** Whether the capsules are on their way out: they draw until {@link #leave}'s end runs. */
     private boolean mLeaving;
 
+    @NonNull private final BarDrawKit mKit;
+
     FoldTabRowView(@NonNull Context context, @NonNull BarDrawKit kit,
                    @NonNull java.util.Map<com.termux.app.tiling.PaneKind, Drawable> kindIcons,
                    @NonNull ToolDrawer tools, @NonNull Listener listener, @NonNull Runnable pillsMoved) {
         super(context);
+        mKit = kit;
         mDrawer = new FoldTabDrawer(this, kit, kindIcons, tools);
         mListener = listener;
         mPillsMoved = pillsMoved;
@@ -381,7 +384,10 @@ final class FoldTabRowView extends FrameLayout {
         // a column: until then they are the old shape's, and reached across the rail.
         if (mPlacedWidth >= 0 && mPlacedWidth != getWidth()) return;
         super.dispatchDraw(canvas);
-        if (!mTabs.isEmpty()) mDrawer.draw(canvas);
+        if (mTabs.isEmpty()) return;
+        // The bar may draw after its pills in this frame: the ink they share is made for it here too.
+        mKit.followCase();
+        mDrawer.draw(canvas);
     }
 
     /** One ask per layout pass, however many pills took a new size. */

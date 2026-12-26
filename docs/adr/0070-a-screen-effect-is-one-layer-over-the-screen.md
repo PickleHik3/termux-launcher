@@ -5,6 +5,10 @@ date: 2026-12-22
 
 # A screen effect is one layer over the screen, and each pane bends and lights its own picture
 
+_For the CRT effects points 1, 4 and 5 are replaced by
+[ADR 0074](0074-a-crt-makes-the-chrome-a-television-set.md): the chrome is solid and only the panes
+have lines._
+
 A terminal's screen effect used to be drawn by every surface for itself: each pane, the Dock, the
 top bar and the keyboard ran its own copy of the CRT program and lined its scanlines up with the
 others. A pane also gained a solid bezel with margins, a dark tube face behind the bent corners and

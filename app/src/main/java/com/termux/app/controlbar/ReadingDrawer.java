@@ -64,13 +64,14 @@ final class ReadingDrawer {
         com.termux.app.statusbar.WeatherIcons.Icon sky = glyphs == null ? null : glyphs.sky();
         if (mSky == null || sky == null) return;
         boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
-        if (sky == mSkyIcon && mKit.accent == mSkyAccent && lightInk == mSkyLightInk) return;
+        int accent = mKit.keptAccent();
+        if (sky == mSkyIcon && accent == mSkyAccent && lightInk == mSkyLightInk) return;
         mSkyIcon = sky;
-        mSkyAccent = mKit.accent;
+        mSkyAccent = accent;
         mSkyLightInk = lightInk;
         mSky.set(sky, com.termux.app.statusbar.WeatherIcons.Set.FILLED,
             com.termux.app.statusbar.WeatherPalette.of(com.termux.app.statusbar.WeatherPalette.Mode.FULL,
-                mKit.accent, mKit.ink, mKit.accent));
+                accent, mKit.ink, accent));
     }
 
     /** Draws the weather's icon in {@code cell}: the sky {@code glyphs} carries, or the plain cloud. */
@@ -149,6 +150,20 @@ final class ReadingDrawer {
         mText.setTypeface(was);
         mText.setTextSize(size);
         return height;
+    }
+
+    /** The empty height at the top of that line, over its digits. */
+    private float airOverDigits() {
+        Typeface was = mText.getTypeface();
+        float size = mText.getTextSize();
+        mText.setTypeface(mKit.readingFace);
+        mText.setTextSize(mKit.sp(BarType.READING_SP));
+        mText.getFontMetrics(mMetrics);
+        mText.getTextBounds("0", 0, 1, mKit.iconBounds);
+        float air = mKit.iconBounds.top - mMetrics.ascent;
+        mText.setTypeface(was);
+        mText.setTextSize(size);
+        return Math.max(0f, air);
     }
 
     /**
@@ -819,7 +834,7 @@ final class ReadingDrawer {
         }
         float top = cell.centerY() - (faceHeight + gap + wordsLine) / 2f;
         mClockBox.set(cell.centerX() - faceWidth / 2f, top, cell.centerX() + faceWidth / 2f, top + faceHeight);
-        art.drawFace(canvas, mClockBox);
+        art.drawFace(canvas, mClockBox, mKit.glow);
         if (words.isEmpty()) return;
         float wordsSize = fitSize(words, width, caption, mKit.labelFace);
         String shown = mClockWords.fit(mMeasure, words, width, wordsSize, wordsSize, mKit.labelFace, FittedWords.Cut.END).shown();
@@ -884,6 +899,23 @@ final class ReadingDrawer {
             }
             default:
                 break;
+        }
+    }
+
+    /**
+     * Whether {@code block} has something to draw: Now playing with nothing playing, and a list of
+     * no notifications, keep their place and draw nothing in it.
+     */
+    boolean shows(@NonNull com.termux.app.controlbar.dock.DockBlock block, float widthDp, int lines,
+                  @Nullable ReadingGlyphs glyphs) {
+        switch (block) {
+            case MEDIA:
+                return mBoard || mSampleMedia != null
+                    || (glyphs != null && (glyphs.mediaState() != null || !glyphs.mediaTitle().isEmpty()));
+            case NOTIFICATIONS:
+                return !mNotes.items.isEmpty() || DockItemForm.of(block, widthDp, lines) != DockItemForm.Form.NOTE_LIST;
+            default:
+                return true;
         }
     }
 
@@ -1141,12 +1173,13 @@ final class ReadingDrawer {
         com.termux.app.statusbar.WeatherIconDrawable[] skies = mHourSkies;
         if (skies == null) return;
         boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
-        if (mHourSkiesFor == mDockWeather && mHourSkyAccent == mKit.accent && mHourSkyLightInk == lightInk) return;
+        int accent = mKit.keptAccent();
+        if (mHourSkiesFor == mDockWeather && mHourSkyAccent == accent && mHourSkyLightInk == lightInk) return;
         mHourSkiesFor = mDockWeather;
-        mHourSkyAccent = mKit.accent;
+        mHourSkyAccent = accent;
         mHourSkyLightInk = lightInk;
         com.termux.app.statusbar.WeatherPalette palette = com.termux.app.statusbar.WeatherPalette.of(
-            com.termux.app.statusbar.WeatherPalette.Mode.QUIET, mKit.accent, mKit.ink, mKit.accent);
+            com.termux.app.statusbar.WeatherPalette.Mode.QUIET, accent, mKit.ink, accent);
         for (int i = 0; i < skies.length && i < mDockWeather.hours.size(); i++) {
             skies[i].set(mDockWeather.hours.get(i).sky, com.termux.app.statusbar.WeatherIcons.Set.LINE, palette);
         }
@@ -1589,14 +1622,20 @@ final class ReadingDrawer {
         // Memory at 2×1 and font scale 1.3 read "76%" cut at its "%"); the pair centres on the wider
         // of the number and the meter.
         float textWidth = readingTextWidth(text);
-        float textScale = GlyphLineFit.fitScale(textWidth, room);
-        float column = Math.max(meter, textWidth * textScale);
         float thick = dp(ReadingMeter.THICK_DP);
+        // In a low cell (the top row, turned on its side) the pair keeps clear of the capsule's rim: the air
+        // over the digits stands in it, and the number shrinks if that is not enough.
+        float edge = DockMetrics.edgePx(itemNumberPx()) + dp(DockButtonRows.ITEM_AIR_DP);
+        float under = dp(ITEM_GAP_DP) + thick;
+        float overDigits = airOverDigits();
+        float textScale = Math.min(GlyphLineFit.fitScale(textWidth, room), GlyphLineFit.fitScale(
+            textHeight() - overDigits, cell.height() - 2f * edge - under));
+        float column = Math.max(meter, textWidth * textScale);
         float textHeight = textHeight() * textScale;
         float left = cell.centerX() - (glyph + gap + column) / 2f;
         float cy = cell.centerY();
         drawItemGlyph(canvas, block, left + glyph / 2f, cy, glyph, glyphs);
-        float top = cy - (textHeight + dp(ITEM_GAP_DP) + thick) / 2f;
+        float top = Math.min(cy - (textHeight + under) / 2f, cell.bottom - edge - under - textHeight);
         float meterLeft = left + glyph + gap;
         drawWords(canvas, text, meterLeft, top, mKit.sp(BarType.READING_SP) * textScale, mKit.readingFace, mKit.ink,
             Paint.Align.LEFT);

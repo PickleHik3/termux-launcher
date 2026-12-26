@@ -2388,11 +2388,65 @@ public class Keyboard2View extends View
     super.onDetachedFromWindow();
   }
 
+  /** The foot every key stands on, px; 0 for flat caps. Local addition, see UPSTREAM.md. */
+  private float _keyFootPx = 0f;
+  private final Paint _raisedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+  /** Keys drawn as push-buttons on a foot {@code px} high, or as the theme's flat caps at 0. */
+  public void setKeyFoot(float px)
+  {
+    if (px == _keyFootPx)
+      return;
+    _keyFootPx = px;
+    invalidate();
+  }
+
+  /** The foot the keys stand on, px. */
+  public float getKeyFoot()
+  {
+    return _keyFootPx;
+  }
+
+  /** {@code color}, opaque, {@code share} of the way to the grey {@code level}. */
+  private static int toward(int color, int level, float share)
+  {
+    return Color.rgb(Math.round(Color.red(color) + (level - Color.red(color)) * share),
+        Math.round(Color.green(color) + (level - Color.green(color)) * share),
+        Math.round(Color.blue(color) + (level - Color.blue(color)) * share));
+  }
+
+  /** A push-button in its own fill: a dark foot, a lit top edge and the face; sunk on it while down. */
+  private void drawRaisedKey(Canvas canvas, float x, float y, float keyW, float keyH, float r,
+      int fill, boolean down)
+  {
+    float bottom = y + keyH;
+    fill |= 0xFF000000;
+    _raisedPaint.setColor(toward(fill, 0, 0.45f));
+    _tmpRect.set(x, y, x + keyW, bottom);
+    canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+    float top = down ? y + _keyFootPx : y;
+    if (!down)
+      bottom -= _keyFootPx;
+    _raisedPaint.setColor(toward(fill, 255, 0.18f));
+    _tmpRect.set(x, top, x + keyW, bottom);
+    canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+    _raisedPaint.setColor(fill);
+    _tmpRect.set(x, top + _density, x + keyW, bottom);
+    canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+  }
+
   /** Draw borders and background of the key. */
   void drawKeyFrame(Canvas canvas, float x, float y, float keyW, float keyH,
       Theme.Computed.Key tc, boolean hasBackgroundOverride, int backgroundOverride,
       boolean hasBorderOverride, int borderOverride)
   {
+    if (_keyFootPx > 0.f)
+    {
+      drawRaisedKey(canvas, x, y, keyW, keyH, tc.border_radius,
+          hasBackgroundOverride ? backgroundOverride : tc.bg_paint.getColor(),
+          tc == _tc.key_activated);
+      return;
+    }
     float r = tc.border_radius;
     float w = tc.border_width;
     // A colour-scheme border on a theme that draws none still shows: 1dp in the chosen colour.

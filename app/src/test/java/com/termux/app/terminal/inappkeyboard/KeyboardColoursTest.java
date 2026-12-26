@@ -109,6 +109,27 @@ public class KeyboardColoursTest {
     }
 
     @Test
+    public void aKeyboardThatIsEquipmentLeavesTheWindowsColoursAloneUntilItIsGlassAgain() {
+        ScreenColours crt = ScreenColours.of(com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4));
+        desk.shown = true;
+        focus(7);
+        picture(7, TEAL);
+        desk.plastic = crt;
+        colours.sync();
+
+        assertEquals(crt, desk.worn);
+        assertEquals("nothing of it shows under the window", 0f, colours.under(), 0f);
+        assertEquals("the window is not read", "0 once", desk.followed);
+
+        desk.plastic = null;
+        colours.sync();
+        picture(7, TEAL);
+        assertFalse(crt.looksLike(colours.worn()));
+        assertEquals(colours.worn().bed, desk.bed);
+    }
+
+    @Test
     public void aKeyboardTheUserColouredIsLeftAlone() {
         desk.own = true;
         desk.shown = true;
@@ -245,6 +266,7 @@ public class KeyboardColoursTest {
         float under;
         boolean own;
         boolean animates;
+        @Nullable ScreenColours plastic;
         String followed;
         @Nullable ScreenColours worn;
         int bed;
@@ -254,6 +276,7 @@ public class KeyboardColoursTest {
         @Override public boolean keyboardShown() { return shown; }
         @Override public boolean keyboardStands() { return shown || moving; }
         @Override public boolean ownColours() { return own; }
+        @Nullable @Override public ScreenColours plastic() { return plastic; }
         @NonNull @Override public String theme() { return "system"; }
         @Override public boolean animates() { return animates; }
         @Override public void follow(long id, boolean live) { followed = id + (live ? " live" : " once"); }
