@@ -14,10 +14,10 @@ Latest stable: v1.3.0.
 <!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
 words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
 fact-checked with the rest. -->
-- Linux apps no longer pull you away from what you are doing, and Firefox stops flickering in small windows
+- On Wayland Display, a Linux app no longer pulls you back after you go Home, and Firefox stops flickering in small windows
 - Hold an empty area of the Dock to open Overview
 - Hold an app in the drawer's search results and drag it to Home or the Dock
-- New installs open Linux apps on Wayland Display, which uses less battery (Android 13 and later)
+- New installs open Linux apps on Wayland Display, each in its own window (Android 13 and later, not on Nix)
 - The Guide link opens a new guide, in pictures and short clips
 - Performance and bug fixes
 
@@ -28,26 +28,27 @@ What pre.8 to pre.13 brought is still here unless a line below says otherwise, s
 Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the look and the layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
 
 ### Please try
-- Linux apps on Wayland Display, if you still open them on X11: choose Wayland in Settings › Workspace › Linux apps › Display server (Android 10 and later). Each app opens in its own window and uses less battery. Tell us on Discord or in an issue what works and what breaks. You can switch back to X11 any time.
+- Linux apps on Wayland Display, if you still open them on X11: choose Wayland in Settings › Workspace › Linux apps › Display server (Android 10 and later). Each app opens in its own window. Tell us on Discord or in an issue what works and what breaks. You can switch back to X11 any time.
 
 ### New
 - Hold an empty area of the Dock to open Overview. Tapping the Workspace number still does it too.
 - Hold an app in the app drawer's search results and move it to put it on Home or in the Dock.
 - The Guide link, in a new terminal, in Help and in Settings › System › About & help, opens a new guide in pictures and short clips.
 - Programs you install with tlstore run by name in every new terminal, with nothing to set up. One already in `~/.local/bin` now runs before Termux's program of the same name.
-- With a CRT screen effect on, the command palette is part of the same television set as the keyboard and Dock: its results are keys and you type on a small display.
-- With a CRT screen effect on, the keyboard's Opacity slider makes its solid case slightly see-through. Until you move it the keyboard stays solid.
-- Help shows the command that stops Android 12 and 13 from ending Linux apps, ready to copy.
+- With a CRT screen effect on, the command palette in a Workspace is part of the same television set as the keyboard and Dock: its results are keys and you type on a small display.
+- With a CRT screen effect on, the keyboard's Opacity in edit mode lets some of the background through its case. If you never set an Opacity the keyboard stays solid; in the Docked style it follows the Dock's.
+- Help shows the command, to run from a computer, that stops Android 12 and 13 from ending Linux apps, ready to copy.
 
 ### Changes
-- New installs on Android 13 and later open Linux apps on Wayland Display. Yours stay on the display they use now.
-- A Linux app no longer pulls you back once you have gone Home while it starts, and one in a saved Workspace no longer takes you there; a notice says when one you opened is ready, and a tap goes there.
+- New installs on Android 13 and later open Linux apps on Wayland Display, except on the Nix edition. Yours stay on the display they use now.
+- On Wayland Display, a Linux app no longer pulls you back once you have gone Home while it starts, and one in a saved Workspace no longer takes you there; a notice says when one you opened is ready, and a tap goes there.
 - A new install's Dock no longer includes the Terminal icon.
+- Help, setup and the example files no longer link to the old documentation pages; the Guide replaces them.
 - The APK file names no longer say android-7. A script of yours that downloads one by its full name needs the new name.
 
 ### Fixes
 Home and the Dock
-- Dragging an app out of a Dock folder works again, and no longer leaves its icon stuck on the screen.
+- Dragging an app out of a Dock folder works again, with Undo when you put it on Home, and no longer leaves its icon stuck on the screen.
 - Icons that come in a shape of their own, as most icon packs' and Linux apps' do, keep it in the Dock instead of being cut to a circle.
 - The Media widget asks for notification access again when Android has taken it away, instead of staying on "Nothing playing", and the Dock's Now playing item leads to it.
 - In the Docked style the clock and icons at the top stay readable on a light top bar.
@@ -59,12 +60,13 @@ Workspaces and the terminal
 - Holding a word near the top of the screen no longer puts the Copy menu over it.
 
 Linux apps
-- Firefox and other Linux apps no longer flicker in a narrow or floating window.
-- A Linux app no longer opens stretched out of shape for a moment.
+- On Wayland Display, Firefox and other Linux apps no longer flicker in a narrow or floating window.
+- On Wayland Display, a Linux app no longer opens stretched out of shape for a moment.
 - Start display works again after another app's termux-x11 command is deleted, and the message about such a command says how to switch to the launcher's own.
 
 Text and translations
-- Names on Dock buttons, in Edit Dock, in the command palette and in app menus are shown whole in every language.
+- Long names on Dock buttons, in Edit Dock, in the command palette and in app menus are no longer cut off, apart from a very few in the command palette.
+- Edit mode's sections fit in one row in Russian, the Look names are full size in Spanish, and the Dock's Search button is whole in French with large text.
 - Choices in Settings, setting names in edit mode, notice cards and short messages are no longer cut off with large text or a long translation.
 - The terminal's search and rename fields are translated, and the Download buttons use the right word in French, Russian and Portuguese.
 - The search icon in Settings no longer covers the text beside it.
