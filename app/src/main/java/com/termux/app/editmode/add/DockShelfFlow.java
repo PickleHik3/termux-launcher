@@ -314,7 +314,7 @@ final class DockShelfFlow extends ViewGroup {
     }
 
     /**
-     * A button's tile: the cap with its glyph, and the name under it on at most two lines.
+     * A button's tile: the cap with its glyph, and its whole name under it.
      * A key has no glyph: its cap says the key and nothing stands under it. The caller wires its touch.
      */
     @NonNull
@@ -331,8 +331,6 @@ final class DockShelfFlow extends ViewGroup {
             label.setText(name);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
             label.setTextColor(nameInk(context));
-            label.setMaxLines(2);
-            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             // A word wider than the tile (Notifications at a large font) breaks with a hyphen, not at any letter.
             label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
             label.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
