@@ -28,7 +28,7 @@ Sections: The app · Running commands inside the app · Places · The app drawer
 - A fresh install opens the first-launch flow at once, before the terminal is downloaded: Welcome
   (the films), Use as, Terminal text, AI, Review (Appearance, Dock, Linux apps and Home extras open over
   it). The bottom button goes on. Practice then starts by itself on the launcher, with windows of its
-  own (`setup/practice/`); Skip on its card ends it.
+  own (`setup/practice/`); **End practice** on its card ends it.
   A pill at the top shows the state of the terminal. The Dock is in the `ui` tree underneath, so
   `control_bar` does not mean the flow is over; tips follow it one after another. `app-driver.sh
   ready` clears all of it. The whole
