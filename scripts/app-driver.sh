@@ -61,7 +61,6 @@ apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-
 if [ -z "${AD_THERE:-}" ] && [ "$1" != done ]; then
     send=()
     case " $* " in *" fresh "*|*" update "*|*" both "*) f=$(realpath -s "$(apk)"); [ ! -f "$f" ] || send=(--with "$f") ;; esac
-    [ "$1" != both ] || rm -f "$OUT"/old/*.png "$OUT"/new/*.png
     export SLOT PKG AD; OUT=$(realpath -ms "$OUT"); export OUT
     exec "$AD" -s "$SLOT" there "${send[@]}" "$0" "$@"
 fi
