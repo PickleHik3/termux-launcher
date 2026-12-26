@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -137,6 +138,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         void practise();
     }
 
+    /** Shizuku's own page, with its Play Store and GitHub versions. */
+    private static final String SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/";
     private static final float CARDS_FRACTION = 0.78f;
     /** The last page lifts by then, whether or not the host said the launcher has landed. */
     private static final long LIFT_BY_MS = 2000L;
@@ -1130,8 +1133,13 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 manager.initializeIfNeeded(context).thenAccept(ready -> {
                     manager.requestPrivilegedPermission(ShizukuBackend.PERMISSION_REQUEST_CODE);
                     FrameLayout layer = mLayer;
-                    if (layer != null)
-                        layer.post(this::refreshCards);
+                    if (layer == null) return;
+                    layer.post(() -> {
+                        // No root either: there is nothing to connect until Shizuku is installed.
+                        if (!ready && !SetupCardSystem.isShizukuInstalled(context))
+                            startSafely(new Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_DOWNLOAD_URL)));
+                        refreshCards();
+                    });
                 });
                 break;
             }
