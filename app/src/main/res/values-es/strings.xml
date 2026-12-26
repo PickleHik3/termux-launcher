@@ -182,7 +182,7 @@
     <string name="termux_x11_start_display">Iniciar pantalla</string>
     <string name="termux_x11_display_off">La pantalla de Linux está desactivada.</string>
     <string name="termux_x11_turn_on">Activar</string>
-    <string name="termux_x11_command_taken">Está instalado el comando de pantalla de otra app. Para usar el del launcher, desinstala termux-x11-nightly y vuelve a abrir el launcher.</string>
+    <string name="termux_x11_command_taken">Hay otro comando termux-x11 instalado. Para usar el del launcher, borra $PREFIX/bin/termux-x11 y reinicia el launcher.</string>
     <string name="distro_setup_offer">Obtener apps gráficas</string>
     <string name="settings_gui_apps_title">Configurar apps Linux</string>
     <string name="settings_gui_apps_row_summary">Aún sin configurar</string>
@@ -2935,6 +2935,7 @@
     <string name="help_fix_process_limit_action">Quita el límite de Android y vuelve a abrir tus shells y apps de Linux.</string>
     <string name="help_fix_process_limit_step1">En Android 14 o posterior, abre Opciones para desarrolladores y activa Inhabilitar restricciones de procesos secundarios.</string>
     <string name="help_fix_process_limit_step2">En Android 12 o 13, configura Shizuku en Ajustes y toca Corregir en el aviso.</string>
+    <string name="help_fix_process_limit_step3">O ejecuta este comando desde un ordenador con adb.</string>
     <string name="help_fix_process_limit_aliases">detenido, terminado, se cierra solo, señal 9, signal 9, se cierra el escritorio, se cierra xfce, límite de procesos, procesos fantasma, restricciones de procesos secundarios</string>
     <string name="help_fix_running_title">Por qué hay una notificación</string>
     <string name="help_fix_running_summary">Android detiene los programas que trabajan en segundo plano, salvo que su app muestre una notificación.</string>
@@ -3001,6 +3002,7 @@
     <string name="help_home_glossary">Glosario</string>
     <string name="help_topic_unavailable">Este tema no es de esta pantalla.</string>
     <string name="help_docs_link">Documentación completa ↗</string>
+    <string name="help_copy_command">Copiar comando</string>
     <string name="help_support_link">Preguntar en Discord ↗</string>
     <string name="help_search_suggested">Sugerencias</string>
     <string name="help_search_kind_guide">Guía</string>

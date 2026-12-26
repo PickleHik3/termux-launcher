@@ -180,7 +180,7 @@
     <string name="termux_x11_start_display">Display starten</string>
     <string name="termux_x11_display_off">Das Linux-Display ist ausgeschaltet.</string>
     <string name="termux_x11_turn_on">Einschalten</string>
-    <string name="termux_x11_command_taken">Der Display-Befehl einer anderen App ist installiert. Um den des Launchers zu nutzen, deinstalliere termux-x11-nightly und öffne den Launcher erneut.</string>
+    <string name="termux_x11_command_taken">Ein anderer termux-x11-Befehl ist installiert. Um den des Launchers zu nutzen, lösche $PREFIX/bin/termux-x11 und starte den Launcher neu.</string>
     <string name="distro_setup_offer">GUI-Apps holen</string>
     <string name="settings_gui_apps_title">Linux-Apps einrichten</string>
     <string name="settings_gui_apps_row_summary">Noch nicht eingerichtet</string>
@@ -2901,6 +2901,7 @@
     <string name="help_fix_process_limit_action">Hebe das Android-Limit auf und starte dann deine Shells und Linux-Apps neu.</string>
     <string name="help_fix_process_limit_step1">Öffne ab Android 14 die Entwickleroptionen und schalte „Einschränkungen für untergeordnete Prozesse deaktivieren“ ein.</string>
     <string name="help_fix_process_limit_step2">Richte unter Android 12 oder 13 Shizuku in den Einstellungen ein und tippe dann auf dem Hinweis auf „Beheben“.</string>
+    <string name="help_fix_process_limit_step3">Oder führe diesen Befehl von einem Computer mit adb aus.</string>
     <string name="help_fix_process_limit_aliases">gestoppt, beendet, schließt von selbst, signal 9, desktop beendet sich, xfce schließt, prozesslimit, phantomprozesse, untergeordnete prozesse</string>
     <string name="help_fix_running_title">Wozu die Benachrichtigung</string>
     <string name="help_fix_running_summary">Android beendet Programme, die im Hintergrund arbeiten, wenn ihre App keine Benachrichtigung zeigt.</string>
@@ -2967,6 +2968,7 @@
     <string name="help_home_glossary">Glossar</string>
     <string name="help_topic_unavailable">Dieses Thema gehört nicht zu diesem Bildschirm.</string>
     <string name="help_docs_link">Vollständige Dokumentation ↗</string>
+    <string name="help_copy_command">Befehl kopieren</string>
     <string name="help_support_link">Auf Discord fragen ↗</string>
     <string name="help_search_suggested">Vorschläge</string>
     <string name="help_search_kind_guide">Anleitung</string>

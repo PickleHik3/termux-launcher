@@ -184,7 +184,7 @@
     <string name="termux_x11_start_display">Запустить дисплей</string>
     <string name="termux_x11_display_off">Дисплей Linux выключен.</string>
     <string name="termux_x11_turn_on">Включить</string>
-    <string name="termux_x11_command_taken">Установлена команда дисплея другого приложения. Чтобы использовать команду лаунчера, удалите termux-x11-nightly и снова откройте лаунчер.</string>
+    <string name="termux_x11_command_taken">Установлена другая команда termux-x11. Чтобы использовать команду лаунчера, удалите $PREFIX/bin/termux-x11 и перезапустите лаунчер.</string>
     <string name="distro_setup_offer">Получить графические приложения</string>
     <string name="settings_gui_apps_title">Настройка Linux</string>
     <string name="settings_gui_apps_row_summary">Ещё не настроено</string>
@@ -2969,6 +2969,7 @@
     <string name="help_fix_process_limit_action">Снимите ограничение Android и снова запустите оболочки и приложения Linux.</string>
     <string name="help_fix_process_limit_step1">На Android 14 и новее откройте «Для разработчиков» и включите отключение ограничений для дочерних процессов.</string>
     <string name="help_fix_process_limit_step2">На Android 12 и 13 настройте Shizuku в настройках и нажмите «Исправить» в уведомлении.</string>
+    <string name="help_fix_process_limit_step3">Или выполните эту команду с компьютера через adb.</string>
     <string name="help_fix_process_limit_aliases">остановлено, убито, закрылось само, signal 9, рабочий стол закрывается, xfce закрывается, лимит процессов, фантомные процессы, ограничения дочерних процессов</string>
     <string name="help_fix_running_title">Зачем нужно уведомление</string>
     <string name="help_fix_running_summary">Android останавливает программы, работающие в фоне, если их приложение не показывает уведомление.</string>
@@ -3035,6 +3036,7 @@
     <string name="help_home_glossary">Словарь</string>
     <string name="help_topic_unavailable">Эта тема не относится к этому экрану.</string>
     <string name="help_docs_link">Полная документация ↗</string>
+    <string name="help_copy_command">Скопировать команду</string>
     <string name="help_support_link">Спросить в Discord ↗</string>
     <string name="help_search_suggested">Рекомендуем</string>
     <string name="help_search_kind_guide">Руководство</string>

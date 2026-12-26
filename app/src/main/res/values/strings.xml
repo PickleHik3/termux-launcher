@@ -217,7 +217,7 @@
     <string name="termux_x11_start_display">Start display</string>
     <string name="termux_x11_display_off">The Linux display is switched off.</string>
     <string name="termux_x11_turn_on">Turn on</string>
-    <string name="termux_x11_command_taken">Another app\'s display command is installed. To use the launcher\'s own, uninstall termux-x11-nightly and reopen the launcher.</string>
+    <string name="termux_x11_command_taken">Another termux-x11 command is installed. To use the launcher\'s own, delete $PREFIX/bin/termux-x11 and restart the launcher.</string>
     <string name="distro_setup_offer">Get GUI apps</string>
     <string name="settings_gui_apps_title">Set up Linux apps</string>
     <string name="settings_gui_apps_row_summary">Not set up yet</string>
@@ -3207,6 +3207,7 @@
     <string name="help_fix_process_limit_action">Lift Android\'s limit, then start your shells and Linux apps again.</string>
     <string name="help_fix_process_limit_step1">On Android 14 or later, open Developer options and turn on Disable child process restrictions.</string>
     <string name="help_fix_process_limit_step2">On Android 12 or 13, set up Shizuku in Settings, then tap Fix on the notice.</string>
+    <string name="help_fix_process_limit_step3">Or run this command from a computer with adb.</string>
     <string name="help_fix_process_limit_aliases">stopped, killed, closed by itself, signal 9, desktop quits, xfce closes, process limit, phantom processes, child process restrictions</string>
     <string name="help_fix_running_title">Why a notification appears</string>
     <string name="help_fix_running_summary">Android stops programs that work in the background, unless their app shows a notification.</string>
@@ -3279,6 +3280,7 @@
     <string name="help_home_glossary">Glossary</string>
     <string name="help_topic_unavailable">This topic is not part of this screen.</string>
     <string name="help_docs_link">Full documentation ↗</string>
+    <string name="help_copy_command">Copy command</string>
     <string name="help_support_link">Ask on Discord ↗</string>
     <string name="help_search_suggested">Suggested</string>
     <string name="help_search_kind_guide">Guide</string>

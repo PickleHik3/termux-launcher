@@ -77,6 +77,17 @@ public class HelpActivityTest {
         return Shadows.shadowOf(activity).getResultIntent();
     }
 
+    /** A phone without Shizuku has only this command, so it has to reach the computer whole. */
+    @Test public void theProcessLimitTopicCopiesItsCommand() {
+        open(intent(null, "fix_process_limit", null));
+        tap(string(R.string.help_copy_command));
+        android.content.ClipboardManager clipboard =
+            activity.getSystemService(android.content.ClipboardManager.class);
+        assertNotNull(clipboard.getPrimaryClip());
+        assertEquals("adb shell \"" + com.termux.app.processlimit.ProcessLimitPolicy.FIX_COMMAND + "\"",
+            clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+    }
+
     private static HelpTopics.Entry topicWithTarget() {
         for (HelpTopics.Entry entry : HelpTopics.all())
             if (entry.targetId != null && !entry.relatedIds.isEmpty()) return entry;

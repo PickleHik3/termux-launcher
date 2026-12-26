@@ -87,6 +87,8 @@ public final class HelpTopics {
         public final List<String> termIds;
         /** Comma-separated search aliases, or 0 when the title and body are enough. */
         public final int aliasesRes;
+        /** A command the steps have the reader run on a computer, or null. */
+        public final String command;
 
         Entry(Builder b) {
             this.id = b.id;
@@ -104,6 +106,7 @@ public final class HelpTopics {
             this.relatedIds = Collections.unmodifiableList(new ArrayList<>(b.relatedIds));
             this.termIds = Collections.unmodifiableList(new ArrayList<>(b.termIds));
             this.aliasesRes = b.aliasesRes;
+            this.command = b.command;
         }
 
         /** Whether this topic's control exists on that place at all. */
@@ -437,7 +440,10 @@ public final class HelpTopics {
             .aliases(R.string.help_fix_display_aliases));
         b.add(fix("fix_process_limit", R.string.help_fix_process_limit_title,
                 R.string.help_fix_process_limit_summary, R.string.help_fix_process_limit_action)
-            .steps(R.string.help_fix_process_limit_step1, R.string.help_fix_process_limit_step2)
+            .steps(R.string.help_fix_process_limit_step1, R.string.help_fix_process_limit_step2,
+                R.string.help_fix_process_limit_step3)
+            // What Fix runs, for a phone without Shizuku.
+            .command("adb shell \"" + com.termux.app.processlimit.ProcessLimitPolicy.FIX_COMMAND + "\"")
             .related("fix_running", "gui_apps", "fix_display")
             .aliases(R.string.help_fix_process_limit_aliases));
         b.add(fix("fix_running", R.string.help_fix_running_title,
@@ -495,6 +501,7 @@ public final class HelpTopics {
         private String targetId;
         private HelpGesture gesture;
         private int aliasesRes;
+        private String command;
 
         Builder(String id, Group group, Kind kind, int titleRes, int summaryRes, int actionRes) {
             this.id = id;
@@ -523,5 +530,6 @@ public final class HelpTopics {
         Builder related(String... ids) { relatedIds.addAll(Arrays.asList(ids)); return this; }
         Builder terms(String... ids) { termIds.addAll(Arrays.asList(ids)); return this; }
         Builder aliases(int res) { aliasesRes = res; return this; }
+        Builder command(String value) { command = value; return this; }
     }
 }

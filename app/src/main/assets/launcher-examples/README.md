@@ -92,7 +92,6 @@ arguments. Use a chord.
 
 - Errors in either `.conf` file are logged and summarized in a toast; valid
   lines stay active and defaults are kept where a line could not be used.
-- The command palette (`Ctrl+Alt+Shift+P`) lists every action id these files can
-  name.
+- `launcherctl action list` prints most of the action ids these files can name.
 - **Key inspector** in the palette reports which binding claimed a key and what
   bytes reached the shell.

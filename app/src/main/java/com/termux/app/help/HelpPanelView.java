@@ -360,6 +360,11 @@ public final class HelpPanelView extends FrameLayout {
             body.addView(style.body(getContext().getString(R.string.help_topic_step,
                 step++, text.get(stepRes))));
         }
+        if (entry.command != null) {
+            body.addView(style.command(entry.command), style.stacked(style.dp(8)));
+            body.addView(add(string(R.string.help_copy_command),
+                style.link(string(R.string.help_copy_command), () -> copy(entry.command))));
+        }
         if (entry.wayBackRes != 0) body.addView(style.body(text.get(entry.wayBackRes)));
 
         LinearLayout actions = style.row();
@@ -403,6 +408,14 @@ public final class HelpPanelView extends FrameLayout {
     }
 
     // ---- pieces ------------------------------------------------------------------------------
+
+    private void copy(String command) {
+        android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+            getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) return;
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(null, command));
+        com.termux.app.notice.AppNotice.show(getContext(), R.string.assistant_copied, false);
+    }
 
     private View topicRow(HelpTopics.Entry entry, String label) {
         final String id = entry.id;

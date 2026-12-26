@@ -51,8 +51,10 @@ display can be started from any shell.
 3. Run something: `pkg install xorg-xeyes && xeyes`. It shows in the display window.
 
 If you already have the `termux-x11-nightly` package installed, the launcher leaves its
-`termux-x11` alone and tells you so. That package can only talk to the separate Termux:X11 app;
-`pkg uninstall termux-x11-nightly` and reopen the launcher to use the built-in display instead.
+`termux-x11` alone and tells you so. That package can only talk to the separate Termux:X11 app. To
+use the built-in display instead, run `rm $PREFIX/bin/termux-x11`, then tap
+**Settings → System → Diagnostics → Restart launcher**. Uninstalling the package alone can leave that
+file behind.
 
 On the default (apt) edition, installing `termux-x11-nightly` afterwards no longer replaces the
 launcher's command: the package's copy is set aside as `termux-x11.upstream`. On the pacman

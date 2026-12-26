@@ -182,7 +182,7 @@
     <string name="termux_x11_start_display">Iniciar display</string>
     <string name="termux_x11_display_off">O display Linux está desligado.</string>
     <string name="termux_x11_turn_on">Ligar</string>
-    <string name="termux_x11_command_taken">O comando de display de outro app está instalado. Para usar o do launcher, desinstale o termux-x11-nightly e abra o launcher de novo.</string>
+    <string name="termux_x11_command_taken">Outro comando termux-x11 está instalado. Para usar o do launcher, apague $PREFIX/bin/termux-x11 e reinicie o launcher.</string>
     <string name="distro_setup_offer">Obter apps gráficos</string>
     <string name="settings_gui_apps_title">Configurar apps Linux</string>
     <string name="settings_gui_apps_row_summary">Ainda não configurado</string>
@@ -2935,6 +2935,7 @@
     <string name="help_fix_process_limit_action">Remova o limite do Android e inicie seus shells e apps Linux de novo.</string>
     <string name="help_fix_process_limit_step1">No Android 14 ou mais recente, abra as Opções do desenvolvedor e ligue Desativar restrições de processos filhos.</string>
     <string name="help_fix_process_limit_step2">No Android 12 ou 13, configure o Shizuku nas Configurações e toque em Corrigir no aviso.</string>
+    <string name="help_fix_process_limit_step3">Ou execute este comando em um computador com adb.</string>
     <string name="help_fix_process_limit_aliases">parou, encerrado, fechou sozinho, signal 9, desktop fecha, xfce fecha, limite de processos, processos fantasma, restrições de processos filhos</string>
     <string name="help_fix_running_title">Por que surge uma notificação</string>
     <string name="help_fix_running_summary">O Android encerra programas que trabalham em segundo plano, a menos que o app mostre uma notificação.</string>
@@ -3001,6 +3002,7 @@
     <string name="help_home_glossary">Glossário</string>
     <string name="help_topic_unavailable">Este tópico não faz parte desta tela.</string>
     <string name="help_docs_link">Documentação completa ↗</string>
+    <string name="help_copy_command">Copiar comando</string>
     <string name="help_support_link">Perguntar no Discord ↗</string>
     <string name="help_search_suggested">Sugestões</string>
     <string name="help_search_kind_guide">Guia</string>

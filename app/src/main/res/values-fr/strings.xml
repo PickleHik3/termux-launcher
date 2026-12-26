@@ -182,7 +182,7 @@
     <string name="termux_x11_start_display">Démarrer l’affichage</string>
     <string name="termux_x11_display_off">L’affichage Linux est désactivé.</string>
     <string name="termux_x11_turn_on">Activer</string>
-    <string name="termux_x11_command_taken">La commande d’affichage d’une autre appli est installée. Pour utiliser celle du lanceur, désinstallez termux-x11-nightly et rouvrez le lanceur.</string>
+    <string name="termux_x11_command_taken">Une autre commande termux-x11 est installée. Pour utiliser celle du lanceur, supprimez $PREFIX/bin/termux-x11 et redémarrez le lanceur.</string>
     <string name="distro_setup_offer">Obtenir des applis graphiques</string>
     <string name="settings_gui_apps_title">Configurer les applis Linux</string>
     <string name="settings_gui_apps_row_summary">Pas encore configuré</string>
@@ -2935,6 +2935,7 @@
     <string name="help_fix_process_limit_action">Levez la limite d’Android, puis relancez vos shells et applis Linux.</string>
     <string name="help_fix_process_limit_step1">Sur Android 14 ou plus, ouvrez les Options pour les développeurs et activez Désactiver les restrictions de processus enfants.</string>
     <string name="help_fix_process_limit_step2">Sur Android 12 ou 13, configurez Shizuku dans les Paramètres, puis appuyez sur Corriger dans l’avis.</string>
+    <string name="help_fix_process_limit_step3">Ou exécutez cette commande depuis un ordinateur avec adb.</string>
     <string name="help_fix_process_limit_aliases">arrêté, tué, fermé tout seul, signal 9, le bureau se ferme, xfce se ferme, limite de processus, processus fantômes, restrictions de processus enfants</string>
     <string name="help_fix_running_title">Pourquoi une notification</string>
     <string name="help_fix_running_summary">Android arrête les programmes qui travaillent en arrière-plan, sauf si leur appli affiche une notification.</string>
@@ -3001,6 +3002,7 @@
     <string name="help_home_glossary">Glossaire</string>
     <string name="help_topic_unavailable">Ce sujet ne fait pas partie de cet écran.</string>
     <string name="help_docs_link">Documentation complète ↗</string>
+    <string name="help_copy_command">Copier la commande</string>
     <string name="help_support_link">Demander sur Discord ↗</string>
     <string name="help_search_suggested">Suggestions</string>
     <string name="help_search_kind_guide">Guide</string>
