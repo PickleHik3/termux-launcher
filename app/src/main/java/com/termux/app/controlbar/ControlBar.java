@@ -4647,6 +4647,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onReading(@NonNull ControlBarView from, @Nullable ReadingKind glyph) {
+        if (glyph == ReadingKind.MEDIA && com.termux.app.statusbar.TopPaneFeed.getMedia() == null
+            && !com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(from.getContext())) {
+            // Nothing can show as playing without access: the setting that grants it, as Notifications does.
+            onNotifications(null);
+            return;
+        }
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
         // tapped, which has the exact ones.

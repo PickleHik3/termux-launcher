@@ -51,6 +51,7 @@ public class LauncherCtlNotificationListenerRebindTest {
         LauncherCtlNotificationListener.sUnbinder = originalUnbinder;
         LauncherCtlNotificationListener.sRebinder = original;
         TopPaneFeed.setListenerConnected(false);
+        LauncherCtlNotificationListener.forgetReconnects();
     }
 
     @Test

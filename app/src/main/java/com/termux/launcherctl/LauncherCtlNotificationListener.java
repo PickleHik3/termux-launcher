@@ -200,6 +200,14 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         }
     }
 
+    /** For tests: as if nothing had been asked in this process. */
+    @androidx.annotation.VisibleForTesting
+    static void forgetReconnects() {
+        sMain.removeCallbacksAndMessages(null);
+        sConnectCheckPending = false;
+        sReconnectAskedMs = -RECONNECT_MIN_INTERVAL_MS;
+    }
+
     /** Test seam: what asks the system for a rebind. */
     @androidx.annotation.VisibleForTesting
     static volatile java.util.function.Consumer<ComponentName> sRebinder =
@@ -236,10 +244,11 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         sReconnectAskedMs = now;
         ComponentName name = LauncherNotificationAccess.listenerComponent(context);
         try {
-            // A rebind alone does nothing for a listener the system believes it holds.
+            // A rebind alone does nothing for a listener the system believes it holds. Before Android 14
+            // there is no unbind to ask for, so there it only helps one the system knows it let go of.
             sUnbinder.accept(name);
             sRebinder.accept(name);
-            Logger.logWarn(LOG_TAG, "Notification listener allowed but not connected; asked the system for it");
+            Logger.logWarn(LOG_TAG, "Notification listener allowed but not connected; asking the system for it");
         } catch (RuntimeException e) {
             Logger.logWarn(LOG_TAG, "Could not ask for the notification listener: " + e);
         }
