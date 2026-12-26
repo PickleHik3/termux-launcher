@@ -446,6 +446,7 @@ public final class SettingDeclarations {
         Arrays.asList("x11", "wayland"), TERMUX_APP.DEFAULT_LINUX_DISPLAY_BACKEND, false,
         SettingRefresh.LISTENER).described("Display server",
         "Whether Linux apps open on X11 or on Wayland, each app in its own window.")
+        .shownAs("", "x11; wayland on a new install, Android 13 or later")
         .saidAs("open linux apps in their own windows", "use wayland", "go back to x11")
         .notOffered();
 

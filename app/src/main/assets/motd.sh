@@ -89,7 +89,7 @@ row tlstore "$tools"
 if command -v pkg >/dev/null 2>&1; then row 'pkg search editor' "$editors"; fi
 printf '\n'
 $wide && printf '  '
-link 'https://picklehik3.github.io/termux-launcher-site/docs/' "$guide"
+link 'https://picklehik3.github.io/termux-launcher-site/guide/' "$guide"
 if [ "$cols" -ge "$((${#guide} + ${#support} + 7))" ]; then
   printf '  %s·%s  ' "$rule" "$reset"
 else

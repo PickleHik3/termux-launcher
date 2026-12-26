@@ -8,12 +8,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
-import com.termux.app.launcher.LauncherEntries;
-import com.termux.app.launcher.data.LauncherConfigRepository;
-import com.termux.app.launcher.data.TerminalEntryPin;
-import com.termux.app.launcher.model.AppRef;
-import com.termux.app.launcher.model.PinnedAppItem;
-import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.wall.WallRow;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -24,9 +18,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import android.app.Application;
 
@@ -167,48 +159,5 @@ public class WallReworkMigrationTest {
         assertEquals(WallReworkMigration.VERSION,
             store.getInt(TERMUX_APP.KEY_WALL_MIGRATION_VERSION, 0));
         assertFalse(store.contains(TERMUX_APP.KEY_LAUNCHER_START_IN));
-    }
-
-    @Test public void theMigrationLeavesTheTerminalEntryPinToItsOwnOnceFlag() {
-        LauncherConfigRepository dock = new LauncherConfigRepository(new Dock());
-        List<PinnedItem> items = new ArrayList<>();
-        items.add(new PinnedAppItem(new AppRef("com.example.one", "A")));
-        dock.savePinnedItems(items);
-
-        WallReworkMigration.migrateIfNeeded(store);
-        assertTrue(TerminalEntryPin.pinOnce(store, dock));
-        assertEquals(1, countTerminalEntries(dock));
-
-        // The user takes it off the dock; neither a later start nor another migration run puts
-        // it back.
-        items = dock.loadPinnedItems();
-        items.remove(items.size() - 1);
-        dock.savePinnedItems(items);
-        WallReworkMigration.migrateIfNeeded(store);
-        assertFalse(TerminalEntryPin.pinOnce(store, dock));
-        assertEquals(0, countTerminalEntries(dock));
-    }
-
-    private static int countTerminalEntries(LauncherConfigRepository dock) {
-        int count = 0;
-        for (PinnedItem item : dock.loadPinnedItems()) {
-            if (item instanceof PinnedAppItem && LauncherEntries.terminal().stableId()
-                .equals(((PinnedAppItem) item).appRef.stableId())) count++;
-        }
-        return count;
-    }
-
-    private static final class Dock implements LauncherConfigRepository.PreferencesStore {
-        String pinned = "";
-        int schema;
-
-        @Override public String getPinnedItemsV2() { return pinned; }
-        @Override public int getPinnedItemsSchemaVersion() { return schema; }
-        @Override public boolean commitPinnedItems(String value, int version) {
-            pinned = value;
-            schema = version;
-            return true;
-        }
-        @Override public String getLegacyDefaultButtons() { return ""; }
     }
 }

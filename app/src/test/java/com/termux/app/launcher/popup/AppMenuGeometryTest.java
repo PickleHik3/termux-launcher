@@ -185,7 +185,7 @@ public class AppMenuGeometryTest {
                 new AppMenuCard.Item("New window", 0, none)),
             Arrays.asList(new AppMenuCard.Item("Widgets", 0, none),
                 new AppMenuCard.Item("App info", 0, none),
-                new AppMenuCard.Item("A label far too long to fit one App menu row at all", 0, none)));
+                new AppMenuCard.Item("Uninstall", 0, none)));
 
         AppMenuCard card = AppMenuCard.build(activity, factory, groups);
 
@@ -204,8 +204,33 @@ public class AppMenuGeometryTest {
         }
         assertEquals(card.groupShades[2], card.arrowShade(false));
         assertEquals(card.groupShades[0], card.arrowShade(true));
-        TextView longRow = card.rows.get(5).rowView;
-        assertEquals("a long label stays on one line", 1, longRow.getLineCount());
+    }
+
+    /** German "Aus dem Dock entfernen" was cut on a card of one width for every language. */
+    @Test
+    public void aLongLabelWidensEveryRowUntilItIsWhole() {
+        controller = Robolectric.buildActivity(Activity.class).setup();
+        Activity activity = controller.get();
+        MenuRowFactory factory = new MenuRowFactory(activity, new FixedTheme());
+        Runnable none = () -> { };
+
+        // On a window, as it is read: the row's glyph and its padding take their share of the width.
+        AppMenuCard card = AppMenuCard.build(activity, factory, Collections.singletonList(
+            Arrays.asList(new AppMenuCard.Item("App-Info", com.termux.R.drawable.ic_rl_edit, none),
+                new AppMenuCard.Item("Aus dem Dock entfernen", com.termux.R.drawable.ic_rl_delete, none))));
+        activity.setContentView(card.view, new android.view.ViewGroup.LayoutParams(card.width, 200));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        TextView longRow = card.rows.get(1).rowView;
+        assertEquals("the whole label shows", 0, longRow.getLayout().getEllipsisCount(0));
+        assertTrue(card.width > CARD_W);
+        assertEquals(card.width, card.rows.get(0).rowView.getWidth());
+
+        AppMenuCard endless = AppMenuCard.build(activity, factory, Collections.singletonList(
+            Collections.singletonList(new AppMenuCard.Item(
+                "A label far too long to fit one App menu row at all, whatever its width", 0, none))));
+        endless.measureContentHeight();
+        assertEquals(AnchoredMenuGeometry.MAX_WIDTH_DP, endless.width);
+        assertEquals("a long label stays on one line", 1, endless.rows.get(0).rowView.getLineCount());
     }
 
     @Test

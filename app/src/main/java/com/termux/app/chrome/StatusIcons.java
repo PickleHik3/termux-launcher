@@ -9,7 +9,8 @@ import androidx.core.graphics.ColorUtils;
 
 /**
  * Android's status icons, dark or white so that they read on what stands under them: the launcher's
- * own ground there (the wallpaper under a Workspace's tint), or whatever covers it now.
+ * own ground there (the wallpaper under a Workspace's tint), the Docked top bar over it, or whatever
+ * covers both now.
  */
 public final class StatusIcons {
 
@@ -27,6 +28,10 @@ public final class StatusIcons {
     @NonNull private final Window mWindow;
     private final int[] mCovers = new int[Cover.values().length];
     @ColorInt private int mGround;
+    /** What the top bar behind the icons lays over the ground; 0 where none stands there. */
+    @ColorInt private int mBar;
+    /** The bar is out of sight, though it stands. */
+    private boolean mBarAway;
     /** The app drawer's dim over the ground. */
     @ColorInt private int mDim;
     /** Null until told once: a rebuilt activity's window keeps the colour of the one before. */
@@ -49,6 +54,20 @@ public final class StatusIcons {
         apply();
     }
 
+    /** What the top bar lays over the ground while it stands behind the icons, as see-through as it is; 0 for no bar. */
+    public void bar(@ColorInt int coat) {
+        if (coat == mBar) return;
+        mBar = coat;
+        apply();
+    }
+
+    /** Overview put the bar away, and the ground shows under the icons again; or gave it back. */
+    public void barAway(boolean away) {
+        if (away == mBarAway) return;
+        mBarAway = away;
+        apply();
+    }
+
     /** What dims the launcher's own ground, at rest; 0 for nothing. */
     public void dim(@ColorInt int dim) {
         mDim = dim;
@@ -56,7 +75,12 @@ public final class StatusIcons {
     }
 
     private void apply() {
-        int on = mGround == 0 ? 0 : ColorUtils.compositeColors(mDim, ColorUtils.setAlphaComponent(mGround, 255));
+        int ground = mGround == 0 ? 0 : ColorUtils.setAlphaComponent(mGround, 255);
+        // Over a ground that could not be read the bar's own colour is the best guess of what shows.
+        if (!mBarAway && mBar != 0) {
+            ground = ground == 0 ? ColorUtils.setAlphaComponent(mBar, 255) : ColorUtils.compositeColors(mBar, ground);
+        }
+        int on = ground == 0 ? 0 : ColorUtils.compositeColors(mDim, ground);
         for (int cover : mCovers) if (cover != 0) on = cover;
         boolean dark = on != 0 && darkOn(on);
         if (mDark != null && mDark == dark) return;

@@ -173,7 +173,7 @@
     <string name="edit_mode_effect_curve">Bildschirmwölbung</string>
     <string name="edit_mode_font_size">Terminal-Schriftgröße</string>
     <string name="edit_mode_colour_scheme">Terminalfarben</string>
-    <string name="edit_mode_scheme_wallpaper">Farben des Hintergrundbilds</string>
+    <string name="edit_mode_scheme_wallpaper">Hintergrundbild</string>
     <string name="edit_mode_scheme_own">Deine eigenen</string>
     <string name="edit_mode_cursor">Cursor</string>
     <string name="edit_mode_cursor_block">Block</string>

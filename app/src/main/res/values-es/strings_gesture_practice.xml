@@ -18,7 +18,7 @@
     <string name="practice_overview_line">Mira todas las ventanas abiertas.</string>
     <string name="practice_pick">Toca la ventana con el calendario</string>
     <string name="practice_pick_line">Pasa directamente a esa ventana.</string>
-    <string name="practice_terminal">Toca Terminal nueva</string>
+    <string name="practice_terminal">Toca Terminal</string>
     <string name="practice_terminal_line">Trmx hace sitio para la terminal nueva.</string>
     <string name="practice_gap">Arrastra el divisor entre las terminales</string>
     <string name="practice_gap_line">Haz una terminal más grande y la otra más pequeña.</string>
@@ -34,7 +34,7 @@
     <string name="everyday_apps_line">Desliza hacia arriba en una parte vacía de Inicio.</string>
     <string name="everyday_keyboard_line">En una terminal, toca Teclado en el Dock. Para ocultar el teclado, toca el tirador de su borde superior.</string>
     <string name="everyday_terminal">Abrir otra terminal</string>
-    <string name="everyday_terminal_line">Toca Terminal nueva en el Dock.</string>
+    <string name="everyday_terminal_line">Toca Terminal en el Dock.</string>
     <string name="everyday_settings">Abrir Ajustes</string>
     <string name="everyday_settings_line">Mantén pulsada una parte vacía de Inicio y toca Ajustes.</string>
     <string name="everyday_keyboard">Mostrar u ocultar el teclado</string>

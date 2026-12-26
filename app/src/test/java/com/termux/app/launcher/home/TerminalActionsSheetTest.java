@@ -142,6 +142,21 @@ public class TerminalActionsSheetTest {
             sheet.rowFor(Action.SHARE_TRANSCRIPT).getHeight(), sheet.rowFor(Action.RESET).getHeight());
     }
 
+    /** "Prozess beenden (15523)" stood in three lines beside an empty half. */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void aRowAloneOnItsLineHasTheWholeLineForItsWords() {
+        Configuration german = new Configuration(themed.getResources().getConfiguration());
+        german.setLocale(java.util.Locale.GERMAN);
+        themed = new ContextThemeWrapper(themed.createConfigurationContext(german),
+            R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        ActionSheet sheet = sheet();
+        sheet.open("Terminal", TerminalActionsSheet.rows(themed, false, true, 15523), row -> { });
+        sheet.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2264, View.MeasureSpec.EXACTLY));
+        TextView label = sheet.rowFor(Action.KILL_PROCESS).findViewById(R.id.action_sheet_row_label);
+        assertEquals(label.getText().toString(), 1, label.getLineCount());
+    }
+
     @Test public void theWallpaperRowSaysWhatTheTapWillDo() {
         assertEquals(themed.getString(R.string.action_disable_background_image),
             TerminalActionsSheet.rows(themed, true, true, 1).get(7).label.toString());

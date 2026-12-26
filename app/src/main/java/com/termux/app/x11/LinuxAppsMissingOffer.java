@@ -128,6 +128,10 @@ public final class LinuxAppsMissingOffer {
         sDisplayWatch = (changed, key) -> {
             if (!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                 .KEY_LINUX_DISPLAY_BACKEND.equals(key)) return;
+            // An install that keeps its X11 Display stores it at start-up: nobody changed anything.
+            if (preferences.isLinuxDisplayKept()
+                && LinuxDisplayBackend.VALUE_X11.equals(preferences.getLinuxDisplayBackend())) return;
+            preferences.noteLinuxDisplayChosen();
             // Told on the thread that wrote; the look and the notice want the main one.
             MAIN.post(() -> {
                 if (sQuietNext) {

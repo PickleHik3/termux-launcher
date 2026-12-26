@@ -118,8 +118,8 @@ dragged to another row moves the pane there; dropped onto another card, the two 
 Home page or Workspace row is carried to another place in the order, a **Workspace** is renamed or
 closed whole from its row's menu, and a + after Home's last page adds one (2026-12-24, the jobs of edit
 mode's pages view, which is gone).
-Opened by a tap on the place badge, the Dock's Overview button, leader+Tab or a pinch on Home's
-free area; there is only this one (code: `overview/StackOverview`). Its header holds a **place glyph**
+Opened by a hold on the Dock's empty room, a tap on the place badge, the Dock's Overview button,
+leader+Tab or a pinch on Home's free area; there is only this one (code: `overview/StackOverview`). Its header holds a **place glyph**
 for the **AI page** and the **Display place** while each is out of the layout. A hold opens the
 launcher's rounded menu card, the one an app's hold opens.
 

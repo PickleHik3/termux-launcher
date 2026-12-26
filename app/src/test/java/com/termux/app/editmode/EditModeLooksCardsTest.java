@@ -689,6 +689,18 @@ public class EditModeLooksCardsTest {
         assertChipsWhole(R.string.edit_mode_theme_black, R.string.appearance_theme_system);
     }
 
+    /** Beside its switch a long German name takes a second line, whole. */
+    @Config(qualifiers = "de-w360dp-h740dp", fontScale = 1.3f)
+    @Test public void aSwitchKeepsItsWholeNameInLargeText() {
+        controller.open(Card.GLOBAL);
+        idle();
+        tab(R.string.edit_mode_tab_colour);
+        TextView name = labelled(layer, label(R.string.edit_mode_colours_from_wallpaper));
+        assertNotNull(name);
+        android.text.Layout words = name.getLayout();
+        assertEquals(name.getText() + " is whole", 0, words.getEllipsisCount(words.getLineCount() - 1));
+    }
+
     private void assertChipsWhole(int... labels) {
         for (int res : labels) {
             TextView chip = (TextView) find(layer, label(res));

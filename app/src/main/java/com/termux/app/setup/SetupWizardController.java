@@ -138,8 +138,8 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         void practise();
     }
 
-    private static final String SHIZUKU_GUIDE_URL =
-        "https://picklehik3.github.io/termux-launcher-site/docs/#wiki/permissions";
+    /** Shizuku's own page, with its Play Store and GitHub versions. */
+    private static final String SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/";
     private static final float CARDS_FRACTION = 0.78f;
     /** The last page lifts by then, whether or not the host said the launcher has landed. */
     private static final long LIFT_BY_MS = 2000L;
@@ -1133,8 +1133,13 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
                 manager.initializeIfNeeded(context).thenAccept(ready -> {
                     manager.requestPrivilegedPermission(ShizukuBackend.PERMISSION_REQUEST_CODE);
                     FrameLayout layer = mLayer;
-                    if (layer != null)
-                        layer.post(this::refreshCards);
+                    if (layer == null) return;
+                    layer.post(() -> {
+                        // No root either: there is nothing to connect until Shizuku is installed.
+                        if (!ready && !SetupCardSystem.isShizukuInstalled(context))
+                            startSafely(new Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_DOWNLOAD_URL)));
+                        refreshCards();
+                    });
                 });
                 break;
             }
@@ -1262,16 +1267,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         SetupCardSheet sheet = mCards;
         if (mOpen && sheet != null)
             sheet.bindList(SetupCardSystem.cards(mHost.context()), false);
-    }
-
-    @Override
-    public void onShizukuGuide() {
-        startSafely(new Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_GUIDE_URL)));
-    }
-
-    @Override
-    public boolean isShizukuInstalled() {
-        return SetupCardSystem.isShizukuInstalled(mHost.context());
     }
 
     @Override

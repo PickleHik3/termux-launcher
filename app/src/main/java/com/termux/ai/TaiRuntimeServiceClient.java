@@ -20,10 +20,7 @@ import androidx.annotation.VisibleForTesting;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
@@ -36,7 +33,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class TaiRuntimeServiceClient {
     private static final long CONNECT_TIMEOUT_MS = 5_000L;
     private static final long REQUEST_TIMEOUT_MS = 120_000L;
-    private static final int INLINE_BODY_LIMIT_BYTES = 512 * 1024;
     /** Sentinel placed on a streaming request's queue to mark the end of the stream. */
     private static final Object STREAM_END = new Object();
     /** Placed on a generation's queue when the runtime says it waits behind another (ADR 0027 §4). */
@@ -296,21 +292,20 @@ public final class TaiRuntimeServiceClient {
 
         String requestId = UUID.randomUUID().toString();
         PendingRequest pendingRequest = new PendingRequest(requestId, operation, stream, sink);
-        TransportBody transportBody;
+        Bundle data = new Bundle();
+        data.putString(TaiRuntimeIpc.KEY_REQUEST_ID, requestId);
+        data.putString(TaiRuntimeIpc.KEY_OPERATION, operation);
         try {
-            transportBody = transportBody(requestId, body == null ? "" : body);
+            TaiIpcText.put(data, TaiRuntimeIpc.KEY_BODY, TaiRuntimeIpc.KEY_BODY_FILE, body == null ? "" : body,
+                appContext.getCacheDir(), requestId + ".json");
         } catch (IOException e) {
             pendingRequest.finish(runtimeUnavailable("tai_runtime_transport_failed", e.getMessage()));
             return pendingRequest;
         }
+        pendingRequest.bodyFile = data.getString(TaiRuntimeIpc.KEY_BODY_FILE, null);
 
         Message message = Message.obtain(null, TaiRuntimeIpc.MSG_REQUEST);
         message.replyTo = incoming;
-        Bundle data = new Bundle();
-        data.putString(TaiRuntimeIpc.KEY_REQUEST_ID, requestId);
-        data.putString(TaiRuntimeIpc.KEY_OPERATION, operation);
-        if (transportBody.inlineBody != null) data.putString(TaiRuntimeIpc.KEY_BODY, transportBody.inlineBody);
-        if (transportBody.bodyFile != null) data.putString(TaiRuntimeIpc.KEY_BODY_FILE, transportBody.bodyFile);
         if (extras != null) data.putAll(extras);
         message.setData(data);
         // Registered and sent under the connection lock, so the runtime's idle-exit notice
@@ -325,12 +320,14 @@ public final class TaiRuntimeServiceClient {
                         service.send(message);
                     } catch (RemoteException e) {
                         pending.remove(requestId);
+                        TaiIpcText.delete(pendingRequest.bodyFile);
                         pendingRequest.finish(runtimeCrashed("tai_runtime_send_failed", "On-device AI runtime service disconnected while starting the request."));
                     }
                     return pendingRequest;
                 }
             }
             if (rebound || ensureConnected() == null) {
+                TaiIpcText.delete(pendingRequest.bodyFile);
                 pendingRequest.finish(runtimeUnavailable("tai_runtime_unavailable", "On-device AI runtime service is not connected."));
                 return pendingRequest;
             }
@@ -451,6 +448,8 @@ public final class TaiRuntimeServiceClient {
             // the background thread emits the error after it observes the end sentinel. A reply
             // that finished the request first, on the reply thread, keeps its result.
             request.finish(runtimeDied(request.operation));
+            // The process that would have read and deleted it is gone.
+            TaiIpcText.delete(request.bodyFile);
         }
         pending.clear();
     }
@@ -552,14 +551,18 @@ public final class TaiRuntimeServiceClient {
             }
             Bundle data = message.getData();
             String requestId = data.getString(TaiRuntimeIpc.KEY_REQUEST_ID, "");
+            String resultFile = data.getString(TaiRuntimeIpc.KEY_RESULT_FILE, null);
             PendingRequest request = pending.get(requestId);
             if (request == null) {
+                // Its caller gave up waiting; nobody else will read the file.
+                TaiIpcText.delete(resultFile);
                 super.handleMessage(message);
                 return;
             }
             try {
                 if (message.what == TaiRuntimeIpc.MSG_RESPONSE) {
-                    String result = data.getString(TaiRuntimeIpc.KEY_RESULT, "{}");
+                    String result = resultFile == null
+                        ? data.getString(TaiRuntimeIpc.KEY_RESULT, "{}") : TaiIpcText.take(resultFile);
                     JSONObject parsed = new JSONObject(result);
                     pending.remove(requestId);
                     // A stream the service ended with a plain response (it threw before its own
@@ -595,21 +598,6 @@ public final class TaiRuntimeServiceClient {
             }
             super.handleMessage(message);
         }
-    }
-
-    @NonNull
-    private TransportBody transportBody(@NonNull String requestId, @NonNull String body) throws IOException {
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length <= INLINE_BODY_LIMIT_BYTES) return new TransportBody(body, null);
-        File dir = new File(appContext.getCacheDir(), "tai-ipc");
-        if (!dir.isDirectory() && !dir.mkdirs()) {
-            throw new IOException("Could not create On-device AI IPC cache directory.");
-        }
-        File file = new File(dir, requestId + ".json");
-        try (FileOutputStream output = new FileOutputStream(file)) {
-            output.write(bytes);
-        }
-        return new TransportBody(null, file.getAbsolutePath());
     }
 
     private void emitRuntimeError(@NonNull TaiManager.OpenAiStreamSink sink, @NonNull JSONObject source)
@@ -656,16 +644,6 @@ public final class TaiRuntimeServiceClient {
         return error;
     }
 
-    private static final class TransportBody {
-        @Nullable final String inlineBody;
-        @Nullable final String bodyFile;
-
-        TransportBody(@Nullable String inlineBody, @Nullable String bodyFile) {
-            this.inlineBody = inlineBody;
-            this.bodyFile = bodyFile;
-        }
-    }
-
     static final class PendingRequest {
         final String requestId;
         /** The {@link TaiRuntimeIpc} operation, named in the error when the runtime dies under it. */
@@ -676,6 +654,8 @@ public final class TaiRuntimeServiceClient {
          *  consumed (written to the socket) on the background caller thread. */
         @Nullable final BlockingQueue<Object> events;
         final CountDownLatch done = new CountDownLatch(1);
+        /** The file a long body travels in, null for a short one; set before the request is sent. */
+        @Nullable String bodyFile;
         /** Set before {@link #done} counts down or the end sentinel is queued, so both publish it. */
         @Nullable volatile JSONObject result;
         private final AtomicBoolean finished = new AtomicBoolean();

@@ -98,6 +98,10 @@ public final class LivePicture implements GlassPicture {
     long mLocalStanding;
     /** What it holds in the ground strip's place; null for the strip as drawn ({@link LiveBackdrop.WallGround#shownTo}). */
     @Nullable RenderNode mLocalStripShown;
+    /** What it holds over the Workspaces' windows; null for nothing ({@link LiveBackdrop.WallGround#overWindows}). */
+    @Nullable RenderNode mLocalOverWindows;
+    /** {@link #setTintsWindows}. */
+    private boolean mTintsWindows;
     /** Its place in the budget's order ({@link LiveBackdrop#RANK_CHROME}); set by the recorder. */
     int mRank = LiveBackdrop.RANK_CHROME;
     /** The parallax offset the one picture was recorded at. */
@@ -239,6 +243,20 @@ public final class LivePicture implements GlassPicture {
      * next frame.
      */
     @NonNull private final Runnable mDiscardRetired = this::discardRetired;
+
+    /**
+     * Whether it shows the Workspaces' tint whole, over the windows too: a raised glass, which darkens evenly over a
+     * window as it does on the stored frame ({@link WorkspaceGround}). What stands beside the windows does not.
+     */
+    public void setTintsWindows(boolean on) {
+        if (on == mTintsWindows) return;
+        mTintsWindows = on;
+        mSurface.invalidate();
+    }
+
+    boolean tintsWindows() {
+        return mTintsWindows;
+    }
 
     LivePicture(@NonNull View surface, float blurRadiusPx) {
         mSurface = surface;

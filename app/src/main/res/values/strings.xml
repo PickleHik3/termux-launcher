@@ -213,12 +213,11 @@
     <string name="termux_x11_start_failed_help">Startup and support</string>
     <string name="termux_x11_needs_keyboard_data">The display needs a few more pieces before it can start.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Add xkeyboard-config to home.nix and switch, then come back.</string>
-    <string name="termux_x11_read_guide">Read the guide</string>
     <string name="termux_x11_install_keyboard_data">Install what\'s missing</string>
     <string name="termux_x11_start_display">Start display</string>
     <string name="termux_x11_display_off">The Linux display is switched off.</string>
     <string name="termux_x11_turn_on">Turn on</string>
-    <string name="termux_x11_command_taken">Another app\'s display command is installed, so the launcher left its own out; the Linux display guide shows how to switch.</string>
+    <string name="termux_x11_command_taken">To use the launcher\'s display, delete $PREFIX/bin/termux-x11, then restart.</string>
     <string name="distro_setup_offer">Get GUI apps</string>
     <string name="settings_gui_apps_title">Set up Linux apps</string>
     <string name="settings_gui_apps_row_summary">Not set up yet</string>
@@ -367,7 +366,6 @@
     <string name="settings_gui_apps_skip">Skip</string>
     <string name="settings_gui_apps_nix_headline">Linux apps with nix</string>
     <string name="settings_gui_apps_nix_card">Add an app such as xfce.mousepad and xkeyboard-config to home.nix, run nix-on-droid switch, and it appears in the app drawer.</string>
-    <string name="settings_gui_apps_nix_docs">Read the docs</string>
     <string name="permission_x11_display_label">Run a Linux display</string>
     <string name="settings_x11_touch_mode_title">Touch mode</string>
     <string name="settings_x11_touch_mode_trackpad">Drag to move the pointer, tap to click.</string>
@@ -428,9 +426,9 @@
     <string name="linux_app_pieces_title">Finish setting up Linux apps</string>
     <string name="linux_app_pieces_sub">Tap to install the rest.</string>
     <string name="sound_add_on_downloading">Downloading a sound fix for Linux apps</string>
+    <string name="linux_close_others_first">Close your other Linux apps, then open this one again.</string>
     <string name="linux_xwayland_missing_title">X11 apps need one more part</string>
     <string name="linux_xwayland_missing_sub">Run Linux apps set-up to open this app under Wayland Display.</string>
-    <string name="linux_xwayland_missing_tap_sub">Tap to install it so this app opens under Wayland Display.</string>
     <string name="linux_missing_nothing">Nothing is missing now.</string>
     <!-- After Linux apps open in changes, when that display lacks pieces set-up did not install. -->
     <string name="linux_display_switch_missing_wayland_title">Wayland Display needs a few more pieces</string>
@@ -454,6 +452,8 @@
     <string name="linux_window_app">Linux app</string>
     <string name="linux_window_force_close_title">Force close %1$s?</string>
     <string name="linux_window_force_close_hint">It did not close. Tap to stop it; unsaved work is lost.</string>
+    <string name="linux_window_opened_title">%1$s is open</string>
+    <string name="linux_window_opened_hint">Tap to go to it</string>
     <!-- Linux apps › Start with (#166): what opens on the display each time it starts. -->
     <string name="settings_x11_start_with_title">Start with</string>
     <string name="settings_x11_start_with_summary">Open a desktop or a command each time the display starts.</string>
@@ -702,8 +702,8 @@
     <string name="settings_fix_action">Fix</string>
     <string name="settings_permission_allowed_summary"></string>
     <string name="settings_permission_fix_summary">Action needed · Tap to fix.</string>
-    <string name="settings_documentation_title">Documentation</string>
-    <string name="settings_documentation_summary">Read launcher and terminal guides.</string>
+    <string name="settings_documentation_title">Guide</string>
+    <string name="settings_documentation_summary">See what the launcher does, in pictures and short clips.</string>
     <string name="settings_discord_title">Ask on Discord</string>
     <string name="settings_discord_summary">Get help from the community. The TildeBot help bot answers first.</string>
     <string name="settings_send_feedback_title">Send feedback</string>
@@ -2610,6 +2610,9 @@
     <string name="tool_desc_terminal_search_scrollback">Find text in this pane’s scrollback and jump to a match.</string>
     <string name="terminal_scrollback_search_hint">Search text</string>
     <string name="terminal_find_yanked">Copied selection</string>
+    <string name="terminal_find_hint">search scrollback</string>
+    <string name="terminal_rename_hint_window">window</string>
+    <string name="terminal_rename_hint_pane">pane</string>
     <string name="terminal_scrollback_search_row">Row %1$s   %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">1 match</item>
@@ -2942,7 +2945,7 @@
     <string name="help_topic_space_action">Swipe up on the space bar for the command palette.</string>
     <string name="help_topic_space_reveal">Show the keyboard to see the space bar.</string>
     <string name="help_topic_settings_purpose">Settings hold how the launcher behaves; how it looks is changed in edit mode.</string>
-    <string name="help_topic_settings_action">Swipe down-right on Alt, or hold an empty spot on Home and tap Settings.</string>
+    <string name="help_topic_settings_action">Swipe down-right on Alt, or touch and hold an empty area of Home and tap Settings.</string>
     <string name="help_topic_settings_reveal">Show the keyboard to see the cog.</string>
     <string name="help_topic_divider_reveal">Split a pane to get a divider.</string>
     <string name="help_topic_shortcuts_purpose">The Trmx key turns the next key you press into a launcher shortcut.</string>
@@ -2958,7 +2961,7 @@
     <string name="help_topic_touchpad_reveal">Run Trackpad from the command palette to see the touchpad.</string>
     <string name="help_topic_widget_purpose">A widget shows information from an app right on Home.</string>
     <string name="help_topic_widget_action">Hold it to move or resize it.</string>
-    <string name="help_topic_widget_reveal">Hold an empty spot on Home, then tap Widgets.</string>
+    <string name="help_topic_widget_reveal">Touch and hold an empty area of Home, then tap Widgets.</string>
     <string name="help_topic_empty_action">Hold it for Edit, Widgets, Wallpaper, Float terminal or Settings.</string>
     <string name="help_topic_empty_reveal">Move a widget aside to make room.</string>
     <string name="help_show_gesture">Show gesture</string>
@@ -2998,7 +3001,7 @@
     <string name="help_topic_stats_aliases">cpu, memory, ram, gpu, weather, battery, clock, now playing, notifications, status item, status items, status bar, readings</string>
 
     <!-- Help centre: Apps and widgets. -->
-    <string name="help_topic_dock_step1">Swipe up on empty Home for all your apps.</string>
+    <string name="help_topic_dock_step1">Swipe up on an empty area of Home for all your apps.</string>
     <string name="help_topic_dock_step2">Press Home to come back from an app, if the launcher is your home app.</string>
     <string name="help_topic_dock_step3">Otherwise come back through Android\'s recent apps.</string>
     <string name="help_topic_dock_back">Press Home, or use Android\'s recent apps, to come back.</string>
@@ -3012,7 +3015,7 @@
     <string name="help_topic_organize_step2">Drag a pinned app to reorder it, or onto another app to make a folder.</string>
     <string name="help_topic_organize_aliases">pin, unpin, reorder, folder, organise, organize</string>
     <string name="help_topic_widget_title">Widgets</string>
-    <string name="help_topic_widget_step1">Hold an empty spot on Home and tap Widgets.</string>
+    <string name="help_topic_widget_step1">Touch and hold an empty area of Home and tap Widgets.</string>
     <string name="help_topic_widget_step2">Drag its edges to resize it.</string>
     <string name="help_topic_widget_step3">Tap the bin in the bar to take the selected widget off the page.</string>
     <string name="help_topic_widget_aliases">widget, add widget, resize, remove, bin, picker</string>
@@ -3116,7 +3119,7 @@
     <!-- Help centre: Make it yours. -->
     <string name="help_topic_appearance_title">Edit mode</string>
     <string name="help_topic_appearance_summary">Edit mode changes how the launcher looks, on the live screen.</string>
-    <string name="help_topic_appearance_action">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
+    <string name="help_topic_appearance_action">Touch and hold an empty area of Home and tap Edit, then tap what you want to change.</string>
     <string name="help_topic_appearance_step1">On Global, tap Clear, Frosted, Tinted, Solid, Prism or Custom.</string>
     <string name="help_topic_appearance_step2">Opacity, Blur and Tint sit under every Look.</string>
     <string name="help_topic_appearance_back">Undo steps back one change, Revert drops them all, and Done keeps them.</string>
@@ -3201,15 +3204,15 @@
     <string name="help_fix_display_action">Follow what the display window says it needs, or open Settings, Workspace, Linux apps, and follow what it lists.</string>
     <string name="help_fix_display_aliases">display will not start, x11 fails, black screen, no display</string>
     <string name="help_fix_support_title">Still stuck?</string>
-    <string name="help_fix_support_summary">The full documentation and the support page go further than help does.</string>
+    <string name="help_fix_support_summary">The guide shows what the launcher does in pictures, and people on Discord help with the rest.</string>
     <string name="help_fix_support_action">Open Settings, System, for Diagnostics and for About &amp; help, where to ask.</string>
     <string name="help_fix_support_aliases">support, bug, report, diagnostics, logs, contact</string>
     <string name="help_fix_process_limit_title">Linux apps or shells stop on their own</string>
     <string name="help_fix_process_limit_summary">Android stops an app\'s background programs once it runs too many.</string>
     <string name="help_fix_process_limit_action">Lift Android\'s limit, then start your shells and Linux apps again.</string>
     <string name="help_fix_process_limit_step1">On Android 14 or later, open Developer options and turn on Disable child process restrictions.</string>
-    <string name="help_fix_process_limit_step2">On Android 12 or 13, run the commands in the full documentation from a computer.</string>
-    <string name="help_fix_process_limit_step3">Or set up Shizuku in Settings, then tap Fix on the notice.</string>
+    <string name="help_fix_process_limit_step2">On Android 12 or 13, set up Shizuku in Settings, then tap Fix on the notice.</string>
+    <string name="help_fix_process_limit_step3">Or run this command from a computer with adb.</string>
     <string name="help_fix_process_limit_aliases">stopped, killed, closed by itself, signal 9, desktop quits, xfce closes, process limit, phantom processes, child process restrictions</string>
     <string name="help_fix_running_title">Why a notification appears</string>
     <string name="help_fix_running_summary">Android stops programs that work in the background, unless their app shows a notification.</string>
@@ -3263,7 +3266,7 @@
     <string name="help_term_mouse_title">Trackpad</string>
     <string name="help_term_mouse_definition">Moves a mouse pointer over your panes with one finger. In the display window, the command opens a touchpad instead.</string>
     <string name="help_term_editors_title">Edit mode</string>
-    <string name="help_term_editors_definition">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
+    <string name="help_term_editors_definition">Touch and hold an empty area of Home and tap Edit, then tap what you want to change.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>
     <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; pull up the edge that peeks to bring it back.</string>
     <string name="help_term_look_title">Look</string>
@@ -3281,7 +3284,8 @@
     <string name="help_home_browse">Browse the guide</string>
     <string name="help_home_glossary">Glossary</string>
     <string name="help_topic_unavailable">This topic is not part of this screen.</string>
-    <string name="help_docs_link">Full documentation ↗</string>
+    <string name="help_docs_link">Guide in pictures ↗</string>
+    <string name="help_copy_command">Copy command</string>
     <string name="help_support_link">Ask on Discord ↗</string>
     <string name="help_search_suggested">Suggested</string>
     <string name="help_search_kind_guide">Guide</string>
@@ -3415,8 +3419,7 @@
     <string name="setup_cards_step_pending">Not done: %s</string>
     <string name="setup_card_shizuku_name">Shizuku or root</string>
     <string name="setup_card_shizuku_description">Connect Shizuku or root to see CPU use in the Dock and to lock the screen with a double tap.</string>
-    <string name="setup_card_shizuku_step">Start Shizuku and grant access, or allow root</string>
-    <string name="setup_card_shizuku_guide">Shizuku setup guide</string>
+    <string name="setup_card_shizuku_step">Install and start Shizuku, or allow root</string>
     <string name="setup_card_accessibility_name">Accessibility service</string>
     <string name="setup_card_accessibility_description">Optional: another way to lock the screen with a double-tap on the A–Z strip.</string>
     <string name="setup_card_accessibility_step">Enable the lock-screen service</string>

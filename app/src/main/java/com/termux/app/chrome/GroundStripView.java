@@ -1128,6 +1128,77 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return node;
     }
 
+    /** {@link #overWindows}; made when a picture asks. */
+    @Nullable private RenderNode mOverWindows;
+
+    @Nullable
+    @RequiresApi(Build.VERSION_CODES.Q)
+    @Override
+    public RenderNode overWindows() {
+        if (mOverWindows == null) {
+            mOverWindows = new RenderNode("GroundStrip.overWindows");
+            mOverWindows.setClipToBounds(false);
+        }
+        if (!mOverWindows.hasDisplayList()) recordOverWindows(mOverWindows);
+        return mOverWindows;
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private void recordOverWindows(@NonNull RenderNode node) {
+        node.setPosition(0, 0, getWidth(), getHeight());
+        android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), getHeight());
+        try {
+            drawOverWindows(canvas);
+        } finally {
+            node.endRecording();
+        }
+    }
+
+    /**
+     * The Workspaces' tint inside each hole it is cut by, the windows ({@link #setStackHoles}) and the chrome's cards
+     * ({@link #setChromeCard}), as a glass over them shows it ({@link #drawUnder}): what is left of it where a window
+     * that fades or a card already stands on a share. Round a bare window the tint is that window's own ground, which
+     * the window wears itself.
+     */
+    void drawOverWindows(@NonNull Canvas canvas) {
+        if (getVisibility() != VISIBLE || !tintInSight() || (mStackColor >>> 24) == 0) return;
+        getLocationOnScreen(mOwn);
+        boolean covered = !mCover.isEmpty();
+        float left = covered ? mCover.left : mOwn[0];
+        float top = covered ? mCover.top : mOwn[1];
+        float right = covered ? mCover.right : mOwn[0] + getWidth();
+        float bottom = covered ? mCover.bottom : mOwn[1] + getHeight();
+        float tint = (mStackColor >>> 24) / 255f * (1f - mStackBare);
+        for (int i = 0; i < mHoleCount; i++) {
+            float laid = laidIn(i);
+            // Over the share already there, so that the two together are the whole tint.
+            int alpha = laid >= 1f ? 0
+                : Math.round(255f * (1f - mStackBare) * (1f - laid) / (1f - tint * laid));
+            if (alpha <= 0) continue;
+            tintPath();
+            canvas.save();
+            canvas.translate(-mOwn[0], -mOwn[1]);
+            canvas.clipPath(mHolePaths[i]);
+            // Where two overlap it is one place, and the tint is laid there once: a card's, as it lies over the
+            // windows, else a whole window's, in which one that fades leaves nothing.
+            for (int j = 0; j < mHoleCount; j++) {
+                if (j == i) continue;
+                boolean jCard = j >= mWindowHoleCount, iCard = i >= mWindowHoleCount;
+                boolean jFades = !jCard && laidIn(j) > 0f, iFades = !iCard && laid > 0f;
+                if (jCard != iCard ? jCard : jFades != iFades ? iFades : j < i) canvas.clipOutPath(mHolePaths[j]);
+            }
+            canvas.translate(mOwn[0], mOwn[1]);
+            drawTint(canvas, mOwn[0], mOwn[1], left, top, right, bottom, mStackColor, alpha, false, 0);
+            canvas.restore();
+        }
+    }
+
+    /** How much of the Workspaces' tint this view itself lays in hole {@code i}, 0 to 1. */
+    private float laidIn(int i) {
+        if (i < mWindowHoleCount) return mHoleNow[i * WorkspaceGround.HOLE_STRIDE + 5];
+        return mChromeSeesWindow ? 0f : chromeTintAlpha() / 255f;
+    }
+
     @RequiresApi(Build.VERSION_CODES.Q)
     private void recordAgain(@Nullable RenderNode node, @NonNull Shown shown) {
         if (node != null && node.hasDisplayList()) recordShown(node, shown);
@@ -1152,6 +1223,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         // picture holds has lost its list, and is recorded when the next asks (shownTo).
         recordAgain(mShownTint, Shown.TINT);
         recordAgain(mShownNone, Shown.NONE);
+        if (mOverWindows != null && mOverWindows.hasDisplayList()) recordOverWindows(mOverWindows);
     }
 
     /** Draws the strip with a bare window's glass as {@code shown} has it. */

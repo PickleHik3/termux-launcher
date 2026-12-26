@@ -60,8 +60,10 @@ public final class ChoiceMenu extends TextView {
         }
         setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(context, false,
             EditModeController.TOUCH_DP * density / 2f));
-        // Given less than its words (a long choice at a large font scale), the words shrink to fit.
+        // Given less than its words (a long choice at a large font scale), the words shrink to fit, and
+        // past the smallest size they end in "…", or the word that wraps would be missing unsaid.
         ChipFit.apply(this, 11, 14);
+        setEllipsize(TextUtils.TruncateAt.END);
         setOnClickListener(view -> open());
         sync();
     }

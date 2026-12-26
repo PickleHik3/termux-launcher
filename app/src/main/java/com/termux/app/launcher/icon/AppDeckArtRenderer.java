@@ -20,15 +20,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Renders one app's artwork into the App deck's circle and its reflection (see {@link AppDeckArt}).
+ * Renders one app's artwork into the App deck's icon and its reflection (see {@link AppDeckArt}).
  * Allocates freely, so it runs on the icon thread, once per app and density; whatever draws the
  * result pays a bitmap blit.
  *
  * <p>An adaptive icon is composed from its own layers: the background fills the circle and the
  * foreground is sized by its visual mass ({@link AppDeckGeometry#opticalScale}); the platform's
- * mask is not used, the circle is. A legacy icon is drawn the way {@link DockIconCache#normalize}
- * draws every icon, at the same 3.5% inset footprint with its own silhouette and no plate, then
- * cut to the circle.
+ * mask is not used, the circle is; one flattened through that mask already ({@link
+ * MaskedArtwork}) is cut to it. Any other icon (an icon pack's, a Linux app's, an old app's) is
+ * a finished picture in a shape of its own: it is drawn the way {@link DockIconCache#normalize}
+ * draws every icon, at the same 3.5% inset footprint, and keeps that shape, as on Home.
  */
 public final class AppDeckArtRenderer {
 
@@ -52,18 +53,23 @@ public final class AppDeckArtRenderer {
             Bitmap icon = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(icon);
             Drawable copy = drawingCopy(resources, src);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && copy instanceof AdaptiveIconDrawable) {
-                drawAdaptive(canvas, (AdaptiveIconDrawable) copy, d);
-            } else {
-                drawLegacy(canvas, copy, d);
+            boolean circle = isCircle(src);
+            if (copy instanceof AdaptiveIconDrawable) drawAdaptive(canvas, (AdaptiveIconDrawable) copy, d);
+            else drawLegacy(canvas, copy, d);
+            if (circle) {
+                cutToCircle(canvas, d);
+                drawEdgeHighlight(canvas, d, density);
             }
-            cutToCircle(canvas, d);
-            drawEdgeHighlight(canvas, d, density);
-            return new AppDeckArt(icon, renderReflection(icon, density, screenDensity));
+            Bitmap ownShadow = circle ? null : renderOwnShadow(icon, density);
+            return new AppDeckArt(icon, renderReflection(icon, density, screenDensity), ownShadow);
         } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
+    }
+
+    /** Whether {@code icon} is drawn as a circle: an adaptive one, flattened or not, whose shape is the phone's. */
+    public static boolean isCircle(@Nullable Drawable icon) {
+        return icon instanceof AdaptiveIconDrawable || MaskedArtwork.is(icon);
     }
 
     private static void drawAdaptive(@NonNull Canvas canvas, @NonNull AdaptiveIconDrawable icon,
@@ -213,6 +219,39 @@ public final class AppDeckArtRenderer {
             Math.max(1f, AppDeckGeometry.SHADOW_BLUR_DP * density), BlurMaskFilter.Blur.NORMAL));
         new Canvas(shadow).drawCircle(pad + d * 0.5f,
             pad + d * 0.5f + AppDeckGeometry.SHADOW_OFFSET_DP * density, d * 0.5f, paint);
+        return shadow;
+    }
+
+    /** The side of {@link #renderOwnShadow}'s bitmap: half the room {@link #renderShadow}'s takes. */
+    static int ownShadowPx(float density) {
+        return (AppDeckGeometry.diameterPx(density) + 2 * shadowPadPx(density) + 1) / 2;
+    }
+
+    /**
+     * {@link #renderShadow} for an icon in its own shape: the same blur and drop, cast by
+     * {@code icon}'s silhouette. One is held per app, so it holds only alpha and half the size.
+     */
+    @NonNull
+    private static Bitmap renderOwnShadow(@NonNull Bitmap icon, float density) {
+        int side = ownShadowPx(density);
+        float pad = shadowPadPx(density);
+        float scale = side / (icon.getWidth() + 2f * pad);
+        Bitmap half = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(half);
+        canvas.scale(scale, scale);
+        canvas.drawBitmap(icon, pad, pad + AppDeckGeometry.SHADOW_OFFSET_DP * density,
+            new Paint(Paint.FILTER_BITMAP_FLAG));
+        Paint blur = new Paint(Paint.ANTI_ALIAS_FLAG);
+        blur.setMaskFilter(new BlurMaskFilter(Math.max(1f, AppDeckGeometry.SHADOW_BLUR_DP * density * scale),
+            BlurMaskFilter.Blur.NORMAL));
+        int[] offset = new int[2];
+        Bitmap cast = half.extractAlpha(blur, offset);
+        Bitmap shadow = Bitmap.createBitmap(side, side, Bitmap.Config.ALPHA_8);
+        Paint faint = new Paint();
+        faint.setAlpha(Math.round(255 * AppDeckGeometry.SHADOW_ALPHA));
+        new Canvas(shadow).drawBitmap(cast, offset[0], offset[1], faint);
+        cast.recycle();
+        half.recycle();
         return shadow;
     }
 

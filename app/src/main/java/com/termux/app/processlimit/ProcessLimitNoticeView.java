@@ -56,6 +56,7 @@ public final class ProcessLimitNoticeView extends FrameLayout
         action1 = findViewById(R.id.process_limit_action_1);
         action2 = findViewById(R.id.process_limit_action_2);
         primary = findViewById(R.id.process_limit_action_primary);
+        this.<com.termux.app.notice.NoticeButtons>findViewById(R.id.process_limit_buttons).setFirstApart(true);
         setVisibility(GONE);
     }
 

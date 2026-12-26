@@ -7,10 +7,12 @@
     android:paddingTop="8dp"
     android:paddingBottom="8dp">
 
+    <!-- Takes the room a wrapped neighbour adds, so the row's values stay on one line. -->
     <TextView
         android:id="@+id/tai_override_key"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_weight="1"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 

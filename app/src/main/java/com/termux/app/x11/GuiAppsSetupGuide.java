@@ -317,13 +317,13 @@ public final class GuiAppsSetupGuide {
             launcher == null ? null : launcher.getLinuxDisplayBackend());
     }
 
-    /** Whether a display choice was ever written (by the Display row or this guide). */
+    /** Whether a display choice was ever written (by the Display row or this guide); one kept from before is none. */
     public static boolean displayStored(@NonNull Context context) {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences launcher =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         android.content.SharedPreferences store = launcher == null ? null : launcher.getSharedPreferences();
-        return store != null && store.contains(com.termux.shared.termux.settings.preferences
-            .TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND);
+        return store != null && !launcher.isLinuxDisplayKept() && store.contains(com.termux.shared.termux.settings
+            .preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND);
     }
 
     /**
@@ -336,11 +336,14 @@ public final class GuiAppsSetupGuide {
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         if (launcher == null) return;
         boolean wayland = display == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
-        // Set up Linux apps is where the missing pieces get installed: its own change offers nothing.
-        if (!displayStored(context) || chosenDisplay(context) != display) LinuxAppsMissingOffer.quietNextChange();
-        launcher.setLinuxDisplayBackend(wayland
-            ? com.termux.app.wayland.LinuxDisplayBackend.VALUE_WAYLAND
-            : com.termux.app.wayland.LinuxDisplayBackend.VALUE_X11);
+        String value = wayland ? com.termux.app.wayland.LinuxDisplayBackend.VALUE_WAYLAND
+            : com.termux.app.wayland.LinuxDisplayBackend.VALUE_X11;
+        // Set up Linux apps is where the missing pieces get installed: its own change offers nothing. Only a
+        // change is told, so one that stores what already stands leaves the next to be heard.
+        if (!value.equals(launcher.getSharedPreferences().getString(com.termux.shared.termux.settings.preferences
+            .TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND, null)))
+            LinuxAppsMissingOffer.quietNextChange();
+        launcher.setLinuxDisplayBackend(value);
         com.termux.app.wayland.WaylandAppRunner.shared(context).setWaylandChosen(wayland);
     }
 

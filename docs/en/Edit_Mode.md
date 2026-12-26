@@ -12,7 +12,7 @@ picker of 1.x.
 ## Open it
 <!-- asked: how do I open edit mode | I cannot find edit mode | open edit mode -->
 
-- Hold an empty spot on Home and tap **Edit**.
+- Touch and hold an empty area of Home and tap **Edit**.
 - Tap **Edit** in [Overview](Panes_Windows_And_Sessions.md#overview).
 - Press the leader key, then comma (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
 - **Settings → Keyboard & input → Dock layout** opens Edit Dock, and the Settings

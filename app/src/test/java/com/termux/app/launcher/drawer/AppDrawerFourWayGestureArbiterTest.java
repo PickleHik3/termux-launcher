@@ -7,7 +7,7 @@ public class AppDrawerFourWayGestureArbiterTest {
     @Test public void frozenEligibilityAndClaimsAreOneWayForEveryViewType() {
         for (AppDrawerViewType type : AppDrawerViewType.values()) {
             AppDrawerDragPolicy.FrozenDown down = new AppDrawerDragPolicy.FrozenDown(
-                type, true, true, true, "id");
+                type, true, true, "id");
             AppDrawerDragPolicy policy = new AppDrawerDragPolicy(down);
             boolean drag = policy.claim(AppDrawerDragPolicy.Claim.DRAG);
             assertTrue(drag);
@@ -23,12 +23,9 @@ public class AppDrawerFourWayGestureArbiterTest {
         }
     }
 
-    @Test public void searchAndInitiallyInactiveStreamsNeverBecomeEligible() {
-        AppDrawerDragPolicy search = new AppDrawerDragPolicy(new AppDrawerDragPolicy.FrozenDown(
-            AppDrawerViewType.VERTICAL, true, false, true, "id"));
+    @Test public void initiallyInactiveStreamsNeverBecomeEligible() {
         AppDrawerDragPolicy inactive = new AppDrawerDragPolicy(new AppDrawerDragPolicy.FrozenDown(
-            AppDrawerViewType.HORIZONTAL, false, true, true, "id"));
-        assertFalse(search.claim(AppDrawerDragPolicy.Claim.DRAG));
+            AppDrawerViewType.HORIZONTAL, false, true, "id"));
         assertFalse(inactive.claim(AppDrawerDragPolicy.Claim.DRAG));
     }
 }

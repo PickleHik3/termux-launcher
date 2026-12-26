@@ -16,16 +16,9 @@ This repository contains pinned, auditable recipes for both applications. They i
 ## Before building
 <!-- asked: how do I make my locally built program run first | the old version still opens instead of my new build | get build source code -->
 
-Make sure `~/.local/bin` is before `$PREFIX/bin` in your shell's `PATH` so the locally built
-Fastfetch wins over the Termux package:
-
-```sh
-mkdir -p ~/.local/bin
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Add the `export` line to `~/.bashrc`, `~/.zshrc`, or the equivalent file for your shell if it is not
-already present.
+The build goes into `~/.local/bin`, which new terminals search before `$PREFIX/bin`, so the locally
+built Fastfetch wins over the Termux package. If your shell's own startup file sets `PATH`, keep
+`~/.local/bin` first there.
 
 Clone the recipe repository if you do not already have its source tree:
 
