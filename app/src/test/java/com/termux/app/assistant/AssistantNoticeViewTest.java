@@ -42,4 +42,26 @@ public class AssistantNoticeViewTest {
         int toBody = body.getTop() + body.getBaseline() - title.getTop() - title.getLayout().getLineBaseline(1);
         assertTrue(inTitle + " between the title's lines, " + toBody + " to the text", inTitle < toBody);
     }
+
+    /** Two long names in large text take a line each, neither parted inside a word. */
+    @org.robolectric.annotation.Config(fontScale = 1.3f)
+    @Test public void aButtonKeepsItsNameOnOneLineInLargeText() {
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        AssistantNoticeView card = new AssistantNoticeView(activity, new AssistantUi.Palette());
+        card.show(new AssistantNoticeView.Content("Antworten brauchen ein Modell auf diesem Handy.",
+            "Gemma E2B ist das schnellere. WLAN empfohlen.", -1, false, "Modell wählen", () -> { },
+            "Herunterladen", () -> { }, true));
+        int width = Math.round(320 * activity.getResources().getDisplayMetrics().density);
+        card.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        card.layout(0, 0, width, card.getMeasuredHeight());
+
+        android.view.ViewGroup buttons = (android.view.ViewGroup) card.getChildAt(card.getChildCount() - 1);
+        for (int i = 0; i < buttons.getChildCount(); i++) {
+            TextView button = (TextView) buttons.getChildAt(i);
+            assertEquals(button.getText().toString(), 1, button.getLineCount());
+            assertTrue(button.getLeft() >= 0 && button.getRight() <= buttons.getWidth());
+        }
+    }
 }
