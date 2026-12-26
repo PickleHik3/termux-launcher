@@ -5041,6 +5041,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidateOutline();
     }
 
+    /** How much of what the card runs on below the bar the launcher's keyboard covers, 0 to 1. */
+    private float mFootCovered;
+
+    /** {@link #mFootCovered} on this frame, for the glass ({@link com.termux.app.chrome.GlassFoot}). */
+    public void setFootCovered(float covered) {
+        if (mFootCovered == covered) return;
+        mFootCovered = covered;
+        com.termux.app.chrome.GlassFoot.apply(getBackground(), 0, covered);
+    }
+
     /** The most the card runs on below the bar ({@link #setFootPx}), set once per reach. */
     public void setFootReachPx(int reachPx) {
         mFootReachPx = Math.max(0, reachPx);
@@ -5630,6 +5640,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     public void setBackground(@Nullable Drawable background) {
         super.setBackground(background);
+        if (mFootCovered > 0f) com.termux.app.chrome.GlassFoot.apply(background, 0, mFootCovered);
         syncGlassTop();
     }
 

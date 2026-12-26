@@ -25,21 +25,19 @@ public final class AppDrawerDragPolicy {
     public static final class FrozenDown {
         public final AppDrawerViewType viewType;
         public final boolean interactive;
-        public final boolean emptyQuery;
         public final boolean eligibleCell;
         public final String stableId;
 
-        public FrozenDown(AppDrawerViewType viewType, boolean interactive, boolean emptyQuery,
-                          boolean eligibleCell, String stableId) {
+        public FrozenDown(AppDrawerViewType viewType, boolean interactive, boolean eligibleCell,
+                          String stableId) {
             this.viewType = viewType;
             this.interactive = interactive;
-            this.emptyQuery = emptyQuery;
             this.eligibleCell = eligibleCell;
             this.stableId = stableId;
         }
 
         public boolean dragEligible() {
-            return interactive && emptyQuery && eligibleCell && stableId != null;
+            return interactive && eligibleCell && stableId != null;
         }
     }
 

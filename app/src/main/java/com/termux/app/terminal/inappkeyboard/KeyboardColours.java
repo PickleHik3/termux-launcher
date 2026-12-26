@@ -198,7 +198,7 @@ public final class KeyboardColours {
         mHost.wear(next, fades);
         float shareTo = next == null ? 0f : 1f;
         // From glass the bed comes in its own colour, and to glass it goes in the one it had.
-        int bedTo = next == null ? mBed : next.bed;
+        int bedTo = next == null ? mBed : next.bedLaid();
         int edgeTo = next == null ? mEdge : next.edge;
         float shareFrom = mShare;
         int bedFrom = shareFrom > 0f ? mBed : bedTo;
