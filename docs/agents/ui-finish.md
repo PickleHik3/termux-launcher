@@ -8,11 +8,9 @@ tacked on; the developer had to say so twice.
 
 ## 1. Before building
 
-A new page, flow, illustration or film starts as a mock-up the developer has said yes to, unless they
-handed you the design: a `/lavish` page, moving where the motion is the point. A yes to a choice about
-it (which page, which order) is not a yes to how it looks. The case to remember: setup's first redesign
-was built on four such choices and half of it was thrown away the same day; the second was built from a
-mock-up, and only its words changed.
+A new page, flow, illustration or film starts as a mock-up (a `/lavish` page, moving where motion is the
+point) the developer has said yes to, unless they handed you the design. A yes to a choice about it is not
+a yes to how it looks.
 
 Open the screen the change lands on, and its nearest sibling, and write down what they use: gutter,
 gaps, corner, text size, icon size, how selected and disabled look. Use those values and views.
