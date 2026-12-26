@@ -95,10 +95,10 @@ public class DeckArtFeedTest {
     private static AppDeckArt newArt(int height) {
         try {
             java.lang.reflect.Constructor<AppDeckArt> make =
-                AppDeckArt.class.getDeclaredConstructor(Bitmap.class, Bitmap.class);
+                AppDeckArt.class.getDeclaredConstructor(Bitmap.class, Bitmap.class, Bitmap.class);
             make.setAccessible(true);
             return make.newInstance(Bitmap.createBitmap(10, height, Bitmap.Config.ARGB_8888),
-                Bitmap.createBitmap(10, height, Bitmap.Config.ARGB_8888));
+                Bitmap.createBitmap(10, height, Bitmap.Config.ARGB_8888), null);
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }

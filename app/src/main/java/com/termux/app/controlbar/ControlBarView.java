@@ -6672,8 +6672,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * The match Enter opens is ringed in the accent, round its icon as drawn and inside the row's
-     * band ({@link SearchMatchRing}). The deck draws every icon in one circle, so the ring follows
-     * it; a flat row's icons come as they are, so its ring is a rounded square round their box.
+     * band ({@link SearchMatchRing}). The ring follows the circle the deck draws; an icon that comes in
+     * its own shape there, and a flat row's icons, have a rounded square round their box.
      */
     private void drawSearchFocus(@NonNull Canvas canvas) {
         int local = mSearchFocus - mPinnedFirst;
@@ -6684,7 +6684,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             float size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
             mRingIcon.set(cell.centerX() - size / 2f, cell.centerY() - size / 2f,
                 cell.centerX() + size / 2f, cell.centerY() + size / 2f);
-            corner = size / 2f;
+            corner = com.termux.app.launcher.icon.AppDeckArtRenderer.isCircle(mPinned.get(mSearchFocus).icon)
+                ? size / 2f : size * SearchMatchRing.BOX_CORNER_SHARE;
             mDeck.rowBand(local, dp(AppDeckLayout.BORDER_DP), mRingBand);
         } else {
             float size = Math.round(dp(ToolDrawer.PINNED_ICON_DP));
