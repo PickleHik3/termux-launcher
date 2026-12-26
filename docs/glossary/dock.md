@@ -4,7 +4,7 @@ Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
 **App deck**:
 The inset glass plane in the **control bar** on Home that holds the pinned apps, with their reflections on it.
-An adaptive icon is drawn there as a circle; any other icon (an icon pack's, a Linux app's) keeps its own shape.
+An adaptive icon, an icon pack's too, is drawn there as a circle; one that comes as a picture (most icon packs', a Linux app's) keeps its own shape.
 _Avoid_: dock, apps row, tray
 
 **App page**:
