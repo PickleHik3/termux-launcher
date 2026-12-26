@@ -2998,7 +2998,7 @@
     <string name="help_topic_stats_aliases">cpu, memory, ram, gpu, weather, battery, clock, now playing, notifications, status item, status items, status bar, readings</string>
 
     <!-- Help centre: Apps and widgets. -->
-    <string name="help_topic_dock_step1">Swipe up on empty Home for all your apps.</string>
+    <string name="help_topic_dock_step1">Swipe up on an empty area of Home for all your apps.</string>
     <string name="help_topic_dock_step2">Press Home to come back from an app, if the launcher is your home app.</string>
     <string name="help_topic_dock_step3">Otherwise come back through Android\'s recent apps.</string>
     <string name="help_topic_dock_back">Press Home, or use Android\'s recent apps, to come back.</string>

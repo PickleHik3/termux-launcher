@@ -2740,7 +2740,7 @@
     <string name="help_topic_palette_back">Appuyez hors de la palette pour la fermer.</string>
     <string name="help_topic_palette_aliases">palette, commandes, actions, trouver une action, exécuter</string>
     <string name="help_topic_stats_aliases">cpu, mémoire, ram, gpu, météo, batterie, horloge, lecture en cours, notifications, élément d’état, éléments d’état, barre d’état, mesures</string>
-    <string name="help_topic_dock_step1">Balayez vers le haut sur l’accueil vide pour toutes vos applis.</string>
+    <string name="help_topic_dock_step1">Balayez vers le haut une partie vide de l’accueil pour toutes vos applis.</string>
     <string name="help_topic_dock_step2">Appuyez sur le bouton d’accueil pour revenir d’une appli, si le lanceur est votre appli d’accueil.</string>
     <string name="help_topic_dock_step3">Sinon, revenez par les applis récentes d’Android.</string>
     <string name="help_topic_dock_back">Appuyez sur le bouton d’accueil, ou utilisez les applis récentes d’Android, pour revenir.</string>

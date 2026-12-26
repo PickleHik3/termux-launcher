@@ -2740,7 +2740,7 @@
     <string name="help_topic_palette_back">Toque fora da paleta para fechá-la.</string>
     <string name="help_topic_palette_aliases">paleta, comandos, ações, buscar ação, executar</string>
     <string name="help_topic_stats_aliases">cpu, memória, ram, gpu, clima, tempo, bateria, relógio, tocando agora, notificações, item de status, itens de status, barra de status, leituras</string>
-    <string name="help_topic_dock_step1">Deslize para cima em um ponto vazio do Início para ver todos os apps.</string>
+    <string name="help_topic_dock_step1">Deslize para cima em uma parte vazia do Início para ver todos os apps.</string>
     <string name="help_topic_dock_step2">Aperte o botão de início para voltar de um app, se o launcher for seu app de início.</string>
     <string name="help_topic_dock_step3">Senão, volte pelos apps recentes do Android.</string>
     <string name="help_topic_dock_back">Aperte o botão de início ou use os apps recentes do Android para voltar.</string>

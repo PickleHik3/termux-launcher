@@ -30,7 +30,7 @@
     <string name="settings_home_labels_title">Rótulos</string>
     <string name="settings_home_labels_summary">Mostra os nomes sob os ícones e as pastas do Início.</string>
     <string name="settings_home_layout_locked_summary">Evita mover ícones e widgets sem querer. Os toques ainda os abrem.</string>
-    <string name="home_layout_locked_refusal">O Início está travado. Toque em uma parte vazia e segure para destravar.</string>
+    <string name="home_layout_locked_refusal">O Início está travado. Segure uma parte vazia para destravar.</string>
     <string name="home_layout_locked_refusal_editing">O Início está travado. Destrave em Configurações › Início.</string>
     <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Excluir todos os chats</string>
