@@ -17,7 +17,7 @@ fact-checked with the rest. -->
 - On Wayland Display, a Linux app no longer pulls you back after you go Home, and Firefox stops flickering in small windows
 - Hold an empty area of the Dock to open Overview
 - Hold an app in the drawer's search results and drag it to Home or the Dock
-- New installs open Linux apps on Wayland Display, each in its own window (Android 13 and later, not on Nix)
+- New installs open Linux apps on Wayland Display, each in its own window (Android 13 and later, not on Nix or VAJ)
 - The Guide link opens a new guide, in pictures and short clips
 - Performance and bug fixes
 
@@ -40,7 +40,7 @@ Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the lo
 - Help shows the command, to run from a computer, that stops Android 12 and 13 from ending Linux apps, ready to copy.
 
 ### Changes
-- New installs on Android 13 and later open Linux apps on Wayland Display, except on the Nix edition. Yours stay on the display they use now.
+- New installs on Android 13 and later open Linux apps on Wayland Display, except on the Nix and VAJ editions. Yours stay on the display they use now.
 - On Wayland Display, a Linux app no longer pulls you back once you have gone Home while it starts, and one in a saved Workspace no longer takes you there; a notice says when one you opened is ready, and a tap goes there.
 - A new install's Dock no longer includes the Terminal icon.
 - Help, setup and the example files no longer link to the old documentation pages; the Guide replaces them.
@@ -168,4 +168,4 @@ These may change or be dropped before they reach a stable release.
 - Trmx: the store does not have Claude Code, Codex, opencode, dawn, fastfetch or terminal-browser for it yet, nor the sound and graphics add-ons for Linux apps.
 - Nix: setup does not offer Linux apps; add them with nix. New installs keep opening them on X11 Display.
 - Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of the fixes since. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.14.
-- VAJ: nothing exclusive in this drop.
+- VAJ: new installs keep opening Linux apps on X11 Display.
