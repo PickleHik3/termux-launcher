@@ -529,6 +529,25 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertFalse(mActivity.isMouseMode());
     }
 
+    /** Emulator 12-26: turning the phone rebuilds the keyboard, and the touchpad in its frame did not come back. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadIsThereAfterTheKeyboardIsRebuiltForATurn() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        com.termux.app.x11.DisplayTouchpadSeat seat = ReflectionHelpers.getField(mActivity, "mTouchpadSeat");
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertNotNull(seat.touchpad());
+
+        // It goes back on a post, and a view outside a window runs none.
+        Robolectric.buildActivity(android.app.Activity.class).setup().get().getWindowManager().addView(
+            mActivity.getWindow().getDecorView(), new android.view.WindowManager.LayoutParams());
+        mController.onConfigurationChanged(mActivity.getResources().getConfiguration());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertNotNull(seat.touchpad());
+    }
+
     /** Emulator 12-26: pulled down by its handle, the touchpad was still on, so the next press only turned it off. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test

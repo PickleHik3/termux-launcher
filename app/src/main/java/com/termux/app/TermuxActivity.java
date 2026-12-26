@@ -13917,12 +13917,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // their height now, or the first swipe up lays them out as it goes.
             mGeometry.request(GeometryScheduler.Reason.KEYBOARD, GeometryScheduler.ResizePolicy.NONE);
             keyboardView.setAlpha(1f);
-            // A fresh keyboard view drops the touchpad that was over the old one; put it back.
-            if (mTouchpadSeat.touchpad() != null) {
-                mTouchpadSeat.setTouchpad(null);
-                mTouchpad.releaseDisplayTouchpadWait();
-                host.post(mTouchpad::syncDisplayTouchpad);
-            }
+            // A fresh keyboard view drops the touchpad that was over the old one; put it back. After
+            // a turn the old view went first, and the touchpad with it: ask whose frame it is.
+            mTouchpadSeat.setTouchpad(null);
+            mTouchpad.releaseDisplayTouchpadWait();
+            if (mTouchpad.isDisplayTouchpadFrame()) host.post(mTouchpad::syncDisplayTouchpad);
         }
 
         @Override
