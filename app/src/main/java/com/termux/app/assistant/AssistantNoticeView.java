@@ -144,6 +144,9 @@ final class AssistantNoticeView extends LinearLayout {
             AssistantUi.dp(this, 20)));
         AssistantUi.label(title, ink);
         AssistantUi.bodySmall(body, inkVariant);
+        // The type's leading would part a two-line title more than the title and the text under it.
+        title.setLineSpacing(0f, 1f);
+        body.setLineSpacing(0f, 1f);
         AssistantUi.setText(title, content.title);
         AssistantUi.setVisible(body, !content.body.isEmpty());
         AssistantUi.setText(body, content.body);
