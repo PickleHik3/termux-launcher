@@ -71,6 +71,8 @@ is the one on `main`, `nix-edition`, `io-vaj-package` and `trmx-edition`, or the
    other release without the developer's say. Number 1 also covers the one-look model (ADR 0031):
    the first drop that carries it must carry 1 unreleased; if a release carrying 1 ships first,
    raise it to 2 with that drop.
+   **Also for 2.0.0 only**, the README gives the Trmx edition its first stable Obtainium link
+   (`obt-trmx`, made from `obt-nix`), in both tables, and drops the lines that call it pre-release only.
 3. Per edition (see `Release v1.0.1 (merge dev into io-vaj-package)` then `release: vaj-v1.0.1`):
    merge `dev`; set `versionName` to the plain `X.Y.Z` in a `release:` commit; push; tag;
    `gh release create <tag> --draft --notes-file <file>` (never `--prerelease` on a stable); the
