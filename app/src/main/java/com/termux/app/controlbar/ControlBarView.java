@@ -8236,6 +8236,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private final float[] mAnchorOutline = new float[4];
 
+    /**
+     * The bar on screen as it is drawn now, shrunk with edit mode's miniature where that holds it;
+     * null while it does not show.
+     */
+    @Nullable
+    Rect drawnOnScreen() {
+        if (!isShown() || getAlpha() == 0f || getWidth() <= 0 || getHeight() <= 0) return null;
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        float scale = 1f;
+        for (android.view.ViewParent up = getParent(); up instanceof View; up = up.getParent()) {
+            scale *= ((View) up).getScaleY();
+        }
+        return new Rect(at[0], at[1] + Math.round(drawnTopPx() * scale),
+            at[0] + Math.round(getWidth() * scale), at[1] + Math.round(getHeight() * scale));
+    }
+
     /** Whether a finger at ({@code rawX}, {@code rawY}) on screen is on the bar as it is drawn now. */
     boolean isUnder(float rawX, float rawY) {
         if (!isShown() || getWidth() <= 0 || getHeight() <= 0) return false;

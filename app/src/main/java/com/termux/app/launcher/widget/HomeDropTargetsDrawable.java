@@ -25,9 +25,8 @@ import java.util.List;
 
 /**
  * The Remove and Uninstall pills drawn while a Home icon is dragged. They hang in the window's
- * overlay, over the status chrome, so they can sit in the band at the top of the screen that the
- * Home page does not reach; the overlay takes no touches, and the controller hit-tests the finger
- * itself ({@link HomeDropTargets#hit}).
+ * overlay, over the page and whatever else stands just above the Dock; the overlay takes no
+ * touches, and the controller hit-tests the finger itself ({@link HomeDropTargets#hit}).
  *
  * <p>Dumb on purpose: everything is measured and placed once when the drag shows them, and a frame
  * only draws what was placed. The hovered pill takes the theme's error colour; the rest wear the

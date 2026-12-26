@@ -396,6 +396,46 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         cancelPress(mSettings);
     }
 
+    /** How far past the bin's own button a carried widget still counts as over it, in dp. */
+    private static final int BIN_SLOP_DP = 12;
+    /** The bin grows under a carried widget until its disc fills the room its button has, and no more. */
+    private static final float BIN_HOT_SCALE =
+        (EditGlyphButton.CIRCLE_DP + 2f * EditGlyphButton.GAP_DP) / EditGlyphButton.CIRCLE_DP;
+    private static final long BIN_HOT_MS = 120L;
+    private final int[] mBinAt = new int[2];
+    private boolean mBinHot;
+
+    /** Whether a widget carried by a finger at ({@code rawX}, {@code rawY}) on screen is over the bin. */
+    public boolean isOverBin(float rawX, float rawY) {
+        if (!mBin.isShown() || mBin.getWidth() <= 0) return false;
+        mBin.getLocationOnScreen(mBinAt);
+        int slop = dp(getResources().getDisplayMetrics().density, BIN_SLOP_DP);
+        // Read off its middle, which stays put while the bin grows.
+        float x = mBinAt[0] + mBin.getWidth() * mBin.getScaleX() / 2f;
+        float y = mBinAt[1] + mBin.getHeight() * mBin.getScaleY() / 2f;
+        return Math.abs(rawX - x) <= mBin.getWidth() / 2f + slop
+            && Math.abs(rawY - y) <= mBin.getHeight() / 2f + slop;
+    }
+
+    /** The bin lit while a carried widget is over it: letting go there removes the widget. */
+    public void lightBin(boolean lit, boolean animate) {
+        if (mBinHot == lit) return;
+        mBinHot = lit;
+        if (lit) {
+            mBin.hot(MaterialColors.getColor(getContext(), androidx.appcompat.R.attr.colorError, 0xFFB3261E),
+                MaterialColors.getColor(getContext(), com.google.android.material.R.attr.colorOnError, 0xFFFFFFFF));
+        } else {
+            mBin.dim(true);
+        }
+        float scale = lit ? BIN_HOT_SCALE : 1f;
+        mBin.animate().cancel();
+        if (animate) mBin.animate().scaleX(scale).scaleY(scale).setDuration(BIN_HOT_MS).start();
+        else {
+            mBin.setScaleX(scale);
+            mBin.setScaleY(scale);
+        }
+    }
+
     private static void cancelPress(@NonNull View view) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent cancel = android.view.MotionEvent.obtain(now, now,

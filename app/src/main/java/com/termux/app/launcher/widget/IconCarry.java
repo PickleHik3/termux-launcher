@@ -46,6 +46,8 @@ public final class IconCarry {
         default boolean dropOnDock(float rawX, float rawY) { return false; }
         /** What the terminal is wearing, for the targets to wear the notice pill's dress. */
         @Nullable default TerminalDress.Source targetDress() { return null; }
+        /** The Dock, which the targets stand just above; null for the window's foot. */
+        @Nullable default LiftOverlay.Place targetPlace() { return null; }
         /** Let go over a target. */
         default void onTarget(@NonNull HomeDropTargets.Target target) { }
         /** Put down on a Home page. */
@@ -120,7 +122,8 @@ public final class IconCarry {
     public boolean begin(@NonNull Drawable picture, int sizePx, float dx, float dy, float rawX,
                          float rawY) {
         if (!targets.isEmpty()) {
-            layout = overlay.showTargets(targets, host.targetDress(), !host.reducedMotion());
+            layout = overlay.showTargets(targets, host.targetDress(), host.targetPlace(),
+                !host.reducedMotion());
         }
         if (!overlay.carry(ownCopy(picture), sizePx, sizePx, dx, dy, rawX, rawY)) {
             overlay.release();

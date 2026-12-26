@@ -48,7 +48,7 @@ public class DeckFolderReorderTest {
             @Override public void onMark(int index) { }
             @Override public void onTool(@NonNull ControlBarTool tool) { }
             @Override public void onPinnedApp(int index) { }
-        }), () -> { });
+        }), () -> { }, null);
     }
 
     @Test public void theOrderShownIsTheOrderKeptAroundHiddenApps() {

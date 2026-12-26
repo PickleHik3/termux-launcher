@@ -23130,12 +23130,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPaneWallController.widgetsPage().applyWidgetEditing(editing);
                     }
                     mTerminalWidgets.onWidgetEditing(editing);
-                    // The dock stays, dimmed: the widgets are the subject while they are edited.
-                    View dock = mControlBar == null ? null : mControlBar.view();
-                    if (dock != null) {
-                        dock.setAlpha(editing
-                            ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
-                    }
+                    if (mControlBar != null) mControlBar.setWidgetEditing(editing);
                 }
                 // A Terminal widget whose shell is busy asks before it goes, as a window does.
                 @Override public void confirmWidgetRemoval(int appWidgetId, @NonNull Runnable remove) {
@@ -23212,6 +23207,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override @Nullable public TerminalDress.Source homeDropTargetDress() {
                     return terminalDressSource();
+                }
+                @Override @Nullable public com.termux.app.launcher.widget.LiftOverlay.Place dropTargetPlace() {
+                    return mControlBar == null ? null : mControlBar.dropTargetPlace();
                 }
                 // A Home icon dragged onto the dock goes into its pinned row.
                 @Override public boolean multiPickOn() { return true; }
@@ -25900,13 +25898,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // A sheet of the bar (quick reply, a window's menu, a card) holds it too, and
                     // so do the letters: a held one's app is named where the card stands.
                     // A page on its way in too: a hint comes to Home once Home stands.
-                    return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen()
+                    return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen() || bar.isRoomAboveTaken()
                         || azEngine().gestureActive() || com.termux.app.setup.practice.PracticeCoach.isOn()
                         || mTilingDesktop != null && mTilingDesktop.pagesAreMoving();
                 }
-                @Override public boolean canSlide() {
-                    return !bar.form().isRail() && bar.markCount() > 1;
-                }
+                @Override public boolean canSlide() { return !bar.form().isRail() && bar.markCount() > 1; }
                 @Override public boolean homeAppDue() {
                     return mHomeAppOffer.due(isDefaultHomeApp(),
                         com.termux.app.settings.UseAsSetting.read(TermuxActivity.this));
@@ -25963,6 +25959,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onSheetOpened() {
                 if (mFirstRunTips != null) mFirstRunTips.refresh();
             }
+            @Override public void onRoomAboveChanged() { onSheetOpened(); if (mSetupCard != null) mSetupCard.placeSoon(); }
             @Override public void onPlaceTapped(boolean up) {
                 if (mFirstRunTips == null || !mFirstRunTips.onSwipeableTap()) return;
                 com.termux.app.notice.AppNotice.show(TermuxActivity.this,
@@ -26017,7 +26014,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public boolean homeInFront() { return bar.homeInFront(); }
                     @Override public boolean away() {
                         return bar.isFullScreen() || aiPagePlace().inFront()
-                            || bar.homeInFront() && (mSheets.isCommandPaletteOpen() || mEditMode.isOpen());
+                            || bar.homeInFront() && (mSheets.isCommandPaletteOpen() || mEditMode.isOpen() || bar.isRoomAboveTaken());
                     }
                     @Override public boolean topRoom(@NonNull Rect out) {
                         return bar.topBarRoom(out, mSetupCard == null ? null : mSetupCard::placeSoon);

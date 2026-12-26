@@ -87,12 +87,13 @@ row puts it back. Bare widgets, Glance, app widgets and a widget whose Glass is 
 glass to change, so they show no slider.
 
 ## Move, resize and remove
-<!-- asked: how do I resize a widget on the screen? | I dragged a widget but it will not shrink | resize move delete widget -->
+<!-- asked: how do I resize a widget on the screen? | I dragged a widget but it will not shrink | resize move delete widget | how do I remove a widget from Home -->
 
 **Hold a widget** to pick it up where it stands, without opening edit mode:
 
 - drag it to move it; widgets in the way slide aside into free space;
 - drag its handles to resize it;
+- drop it on the bin in the bar to remove it; the notice that follows brings it back with a tap;
 - a bar offers **Add widget**, the grid, the widget's settings, a bin, **Undo**, **Revert** and
   **Done**.
 

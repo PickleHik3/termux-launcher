@@ -629,6 +629,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** A sheet of the bar (quick reply, a pane's menu, a reading's card) came up. */
         default void onSheetOpened() {
         }
+
+        /** {@link ControlBar#isRoomAboveTaken} changed. */
+        default void onRoomAboveChanged() {
+        }
     }
 
     private void sheetOpened() {
@@ -806,7 +810,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.navigationLook.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAVIGATION_LOOK);
         mFeed.notes.keep(DockNotes.EMPTY);
         mFeed.dockWeather.keep(DockWeather.NONE);
-        mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
+        mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps, mDropTargetPlace);
         mView.setFrequentTiles(this::frequentTile);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
         // A pill brings its pane back: focusing a minimised pane shows it, on Home's page too.
@@ -924,6 +928,53 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether a minimised pane's pill is waiting above the bar. */
     public boolean pillsShown() {
         return mPills.hasPills();
+    }
+
+    /**
+     * Where an icon's Remove and Uninstall stand: just above the Dock as it is drawn now, and the
+     * minimised panes' pills over it.
+     */
+    private final com.termux.app.launcher.widget.LiftOverlay.Place mDropTargetPlace =
+        new com.termux.app.launcher.widget.LiftOverlay.Place() {
+            @Nullable @Override public android.graphics.Rect onScreen() {
+                android.graphics.Rect box = mView.drawnOnScreen();
+                if (box == null || !mPills.isShown() || mView.form().isRail()) return box;
+                int[] at = new int[2];
+                mPills.getLocationOnScreen(at);
+                box.top = Math.min(box.top, at[1]);
+                return box;
+            }
+
+            @Override public void onTargets(boolean up) {
+                if (mDropTargetsUp == up) return;
+                mDropTargetsUp = up;
+                if (mWatch != null) mWatch.onRoomAboveChanged();
+            }
+        };
+
+    private boolean mDropTargetsUp;
+
+    @NonNull
+    public com.termux.app.launcher.widget.LiftOverlay.Place dropTargetPlace() {
+        return mDropTargetPlace;
+    }
+
+    private boolean mWidgetEditing;
+
+    /** A Home widget is being edited: the Dock stays, dimmed, as the widgets are the subject. */
+    public void setWidgetEditing(boolean editing) {
+        mView.setAlpha(editing ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
+        if (mWidgetEditing == editing) return;
+        mWidgetEditing = editing;
+        if (mWatch != null) mWatch.onRoomAboveChanged();
+    }
+
+    /**
+     * Whether an icon or a widget is being carried where a hint would stand over the Dock: Remove
+     * and Uninstall are up there, or a widget is on its way to the edit bar's bin.
+     */
+    public boolean isRoomAboveTaken() {
+        return mDropTargetsUp || mWidgetEditing;
     }
 
     /** Runs when {@link #pillsShown} changed. */

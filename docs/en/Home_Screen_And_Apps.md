@@ -50,6 +50,8 @@ off.
   another page. Several apps can be picked at once.
 - **Make a folder**: in edit mode, rest one icon on another. Folders can be carried between Home
   and the Dock.
+- **Remove an icon**: hold it, then drag it onto **Remove**, just above the Dock. The notice that
+  follows brings it back with a tap. **Uninstall** stands beside it for apps you installed.
 - An app you uninstall leaves Home by itself.
 
 **Settings → Home → Icons and labels** holds **Labels**, **Label size**, **Two-line labels**,

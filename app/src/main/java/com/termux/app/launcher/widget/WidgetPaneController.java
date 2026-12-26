@@ -198,6 +198,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * where there is none. What is put there moves: it leaves Home.
          */
         @Nullable default ItemTarget dockTarget() { return null; }
+        /** The Dock, which the Remove and Uninstall targets stand just above; null for the window's foot. */
+        @Nullable default LiftOverlay.Place dropTargetPlace() { return null; }
         /**
          * Whether a second finger's tap adds Home items to a carry (a multi-pick,
          * {@link HomeMultiPick}): Trmx's Home only; v1 keeps its single carry.
@@ -872,6 +874,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setOnDragListener(null);
         pane.setDragPager(null);
         pane.removeCallbacks(edgeFlip);
+        pane.removeCallbacks(giveBackRemoved);
+        widgets.giveBackRemoved();
         widgets.setListener(null); catalog.cancel();
     }
 
@@ -2001,7 +2005,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         if (refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
         if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
-        host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
+        host.confirmWidgetRemoval(appWidgetId, () -> takeOffHome(appWidgetId, null, true));
         return true;
     }
 
@@ -2733,6 +2737,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          */
         boolean targetsShown;
         int dropTarget = -1;
+        /** The dragged item is over the edit bar's bin, which takes it off Home when let go. */
+        boolean overBin;
         /** The dragged app icon is over the dock, which has opened a gap for it. */
         boolean overDock;
         /** What the dock is shown while this drag hovers it ({@link #dragPayload}), and for what. */
@@ -3010,14 +3016,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * The edit bar's bin. Only this widget goes: its ID is handed back to Android, and the
+     * The edit bar's bin, tapped. Only this widget goes, with the Undo a drop on the bin gives; the
      * provider's app and its data are left alone.
      */
     private void removeSelectedWidget() {
         if (edit == null) return;
         int appWidgetId = edit.appWidgetId;
         exitEditMode();
-        host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
+        host.confirmWidgetRemoval(appWidgetId, () -> takeOffHome(appWidgetId, null, true));
     }
 
     private final WidgetEditOverlayView.Listener overlayListener =
@@ -3201,6 +3207,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void exitEditMode(boolean releaseDragLayer) {
         pane.removeCallbacks(edgeFlip);
         clearMergeTarget();
+        setOverBin(false, false);
         hideDropTargets();
         leaveDock();
         endStack();
@@ -3270,8 +3277,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /**
      * Puts every widget still here back where {@code snapshot} had it, pages and all, and draws the
      * page again (which brings an open session's chrome back at its widget's new bounds). A widget
-     * dropped in the bin does not come back: it was handed to Android the moment it was dropped,
-     * and nothing here still holds it.
+     * dropped in the bin does not come back with it: its own notice offers that.
      */
     private boolean restoreLayout(@NonNull EditSnapshot snapshot, boolean hold) {
         return restoreLayout(snapshot, snapshot, false, hold);
@@ -3458,6 +3464,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.moveCandidate = null;
         edit.targetsShown = false;
         edit.dropTarget = -1;
+        setOverBin(false, false);
         edit.turn.start(record.page, rawX);
         edit.lastRawX = rawX;
         edit.lastRawY = rawY;
@@ -3499,6 +3506,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             cell.setTranslationZ(dp(8));
         }
         placeCarried(rawX, rawY);
+        if (overBin(rawX, rawY)) {
+            leaveDock();
+            return;
+        }
         if (overDropTarget(record, rawX, rawY)) {
             leaveDock();
             return;
@@ -3839,7 +3850,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         syncNewPageCue(null);
         int over = edit.dropTarget;
         List<HomeDropTargets.Target> targets = dropKinds;
+        boolean binned = edit.overBin && !canceled;
+        setOverBin(false, !binned);
         hideDropTargets();
+        if (binned) {
+            dropInBin();
+            return;
+        }
         if (!canceled && targets != null && over >= 0 && over < targets.size()) {
             dropOnTarget(targets.get(over));
             return;
@@ -4278,8 +4295,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * Puts the targets up just under the system bar: Remove, and Uninstall for an app that can be
-     * uninstalled. Measured and placed once here; the drag only hit-tests them.
+     * Puts the targets up just above the Dock (or the edit bar, while that covers it): Remove, and
+     * Uninstall for an app that can be uninstalled. Measured and placed once here; the drag only
+     * hit-tests them.
      */
     private void showDropTargets(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
         LiftOverlay overlay = liftOverlay;
@@ -4290,7 +4308,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         List<HomeDropTargets.Target> kinds = LiftDropPolicy.targetsFor(record.isFolder()
             ? LiftDropPolicy.Item.HOME_FOLDER : LiftDropPolicy.Item.HOME_APP, canUninstall(record));
         HomeDropTargets.Layout layout = overlay.showTargets(kinds,
-            host.homeDropTargetDress(), !host.reducedMotion());
+            host.homeDropTargetDress(), targetPlace, !host.reducedMotion());
         if (layout == null) return;
         dropLayout = layout;
         dropKinds = kinds;
@@ -4299,9 +4317,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * The dragged icon, while the targets are up: a picture of its cell drawn in the same overlay,
-     * over the pills, so it can travel up into the status chrome's band. The page clips its own
-     * cells (and the status bar is drawn over the page), so the icon in the grid is hidden for as
-     * long as the picture stands in for it. One cell's pixels, let go with the targets.
+     * over the pills and the Dock. The page clips its own cells (and the Dock and the status bar are
+     * drawn over the page), so the icon in the grid is hidden for as long as the picture stands in
+     * for it. One cell's pixels, let go with the targets.
      */
     private void carryInOverlay(@NonNull LiftOverlay overlay, float rawX, float rawY) {
         if (edit == null) return;
@@ -4377,6 +4395,97 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private boolean canUninstall(@NonNull LauncherWidgetRecord record) {
         return record.isApp() && LiftOverlay.canUninstall(pane.getContext(), record.appRef());
+    }
+
+    /** What the targets stand above: the Dock, or the edit bar while that is up over it. */
+    private final LiftOverlay.Place targetPlace = new LiftOverlay.Place() {
+        @Nullable @Override public Rect onScreen() {
+            LiftOverlay.Place place = host.dropTargetPlace();
+            Rect dock = place == null ? null : place.onScreen();
+            WidgetPaneView.WidgetBin bin = editModeVisit ? null : pane.widgetBin();
+            int barTop = bin == null ? Integer.MAX_VALUE : bin.barTopOnScreen();
+            if (barTop == Integer.MAX_VALUE) return dock;
+            // Beside a Dock on a side the bar is what stands under them.
+            if (dock != null && dock.width() >= dock.height()) barTop = Math.min(barTop, dock.top);
+            int[] at = new int[2];
+            pane.getLocationOnScreen(at);
+            return new Rect(at[0], barTop, at[0] + pane.getWidth(), barTop + 1);
+        }
+
+        @Override public void onTargets(boolean up) {
+            LiftOverlay.Place place = host.dropTargetPlace();
+            if (place != null) place.onTargets(up);
+        }
+    };
+
+    /**
+     * Whether the dragged item is over the edit bar's bin: while it is, nothing on the page is on
+     * offer and the item goes into the bin (it shrinks and fades, so the lit bin shows), to come
+     * back when the finger leaves. Edit mode's own visit has no such bar.
+     */
+    private boolean overBin(float rawX, float rawY) {
+        WidgetPaneView.WidgetBin bin = editModeVisit || iconLiftSession || stack != null ? null
+            : pane.widgetBin();
+        boolean over = bin != null && bin.isOver(rawX, rawY);
+        if (over == edit.overBin) return over;
+        setOverBin(over, true);
+        if (!over) return false;
+        Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
+        edit.dropTarget = -1;
+        if (liftOverlay != null) liftOverlay.highlight(-1);
+        stopPageOffers();
+        return true;
+    }
+
+    /** How small a carried widget gets as it goes into the bin, and how long that takes. */
+    private static final float IN_BIN_SCALE = 0.4f;
+    private static final long IN_BIN_MS = 120L;
+
+    private void setOverBin(boolean over, boolean animate) {
+        if (edit == null || edit.overBin == over) return;
+        edit.overBin = over;
+        boolean moves = animate && !host.reducedMotion();
+        WidgetPaneView.WidgetBin bin = pane.widgetBin();
+        if (bin != null) bin.light(over, moves);
+        if (edit.lifted) {
+            // Off its page the widget is the drag layer's picture, which the window's overlay may
+            // be drawing instead.
+            pane.widgetDragLayer().setPictureHidden(over || dragLayerHidden);
+            return;
+        }
+        WidgetCellView cell = pane.grid().cellForId(edit.appWidgetId);
+        // An icon's picture is the overlay's while its targets are up, and its cell stays hidden.
+        if (cell == null || cell == carriedCell) return;
+        float scale = over ? IN_BIN_SCALE : 1f, alpha = over ? 0f : 1f;
+        cell.animate().cancel();
+        if (moves) {
+            cell.animate().scaleX(scale).scaleY(scale).alpha(alpha).setDuration(IN_BIN_MS).start();
+        } else {
+            cell.setScaleX(scale);
+            cell.setScaleY(scale);
+            cell.setAlpha(alpha);
+        }
+    }
+
+    /**
+     * The item was let go on the edit bar's bin: it leaves Home from there, with an Undo. A Terminal
+     * widget with something running asks first, back in its cell meanwhile.
+     */
+    private void dropInBin() {
+        int appWidgetId = edit.appWidgetId;
+        boolean[] dropping = {true};
+        boolean[] gone = {false};
+        host.confirmWidgetRemoval(appWidgetId, () -> {
+            if (dropping[0]) {
+                gone[0] = true;
+                leaveHome(appWidgetId, true);
+                return;
+            }
+            if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
+            takeOffHome(appWidgetId, null, true);
+        });
+        dropping[0] = false;
+        if (!gone[0]) endMoveDrag(true);
     }
 
     /**
@@ -4546,7 +4655,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             return;
         }
-        if (widgets.removeWidget(appWidgetId) != LauncherWidgetHostController.AddResult.REMOVED) {
+        // An app's widget keeps its host ID while the Undo is on offer, or it could not come back.
+        boolean held = offerUndo && record.hasPlatformId();
+        LauncherWidgetHostController.AddResult result = held
+            ? widgets.removeForUndo(appWidgetId) : widgets.removeWidget(appWidgetId);
+        if (held) {
+            pane.removeCallbacks(giveBackRemoved);
+            pane.postDelayed(giveBackRemoved, HomeItemUndo.HOLD_MS + GIVE_BACK_AFTER_MS);
+        }
+        if (result != LauncherWidgetHostController.AddResult.REMOVED) {
             // The store refused, and the page has said so: the icon is still there.
             if (hidden != null) hidden.setVisibility(View.VISIBLE);
             return;
@@ -4564,9 +4681,20 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             context.getString(R.string.home_item_removed), true, () -> restoreRemoved(snapshot));
     }
 
+    /** How long after the Undo's notice has gone a removed widget's host ID goes back to Android. */
+    private static final long GIVE_BACK_AFTER_MS = 1_000L;
+
+    /** The Undo of a removed app widget is no longer on offer: Android has its host ID back. */
+    private final Runnable giveBackRemoved = this::giveBackRemoved;
+
+    private void giveBackRemoved() { widgets.giveBackRemoved(); }
+
     /** The Undo: the item goes back where it was ({@link HomeItemUndo}), and the page turns to it. */
     private boolean restoreRemoved(@NonNull HomeItemUndo.Snapshot snapshot) {
         if (destroyed) return false;
+        // Its host ID went back to Android meanwhile: there is no widget left to put back.
+        if (snapshot.record.hasPlatformId()
+            && !widgets.repository().releasing().contains(snapshot.record.appWidgetId)) return false;
         HomeItemUndo.Result result = HomeItemUndo.restore(widgets.repository(), snapshot);
         if (result == null) return false;
         currentPage = result.record.page;
