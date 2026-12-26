@@ -152,8 +152,7 @@ public class DeckFolderLiftOutTest {
         touch(icon, MotionEvent.ACTION_MOVE, x, deckY());
         idle(1500);
         letGo(icon, x, deckY());
-        assertFalse("the folder it left does not take it back without a word",
-            dock().startsWith("[Terminal, Assistant]"));
+        assertEquals("the folder it left makes room beside it", "Assistant Terminal [maps, clock]", dock());
     }
 
     @Test public void putOnHomeItsUndoPutsItBackInTheFolder() {
