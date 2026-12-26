@@ -26,7 +26,7 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 public final class AppDeckArtCache {
 
     /** Bumped whenever the render changes shape, so stale keys never resurrect older art. */
-    public static final int RENDER_VERSION = 2;
+    public static final int RENDER_VERSION = 3;
 
     private static final int HEAP_DIVISOR = 64;
     private static final int MIN_BYTES = 1024 * 1024;
@@ -80,10 +80,14 @@ public final class AppDeckArtCache {
         return HeapBudget.of(memoryClassMb, HEAP_DIVISOR, MIN_BYTES, MAX_BYTES);
     }
 
-    /** Bytes one app's art holds at {@code density} on a screen of {@code screenDensity}: the icon square plus the mirror that shows. */
+    /**
+     * The most bytes one app's art holds at {@code density} on a screen of {@code screenDensity}: the
+     * icon square, the mirror that shows, and the shadow of an icon in its own shape.
+     */
     public static int bytesPerApp(float density, float screenDensity) {
         int d = AppDeckGeometry.diameterPx(density);
-        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d, screenDensity));
+        int shadow = AppDeckArtRenderer.ownShadowPx(density);
+        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d, screenDensity)) + shadow * shadow;
     }
 
     @NonNull

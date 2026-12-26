@@ -1,8 +1,10 @@
 package com.termux.app.launcher.icon;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.res.Resources;
@@ -91,16 +93,29 @@ public class AppDeckArtRendererTest {
         assertNotEquals(icon.getPixel(d / 2, 4), icon.getPixel(d / 2, d / 2));
     }
 
+    /** An icon pack's square came out of the Dock's circle cropped, and unlike itself on Home. */
     @Test
-    public void legacySquareIsCutToTheCircleAndKeepsItsCentre() {
+    public void anIconInItsOwnShapeKeepsItAndCastsItsOwnShadow() {
         AppDeckArt art = renderLegacy();
         assertNotNull(art);
         int d = AppDeckGeometry.diameterPx(DENSITY);
         assertEquals(d, art.icon.getWidth());
-        for (int[] corner : new int[][] {{0, 0}, {d - 1, 0}, {0, d - 1}, {d - 1, d - 1}}) {
-            assertEquals(0, art.icon.getPixel(corner[0], corner[1]) >>> 24);
+        int in = Math.round(d * 0.035f) + 2;
+        for (int[] corner : new int[][] {{in, in}, {d - 1 - in, in}, {in, d - 1 - in}, {d - 1 - in, d - 1 - in}}) {
+            assertEquals(FOREGROUND, art.icon.getPixel(corner[0], corner[1]));
         }
-        assertEquals(FOREGROUND, art.icon.getPixel(d / 2, d / 2));
+
+        assertFalse(art.isCircle());
+        Bitmap shadow = art.ownShadow;
+        int side = shadow.getWidth();
+        int pad = Math.round(AppDeckArtRenderer.shadowPadPx(DENSITY) * side
+            / (d + 2f * AppDeckArtRenderer.shadowPadPx(DENSITY)));
+        int middle = shadow.getPixel(side / 2, side / 2) >>> 24;
+        assertEquals(255 * AppDeckGeometry.SHADOW_ALPHA, middle, 3f);
+        assertTrue("it reaches the corner a circle leaves empty",
+            shadow.getPixel(pad + in / 2 + 2, pad + in / 2 + 2) >>> 24 > middle / 2);
+        assertEquals("and ends inside its bitmap", 0, shadow.getPixel(0, 0) >>> 24);
+        assertTrue("an adaptive icon shares the circle's", renderAdaptive().isCircle());
     }
 
     @Test

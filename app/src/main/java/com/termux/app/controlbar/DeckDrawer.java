@@ -416,7 +416,7 @@ final class DeckDrawer {
 
     /**
      * App {@code index}'s icon in a target whose left is at {@code x} and whose top is the deck's:
-     * its contact shadow, the masked circle (its plain icon while the art renders), the
+     * its contact shadow, its art (its plain icon while that renders), the
      * reflection under it, and the bead with its cropped reflection when it has a notification.
      */
     private void drawIcon(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g,
@@ -441,13 +441,13 @@ final class DeckDrawer {
         canvas.restoreToCount(saved);
     }
 
-    /** The icon with its circle's top left at ({@code ox}, {@code oy}), {@code d} across. */
+    /** The icon with its box's top left at ({@code ox}, {@code oy}), {@code d} across. */
     private void drawIcon(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g, @NonNull Source source,
                           int index, @Nullable AppDeckArt art, float ox, float oy, int d, float density) {
         // A reflection stands under its icon: in rows it would lie on the icon below.
         boolean reflections = source.reflections() && g.rowsShown <= 1;
         if (art != null) {
-            Bitmap shadow = source.shadow();
+            Bitmap shadow = art.isCircle() ? source.shadow() : art.ownShadow;
             if (shadow != null) {
                 float pad = AppDeckArtRenderer.shadowPadPx(density);
                 // To the icon's size: one of the two may still be the size before (DeckArtFeed.art).
