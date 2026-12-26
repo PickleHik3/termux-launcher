@@ -59,7 +59,7 @@ off.
 The icon pack and icon size are on edit mode's Home card.
 
 ## App drawer
-<!-- asked: how do I open the app drawer | the app drawer won't swipe up | open app drawer -->
+<!-- asked: how do I open the app drawer | the app drawer won't swipe up | open app drawer | how do I hide an app from the drawer | how do I get a hidden app back -->
 
 Swipe up on an empty area of Home for the drawer, or tap a Drawer item if you placed one in the
 Dock. It is a sheet. By default the search field and an **Apps** and **Categories** switch share one
@@ -81,7 +81,8 @@ Only Default has the Apps and Categories switch.
 - Beside your Android apps, the drawer lists the **Terminal** entry and, under **Linux apps**, the
   Linux apps installed in Termux or in a distro, with a **Display** entry. A distro's app wears its
   distro's logo. See [The Linux display](X11_Display.md).
-- **Hidden apps** lists the apps you hid, to bring them back.
+- To hide an app, Android or Linux, hold it in the drawer and tap **Hide**. A pinned app stays pinned.
+  **Settings → Home → Drawer → Hidden apps** lists the ones you hid; **Show** brings one back.
 
 **Settings → Home → Drawer** holds **Grid** (**Default**, **Vertical**, **Pages** or
 **Categories**), **Icon size**, **Columns**, **Rows**, **A–Z column**, **Open keyboard
