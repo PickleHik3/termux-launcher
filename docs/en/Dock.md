@@ -100,7 +100,8 @@ instead, and a tap opens one.
 - **Settings → Gestures** holds **Swipe on the Dock to move** and **Swipe direction** (**Natural**, the
   default, or **Directional**, which moves one pane the way you swipe).
 - **The four-arrow button**: a flick moves to the next pane that way, a tap enters navigation mode.
-- **Overview**: tap the Workspace number, or put the **Overview** button on your Dock; see
+- **Overview**: hold an empty area of the Dock or its top row, tap the Workspace number, or put the
+  **Overview** button on your Dock; see
   [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## Status items and the popover

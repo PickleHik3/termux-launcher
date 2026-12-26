@@ -33,9 +33,10 @@ _App icons carry a notification dot (no count) here, on Home and in the drawer; 
 The card a held **Dock button** raises over itself: its name, what it does, and one row. For a key that
 can be held the row, reached by sliding onto the card, holds it (a modifier stays on, an arrow repeats);
 for any other it is Edit Dock. Slid along the Dock instead, the held button lifts and the others part
-for it (ADR 0051, 2026-12-22). With the setting off a hold is the key's own, as in Termux. The Dock's
-own hold (Overview) is gone. Which of these a button gets goes by its kind, `DockHold`: `LOCKS` (Ctrl,
-Alt, Shift, Fn), `REPEATS` (arrows, Backspace, Delete, Page Up, Page Down), `EXPLAINS` (every other)
+for it (ADR 0051, 2026-12-22). With the setting off a hold is the key's own, as in Termux. A hold
+where nothing has one of its own (the Dock's and the top row's empty room, another Workspace's number,
+Home's badge) opens **Overview**; gone on 2026-12-22, back on 2026-12-26 (developer).
+Which of these a button gets goes by its kind, `DockHold`: `LOCKS` (Ctrl, Alt, Shift, Fn), `REPEATS` (arrows, Backspace, Delete, Page Up, Page Down), `EXPLAINS` (every other)
 and `NONE` (the text field).
 A screen reader's long press goes by the same kinds: Lock on a modifier, with "See what it does" as an
 action beside it, and "See what it does" on every other button and tool, dimmed ones too. The card then

@@ -27,8 +27,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Overview (#430), the launcher's only one: every door opens it here (the place badge, the Dock's
- * button, leader+Tab, a pinch on Home), and it is the overlay that Back, a home
+ * Overview (#430), the launcher's only one: every door opens it here (the place badge, a hold on the
+ * Dock's empty room, the Dock's button, leader+Tab, a pinch on Home), and it is the overlay that Back, a home
  * press and the lifecycle drops reach. It puts {@link StackOverviewView} on the sheets layer with
  * the chrome hidden under it ({@link LayersUnderOverview}); the pages layer (the tiling desktop and
  * the control bar) stays drawn under the sheet, which stands clear of the bar ({@link #keepBar}).

@@ -86,9 +86,9 @@ Let go early and it goes back. The Dock's top row and a pane's titlebar take the
 and down feel the wrong way round, change **Settings → Gestures → Swipe direction** to
 **Directional**; **Swipe on the Dock to move** turns the swipe off.
 
-**Open Overview.** Tap **Overview** in the Dock, or the number of the Workspace you are on. It shows
-every Home page and Workspace at once, a row for each and a card for each window. Tap a card to go
-there, or drag it to another row to move that window. See
+**Open Overview.** Hold an empty area of the Dock, or tap the number of the Workspace you are on. It
+shows every Home page and Workspace at once, a row for each and a card for each window. Tap a card to
+go there, or drag it to another row to move that window. See
 [Overview](Panes_Windows_And_Sessions.md#overview).
 
 More on the Dock:
