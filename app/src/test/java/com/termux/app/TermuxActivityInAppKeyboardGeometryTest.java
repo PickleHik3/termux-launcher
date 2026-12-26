@@ -565,6 +565,42 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals("the next press turns it off", Boolean.FALSE, mActivity.toggleMouseMode());
     }
 
+    /** The keys were in front of the touchpad when the keyboard was put away: the touchpad comes, not the keys. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theActionBringsTheTouchpadWhereTheKeysWerePutAway() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        assertTrue("the keyboard key", mActivity.toggleDisplayFrameKeyboard());
+        mController.onOwnerEvent(KeyboardOwner.Event.PUT_AWAY,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue(mController.isVisible());
+        com.termux.app.x11.DisplayFrameContentPolicy frame = ReflectionHelpers.getField(mActivity, "mFrameContent");
+        assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
+    }
+
+    /** The palette, a sheet or a rename borrows a put away touchpad's frame for its keys, and leaves it put away. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void aLayerTypedIntoLeavesAPulledDownTouchpadDown() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        mController.onOwnerEvent(KeyboardOwner.Event.PUT_AWAY,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        com.termux.app.x11.DisplayTouchpad touchpad = ReflectionHelpers.getField(mActivity, "mTouchpad");
+        assertTrue(touchpad.showKeysForTyping());
+        assertTrue("its keys", mController.isVisible());
+
+        touchpad.typingEnded();
+        assertFalse(mController.isVisible());
+        assertEquals("so Trackpad, picked there, brings it back", Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue(mController.isVisible());
+    }
+
     /** Emulator 12-26: run from the palette with no keyboard up, the touchpad lost its frame to the palette's keyboard sliding away. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test

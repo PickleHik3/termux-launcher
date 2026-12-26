@@ -51,6 +51,8 @@ public final class DisplayTouchpad {
     private boolean mKeysForTyping;
     /** The pad comes back after that typing, unless a field of the display's took the focus since. */
     private boolean mPadAfterTyping;
+    /** Whether the pad's frame was down when a layer asked for keys to type on. */
+    private boolean mFrameDownBeforeTyping;
     /** Set while the frame the touchpad stands in is being raised or lowered for the pad's sake. */
     private boolean mRaisingDisplayFrameKeyboard;
 
@@ -86,7 +88,8 @@ public final class DisplayTouchpad {
     public boolean onMouseKey() {
         if (!canStand()) return false;
         // On but pulled down by its handle: it comes back up, rather than going off unseen.
-        if (mHost.frameContent().isMouseMode() && !mHost.inAppKeyboard().isVisible()) syncDisplayTouchpad();
+        if (mHost.frameContent().content() == DisplayFrameContentPolicy.Content.PAD
+            && !mHost.inAppKeyboard().isHeadingUp()) syncDisplayTouchpad();
         else applyDisplayFrameDecision(mHost.frameContent().onMouseKey());
         return true;
     }
@@ -144,6 +147,7 @@ public final class DisplayTouchpad {
                 || mHost.inAppKeyboard().yieldsToHardwareKeyboard()) return false;
         mKeysForTyping = true;
         mPadAfterTyping = true;
+        mFrameDownBeforeTyping = !mHost.inAppKeyboard().isHeadingUp();
         applyDisplayFrameDecision(mHost.frameContent().onTextFocus(true));
         return true;
     }
@@ -159,6 +163,8 @@ public final class DisplayTouchpad {
         mKeysForTyping = false;
         if (mPadAfterTyping && isDisplayTouchpadFrame())
             applyDisplayFrameDecision(mHost.frameContent().onTextFocus(false));
+        // A pad you had pulled down is put away again with the keys the layer raised in its frame.
+        if (mFrameDownBeforeTyping) lowerDisplayFrameKeyboard();
     }
 
     /**

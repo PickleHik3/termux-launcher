@@ -13921,7 +13921,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // a turn the old view went first, and the touchpad with it: ask whose frame it is.
             mTouchpadSeat.setTouchpad(null);
             mTouchpad.releaseDisplayTouchpadWait();
-            if (mTouchpad.isDisplayTouchpadFrame()) host.post(mTouchpad::syncDisplayTouchpad);
+            if (mTouchpad.isDisplayTouchpadFrame()) host.post(() -> {
+                if (mInAppKeyboard != null && mInAppKeyboard.isHeadingUp()) mTouchpad.syncDisplayTouchpad();
+            });
         }
 
         @Override
