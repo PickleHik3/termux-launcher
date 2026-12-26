@@ -3137,8 +3137,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId));
         overlay.setTouchOwnedElsewhere(editModeVisit);
-        pane.setWidgetEditSelection(appWidgetId,
-            record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
+        selectInEditBar(record);
         overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
         WidgetGridDefinition definition = metrics.definition();
         overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
@@ -5511,8 +5510,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(new Rect(), false, false, editableOutlines(edit.appWidgetId));
-        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
+        // The bar keeps the carried widget's own actions: its bin takes it from this page too.
+        LauncherWidgetRecord carried = widgets.repository().get(edit.appWidgetId);
+        if (carried != null) selectInEditBar(carried);
         overlay.resumeMoveDrag();
+    }
+
+    /** The edit bar's bin, and its cog where the widget has settings, are for {@code record}. */
+    private void selectInEditBar(@NonNull LauncherWidgetRecord record) {
+        pane.setWidgetEditSelection(record.appWidgetId, record.isBuiltin()
+            ? builtins.hasSettings(record) : widgets.canReconfigure(record.appWidgetId));
     }
 
     @NonNull private String messageFor(LauncherWidgetHostController.AddResult result) {

@@ -308,6 +308,30 @@ public class WidgetEditSessionExitTest {
         assertEquals(List.of(true, false), fixture.binLit);
     }
 
+    /** The bin is the carried widget's on whatever page it has been carried to. */
+    @Test public void aWidgetCarriedToAnotherPageCanStillBeLetGoOnTheBin() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(0, 0, 1, 1), 1);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect start = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, start.centerX(), start.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, PANE_WIDTH - 2, start.centerY(), 20L);
+        fixture.idle(WidgetPaneController.EDGE_FLIP_DELAY_MS + 50);
+        fixture.layout();
+        assertEquals("the page turned under it", 1, fixture.controller.currentPage());
+        assertEquals("and the bar's bin is still its own", 1, fixture.pane.widgetEditSelection());
+        fixture.dispatch(MotionEvent.ACTION_MOVE, Fixture.BIN_X, Fixture.BIN_Y, 40L);
+        fixture.dispatch(MotionEvent.ACTION_UP, Fixture.BIN_X, Fixture.BIN_Y, 60L);
+        fixture.idle(0);
+
+        assertNull(fixture.repository.get(1));
+        assertEquals(1, fixture.repository.records().size());
+    }
+
     /** A Terminal widget with something running asks first; until the answer it is in its cell. */
     @Test public void aWidgetThatAsksFirstWaitsInItsCell() {
         Fixture fixture = new Fixture();
