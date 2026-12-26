@@ -6,4 +6,6 @@
     <string name="dock_button_lock">Sperren</string>
     <string name="dock_next_page">Nächste Seite</string>
     <string name="dock_previous_page">Vorherige Seite</string>
+    <string name="dock_caption_new_terminal">Terminal</string>
+    <string name="dock_caption_float">Schweben</string>
 </resources>

@@ -138,7 +138,7 @@ final class DockButtonDrawer {
             // An icon's name stands under it; one that carries a number or a second key keeps its room for that.
             String name = mNamed && iconFace && button.up() == null && numberOf(button.tap()) == null
                 && button.tap().kind() == DockAct.Kind.ACTION
-                ? DockActionFace.name(mContext, button.tap().value()) : null;
+                ? DockActionFace.caption(mContext, button.tap().value()) : null;
             mNames.add(name == null ? null : nameLine(name));
             DockAct upAct = button.up();
             mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? markOf(upAct) : null);
