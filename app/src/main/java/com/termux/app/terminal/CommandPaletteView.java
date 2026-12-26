@@ -670,7 +670,8 @@ public final class CommandPaletteView extends View {
      */
     /** The palette's own rows around the list: the filter row under it, and the Glance line over it while shown. */
     public float chromeHeight() {
-        return dp(FILTER_ROW_H) + (mGlance != null ? dp(GLANCE_H) : 0f);
+        return dp(FILTER_ROW_H) + (mGlance != null ? dp(GLANCE_H) : 0f)
+            + (mArgumentMode ? dp(ARG_ROW_H) : 0f);
     }
 
     /**
