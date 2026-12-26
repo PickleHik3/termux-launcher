@@ -517,7 +517,7 @@ public final class TerminalCommandPaletteController
         // and the keyboard rows.
         mEntries.addAll(CommandPalettePlaceRows.rows(mUiContext, mTrmxHost));
         mEntries.addAll(TerminalCommandPalette.buildToolEntries(mUiContext,
-            !CommandPaletteDoor.offersTerminalRows(mTrmxHost.front())));
+            !CommandPaletteDoor.offersTerminalRows(mTrmxHost.front()), mTrmxHost.homeInFront()));
         mEntries.addAll(TerminalCommandPalette.buildKeyboardLayoutEntries(mPaletteHost));
         mEntries.addAll(TerminalCommandPalette.buildKeyboardFormEntries(mPaletteHost));
         if (mEntries.isEmpty()) {

@@ -505,6 +505,75 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         assertEquals(com.termux.app.x11.DisplayFrameContentPolicy.Content.PAD, frame.content());
     }
 
+    /** The Trackpad action: nothing on Home, the Workspace's pointer, and over a running display its touchpad. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTrackpadActionIsThePointerAndOverARunningDisplayTheTouchpad() {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        assertNull("Home", mActivity.toggleMouseMode());
+
+        desktop.openDisplay();
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue("no display runs, so it is the pointer", desktop.isTrackpadOn());
+        assertFalse(mActivity.isMouseMode());
+
+        runningDisplay();
+        assertEquals("the pointer is on, so it is what goes", Boolean.FALSE, mActivity.toggleMouseMode());
+        assertFalse(desktop.isTrackpadOn());
+        assertFalse(mActivity.isMouseMode());
+
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue("the touchpad", mActivity.isMouseMode());
+        assertFalse(desktop.isTrackpadOn());
+        assertEquals(Boolean.FALSE, mActivity.toggleMouseMode());
+        assertFalse(mActivity.isMouseMode());
+    }
+
+    /** Emulator 12-26: pulled down by its handle, the touchpad was still on, so the next press only turned it off. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theActionBringsBackATouchpadPulledDown() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mActivity.toggleMouseMode();
+        assertTrue("the pad stands in the keyboard", mController.isVisible());
+        mController.onOwnerEvent(KeyboardOwner.Event.PUT_AWAY,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        assertFalse(mController.isVisible());
+
+        assertEquals(Boolean.TRUE, mActivity.toggleMouseMode());
+        assertTrue(mController.isVisible());
+        assertEquals("the next press turns it off", Boolean.FALSE, mActivity.toggleMouseMode());
+    }
+
+    /** Emulator 12-26: run from the palette with no keyboard up, the touchpad lost its frame to the palette's keyboard sliding away. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void theTouchpadTurnsAKeyboardOnItsWayDownRound() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN).openDisplay();
+        runningDisplay();
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_OPENED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
+        assertTrue(mController.isVisible());
+        boolean[] move = new boolean[2]; // moving, opening
+        mController.setMover(new TermuxInAppKeyboard.Mover() {
+            @Override public boolean move(boolean show, @androidx.annotation.NonNull Enum<?> reason) {
+                move[0] = true;
+                move[1] = show;
+                return true;
+            }
+            @Override public boolean moving() { return move[0]; }
+            @Override public boolean opening() { return move[1]; }
+        });
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_CLOSED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
+        assertTrue("the palette's keyboard is sliding away", mController.isGoingDown());
+
+        mActivity.toggleMouseMode();
+        assertFalse(mController.isGoingDown());
+        mController.setMover(null);
+    }
+
     /** A keyboard or touchpad coming up over the display leaves a hardware key and Back with it. */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test

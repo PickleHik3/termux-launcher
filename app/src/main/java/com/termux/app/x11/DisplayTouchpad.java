@@ -85,7 +85,9 @@ public final class DisplayTouchpad {
      */
     public boolean onMouseKey() {
         if (!canStand()) return false;
-        applyDisplayFrameDecision(mHost.frameContent().onMouseKey());
+        // On but pulled down by its handle: it comes back up, rather than going off unseen.
+        if (mHost.frameContent().isMouseMode() && !mHost.inAppKeyboard().isVisible()) syncDisplayTouchpad();
+        else applyDisplayFrameDecision(mHost.frameContent().onMouseKey());
         return true;
     }
 
@@ -232,8 +234,9 @@ public final class DisplayTouchpad {
         // panel away first, so the two never stack.
         if (wanted) mHost.hideClipboardPanel();
         // The keyboard is the frame both contents stand in: it has to be up for either to have a
-        // size, and it stays up across a swap so the X screen is never resized to make room.
-        if (ours && !mHost.inAppKeyboard().isVisible()) {
+        // size, and it stays up across a swap so the X screen is never resized to make room. One
+        // sliding away (the palette's, as the action runs) is turned round.
+        if (ours && (!mHost.inAppKeyboard().isVisible() || mHost.inAppKeyboard().isGoingDown())) {
             raiseDisplayFrameKeyboard();
             mHost.frameContent().onFrameRaisedForPad();
         }

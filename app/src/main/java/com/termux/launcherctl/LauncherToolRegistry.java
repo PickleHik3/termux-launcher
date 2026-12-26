@@ -271,13 +271,12 @@ public final class LauncherToolRegistry {
                 CATEGORY_PANE, CATEGORY_TERMINAL, CATEGORY_CLIPBOARD)));
 
         /**
-         * The terminal-only tools filed under another category: Trackpad, and the
-         * actions on the current Workspace window, which Home replaces with a jump row per window.
+         * The terminal-only tools filed under another category: the actions on the current
+         * Workspace window, which Home replaces with a jump row per window.
          * One table beside the categories, so the Home rule reads in one place.
          */
         private static final Set<String> TERMINAL_ONLY_TOOLS =
-            new HashSet<>(Arrays.asList(
-                TOOL_MOUSE_TOGGLE, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS));
+            new HashSet<>(Arrays.asList(TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS));
 
         /**
          * The tools of a terminal-only category that Home offers all the same: New pane opens a
@@ -291,6 +290,12 @@ public final class LauncherToolRegistry {
          * second; see {@link #TERMINAL_ONLY_CATEGORIES}.
          */
         public final boolean terminalOnly;
+
+        /**
+         * Whether the action works over every window of a Workspace, a Linux app and the Display
+         * included, but not on Home: the palette leaves it out only there. Trackpad.
+         */
+        public final boolean workspaceOnly;
 
         /** Agent-only tool: no UI metadata. */
         public ToolMetadata(
@@ -349,6 +354,7 @@ public final class LauncherToolRegistry {
             this.selfEvident = SELF_EVIDENT_TOOLS.contains(name);
             this.terminalOnly = (category != null && TERMINAL_ONLY_CATEGORIES.contains(category)
                 && !HOME_TOOLS.contains(name)) || TERMINAL_ONLY_TOOLS.contains(name);
+            this.workspaceOnly = TOOL_MOUSE_TOGGLE.equals(name);
         }
 
         /** Whether this tool carries enough metadata to appear in the command palette. */

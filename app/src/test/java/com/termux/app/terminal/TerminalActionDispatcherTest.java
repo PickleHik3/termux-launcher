@@ -574,7 +574,7 @@ public class TerminalActionDispatcherTest {
         }
     }
 
-    /** The Trackpad action answers where it left the mode, and on Home it is a refusal, not a silent key. */
+    /** The Trackpad action answers where it left the mode, and on Home that it did nothing. */
     @Test
     public void trackpadSaysWhereItIsLeftAndRefusesOnHome() throws Exception {
         FakeTerminalHost host = attach();

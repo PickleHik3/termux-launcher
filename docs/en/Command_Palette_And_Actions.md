@@ -60,7 +60,8 @@ Besides the actions, the palette has three sections of its own:
 <!-- asked: how do I add a widget from home | my open windows are missing from the list | add widget -->
 
 On Home the palette adds a **Home** section with **Add widget**. Actions that work on a terminal
-pane (its text, splits, clipboard and Trackpad) show only while a terminal is in front.
+pane (its text, splits and clipboard) show only while a terminal is in front, and **Trackpad** in any
+Workspace.
 
 **Windows** lists every open window by name, each with its Workspace. Pick one to go to it.
 
