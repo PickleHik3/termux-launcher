@@ -8,5 +8,5 @@
     <string name="first_launch_perm_location">Clima local</string>
     <string name="first_launch_perm_location_line">Usa sua localização aproximada. Se preferir, escolha um lugar em Configurações</string>
     <string name="first_launch_perm_home_app">App de início padrão</string>
-    <string name="first_launch_perm_home_app_line">O botão de início abre este launcher</string>
+    <string name="first_launch_perm_home_app_line">O Trmx abre quando você vai ao Início.</string>
 </resources>

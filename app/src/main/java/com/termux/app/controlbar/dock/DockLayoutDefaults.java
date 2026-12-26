@@ -78,7 +78,7 @@ public final class DockLayoutDefaults {
     }
 
     /**
-     * The set for {@code useAs}: Home screen's, Terminal only's, or Terminal Home screen's (Home
+     * The set for {@code useAs}: Home screen's, Terminal only's, or Terminal first's (Home
      * screen's Home and status, its Workspaces wearing the pinned apps, the A-Z strip and a centred tool group).
      */
     @NonNull
@@ -195,12 +195,12 @@ public final class DockLayoutDefaults {
         return DockLayout.of(Collections.singletonList(toolRow(items, pill)));
     }
 
-    /** Search, Keyboard and Mouse mode: Terminal Home screen's tool group, centred on its own row. */
+    /** Search, Keyboard and Mouse mode: Terminal first's tool group, centred on its own row. */
     private static final List<ControlBarTool> TERMINAL_HOME_TOOLS = Collections.unmodifiableList(
         java.util.Arrays.asList(ControlBarTool.SEARCH, ControlBarTool.KEYBOARD, ControlBarTool.MOUSE_MODE));
 
     /**
-     * Terminal Home screen's Workspace (the developer, 2026-12-13), top to bottom: the pinned apps,
+     * Terminal first's Workspace (the developer, 2026-12-13), top to bottom: the pinned apps,
      * the A-Z strip, then one group holding Search, Keyboard and Mouse mode in the middle of its
      * row. Its status is the Home screen set's (place chip and window marks, then the readings).
      * Linux apps wears the same.

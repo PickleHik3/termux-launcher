@@ -40,8 +40,8 @@ The launcher is a stack of places:
 **Settings → Workspace → Workspaces** turns the stack on its side: **Beside Home** puts Workspace 1
 to the right of Home's last page instead of below it.
 
-**Settings → System → Use as** chooses **Home screen**, **Terminal Home screen** or **Terminal
-only**. Terminal Home screen keeps every Home page but opens on Workspace 1, with your Home pages a
+**Settings → System → Use as** chooses **Home screen**, **Terminal first** or **Terminal
+only**. Terminal first keeps every Home page but opens on Workspace 1, with your Home pages a
 step away. With Terminal only, Home leaves the stack and the launcher opens on your windows. Whether
 the launcher is Android's home app is a separate choice; see [Get started](Get_Started.md).
 

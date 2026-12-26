@@ -417,7 +417,7 @@ public final class PracticeCoach {
         boolean waits = say == Practice.Say.WAIT;
         view.say(context.getString(titleOf(say)), context.getString(lineOf(say)),
             done || waits ? null : context.getString(R.string.practice_count, practice.at() + 1, practice.count()),
-            context.getString(done ? R.string.first_launch_done : R.string.setup_skip),
+            context.getString(done ? R.string.first_launch_done : R.string.practice_end),
             done || waits ? null : context.getString(R.string.practice_show_me));
         if (!done && !waits) mHandler.postDelayed(mHint, HINT_MS);
     }
@@ -441,8 +441,7 @@ public final class PracticeCoach {
     @StringRes
     private int lineOf(@NonNull Practice.Say say) {
         switch (say) {
-            case TERMINALS: return beside() ? R.string.practice_terminals_line_beside
-                : R.string.practice_terminals_line;
+            case TERMINALS: return R.string.practice_terminals_line;
             case BACK_UP: return R.string.practice_back_line;
             case HOME: return R.string.practice_home_line;
             case NEXT_WINDOW: return R.string.practice_window_line;

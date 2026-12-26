@@ -87,7 +87,11 @@ final class AiSection implements SetupSection {
     @NonNull
     private static String line(@NonNull Context context, @NonNull Ai way, @NonNull FirstTimeSetupPlan.Facts facts) {
         if (way == Ai.KEY) return context.getString(R.string.flow_ai_key_line);
-        if (way == Ai.NOT_NOW) return context.getString(R.string.flow_ai_none_line);
+        // A download is only something to skip where this phone would make one.
+        if (way == Ai.NOT_NOW) return context.getString(
+            FirstTimeSetupPlan.phoneRunsAi(facts) && !FirstTimeSetupPlan.assistantHere(facts)
+                && !facts.onTheWay.contains(facts.assistantModel)
+                ? R.string.flow_ai_none_line_download : R.string.flow_ai_none_line);
         if (!FirstTimeSetupPlan.phoneRunsAi(facts)) return context.getString(facts.modelsSupported
             ? R.string.flow_ai_phone_memory : R.string.first_setup_unavailable_models);
         if (FirstTimeSetupPlan.assistantHere(facts)) return context.getString(R.string.flow_ai_phone_here);

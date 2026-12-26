@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Use as (editor-redesign §1): the launcher is the phone's Home screen, the Home screen opening on
- * a Workspace (Terminal Home screen), or the terminal only. The
+ * a Workspace (Terminal first), or the terminal only. The
  * one place every surface asks what Terminal only takes away: the Home page from the wall, Home's
  * settings, Home from Start in, the Home card and both Match rows. Everything else (the
  * Terminal, its card, the dock, the keyboard, Global) is the same either way, and so is whether
@@ -27,7 +27,7 @@ public enum UseAs {
     /** Home pages, widgets and the Terminal: the launcher as it always was. */
     HOME("home"),
     /**
-     * Terminal Home screen: Home screen opening on Workspace 1 (Start in Workspace), with its own
+     * Terminal first: Home screen opening on Workspace 1 (Start in Workspace), with its own
      * Workspace Dock; every Home page and setting stays.
      */
     TERMINAL_HOME("terminal_home"),

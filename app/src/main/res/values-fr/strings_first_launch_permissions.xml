@@ -8,5 +8,5 @@
     <string name="first_launch_perm_location">Météo locale</string>
     <string name="first_launch_perm_location_line">Utilise votre position approximative. Vous pouvez aussi choisir un lieu dans Paramètres</string>
     <string name="first_launch_perm_home_app">Appli d’accueil par défaut</string>
-    <string name="first_launch_perm_home_app_line">Le bouton d’accueil ouvre ce lanceur</string>
+    <string name="first_launch_perm_home_app_line">Trmx s’ouvre quand vous allez à l’accueil.</string>
 </resources>

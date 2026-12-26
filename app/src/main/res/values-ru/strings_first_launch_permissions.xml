@@ -8,5 +8,5 @@
     <string name="first_launch_perm_location">Местная погода</string>
     <string name="first_launch_perm_location_line">Использует примерное местоположение. Вместо этого можно выбрать место в настройках</string>
     <string name="first_launch_perm_home_app">Главный экран по умолчанию</string>
-    <string name="first_launch_perm_home_app_line">Кнопка «Домой» открывает этот лаунчер</string>
+    <string name="first_launch_perm_home_app_line">По жесту или кнопке «Домой» открывается Trmx.</string>
 </resources>

@@ -3106,7 +3106,6 @@
         <item quantity="other">%1$d n’ont pas pu être ajoutés.</item>
     </plurals>
     <string name="setup_continue">Continuer</string>
-    <string name="setup_skip">Passer</string>
     <string name="setup_back">Retour</string>
     <string name="setup_rerun_title">Relancer la configuration</string>
     <string name="setup_rerun_summary">Choisissez à nouveau comment vous utilisez le lanceur.</string>

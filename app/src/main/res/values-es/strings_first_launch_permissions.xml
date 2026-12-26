@@ -8,5 +8,5 @@
     <string name="first_launch_perm_location">El tiempo donde estás</string>
     <string name="first_launch_perm_location_line">Usa tu ubicación aproximada. También puedes elegir un lugar en Ajustes</string>
     <string name="first_launch_perm_home_app">App de inicio predeterminada</string>
-    <string name="first_launch_perm_home_app_line">El botón de inicio abre este launcher</string>
+    <string name="first_launch_perm_home_app_line">Al ir a Inicio se abre Trmx.</string>
 </resources>

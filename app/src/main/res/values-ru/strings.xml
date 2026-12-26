@@ -3149,7 +3149,6 @@
         <item quantity="other">Не удалось добавить: %1$d.</item>
     </plurals>
     <string name="setup_continue">Продолжить</string>
-    <string name="setup_skip">Пропустить</string>
     <string name="setup_back">Назад</string>
     <string name="setup_rerun_title">Пройти настройку заново</string>
     <string name="setup_rerun_summary">Снова выбрать, как вы пользуетесь лаунчером.</string>

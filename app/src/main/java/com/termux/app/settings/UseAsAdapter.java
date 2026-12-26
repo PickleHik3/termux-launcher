@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Use as (Home screen, Terminal Home screen or Terminal) as a setting. Switching it is more than storing the word:
+ * Use as (Home screen, Terminal first or Terminal) as a setting. Switching it is more than storing the word:
  * Terminal sets the Home pages aside and Home screen brings them back ({@link UseAsSetting#write}),
  * so it answers through an adapter, and every door (Trmx's Settings row, launcherctl, terl.conf)
  * gets the same effect.

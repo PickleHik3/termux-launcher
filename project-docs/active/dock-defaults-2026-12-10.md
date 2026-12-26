@@ -46,11 +46,11 @@ Launcher). Grid of 10 cells; the numbers are cells.
 | Home screen | Linux apps | New window 1, Mouse mode 1, Pinned apps 5, the tool pill 3 |
 | Terminal only | Terminal (Workspace) | Place 2, Window marks 4, New window 1, the tool pill 3 |
 | Terminal only | Linux apps | Place 2, Window marks 3, New window 1, Mouse mode 1, the tool pill 3 |
-| Terminal Home screen | Terminal and Linux apps | Row 1: Pinned apps 10. Row 2: the A–Z strip 10. Row 3: one group in the middle of Search, Keyboard, Mouse mode (2026-12-13); status as Home screen's |
+| Terminal first | Terminal and Linux apps | Row 1: Pinned apps 10. Row 2: the A–Z strip 10. Row 3: one group in the middle of Search, Keyboard, Mouse mode (2026-12-13); status as Home screen's |
 
 - No All apps button (swipe up opens all apps on Home). The A–Z strip ships only in Terminal Home
   screen's Workspaces.
-- Terminal Home screen is Home screen opening on Workspace 1: choosing it sets Start in to
+- Terminal first is Home screen opening on Workspace 1: choosing it sets Start in to
   Workspace, and Home screen sets it back to Home.
 - Linux apps ship as their own layout in every set, not linked to Terminal. Terminals lose Mouse mode.
 - No key rows ship.

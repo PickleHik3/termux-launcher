@@ -3063,7 +3063,6 @@
         <item quantity="other">%1$d konnten nicht hinzugefügt werden.</item>
     </plurals>
     <string name="setup_continue">Weiter</string>
-    <string name="setup_skip">Überspringen</string>
     <string name="setup_back">Zurück</string>
     <string name="setup_rerun_title">Einrichtung erneut ausführen</string>
     <string name="setup_rerun_summary">Wähle neu, wie du den Launcher nutzt.</string>
