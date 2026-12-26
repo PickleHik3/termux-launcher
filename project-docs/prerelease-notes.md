@@ -62,7 +62,7 @@ Workspaces and the terminal
 Linux apps
 - On Wayland Display, Firefox and other Linux apps no longer flicker in a narrow or floating window.
 - On Wayland Display, a Linux app no longer opens stretched out of shape for a moment.
-- On Wayland Display, an X11 app that cannot open because a part is missing now says so every time, and a tap installs it.
+- On Wayland Display, an X11 app that cannot open because a part is missing says so every time; a tap installs it, and the app then opens.
 - Start display works again after another app's termux-x11 command is deleted, and the message about such a command says how to switch to the launcher's own.
 
 Text and translations
