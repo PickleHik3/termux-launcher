@@ -12,6 +12,7 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.notice.AppNotice;
 import com.termux.shared.termux.TermuxConstants;
 
 import org.junit.Before;
@@ -136,6 +137,7 @@ public class X11LinuxAppRunnerSandboxRetryTest {
 
     /** Wayland Display with no Xwayland installed, so the app was given no X display. */
     @Test public void anAppThatNeedsX11UnderWaylandIsToldWhatIsMissingOnEveryOpen() {
+        AppNotice.install(RuntimeEnvironment.getApplication()); // an earlier test's activity would take the notice
         for (int open = 1; open <= 2; open++) {
             runner.runAndWatch(app("xclock"), "exec xclock\n", true, "", ENV);
             host.listeners.get(open - 1).onExit(1);
