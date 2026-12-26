@@ -2529,6 +2529,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private boolean mSheetBehind;
 
+    /** How much of the sheet behind it the launcher's keyboard covers on this frame, 0 to 1. */
+    public void setSheetCovered(float covered) {
+        mView.setFootCovered(covered);
+    }
+
     /** Told when the bar shows or hides ({@link #setOnShownChanged}). */
     @Nullable private Runnable mShownChanged;
 

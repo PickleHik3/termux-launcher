@@ -865,7 +865,7 @@ public final class TrmxGlassWear {
      */
     public static final class SwappingGlass extends DrawableWrapper
             implements UnderLight.Lit, GlassCorner.Rounded, ScreenCurve.Curved, GlassTop.Topped,
-            GlassEdge.Edged {
+            GlassEdge.Edged, GlassFoot.Footed {
         /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
         private int mUnderColour;
         private float mUnderStrength;
@@ -965,18 +965,56 @@ public final class TrmxGlassWear {
         /** The equipment this surface is dressed as while a screen effect is on, over its glass. */
         @Nullable private RetroCaseSkin mCase;
         private float mCaseCornerPx;
+        private float mCaseSolid = 1f;
+        private boolean mCaseFootGives;
+        private int mFootPx;
+        private float mFootCovered;
 
-        /** Wears {@code skin}'s plastic over the glass, as far as it has come in, in a corner of {@code radiusPx}. */
-        void setCase(@NonNull RetroCaseSkin skin, float radiusPx) {
+        /**
+         * Wears {@code skin}'s plastic over the glass, as far as it has come in, in a corner of {@code radiusPx} and
+         * {@code solid} of the way to hiding the glass. {@code footGives}: where a see-through keyboard covers the
+         * foot ({@link GlassFoot}), its bed is the plastic there and this gives way to it.
+         */
+        void setCase(@NonNull RetroCaseSkin skin, float radiusPx, float solid, boolean footGives) {
             mCase = skin;
             mCaseCornerPx = radiusPx;
+            mCaseSolid = solid;
+            mCaseFootGives = footGives;
+        }
+
+        @Override
+        public void setGlassFoot(int footPx, float covered) {
+            if (footPx == mFootPx && covered == mFootCovered) return;
+            mFootPx = footPx;
+            mFootCovered = covered;
+            if (mCase != null && mCaseFootGives) invalidateSelf();
+        }
+
+        /** The plastic, but for its foot, of which only {@code foot} is left. */
+        private void drawCaseOnFoot(@NonNull Canvas canvas, @NonNull RetroCaseSkin skin, float radiusPx, float foot) {
+            Rect b = getBounds();
+            int from = b.bottom - mFootPx;
+            int save = canvas.save();
+            canvas.clipRect(b.left, b.top, b.right, from);
+            skin.drawSlab(canvas, b, radiusPx, mTopPx, mCaseSolid);
+            canvas.restoreToCount(save);
+            if (foot <= 0f) return;
+            save = canvas.save();
+            canvas.clipRect(b.left, from, b.right, b.bottom);
+            skin.drawSlab(canvas, b, radiusPx, mTopPx, foot);
+            canvas.restoreToCount(save);
         }
 
         @Override
         public void draw(@NonNull Canvas canvas) {
             RetroCaseSkin skin = mCase;
-            if (getDrawable() != null && (skin == null || !skin.hides())) super.draw(canvas);
-            if (skin != null) skin.drawSlab(canvas, getBounds(), mCornerPx >= 0f ? mCornerPx : mCaseCornerPx, mTopPx);
+            float foot = mCaseFootGives && mFootPx > 0 ? 1f - mFootCovered : 1f;
+            boolean through = skin == null || !skin.hides() || mCaseSolid < 1f || foot < 1f;
+            if (getDrawable() != null && through) super.draw(canvas);
+            if (skin == null) return;
+            float corner = mCornerPx >= 0f ? mCornerPx : mCaseCornerPx;
+            if (foot < 1f) drawCaseOnFoot(canvas, skin, corner, foot);
+            else skin.drawSlab(canvas, getBounds(), corner, mTopPx, mCaseSolid);
         }
 
         @Override

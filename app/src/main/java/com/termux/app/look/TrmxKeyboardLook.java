@@ -52,6 +52,20 @@ public final class TrmxKeyboardLook {
     }
 
     /**
+     * How solid the keyboard's plastic is under a CRT, percent ({@link com.termux.app.chrome.RetroCase#keyboardBed}):
+     * the Opacity its card in edit mode shows, its own or in Docked's one sheet the bar's, where the person set
+     * it; else whole. A Look or Global never thins it.
+     */
+    public int plasticPercent() {
+        return plasticPercent(mWears.surface(), mStore);
+    }
+
+    /** {@link #plasticPercent()} for a keyboard whose card shows {@code surface}'s Opacity. */
+    public static int plasticPercent(@NonNull TrmxSurface surface, @NonNull TrmxLookStore look) {
+        return look.holdsOwn(surface, TrmxProperty.OPACITY) ? look.value(surface, TrmxProperty.OPACITY) : 100;
+    }
+
+    /**
      * The keys' corner radius in dp: their own value {@code ownDp} from the Keyboard card, or, while
      * it is negative, {@link #keyCornerRadiusDp()} (Global's Corners).
      */

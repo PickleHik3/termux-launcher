@@ -2420,6 +2420,11 @@ public class Keyboard2View extends View
       int fill, boolean down)
   {
     float bottom = y + keyH;
+    if (Color.alpha(fill) < 255 && Build.VERSION.SDK_INT >= 29)
+    {
+      drawThinKey(canvas, x, y, keyW, keyH, r, fill, down);
+      return;
+    }
     fill |= 0xFF000000;
     _raisedPaint.setColor(toward(fill, 0, 0.45f));
     _tmpRect.set(x, y, x + keyW, bottom);
@@ -2432,6 +2437,27 @@ public class Keyboard2View extends View
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
     _raisedPaint.setColor(fill);
     _tmpRect.set(x, top + _density, x + keyW, bottom);
+    canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
+  }
+
+  private final RectF _thinRect = new RectF();
+
+  /** {@link #drawRaisedKey} in a see-through fill: its three parts beside each other, never one over another. */
+  @android.annotation.TargetApi(29)
+  private void drawThinKey(Canvas canvas, float x, float y, float keyW, float keyH, float r,
+      int fill, boolean down)
+  {
+    int alpha = Color.alpha(fill) << 24;
+    float top = down ? y + _keyFootPx : y;
+    float bottom = down ? y + keyH : y + keyH - _keyFootPx;
+    _tmpRect.set(x, y, x + keyW, y + keyH);
+    _thinRect.set(x, top, x + keyW, bottom);
+    _raisedPaint.setColor(toward(fill, 0, 0.45f) & 0x00FFFFFF | alpha);
+    canvas.drawDoubleRoundRect(_tmpRect, r, r, _thinRect, r, r, _raisedPaint);
+    _tmpRect.set(x, top + _density, x + keyW, bottom);
+    _raisedPaint.setColor(toward(fill, 255, 0.18f) & 0x00FFFFFF | alpha);
+    canvas.drawDoubleRoundRect(_thinRect, r, r, _tmpRect, r, r, _raisedPaint);
+    _raisedPaint.setColor(fill);
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 

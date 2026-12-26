@@ -111,7 +111,7 @@ public class KeyboardColoursTest {
     @Test
     public void aKeyboardThatIsEquipmentLeavesTheWindowsColoursAloneUntilItIsGlassAgain() {
         ScreenColours crt = ScreenColours.of(com.termux.app.chrome.RetroCase.of(
-            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4));
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4), 100);
         desk.shown = true;
         focus(7);
         picture(7, TEAL);
@@ -127,6 +127,29 @@ public class KeyboardColoursTest {
         picture(7, TEAL);
         assertFalse(crt.looksLike(colours.worn()));
         assertEquals(colours.worn().bed, desk.bed);
+    }
+
+    @Test
+    public void theKeyboardsOwnOpacityThinsItsPlasticAndNeverPastReading() {
+        com.termux.app.chrome.RetroCase set = com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4);
+        desk.shown = true;
+        desk.plastic = ScreenColours.of(set, 100);
+        colours.sync();
+        assertEquals("whole", set.bed, desk.bed);
+        assertEquals(100, desk.worn.inputs(20, 1f).keyOpacityPercent);
+
+        desk.plastic = ScreenColours.of(set, 0);
+        colours.sync();
+        assertEquals("the same plastic", set.bed & 0xFFFFFF, desk.bed & 0xFFFFFF);
+        int bed = desk.bed >>> 24;
+        assertTrue("some of it stays at the slider's end: " + bed, bed >= 90 && bed < 200);
+        int keys = desk.worn.inputs(20, 1f).keyOpacityPercent;
+        assertTrue("its keys keep more: " + keys, keys * 255 / 100 > bed && keys < 100);
+        juloo.keyboard2.Theme.Palette drawn = InAppKeyboardPaletteFactory.createGlass(desk.worn.inputs(20, 1f));
+        int[] caps = {drawn.keyBackground, drawn.spaceBarBackground, drawn.actionKeyBackground,
+            drawn.functionKeyBackground};
+        for (int cap : caps) assertEquals("every key alike", Math.round(2.55f * keys), cap >>> 24, 1);
     }
 
     @Test

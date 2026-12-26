@@ -864,7 +864,7 @@ public final class ControlBarLayout {
             syncFoot(mFootBarBottomAbovePx, mFootDrawnStackPx);
             mBar.setSheetBehindKeyboard(behind);
         }
-        mBar.setSheet(DockedSheet.barJoins(mSheetDocked, mSheetRail), sheetKeyboardSeam());
+        showSheet();
     }
 
     /**
@@ -890,7 +890,13 @@ public final class ControlBarLayout {
     private void rideSheet(float translationPx) {
         mSheetReveal = DockedSheet.keyboardReveal(mLauncher.launcherKeyboardShown(),
             mLauncher.keyboardDownLaidOutPx(), heldKeysPx(), translationPx);
+        showSheet();
+    }
+
+    /** What of the sheet the keyboard covers: its hairline over it, and the part that gives way under it. */
+    private void showSheet() {
         mBar.setSheet(DockedSheet.barJoins(mSheetDocked, mSheetRail), sheetKeyboardSeam());
+        mBar.setSheetCovered(mSheetBehind ? mSheetReveal : 0f);
     }
 
     private boolean sheetKeyboardSeam() {

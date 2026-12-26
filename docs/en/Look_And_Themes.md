@@ -116,7 +116,7 @@ Their colours are on the Global card's **Colour** tab.
 Fonts are on [Terminal fonts](Terminal_Fonts.md).
 
 ## The screen effect
-<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go -->
+<!-- asked: terminal effects make the text blurry | make the scanlines weaker | make the CRT screen flat | where did the CRT effect go | make the CRT keyboard see-through -->
 
 On the Workspace card's **Look** tab, under the panes' own glass (**Opacity**, **Blur**,
 **Border colour**, **Wallpaper tint** and **Dim other panes**). Each effect is shown on a small
@@ -124,9 +124,10 @@ terminal; tap one to use it.
 
 - **Screen effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **CRT (Material colours)**,
   **TFT grid** and **Starfield**. A CRT makes each pane the screen of an old television and turns the
-  Dock, bars and keyboard into its solid case, with buttons to press and small displays for the
-  clock and readings; their own opacity, blur and tint come back when you choose another effect. The
-  TFT grid runs over the whole Workspace. Both fade out as you go Home. Needs Android 13 or newer.
+  Dock, bars, keyboard and command palette into its solid case, with buttons to press and small
+  displays for the clock, the readings and what you search for; their own opacity, blur and tint come
+  back when you choose another effect. To let some of the wallpaper through the keyboard, set
+  **Opacity** on edit mode's Keyboard card. The TFT grid runs over the whole Workspace. Both fade out as you go Home. Needs Android 13 or newer.
 - **Effect strength**: how much of the effect you see.
 - **Screen curve** (CRT only): how far the picture bends, from flat to deeply curved.
 - **Composite signal** (CRT only, off by default): blends neighbouring pixels sideways so dithering

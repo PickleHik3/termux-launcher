@@ -44,7 +44,16 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
    clear, so turning an effect on still never resizes one. A bare pane, a Linux window and the
    Display have none.
 6. **The keyboard is plastic before it is anything else**, except where the user chose its colours:
-   those stay, as they do over a window's colours.
+   those stay, as they do over a window's colours. It is solid until the person sets the Opacity its
+   card in edit mode shows (its own, or the Dock's in the Docked style); then its bed and keys let
+   some of its glass through, never so much that the letters are hard to read
+   (`RetroCase#keyboardBed`, `keyboardKey`). A thin Look or Global leaves it solid
+   (`TrmxKeyboardLook#plasticPercent`), and the Dock is always solid. In the Docked style the Dock's
+   slab runs on behind the keyboard, and gives way to the keyboard's bed as it rises (`GlassFoot`).
+7. **The command palette is a piece of the set** (2026-12-26). It grows out of the Dock and is typed
+   on the keyboard, so over a Workspace it is a slab too: its search line is a display, its chips are
+   keys and the picked one is lit. On Home it is glass, as everything there is. The other sheets
+   (drawer, menus) stay glass: they are not part of what one types on.
 
 ## Considered
 

@@ -65,6 +65,22 @@ public class TrmxKeyboardLookTest {
         }
     }
 
+    /** Under a CRT only the slider on its card, moved by the person, thins the keyboard's plastic: no Look, no Global. */
+    @Test
+    public void onlyTheOpacityOnItsCardThinsTheKeyboardsPlastic() {
+        store.pick(TrmxLooks.PRISM, true);
+        assertEquals("a thin Look leaves it whole", 100, look.plasticPercent());
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 30);
+        assertEquals(30, look.plasticPercent());
+        TrmxKeyboardLook joined = new TrmxKeyboardLook(() -> TrmxSurface.CONTROL_BAR, () -> false, store);
+        assertEquals("its card shows the bar's, not set", 100, joined.plasticPercent());
+        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 40);
+        assertEquals("one sheet, one slider", 40, joined.plasticPercent());
+        assertEquals(30, look.plasticPercent());
+        store.followGlobal(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY);
+        assertEquals("back to Follow Global, back to whole", 100, look.plasticPercent());
+    }
+
     @Test
     public void withNoOwnValueTheKeyboardWearsGlobal() {
         assertEquals(Math.max(TrmxGlass.READABLE_OPACITY_FLOOR_PERCENT, store.global(TrmxProperty.OPACITY)),

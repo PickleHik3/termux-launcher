@@ -201,6 +201,17 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         default RenderNode shownTo(@NonNull View glass, float blurRadiusPx) {
             return null;
         }
+
+        /**
+         * The Workspaces' tint inside the windows this view leaves it out of, at this view's left top
+         * corner: what the picture of a raised glass records over the windows ({@link
+         * LivePicture#setTintsWindows}), so it shows the tint whole. The node follows the view.
+         */
+        @Nullable
+        @RequiresApi(Build.VERSION_CODES.Q)
+        default RenderNode overWindows() {
+            return null;
+        }
     }
 
     /** Pictures of the page layer one swipe may start before it goes on without one. */
@@ -432,6 +443,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     /** What the picture being planned and recorded holds in the ground strip's place ({@link WallGround#shownTo}). */
     @Nullable private RenderNode mStripShown;
+    /** What the picture being planned and recorded holds over the Workspaces' windows ({@link WallGround#overWindows}). */
+    @Nullable private RenderNode mOverWindows;
+    /** The strip {@link #mOverWindows} is of, and the Workspaces' view it lies on. */
+    @Nullable private View mOverStrip;
+    @Nullable private View mOverStack;
+    @NonNull private final int[] mOverAt = new int[2];
+    @NonNull private final int[] mOverParentAt = new int[2];
 
     private float parallaxPx() {
         return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetPx();
@@ -860,6 +878,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             int plan = layersPlan(picture, surface, margin, reach, mode);
             boolean layered = plan != 0 && drawLayers(picture, surface, margin, reach, plan);
             mStripShown = null;
+            overWindowsOf(null, null);
             if (layered) continue;
             // A transform that cannot be undone: the one picture, recorded live, this frame.
             Trace.beginSection("Glass.layers.degenerate");
@@ -1236,12 +1255,41 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             parent.clipChildForBackdrop(canvas, below);
             if (!mInWeighed && inWeighedStack(below)) {
                 drawWeighed(parent, canvas, below);
-                return;
+            } else {
+                drawBeneathClipped(parent, canvas, below);
             }
-            drawBeneathClipped(parent, canvas, below);
         } finally {
             canvas.restoreToCount(clip);
         }
+        drawOverWindows(parent, canvas, below);
+    }
+
+    /** What {@code picture} records over the windows of {@code strip}'s Workspaces, if it does; null for none. */
+    private void overWindowsOf(@Nullable LivePicture picture, @Nullable WallGround strip) {
+        boolean tints = picture != null && strip != null && picture.tintsWindows()
+            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && strip instanceof View;
+        mOverStack = tints ? strip.stack() : null;
+        mOverStrip = mOverStack == null ? null : (View) strip;
+        mOverWindows = mOverStack == null ? null : strip.overWindows();
+    }
+
+    /**
+     * Lays the tint the strip leaves out of the windows over them, once {@code below} has drawn them: the
+     * Workspaces' view itself, or a container drawn whole with it inside.
+     */
+    private void drawOverWindows(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
+        RenderNode over = mOverWindows;
+        View stack = mOverStack;
+        View strip = mOverStrip;
+        if (over == null || stack == null || strip == null || !(parent instanceof View)
+            || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !(canvas instanceof RecordingCanvas)) return;
+        if (below != stack && (!isWithin(stack, below) || recording().holdsSurface(below))) return;
+        strip.getLocationOnScreen(mOverAt);
+        ((View) parent).getLocationOnScreen(mOverParentAt);
+        int save = canvas.save();
+        canvas.translate(mOverAt[0] - mOverParentAt[0], mOverAt[1] - mOverParentAt[1]);
+        ((RecordingCanvas) canvas).drawRenderNode(over);
+        canvas.restoreToCount(save);
     }
 
     /**
@@ -2359,6 +2407,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             // hand-off from one to the other changes nothing; a scene has no such hand-off.
             mStripShown = strip == null || scene != null ? null
                 : strip.shownTo(surface, picture.radiusPx());
+            overWindowsOf(picture, strip);
             boolean displaced = !mMatrix.equals(picture.mLocalMatrix);
             // The wall carries a page's surfaces and what lies beneath them alike, but a Home float is
             // moved about on its page, a terminal widget lifted over the keyboard rises over its
@@ -2380,6 +2429,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 movedOver,
                 picture.mLocalSkipsGen == recording().generation())
                 || picture.mLocalStripShown != mStripShown
+                || picture.mLocalOverWindows != mOverWindows
                 || picture.mLocalStanding != mPlanStanding;
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
@@ -2431,6 +2481,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mLocalSkipsGen = recording().generation();
                 picture.mLocalStanding = mPlanStanding;
                 picture.mLocalStripShown = mStripShown;
+                picture.mLocalOverWindows = mOverWindows;
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);

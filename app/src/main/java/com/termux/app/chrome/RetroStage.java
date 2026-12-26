@@ -123,11 +123,14 @@ public final class RetroStage {
         mGround.setShare(skin().worn() == null ? 0f : mSkin.share() * mHost.bareAmount());
     }
 
-    /** The colours the keyboard wears as part of the case; null while none is worn. */
+    /**
+     * The colours the keyboard wears as part of the case, at {@code opacityPercent} of its own
+     * ({@link com.termux.app.look.TrmxKeyboardLook#plasticPercent}); null while none is worn.
+     */
     @Nullable
-    public ScreenColours keyboardColours() {
+    public ScreenColours keyboardColours(int opacityPercent) {
         RetroCase worn = skin().worn();
-        return worn == null ? null : ScreenColours.of(worn);
+        return worn == null ? null : ScreenColours.of(worn, opacityPercent);
     }
 
     /** Whether any lines follow what moves behind them ({@link RetroVeilView#followsBehind}). */

@@ -93,6 +93,20 @@ public final class RetroCase {
         }
     }
 
+    /** The least of its plastic the keyboard keeps, at its Opacity's lowest: its bed, and its keys, which carry the letters. */
+    private static final float THINNEST_BED = 0.4f;
+    private static final float THINNEST_KEY = 0.7f;
+
+    /** How solid the keyboard's bed is at {@code opacityPercent} of its own; whole at 100. */
+    public static float keyboardBed(int opacityPercent) {
+        return THINNEST_BED + (1f - THINNEST_BED) * Math.max(0, Math.min(100, opacityPercent)) / 100f;
+    }
+
+    /** {@link #keyboardBed} for its keys. */
+    public static float keyboardKey(int opacityPercent) {
+        return THINNEST_KEY + (1f - THINNEST_KEY) * Math.max(0, Math.min(100, opacityPercent)) / 100f;
+    }
+
     @ColorInt
     private static int towardWhite(@ColorInt int colour, float share) {
         return ColorUtils.blendARGB(colour, 0xFFFFFFFF, share);

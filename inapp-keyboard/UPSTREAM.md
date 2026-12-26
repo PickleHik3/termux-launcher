@@ -297,7 +297,9 @@ fails when the catalogue has gone stale.
   borders) is stroked at 1dp, so the colour scheme's Border role is visible.
 - Push-button keys (local addition, 2026-12-26): `Keyboard2View.setKeyFoot(px)` draws every key on a
   dark foot with a lit top edge (`drawRaisedKey`), sunk on the foot while it is down; 0, the
-  default, keeps the theme's flat caps. The launcher sets it while a CRT effect is on.
+  default, keeps the theme's flat caps. The launcher sets it while a CRT effect is on. A key colour
+  that is see-through has its parts drawn beside each other (`drawThinKey`, Android 10 and later),
+  so none shows through another.
 - Enter's north swipe in the bundled `termux_launcher_qwerty.xml` (2026-10-09) is
   `tool:voice.dictate` — the launcher's own dictation — not upstream's `voice_typing`, which hands
   off to the voice engine the settings name (possibly the system's).

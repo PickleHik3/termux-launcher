@@ -7134,7 +7134,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Nullable @Override public com.termux.app.terminal.inappkeyboard.ScreenColours plastic() {
                     boolean front = !mDrawerTypes && mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront();
-                    return front ? mRetro.keyboardColours() : null;
+                    return front ? mRetro.keyboardColours(trmxKeyboardLook().plasticPercent()) : null;
                 }
                 @Override public boolean keyboardShown() { return isInAppKeyboardShown(); }
                 @Override public boolean keyboardStands() {
@@ -26812,8 +26812,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The palette floats on a card of its own over terminals and widgets: a raised sheet,
             // Live where the glass service grants it (the Live glass switch), as Overview and the
             // held mark's menu are.
-            return trmxGlass(com.termux.app.look.Wearer.SHEET, radiusPx, anchor);
+            return mChromeGlass.paletteCard(radiusPx, anchor);
         }
+
+        @Override public com.termux.app.chrome.RetroCaseSkin retroCase() { return mRetro.skin(); }
 
         @Override public void releaseCardGlass(@NonNull View anchor) {
             trmxGlassWear().letGo(anchor);
