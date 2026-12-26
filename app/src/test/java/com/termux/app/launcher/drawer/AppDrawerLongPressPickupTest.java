@@ -16,6 +16,6 @@ public class AppDrawerLongPressPickupTest {
     }
     private static AppDrawerDragPolicy eligible() {
         return new AppDrawerDragPolicy(new AppDrawerDragPolicy.FrozenDown(
-            AppDrawerViewType.VERTICAL, true, true, true, "app"));
+            AppDrawerViewType.VERTICAL, true, true, "app"));
     }
 }

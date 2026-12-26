@@ -65,6 +65,12 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
          * the drag stays the drawer's, and only a folder drop on an app or folder takes effect.
          */
         default boolean dragMayLeaveDrawer() { return true; }
+
+        /**
+         * Whether a carried app has nowhere to go but Home: true among search results, which are
+         * no place to make a folder in. Without a Home to take it, nothing is picked up.
+         */
+        default boolean dragOnlyGoesHome() { return false; }
     }
 
     private final AppShelf shelf;
@@ -99,6 +105,7 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
 
     @Override public boolean startPickup(@NonNull View source, @NonNull LauncherAppEntry entry) {
         if (!host.isFrozenPickupEligible(entry.appRef.stableId())) return false;
+        if (host.dragOnlyGoesHome() && homeToTake() == null) return false;
         if (!host.claimPickupDrag(entry.appRef.stableId())) return false;
         LauncherConfigSnapshot snapshot = shelf.getLauncherConfigSnapshot();
         PickupArtwork artwork = pickupArtwork(source);
@@ -131,10 +138,11 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
             cleanup();
             return false;
         }
-        // Back from Home cancels the platform drag; its end reaches every listener as a cancel.
+        // Back from Home cancels the platform drag; its end reaches every listener as a cancel. Asked
+        // of the overlay: a search result's own cell is gone once the closed drawer clears its search.
         drop.setCarrierCancel(() -> {
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) source.cancelDragAndDrop();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) overlay.cancelDragAndDrop();
             } catch (RuntimeException ignored) {
                 // The drag already ended with its window.
             }
@@ -201,9 +209,8 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
     private boolean handOverToHome() {
         LocalState state = active;
         if (state == null || state.homeDrop == null) return false;
-        if (!host.dragMayLeaveDrawer()) return false;
-        HomeAppDrop.Target home = host.homeAppDropTarget();
-        if (home == null || !home.canTakeAppDrop()) return false;
+        HomeAppDrop.Target home = homeToTake();
+        if (home == null) return false;
         HomeAppDrop drop = state.homeDrop;
         overlay.updateDragShadow(HomeAppDrop.invisibleShadow());
         // The drawer's part ends before Home's begins: Home closes the drawer, and the close
@@ -216,6 +223,13 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
         handed = drop;
         home.onAppDropStarted(drop, lastRawX, lastRawY);
         return true;
+    }
+
+    /** Home, when it can take an app out of the drawer now; else null. */
+    @Nullable
+    private HomeAppDrop.Target homeToTake() {
+        HomeAppDrop.Target home = host.dragMayLeaveDrawer() ? host.homeAppDropTarget() : null;
+        return home != null && home.canTakeAppDrop() ? home : null;
     }
 
     /** Whether {@code localState} is a drag this drawer handed to Home, whose events it passes on. */

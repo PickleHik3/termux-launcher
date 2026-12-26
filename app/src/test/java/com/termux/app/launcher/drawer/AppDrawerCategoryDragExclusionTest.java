@@ -4,11 +4,10 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class AppDrawerCategoryDragExclusionTest {
-    @Test public void categorySourceIsEligibleOnlyWhenInteractiveWithEmptyQuery() {
+    @Test public void categorySourceIsEligibleOnlyWhenInteractive() {
         for (boolean interactive : new boolean[]{false, true})
-            for (boolean empty : new boolean[]{false, true})
-                assertEquals(interactive && empty,
-                    new AppDrawerDragPolicy.FrozenDown(AppDrawerViewType.CATEGORIES,
-                        interactive, empty, true, "app").dragEligible());
+            assertEquals(interactive,
+                new AppDrawerDragPolicy.FrozenDown(AppDrawerViewType.CATEGORIES,
+                    interactive, true, "app").dragEligible());
     }
 }
