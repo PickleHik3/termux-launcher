@@ -63,17 +63,17 @@ Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the lo
 - Holding the Dock no longer opens Overview: tap the Workspace number, or add the Overview button to your Dock.
 - Holding a finger on a pane's edge no longer moves to the next pane: swipe on the Dock instead.
 - Full screen fills the screen to its edges, around the camera, and panes slide into it and back.
-- The permanent notification is gone when Trmx is your home screen: it shows only while a program runs in a terminal and the launcher is out of sight.
+- The permanent notification is gone unless Use as is Terminal only: it shows while a program runs in a terminal and the launcher is out of sight, or while `termux-wake-lock` is on.
 - Linux apps draw in software until a graphics driver has passed the benchmark on your phone; a driver you already use stays. If the phone freezes while a driver is at work, the launcher stops using it and tells you.
 - On Android 9 and older, Linux apps always open on X11 Display.
-- Search no longer runs a word it cannot find: tap Run in the shell, or start with ! to run a command.
+- Search no longer runs a word it cannot find: tap Run “…” in the shell, or start with ! to run a command.
 - Search scrollback opens in the Dock's place, with more of the terminal in view above it, and starts at the newest match.
 - Short messages, and what a Dock button switched on or off, show in one place under the status bar.
 - Voice typing is called Dictation everywhere, and offers its download the first time you use it, as Read aloud does.
 - "Terminal Home screen" in Use as is now "Terminal first".
 - In edit mode, screen effects are under Workspace › Look, "Dim other windows" is "Dim other panes" and "Padding" is "Gap between panes". Overview adds, moves, renames and removes Home pages instead of edit mode's pinch.
-- Each Settings page is titled like the row that opens it, a pencil marks the rows that open an editor, and searching finds edit mode's controls too.
-- The Reading shown setting and the Live windows while swiping switch, which did nothing any more, are gone.
+- Each Settings page is titled like the row that opens it, a pencil marks the rows that open an editor, and a search result for one of edit mode's controls opens right at it.
+- The Live windows while swiping switch, which did nothing any more, is gone.
 - Swiping, dragging, opening the app drawer and moving between Home and a Workspace drop fewer frames, Overview opens faster, and long scrollback searches and Quick select open at once.
 - Linux apps and desktops use less power, on Wayland Display and X11 Display.
 - The launcher no longer uses more memory each time its theme, wallpaper or settings reload.
@@ -89,37 +89,36 @@ Crashes and freezes
 Home and the Dock
 - A locked Home can be unlocked again: hold an empty spot and tap Unlock Home, or use Lock Home layout in Settings › Home (#550).
 - Pinned apps no longer disappear from the Dock after you change drawer categories or pick an icon pack.
-- Updated apps, icon packs and icons you choose show on the Dock, in the drawer and in notifications right away.
+- An updated app's new icon shows right away on the Dock, in the drawer and in notifications, and so does a new icon pack or an icon you choose on the Dock.
 - Changing Android's Display size no longer leaves the Dock and widgets at their old sizes, and app icons stay sharp.
 - The Dock no longer hops as you move between Home and a Workspace, and its lit buttons stay readable on a dark wallpaper in the light theme.
-- With the phone sideways, a Dock too short for its buttons scrolls, Home's page buttons no longer cover your apps, and the camera no longer covers a button.
+- With the phone sideways, a Dock too short for its buttons scrolls, Home's page buttons no longer cover your apps, and the top bar no longer covers the Dock's first button.
 - The A-Z letters on Home's left side show a letter's apps beside your finger, as on the right.
-- Undo in edit mode brings a Home page back with its name and Look.
+- Undo in edit mode no longer costs your other Home pages their name or Look, or puts a widget on the wrong page.
 - A widget no longer stays the wrong size after you change the Margin and undo it, and changing Margin moves widgets right away.
 
 Workspaces and panes
 - Panes move with the keyboard as it opens and closes, and no longer cover one another.
-- A window split into several panes shows all of them in Overview.
 - A physical keyboard keeps typing in a window after you float it or put it back.
 - Terminals side by side no longer change size the first time you go from Home to a Workspace.
 - Turning the phone no longer cuts off the glow round the pane in use.
 
 Terminal
 - Sixel pictures appear much faster in the Standard engine and no longer blank the text beside them.
-- Flags, family emoji and emoji with skin tones stay whole, also when a pane changes width.
-- Making a pane wider no longer loses the last character of a full row, and changing its size no longer moves the cursor to the wrong line.
+- Flags stay whole at the end of a line and when a pane changes width, and family emoji and emoji with skin tones stay whole in text drawn larger or smaller.
+- Making a pane wider no longer loses the last character of a full row, and changing its size with blank lines on screen no longer moves the cursor to the wrong line.
 - Copying from a long session no longer joins lines that were separate, and links keep working in sessions with thousands of them.
 - Terminals follow the phone back from dark to light, and the terminal's colours follow a wallpaper that changed while the launcher was closed.
 - A new font or contrast setting shows in terminals that are already open.
 - A program that asks to read the clipboard gets its question shown again.
 - Tapping a notification from a terminal goes to that terminal, on whichever Workspace it is.
-- `launcherctl` takes long texts, such as a big `git diff` for `clipboard copy` or `pane write`.
+- `launcherctl` no longer fails on long texts, such as a big `git diff` for `pane write`; `clipboard copy` keeps the first 100 KB.
 
 Linux apps
 - Text copied in an Android app can be pasted in a Linux app again.
 - An X11 display no longer freezes after you leave the launcher and come back.
-- The screen stays on while a video plays in a Linux app.
-- Opening a Linux app that is already open goes to its window.
+- On Wayland Display, the screen stays on while a video plays in a Linux app.
+- On Wayland Display, opening a Linux app that is already open goes to its window.
 - Sound no longer stops working after a pause when you installed your desktop yourself.
 - Updating Termux's packages no longer turns off graphics acceleration, once the graphics add-on is updated.
 
