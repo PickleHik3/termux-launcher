@@ -1,56 +1,19 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-
-import com.termux.app.launcher.drawer.AppDrawerGestureArbiter.Pull;
-import com.termux.app.launcher.drawer.AppDrawerPullGeometry.Seed;
-import com.termux.app.place.PlaceLayout.Edge;
 
 import org.junit.Test;
 
-/**
- * The drawer's direction, per edge: which way it is pulled, and which rectangle it grows out of.
- *
- * <p>Pure — no view, no Robolectric. Both answers are one function of the pinned apps row's edge,
- * which is what keeps the gesture and the animation on the same axis.
- */
+/** How far a finger opens the drawer, from a row or a rail, and under a finger it follows. */
 public class AppDrawerPullGeometryTest {
 
-    @Test public void everyEdgePullsTowardsTheMiddle_exceptTheDockItShipsOn() {
-        assertEquals(Pull.RIGHT, AppDrawerPullGeometry.pullFor(Edge.LEFT));
-        assertEquals(Pull.LEFT, AppDrawerPullGeometry.pullFor(Edge.RIGHT));
-        assertEquals(Pull.DOWN, AppDrawerPullGeometry.pullFor(Edge.TOP));
-        // The one that runs off the edge rather than towards the middle, and stays that way: it is
-        // the gesture every install already has.
-        assertEquals(Pull.DOWN, AppDrawerPullGeometry.pullFor(Edge.BOTTOM));
-    }
-
-    @Test public void thePlaneGrowsOutOfTheRowTheFingerIsOn() {
-        assertEquals(Seed.RAIL, AppDrawerPullGeometry.seedFor(Edge.LEFT));
-        assertEquals(Seed.RAIL, AppDrawerPullGeometry.seedFor(Edge.RIGHT));
-        assertEquals(Seed.PLANK, AppDrawerPullGeometry.seedFor(Edge.TOP));
-        assertEquals(Seed.DOCK, AppDrawerPullGeometry.seedFor(Edge.BOTTOM));
-    }
-
-    @Test public void aRailsTravelIsTheScreensWidth_andARowsItsHeight() {
-        assertTrue(AppDrawerPullGeometry.isHorizontal(Pull.RIGHT));
-        assertTrue(AppDrawerPullGeometry.isHorizontal(Pull.LEFT));
-        assertFalse(AppDrawerPullGeometry.isHorizontal(Pull.DOWN));
-
-        assertEquals(1080f, AppDrawerPullGeometry.travelSpanPx(Pull.RIGHT, 1080f, 2400f), 0f);
-        assertEquals(1080f, AppDrawerPullGeometry.travelSpanPx(Pull.LEFT, 1080f, 2400f), 0f);
-        assertEquals(2400f, AppDrawerPullGeometry.travelSpanPx(Pull.DOWN, 1080f, 2400f), 0f);
-        assertEquals(2400f, AppDrawerPullGeometry.travelSpanPx(Pull.NONE, 1080f, 2400f), 0f);
-    }
-
-    @Test public void onlyTheDockHops() {
+    @Test public void aRailsPullCrossesTheScreensWidthAndHasNoHop() {
+        assertEquals(1080f, AppDrawerPullGeometry.travelSpanPx(true, 1080f, 2400f), 0f);
+        assertEquals(2400f, AppDrawerPullGeometry.travelSpanPx(false, 1080f, 2400f), 0f);
         // The hop is a vertical lift written to the dock's glass and its rows; a plane seeded from
         // a column would be hopping a rectangle the finger is not on.
-        assertEquals(24f, AppDrawerPullGeometry.liftPxFor(Pull.DOWN, 24f), 0f);
-        assertEquals(0f, AppDrawerPullGeometry.liftPxFor(Pull.RIGHT, 24f), 0f);
-        assertEquals(0f, AppDrawerPullGeometry.liftPxFor(Pull.LEFT, 24f), 0f);
+        assertEquals(0f, AppDrawerPullGeometry.liftPxFor(true, 24f), 0f);
+        assertEquals(24f, AppDrawerPullGeometry.liftPxFor(false, 24f), 0f);
     }
 
     // ---- Home's swipe up: the plane's top edge follows the finger 1:1 ------------------------
@@ -98,16 +61,6 @@ public class AppDrawerPullGeometryTest {
 
     @Test public void theFollowedEdgeStopsAtTheOpenTop() {
         assertEquals(OPEN.top, followTop(CLAIM_RAW_Y - DOCK.top - 400f), 0f);
-    }
-
-    @Test public void theRowPullsTravelWouldOutrunTheFinger() {
-        // The mapping the follow replaces: the row pull's travel and hop under a Home finger. At
-        // 100 px of finger the top had already moved about three times as far.
-        float p = AppDrawerTransitionGeometry.progressForDrag(100f, 0f, 0f, ROW_TRAVEL);
-        float lift = -24f * AppDrawerTransitionGeometry.dockLiftFraction(p);
-        float moved = DOCK.top
-            - AppDrawerTransitionGeometry.resolvePlaneFrame(DOCK, OPEN, p, lift).top;
-        assertTrue("moved " + moved, moved > 250f);
     }
 
     @Test public void aFollowReleasesAtTheSameFingerDistanceAsARowPull() {

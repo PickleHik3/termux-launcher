@@ -10,6 +10,8 @@ import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.util.Log;
 
+import com.termux.R;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
@@ -38,7 +40,6 @@ public final class VideoImport {
     static final long MAX_BYTES = 150L * 1000L * 1000L;
     private static final String TAG = "VideoImport";
     private static final String STAGED = "import.tmp";
-    private static final String CONVERTED = "convert.tmp";
     private static final int MAX_NAME = 100;
 
     private VideoImport() {}
@@ -232,24 +233,24 @@ public final class VideoImport {
             // A file: Uri or a provider without the columns: the last path segment names it.
         }
         if (display == null) display = uri.getLastPathSegment();
-        if (declared > MAX_BYTES) return Result.failure("That file is over 150 MB.");
+        if (declared > MAX_BYTES) return Result.failure(app.getString(R.string.video_import_too_large));
         String mime = app.getContentResolver().getType(uri);
         File dir = into != null ? into : dir(app);
-        if (!dir.isDirectory() && !dir.mkdirs()) return Result.failure("Could not make the video folder.");
+        if (!dir.isDirectory() && !dir.mkdirs()) return Result.failure(app.getString(R.string.video_import_no_folder));
         File staged = new File(dir, STAGED);
         try (InputStream in = app.getContentResolver().openInputStream(uri)) {
-            if (in == null) return Result.failure("Could not open that file.");
+            if (in == null) return Result.failure(app.getString(R.string.video_import_not_opened));
             long copied = copy(in, staged);
             if (copied < 0) {
                 //noinspection ResultOfMethodCallIgnored
                 staged.delete();
-                return Result.failure("That file is over 150 MB.");
+                return Result.failure(app.getString(R.string.video_import_too_large));
             }
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "could not copy " + uri, e);
             //noinspection ResultOfMethodCallIgnored
             staged.delete();
-            return Result.failure("Could not read that file.");
+            return Result.failure(app.getString(R.string.video_import_not_read));
         }
         boolean gif = "image/gif".equals(mime) || isGif(display) || sniffGif(staged);
         String name = safeName(display, gif ? "image/gif" : mime);
@@ -258,12 +259,12 @@ public final class VideoImport {
         if (!gif && fields.width <= 0) {
             //noinspection ResultOfMethodCallIgnored
             staged.delete();
-            return Result.failure("That file is not a video this phone can play.");
+            return Result.failure(app.getString(R.string.video_import_not_video));
         }
         if (gif && fields.width <= 0) {
             //noinspection ResultOfMethodCallIgnored
             staged.delete();
-            return Result.failure("That file is not a GIF.");
+            return Result.failure(app.getString(R.string.video_import_not_gif));
         }
         fields.sizeBytes = staged.length();
         boolean animated = gif && gifInfo != null && VideoHint.isAnimated(gifInfo.frames);
@@ -274,7 +275,7 @@ public final class VideoImport {
         if (!VideoVariants.acquire(null)) {
             //noinspection ResultOfMethodCallIgnored
             staged.delete();
-            return Result.failure("Could not keep that file.");
+            return Result.failure(app.getString(R.string.video_import_not_kept));
         }
         try {
             // The old import goes only now: a file that could not be read above leaves it alone.
@@ -289,14 +290,14 @@ public final class VideoImport {
             if (!staged.renameTo(original)) {
                 //noinspection ResultOfMethodCallIgnored
                 staged.delete();
-                return Result.failure("Could not keep that file.");
+                return Result.failure(app.getString(R.string.video_import_not_kept));
             }
             VideoVariants.Meta meta = new VideoVariants.Meta(name, fields.mime == null ? "" : fields.mime,
                 fields.width, fields.height, fps, fields.durationMs, fields.sizeBytes, gif, animated,
                 fields.hardware, hint);
             if (!meta.write(dir)) {
                 VideoVariants.deleteAllLocked(dir);
-                return Result.failure("Could not keep that file.");
+                return Result.failure(app.getString(R.string.video_import_not_kept));
             }
             SharedPreferences prefs = VideoVariants.prefs(app);
             int rate = prefs == null ? SceneFramePolicy.DEFAULT_RATE_HZ : ShaderStore.readVideoRate(prefs);

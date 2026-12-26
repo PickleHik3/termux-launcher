@@ -89,6 +89,10 @@ public abstract class BuiltinWidgetView extends FrameLayout
         @androidx.annotation.DrawableRes public int icon;
         /** A muted line under the field's title, or null for none. */
         @Nullable public CharSequence summary;
+        /** While the setting {@link #whileKey} holds {@link #whileValue}, this is the fallback. */
+        @Nullable private String whileKey;
+        @Nullable private String whileValue;
+        @Nullable private String whileFallback;
 
         /** This field with a leading glyph in its card. */
         @NonNull public ConfigField withIcon(@androidx.annotation.DrawableRes int icon) {
@@ -149,8 +153,34 @@ public abstract class BuiltinWidgetView extends FrameLayout
 
         /** This field, shown only while the field {@code key} holds {@code value}. */
         @NonNull public ConfigField shownWhen(@NonNull String key, @NonNull String value) {
-            return new ConfigField(this.key, label, type, fallback, options, tiles, key, value,
-                secondKey).withIcon(icon).withSummary(summary);
+            ConfigField shown = new ConfigField(this.key, label, type, fallback, options, tiles, key,
+                value, secondKey).withIcon(icon).withSummary(summary);
+            shown.whileKey = whileKey;
+            shown.whileValue = whileValue;
+            shown.whileFallback = whileFallback;
+            return shown;
+        }
+
+        /**
+         * This field, with {@code fallback} where none is stored while the setting {@code key}
+         * holds {@code value}: a switch that starts elsewhere on another kind of card.
+         */
+        @NonNull public ConfigField fallbackWhile(@NonNull String key, @NonNull String value,
+                                                  @NonNull String fallback) {
+            whileKey = key;
+            whileValue = value;
+            whileFallback = fallback;
+            return this;
+        }
+
+        /** Whether the fallback moves with another setting ({@link #fallbackWhile}). */
+        public boolean fallbackMoves() { return whileKey != null; }
+
+        /** What the field holds where none is stored, among {@code settings}. */
+        @NonNull public String fallbackIn(@NonNull android.os.Bundle settings) {
+            return whileKey != null && whileFallback != null
+                && java.util.Objects.equals(settings.getString(whileKey), whileValue)
+                ? whileFallback : fallback;
         }
 
         /** Whether the field shows while the sheet's fields hold {@code values}. */
@@ -176,13 +206,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
         /** {@code widget} is live on this page, or its switch flipped; idempotent. */
         void addGlassWidget(@NonNull BuiltinWidgetView widget);
         void removeGlassWidget(@NonNull BuiltinWidgetView widget);
-        /**
-         * The page bar's pill wants the Look's blur frame too, with no glass widget on the page
-         * (it is not a widget); idempotent.
-         */
-        default void setBarGlassWanted(boolean wanted) {}
-        /** Whether Live blur is in effect now. */
-        default boolean liveBlur() { return false; }
         /**
          * {@code slab}'s live picture of what is drawn beneath it, at the Look's blur; null while
          * the glass service grants it another kind, and the stored frame stands. {@code redress}
@@ -736,6 +759,21 @@ public abstract class BuiltinWidgetView extends FrameLayout
         com.termux.app.terminal.PaneGlass.apply(look, this, slab, slabRadiusPx());
         slab.setTiles(cardTiles, cardTileRadii, look);
         slab.setRim(slabRimRadius(), look);
+        slab.setScreenCurve(glassCurve, glassCurveRect);
+    }
+
+    private float glassCurve;
+    @NonNull private final float[] glassCurveRect = new float[4];
+
+    /**
+     * Curves the picture behind this widget's glass by {@code bend} over {@code rect}, in the
+     * widget's own px, as a screen effect curves what stands on it; 0 for a flat one. Kept across
+     * a re-dress.
+     */
+    protected final void curveGlass(float bend, @NonNull float[] rect) {
+        glassCurve = bend;
+        System.arraycopy(rect, 0, glassCurveRect, 0, 4);
+        if (slab != null) slab.setScreenCurve(bend, glassCurveRect);
     }
 
     /** The card's ground's own corner: the card's, or square while the tiles cut it. */
@@ -743,10 +781,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
 
     /** The corner the slab is dressed at: the Look's, or square while the tiles cut it. */
     private float slabRadiusPx() { return cardTiles == null ? corner.radiusPx() : 0f; }
-
-    /** The card's tiles as last set, four numbers to a tile; null for the whole card. For tests. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable final float[] cardTiles() { return cardTiles; }
 
     /** The slab's own rim: the card's, or none while the tiles draw theirs. */
     private float slabRimRadius() {
@@ -804,8 +838,9 @@ public abstract class BuiltinWidgetView extends FrameLayout
     }
 
     /**
-     * The card changed its ground ({@link #cardAlpha}): the Glass switch, the Look's glass worn
-     * or put down, or its opacity moving, a slider's every tick included.
+     * The card changed its ground ({@link #cardAlpha}, {@link #groundSurface}): the Glass switch,
+     * the Look's glass worn or put down, its opacity moving, a slider's every tick included, or
+     * another wallpaper or another part of it behind the glass. It may come from a layout pass.
      */
     protected void onCardChanged() { }
 
@@ -1033,9 +1068,12 @@ public abstract class BuiltinWidgetView extends FrameLayout
         com.termux.app.chrome.WidgetInkSource ink = preview ? null : inkSource(fedLook);
         boolean onGlass = glassWorn && wornLook != null;
         // The recipe the page bar's pill shares (WidgetBody): lift, body, veil, even-out.
+        int ground = skin.ground();
         boolean moved = skin.solve(this, ink, slab, onGlass, style.card,
             onGlass ? wornLook.paneGlassTintColor() : android.graphics.Color.TRANSPARENT,
             style.onSurfaceVariant, style.primary);
+        // The same card over another wallpaper: only what stands on it is dressed again.
+        if (!moved && skin.ground() != ground) onCardChanged();
         if (ink != null && getWidth() > 0 && getHeight() > 0) noteInkAsked();
         return moved;
     }
@@ -1176,12 +1214,6 @@ public abstract class BuiltinWidgetView extends FrameLayout
     @NonNull protected final String configString(@NonNull String key, @NonNull String fallback) {
         String value = config.getString(key);
         return value == null || value.isEmpty() ? fallback : value;
-    }
-
-    protected final int configInt(@NonNull String key, int fallback) {
-        String value = config.getString(key);
-        if (value == null) return fallback;
-        try { return Integer.parseInt(value.trim()); } catch (NumberFormatException e) { return fallback; }
     }
 
     /**

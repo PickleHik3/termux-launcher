@@ -3,16 +3,13 @@ package com.termux.app.fragments.settings.termux;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.preference.PreferenceDataStore;
 
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
-import java.util.Set;
-
 /**
- * The Appearance editor's door to the settings that moved into its cards (theme, wallpaper
+ * Edit mode's door to the settings that moved into its cards (theme, wallpaper
  * colours, wallpaper, contrast, icons, widgets on glass, full screen, Home's rows). Each read and
  * write goes through the same data store the Settings rows use, under the same keys, so a write
  * from a card applies exactly as one from Settings does (and the Settings search's deep links to
@@ -54,21 +51,5 @@ public final class AppearanceSettingsStore {
             return;
         }
         styleOrRegistry(context, key).putBoolean(key, value);
-    }
-
-    @Nullable
-    public static String getString(@NonNull Context context, @NonNull String key,
-                                   @Nullable String def) {
-        return styleOrRegistry(context, key).getString(key, def);
-    }
-
-    public static void putString(@NonNull Context context, @NonNull String key,
-                                 @Nullable String value) {
-        styleOrRegistry(context, key).putString(key, value);
-    }
-
-    @Nullable
-    public static Set<String> getStringSet(@NonNull Context context, @NonNull String key) {
-        return TermuxStylePreferencesDataStore.getInstance(context).getStringSet(key, null);
     }
 }

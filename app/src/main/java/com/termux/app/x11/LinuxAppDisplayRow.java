@@ -5,8 +5,8 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.BuildConfig;
 import com.termux.app.wayland.LinuxDisplayBackend;
+import com.termux.app.wayland.WaylandSupport;
 
 /**
  * The Display row on a Linux app's page (Default, X11 Display or Wayland Display), in the values
@@ -39,7 +39,7 @@ public final class LinuxAppDisplayRow {
 
     /** Whether the app's page has the row: where the choice can change a launch, in this build. */
     public static boolean offered(boolean desktop, boolean waylandDesktop, boolean inContainer) {
-        return LinuxDisplayBackend.choosable(BuildConfig.WAYLAND_DISPLAY, desktop, waylandDesktop,
+        return LinuxDisplayBackend.choosable(WaylandSupport.available(), desktop, waylandDesktop,
             inContainer);
     }
 
@@ -48,13 +48,13 @@ public final class LinuxAppDisplayRow {
      * Windows at all in this build (not a desktop, and a container's app carries the lines too).
      */
     public static boolean viaX11Offered(boolean desktop, boolean waylandDesktop) {
-        return BuildConfig.WAYLAND_DISPLAY && !desktop && !waylandDesktop;
+        return WaylandSupport.available() && !desktop && !waylandDesktop;
     }
 
     /** Whether the app opens in Windows now, Default resolved: the only place Run through X11 means anything. */
     public static boolean opensInWindows(@NonNull Context context, @NonNull X11AppSettingsStore store,
                                          @NonNull String appId, boolean inContainer) {
-        return LinuxDisplayBackend.forApp(BuildConfig.WAYLAND_DISPLAY, LinuxDisplayBackend.current(context),
+        return LinuxDisplayBackend.forApp(WaylandSupport.available(), LinuxDisplayBackend.current(context),
             store.display(appId), false, false, inContainer) == LinuxDisplayBackend.WAYLAND;
     }
 

@@ -1,0 +1,70 @@
+package com.termux.app.launcher.data;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.ConscryptMode;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+public class LauncherCategoryListStoreTest {
+
+    private SharedPreferences preferences;
+
+    @Before public void setUp() {
+        preferences = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("category-list-test", Context.MODE_PRIVATE);
+        preferences.edit().clear().commit();
+        LauncherCategoryListStore.resetForTests();
+    }
+
+    @Test public void anUpgradedInstallIsOfferedTheAiCategoryNotGivenIt() {
+        LauncherCategoryListStore.pinForUpgrade(preferences, false);
+
+        AppDrawerCategoryList list = new LauncherCategoryListStore(preferences).current();
+
+        assertFalse(list.contains(AppDrawerCategory.AI));
+        assertTrue(list.pending().contains("ai"));
+    }
+
+    @Test public void aNewInstallHasTheAiCategoryAndKeepsItAfterLaterUpgrades() {
+        LauncherCategoryListStore.pinForUpgrade(preferences, true);
+        LauncherCategoryListStore.pinForUpgrade(preferences, false);
+
+        AppDrawerCategoryList list = new LauncherCategoryListStore(preferences).current();
+
+        assertTrue(list.contains(AppDrawerCategory.AI));
+        assertTrue(list.pending().isEmpty());
+    }
+
+    @Test public void namesTitlesDescriptionsAndRemovalsSurviveARestart() {
+        AppDrawerCategoryList list = AppDrawerCategoryList.defaults()
+            .withCategory("Audio", "headphones and DACs", null).list
+            .renamed("productivity", "Work")
+            .without("travel");
+        new LauncherCategoryListStore(preferences).write(list);
+        LauncherCategoryListStore.resetForTests();
+
+        AppDrawerCategoryList read = new LauncherCategoryListStore(preferences).current();
+
+        assertEquals(list, read);
+        assertEquals("headphones and DACs", read.description("audio"));
+        assertEquals("Work", read.fromSlug("productivity").title);
+        assertTrue(read.removed().contains("travel"));
+    }
+}

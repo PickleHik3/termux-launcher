@@ -71,21 +71,6 @@ public class MotionLogTest {
     }
 
     @Test
-    public void poseKvNamesADisplayPageWithItsStill() {
-        assertEquals("kind=DISPLAY page=7 effect=DEPTH slide=-540.0 progress=-0.500 tx=-120.3"
-                + " scale=0.850 alpha=1.000 rotY=12.50 still=true",
-            MotionLog.poseKv("DISPLAY", 7, "DEPTH", -540f, 1080, -120.25f, 0.85f, 1f, 12.5f, true));
-    }
-
-    @Test
-    public void poseKvLeavesTheStillOutWhenThePageHasNone() {
-        String kv = MotionLog.poseKv("TERMINAL", 1, "SLIDE", 0f, 0, 0f, 1f, 1f, 0f, null);
-        assertEquals("kind=TERMINAL page=1 effect=SLIDE slide=0.0 progress=0.000 tx=0.0"
-            + " scale=1.000 alpha=1.000 rotY=0.00", kv);
-        assertFalse(kv.contains("still="));
-    }
-
-    @Test
     public void holdsAndGuardsOnTheWindowTableAreInTheCounterLines() {
         MotionLog.setEnabled(true);
         com.termux.app.window.Hold.take("kb-wait", 160L, 0, () -> 0L).release(

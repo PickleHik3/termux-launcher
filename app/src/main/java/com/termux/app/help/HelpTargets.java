@@ -20,7 +20,6 @@ import java.util.List;
 public final class HelpTargets {
     public interface ViewFinder {
         View findHelpView(int id);
-        View activePane();
         int paneCount();
         boolean keyRectOnScreen(String name, Rect out);
         boolean keyCornerRectOnScreen(String name, Rect out);
@@ -33,22 +32,6 @@ public final class HelpTargets {
             this.id = id; this.rect = rect; this.radius = radius;
         }
     }
-    /** One extra key: the cap it sits on, what it does, and what a swipe up on it does. */
-    public static final class KeyLabel {
-        public final Rect rect;
-        /** What the key does. */
-        public final String primary;
-        /** What a swipe up on it does, already arrowed, or null when the key has no second one. */
-        public final String secondary;
-        /** Both lines, for the measurement signature. */
-        public final String text;
-        KeyLabel(Rect rect, String primary, String secondary) {
-            this.rect = rect;
-            this.primary = primary;
-            this.secondary = secondary;
-            this.text = secondary == null ? primary : primary + "\n" + secondary;
-        }
-    }
     public static final class Snapshot {
         public final Rect wall;
         /**
@@ -56,12 +39,10 @@ public final class HelpTargets {
          * one its card is seated against.
          */
         public final List<Target> targets = new ArrayList<>();
-        public final List<KeyLabel> keys = new ArrayList<>();
         Snapshot(Rect wall) { this.wall = wall; }
         public String signature() {
             StringBuilder s = new StringBuilder(wall.toShortString());
             for (Target t : targets) s.append(t.id).append(t.rect.toShortString()).append(t.radius);
-            for (KeyLabel k : keys) s.append(k.rect.toShortString()).append(k.text);
             return s.toString();
         }
     }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_card_action_fallback">Acción</string>
+    <string name="notification_card_dismiss">Descartar</string>
+    <string name="notification_card_send">Enviar</string>
+    <string name="notification_card_reply_hint">Responder</string>
+    <string name="notification_card_reply_to_hint">Responder a %1$s</string>
+</resources>

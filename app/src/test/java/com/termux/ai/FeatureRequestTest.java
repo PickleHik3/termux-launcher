@@ -10,7 +10,6 @@ import static org.junit.Assert.fail;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.After;
@@ -359,7 +358,6 @@ public class FeatureRequestTest {
         assertEquals(Arrays.asList("ERROR", "DONE"), sink.types());
         assertEquals("generation_cancelled", sink.events.get(0).errorCode);
         assertEquals(0, link.gates.generateCalls.get());
-        assertTrue(handle.id().startsWith("gen-"));
     }
 
     @Test

@@ -38,8 +38,14 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
 
     /** The values the page was built with; a resume rebuilds it only when one moved. */
     @Nullable private String mBuiltWith;
-    /** While shown: Use Trmx (Home: rebuild) or the display Linux apps open in (Workspace: the set-up row). */
+    /**
+     * While shown: Use Trmx (Home: rebuild), the display Linux apps open in (Workspace: the set-up
+     * row), or what the glass switches answer to (System).
+     */
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener mPrefListener;
+    private final Runnable mRefreshEffectRows = () -> {
+        if (isAdded()) TrmxEffectRows.refresh(this);
+    };
     /** Set up Linux apps on Workspace: what the display Linux apps open in still lacks. */
     @NonNull private final com.termux.app.fragments.settings.termux.GuiAppsSetupRow mSetupRow =
         new com.termux.app.fragments.settings.termux.GuiAppsSetupRow(this);
@@ -101,10 +107,21 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
                     if (now != null) mSetupRow.offerOnSwitch(com.termux.app.wayland.LinuxDisplayBackend.current(now));
                 });
             };
+        } else if (group() == TrmxSettingsTree.Group.SYSTEM) {
+            mPrefListener = (changed, key) -> {
+                View view = getView();
+                if (view == null || key == null) return;
+                if (TERMUX_APP.KEY_USE_AS.equals(key)) view.post(this::offerAnotherHomeApp);
+                if (TrmxEffectRows.answersTo(key)) {
+                    // The preset writes several keys at once: one pass shows them all.
+                    view.removeCallbacks(mRefreshEffectRows);
+                    view.post(mRefreshEffectRows);
+                }
+            };
         } else {
             return;
         }
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mPrefListener);
+        store.registerOnSharedPreferenceChangeListener(mPrefListener);
     }
 
     @Override
@@ -115,7 +132,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         android.content.SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
         if (store != null && mPrefListener != null) {
-            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mPrefListener);
+            store.unregisterOnSharedPreferenceChangeListener(mPrefListener);
         }
         mPrefListener = null;
         super.onStop();
@@ -134,6 +151,13 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         else if (hasHomeRows()) HomeGesturesRows.bind(this);
         // An install may have run, or the display changed, while the page was away.
         refreshSetupRow();
+        // The wallpaper may have changed too.
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.refresh(this);
+        if (group() == TrmxSettingsTree.Group.WORKSPACE) {
+            com.termux.app.fragments.settings.termux.LauncherSoundRows.updateStatus(this);
+        }
+        Preference progress = context == null ? null : findPreference(TrmxSettingsTree.SETUP_PROGRESS_KEY);
+        if (progress != null) sayProgress(progress);
     }
 
     /** Set up Linux apps, where this page has it: at rest, or what the chosen display lacks. */
@@ -141,7 +165,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         Context context = getContext();
         Preference row = findPreference(SETUP_ROW_KEY);
         if (context == null || row == null) return;
-        mSetupRow.refresh(row, context.getString(R.string.trmx_settings_linux_setup_summary),
+        mSetupRow.refresh(row, () -> context.getString(R.string.trmx_settings_linux_setup_summary),
             com.termux.app.wayland.LinuxDisplayBackend.current(context));
     }
 
@@ -168,10 +192,21 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             TrmxSettingRows.addRows(context, screen, group(), registry,
                 hasHomeRows() ? manager.inflateFromResource(context, R.xml.home_preferences, null) : null);
         }
-        if (group() == TrmxSettingsTree.Group.SYSTEM) screen.addPreference(tipsRow(context));
+        if (group() == TrmxSettingsTree.Group.SYSTEM) {
+            screen.addPreference(setupProgressRow(context));
+            screen.addPreference(setupAgainRow(context));
+            screen.addPreference(tipsRow(context));
+        }
         askForNotificationAccess(screen, context);
+        // Before the store's own veto goes in front of it.
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.bind(screen);
         store.bind(screen);
         setPreferenceScreen(screen);
+        if (group() == TrmxSettingsTree.Group.SYSTEM) TrmxEffectRows.refresh(this);
+        if (group() == TrmxSettingsTree.Group.WORKSPACE) {
+            com.termux.app.fragments.settings.termux.LauncherSoundRows.bind(this,
+                SettingDeclarations.SOUND.id, SettingDeclarations.MEDIA_CONTROLS.id);
+        }
         // Home's gesture rows: their choices for what the phone offers now, an app picked by Open an app.
         if (hasHomeRows()) HomeGesturesRows.bind(this);
         SettingsLayoutUtils.applyScreenLayout(this);
@@ -197,7 +232,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         return values.toString();
     }
 
-    /** Under Use Trmx as Terminal, Home's rows give way to one line, with Change. */
+    /** Under Use as Terminal only, Home's rows give way to one line, with Change. */
     @NonNull
     private Preference homeOffLine(@NonNull Context context, @NonNull SettingsRegistry registry) {
         StatusActionPreference line = new StatusActionPreference(context, null);
@@ -214,6 +249,61 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         return line;
     }
 
+    /** Terminal was picked while Trmx is the phone's home app, which only Android can change. */
+    private void offerAnotherHomeApp() {
+        Context context = isAdded() ? getContext() : null;
+        if (context == null || !TrmxSettings.homeIsOff(context)
+            || !com.termux.app.setup.SetupCardSystem.isDefaultHome(context)) return;
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.settings_use_as_still_home_title)
+            .setMessage(R.string.settings_use_as_still_home_message)
+            .setNegativeButton(R.string.settings_use_as_keep_home, null)
+            .setPositiveButton(R.string.settings_use_as_choose_home,
+                (dialog, which) -> com.termux.app.HomeAppChooser.open(context))
+            .show();
+    }
+
+    /** Setup progress (#529): what is still being set up, sent away on Home or not, and the way to it. */
+    @NonNull
+    private Preference setupProgressRow(@NonNull Context context) {
+        com.termux.app.setup.progress.SetupProgress progress =
+            com.termux.app.setup.progress.SetupProgress.get(context);
+        Preference row = new Preference(context);
+        row.setKey(TrmxSettingsTree.SETUP_PROGRESS_KEY);
+        row.setPersistent(false);
+        row.setTitle(R.string.setup_progress_title);
+        sayProgress(row);
+        row.setOnPreferenceClickListener(clicked -> {
+            com.termux.app.setup.progress.SetupProgress.open(getActivity() == null ? context : getActivity(),
+                progress.outstanding());
+            return true;
+        });
+        return row;
+    }
+
+    /** Run setup again: the first launch's questions, over the launcher as it is. */
+    @NonNull
+    private Preference setupAgainRow(@NonNull Context context) {
+        Preference row = new Preference(context);
+        row.setKey(TrmxSettingsTree.SETUP_AGAIN_KEY);
+        row.setPersistent(false);
+        row.setTitle(R.string.setup_rerun_title);
+        row.setSummary(R.string.setup_rerun_summary);
+        row.setOnPreferenceClickListener(clicked -> {
+            com.termux.app.fragments.settings.termux.GeneralPreferencesFragment.runSetupAgain(this);
+            return true;
+        });
+        return row;
+    }
+
+    private static void sayProgress(@NonNull Preference row) {
+        Context context = row.getContext();
+        com.termux.app.setup.progress.SetupStatus now =
+            com.termux.app.setup.progress.SetupProgress.get(context).outstanding();
+        row.setSummary(now == null ? context.getString(R.string.setup_progress_none)
+            : com.termux.app.setup.progress.SetupProgress.text(context, now));
+    }
+
     /** Tips (#443): the first-run hints come back on Home. */
     @NonNull
     private static Preference tipsRow(@NonNull Context context) {
@@ -227,6 +317,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
                 com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
             if (prefs != null) {
                 prefs.setTrmxTipsDone(null);
+                prefs.setTrmxDockCuesShown(null);
                 Toast.makeText(context, R.string.tips_settings_done, Toast.LENGTH_SHORT).show();
             }
             return true;

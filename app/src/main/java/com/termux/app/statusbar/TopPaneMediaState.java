@@ -93,27 +93,6 @@ public final class TopPaneMediaState {
         this.playing = playing;
     }
 
-    /** {@code artist · app name}, collapsing to whichever half is known. */
-    @NonNull
-    public String subtitle() {
-        if (artist.isEmpty()) return appLabel;
-        if (appLabel.isEmpty()) return artist;
-        return artist + " · " + appLabel;
-    }
-
-    /** Single-line label for the contention strip. */
-    @NonNull
-    public String stripLabel() {
-        if (title.isEmpty()) return artist.isEmpty() ? appLabel : artist;
-        if (artist.isEmpty()) return title;
-        return title + " — " + artist;
-    }
-
-    public float progress() {
-        if (durationMs <= 0L) return 0f;
-        return Math.max(0f, Math.min(1f, positionMs / (float) durationMs));
-    }
-
     @NonNull
     public TopPaneMediaState withPlaying(boolean nowPlaying) {
         return new TopPaneMediaState(packageName, title, artist, appLabel, art, positionMs,

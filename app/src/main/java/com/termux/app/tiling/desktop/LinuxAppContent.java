@@ -55,12 +55,6 @@ public final class LinuxAppContent implements TilingPaneContent {
 
         /** Opens the settings of window {@code linuxId}'s app: its own page, else the list of apps. */
         default void openSettings(long linuxId) {}
-
-        /** Window {@code linuxId}'s own minimum size {width, height} in px; null when it set none. */
-        @Nullable
-        default int[] minimumSize(long linuxId) {
-            return null;
-        }
     }
 
     /** The host's id of the focused window, which takes the keys; {@link #NO_FOCUS} for none. */
@@ -104,10 +98,6 @@ public final class LinuxAppContent implements TilingPaneContent {
         mHost.focus(contentId, focused);
     }
 
-    /**
-     * A Linux app's window takes direct touch only: there is no touchpad for it yet, so Mouse mode
-     * changes nothing here (the default's false).
-     */
     @Override
     public boolean toggleKeyboard(long paneId, long contentId) {
         return mHost.toggleKeyboard(contentId);
@@ -127,12 +117,6 @@ public final class LinuxAppContent implements TilingPaneContent {
     @Override
     public boolean showScale(long paneId, long contentId) {
         return mHost.showScale(contentId);
-    }
-
-    @Nullable
-    @Override
-    public int[] minimumSizePx(long paneId, long contentId) {
-        return mHost.minimumSize(contentId);
     }
 
     @Nullable

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_title">Fortschritt der Einrichtung</string>
+    <string name="setup_progress_none">Gerade wird nichts eingerichtet.</string>
+    <string name="setup_progress_installing">Wird eingerichtet: %1$s</string>
+    <string name="setup_progress_failed">Nicht abgeschlossen: %1$s</string>
+    <string name="setup_progress_font">Terminal-Schrift wird installiert</string>
+    <string name="setup_progress_font_failed">Die Terminal-Schrift wurde nicht heruntergeladen</string>
+    <string name="setup_progress_models">KI-Modelle werden heruntergeladen</string>
+    <string name="setup_progress_models_waiting">Der Download der KI-Modelle wartet</string>
+    <string name="setup_progress_models_failed">Ein KI-Modell wurde nicht heruntergeladen</string>
+    <string name="setup_progress_graphics_waiting">Die Grafikeinrichtung wartet</string>
+    <string name="setup_progress_short_working">Wird eingerichtet</string>
+    <string name="setup_progress_short_waiting">Wartet</string>
+    <string name="setup_progress_short_attention">Nicht fertig</string>
+    <string name="setup_progress_dismiss">Fortschritt der Einrichtung ausblenden</string>
+</resources>

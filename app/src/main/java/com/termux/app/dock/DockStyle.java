@@ -3,12 +3,6 @@ package com.termux.app.dock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Set;
-
 /**
  * The Dock's one design, the Glass tray: one glass slab under the pinned icons (ADR 0057). The
  * dock draws no other, and nothing offers a choice.
@@ -42,15 +36,6 @@ public enum DockStyle {
     @NonNull
     public static final DockStyle NEW_INSTALL_DEFAULT = GLASS_TRAY;
 
-    /** The styles the dock draws: the tray alone. */
-    @NonNull
-    public static final Set<DockStyle> BUILT = Collections.unmodifiableSet(EnumSet.of(GLASS_TRAY));
-
-    /** The designs on offer: the tray alone. */
-    @NonNull
-    public static final List<DockStyle> CHOICES = Collections.unmodifiableList(Arrays.asList(
-        GLASS_TRAY));
-
     @NonNull private final String mId;
 
     DockStyle(@NonNull String id) {
@@ -72,17 +57,5 @@ public enum DockStyle {
             }
         }
         return GLASS_TRAY;
-    }
-
-    /** What the dock draws for a stored choice: the choice where it is drawn, the glass tray otherwise. */
-    @NonNull
-    public static DockStyle effectiveStyle(@Nullable DockStyle stored, @NonNull Set<DockStyle> built) {
-        return stored != null && built.contains(stored) ? stored : GLASS_TRAY;
-    }
-
-    /** {@link #effectiveStyle(DockStyle, Set)} against what is built today. */
-    @NonNull
-    public static DockStyle effectiveStyle(@Nullable DockStyle stored) {
-        return effectiveStyle(stored, BUILT);
     }
 }

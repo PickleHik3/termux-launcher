@@ -50,20 +50,6 @@ public class KeyboardSheetLookTest {
         assertEquals(0, KeyboardSheetLook.dimAlpha(Float.NaN, 1f));
     }
 
-    @Test
-    public void aDockedSliceUnderTheSheetIsRoundedAtItsOwnTop() {
-        // Docked: the frame's card starts 98px above the keyboard (the extra keys), its top
-        // corners 63px, square at the screen's bottom.
-        LiveChromeShape.Clip slice = new LiveChromeShape.Clip(0, 98, 0, 0, 63f, 63f, 0f, 0f);
-        LiveChromeShape.Clip own = KeyboardSheetLook.outline(slice, true, false, false);
-        assertEquals(0, own.reachTop);
-        assertEquals(63f, own.topLeft, EPS);
-        assertEquals(63f, own.topRight, EPS);
-        assertEquals(0f, own.bottomLeft, EPS);
-        assertEquals(0f, own.bottomRight, EPS);
-        assertEquals(slice.reachBottom, own.reachBottom);
-    }
-
     /**
      * Docked with the Dock standing on the keyboard: the Dock's bottom is square, so the
      * keyboard's top is too, with no wallpaper wedge between them (emulator, 2026-12-13). The
@@ -71,26 +57,25 @@ public class KeyboardSheetLookTest {
      */
     @Test
     public void aKeyboardUnderTheDockedDockIsSquareAtItsTop() {
-        LiveChromeShape.Clip slice = new LiveChromeShape.Clip(0, 0, 0, 0, 63f, 63f, 0f, 0f);
-        LiveChromeShape.Clip under = KeyboardSheetLook.outline(slice, false, true, true);
+        KeyboardShape.Clip slice = KeyboardShape.docked(63f, false);
+        KeyboardShape.Clip under = KeyboardSheetLook.outline(slice, false, true, true);
         assertEquals(0f, under.topLeft, EPS);
         assertEquals(0f, under.topRight, EPS);
-        assertEquals(slice.reachBottom, under.reachBottom);
-        LiveChromeShape.Clip sheet = KeyboardSheetLook.outline(slice, true, true, true);
+        KeyboardShape.Clip sheet = KeyboardSheetLook.outline(slice, true, true, true);
         assertEquals(63f, sheet.topLeft, EPS);
         org.junit.Assert.assertSame(slice, KeyboardSheetLook.outline(slice, false, false, false));
         org.junit.Assert.assertNull(KeyboardSheetLook.outline(null, false, true, true));
         // A rail on the right stands on the keyboard's right end only (emulator, landscape).
-        LiveChromeShape.Clip rail = KeyboardSheetLook.outline(slice, false, false, true);
+        KeyboardShape.Clip rail = KeyboardSheetLook.outline(slice, false, false, true);
         assertEquals(63f, rail.topLeft, EPS);
         assertEquals(0f, rail.topRight, EPS);
     }
 
     @Test
     public void theKeyboardKeepsItsOwnClipWithoutTheSheet() {
-        LiveChromeShape.Clip slice = new LiveChromeShape.Clip(0, 98, 0, 0, 63f, 63f, 0f, 0f);
+        KeyboardShape.Clip slice = KeyboardShape.docked(63f, false);
         org.junit.Assert.assertSame(slice, KeyboardSheetLook.outline(slice, false, false, false));
-        LiveChromeShape.Clip card = LiveChromeShape.cardClip(40f);
+        KeyboardShape.Clip card = KeyboardShape.card(40f);
         org.junit.Assert.assertSame(card, KeyboardSheetLook.outline(card, true, false, false));
     }
 

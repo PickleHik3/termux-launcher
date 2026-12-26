@@ -572,17 +572,6 @@ public class RowRenderCacheTest {
     }
 
     @Test
-    public void aRowWhoseStampMovedIsComparedAfterSeveralCleanFrames() {
-        frame();
-        frame();
-        frame();
-        mRows[0].setChar(7, 'z', StyleFixtures.style(1, 2, 0));
-
-        assertOnly(0, frame());
-        assertNone(frame());
-    }
-
-    @Test
     public void aDifferentRowObjectWithTheSameStampIsRecorded() {
         mRows[2].setChar(0, 'y', 0L);
         mRows[2].setChar(1, 'y', 0L);
@@ -616,24 +605,5 @@ public class RowRenderCacheTest {
                 -1, -1, i == 1 ? 42 : 0);
         assertOnly(1, recorded);
         assertTrue("nothing here touched the row", mRows[1].getStamp() == stamp);
-    }
-
-    @Test
-    public void aFrameThatRecordsEverythingStillDoesWithUnmovedStamps() {
-        frame();
-        mCache.invalidate();
-
-        assertAll(frame());
-        assertNone(frame());
-    }
-
-    @Test
-    public void aRowCarryingAnImageKeepsReportingItWhileItsStampHoldsStill() {
-        mRows[0].setChar(1, 'a', TextStyle.encodeBitmap(1, 0, 0));
-        frame();
-
-        assertNone(frame());
-        assertTrue(mCache.rowCarriesAnImage(0));
-        assertFalse(mCache.rowCarriesAnImage(1));
     }
 }

@@ -74,24 +74,26 @@ final class TaiBenchRunScreen {
     }
 
     /**
-     * How far the run has come, 0 to 100: each download and each entry one share, a download by
-     * its bytes and an entry by its phases.
+     * How far the run has come, 0 to 100: each download one share by its bytes, and the tests one
+     * share per planned model, filled by the entries' phases. The shares are the plan's: how many
+     * entries there are is known only once the first starts (Compare CPU and GPU runs two for a
+     * model), and must not take back what the downloads reached.
      */
     static int percent(@NonNull TaiBenchRunState state) {
         if (state.phase == TaiBenchRunState.Phase.DONE) return 100;
         int downloads = 0;
         for (TaiBenchRunState.Planned planned : state.planned) if (planned.download) downloads++;
         downloads = Math.max(downloads, state.downloads.size());
-        int units = downloads + state.total();
-        if (units <= 0) return 0;
+        int tests = Math.max(1, state.planned.size());
         double done = 0.0;
         for (TaiBenchRunState.Download download : state.downloads) {
             if (download.status != TaiBenchRunState.StepStatus.RUNNING) done += 1.0;
             else if (download.totalBytes > 0L) done += Math.min(1.0, download.bytesRead / (double) download.totalBytes);
         }
+        double tested = 0.0;
         for (TaiBenchRunState.Entry entry : state.entries) {
             if (entry.finished()) {
-                done += 1.0;
+                tested += 1.0;
                 continue;
             }
             List<String> phases = TaiBenchRunState.phasesFor(entry);
@@ -101,9 +103,10 @@ final class TaiBenchRunScreen {
                 if (step != null && step.status != TaiBenchRunState.StepStatus.RUNNING
                     && step.status != TaiBenchRunState.StepStatus.PENDING) finishedPhases++;
             }
-            done += finishedPhases / (double) Math.max(1, phases.size());
+            tested += finishedPhases / (double) Math.max(1, phases.size());
         }
-        return (int) Math.max(0, Math.min(99, Math.floor(done * 100.0 / units)));
+        done += tests * tested / Math.max(1, state.total());
+        return (int) Math.max(0, Math.min(99, Math.floor(done * 100.0 / (downloads + tests))));
     }
 
     /** The step line, for every mode but Ready (whose line the plan writes). */

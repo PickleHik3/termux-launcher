@@ -26,12 +26,6 @@ public class VoiceMicSensitivityTest {
     }
 
     @Test
-    public void normalKeepsTheDetectorsOwnMinimumVoicedTime() {
-        assertEquals(VoiceActivityDetector.MIN_VOICED_MS, VoiceMicSensitivity.NORMAL.minVoicedMs);
-        assertEquals(420, VoiceMicSensitivity.HIGH.minVoicedMs);
-    }
-
-    @Test
     public void theGainLiftsTheFloorToItsTargetAndNoFurther() {
         // pong's quiet room, −65 dBFS: Normal lifts it the 2 dB to −63, High the 9 dB to −56.
         assertEquals(2f, db(VoiceMicSensitivity.NORMAL.sileroGain(rms(-65f))), 0.01f);

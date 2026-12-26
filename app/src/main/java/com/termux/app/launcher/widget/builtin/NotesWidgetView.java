@@ -5,7 +5,6 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -74,7 +73,8 @@ public class NotesWidgetView extends BuiltinWidgetView
             new ConfigField(KEY_PATH, getContext().getString(R.string.bw_files_path_label),
                 ConfigField.Type.TEXT, DEFAULT_PATH),
             new ConfigField(KEY_FILES, getContext().getString(R.string.bw_files_notes_files_label),
-                ConfigField.Type.TEXT, ""));
+                ConfigField.Type.TEXT, "")
+                .withSummary(getContext().getString(R.string.bw_files_notes_files_hint)));
     }
 
     // ----- files ----------------------------------------------------------------------------

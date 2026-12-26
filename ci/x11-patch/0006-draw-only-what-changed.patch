@@ -1,0 +1,803 @@
+Draw only what changed on the display.
+
+Every frame cleared the surface and drew the whole root window over it, whatever had changed: a
+cursor that moved by a pixel, a blinking caret or a clock cost a full-screen GPU pass, and with
+legacy drawing also an upload of the whole root. The X server knows what it drew (lorieRedraw polls
+that damage), but told the renderer only that there was some. Nothing on the Java side can change
+it: the damage lives in the server, the drawing in lorie's renderer.
+
+The server now adds its damage to `damage.region` in the shared state, up to eight boxes
+(damage.h), before it sets `drawRequested`; the renderer clears that flag and then takes the boxes,
+so none is lost between them. GPU copies into the root add their own boxes when they are drawn, as
+their damage arrives only with the next tick. A Present flip counts as all of the screen.
+
+The renderer keeps what each of the last eight frames changed, in surface pixels, and asks the
+surface how old the buffer it was handed is (EGL_EXT_buffer_age, or the same query from
+EGL_KHR_partial_update). It then redraws, inside scissors, only what that buffer lacks: the changes
+since it was last shown and the old and new cursor. That area goes to eglSetDamageRegionKHR first,
+where there is one, so a tiled GPU need not read back the rest.
+A frame is drawn whole when the age is unknown or too old, and when the mapping is another one: a
+new surface, viewport, zoom, pan, filter or root buffer. A cursor flag or damage that changes no
+pixel on the surface draws nothing at all. What a frame changed goes to eglSwapBuffersWithDamageKHR
+where there is one. Drivers without buffer ages (the Android emulator's) draw whole frames as
+before.
+
+The small clear after each swap, which waits for the next buffer, stays only for those drivers.
+Drawing into a buffer before the frame has declared its area made ANGLE drop the rest of the
+picture; the calls are now the ones Android's own UI renderer makes, in its order.
+
+With legacy drawing (LORIEBUFFER_FD) only the changed part of the root is uploaded, by rows of the
+buffer where GL_EXT_unpack_subimage is missing.
+
+`cursor.moved` is now cleared before the position is read, not after the frame is drawn, so a move
+during a frame is drawn by the next one instead of waiting for another move.
+
+Checked with a build that compares every partial frame with the same frame drawn whole, on ANGLE's
+own buffers and on four handed out in random order: XFCE with pointer moves, a clock, typing,
+scrolling and moving windows, zoomed to 150 and 233 percent, turned, after leaving and coming back,
+and with legacy drawing.
+
+No Java changes. See x11-server/UPSTREAM.md.
+
+diff --git a/lorie/src/main/cpp/lorie/InitOutput.c b/lorie/src/main/cpp/lorie/InitOutput.c
+index 7dd975e..ba0f017 100644
+--- a/lorie/src/main/cpp/lorie/InitOutput.c
++++ b/lorie/src/main/cpp/lorie/InitOutput.c
+@@ -167,6 +167,7 @@ void OsVendorInit(void) {
+     pthread_mutexattr_settype(&mutex_attr, PTHREAD_MUTEX_RECURSIVE);
+     pthread_mutex_init(&lorieScreen.state->lock, &mutex_attr);
+     pthread_mutex_init(&lorieScreen.state->cursor.lock, &mutex_attr);
++    pthread_mutex_init(&lorieScreen.state->damage.lock, &mutex_attr);
+     lorieScreen.state->cursor.visible = TRUE;
+ 
+     lorieListenForKnocks();
+@@ -609,7 +610,7 @@ static void lorieMoveCursor(DeviceIntPtr pDev, unused ScreenPtr pScr, int x, int
+ 
+     pvfb->state->cursor.x = x;
+     pvfb->state->cursor.y = y;
+-    pvfb->state->cursor.moved = TRUE;
++    __atomic_store_n(&pvfb->state->cursor.moved, TRUE, __ATOMIC_RELEASE);
+     // No need to explicitly lock the mutex, it will cause waiting for rendering to be finished.
+     // We are simply signaling the renderer in the case if it sleeps.
+     pthread_cond_signal(rendererCond);
+@@ -690,6 +691,23 @@ static miPointerScreenFuncRec loriePointerCursorFuncs = {
+ 
+ static void loriePerformVblanks(void);
+ 
++// Hands the renderer what was drawn on the root window. Boxes past LORIE_DAMAGE_MAX_BOXES are joined
++// there one by one; a region of very many (a shaped window) goes as the one box around it.
++static void loriePublishDamage(RegionPtr region) {
++    struct lorie_shared_server_state* s = pvfb->state;
++    int count = RegionNumRects(region);
++    BoxPtr boxes = RegionRects(region);
++    if (count > 256) {
++        count = 1;
++        boxes = RegionExtents(region);
++    }
++
++    lorie_mutex_lock(&s->damage.lock, &s->damage.lockingPid);
++    for (int i = 0; i < count; i++)
++        lorieDamageAdd(&s->damage.region, (LorieBox) { boxes[i].x1, boxes[i].y1, boxes[i].x2, boxes[i].y2 });
++    lorie_mutex_unlock(&s->damage.lock, &s->damage.lockingPid);
++}
++
+ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
+     int status, nonEmpty;
+     LoriePixmapPriv* priv;
+@@ -729,6 +747,8 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
+                 FatalError("Failed to lock the surface: %d\n", status);
+         }
+ 
++        // Before drawRequested: the renderer clears that first and takes the damage after it.
++        loriePublishDamage(DamageRegion(pvfb->damage));
+         DamageEmpty(pvfb->damage);
+         pvfb->state->drawRequested = TRUE;
+     }
+@@ -1297,7 +1317,7 @@ void loriePresentAfterFlip(__unused RRCrtcPtr crtc, uint64_t event_id, uint64_t
+     // Since we do not invoke DRM API or anything similar we do not need to implement this as callback
+     // For some reason calling present_event_notify in BlockHandler or as QueueWorkProc/eventfd callback
+     // adds some delay which may be easily avoided this way.
+-    static BoxRec box = { 0, 0, 1, 1 }; // lorieRedraw only checks if it is empty or not.
++    BoxRec box = { 0, 0, pvfb->root.width, pvfb->root.height }; // The renderer draws only what is in it.
+     RegionReset(DamageRegion(pvfb->damage), &box);
+     pvfb->current_msc = min(pvfb->current_msc + 1, target_msc);
+     present_event_notify(event_id, ust, pvfb->current_msc);
+diff --git a/lorie/src/main/cpp/lorie/buffer.c b/lorie/src/main/cpp/lorie/buffer.c
+index c7468d4..5427e4f 100644
+--- a/lorie/src/main/cpp/lorie/buffer.c
++++ b/lorie/src/main/cpp/lorie/buffer.c
+@@ -470,6 +470,29 @@ __LIBC_HIDDEN__ void LorieBuffer_bindTexture(LorieBuffer *buffer) {
+         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, buffer->desc.stride, buffer->desc.height, buffer->desc.format == AHARDWAREBUFFER_FORMAT_B8G8R8A8_UNORM ? GL_BGRA_EXT : GL_RGBA, GL_UNSIGNED_BYTE, buffer->desc.data);
+ }
+ 
++__LIBC_HIDDEN__ void LorieBuffer_uploadPart(LorieBuffer *buffer, int32_t x1, int32_t y1, int32_t x2, int32_t y2, bool wholeRows) {
++    if (!buffer || buffer->desc.type != LORIEBUFFER_FD || !buffer->desc.data)
++        return;
++
++    if (wholeRows) {
++        x1 = 0;
++        x2 = buffer->desc.stride;
++    }
++    x1 = x1 < 0 ? 0 : x1;
++    y1 = y1 < 0 ? 0 : y1;
++    x2 = x2 > buffer->desc.stride ? buffer->desc.stride : x2;
++    y2 = y2 > buffer->desc.height ? buffer->desc.height : y2;
++    if (x2 <= x1 || y2 <= y1)
++        return;
++
++    if (!wholeRows)
++        glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, buffer->desc.stride);
++    glTexSubImage2D(GL_TEXTURE_2D, 0, x1, y1, x2 - x1, y2 - y1, buffer->desc.format == AHARDWAREBUFFER_FORMAT_B8G8R8A8_UNORM ? GL_BGRA_EXT : GL_RGBA, GL_UNSIGNED_BYTE,
++                    (uint32_t*) buffer->desc.data + (size_t) y1 * buffer->desc.stride + x1);
++    if (!wholeRows)
++        glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, 0);
++}
++
+ __LIBC_HIDDEN__ unsigned int LorieBuffer_getGLTextureId(LorieBuffer *buffer) {
+     return buffer ? buffer->id : 0;
+ }
+diff --git a/lorie/src/main/cpp/lorie/buffer.h b/lorie/src/main/cpp/lorie/buffer.h
+index 666819e..9e1ce4b 100644
+--- a/lorie/src/main/cpp/lorie/buffer.h
++++ b/lorie/src/main/cpp/lorie/buffer.h
+@@ -184,6 +184,15 @@ void LorieBuffer_attachToGL(LorieBuffer* _Nullable buffer);
+  */
+ void LorieBuffer_bindTexture(LorieBuffer* _Nullable buffer);
+ 
++/**
++ * Copy a part of a LORIEBUFFER_FD buffer into its bound texture; the rest of the texture stays as
++ * it is.
++ *
++ * @param buffer the buffer, bound with LorieBuffer_bindTexture's glBindTexture.
++ * @param wholeRows the driver can not read a part of a row (no GL_EXT_unpack_subimage).
++ */
++void LorieBuffer_uploadPart(LorieBuffer* _Nullable buffer, int32_t x1, int32_t y1, int32_t x2, int32_t y2, bool wholeRows);
++
+ /**
+  * Get the GL texture id the buffer is attached to (see LorieBuffer_attachToGL).
+  * Returns 0 if the buffer was not attached to GL yet.
+diff --git a/lorie/src/main/cpp/lorie/damage.h b/lorie/src/main/cpp/lorie/damage.h
+new file mode 100644
+index 0000000..3728afd
+--- /dev/null
++++ b/lorie/src/main/cpp/lorie/damage.h
+@@ -0,0 +1,169 @@
++/*
++ * What changed on the root window, as a few rectangles: the X server adds to it, the renderer
++ * takes it and draws only there.
++ *
++ * Changes far apart stay apart (a panel's clock and a text caret), up to LORIE_DAMAGE_MAX_BOXES;
++ * boxes that cost no more together than apart are joined. The boxes may overlap, and together
++ * never hold more pixels than the one box around them.
++ */
++#pragma once
++
++#include <math.h>
++#include <stdbool.h>
++#include <stdint.h>
++
++#define LORIE_DAMAGE_MAX_BOXES 8
++
++/* Two boxes become one when that draws at most this many pixels more. */
++#define LORIE_DAMAGE_JOIN_SLACK 1024
++
++typedef struct { int32_t x1, y1, x2, y2; } LorieBox;
++
++typedef struct {
++    int32_t count;
++    LorieBox boxes[LORIE_DAMAGE_MAX_BOXES];
++} LorieDamage;
++
++static inline bool lorieBoxEmpty(LorieBox b) {
++    return b.x2 <= b.x1 || b.y2 <= b.y1;
++}
++
++static inline int64_t lorieBoxArea(LorieBox b) {
++    return lorieBoxEmpty(b) ? 0 : (int64_t) (b.x2 - b.x1) * (b.y2 - b.y1);
++}
++
++static inline LorieBox lorieBoxUnion(LorieBox a, LorieBox b) {
++    if (lorieBoxEmpty(a))
++        return b;
++    if (lorieBoxEmpty(b))
++        return a;
++    if (b.x1 < a.x1) a.x1 = b.x1;
++    if (b.y1 < a.y1) a.y1 = b.y1;
++    if (b.x2 > a.x2) a.x2 = b.x2;
++    if (b.y2 > a.y2) a.y2 = b.y2;
++    return a;
++}
++
++static inline LorieBox lorieBoxClip(LorieBox b, LorieBox to) {
++    if (b.x1 < to.x1) b.x1 = to.x1;
++    if (b.y1 < to.y1) b.y1 = to.y1;
++    if (b.x2 > to.x2) b.x2 = to.x2;
++    if (b.y2 > to.y2) b.y2 = to.y2;
++    return b;
++}
++
++static inline bool lorieBoxEqual(LorieBox a, LorieBox b) {
++    return a.x1 == b.x1 && a.y1 == b.y1 && a.x2 == b.x2 && a.y2 == b.y2;
++}
++
++static inline LorieBox lorieDamageTake(LorieDamage *d, int32_t i) {
++    LorieBox b = d->boxes[i];
++    d->boxes[i] = d->boxes[--d->count];
++    return b;
++}
++
++static inline void lorieDamageJoin(LorieDamage *d, LorieBox b) {
++    while (d->count > 0) {
++        int32_t best = 0;
++        int64_t cost = INT64_MAX;
++        for (int32_t i = 0; i < d->count; i++) {
++            int64_t c = lorieBoxArea(lorieBoxUnion(d->boxes[i], b)) - lorieBoxArea(d->boxes[i]) - lorieBoxArea(b);
++            if (c < cost) {
++                cost = c;
++                best = i;
++            }
++        }
++
++        if (cost > LORIE_DAMAGE_JOIN_SLACK) {
++            int32_t first = -1, second = -1;
++            if (d->count < LORIE_DAMAGE_MAX_BOXES)
++                break;
++            /* Full: the two that lie closest become one, and make room if neither is the new one. */
++            for (int32_t i = 0; i < d->count; i++)
++                for (int32_t j = i + 1; j < d->count; j++) {
++                    int64_t c = lorieBoxArea(lorieBoxUnion(d->boxes[i], d->boxes[j])) - lorieBoxArea(d->boxes[i]) - lorieBoxArea(d->boxes[j]);
++                    if (c < cost) {
++                        cost = c;
++                        first = i;
++                        second = j;
++                    }
++                }
++            if (first >= 0) {
++                LorieBox joined = lorieBoxUnion(d->boxes[first], d->boxes[second]);
++                lorieDamageTake(d, second);
++                lorieDamageTake(d, first);
++                lorieDamageJoin(d, joined);
++                continue;
++            }
++        }
++        /* What the joined box now reaches is looked at again. */
++        b = lorieBoxUnion(lorieDamageTake(d, best), b);
++    }
++    d->boxes[d->count++] = b;
++}
++
++static inline void lorieDamageAdd(LorieDamage *d, LorieBox b) {
++    if (lorieBoxEmpty(b))
++        return;
++    lorieDamageJoin(d, b);
++    if (d->count > 2) {
++        /* Boxes that cross each other can hold more together than the one around them. */
++        LorieBox around = d->boxes[0];
++        int64_t area = 0;
++        for (int32_t i = 0; i < d->count; i++) {
++            around = lorieBoxUnion(around, d->boxes[i]);
++            area += lorieBoxArea(d->boxes[i]);
++        }
++        if (area >= lorieBoxArea(around)) {
++            d->count = 1;
++            d->boxes[0] = around;
++        }
++    }
++}
++
++static inline void lorieDamageAddAll(LorieDamage *d, const LorieDamage *other) {
++    for (int32_t i = 0; i < other->count; i++)
++        lorieDamageAdd(d, other->boxes[i]);
++}
++
++static inline bool lorieDamageTouches(const LorieDamage *d, LorieBox b) {
++    for (int32_t i = 0; i < d->count; i++)
++        if (!lorieBoxEmpty(lorieBoxClip(d->boxes[i], b)))
++            return true;
++    return false;
++}
++
++/* How a frame shows the root window: the part of it that shows, in its own pixels, and where that
++ * lies on the surface, in pixels from the top left. */
++typedef struct {
++    float left, top, width, height;
++    int32_t x, y, w, h;
++    int32_t surfaceW, surfaceH;
++    uint64_t root;
++    int32_t filtering;
++} LorieView;
++
++static inline bool lorieViewEqual(const LorieView *a, const LorieView *b) {
++    return a->left == b->left && a->top == b->top && a->width == b->width && a->height == b->height
++           && a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h
++           && a->surfaceW == b->surfaceW && a->surfaceH == b->surfaceH
++           && a->root == b->root && a->filtering == b->filtering;
++}
++
++/* The surface pixels a box of the root window can change. A scaled picture mixes neighbouring
++ * pixels, so it reaches `margin` root pixels further on each side, and a pixel more for rounding. */
++static inline LorieBox lorieBoxOnSurface(const LorieView *v, float x1, float y1, float x2, float y2, float margin) {
++    const LorieBox shown = { v->x, v->y, v->x + v->w, v->y + v->h };
++    const LorieBox surface = { 0, 0, v->surfaceW, v->surfaceH };
++    double kx, ky, left, top, right, bottom;
++    if (!(v->width > 0.f) || !(v->height > 0.f))
++        return surface;
++    kx = (double) v->w / v->width;
++    ky = (double) v->h / v->height;
++    left = floor(v->x + (x1 - margin - v->left) * kx) - 1;
++    top = floor(v->y + (y1 - margin - v->top) * ky) - 1;
++    right = ceil(v->x + (x2 + margin - v->left) * kx) + 1;
++    bottom = ceil(v->y + (y2 + margin - v->top) * ky) + 1;
++    const LorieBox b = { (int32_t) left, (int32_t) top, (int32_t) right, (int32_t) bottom };
++    return lorieBoxClip(lorieBoxClip(b, shown), surface);
++}
+diff --git a/lorie/src/main/cpp/lorie/lorie.h b/lorie/src/main/cpp/lorie/lorie.h
+index fcb7408..f70a735 100644
+--- a/lorie/src/main/cpp/lorie/lorie.h
++++ b/lorie/src/main/cpp/lorie/lorie.h
+@@ -14,6 +14,7 @@
+ #include <sys/socket.h>
+ #include "linux/input-event-codes.h"
+ #include "buffer.h"
++#include "damage.h"
+ 
+ #define PORT 7892
+ #define MAGIC "0xDEADBEEF"
+@@ -260,6 +261,16 @@ struct lorie_shared_server_state {
+     /* A signal to renderer to update root window texture content from shared fragment if needed */
+     volatile uint8_t drawRequested;
+ 
++    /*
++     * What the X server drew on the root window since the renderer last took it, in root pixels. It
++     * has a lock of its own: `lock` is held for as long as a frame takes to draw.
++     */
++    struct {
++        pthread_mutex_t lock; // initialized at X server side.
++        pid_t lockingPid;
++        LorieDamage region;
++    } damage;
++
+     /* We should avoid triggering renderer if there is no output surface */
+     volatile uint8_t surfaceAvailable;
+ 
+@@ -307,6 +318,7 @@ struct lorie_shared_server_state {
+ 
+ #ifdef __cplusplus
+ #include <EGL/egl.h>
++#include <EGL/eglext.h>
+ #include <GLES2/gl2.h>
+ #include "list.h"
+ 
+@@ -357,6 +369,26 @@ struct Renderer {
+     // FBO used to blit deferred Present "copy" entries (see lorieTryScheduleGpuCopy) into the root texture.
+     GLuint gpuCopyFbo = 0;
+ 
++    // Drawing only what changed. A buffer the surface hands back still holds an older frame; its age
++    // says which, so it lacks only what the frames since changed. Without ages (no extension, a
++    // first frame, another view) a frame is drawn whole.
++    static constexpr int FRAMES_KEPT = 8;
++    bool hasBufferAge = false;
++    bool hasUnpackSubimage = false;
++    PFNEGLSETDAMAGEREGIONKHRPROC setDamageRegion = nullptr;
++    PFNEGLSWAPBUFFERSWITHDAMAGEKHRPROC swapBuffersWithDamage = nullptr;
++    EGLint backBufferAge = 0; // 0: its content is unknown
++    LorieDamage frames[FRAMES_KEPT] = {}; // what each of the last frames changed, in surface pixels
++    uint32_t frame = 0;
++    bool drawn = false; // the surface shows drawnView and drawnCursor
++    LorieView drawnView{};
++    LorieBox drawnCursor{};
++    LorieDamage copiedToRoot{}; // root pixels GPU copies wrote since the last frame
++    static constexpr uint64_t NO_BUFFER = UINT64_MAX; // ids count from 0
++    uint64_t uploadedRoot = NO_BUFFER; // the LORIEBUFFER_FD root whose texture holds all but the damage
++    // The cursor as its texture holds it.
++    struct { float width = 0, height = 0, xhot = 0, yhot = 0; } cursorShape;
++
+     GLuint g_texture_program = 0, gv_pos = 0, gv_coords = 0;
+     GLuint g_texture_program_bgra = 0, gv_pos_bgra = 0, gv_coords_bgra = 0;
+ 
+@@ -406,7 +438,12 @@ struct Renderer {
+     bool holdsFrameForTick() const;
+     void reportViewport(int dstX, int dstY, int dstW, int dstH, float left, float top, float width, float height);
+     void drawRegion(GLuint id, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint8_t flip);
+-    void drawCursor(float displayWidth, float displayHeight, float sourceLeft, float sourceTop, float cursorX, float cursorY);
++    void drawCursor(const LorieView& view, float cursorX, float cursorY);
++    void attachBuffer(LorieBuffer* buffer);
++    LorieDamage takeRootDamage();
++    void uploadRoot(LorieBuffer* buffer, const LorieDamage& damage);
++    bool updateCursor();
++    void finishGpuCopies(EGLSync fence, uint64_t serial);
+ };
+ #endif
+ 
+diff --git a/lorie/src/main/cpp/lorie/renderer.cpp b/lorie/src/main/cpp/lorie/renderer.cpp
+index 580775d..3823105 100644
+--- a/lorie/src/main/cpp/lorie/renderer.cpp
++++ b/lorie/src/main/cpp/lorie/renderer.cpp
+@@ -300,6 +300,24 @@ void* Renderer::initThread() {
+     glActiveTexture(GL_TEXTURE0);
+     glGenTextures(1, &cursor.id);
+ 
++    // Nothing an earlier context drew or uploaded holds for this one.
++    drawn = false;
++    backBufferAge = 0;
++    uploadedRoot = NO_BUFFER;
++    copiedToRoot.count = 0;
++    cursorShape = {};
++
++    const char *eglExtensions = eglQueryString(egl_display, EGL_EXTENSIONS);
++    const char *glExtensions = (const char*) glGetString(GL_EXTENSIONS);
++    hasBufferAge = eglExtensions && (strstr(eglExtensions, "EGL_EXT_buffer_age") || strstr(eglExtensions, "EGL_KHR_partial_update"));
++    if (eglExtensions && strstr(eglExtensions, "EGL_KHR_partial_update"))
++        setDamageRegion = (PFNEGLSETDAMAGEREGIONKHRPROC) eglGetProcAddress("eglSetDamageRegionKHR");
++    if (eglExtensions && strstr(eglExtensions, "EGL_KHR_swap_buffers_with_damage"))
++        swapBuffersWithDamage = (PFNEGLSWAPBUFFERSWITHDAMAGEKHRPROC) eglGetProcAddress("eglSwapBuffersWithDamageKHR");
++    hasUnpackSubimage = glExtensions && strstr(glExtensions, "GL_EXT_unpack_subimage");
++    log("Xlorie: buffer age %d, damage region %d, swap with damage %d, unpack subimage %d\n",
++        hasBufferAge, setDamageRegion != nullptr, swapBuffersWithDamage != nullptr, hasUnpackSubimage);
++
+     threadLoop();
+     return nullptr;
+ }
+@@ -696,6 +714,13 @@ void Renderer::clearZoomAnchor() {
+     pthread_mutex_unlock(&stateLock);
+ }
+ 
++void Renderer::attachBuffer(LorieBuffer *buffer) {
++    LorieBuffer_attachToGL(buffer);
++    // Its texture is new and empty, even when the same buffer was here before.
++    if (LorieBuffer_description(buffer)->id == uploadedRoot)
++        uploadedRoot = NO_BUFFER;
++}
++
+ void Renderer::refreshContext() {
+     int width = pendingWin ? ANativeWindow_getWidth(pendingWin) : 0;
+     int height = pendingWin ? ANativeWindow_getHeight(pendingWin) : 0;
+@@ -711,6 +736,8 @@ void Renderer::refreshContext() {
+     win = pendingWin;
+     pendingWin = nullptr;
+     windowChanged = FALSE;
++    drawn = false;
++    backBufferAge = 0;
+ 
+     if (!win) {
+         win = defaultWin;
+@@ -760,7 +787,7 @@ LorieBuffer *Renderer::findBufferWithRetry(uint64_t id) {
+     pthread_spin_lock(&bufferLock);
+     buf = LorieBufferList_findById(&buffers, id);
+     if (!buf && (buf = LorieBufferList_findById(&addedBuffers, id))) {
+-        LorieBuffer_attachToGL(buf);
++        attachBuffer(buf);
+         LorieBuffer_addToList(buf, &buffers);
+     }
+     pthread_spin_unlock(&bufferLock);
+@@ -770,7 +797,7 @@ LorieBuffer *Renderer::findBufferWithRetry(uint64_t id) {
+         pthread_spin_lock(&bufferLock);
+         buf = LorieBufferList_findById(&buffers, id);
+         if (!buf && (buf = LorieBufferList_findById(&addedBuffers, id))) {
+-            LorieBuffer_attachToGL(buf);
++            attachBuffer(buf);
+             LorieBuffer_addToList(buf, &buffers);
+         }
+         pthread_spin_unlock(&bufferLock);
+@@ -862,6 +889,13 @@ uint64_t Renderer::applyPendingGpuCopiesLocked() {
+             }
+         }
+ 
++        // The server reports these pixels as damage too, but only with its next frame tick.
++        if (src && dst && entry.dstBufferId == state->rootWindowTextureID)
++            for (int i = 0; i < entry.numRects; i++) {
++                LorieGpuCopyRect r = entry.rects[i];
++                lorieDamageAdd(&copiedToRoot, { r.x1 + entry.xOff, r.y1 + entry.yOff, r.x2 + entry.xOff, r.y2 + entry.yOff });
++            }
++
+         lastSerial = entry.serial;
+         state->gpuCopyQueue.readIndex++;
+     }
+@@ -885,14 +919,72 @@ void Renderer::applyPendingGpuCopies() {
+     if (serial) {
+         EGLSync fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
+         glFlush();
+-        eglClientWaitSyncKHR(egl_display, fence, 0, EGL_FOREVER);
+-        eglDestroySyncKHR(egl_display, fence);
++        finishGpuCopies(fence, serial);
++    }
++    lorie_mutex_unlock(&state->lock, &state->lockingPid);
++}
++
++// Waits for the fence, which follows the copies up to serial (0 for none), and tells the server
++// they are done.
++void Renderer::finishGpuCopies(EGLSync fence, uint64_t serial) {
++    eglClientWaitSyncKHR(egl_display, fence, 0, EGL_FOREVER);
++    eglDestroySyncKHR(egl_display, fence);
++    if (serial) {
+         // Only now that the GPU has actually finished (not just been told to start) is it safe to
+         // let present_execute_copy release/idle the source pixmap back to the client.
+         __atomic_store_n(&state->gpuCopyQueue.completedSerial, serial, __ATOMIC_RELEASE);
+         notifyGpuCopyDone();
+     }
+-    lorie_mutex_unlock(&state->lock, &state->lockingPid);
++}
++
++// What changed on the root window since this was last asked, in root pixels.
++LorieDamage Renderer::takeRootDamage() {
++    LorieDamage damage = copiedToRoot;
++    copiedToRoot.count = 0;
++    lorie_mutex_lock(&state->damage.lock, &state->damage.lockingPid);
++    lorieDamageAddAll(&damage, &state->damage.region);
++    state->damage.region.count = 0;
++    lorie_mutex_unlock(&state->damage.lock, &state->damage.lockingPid);
++    return damage;
++}
++
++// Brings the bound texture of a LORIEBUFFER_FD root up to date: where it changed, or all of it when
++// it was not the last one uploaded.
++void Renderer::uploadRoot(LorieBuffer* buffer, const LorieDamage& damage) {
++    const LorieBuffer_Desc *desc = LorieBuffer_description(buffer);
++    if (desc->type != LORIEBUFFER_FD)
++        return;
++    if (uploadedRoot != desc->id)
++        LorieBuffer_uploadPart(buffer, 0, 0, desc->stride, desc->height, true);
++    else for (int i = 0; i < damage.count; i++)
++        LorieBuffer_uploadPart(buffer, damage.boxes[i].x1, damage.boxes[i].y1, damage.boxes[i].x2, damage.boxes[i].y2, !hasUnpackSubimage);
++    uploadedRoot = desc->id;
++}
++
++// EGL counts rows from the bottom.
++static void damageToEgl(const LorieDamage& damage, int surfaceH, EGLint* rects) {
++    for (int i = 0; i < damage.count; i++) {
++        const LorieBox& b = damage.boxes[i];
++        rects[i * 4] = b.x1;
++        rects[i * 4 + 1] = surfaceH - b.y2;
++        rects[i * 4 + 2] = b.x2 - b.x1;
++        rects[i * 4 + 3] = b.y2 - b.y1;
++    }
++}
++
++// Takes a new cursor picture into its texture, with its size and hotspot; false when it is the old one.
++bool Renderer::updateCursor() {
++    if (!state->cursor.updated)
++        return false;
++
++    log("Xlorie: updating cursor\n");
++    lorie_mutex_lock(&state->cursor.lock, &state->cursor.lockingPid);
++    state->cursor.updated = false;
++    cursorShape = { (float) state->cursor.width, (float) state->cursor.height, (float) state->cursor.xhot, (float) state->cursor.yhot };
++    bindTexture(cursor.id);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) state->cursor.width, (GLsizei) state->cursor.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, state->cursor.bits);
++    lorie_mutex_unlock(&state->cursor.lock, &state->cursor.lockingPid);
++    return true;
+ }
+ 
+ // Keeps the shown region still while the cursor stays inside it, panning only when the cursor
+@@ -1001,6 +1093,9 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
+             panSourceTop = other;
+     }
+ 
++    // Cleared before the snapshot, so a move after it is drawn by the next frame. The exchange keeps
++    // that order on every CPU and pairs with the release store in lorieMoveCursor.
++    __atomic_exchange_n(&state->cursor.moved, FALSE, __ATOMIC_SEQ_CST);
+     auto cursorX = (float) state->cursor.x, cursorY = (float) state->cursor.y; // snapshot, cursor.x/y is updated lock-free
+ 
+     if (pinchAnchorSourceX >= 0.f) {
+@@ -1016,67 +1111,140 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
+     }
+     float sourceLeft = panSourceLeft, sourceTop = panSourceTop;
+ 
+-    glDisable(GL_SCISSOR_TEST);
+-    glViewport(0, 0, surfaceW, surfaceH);
+-    glClearColor(0.f, 0.f, 0.f, 1.f);
+-    glClear(GL_COLOR_BUFFER_BIT);
+-    glViewport(renderViewportX, surfaceH - renderViewportY - renderViewportH, renderViewportW, renderViewportH);
+-
+     reportViewport(renderViewportX, renderViewportY, renderViewportW, renderViewportH,
+                    sourceLeft, sourceTop, logicalSourceWidth, logicalSourceHeight);
+ 
++    const LorieView view = { sourceLeft, sourceTop, sourceWidth, sourceHeight,
++                             renderViewportX, renderViewportY, renderViewportW, renderViewportH,
++                             surfaceW, surfaceH, desc->id, filtering };
++    const LorieBox wholeSurface = { 0, 0, surfaceW, surfaceH };
++
+     // We should signal X server to not use root window while we actively copy it
+     lorie_mutex_lock(&state->lock, &state->lockingPid);
+     // Share this draw's flush+fence below instead of a separate round trip per frame.
+     uint64_t gpuCopySerial = applyPendingGpuCopiesLocked();
++    // Cleared before the damage is taken: the server adds to that first and sets this after it.
+     state->drawRequested = FALSE;
++    const LorieDamage rootDamage = takeRootDamage();
++    const bool cursorChanged = updateCursor();
++
++    bindTexture(LorieBuffer_getGLTextureId(buffer));
++    uploadRoot(buffer, rootDamage);
++
++    LorieBox cursorBox = {};
++    if (state->cursor.visible && cursorShape.width > 0 && cursorShape.height > 0) {
++        float x = cursorX - cursorShape.xhot, y = cursorY - cursorShape.yhot;
++        cursorBox = lorieBoxOnSurface(&view, x, y, x + cursorShape.width, y + cursorShape.height, 0.f);
++        if (lorieBoxEmpty(cursorBox))
++            cursorBox = {};
++    }
++
++    // What differs from the frame on screen.
++    const bool sameView = drawn && lorieViewEqual(&view, &drawnView);
++    LorieDamage changed = {};
++    if (!sameView)
++        lorieDamageAdd(&changed, wholeSurface);
++    else {
++        for (int i = 0; i < rootDamage.count; i++) {
++            LorieBox b = rootDamage.boxes[i];
++            lorieDamageAdd(&changed, lorieBoxOnSurface(&view, (float) b.x1, (float) b.y1, (float) b.x2, (float) b.y2, 1.f));
++        }
++        if (cursorChanged || !lorieBoxEqual(cursorBox, drawnCursor)) {
++            lorieDamageAdd(&changed, drawnCursor);
++            lorieDamageAdd(&changed, cursorBox);
++        }
++    }
++
++    if (!changed.count) {
++        // The frame on screen is this one already.
++        if (gpuCopySerial) {
++            fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
++            glFlush();
++            finishGpuCopies(fence, gpuCopySerial);
++        }
++        lorie_mutex_unlock(&state->lock, &state->lockingPid);
++        return;
++    }
++
++    // What this buffer lacks: the frame's own changes and those of the frames since it was shown.
++    LorieDamage area = changed;
++    frames[++frame % FRAMES_KEPT] = changed;
++    const bool partial = sameView && backBufferAge > 0 && backBufferAge <= FRAMES_KEPT;
++    if (partial)
++        for (int i = 1; i < backBufferAge; i++)
++            lorieDamageAddAll(&area, &frames[(frame - i) % FRAMES_KEPT]);
++    else
++        area = { 1, { wholeSurface } };
++    // The cursor is blended, so it is drawn once, whole, over a root drawn anew under all of it.
++    const bool cursorNeeded = lorieDamageTouches(&area, cursorBox);
++    if (cursorNeeded)
++        lorieDamageAdd(&area, cursorBox);
++
++    EGLint rects[LORIE_DAMAGE_MAX_BOXES * 4];
++    if (partial && setDamageRegion) {
++        // Spares a tiled GPU reading back the rest. Allowed once a frame, before anything is drawn.
++        damageToEgl(area, surfaceH, rects);
++        if (setDamageRegion(egl_display, sfc, rects, area.count) != EGL_TRUE)
++            printEglError("Failed to set the damage region", __LINE__);
++    }
+ 
+-    LorieBuffer_bindTexture(buffer);
+     if (desc->type == LORIEBUFFER_FD)
+         xfactor = (float) desc->width/(float) desc->stride;
+-    drawRegion(0, -1.f, -1.f, 1.f, 1.f,
+-               sourceLeft / (float) desc->width * xfactor, sourceTop / (float) desc->height,
+-               (sourceLeft + sourceWidth) / (float) desc->width * xfactor,
+-               (sourceTop + sourceHeight) / (float) desc->height,
+-               LorieBuffer_isRgba(buffer));
++    glEnable(GL_SCISSOR_TEST);
++    glClearColor(0.f, 0.f, 0.f, 1.f);
++    glViewport(renderViewportX, surfaceH - renderViewportY - renderViewportH, renderViewportW, renderViewportH);
++    for (int i = 0; i < area.count; i++) {
++        LorieBox b = area.boxes[i];
++        glScissor(b.x1, surfaceH - b.y2, b.x2 - b.x1, b.y2 - b.y1);
++        glClear(GL_COLOR_BUFFER_BIT);
++        drawRegion(0, -1.f, -1.f, 1.f, 1.f,
++                   sourceLeft / (float) desc->width * xfactor, sourceTop / (float) desc->height,
++                   (sourceLeft + sourceWidth) / (float) desc->width * xfactor,
++                   (sourceTop + sourceHeight) / (float) desc->height,
++                   LorieBuffer_isRgba(buffer));
++    }
+     fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
+     glFlush();
+ 
+-    if (state->cursor.updated) {
+-        log("Xlorie: updating cursor\n");
+-        lorie_mutex_lock(&state->cursor.lock, &state->cursor.lockingPid);
+-        state->cursor.updated = false;
+-        bindTexture(cursor.id);
+-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) state->cursor.width, (GLsizei) state->cursor.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, state->cursor.bits);
+-        lorie_mutex_unlock(&state->cursor.lock, &state->cursor.lockingPid);
++    if (cursorNeeded) {
++        glScissor(cursorBox.x1, surfaceH - cursorBox.y2, cursorBox.x2 - cursorBox.x1, cursorBox.y2 - cursorBox.y1);
++        drawCursor(view, cursorX, cursorY);
++        glFlush();
+     }
+ 
+-    state->cursor.moved = FALSE;
+-    drawCursor(sourceWidth, sourceHeight, sourceLeft, sourceTop, cursorX, cursorY);
+-    glFlush();
+-
+     // Wait until root window drawing is finished before giving control back to X server
+-    eglClientWaitSyncKHR(egl_display, fence, 0, EGL_FOREVER);
+-    eglDestroySyncKHR(egl_display, fence);
+-    if (gpuCopySerial) {
+-        __atomic_store_n(&state->gpuCopyQueue.completedSerial, gpuCopySerial, __ATOMIC_RELEASE);
+-        notifyGpuCopyDone();
+-    }
++    finishGpuCopies(fence, gpuCopySerial);
+     state->waitForNextFrame = true;
+     lorie_mutex_unlock(&state->lock, &state->lockingPid);
+ 
+-    if (eglSwapBuffers(egl_display, sfc) != EGL_TRUE)
++    EGLBoolean swapped;
++    if (swapBuffersWithDamage) {
++        damageToEgl(changed, surfaceH, rects);
++        swapped = swapBuffersWithDamage(egl_display, sfc, rects, changed.count);
++    } else
++        swapped = eglSwapBuffers(egl_display, sfc);
++    if (swapped != EGL_TRUE)
+         printEglError("Failed to swap buffers", __LINE__);
++    drawn = swapped == EGL_TRUE;
++    drawnView = view;
++    drawnCursor = cursorBox;
+ 
+-    // Perform a little drawing operation to make sure the next buffer is ready on the next invocation of drawing
+-    glEnable(GL_SCISSOR_TEST);
+-    glScissor(0, 0, 1, 1);
+-    glClearColor(0, 0, 0, 0);
+-    glClear(GL_COLOR_BUFFER_BIT);
++    backBufferAge = 0;
++    if (hasBufferAge) {
++        // The query takes the next buffer. Nothing may draw into it before the next frame has said
++        // what it will draw: a clear of one pixel here made ANGLE drop the rest of the picture.
++        if (drawn && eglQuerySurface(egl_display, sfc, EGL_BUFFER_AGE_EXT, &backBufferAge) != EGL_TRUE)
++            backBufferAge = 0;
++    } else {
++        // Perform a little drawing operation to make sure the next buffer is ready on the next invocation of drawing
++        glScissor(0, 0, 1, 1);
++        glClearColor(0, 0, 0, 0);
++        glClear(GL_COLOR_BUFFER_BIT);
++        fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
++        eglClientWaitSyncKHR(egl_display, fence, EGL_SYNC_FLUSH_COMMANDS_BIT_KHR, EGL_FOREVER);
++        eglDestroySyncKHR(egl_display, fence);
++    }
+     glDisable(GL_SCISSOR_TEST);
+-    fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
+-    eglClientWaitSyncKHR(egl_display, fence, EGL_SYNC_FLUSH_COMMANDS_BIT_KHR, EGL_FOREVER);
+-    eglDestroySyncKHR(egl_display, fence);
+ 
+     state->renderedFrames++;
+ }
+@@ -1149,6 +1317,11 @@ void Renderer::threadLoop() {
+             stateChanged = false;
+             waitingForBuffers = false;
+ 
++            // Another server numbers its buffers anew, and its picture is not the one on screen.
++            drawn = false;
++            uploadedRoot = NO_BUFFER;
++            copiedToRoot.count = 0;
++
+             if (state) {
+                 state->surfaceAvailable = win != defaultWin;
+                 // A host attaching to a server whose tick has stopped: the root it would draw may
+@@ -1171,7 +1344,7 @@ void Renderer::threadLoop() {
+         // Attach all pending buffers to GL.
+         pthread_spin_lock(&bufferLock);
+         while((buf = LorieBufferList_first(&addedBuffers))) {
+-            LorieBuffer_attachToGL(buf);
++            attachBuffer(buf);
+             LorieBuffer_addToList(buf, &buffers);
+             waitingForBuffers = false;
+         }
+@@ -1304,16 +1477,12 @@ void Renderer::drawRegion(GLuint id, float x0, float y0, float x1, float y1, flo
+     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); checkGlError();
+ }
+ 
+-void Renderer::drawCursor(float displayWidth, float displayHeight, float sourceLeft, float sourceTop, float cursorX, float cursorY) {
+-    float x, y, w, h;
++void Renderer::drawCursor(const LorieView& view, float cursorX, float cursorY) {
++    float x = 2.f * (cursorX - view.left - cursorShape.xhot) / view.width - 1.f;
++    float y = 2.f * (cursorY - view.top - cursorShape.yhot) / view.height - 1.f;
++    float w = 2.f * cursorShape.width / view.width;
++    float h = 2.f * cursorShape.height / view.height;
+ 
+-    if (!state->cursor.width || !state->cursor.height || !state->cursor.visible)
+-        return;
+-
+-    x = 2.f * (cursorX - sourceLeft - (float) state->cursor.xhot) / displayWidth - 1.f;
+-    y = 2.f * (cursorY - sourceTop - (float) state->cursor.yhot) / displayHeight - 1.f;
+-    w = 2.f * (float) state->cursor.width / displayWidth;
+-    h = 2.f * (float) state->cursor.height / displayHeight;
+     glEnable(GL_BLEND);
+     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+     drawRegion(cursor.id, x, y, x + w, y + h, 0.f, 0.f, 1.f, 1.f, false);

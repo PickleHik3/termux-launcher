@@ -11,7 +11,6 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.launcher.folder.FolderExpandMotion;
 import com.termux.app.launcher.popup.AnchoredMenu;
@@ -98,8 +97,6 @@ final class HomeFolderOverlay extends FrameLayout {
     boolean panelContains(float rawX, float rawY) {
         return AnchoredMenu.isRawInsideView(panel, rawX, rawY);
     }
-
-    @NonNull @VisibleForTesting View panel() { return panel; }
 
     // ---- Touch -------------------------------------------------------------------------------
 

@@ -36,7 +36,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.notice.TerminalDress;
-import com.termux.app.statusbar.StatusBarLensView;
+import com.termux.app.page.PageAccent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -87,18 +87,6 @@ public final class HelpOverlayView extends FrameLayout {
     private enum Mode { OVERVIEW, EXPLORE }
 
 
-    /** One extra key's card: where it sits, the cap it is about, and the line between them. */
-    private static final class KeyCard {
-        final TextView view;
-        final Rect bounds;
-        final Rect cap;
-        /** Each leg as {x1, y1, x2, y2}; one when the card sits over its key, three otherwise. */
-        final List<float[]> lines;
-        KeyCard(TextView view, Rect bounds, Rect cap, List<float[]> lines) {
-            this.view = view; this.bounds = bounds; this.cap = cap; this.lines = lines;
-        }
-    }
-
     /** One control's marker: the topic it opens, the dot the finger lands on, and its colour. */
     private static final class Marker {
         final HelpTopics.Entry entry;
@@ -145,13 +133,6 @@ public final class HelpOverlayView extends FrameLayout {
     private HelpLeaderRouter.Result routed;
     /** The curated cards this screen had no room for; empty on every layout the launcher ships. */
     private final List<String> unplaced = new ArrayList<>();
-    /** One card per extra key, shown in the overview and while the row is the selected control. */
-    private final List<KeyCard> keyCards = new ArrayList<>();
-    private final Map<Integer, TextView> keyCardViews = new HashMap<>();
-    private final Map<Integer, String> keyCardSpecs = new HashMap<>();
-    /** The one colour the extra keys' boxes, leaders and cards share. */
-    private int keyColor;
-
     private HelpTargets.Snapshot snapshot;
     private TerminalDress dress;
     private PageKind place;
@@ -192,17 +173,6 @@ public final class HelpOverlayView extends FrameLayout {
     private float gestureProgress = 1f;
     /** Read once when the gesture starts: a setting is not something onDraw asks about. */
     private boolean gestureReducedMotion;
-
-    /**
-     * How high the explorer stands above the window's other views, elevation included: 100dp over
-     * a level-5 elevation. Above every control it marks — the dock, the A-Z row, the extra keys and
-     * the keyboard are lifted between 6 and 40dp — and the height anything that must be read over
-     * help for a moment (the run's "Got it") has to reach.
-     */
-    public static float stackHeightPx(Context context) {
-        return com.termux.app.chrome.ShapeTokens.elevationPx(context, 5)
-            + (100f * context.getResources().getDisplayMetrics().density);
-    }
 
     public HelpOverlayView(Context context, HelpTargets.ViewFinder finder) {
         super(context);
@@ -258,7 +228,7 @@ public final class HelpOverlayView extends FrameLayout {
         pendingSelect = selectTopicId;
         pendingGesture = withGesture;
         dress = TerminalDress.stored(getContext());
-        accent = StatusBarLensView.accentFor(getContext(), place);
+        accent = PageAccent.of(getContext(), place);
         if (!showing) getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
         showing = true;
         setVisibility(VISIBLE);
@@ -282,7 +252,6 @@ public final class HelpOverlayView extends FrameLayout {
         touchable.clear(); childBounds.clear(); rendered.clear();
         markers.clear(); markerViews.clear(); markerSpecs.clear();
         card = null; cardTopicId = null; cardBounds = null; cardLeader = null; cardReaches.clear();
-        keyCards.clear(); keyCardViews.clear(); keyCardSpecs.clear();
         cardViews.clear(); cardSpecs.clear(); boxColors.clear(); unplaced.clear();
         routed = null;
         toolbar = null; toolbarBounds = null;
@@ -326,7 +295,7 @@ public final class HelpOverlayView extends FrameLayout {
             dash = new DashPathEffect(new float[]{dp(4), dp(3)}, 0);
         }
         TerminalDress currentDress = TerminalDress.stored(getContext());
-        int currentAccent = StatusBarLensView.accentFor(getContext(), place);
+        int currentAccent = PageAccent.of(getContext(), place);
         HelpTargets.Snapshot measured = targets.measure(place);
         String next = getWidth() + ":" + getHeight() + ":"
             + getResources().getConfiguration().fontScale + ":" + density + ":"
@@ -409,9 +378,6 @@ public final class HelpOverlayView extends FrameLayout {
         cardBounds = null;
         cardLeader = null;
         cardReaches.clear();
-        keyCards.clear();
-        keyCardViews.clear();
-        keyCardSpecs.clear();
     }
 
     /** The topic the reader has open on the card, or null. */
@@ -452,7 +418,6 @@ public final class HelpOverlayView extends FrameLayout {
         markerViews.clear();
         markerSpecs.clear();
         card = null; cardTopicId = null; cardBounds = null; cardLeader = null; cardReaches.clear();
-        keyCards.clear();
         toolbar = null; toolbarBounds = null;
         placeButtons();
         arrangeOverview();
@@ -463,7 +428,6 @@ public final class HelpOverlayView extends FrameLayout {
             put(view, rect(p.card));
             touchable.add(view);
         }
-        for (KeyCard key : keyCards) { put(key.view, key.bounds); touchable.add(key.view); }
         if (buttons != null && buttonsBounds != null) {
             put(buttons, buttonsBounds);
             touchable.add(buttons);
@@ -481,7 +445,6 @@ public final class HelpOverlayView extends FrameLayout {
         // The toolbar first: it is the one thing the markers and the card have to work round.
         placeToolbar(selected);
         arrangeMarkers();
-        keyCards.clear();
         if (selected == null) {
             dropCard();
         } else if (!seatCard(selected)) {
@@ -494,7 +457,6 @@ public final class HelpOverlayView extends FrameLayout {
             if (first && listener != null) listener.onCardDoesNotFit(topicId);
         }
         for (Marker marker : markers) { put(marker.view, marker.bounds); touchable.add(marker.view); }
-        for (KeyCard key : keyCards) { put(key.view, key.bounds); touchable.add(key.view); }
         if (card != null && cardBounds != null) { put(card, cardBounds); touchable.add(card); }
         if (toolbar != null && toolbarBounds != null) { put(toolbar, toolbarBounds); touchable.add(toolbar); }
     }
@@ -553,12 +515,10 @@ public final class HelpOverlayView extends FrameLayout {
                 width, view.getMeasuredHeight()));
             (side == HelpLeaderRouter.Side.INSIDE ? soft : boxed).addAll(boxes);
         }
-        arrangeKeyCards(light, band);
         if (inputs.isEmpty()) return;
-        // The key labels and the two buttons are seated by now, and no card may land on either: a
-        // label under a card is a label nobody can read, and a button under one cannot be pressed.
+        // The two buttons are seated by now, and no card may land on them: a button under one
+        // cannot be pressed.
         List<HelpLeaderRouter.Box> fixed = new ArrayList<>();
-        for (KeyCard key : keyCards) fixed.add(box(key.bounds));
         if (buttonsBounds != null) fixed.add(box(buttonsBounds));
         // A control with a card of its own is never covered — a card over it hides the very thing
         // it is about. One without a card may be, but only when nothing else fits.
@@ -577,8 +537,7 @@ public final class HelpOverlayView extends FrameLayout {
         for (HelpLeaderRouter.Target target : routed.unplaced) unplaced.add(target.id);
         for (HelpLeaderRouter.Placement p : routed.placements) if (p.page > 0) unplaced.add(p.target.id);
         for (String id : unplaced) HelpLog.d("left out of the overview: " + id + ", no room on the page");
-        HelpLog.d("overview " + place + ": " + inputs.size() + " cards, " + keyCards.size()
-            + " key labels, " + unplaced.size() + " left out");
+        HelpLog.d("overview " + place + ": " + inputs.size() + " cards, " + unplaced.size() + " left out");
     }
 
     /** What a card is made of; two cards with the same recipe are the same card. */
@@ -846,10 +805,8 @@ public final class HelpOverlayView extends FrameLayout {
             card = card(entry);
             cardTopicId = entry.id;
         }
-        if ("keys".equals(entry.targetId)) arrangeKeyCards(lightMode(), band());
         List<HelpLeaderRouter.Box> reserved = new ArrayList<>();
         if (toolbarBounds != null) reserved.add(box(toolbarBounds));
-        for (KeyCard key : keyCards) reserved.add(box(key.bounds));
         // The control's other boxes are as much the control as the one the card is seated by, so
         // the card may not cover them either.
         List<Rect> rects = targetRects(entry.targetId);
@@ -998,315 +955,12 @@ public final class HelpOverlayView extends FrameLayout {
 
     // ---- the extra keys ---------------------------------------------------------------------
 
-    /** Help's own chrome this pass: the exploration toolbar, or the overview's two buttons. */
-    private Rect chrome() {
-        return mode == Mode.OVERVIEW ? buttonsBounds : toolbarBounds;
-    }
-
     /** The wall, with a little room kept at top and bottom for the key cards' lanes. */
     private Rect band() {
         Rect band = new Rect(snapshot.wall);
         band.top += dp(8);
         band.bottom = Math.max(band.top, band.bottom - dp(8));
         return band;
-    }
-
-    /**
-     * A card for every extra key: what the key does, and what a swipe up on it does. Seven of them
-     * across a phone are too tight for one line, so they alternate between two lanes, and each card
-     * takes the room between its neighbours' key centres — which leaves a lane over every key for
-     * the other lane's leader to come through. The lanes run along the keys, as rows for a row of
-     * keys and as columns for a column of them down one side, and lie on whichever side of the keys
-     * has room for both: the side away from the wall first — the keyboard, usually, the biggest
-     * washed space on the screen and right there — and over the wall's edge otherwise.
-     */
-    private void arrangeKeyCards(boolean light, Rect band) {
-        Map<Integer, TextView> wasView = new HashMap<>(keyCardViews);
-        Map<Integer, String> wasSpec = new HashMap<>(keyCardSpecs);
-        keyCards.clear(); keyCardViews.clear(); keyCardSpecs.clear();
-        List<HelpTargets.KeyLabel> keys = snapshot.keys;
-        if (keys.isEmpty() || getWidth() <= 0) {
-            HelpLog.d("key cards: none, " + keys.size() + " keys measured on a "
-                + getWidth() + "px overlay");
-            return;
-        }
-        keyColor = model.markerColor(accent, "keys", light);
-        int titleColor = model.titleColor(accent, "keys", dress.fillColor);
-        // The keys' axis: a row runs along x, a column down one side runs along y. Everything
-        // below is measured along that axis and across it, so neither edge is assumed.
-        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
-        for (HelpTargets.KeyLabel key : keys) {
-            minX = Math.min(minX, key.rect.centerX()); maxX = Math.max(maxX, key.rect.centerX());
-            minY = Math.min(minY, key.rect.centerY()); maxY = Math.max(maxY, key.rect.centerY());
-        }
-        boolean vertical = maxY - minY > maxX - minX;
-        int keysNear = Integer.MAX_VALUE, keysFar = 0;
-        int alongKeysLo = Integer.MAX_VALUE, alongKeysHi = Integer.MIN_VALUE;
-        for (HelpTargets.KeyLabel key : keys) {
-            keysNear = Math.min(keysNear, vertical ? key.rect.left : key.rect.top);
-            keysFar = Math.max(keysFar, vertical ? key.rect.right : key.rect.bottom);
-            alongKeysLo = Math.min(alongKeysLo, vertical ? key.rect.top : key.rect.left);
-            alongKeysHi = Math.max(alongKeysHi, vertical ? key.rect.bottom : key.rect.right);
-        }
-        int alongLo = dp(12);
-        int alongHi = (vertical ? getHeight() - bottomInset() : getWidth()) - dp(12);
-        // Help's own chrome is not a control, so it is not in the snapshot, and the cards have to
-        // be told about it the way the one card's placement is: a region they may not land on.
-        Rect chrome = chrome();
-        if (chrome != null) {
-            int[] span = keyCardSpan(alongLo, alongHi, alongKeysLo, alongKeysHi,
-                vertical ? chrome.top : chrome.left,
-                vertical ? chrome.bottom : chrome.right, dp(6));
-            alongLo = span[0];
-            alongHi = span[1];
-        }
-        // What the cards may not land on: the other controls, and help's own chrome, which is not
-        // a control and so is not in the snapshot.
-        List<Rect> blocked = new ArrayList<>();
-        for (HelpTargets.Target target : snapshot.targets) blocked.add(target.rect);
-        if (chrome != null) blocked.add(chrome);
-        // The wall lies on one side of the keys; away is the other, and the cards may reach that
-        // way as far as the first thing on the list, and never under the gesture pill, which help
-        // washes over but puts nothing beneath.
-        int wallMid = vertical ? snapshot.wall.centerX() : snapshot.wall.centerY();
-        boolean awayIsHigh = (keysNear + keysFar) / 2 >= wallMid;
-        int awayLimit;
-        if (awayIsHigh) {
-            awayLimit = Math.max(keysFar, (vertical ? getWidth() : getHeight() - bottomInset()) - dp(8));
-            for (Rect rect : blocked) {
-                int edge = vertical ? rect.left : rect.top;
-                if (edge >= keysFar) awayLimit = Math.min(awayLimit, edge - dp(6));
-            }
-        } else {
-            awayLimit = Math.min(keysNear, dp(8));
-            for (Rect rect : blocked) {
-                int edge = vertical ? rect.right : rect.bottom;
-                if (edge <= keysNear) awayLimit = Math.max(awayLimit, edge + dp(6));
-            }
-        }
-        int wallLimit = awayIsHigh ? (vertical ? band.left : band.top) : (vertical ? band.right : band.bottom);
-        // Toward the wall the lanes lean on the keys unless another control — the dock, the status
-        // bar — stands between the keys and the wall; then they lean on the far side of that
-        // control instead, and the leaders cross it. A card over a control hides it; a line does not.
-        int wallNear = awayIsHigh ? keysNear : keysFar;
-        for (Rect rect : blocked) {
-            int low = vertical ? rect.left : rect.top;
-            int high = vertical ? rect.right : rect.bottom;
-            if (awayIsHigh && high <= keysNear && low >= wallLimit) wallNear = Math.min(wallNear, low - dp(6));
-            if (!awayIsHigh && low >= keysFar && high <= wallLimit) wallNear = Math.max(wallNear, high + dp(6));
-        }
-        int[] centers = new int[keys.size()];
-        for (int i = 0; i < keys.size(); i++)
-            centers[i] = vertical ? keys.get(i).rect.centerY() : keys.get(i).rect.centerX();
-        int[][] slots = keyCardSlots(centers, alongLo, alongHi, dp(10));
-        List<TextView> views = new ArrayList<>();
-        List<String> specs = new ArrayList<>();
-        List<Integer> lengths = new ArrayList<>();
-        // A row's cards fill their slots and are as tall as the tallest; a column's cards are one
-        // lane wide and as long as their own text.
-        int laneWidth = Math.max(dp(96), Math.min(dp(132), (snapshot.wall.width() - dp(48)) / 3));
-        int thickness = vertical ? laneWidth : 0;
-        for (int i = 0; i < keys.size(); i++) {
-            HelpTargets.KeyLabel key = keys.get(i);
-            int room = slots[i][1] - slots[i][0];
-            // Too many keys for a card each; the row's own card says what the row is for instead.
-            if (room < dp(56)) {
-                HelpLog.d("key cards: none, key " + i + " has only " + room + "px of shelf");
-                keyCards.clear();
-                return;
-            }
-            String spec = key.text + "|" + titleColor + ":" + keyColor + ":" + dress.fillColor;
-            TextView keyCard = spec.equals(wasSpec.get(i)) ? wasView.get(i) : null;
-            if (keyCard == null) keyCard = keyCard(key, titleColor, keyColor);
-            measureKeyCard(keyCard, vertical ? laneWidth : room, key.secondary == null ? 1 : 2);
-            if (vertical) {
-                if (keyCard.getMeasuredHeight() > room) {
-                    HelpLog.d("key cards: none, key " + i + " needs " + keyCard.getMeasuredHeight()
-                        + "px of a " + room + "px slot");
-                    keyCards.clear();
-                    return;
-                }
-                lengths.add(keyCard.getMeasuredHeight());
-            } else {
-                lengths.add(keyCard.getMeasuredHeight());
-                thickness = Math.max(thickness, keyCard.getMeasuredHeight());
-            }
-            views.add(keyCard);
-            specs.add(spec);
-        }
-        int[] lanes = keyCardLanes(awayIsHigh ? wallNear : keysNear, awayIsHigh ? keysFar : wallNear,
-            wallLimit, awayLimit, awayIsHigh, thickness, dp(10), dp(14));
-        boolean away = lanes[2] == 1;
-        boolean cardsHigh = away == awayIsHigh;
-        for (int i = 0; i < views.size(); i++) {
-            int start = i % 2 == 0 ? lanes[0] : lanes[1];
-            Rect bounds;
-            if (vertical) {
-                int length = lengths.get(i);
-                int along = Math.max(slots[i][0], Math.min(slots[i][1] - length, centers[i] - length / 2));
-                bounds = new Rect(start, along, start + thickness, along + length);
-            } else {
-                // A card is only as tall as its own text: a key with no swipe-up action has one
-                // line, and it hugs the lane's edge nearest the keys so its leader stays short.
-                int height = lengths.get(i);
-                int top = cardsHigh ? start + thickness - height : start;
-                bounds = new Rect(slots[i][0], top, slots[i][1], top + height);
-            }
-            Rect cap = keys.get(i).rect;
-            keyCards.add(new KeyCard(views.get(i), bounds, cap, keyLeader(bounds, cap, vertical, cardsHigh)));
-            keyCardViews.put(i, views.get(i));
-            keyCardSpecs.put(i, specs.get(i));
-        }
-        // Whatever the lanes worked out, help's own chrome keeps its room: a label under a button
-        // is a label the reader cannot read, and the row's own card still says what the row does.
-        if (chrome != null) {
-            for (KeyCard key : keyCards) {
-                if (!Rect.intersects(key.bounds, chrome)) continue;
-                HelpLog.d("key cards: none, help's own buttons have the room they need at "
-                    + key.bounds.toShortString());
-                keyCards.clear(); keyCardViews.clear(); keyCardSpecs.clear();
-                return;
-            }
-        }
-        HelpLog.d("key cards: " + keyCards.size() + (vertical ? " beside the column" : " along the row")
-            + " at " + keysNear + "-" + keysFar + (away ? ", away from the wall" : ", toward the wall")
-            + ", lanes at " + lanes[0] + " and " + lanes[1] + ", " + thickness + "px thick, away limit "
-            + awayLimit);
-    }
-
-    /**
-     * The room the cards have along the keys' axis, once a region they may not land on — the
-     * exploration toolbar — is taken out of it. A region past one end of the keys takes that end;
-     * a region straddling the keys is left to the lanes across the axis, which already keep clear
-     * of it, because trimming there would cost every card its slot.
-     */
-    @VisibleForTesting
-    static int[] keyCardSpan(int lo, int hi, int keysLo, int keysHi,
-                             int blockedLo, int blockedHi, int clearance) {
-        if (blockedHi <= keysLo) return new int[] {Math.max(lo, blockedHi + clearance), hi};
-        if (blockedLo >= keysHi) return new int[] {lo, Math.min(hi, blockedLo - clearance)};
-        return new int[] {lo, hi};
-    }
-
-    /**
-     * Where the two lanes of key cards start, across the keys' axis: the lane against the keys
-     * first, then the one behind it, then 1 when both lie on the side away from the wall and 0 when
-     * they lie on the wall's. {@link #keyCardRows} answers for keys whose away side is the high one
-     * — a row above the keyboard; keys whose away side is the low one — a row along the top, a
-     * column whose wall is to its right — ask the same question in a mirror and turn the answer
-     * back.
-     */
-    @VisibleForTesting
-    static int[] keyCardLanes(int keysNear, int keysFar, int wallLimit, int awayLimit,
-                              boolean awayIsHigh, int thickness, int gap, int leader) {
-        if (awayIsHigh) return keyCardRows(keysNear, keysFar, wallLimit, awayLimit, thickness, gap, leader);
-        int[] mirrored = keyCardRows(-keysFar, -keysNear, -wallLimit, -awayLimit, thickness, gap, leader);
-        return new int[] {-(mirrored[0] + thickness), -(mirrored[1] + thickness), mirrored[2]};
-    }
-
-    /**
-     * Where the two rows of key cards go: the row against the keys first, then the one behind it,
-     * then 1 when both sit under the keys and 0 when they sit over them. Under is the first
-     * answer — the keyboard is the biggest washed space on the screen and it is right there — and
-     * over is what is left when the keyboard's own keys start too close to the row.
-     */
-    @VisibleForTesting
-    static int[] keyCardRows(int keysTop, int keysBottom, int ceiling, int floor,
-                             int rowHeight, int gap, int leader) {
-        if (floor - keysBottom >= 2 * rowHeight + gap + leader) {
-            int near = keysBottom + leader;
-            return new int[] {near, near + rowHeight + gap, 1};
-        }
-        int near = keysTop - leader - rowHeight;
-        int far = near - gap - rowHeight;
-        if (far < ceiling) {
-            far = ceiling;
-            near = Math.max(far + rowHeight + gap, near);
-        }
-        return new int[] {near, far, 0};
-    }
-
-    /**
-     * The room each key's card gets: from its left neighbour's key centre to its right
-     * neighbour's, less the clearance that keeps a lane open over every key. Cards of one row
-     * never meet, because between any two of them lies the key whose card is in the other row —
-     * and that key's leader comes down the lane between them.
-     */
-    @VisibleForTesting
-    static int[][] keyCardSlots(int[] centers, int left, int right, int clearance) {
-        int[][] slots = new int[centers.length][2];
-        for (int i = 0; i < centers.length; i++) {
-            slots[i][0] = Math.max(left, i == 0 ? left : centers[i - 1] + clearance);
-            slots[i][1] = Math.min(right, i == centers.length - 1 ? right : centers[i + 1] - clearance);
-        }
-        return slots;
-    }
-
-    /**
-     * From the card to the cap it names, straight when it can be and with one step when not. The
-     * line runs across the keys' axis, from the card's edge that faces the keys to the cap's edge
-     * that faces the cards.
-     */
-    private List<float[]> keyLeader(Rect card, Rect cap, boolean vertical, boolean cardsHigh) {
-        List<float[]> lines = new ArrayList<>();
-        float from = vertical ? (cardsHigh ? card.left : card.right) : (cardsHigh ? card.top : card.bottom);
-        float to = vertical ? (cardsHigh ? cap.right : cap.left) : (cardsHigh ? cap.bottom : cap.top);
-        int c = vertical ? cap.centerY() : cap.centerX();
-        int lo = (vertical ? card.top : card.left) + dp(8), hi = (vertical ? card.bottom : card.right) - dp(8);
-        int l = Math.max(lo, Math.min(hi, c));
-        if (l == c) {
-            lines.add(vertical ? new float[] {from, c, to, c} : new float[] {c, from, c, to});
-            return lines;
-        }
-        float mid = (from + to) / 2f;
-        if (vertical) {
-            lines.add(new float[] {from, l, mid, l});
-            lines.add(new float[] {mid, l, mid, c});
-            lines.add(new float[] {mid, c, to, c});
-        } else {
-            lines.add(new float[] {l, from, l, mid});
-            lines.add(new float[] {l, mid, c, mid});
-            lines.add(new float[] {c, mid, c, to});
-        }
-        return lines;
-    }
-
-    /**
-     * Measure a key card at {@code width}; when a word has to break to fit — the card at either end
-     * of the row only has the room from the screen's edge to its neighbour — the text steps down a
-     * size at a time, to 10sp, before the word is allowed to break.
-     */
-    private void measureKeyCard(TextView card, int width, int lines) {
-        for (float sp = 12f; ; sp -= 1f) {
-            card.setTextSize(sp);
-            card.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            if (card.getLineCount() <= lines || sp <= 10f) return;
-        }
-    }
-
-    /** One key's card: what it does in the row's colour, and its swipe under it. */
-    private TextView keyCard(HelpTargets.KeyLabel key, int titleColor, int borderColor) {
-        TextView text = new TextView(getContext());
-        String all = key.secondary == null ? key.primary : key.primary + "\n" + key.secondary;
-        SpannableString content = new SpannableString(all);
-        content.setSpan(new StyleSpan(Typeface.BOLD), 0, key.primary.length(),
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        content.setSpan(new ForegroundColorSpan(titleColor), 0, key.primary.length(),
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setText(content);
-        text.setTextSize(12);
-        text.setTextColor(dress.textColor);
-        text.setGravity(Gravity.CENTER_HORIZONTAL);
-        text.setPadding(dp(6), dp(5), dp(6), dp(5));
-        text.setLineSpacing(dp(1), 1);
-        text.setMaxLines(3);
-        text.setContentDescription(all.replace('\n', ' '));
-        android.graphics.drawable.Drawable background = dress.background(0);
-        if (background instanceof GradientDrawable)
-            ((GradientDrawable) background).setStroke(dp(1.5f), borderColor);
-        text.setBackground(background);
-        return text;
     }
 
     // ---- the gesture demonstration ----------------------------------------------------------
@@ -1391,14 +1045,6 @@ public final class HelpOverlayView extends FrameLayout {
         }
         if (safe.width() <= 0 || safe.height() <= 0) return new Rect(0, 0, getWidth(), getHeight());
         return safe;
-    }
-
-    /** The gesture pill's own strip: exploration washes over it, and puts no card beneath it. */
-    private int bottomInset() {
-        android.view.WindowInsets insets = getRootWindowInsets();
-        if (insets == null) return 0;
-        return Math.max(0, Math.max(insets.getStableInsetBottom(),
-            insets.getSystemWindowInsetBottom()));
     }
 
     /** Which edge of the wall a control is past, if any; a dock that is a rail is one of these. */
@@ -1550,19 +1196,11 @@ public final class HelpOverlayView extends FrameLayout {
                 canvas.drawLine(line.x1, line.y1, line.x2, line.y2, paint);
             drawBoxes(canvas, p.target.id);
         }
-        // The extra keys share one colour: they are one row, and seven hues along a keyboard
-        // would read as seven unrelated things rather than as the keys of one row.
-        paint.setColor(keyColor);
-        for (KeyCard key : keyCards) {
-            paint.setPathEffect(null);
-            for (float[] line : key.lines) canvas.drawLine(line[0], line[1], line[2], line[3], paint);
-            drawBox(canvas, key.cap, dp(8));
-        }
     }
 
     /**
-     * The one highlight, its short leader, a line to each other box of a control measured as more
-     * than one, and the extra keys' own cards when they are up.
+     * The one highlight, its short leader, and a line to each other box of a control measured as
+     * more than one.
      */
     private void drawSelected(Canvas canvas, String selected) {
         if (selected == null) return;
@@ -1577,15 +1215,6 @@ public final class HelpOverlayView extends FrameLayout {
             canvas.drawLine(line.x1, line.y1, line.x2, line.y2, paint);
         }
         drawBoxes(canvas, selected);
-        paint.setStrokeWidth(dp(1.5f));
-        // The extra keys share one colour: they are one row, and seven hues along a keyboard
-        // would read as seven unrelated things rather than as the keys of one row.
-        paint.setColor(keyColor);
-        for (KeyCard key : keyCards) {
-            paint.setPathEffect(null);
-            for (float[] line : key.lines) canvas.drawLine(line[0], line[1], line[2], line[3], paint);
-            drawBox(canvas, key.cap, dp(8));
-        }
     }
 
     /** A colour deep enough to be a dash on the light wash; on the dark one it is left alone. */
@@ -1782,14 +1411,6 @@ public final class HelpOverlayView extends FrameLayout {
     @VisibleForTesting
     List<String> unplacedOverviewIds() {
         return Collections.unmodifiableList(new ArrayList<>(unplaced));
-    }
-
-    /** The extra keys' own cards, empty unless the extra keys row is the selected control. */
-    @VisibleForTesting
-    List<Rect> keyCardBounds() {
-        List<Rect> out = new ArrayList<>();
-        for (KeyCard key : keyCards) out.add(new Rect(key.bounds));
-        return out;
     }
 
     /** The marker dot for one control, or null when that control is not marked. */

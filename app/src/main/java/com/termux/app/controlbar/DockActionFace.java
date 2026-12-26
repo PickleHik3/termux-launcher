@@ -17,7 +17,7 @@ import com.termux.launcherctl.LauncherToolRegistry;
  * editor shows for it. An id is never an answer: with no icon an action says its title, with no
  * title it says nothing.
  */
-final class DockActionFace {
+public final class DockActionFace {
 
     private static final String ARGUMENT_SEPARATOR = " \u00b7 ";
 
@@ -30,7 +30,7 @@ final class DockActionFace {
      * an action has an icon of its own.
      */
     @DrawableRes
-    static int icon(@NonNull DockAct act) {
+    public static int icon(@NonNull DockAct act) {
         // The catalogue's glyph first: a button looks the same in the table and on the Dock.
         com.termux.app.controlbar.dock.DockCatalogue.Button listed = act.kind() == DockAct.Kind.ACTION
             ? com.termux.app.controlbar.dock.DockCatalogue.ofAction(act.value()) : null;

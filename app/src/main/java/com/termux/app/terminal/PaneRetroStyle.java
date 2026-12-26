@@ -21,8 +21,8 @@ public enum PaneRetroStyle {
     CRT_MATERIAL("crt_material", 0f, 0f, 0f, 0f),
     TFT("tft", 0f, 0f, 0f, 0f),
     /**
-     * Stars at three depths in the pane's glass, behind the text ({@link StarfieldEffect}): a pane
-     * look, drawn on the glass rather than through the card, so no bezel and nothing on the chrome.
+     * Stars at three depths in the pane's glass, behind the text ({@link StarfieldEffect}): a look
+     * of the panes alone, so nothing lies over the chrome.
      */
     STARFIELD("starfield", 0f, 0f, 0f, 0f);
 
@@ -77,10 +77,10 @@ public enum PaneRetroStyle {
     }
 
     /**
-     * True for a look drawn through the whole card (the CRT family and TFT): what wears the bezel
-     * and what the chrome draws. Starfield is drawn on the pane's glass only.
+     * True for a look the whole screen wears (the CRT family and the TFT), panes and chrome under
+     * one veil ({@link RetroVeil}); Starfield is the panes' alone.
      */
-    public boolean drawsOnCard() {
+    public boolean wearsVeil() {
         return this != NONE && this != STARFIELD;
     }
 

@@ -161,7 +161,7 @@ public class SharedLegibilityParityTest {
     public void sharedBandsAtDifferentRectsGiveTheSameInk() {
         OnGlass.Resolution left = ink.onGlass(GlassBackdropCache.Band.DOCK, LEFT,
             0xFF101010, 0xFFF0F0F0, OnGlass.TARGET_BODY_TEXT);
-        OnGlass.Resolution right = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, RIGHT,
+        OnGlass.Resolution right = ink.onGlass(GlassBackdropCache.Band.DOCK, RIGHT,
             0xFF101010, 0xFFF0F0F0, OnGlass.TARGET_BODY_TEXT);
         assertEquals(left.ink, right.ink);
         assertEquals(left.veil, right.veil);
@@ -172,7 +172,7 @@ public class SharedLegibilityParityTest {
         surfaces.adaptive = true;
         OnGlass.Resolution left = ink.onGlass(GlassBackdropCache.Band.DOCK, LEFT,
             0xFF101010, 0xFFF0F0F0, OnGlass.TARGET_BODY_TEXT);
-        OnGlass.Resolution right = ink.onGlass(GlassBackdropCache.Band.STATUS_BAR, RIGHT,
+        OnGlass.Resolution right = ink.onGlass(GlassBackdropCache.Band.DOCK, RIGHT,
             0xFF101010, 0xFFF0F0F0, OnGlass.TARGET_BODY_TEXT);
         assertNotEquals(left.ink, right.ink);
     }

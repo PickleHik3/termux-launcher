@@ -24,9 +24,6 @@ public final class PageSegments {
     public static final float MIN_SCALE = 0.6f;
     /** How far the page in front's fill stands inside the track, in dp. */
     public static final float TRACK_PAD_DP = 3f;
-    /** The fill under the page in front, of the ink. */
-    public static final float LIT_FILL = 0.3f;
-
     /** Whether the segments show: not with a single Home page. */
     public static boolean shown(int pages) {
         return pages > 1;

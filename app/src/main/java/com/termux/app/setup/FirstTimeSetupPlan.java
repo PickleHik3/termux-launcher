@@ -6,37 +6,21 @@ import androidx.annotation.Nullable;
 import com.termux.app.AppEdition;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * The First time setup card's decisions, pure: which rows the card has, what each starts as, what
- * a row cannot be and why, and what a set of picks starts once the flow finishes. The section
- * draws the answers and {@link FirstLaunchJobs} runs them.
+ * What the first launch can offer on this phone and what a set of picks starts once it ends, pure.
+ * The pages draw the answers and {@link FirstLaunchJobs} runs them.
  */
 final class FirstTimeSetupPlan {
 
     private FirstTimeSetupPlan() {}
 
-    enum RowId {
-        ENGINE, GUI_APPS, ANDROID, VOICE, READ_ALOUD, AGENTS, ASSISTANT, SHELL_TOOLS, FASTFETCH
-    }
-
-    /** Why a row is grey; the section words it. */
-    enum Unavailable { NONE, EDITION, ENGINE, MODELS, SIXTY_FOUR_BIT }
-
-    /** The store's ids for the tools the card installs. */
-    static final String ITEM_ANDROID = "termux-api-shims";
-    static final String ITEM_CLAUDE = "claude-code";
-    static final String ITEM_CODEX = "codex";
-    static final String ITEM_OPENCODE = "opencode";
-    static final String ITEM_FISH = "fish-shell";
-    static final String ITEM_FASTFETCH = "fastfetch";
-    static final String[] AGENT_ITEMS = {ITEM_CLAUDE, ITEM_CODEX, ITEM_OPENCODE};
-
-    /** The catalogue's read-aloud model. */
-    static final String READ_ALOUD_MODEL = "kittentts-nano-0.8";
+    /** How AI runs: the one thing setup asks about it. */
+    enum Ai { PHONE, KEY, NOT_NOW }
 
     /** What this phone and this install already are; read once by {@link FirstTimeSetupFacts}. */
     static final class Facts {
@@ -45,136 +29,79 @@ final class FirstTimeSetupPlan {
         boolean ghosttyAvailable = true;
         /** The engine stored now: libghostty when true. */
         boolean storedFast;
-        boolean waylandBuilt = true;
-        boolean is64Bit = true;
+        /** Models can run here at all: what voice needs, and sorting apps. */
         boolean modelsSupported = true;
-        /** Whether a phone this fast gets a local Assistant to start on. */
+        /** Too little memory for the Assistant's model; the small voice ones still fit. */
+        boolean lowMemory;
+        /** The phone is quick enough for the Assistant to be named first. */
         boolean localAssistantFirst = true;
-        /** Voice Dictate's model size for this phone, "base" or "small". */
-        @NonNull String voiceSize = "base";
-        /** True when the phone is set to English, so the English-only model starts picked. */
-        boolean english = true;
         /** The catalogue id of the local Assistant model, or null when the phone offers none. */
         @Nullable String assistantModel;
         @NonNull Set<String> installedModels = new HashSet<>();
-        boolean graphicsDone;
-        @NonNull Set<String> installedItems = new HashSet<>();
-
-        boolean itemDone(@NonNull String item) {
-            return installedItems.contains(item);
-        }
+        /** The name of the outside service AI uses now, or null while it uses none. */
+        @Nullable String service;
+        /** Its id in the free providers list; empty when it is not one of those. */
+        @NonNull String serviceId = "";
+        /** Set up Linux apps has finished here before. */
+        boolean linuxDone;
+        /** What it would install is a full Linux, which asks for an account only the guide can ask for. */
+        boolean linuxNeedsAccount;
+        /** Models on their way already, from an earlier setup: never asked for twice. */
+        @NonNull final Set<String> onTheWay = new HashSet<>();
+        boolean linuxOnTheWay;
+        /** This phone cannot run the terminal ({@link TerminalState#UNSUPPORTED}), nor what runs in it. */
+        boolean noTerminal;
     }
 
-    /** The catalogue id of Voice Dictate's model for {@code englishOnly}. */
+    /** Whether this edition has Linux apps. */
+    static boolean linuxApps(@NonNull Facts facts) {
+        return facts.edition != AppEdition.NIX;
+    }
+
+    static boolean assistantHere(@NonNull Facts facts) {
+        return facts.assistantModel != null && facts.installedModels.contains(facts.assistantModel);
+    }
+
+    /** Whether the Assistant can run on this phone; one put on it before always may. */
+    static boolean phoneRunsAi(@NonNull Facts facts) {
+        return facts.modelsSupported && facts.assistantModel != null && (!facts.lowMemory || assistantHere(facts));
+    }
+
+    /** The ways AI can run, the one that suits this phone best first. */
     @NonNull
-    static String voiceModel(@NonNull Facts facts, boolean englishOnly) {
-        return "whisper-acft-" + facts.voiceSize + (englishOnly ? "-en" : "");
+    static List<Ai> ways(@NonNull Facts facts) {
+        return phoneRunsAi(facts) && facts.localAssistantFirst ? Arrays.asList(Ai.PHONE, Ai.KEY, Ai.NOT_NOW)
+            : Arrays.asList(Ai.KEY, Ai.PHONE, Ai.NOT_NOW);
     }
 
-    /** Whether a row cannot be picked on this phone or edition. */
-    @NonNull
-    static Unavailable unavailable(@NonNull RowId row, @NonNull Facts facts) {
-        switch (row) {
-            case ENGINE:
-                return facts.ghosttyAvailable ? Unavailable.NONE : Unavailable.ENGINE;
-            case GUI_APPS:
-                return facts.edition == AppEdition.NIX ? Unavailable.EDITION : Unavailable.NONE;
-            case VOICE:
-            case READ_ALOUD:
-                return facts.modelsSupported ? Unavailable.NONE : Unavailable.MODELS;
-            case AGENTS:
-                if (facts.edition == AppEdition.NIX) return Unavailable.EDITION;
-                return facts.is64Bit ? Unavailable.NONE : Unavailable.SIXTY_FOUR_BIT;
-            case FASTFETCH:
-                return facts.edition == AppEdition.NIX ? Unavailable.EDITION : Unavailable.NONE;
-            default:
-                return Unavailable.NONE;
-        }
-    }
-
-    /**
-     * Whether a row is already in place and is never installed again. Voice Dictate is done only
-     * when the model picked is the one installed, so it follows {@code picks}.
-     */
-    static boolean done(@NonNull RowId row, @NonNull Facts facts, @NonNull FlowPicks picks) {
-        switch (row) {
-            case GUI_APPS:
-                return facts.graphicsDone;
-            case ANDROID:
-                return facts.itemDone(ITEM_ANDROID);
-            case VOICE:
-                return facts.installedModels.contains(voiceModel(facts, picks.voiceEnglishOnly));
-            case READ_ALOUD:
-                return facts.installedModels.contains(READ_ALOUD_MODEL);
-            case AGENTS: {
-                for (String item : AGENT_ITEMS) if (!facts.itemDone(item)) return false;
-                return true;
-            }
-            case ASSISTANT:
-                return picks.assistantLocal && facts.assistantModel != null
-                    && facts.installedModels.contains(facts.assistantModel);
-            case SHELL_TOOLS:
-                return facts.itemDone(ITEM_FISH);
-            case FASTFETCH:
-                return facts.itemDone(ITEM_FASTFETCH);
-            default:
-                return false;
-        }
-    }
-
-    /** Whether the row begins switched on: the Recommended ones on a fresh install, none otherwise. */
-    static boolean startsOn(@NonNull RowId row, @NonNull Facts facts) {
-        if (facts.updater) return false;
-        return (row == RowId.GUI_APPS || row == RowId.ANDROID)
-            && unavailable(row, facts) == Unavailable.NONE;
-    }
-
-    /** Sets {@code picks} to what the card starts on. */
+    /** Sets {@code picks} to what the flow starts on: what is there now, and nothing that was not asked for. */
     static void seed(@NonNull FlowPicks picks, @NonNull Facts facts) {
-        picks.fastEngine = facts.updater ? facts.storedFast
-            : facts.ghosttyAvailable;
-        picks.wayland = facts.waylandBuilt;
-        picks.voiceEnglishOnly = facts.english;
-        picks.assistantLocal = facts.localAssistantFirst && facts.assistantModel != null;
-        picks.assistantProvider = "groq";
-        picks.guiApps = startsOn(RowId.GUI_APPS, facts) && !done(RowId.GUI_APPS, facts, picks);
-        picks.androidIntegration = startsOn(RowId.ANDROID, facts)
-            && !done(RowId.ANDROID, facts, picks);
-        picks.voiceDictate = false;
-        picks.readAloud = false;
-        picks.codingAgents = false;
-        picks.agents.clear();
-        picks.assistant = false;
-        picks.shellTools = false;
-        picks.fastfetch = false;
-    }
-
-    /** Switching the coding agents row on picks OpenCode, which has a free tier. */
-    static void setAgentsOn(@NonNull FlowPicks picks, boolean on) {
-        picks.codingAgents = on;
-        if (on && picks.agents.isEmpty()) picks.agents.add(ITEM_OPENCODE);
-        if (!on) picks.agents.clear();
+        if (picks.seeded) return;
+        picks.seeded = true;
+        picks.fastEngine = facts.updater ? facts.storedFast : facts.ghosttyAvailable;
+        picks.guiApps = false;
+        picks.ai = facts.service != null ? Ai.KEY : assistantHere(facts) ? Ai.PHONE : Ai.NOT_NOW;
+        if (facts.service == null) return;
+        picks.keptService = facts.service;
+        picks.keptProvider = facts.serviceId;
+        picks.assistantProvider = facts.serviceId;
     }
 
     /** What the picks start once the flow finishes. */
     static final class Jobs {
         /** The terminal engine to store ("ghostty" or "standard"), or null to leave it. */
         @Nullable String engine;
-        /** The display GUI apps open on ("wayland" or "x11"), or null to leave it. */
-        @Nullable String display;
-        /** Install the graphics packages (Mesa and its add-on). */
-        boolean graphics;
-        /** Store items to install, in order. */
-        @NonNull final List<String> storeItems = new ArrayList<>();
-        /** Catalogue model ids to download, smallest first by the caller's sizes. */
-        @NonNull final List<String> models = new ArrayList<>();
+        /** Set up Linux apps with what its guide has picked. */
+        boolean linuxApps;
+        /** The catalogue id of the Assistant's model to download, or null. */
+        @Nullable String model;
         /** The outside service for the Assistant and its key, or null. */
         @Nullable String provider;
         @NonNull String key = "";
 
-        boolean isEmpty() {
-            return engine == null && display == null && !graphics && storeItems.isEmpty()
-                && models.isEmpty() && provider == null;
+        /** Something is still to come once the flow ends. */
+        boolean isWork() {
+            return linuxApps || model != null;
         }
     }
 
@@ -182,59 +109,35 @@ final class FirstTimeSetupPlan {
     @NonNull
     static Jobs jobs(@NonNull FlowPicks picks, @NonNull Facts facts) {
         Jobs jobs = new Jobs();
-        // A skipped card starts nothing, whatever its rows were switched to.
-        if (picks.skipped) return jobs;
-        if (unavailable(RowId.ENGINE, facts) == Unavailable.NONE
-            && picks.fastEngine != facts.storedFast)
+        if (facts.ghosttyAvailable && picks.fastEngine != facts.storedFast)
             jobs.engine = picks.fastEngine ? "ghostty" : "standard";
-        boolean gui = picks.guiApps && unavailable(RowId.GUI_APPS, facts) == Unavailable.NONE
-            && !done(RowId.GUI_APPS, facts, picks);
-        if (gui) {
-            jobs.display = picks.wayland && facts.waylandBuilt ? "wayland" : "x11";
-            jobs.graphics = facts.edition == AppEdition.TERMUX;
-        }
-        if (picks.androidIntegration && !done(RowId.ANDROID, facts, picks))
-            jobs.storeItems.add(ITEM_ANDROID);
-        if (picks.codingAgents && unavailable(RowId.AGENTS, facts) == Unavailable.NONE) {
-            for (String item : AGENT_ITEMS)
-                if (picks.agents.contains(item) && !facts.itemDone(item)) jobs.storeItems.add(item);
-        }
-        if (picks.shellTools && !done(RowId.SHELL_TOOLS, facts, picks))
-            jobs.storeItems.add(ITEM_FISH);
-        if (picks.fastfetch && unavailable(RowId.FASTFETCH, facts) == Unavailable.NONE
-            && !done(RowId.FASTFETCH, facts, picks))
-            jobs.storeItems.add(ITEM_FASTFETCH);
-
-        if (facts.modelsSupported) {
-            if (picks.voiceDictate && !done(RowId.VOICE, facts, picks))
-                jobs.models.add(voiceModel(facts, picks.voiceEnglishOnly));
-            if (picks.readAloud && !done(RowId.READ_ALOUD, facts, picks))
-                jobs.models.add(READ_ALOUD_MODEL);
-        }
-        if (picks.assistant) {
-            if (picks.assistantLocal) {
-                if (facts.modelsSupported && facts.assistantModel != null
-                    && !done(RowId.ASSISTANT, facts, picks)
-                    && !jobs.models.contains(facts.assistantModel))
-                    jobs.models.add(facts.assistantModel);
-            } else if (!picks.assistantKey.trim().isEmpty()) {
-                jobs.provider = picks.assistantProvider;
-                jobs.key = picks.assistantKey.trim();
-            }
+        // Linux apps would wait for a terminal that never comes.
+        jobs.linuxApps = wantsLinux(picks, facts) && !facts.linuxNeedsAccount && !facts.noTerminal;
+        if (picks.ai == Ai.PHONE && phoneRunsAi(facts) && !assistantHere(facts)
+            && !facts.onTheWay.contains(facts.assistantModel)) jobs.model = facts.assistantModel;
+        if (picks.ai == Ai.KEY && !picks.assistantKey.trim().isEmpty()) {
+            jobs.provider = picks.assistantProvider;
+            jobs.key = picks.assistantKey.trim();
         }
         return jobs;
     }
 
-    /** The shell script that installs {@code items}, one after another; a failed one does not stop the rest. */
-    @NonNull
-    static String storeCommand(@NonNull List<String> items) {
-        StringBuilder script = new StringBuilder();
-        // The store's command is written by the app a moment after the shell files land; wait for it.
-        script.append("n=0; while ! command -v tlstore >/dev/null 2>&1 && [ $n -lt 60 ]; do sleep 2; n=$((n+1)); done\n");
-        script.append("rc=0\n");
-        for (String item : items)
-            script.append("tlstore install ").append(item).append(" || rc=1\n");
-        script.append("exit $rc");
-        return script.toString();
+    private static boolean wantsLinux(@NonNull FlowPicks picks, @NonNull Facts facts) {
+        return picks.guiApps && linuxApps(facts) && !facts.linuxDone && !facts.linuxOnTheWay;
+    }
+
+    /** Linux apps were asked for in a way that needs the guide: a full Linux and its account. */
+    static boolean linuxLacksAccount(@NonNull FlowPicks picks, @NonNull Facts facts) {
+        return wantsLinux(picks, facts) && facts.linuxNeedsAccount;
+    }
+
+    /** An outside service was picked for AI and nothing pasted to use it with. */
+    static boolean lacksKey(@NonNull FlowPicks picks) {
+        return picks.ai == Ai.KEY && picks.assistantKey.trim().isEmpty() && !keepsService(picks);
+    }
+
+    /** The service picked is the one AI uses already. */
+    static boolean keepsService(@NonNull FlowPicks picks) {
+        return picks.assistantProvider.equals(picks.keptProvider);
     }
 }

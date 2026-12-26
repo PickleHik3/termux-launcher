@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Build;
 import android.text.format.DateUtils;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -158,23 +157,6 @@ final class TaiBenchViews {
         view.setText(text);
         style(view, com.google.android.material.R.attr.textAppearanceBodySmall, com.google.android.material.R.attr.colorOnSurfaceVariant);
         return view;
-    }
-
-    /** A big figure, for a tile or the Result headline, on the type scale entry {@code appearanceAttr}. */
-    @NonNull
-    static TextView figure(@NonNull Context context, @NonNull CharSequence text, int appearanceAttr) {
-        TextView view = new TextView(context);
-        view.setText(text);
-        style(view, appearanceAttr, com.google.android.material.R.attr.colorOnSurface);
-        return view;
-    }
-
-    /** A big figure sized by the old sp request: the nearest type scale entry (headline for 30sp and up). */
-    @NonNull
-    static TextView figure(@NonNull Context context, @NonNull CharSequence text, float sp) {
-        return figure(context, text, sp >= 30f ? com.google.android.material.R.attr.textAppearanceHeadlineLarge
-            : sp >= 16f ? com.google.android.material.R.attr.textAppearanceTitleLarge
-            : com.google.android.material.R.attr.textAppearanceTitleMedium);
     }
 
     /** A status chip in a tone; empty text hides it. */
@@ -338,20 +320,6 @@ final class TaiBenchViews {
     static void setEnabled(@NonNull View button, boolean enabled) {
         button.setEnabled(enabled);
         if (!(button instanceof MaterialButton)) button.setAlpha(enabled ? 1f : 0.45f);
-    }
-
-    /** A horizontal row of views with a gap between them. */
-    @NonNull
-    static LinearLayout row(@NonNull Context context, int gapDp, @NonNull View... children) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        for (int i = 0; i < children.length; i++) {
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) params.setMarginStart(dp(context, gapDp));
-            row.addView(children[i], params);
-        }
-        return row;
     }
 
     /** {@link LinearLayout.LayoutParams} for a block with a top margin. */
@@ -571,18 +539,6 @@ final class TaiBenchViews {
             case com.termux.ai.TaiVoiceBench.PHASE_VOICE: return context.getString(R.string.tai_bench_phase_voice);
             default: return phase;
         }
-    }
-
-    /** "Test 1 of 3: Chat" for the three tests; the load and warm-up have their own words. */
-    @NonNull
-    static String testLabel(@NonNull Context context, @Nullable String phase) {
-        if (com.termux.ai.TaiVoiceBench.PHASE_VOICE.equals(phase)) return context.getString(R.string.tai_bench_test_voice);
-        int number = TaiBenchRunState.testNumber(phase);
-        if (number == 0) {
-            return context.getString(TaiBenchSuite.PHASE_WARMUP.equals(phase) ? R.string.tai_bench_test_warmup : R.string.tai_bench_test_loading);
-        }
-        int name = number == 1 ? R.string.tai_bench_test_chat : number == 2 ? R.string.tai_bench_test_long_input : R.string.tai_bench_test_sanity;
-        return context.getString(R.string.tai_bench_test_title, number, TaiBenchRunState.TEST_COUNT, context.getString(name));
     }
 
     @NonNull

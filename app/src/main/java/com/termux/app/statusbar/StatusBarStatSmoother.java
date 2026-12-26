@@ -22,19 +22,14 @@ package com.termux.app.statusbar;
  *       calm cadence rather than on every sample.</li>
  * </ol>
  *
- * <p>The last published text is cached, so an unchanged reading costs the caller nothing: {@link
- * #offer} returns false and no view is touched at all — no {@code setText}, no invalidate, no
- * relayout. The percent strings themselves are interned in a small table, so even a reading that
- * does change allocates nothing after warm-up.
+ * <p>An unchanged reading costs the caller nothing: {@link #offer} returns false and no view is
+ * touched at all.
  *
  * <p>Free of Android imports, and the clock is a parameter rather than something read in here, so
  * every rule above is unit-testable without sleeping and the host can drive all its widgets from one
  * timestamp.
  */
 public final class StatusBarStatSmoother {
-
-    /** What an unavailable reading shows. Blanking it would be indistinguishable from a zero. */
-    public static final String UNKNOWN_TEXT = "--";
 
     /** Sentinel for "no reading", matching {@link SystemStatsController.Stats}' own convention. */
     public static final int UNKNOWN = -1;
@@ -94,13 +89,6 @@ public final class StatusBarStatSmoother {
      */
     public static final long STALE_HISTORY_MS = 20_000L;
 
-    /**
-     * Interned "N%" strings. The bar only ever shows whole percents in 0..100, so after warm-up the
-     * publish path allocates nothing whatsoever — the point of the exercise being that a status bar
-     * updating itself should not be measurable.
-     */
-    private static final String[] PERCENT_TEXT = new String[101];
-
     private final double mSampleWeight;
     private final int mStepPercent;
     private final double mHysteresisPercent;
@@ -111,7 +99,6 @@ public final class StatusBarStatSmoother {
     private boolean mHasHistory;
     private boolean mHasPublished;
     private int mPublishedPercent = UNKNOWN;
-    private String mText = UNKNOWN_TEXT;
     private long mLastSampleMs;
     private long mLastPublishMs;
 
@@ -119,11 +106,6 @@ public final class StatusBarStatSmoother {
     public static StatusBarStatSmoother forCpuPercent() {
         return new StatusBarStatSmoother(CPU_SAMPLE_WEIGHT, CPU_STEP_PERCENT,
             MIN_PUBLISH_INTERVAL_MS);
-    }
-
-    /** The bar's GPU load reading: damped and stepped as the CPU's is, as it spikes the same way. */
-    public static StatusBarStatSmoother forGpuPercent() {
-        return forCpuPercent();
     }
 
     /** The bar's memory reading: lightly damped, whole percent. */
@@ -197,11 +179,6 @@ public final class StatusBarStatSmoother {
         return publish(quantize(mSmoothed, mStepPercent), nowMs);
     }
 
-    /** The cached reading to show, e.g. {@code "42%"} or {@link #UNKNOWN_TEXT}. */
-    public String text() {
-        return mText;
-    }
-
     /** The published, quantized reading, or {@link #UNKNOWN}. */
     public int publishedPercent() {
         return mPublishedPercent;
@@ -216,7 +193,6 @@ public final class StatusBarStatSmoother {
         mHasHistory = false;
         mHasPublished = false;
         mPublishedPercent = UNKNOWN;
-        mText = UNKNOWN_TEXT;
         mSmoothed = 0d;
         mLastSampleMs = 0L;
         mLastPublishMs = 0L;
@@ -229,23 +205,11 @@ public final class StatusBarStatSmoother {
         return (int) Math.max(0L, Math.min(100L, steps * step));
     }
 
-    /** Interned {@code "N%"}, so the common paths allocate nothing. */
-    static String percentText(int percent) {
-        if (percent < 0 || percent > 100) return UNKNOWN_TEXT;
-        String cached = PERCENT_TEXT[percent];
-        if (cached == null) {
-            cached = percent + "%";
-            PERCENT_TEXT[percent] = cached;
-        }
-        return cached;
-    }
-
     private boolean publish(int percent, long nowMs) {
         boolean changed = !mHasPublished || percent != mPublishedPercent;
         mHasPublished = true;
         mPublishedPercent = percent;
         mLastPublishMs = nowMs;
-        if (changed) mText = percentText(percent);
         return changed;
     }
 }

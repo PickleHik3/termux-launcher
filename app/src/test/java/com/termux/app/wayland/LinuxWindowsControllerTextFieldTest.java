@@ -12,10 +12,8 @@ import android.os.Binder;
 import android.os.Build;
 import android.os.Looper;
 
-import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
 
 import org.junit.Before;
@@ -35,6 +33,7 @@ public class LinuxWindowsControllerTextFieldTest {
     private final Application app = ApplicationProvider.getApplicationContext();
     private ILinuxWindowsCallback callback;
     private LinuxWindowsController controller;
+    private com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler.KeyValueInterceptor keys;
     private boolean followsText = true;
     private int raises;
     private int lowers;
@@ -57,9 +56,7 @@ public class LinuxWindowsControllerTextFieldTest {
         shadowOf(app).setComponentNameAndServiceForBindService(
             new ComponentName(app, LinuxWindowsService.class), binder);
         PageHost pages = new PageHost() {
-            @Override public void fieldFocusChanged(@NonNull Page page, boolean focused) {
-                if (focused) raises++;
-            }
+            @Override public void fieldFocusChanged(boolean focused) { if (focused) raises++; }
             @Override public boolean launcherKeyboard() { return true; }
             @Override public boolean lowerKeyboard() { lowers++; return true; }
             @Override public boolean keyboardUp() { return raises > lowers; }
@@ -80,8 +77,9 @@ public class LinuxWindowsControllerTextFieldTest {
         assertNotNull(callback);
         callback.onWindowCreated(8L, "Demo", "gtk3-demo", 1234, 0, 0L);
         idle();
-        controller.bind(8L);
-        controller.setInFront(true);
+        LinuxWindowPageView frame = controller.takeIntoPane(8L);
+        keys = frame.typingKeys();
+        controller.setPaneFocus(8L);
     }
 
     private void idle() {
@@ -104,11 +102,11 @@ public class LinuxWindowsControllerTextFieldTest {
      */
     @Test
     public void theLaunchersKeysPassAFocusedWindowAndTypedKeysDoNot() {
-        assertFalse(controller.keys().interceptKeyValue(
+        assertFalse(keys.interceptKeyValue(
             juloo.keyboard2.KeyValue.makeLauncherToolKey("app.command_palette", "p", 0), false, false, false));
-        assertFalse(controller.keys().interceptKeyValue(
+        assertFalse(keys.interceptKeyValue(
             juloo.keyboard2.KeyValue.getKeyByName("config"), false, false, false));
-        assertTrue(controller.keys().interceptKeyValue(
+        assertTrue(keys.interceptKeyValue(
             juloo.keyboard2.KeyValue.makeCharKey('a'), false, false, false));
     }
 

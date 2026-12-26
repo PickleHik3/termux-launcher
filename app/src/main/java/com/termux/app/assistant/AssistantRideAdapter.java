@@ -15,7 +15,7 @@ public final class AssistantRideAdapter {
 
     /** What the bar and the window say. */
     public interface Bar {
-        /** The AI page is in front on a row-form bar (false: Trmx off, a rail, another page). */
+        /** The AI page is in front on a row-form bar (false: a rail, another page). */
         boolean standsOnRowBar();
         boolean crossing();
         boolean ridingKeyboard();
@@ -31,7 +31,7 @@ public final class AssistantRideAdapter {
     public interface Seat {
         /** The page exists; false before the wall has built it. */
         boolean present();
-        /** The inset the page is laid out at, -1 before its first layout. */
+        /** The inset the page is laid out at ({@code PageKeyboardRide.NOT_LAID_OUT} before its first layout). */
         int laidOutInsetPx();
         /** Writes the room; the wall compares and lays out only on a change. */
         void setRoomPx(int px);
@@ -67,7 +67,7 @@ public final class AssistantRideAdapter {
         boolean crossing = bar.crossing();
         boolean rides = stands && !crossing;
         ride.step(stands, crossing, rides && bar.ridingKeyboard(), seat.laidOutInsetPx(),
-            rides ? bar.drawnOutlineTopAbovePx() : Float.NaN);
+            stands ? bar.drawnOutlineTopAbovePx() : Float.NaN);
         if (ride.writeRoom()) {
             // Never a layout asked for from inside one (a landing's listener runs in its pass).
             if (seat.inLayout()) seat.post(roomWrite);

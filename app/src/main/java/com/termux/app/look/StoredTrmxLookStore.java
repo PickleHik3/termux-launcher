@@ -18,7 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class StoredTrmxLookStore implements TrmxLookStore {
 
     public static final String PREFIX = "terl.look.";
-    static final String KEY_LOOK = PREFIX + "id";
+    public static final String KEY_LOOK = PREFIX + "id";
     static final String KEY_CORNERS =
         com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_LOOK_CORNERS;
     static final String KEY_TINT = PREFIX + "tint";
@@ -120,7 +120,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     /**
      * Depth and Shine where the renderer reads them: the app-wide glass values in the look grid
-     * ({@code GlassRefraction.Look.of}), which the Appearance editor writes too.
+     * ({@code GlassRefraction.Look.of}), which edit mode writes too.
      */
     @NonNull
     public static Physical physicalOver(
@@ -274,6 +274,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         List<String> ids = lookIds();
         // Never stored: a new install's Look, Frosted (an older install was given its Clear by adoptLooks).
         if (id.isEmpty() && ids.contains(TrmxLooks.FROSTED)) return TrmxLooks.FROSTED;
+        if (TrmxLooks.RETIRED_MINIMAL.equals(id) && ids.contains(TrmxLooks.SOLID)) return TrmxLooks.SOLID;
         // A Look that is gone (Liquid, one of the retired wallpaper Looks): the first one, Clear.
         return ids.get(0);
     }
@@ -384,19 +385,6 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     @Override
     public int cornerRadiusDp() {
         return cornersOf(store.getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
-    }
-
-    /**
-     * Global's Corners as {@code preferences} hold them ({@link PrefsLookStore}'s store), for a
-     * reader with no look store of its own (the page's {@link com.termux.app.place.WallShape}):
-     * reads, builds nothing.
-     */
-    public static int cornerRadiusDp(@NonNull android.content.SharedPreferences preferences) {
-        try {
-            return cornersOf(PrefsLookStore.reads(preferences).getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
-        } catch (ClassCastException e) {
-            return DEFAULT_CORNER_DP;
-        }
     }
 
     private static int cornersOf(int dp) {

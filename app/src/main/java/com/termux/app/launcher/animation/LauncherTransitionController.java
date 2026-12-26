@@ -13,7 +13,6 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.SuggestionBarView;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -73,15 +72,14 @@ public final class LauncherTransitionController {
     }
 
     /**
-     * Answers the system's gesture contract with the icon the leaving app shrinks into: its dock
-     * icon, else its icon on the page in front (Home, or the drawer when it is open). With no
+     * Answers the system's gesture contract with the icon the leaving app shrinks into: its
+     * icon on the page in front (Home, or the drawer when it is open). With no
      * icon the contract is left unanswered, so the system plays its default animation when its
      * own wait ends; that is not an error and never counts toward safe mode.
      *
      * @param root the window's content, searched for Home and drawer icons
      */
     public void maybeHandleGestureContract(@Nullable Intent intent,
-                                           @Nullable SuggestionBarView suggestionBarView,
                                            @Nullable View root, boolean drawerOpen) {
         if (!shouldUseAdvancedAnimations()) {
             return;
@@ -92,18 +90,13 @@ public final class LauncherTransitionController {
         }
         try {
             String pkg = contract.componentName.getPackageName();
-            RectF dock = suggestionBarView == null ? null
-                : validBounds(suggestionBarView.getLaunchIconBounds(contract.componentName));
             RectF home = null;
             RectF drawer = null;
-            if (dock == null) {
-                if (drawerOpen) drawer = validBounds(LaunchIconLocator.find(root, pkg, true));
-                else home = validBounds(LaunchIconLocator.find(root, pkg, false));
-            }
+            if (drawerOpen) drawer = validBounds(LaunchIconLocator.find(root, pkg, true));
+            else home = validBounds(LaunchIconLocator.find(root, pkg, false));
             LauncherTransitionPolicy.Source source = LauncherTransitionPolicy.pickSource(
-                dock != null, home != null, drawer != null, drawerOpen);
-            RectF bounds = source == LauncherTransitionPolicy.Source.DOCK ? dock
-                : source == LauncherTransitionPolicy.Source.HOME ? home
+                home != null, drawer != null, drawerOpen);
+            RectF bounds = source == LauncherTransitionPolicy.Source.HOME ? home
                 : source == LauncherTransitionPolicy.Source.DRAWER ? drawer : null;
             if (bounds == null) {
                 Logger.logInfo(LOG_TAG, "Gesture handoff none pkg=" + pkg

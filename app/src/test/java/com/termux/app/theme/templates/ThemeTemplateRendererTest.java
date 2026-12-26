@@ -103,12 +103,6 @@ public class ThemeTemplateRendererTest {
     }
 
     @Test
-    public void rendersTheModeItself() {
-        assertEquals("light", render("{{ mode }}"));
-        assertEquals("light", render("{{mode}}"));
-    }
-
-    @Test
     public void aPaletteWithoutAModeIsDark() {
         Properties palette = palette();
         palette.remove("mode");
@@ -116,12 +110,6 @@ public class ThemeTemplateRendererTest {
         assertTrue(result.isSuccess());
         assertEquals("dark", result.text);
         assertEquals("dark", ThemeTemplateRenderer.modeOf(palette));
-    }
-
-    @Test
-    public void keepsTheTextAroundThePlaceholders() {
-        assertEquals("color = \"#4080c0\"\nbg = \"#000000\"\n",
-            render("color = \"{{ colors.primary.dark.hex }}\"\nbg = \"{{ colors.terminal_color0.dark.hex }}\"\n"));
     }
 
     @Test

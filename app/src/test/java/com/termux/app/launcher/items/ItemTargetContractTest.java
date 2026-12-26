@@ -2,7 +2,6 @@ package com.termux.app.launcher.items;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -40,7 +39,6 @@ public class ItemTargetContractTest {
         row(Kind.OPEN_FOLDER, true, false, false, false);
         row(Kind.REMOVE, true, true, true, true);
         row(Kind.UNINSTALL, true, false, false, false);
-        row(Kind.V1_DOCK, true, false, false, false);
     }
 
     @Test public void aStackGoesToTheDockAsItsAppsAndFoldersInPickOrder() {
@@ -50,7 +48,6 @@ public class ItemTargetContractTest {
         assertSame(APP, dock.get(0));
         assertSame(FOLDER, dock.get(1));
         assertSame(APP_B, dock.get(2));
-        assertEquals(Arrays.asList(APP, APP_B), ItemTargets.takenOf(Kind.V1_DOCK, stack));
         assertTrue(ItemTargets.takes(Kind.DOCK, stack));
         assertTrue(ItemTargets.takes(Kind.HOME_PAGE, stack));
         assertFalse(ItemTargets.takes(Kind.REMOVE, stack));
@@ -60,7 +57,6 @@ public class ItemTargetContractTest {
     @Test public void aStackOfWidgetsOnlyIsNotTakenByTheDock() {
         Payload.Stack stack = new Payload.Stack(Arrays.asList(WIDGET, SHORTCUT));
         assertFalse(ItemTargets.takes(Kind.DOCK, stack));
-        assertFalse(ItemTargets.takes(Kind.V1_DOCK, stack));
         assertTrue(ItemTargets.takes(Kind.HOME_PAGE, stack));
     }
 
@@ -84,14 +80,6 @@ public class ItemTargetContractTest {
         Payload.Stack inner = new Payload.Stack(Arrays.asList(APP, APP_B));
         Payload.Stack outer = new Payload.Stack(Arrays.asList(inner, FOLDER));
         assertEquals(Arrays.asList(APP, APP_B, FOLDER), outer.items);
-    }
-
-    @Test public void landingsAreValues() {
-        assertEquals(ItemTarget.Landing.insert(2), ItemTarget.Landing.insert(2));
-        assertNotEquals(ItemTarget.Landing.insert(2), ItemTarget.Landing.merge(2));
-        assertEquals(ItemTarget.Landing.append(), ItemTarget.Landing.append());
-        assertEquals(ItemTarget.Landing.at(1f, 2f), ItemTarget.Landing.at(1f, 2f));
-        assertNotEquals(ItemTarget.Landing.at(1f, 2f), ItemTarget.Landing.at(1f, 3f));
     }
 
     @Test public void aStackDropThatTookNothingIsRefused() {

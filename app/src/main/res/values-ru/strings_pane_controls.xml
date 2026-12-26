@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pane_controls_edit_widgets">Изменить виджеты</string>
+    <string name="pane_controls_add_page">Добавить страницу</string>
+    <string name="app_drawer_corner_edit">Изменить</string>
+    <string name="app_drawer_corner_done">Готово</string>
+    <string name="app_drawer_corner_reset_order">Сбросить порядок</string>
+    <string name="app_drawer_corner_grid_size">Размер сетки</string>
+    <string name="pane_controls_wallpaper_style">Оформление</string>
+    <string name="pane_controls_open_settings">Открыть настройки</string>
+    <string name="pane_controls_turn_display_on">Включить дисплей</string>
+    <string name="pane_controls_turn_display_off">Выключить дисплей</string>
+    <string name="pane_controls_help">Справка</string>
+</resources>

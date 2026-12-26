@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import android.graphics.Typeface;
+import android.os.Build;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.BackgroundColorSpan;
@@ -185,7 +186,9 @@ public final class AssistantMarkdown {
                     int start = out.length();
                     out.append(s, i + 1, close);
                     int end = out.length();
-                    if (style.mono != null) out.setSpan(new TypefaceSpan(style.mono), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    // The span that takes a Typeface came with Android 9.
+                    if (style.mono != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                        out.setSpan(new TypefaceSpan(style.mono), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     else out.setSpan(new TypefaceSpan("monospace"), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     out.setSpan(new RelativeSizeSpan(0.875f), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     out.setSpan(new BackgroundColorSpan(style.codeBackground), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);

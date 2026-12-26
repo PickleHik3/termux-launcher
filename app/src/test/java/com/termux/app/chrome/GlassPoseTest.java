@@ -6,11 +6,6 @@ import android.os.Build;
 import android.view.View;
 import android.widget.FrameLayout;
 
-import androidx.annotation.NonNull;
-
-import com.termux.app.launcher.home.HomePageTransition;
-import com.termux.app.wall.WallPageTransition;
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -22,9 +17,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * A slab's pose (#318): the page transition's Transform is its one owner, and the pose a slab's
- * draw reads back off the views it was applied as is the same pose, for every transition. A slide
- * and a fade are no pose at all; a turn and a page's scale are.
+ * A slab's pose (#318), read off the views it is drawn in: a turn is one, a slide is none.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -32,91 +25,10 @@ public class GlassPoseTest {
 
     private static final int WIDTH = 1080;
 
-    /** A page host that, like the wall and Home's widget pane, answers its pages' transition scale. */
+    /** A host of pages, like the wall and Home's widget pane. */
     private static final class Pages extends FrameLayout implements GlassPose.Pages {
         Pages(Context context) {
             super(context);
-        }
-
-        @Override
-        public float glassPoseScale(@NonNull View page) {
-            return page.getScaleX();
-        }
-    }
-
-    /** The Transform applied to a page as WidgetPaneView and the wall apply it. */
-    private static void apply(@NonNull View page, @NonNull HomePageTransition.Transform t) {
-        page.setTranslationX(t.translationX);
-        page.setScaleX(t.scale);
-        page.setScaleY(t.scale);
-        page.setAlpha(t.alpha);
-        page.setRotationY(t.rotationY);
-    }
-
-    @Test
-    public void theTransformAndTheViewsItWasAppliedAsGiveTheSamePoseForEveryTransition() {
-        Context context = RuntimeEnvironment.getApplication();
-        Pages host = new Pages(context);
-        FrameLayout page = new FrameLayout(context);
-        FrameLayout inner = new FrameLayout(context);
-        View slab = new View(context);
-        host.addView(page);
-        page.addView(inner);
-        inner.addView(slab);
-        HomePageTransition.Transform t = new HomePageTransition.Transform();
-        GlassPose owned = new GlassPose();
-        GlassPose read = new GlassPose();
-        for (HomePageTransition effect : HomePageTransition.values()) {
-            for (boolean turning : new boolean[] {true, false}) {
-                for (int i = -20; i <= 20; i++) {
-                    float position = i / 20f;
-                    effect.transform(position, WIDTH, turning, t);
-                    apply(page, t);
-                    GlassPose.of(t, owned);
-                    GlassPose.read(slab, read);
-                    String at = effect + " at " + position + (turning ? "" : " (band)");
-                    assertTrue(at, owned.same(read));
-                    // The wall poses its pages through the same effect.
-                    WallPageTransition.pose(effect, position * WIDTH, WIDTH, turning, t);
-                    apply(page, t);
-                    GlassPose.of(t, owned);
-                    GlassPose.read(slab, read);
-                    assertTrue("wall " + at, owned.same(read));
-                }
-            }
-        }
-    }
-
-    @Test
-    public void slideAndFadeAreNoPoseAndTheTurnsAndScalesAre() {
-        HomePageTransition.Transform t = new HomePageTransition.Transform();
-        GlassPose pose = new GlassPose();
-        for (float position : new float[] {-0.7f, -0.3f, 0.3f, 0.7f}) {
-            HomePageTransition.SLIDE.transform(position, WIDTH, true, t);
-            GlassPose.of(t, pose);
-            assertTrue("slide " + position, pose.isRest());
-            HomePageTransition.FADE.transform(position, WIDTH, true, t);
-            GlassPose.of(t, pose);
-            assertTrue("fade " + position, pose.isRest());
-            // A page turned about the vertical axis, as a turning effect would pose it.
-            t.rotationY = position * 60f;
-            GlassPose.of(t, pose);
-            assertEquals((float) Math.sin(Math.toRadians(position * 60f)), pose.tiltX, 1e-6f);
-            assertEquals(0f, pose.tiltY, 0f);
-            assertEquals(1f, pose.scale, 0f);
-        }
-        HomePageTransition.DEPTH.transform(-1f, WIDTH, true, t);
-        GlassPose.of(t, pose);
-        assertEquals(0.75f, pose.scale, 1e-6f);
-        assertEquals(0f, pose.tiltX, 0f);
-        HomePageTransition.STACK.transform(1f, WIDTH, true, t);
-        GlassPose.of(t, pose);
-        assertEquals(0.92f, pose.scale, 1e-6f);
-        // Every transition at rest is the rest pose.
-        for (HomePageTransition effect : HomePageTransition.values()) {
-            effect.transform(0f, WIDTH, true, t);
-            GlassPose.of(t, pose);
-            assertTrue(effect + " at rest", pose.isRest());
         }
     }
 

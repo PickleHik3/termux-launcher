@@ -109,6 +109,18 @@ public class TermuxInAppKeyboardTest {
         assertEquals(KeyValue.Editing.PASTE, intercepted.get(0).getEditing());
     }
 
+    /** The app started with a CRT on: the keyboard is made after its colours were told. */
+    @Test
+    public void aKeyboardMadeUnderACrtHasRaisedKeys() {
+        mController.setScreenColours(ScreenColours.of(com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF202224, 0xFF80CBC4)), false);
+        mController.applyScreenColours();
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+
+        assertTrue(((Keyboard2View) mHost.attachedView).getKeyFoot() > 0f);
+    }
+
     @Test
     public void withNothingClaimingTypingThePasteGoesBackToTheCaller() {
         assertFalse(mController.pasteThroughKeyboard());
@@ -764,7 +776,6 @@ public class TermuxInAppKeyboardTest {
         assertEquals(geometrySyncs, mHost.geometrySyncCount);
     }
 
-    /** Phase 5 has to be able to tell a focus signal's doing from a person's. */
     /** The drawer's search holds its own reasons, so nothing reads its keyboard as the Display frame's. */
     @Test
     public void theDrawerSearchRaisesAndLowersUnderItsOwnReason() {
@@ -779,25 +790,6 @@ public class TermuxInAppKeyboardTest {
         mController.hide(TermuxInAppKeyboard.HideReason.DRAWER_SEARCH);
         assertFalse(mController.isVisible());
         assertEquals(TermuxInAppKeyboard.HideReason.DRAWER_SEARCH, mController.getLastHideReason());
-    }
-
-    @Test
-    public void theToolAndFocusReasonsAreCarriedThroughShowAndHide() {
-        mPreferences.setInAppKeyboardEnabled(true);
-        mController.onCreate(null);
-
-        mController.show(TermuxInAppKeyboard.ShowReason.FOCUS);
-        assertTrue(mController.isVisible());
-        assertEquals(TermuxInAppKeyboard.ShowReason.FOCUS, mController.getLastShowReason());
-
-        mController.hide(TermuxInAppKeyboard.HideReason.FOCUS);
-        assertFalse(mController.isVisible());
-        assertEquals(TermuxInAppKeyboard.HideReason.FOCUS, mController.getLastHideReason());
-
-        mController.show(TermuxInAppKeyboard.ShowReason.TOOL);
-        assertEquals(TermuxInAppKeyboard.ShowReason.TOOL, mController.getLastShowReason());
-        mController.hide(TermuxInAppKeyboard.HideReason.TOOL);
-        assertEquals(TermuxInAppKeyboard.HideReason.TOOL, mController.getLastHideReason());
     }
 
     @Test
@@ -842,25 +834,6 @@ public class TermuxInAppKeyboardTest {
         assertFalse(mController.isVisible());
         assertEquals(View.GONE, mHost.container.getVisibility());
         assertEquals(0, mHost.attachCount);
-    }
-
-    @Test
-    public void preferenceReloadCanEnableThenDisableTheController() {
-        mPreferences.setInAppKeyboardEnabled(false);
-        mController.onCreate(null);
-        assertFalse(mController.isEnabled());
-
-        mPreferences.setInAppKeyboardEnabled(true);
-        mController.onPreferencesReloaded();
-        assertTrue(mController.isEnabled());
-        assertTrue(mController.isVisible());
-        assertEquals(1, mHost.attachCount);
-
-        mPreferences.setInAppKeyboardEnabled(false);
-        mController.onPreferencesReloaded();
-        assertFalse(mController.isEnabled());
-        assertFalse(mController.isVisible());
-        assertEquals(1, mHost.restoreLegacyCount);
     }
 
     @Test

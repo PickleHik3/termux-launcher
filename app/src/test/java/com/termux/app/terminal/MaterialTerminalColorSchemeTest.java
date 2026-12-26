@@ -105,28 +105,6 @@ public class MaterialTerminalColorSchemeTest {
         assertEquals(0xFFF4F7FA, MaterialTerminalColorScheme.ground(0xFFF4F7FA, false, true));
     }
 
-    /** A theme cannot draw a filled chip with guaranteed contrast unless both halves are exported. */
-    @Test
-    public void everyExportedContainerHasItsOnPartner() {
-        Properties roles = MaterialTerminalColorScheme.createMaterialRoleProperties(
-            ApplicationProvider.getApplicationContext(),
-            MaterialTerminalColorScheme.create(
-                ApplicationProvider.getApplicationContext(), TerminalContrastLevel.DEFAULT),
-            TerminalContrastLevel.DEFAULT);
-        for (String container : new String[] {"primary", "secondary", "tertiary", "error",
-                "primary_container", "secondary_container", "tertiary_container",
-                "error_container"}) {
-            assertNotNull(container, roles.getProperty(container));
-            assertNotNull("on_" + container, roles.getProperty("on_" + container));
-        }
-        // Surfaces pair with on_surface / on_surface_variant rather than an on_<name> of their own.
-        for (String surface : new String[] {"surface", "surface_variant", "surface_container",
-                "surface_container_high", "surface_container_highest", "outline",
-                "outline_variant", "on_surface", "on_surface_variant"}) {
-            assertNotNull(surface, roles.getProperty(surface));
-        }
-    }
-
     /**
      * The fingerprint has to move with any role the export is built from. It used to cover only the
      * six accents, so a wallpaper that shifted the neutral-variant tones — what the bundled prompt
@@ -1078,6 +1056,55 @@ public class MaterialTerminalColorSchemeTest {
         }
     }
 
+    /** Pale ink kept from the dark theme left light windows a dark palette for good (emulator, 2026-12-22). */
+    @Test
+    public void whatTheDarkThemeWoreIsNotKeptInTheLightOne() {
+        Context context = ApplicationProvider.getApplicationContext();
+        context.getSharedPreferences("terminal_ground", Context.MODE_PRIVATE).edit().clear().commit();
+        MaterialTerminalColorScheme.forgetGroundInMemory();
+        try {
+            RuntimeEnvironment.setQualifiers("+night");
+            MaterialTerminalColorScheme.rememberGround(context, Color.BLACK,
+                com.termux.app.chrome.ChromeInk.Polarity.PALE_INK);
+            RuntimeEnvironment.setQualifiers("+notnight");
+            assertNull(MaterialTerminalColorScheme.lastGroundPolarity(context));
+            assertEquals(Color.TRANSPARENT, MaterialTerminalColorScheme.lastGroundColor(context));
+            MaterialTerminalColorScheme.forgetGroundInMemory();
+            assertNull("after a restart too", MaterialTerminalColorScheme.lastGroundPolarity(context));
+
+            // Each mode finds its own again.
+            MaterialTerminalColorScheme.rememberGround(context, SKY,
+                com.termux.app.chrome.ChromeInk.Polarity.DARK_INK);
+            RuntimeEnvironment.setQualifiers("+night");
+            assertEquals(Color.BLACK, MaterialTerminalColorScheme.lastGroundColor(context));
+            RuntimeEnvironment.setQualifiers("+notnight");
+            assertEquals(SKY, MaterialTerminalColorScheme.lastGroundColor(context));
+        } finally {
+            RuntimeEnvironment.setQualifiers("+notnight");
+            context.getSharedPreferences("terminal_ground", Context.MODE_PRIVATE).edit().clear()
+                .commit();
+            MaterialTerminalColorScheme.forgetGroundInMemory();
+        }
+    }
+
+    /** A phone already stuck dark is freed by the update: the older build did not say which mode it measured. */
+    @Test
+    public void anOlderBuildsGroundOfUnknownModeIsNotUsed() {
+        Context context = ApplicationProvider.getApplicationContext();
+        context.getSharedPreferences("terminal_ground", Context.MODE_PRIVATE).edit().clear()
+            .putInt("ground", Color.BLACK).putString("polarity", "PALE_INK").commit();
+        MaterialTerminalColorScheme.forgetGroundInMemory();
+        try {
+            assertNull(MaterialTerminalColorScheme.lastGroundPolarity(context));
+            assertEquals(Color.TRANSPARENT, MaterialTerminalColorScheme.lastGroundColor(context));
+        } finally {
+            RuntimeEnvironment.setQualifiers("+notnight");
+            context.getSharedPreferences("terminal_ground", Context.MODE_PRIVATE).edit().clear()
+                .commit();
+            MaterialTerminalColorScheme.forgetGroundInMemory();
+        }
+    }
+
     /**
      * Round 6 (emulator, 50): the dark theme's panes wear pale ink (round 5's trmxWindowInk),
      * but the day/night flip's export, built from the application on the ink the light theme had
@@ -1093,6 +1120,8 @@ public class MaterialTerminalColorSchemeTest {
             MaterialTerminalColorScheme.rememberGround(context, SKY,
                 com.termux.app.chrome.ChromeInk.Polarity.DARK_INK);
             RuntimeEnvironment.setQualifiers("+night");
+            MaterialTerminalColorScheme.rememberGround(context, SKY,
+                com.termux.app.chrome.ChromeInk.Polarity.DARK_INK);
             PaletteSet trmx = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
                 themedContext(), TerminalContrastLevel.DEFAULT);
             assertEquals("pale ink: the dark palette", "dark", trmx.active().getProperty("mode"));

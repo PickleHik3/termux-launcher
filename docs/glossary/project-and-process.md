@@ -27,11 +27,12 @@ _Avoid_: plugins, add-ons (the README's word for the same apps)
 
 **Edition**:
 One shipped applicationId, each on its own release branch: `com.termux` (the Termux edition, on
-`main`), `com.termux.launcher.nix` (the Nix edition, on `nix-edition`) and `io.vaj.tl` (the VAJ
-edition, on `io-vaj-package`). Content reaches an edition only by merging `dev`. An
-edition owns its identity (applicationId, package name, manifest placeholders, ABI and bootstrap
-rules) and nothing else. Every edition has its own package and so its own prefix,
-`/data/data/<pkg>/files/usr`; a literal `com.termux` in code is a bug on the other two.
+`main`), `com.termux.launcher.nix` (the Nix edition, on `nix-edition`), `io.vaj.tl` (the VAJ
+edition, on `io-vaj-package`) and `io.trmx.tl` (the Trmx edition, on `trmx-edition`). Content
+reaches an edition only by merging `dev`. An edition owns its identity (applicationId, package name,
+manifest placeholders, ABI and bootstrap rules) and nothing else. Every edition has its own package
+and so its own prefix, `/data/data/<pkg>/files/usr`; a literal `com.termux` in code is a bug on the
+others.
 _Avoid_: flavour, variant, build type
 
 **Hotfix**:
@@ -90,20 +91,20 @@ _Avoid_: the device (when a note means a phone the agent owns), the emulator
 
 **Pre-release**:
 The rolling channel that gets new work first. The order is `pre`, then `dev`, then the release
-branches. A **drop** is one pre-release, versioned `X.Y.Z-pre.N` and shipped in all three editions.
+branches. A **drop** is one pre-release, versioned `X.Y.Z-pre.N` and shipped in all four editions.
 `X.Y.Z` is the next minor version above the current stable. The rules are in
 `docs/agents/releasing.md`.
 _Avoid_: beta, nightly (a nightly is any build of `dev`), release candidate
 
 **Release**:
-A published version, written as plain `X.Y.Z` and shared by every edition: the three editions ship
+A published version, written as plain `X.Y.Z` and shared by every edition: the four editions ship
 the same number in the same pass. Each release branch owns its `versionName`; `dev`'s is not
 authoritative. Release notes are the only changelog (`project-docs/release-notes.md`).
 _Avoid_: build (for a published version), edition version
 
 **Seams**:
 The deep modules and their host interfaces that were extracted out of `TermuxActivity`:
-`TerminalHost`, `SurfaceEditorController.Host`, `ChromeRenderer` and friends. Work on a controller
+`TerminalHost`, `ChromeRenderer.Surfaces`, `TilingDesktop.Host` and friends. Work on a controller
 through its seam, not through the activity.
 _Avoid_: managers, helpers
 
@@ -114,8 +115,8 @@ skips R8, so it cannot show a hole in the keep rules.
 _Avoid_: release build (that is the published, non-debuggable type), debug build
 
 **Tag**:
-The git tag of a release, one per edition: `vX.Y.Z` for the Termux edition, `nix-vX.Y.Z` for the
-Nix edition and `vaj-vX.Y.Z` for the VAJ edition. The `versionName` of the release commit is the
+The git tag of a release, one per edition: `vX.Y.Z` for the Termux edition, and the same with `nix-`,
+`vaj-` or `trmx-` in front for the others. The `versionName` of the release commit is the
 plain `X.Y.Z`. The companion apps use their own tags on their own repositories.
 _Avoid_: edition suffix, version name (the tag is what the version name is prefixed to)
 

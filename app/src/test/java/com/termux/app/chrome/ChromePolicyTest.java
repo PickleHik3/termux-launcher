@@ -9,15 +9,17 @@ public class ChromePolicyTest {
     @Test
     public void testWallpaperReadPromptOnlyAfterAFailedReadThatThePermissionExplains() {
         // The one case worth a dialog: bands want the wallpaper, the read failed, no permission yet.
-        Assert.assertTrue(ChromePolicy.shouldPromptForWallpaperRead(true, true, false, false));
+        Assert.assertTrue(ChromePolicy.shouldPromptForWallpaperRead(true, true, true, false, false));
         // Never asked before a read has actually failed.
-        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(false, true, false, false));
+        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(false, true, true, false, false));
         // Bands are not sourcing the wallpaper, so the permission buys nothing.
-        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(true, false, false, false));
+        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(true, false, true, false, false));
         // Held already: whatever refused the read, it was not this.
-        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(true, true, true, false));
+        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(true, true, true, true, false));
         // Asked once, answered; do not nag.
-        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(true, true, false, true));
+        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(true, true, true, false, true));
+        // Solid shows no wallpaper through the bands, so it has nothing to ask for.
+        Assert.assertFalse(ChromePolicy.shouldPromptForWallpaperRead(true, true, false, false, false));
     }
 
     @Test

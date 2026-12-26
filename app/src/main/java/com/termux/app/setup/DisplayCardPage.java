@@ -28,7 +28,6 @@ import com.termux.app.install.InstallScreen;
 import com.termux.app.x11.LinuxAppsNeeds;
 import com.termux.app.x11.GuiAppsSetup;
 import com.termux.app.x11.GuiAppsSetupGuide;
-import com.termux.app.x11.X11GpuBenchmarkRun;
 import com.termux.app.x11.X11GpuProbe;
 import com.termux.app.x11.X11GpuProfileStore;
 import com.termux.shared.logger.Logger;
@@ -470,10 +469,9 @@ final class DisplayCardPage implements SetupCardPage {
         }
         Context app = mContext.getApplicationContext();
         String password = distro ? mPassword : null;
-        com.termux.app.wayland.LinuxDisplayBackend display = com.termux.app.wayland.LinuxDisplayBackend.current(app);
-        String command = DisplayCardLogic.command(route, mDistro, edition(), distro ? mUser : null, password, display);
-        InstallRunFragment.run(mContext, LinuxAppsNeeds.setupJob(command, password, edition(), display,
-            new File(X11GpuProbe.KGSL_DEVICE).exists()));
+        String command = DisplayCardLogic.command(route, mDistro, edition(), distro ? mUser : null, password,
+            DisplayCardLogic.settleDisplay(app));
+        InstallRunFragment.run(mContext, LinuxAppsNeeds.setupJob(command, password, edition()));
         render();
     }
 
@@ -494,7 +492,6 @@ final class DisplayCardPage implements SetupCardPage {
         }
         X11GpuProfileStore store = new X11GpuProfileStore(mContext);
         if (probe.knownFreeze) {
-            store.setPick(X11GpuProbe.Profile.SOFTWARE.id);
             addText(mContext.getString(R.string.setup_display_freeze), 14f, true, false, 12);
             footer(button(R.string.setup_display_done, true, this::finishCard));
             return;
@@ -513,8 +510,7 @@ final class DisplayCardPage implements SetupCardPage {
             case FAILED:
             case STOPPED:
             case INTERRUPTED:
-                store.setPick(X11GpuProbe.Profile.SOFTWARE.id);
-                addText(mContext.getString(R.string.setup_display_benchmark_failed), 14f, true, false, 12);
+                addText(mContext.getString(R.string.settings_x11_gpu_bench_unchanged), 14f, true, false, 12);
                 footer(button(R.string.install_see_progress, false, this::openInstallScreen),
                     button(R.string.setup_display_done, true, this::finishCard));
                 return;
@@ -526,10 +522,12 @@ final class DisplayCardPage implements SetupCardPage {
             footer();
             return;
         }
-        footer(button(R.string.setup_display_benchmark_skip, false, () -> {
-            new X11GpuProfileStore(mContext).setPick(X11GpuProfileStore.AUTO);
-            finishCard();
-        }), button(R.string.setup_display_benchmark_run, true, this::startBenchmark));
+        for (X11GpuProbe.Recommendation r : probe.ranked) {
+            if (r.profile == X11GpuProbe.Profile.SOFTWARE || r.notTriedReason != null) continue;
+            addText(mContext.getString(R.string.settings_x11_gpu_confirm_freeze), 14f, false, false, 12);
+            break;
+        }
+        footer(button(R.string.setup_display_benchmark_skip, false, this::finishCard), button(R.string.setup_display_benchmark_run, true, this::startBenchmark));
     }
 
     /** Takes the benchmark's results file into the store, once per run; the pick stays Auto. */
@@ -568,9 +566,8 @@ final class DisplayCardPage implements SetupCardPage {
         render();
         EXECUTOR.execute(() -> {
             boolean written;
-            // Off the main thread: where Linux apps open is read from the preferences.
-            String table = probe.toTable(X11GpuProfileStore.opensInWindows(app));
             try {
+                String table = com.termux.app.x11.GraphicsGuard.get(app).testTable(probe);
                 File file = new File(TABLE_PATH);
                 File parent = file.getParentFile();
                 if (parent != null && !parent.isDirectory()) parent.mkdirs();
@@ -583,12 +580,8 @@ final class DisplayCardPage implements SetupCardPage {
             boolean ok = written;
             mHandler.post(() -> {
                 mBenchStarting = false;
-                if (ok && mAlive) {
-                    // Stop interrupts it, so the script puts back what it installed.
-                    com.termux.app.x11.GraphicsBenchmarkOnHome.start(mContext, TABLE_PATH);
-                } else if (!ok) {
-                    new X11GpuProfileStore(mContext).setPick(X11GpuProbe.Profile.SOFTWARE.id);
-                }
+                // Stop interrupts it, so the script puts back what it installed.
+                if (ok && mAlive) com.termux.app.x11.GraphicsBenchmarkOnHome.start(mContext, TABLE_PATH);
                 if (mAlive) render();
             });
         });

@@ -3,13 +3,13 @@ package com.termux.app.fragments.settings;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -30,11 +30,6 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.SettingsRowGroups.Kind;
@@ -115,14 +110,6 @@ public class SettingsMaterialRowsTest {
         assertEquals(Shape.LAST, SettingsRowGroups.shapeAt(rows, 2));
         assertEquals(Shape.SOLO, SettingsRowGroups.shapeAt(rows, 4));
         assertTrue(SettingsRowGroups.needsLeadingSpace(rows, 4));
-    }
-
-    @Test public void shapesKnowWhichCornersAreRounded() {
-        assertTrue(Shape.SOLO.opens() && Shape.SOLO.closes());
-        assertTrue(Shape.FIRST.opens() && !Shape.FIRST.closes());
-        assertTrue(!Shape.LAST.opens() && Shape.LAST.closes());
-        assertTrue(!Shape.MIDDLE.opens() && !Shape.MIDDLE.closes());
-        assertFalse(Shape.NONE.grouped());
     }
 
     // ---- Grouping on a real page --------------------------------------------------------------
@@ -232,35 +219,61 @@ public class SettingsMaterialRowsTest {
 
     // ---- Leading icons ------------------------------------------------------------------------
 
-    private static void assertEveryRowHasAnIcon(PreferenceGroup group) {
+    private static void assertNoRowHasAGlyph(PreferenceGroup group) {
         for (int i = 0; i < group.getPreferenceCount(); i++) {
             Preference preference = group.getPreference(i);
             if (preference instanceof PreferenceGroup) {
-                assertEveryRowHasAnIcon((PreferenceGroup) preference);
+                assertNoRowHasAGlyph((PreferenceGroup) preference);
             } else {
-                assertNotNull(preference.getKey() + " leads with an icon", preference.getIcon());
+                assertNull(preference.getKey() + " starts at the edge, with no glyph", preference.getIcon());
             }
         }
     }
 
-    @Test public void everyRowOnAPageLeadsWithAnIcon() {
+    /** Glyphs lead the front page's rows only: below it every title starts at the same edge. */
+    @Test public void noRowBelowTheFrontPageLeadsWithAGlyph() {
         GeneralPreferencesFragment fragment = launch(GeneralPreferencesFragment.class);
-        assertEveryRowHasAnIcon(fragment.getPreferenceScreen());
+        assertNoRowHasAGlyph(fragment.getPreferenceScreen());
+
+        Preference declared = new Preference(RuntimeEnvironment.getApplication());
+        declared.setKey("app_launcher_set_home");
+        declared.setIcon(new ColorDrawable(Color.RED));
+        SettingsLayoutUtils.applyRowLayout(declared);
+        assertNull("even a glyph the row declares goes", declared.getIcon());
     }
 
-    @Test public void aRowKeepsTheIconItDeclares() {
-        Preference row = new Preference(RuntimeEnvironment.getApplication());
-        row.setKey("app_launcher_set_home");
+    @Test public void anAppInAListKeepsItsIcon() {
+        AppIconPreference app = new AppIconPreference(RuntimeEnvironment.getApplication());
+        app.setKey("x11_app:org.gnome.Calculator");
         ColorDrawable own = new ColorDrawable(Color.RED);
-        row.setIcon(own);
-        SettingsLayoutUtils.applyRowLayout(row);
-        assertSame(own, row.getIcon());
+        app.setIcon(own);
+        SettingsLayoutUtils.applyRowLayout(app);
+        assertSame(own, app.getIcon());
 
-        Preference plain = new Preference(RuntimeEnvironment.getApplication());
-        plain.setKey("app_launcher_set_home");
-        SettingsLayoutUtils.applyRowLayout(plain);
-        assertNotNull(plain.getIcon());
-        assertEquals(R.drawable.ic_ms_home, SettingsRowIcons.forPreference(plain));
+        Preference bare = new Preference(RuntimeEnvironment.getApplication());
+        bare.setKey("x11_app:org.xfce.mousepad");
+        SettingsLayoutUtils.applyRowLayout(bare);
+        assertNotNull("an app with no icon of its own wears the window glyph", bare.getIcon());
+    }
+
+    /** A row that leaves Settings for an editor ends with a pencil where the chevron goes. */
+    @Test public void aRowThatOpensAnEditorEndsWithAPencil() {
+        for (String key : new String[] {
+            com.termux.app.fragments.settings.trmx.TrmxSettingsTree.CARD_KEY_PREFIX + "GLOBAL",
+            com.termux.app.fragments.settings.trmx.TrmxSettingsRoot.KEY_EDIT,
+            com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.class.getName()}) {
+            Preference door = new Preference(RuntimeEnvironment.getApplication());
+            door.setKey(key);
+            SettingsLayoutUtils.applyRowLayout(door);
+            assertNull(key, door.getIcon());
+            assertEquals(key, R.layout.preference_widget_editor_door, door.getWidgetLayoutResource());
+        }
+
+        Preference link = new Preference(RuntimeEnvironment.getApplication());
+        link.setKey("some_page");
+        link.setFragment("com.termux.app.fragments.settings.termux.GeneralPreferencesFragment");
+        SettingsLayoutUtils.applyRowLayout(link);
+        assertEquals(R.layout.preference_widget_chevron, link.getWidgetLayoutResource());
     }
 
     @Test public void aRowWithNoKeyFallsBackToThePageItOpens() {
@@ -284,53 +297,12 @@ public class SettingsMaterialRowsTest {
 
     // ---- Filled segments ----------------------------------------------------------------------
 
-    private static final int[] CHECKED = {android.R.attr.state_enabled, android.R.attr.state_checked};
-    private static final int[] UNCHECKED = {android.R.attr.state_enabled};
-
     private static Context themed(float fontScale) {
         Context app = RuntimeEnvironment.getApplication();
         Configuration configuration = new Configuration(app.getResources().getConfiguration());
         configuration.fontScale = fontScale;
         return new ContextThemeWrapper(app.createConfigurationContext(configuration),
             R.style.Theme_TermuxApp_DayNight_NoActionBar);
-    }
-
-    private static int color(Context context, int attr) {
-        return MaterialColors.getColor(context, attr, "settings colour");
-    }
-
-    @Test public void segmentsAreFilledWithNoOutline() {
-        Context context = themed(1f);
-        View row = LayoutInflater.from(context).inflate(R.layout.preference_segmented_pill,
-            new FrameLayout(context), false);
-        MaterialButtonToggleGroup group = row.findViewById(R.id.segmented_pill_track);
-        assertTrue("neighbouring tonal segments keep a gap", group.getSpacing() > 0);
-        MaterialButton segment = row.findViewById(R.id.segmented_pill_default);
-        assertEquals(0, segment.getStrokeWidth());
-        assertEquals(0, segment.getMinWidth());
-        ColorStateList container = segment.getBackgroundTintList();
-        assertNotNull(container);
-        assertEquals(color(context, com.google.android.material.R.attr.colorPrimaryContainer),
-            container.getColorForState(CHECKED, 0));
-        assertEquals(color(context, com.google.android.material.R.attr.colorSurfaceContainerLowest),
-            container.getColorForState(UNCHECKED, 0));
-        assertEquals(color(context, com.google.android.material.R.attr.colorOnPrimaryContainer),
-            segment.getTextColors().getColorForState(CHECKED, 0));
-    }
-
-    @Test public void theSectionFilterChipsAreFilledSegments() {
-        GeneralPreferencesFragment fragment = launch(GeneralPreferencesFragment.class);
-        View chipsRow = fragment.getSectionChipsRow();
-        assertNotNull(chipsRow);
-        ChipGroup chips = chipsRow.findViewById(R.id.settings_section_chips_group);
-        assertTrue(chips.getChildCount() > 0);
-        Chip chip = (Chip) chips.getChildAt(0);
-        assertEquals(0f, chip.getChipStrokeWidth(), 0f);
-        assertFalse(chip.isCheckedIconVisible());
-        ColorStateList background = chip.getChipBackgroundColor();
-        assertNotNull(background);
-        assertEquals(color(chip.getContext(), com.google.android.material.R.attr.colorPrimaryContainer),
-            background.getColorForState(CHECKED, 0));
     }
 
     @Test

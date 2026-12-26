@@ -34,9 +34,6 @@ public interface DockEditorApps {
     /** The icon to show for {@code app}, from the launcher's bounded icon store; null when it has none. */
     @Nullable Drawable iconOf(@NonNull App app);
 
-    /** The pinned apps, in the Dock's order: the sheet shows them as icons. */
-    @NonNull List<App> pinnedApps();
-
     /** Every app, by name: "App…" lists them. */
     @NonNull List<App> allApps();
 
@@ -47,9 +44,4 @@ public interface DockEditorApps {
      */
     void fieldFocus(@NonNull android.view.View field, boolean focused);
 
-    /** Whether the launcher owns the system keyboard's insets now: only then do they move the editor. */
-    boolean systemImeOwned();
-
-    /** The Dock's own ink: what the editor draws on the Dock's card takes it. */
-    int dockInk();
 }

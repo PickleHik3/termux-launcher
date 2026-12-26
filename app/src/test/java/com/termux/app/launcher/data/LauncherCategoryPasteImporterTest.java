@@ -1,7 +1,6 @@
 package com.termux.app.launcher.data;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
@@ -18,7 +17,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 import java.io.File;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -61,14 +59,4 @@ public class LauncherCategoryPasteImporterTest {
         }
     }
 
-    @Test public void anOrdinaryPastedLineIsUnaffected() {
-        Set<String> knownPackages = Collections.singleton("com.example.notes");
-        String reply = "[productivity]\ncom.example.notes\n";
-
-        LauncherCategoryPasteImporter.Result result = LauncherCategoryPasteImporter.apply(
-            RuntimeEnvironment.getApplication(), categoryFile, knownPackages, reply);
-
-        assertEquals(1, result.applied);
-        assertFalse(result.isFailure());
-    }
 }

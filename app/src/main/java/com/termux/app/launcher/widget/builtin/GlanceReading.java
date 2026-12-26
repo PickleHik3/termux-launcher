@@ -239,7 +239,7 @@ public final class GlanceReading implements BatterySource.Listener {
         WeatherWidgetModel model = shownModel;
         if (model == null || shownModelFor != forecast
             || shownModelFetchedAt != forecast.fetchedAtMs || shownModelFahrenheit != fahrenheit) {
-            model = WeatherWidgetModel.from(forecast, fahrenheit, is24(), Calendar.getInstance());
+            model = WeatherWidgetModel.from(context, forecast, fahrenheit, is24(), Calendar.getInstance());
             shownModel = model;
             shownModelFor = forecast;
             shownModelFetchedAt = forecast.fetchedAtMs;

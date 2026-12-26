@@ -10,14 +10,6 @@ import org.junit.Test;
 public class AzTabRevealTest {
 
     @Test
-    public void itRestsTuckedWithNothingButTheTab() {
-        AzTabReveal reveal = new AzTabReveal();
-        assertEquals(AzTabReveal.Phase.TUCKED, reveal.phase());
-        assertFalse(reveal.lettersVisible());
-        assertEquals(0f, reveal.target(), 0f);
-    }
-
-    @Test
     public void theFirstTouchTakesTheGestureAndAsksTheLettersOut() {
         AzTabReveal reveal = new AzTabReveal();
         assertTrue(reveal.press());

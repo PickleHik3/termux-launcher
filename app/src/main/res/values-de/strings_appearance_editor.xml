@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_editor_done">Fertig</string>
+    <string name="appearance_editor_tint_name">Tönung</string>
+    <string name="settings_look_appearance_editor_title">Auf dem Bildschirm bearbeiten</string>
+    <string name="appearance_card_home">Home</string>
+    <string name="appearance_card_terminal">Terminal</string>
+    <string name="appearance_card_status">Statusleiste</string>
+    <string name="appearance_card_dock">Dock</string>
+    <string name="appearance_card_keyboard">Tastatur</string>
+    <string name="appearance_card_customization">Global</string>
+    <string name="appearance_row_keyboard_width">Breite</string>
+    <string name="appearance_row_keyboard_float_height">Höhe schwebend</string>
+    <string name="appearance_row_keyboard_split_gap">Lücke bei Teilung</string>
+    <string name="appearance_row_font">Schriftart</string>
+    <string name="appearance_row_label_size">Beschriftungsgröße</string>
+    <string name="appearance_row_two_line">Zweizeilige Beschriftung</string>
+    <string name="appearance_row_label_shadow">Beschriftungsschatten</string>
+    <string name="appearance_row_folders">Ordner</string>
+    <string name="appearance_row_wallpaper">Hintergrundbild</string>
+    <string name="appearance_row_tool_colours">Designs für TUI-Apps</string>
+    <string name="appearance_contrast_softer">Weicher</string>
+    <string name="appearance_contrast_default">Standard</string>
+    <string name="appearance_contrast_harder">Härter</string>
+    <string name="appearance_form_docked">Angedockt</string>
+    <string name="appearance_form_floating">Schwebend</string>
+    <string name="appearance_form_split">Geteilt</string>
+    <string name="appearance_theme_system">System</string>
+    <string name="appearance_theme_light">Hell</string>
+    <string name="appearance_theme_dark">Dunkel</string>
+</resources>

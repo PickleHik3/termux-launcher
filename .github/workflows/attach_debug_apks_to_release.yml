@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing release tag to upload APKs to (for example: v1.0.0, nix-v1.0.0, vaj-v1.0.0, or a pre-release channel drop such as v1.1.0-pre.1 / nix-v1.1.0-pre.1 / vaj-v1.1.0-pre.1)'
+        description: 'Existing release tag to upload APKs to (for example: v1.0.0, nix-v1.0.0, vaj-v1.0.0, trmx-v1.0.0, or a pre-release channel drop such as v1.1.0-pre.1 / nix-v1.1.0-pre.1)'
         required: false
         type: string
 
@@ -74,12 +74,13 @@ jobs:
           if [ -n "$RELEASE_TAG_INPUT" ]; then
             RELEASE_VERSION_NAME="$RELEASE_TAG_INPUT"
           fi
-          # Tags: vX.Y.Z (Termux edition), nix-vX.Y.Z, vaj-vX.Y.Z. Strip the edition prefix and the v.
+          # Tags: vX.Y.Z (Termux edition), nix-vX.Y.Z, vaj-vX.Y.Z, trmx-vX.Y.Z. Strip the edition prefix and the v.
           case "$RELEASE_VERSION_NAME" in
             nix-v*) EDITION="nix"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#nix-v}" ;;
             vaj-v*) EDITION="vaj"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#vaj-v}" ;;
+            trmx-v*) EDITION="trmx"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#trmx-v}" ;;
             v*) EDITION="termux"; RELEASE_VERSION_PLAIN="${RELEASE_VERSION_NAME#v}" ;;
-            *) exit_on_error "Release tag '$RELEASE_VERSION_NAME' must be vX.Y.Z, nix-vX.Y.Z or vaj-vX.Y.Z." ;;
+            *) exit_on_error "Release tag '$RELEASE_VERSION_NAME' must be vX.Y.Z, nix-vX.Y.Z, vaj-vX.Y.Z or trmx-vX.Y.Z." ;;
           esac
           CURRENT_VERSION_NAME_REGEX='\s+versionName "([^"]+)"$'
           CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"

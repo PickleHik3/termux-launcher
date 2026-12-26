@@ -47,7 +47,8 @@
         android:id="@+id/x11_pane_empty"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="center">
+        android:layout_gravity="center"
+        android:layout_marginHorizontal="16dp">
 
     <!-- The text group's own glass panel: the Global Look's blur and radius at the group's rect,
          under the group's own scrim, so the message and buttons stay readable over any

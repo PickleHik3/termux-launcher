@@ -61,9 +61,6 @@ public class SystemImeOverHomeTest {
         int push = KeyboardOverlayPolicy.systemImeTakePx(IME, NAV_BAR, 0);
         int pushedStackBottom = restStackBottom - push;
 
-        assertEquals("the dock's top at rest, wherever the keyboard pushed it",
-            KeyboardOverlayPolicy.homeDockRestTopPx(restStackBottom, DOCK, 0),
-            KeyboardOverlayPolicy.homeDockRestTopPx(pushedStackBottom, DOCK, push));
         assertEquals("the keyboard's top is the dock riding on it",
             pushedStackBottom - DOCK,
             KeyboardOverlayPolicy.homeKeyboardTopPx(false, push, pushedStackBottom, DOCK));

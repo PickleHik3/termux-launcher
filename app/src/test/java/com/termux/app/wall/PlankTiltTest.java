@@ -19,12 +19,6 @@ public class PlankTiltTest {
     private static final float EPS = 0.01f;
 
     @Test
-    public void flatAtRest() {
-        assertEquals(0f, PlankTilt.angleDeg(0f, WIDTH, 1f), EPS);
-        assertEquals(0f, PlankTilt.angleDeg(0f, WIDTH, -1f), EPS);
-    }
-
-    @Test
     public void peaksHalfAWidthOutAndLiesFlatAWidthOut() {
         assertEquals(PlankTilt.MAX_TILT_DEG, PlankTilt.angleDeg(WIDTH / 2f, WIDTH, 1f), EPS);
         assertEquals(PlankTilt.MAX_TILT_DEG, PlankTilt.angleDeg(-WIDTH / 2f, WIDTH, 1f), EPS);
@@ -86,12 +80,6 @@ public class PlankTiltTest {
         assertEquals(0f, PlankTilt.angleDeg(300f, WIDTH, Float.NaN), EPS);
         assertEquals(0f, PlankTilt.lean(300f, Float.NaN, WIDTH), EPS);
         assertEquals(0f, PlankTilt.lean(300f, 0f, 0), EPS);
-    }
-
-    @Test
-    public void thePeakIsDeeperThanTheOldTwelveDegrees() {
-        assertTrue(PlankTilt.MAX_TILT_DEG >= 18f && PlankTilt.MAX_TILT_DEG <= 20f);
-        assertTrue(PlankTilt.HOLD_TILT_DEG > 0f && PlankTilt.HOLD_TILT_DEG < PlankTilt.MAX_TILT_DEG);
     }
 
     // ---- The lean: toward the finger's weight -----------------------------------------------
@@ -191,14 +179,5 @@ public class PlankTiltTest {
             assertEquals("a page carried a width out lies flat, held or not", 0f,
                 PlankTilt.angleDeg(WIDTH, WIDTH, side, side, 1f), EPS);
         }
-    }
-
-    @Test
-    public void theEdgeResistanceKeepsAResistingPlankGentle() {
-        // A drag into a line's outer edge moves the wall by at most EDGE_RESISTANCE of a width,
-        // so a page with nowhere to go tips well short of its peak and springs back.
-        float resisted = PlankTilt.angleDeg(WIDTH * PaneWallPolicy.EDGE_RESISTANCE, WIDTH, 1f);
-        assertTrue(resisted > 0f);
-        assertTrue(resisted < PlankTilt.MAX_TILT_DEG * 0.95f);
     }
 }

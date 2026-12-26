@@ -19,6 +19,8 @@ tlstore the user has self-updated to something newer (it compares `TLSTORE_VERSI
 bundled tlstore on a device that has self-updated therefore shows the newer one.
 
 A store item that needs a launcher feature gates on `min-launcher=X.Y.Z` in the catalog, naming
-the **release** the feature first ships in. The engine compares it with the running app's
-`versionName`, so a `dev` build reports `dev`'s stale version and can hide an item the next
-release will show.
+the release the feature first ships in, a pre-release included (`2.0.0-pre.13`). The engine and the
+app's own pages (`StoreCatalogue`) compare it with the running app's `versionName`. A build from
+source (`+dev`, `+rel`) counts by its first number only, from tlstore 0.31 on; an older engine reads
+its stale version and can hide the item. To keep the present build for older launchers, see "A build
+that needs a newer launcher" in tlstore's `docs/maintainer/catalog.md`.

@@ -11,6 +11,7 @@ import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -161,7 +162,8 @@ public final class TerminalWidgetCoordinator {
 
     /**
      * Widget edit mode came up: a terminal on Home gives the keyboard back while Home is edited. That
-     * is any hosted terminal, a widget's or a Float on a Home page (a Workspace pane's).
+     * is any hosted terminal, a widget's or a Float on a Home page (a Workspace pane's). A widget's
+     * text selection goes too, or its handles and toolbar stand over the editor.
      */
     public void onWidgetEditing(boolean editing) {
         TerminalPaneController panes = host.panes();
@@ -169,6 +171,11 @@ public final class TerminalWidgetCoordinator {
         TerminalPaneController.Window focused = panes.focusedHomeFloat();
         if (focused != null && focused.isHostedFloat())
             panes.releaseHomeFloatFocus(TerminalFocus.Cause.HOME_EDIT);
+        for (TerminalPaneController.Window window : panes.hostedFloats()) {
+            TerminalView view = window.isTerminalWidgetFloat()
+                ? panes.getViewForSession(panes.windowActiveSession(window)) : null;
+            if (view != null) view.stopTextSelectionMode();
+        }
     }
 
     /**

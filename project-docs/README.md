@@ -15,6 +15,7 @@ history. Keep a document here only while work is open or something reads it.
 | [`verification/`](verification/) | Runnable probes: on-device scripts, the escape-parser fuzz harness, the voice cleanup eval. |
 | [`backlog.md`](backlog.md) | Unfinished terminal work, each deferred item with its reason. |
 | [`device-checks.md`](device-checks.md), [`developer-checks.md`](developer-checks.md) | Checks owed on a device, and checks only the developer can make. |
+| [`possible-bugs.md`](possible-bugs.md) | What may go wrong but nobody has seen yet, with how to tell. |
 | [`release-notes.md`](release-notes.md) | The changelog: every shipped release, newest first, written for someone holding the phone. |
 | [`prerelease-notes.md`](prerelease-notes.md) | The pre-release channel's rolling list; every drop's GitHub release body is this whole file. A line moves into the release notes once it ships in a stable. |
 

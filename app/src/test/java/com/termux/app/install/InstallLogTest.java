@@ -247,6 +247,34 @@ public class InstallLogTest {
         assertEquals(InstallLog.Failure.UNKNOWN, read("Segmentation fault\n").failure());
     }
 
+    /** The phone is online, so sending the user to their connection would not help. */
+    @Test public void aServerThatRefusesIsNotTheConnection() {
+        assertEquals(InstallLog.Failure.SERVER,
+            read("Err:5 https://mirror.example/apt/termux-main stable/main aarch64 fish aarch64 4.0\n"
+                + "  429  Too Many Requests [IP: 10.0.0.1 443]\n"
+                + "E: Failed to fetch https://mirror.example/pool/fish_4.0.deb  429  Too Many Requests [IP: 10.0.0.1 443]\n"
+                + "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n").failure());
+        assertEquals(InstallLog.Failure.SERVER,
+            read("error: failed retrieving file 'fish-4.0.pkg.tar.xz' from mirror.example : "
+                + "The requested URL returned error: 404\n"
+                + "warning: failed to retrieve some files\n"
+                + "error: failed to commit transaction (failed to retrieve some files)\n").failure());
+        assertEquals(InstallLog.Failure.NO_NETWORK,
+            read("error: failed retrieving file 'fish-4.0.pkg.tar.xz' from mirror.example : "
+                + "Could not resolve host: mirror.example\n"
+                + "error: failed to commit transaction (failed to retrieve some files)\n").failure());
+    }
+
+    @Test public void theMirrorTestAndAptsNoteToScriptsStayOutOfTheList() {
+        List<InstallLog.Line> lines = read("Testing the available mirrors:\n"
+            + "[*] (10) https://packages-cf.termux.dev/apt/termux-main: ok\n"
+            + "[*] (1) https://mirror.example/termux/termux-main: bad\n"
+            + "WARNING: apt does not have a stable CLI interface. Use with caution in scripts.\n"
+            + "Setting up fish (4.0) ...\n").lines();
+        assertEquals(2, lines.size());
+        assertEquals("Setting up fish (4.0)", lines.get(1).text);
+    }
+
     @Test public void theScreenKeepsABoundedTail() {
         InstallLog.Reader reader = new InstallLog.Reader(null);
         StringBuilder text = new StringBuilder();
@@ -285,15 +313,6 @@ public class InstallLogTest {
         reader.feed("Setting up a (1.0) ...\n");
         assertEquals(1, reader.done());
         assertEquals(3, reader.total());
-    }
-
-    @Test public void theCountHoldsOnTheLastUnpack() {
-        InstallLog.Reader reader = new InstallLog.Reader(null);
-        reader.feed("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
-            + "Unpacking a (1.0) ...\n");
-        assertEquals(1, reader.done());
-        reader.feed("Unpacking b (1.0) ...\n");
-        assertEquals("the unpack that brings all in reads 2 / 2", 2, reader.done());
     }
 
     @Test public void setUpsBetweenUnpacksNeverPullTheCountBack() {

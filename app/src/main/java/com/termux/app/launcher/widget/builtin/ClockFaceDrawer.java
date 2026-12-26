@@ -17,7 +17,7 @@ import java.time.ZonedDateTime;
 
 /**
  * Draws one clock face into a box of any size on any canvas: the station dial
- * ({@link StationDial}), the Libron numerals, the Flip's glass tiles ({@link ClockTiles}), or one
+ * ({@link StationDial}), the {@link BauhausDial}, the Libron numerals, the Flip's glass tiles ({@link ClockTiles}), or one
  * of the bar's other five through the shared {@link ClockFaceRenderer}. It is the one drawing seam
  * of the Clock widget's faces: {@link ClockFaceView} hosts it on a Home page, and the Dock's clock
  * draws through it too, so the two cannot drift. Not a view: it needs no
@@ -220,10 +220,9 @@ public final class ClockFaceDrawer {
         if (widthPx <= 0f || maxHeightPx <= 0f) return 0f;
         // The tiles take the whole box they are given.
         if (tiles != null) return maxHeightPx;
+        if (face.isDial()) return Math.min(widthPx, maxHeightPx);
         shedFor(widthPx, maxHeightPx);
         switch (face) {
-            case ANALOG:
-                return Math.min(widthPx, maxHeightPx);
             case NUMERALS:
                 return figureRatio * numeralsSize(widthPx, maxHeightPx);
             default:
@@ -357,7 +356,7 @@ public final class ClockFaceDrawer {
 
     /** A new box: what it keeps of the seconds and the period is decided here, at layout. */
     public void sizeChanged(int width, int height) {
-        if (face != ClockFace.ANALOG && width > 0 && height > 0) shedFor(width, height);
+        if (!face.isDial() && width > 0 && height > 0) shedFor(width, height);
     }
 
     /**
@@ -367,10 +366,13 @@ public final class ClockFaceDrawer {
      */
     public boolean draw(@NonNull Canvas canvas, int width, int height, long frame) {
         if (width <= 0 || height <= 0) return false;
-        if (face != ClockFace.ANALOG) shedFor(width, height);
+        if (!face.isDial()) shedFor(width, height);
         switch (face) {
             case ANALOG:
                 drawDial(canvas, width, height);
+                return false;
+            case BAUHAUS:
+                drawBauhaus(canvas, width, height);
                 return false;
             case NUMERALS:
                 drawNumerals(canvas, width, height);
@@ -382,7 +384,7 @@ public final class ClockFaceDrawer {
                 }
                 ClockFaceRenderer current = renderer;
                 if (current == null) return false;
-                current.setFitBudget(width, height, false);
+                current.setFitBudget(width, height);
                 current.draw(canvas, width, height, frame);
                 return current.hasRunningAnimation(frame);
         }
@@ -476,6 +478,13 @@ public final class ClockFaceDrawer {
         canvas.drawCircle(cx, cy, g.secondHub, fill);
     }
 
+    private void drawBauhaus(@NonNull Canvas canvas, int width, int height) {
+        int minute = now.getMinute(), second = seconds ? now.getSecond() : 0;
+        BauhausDial.draw(canvas, fill, width / 2f, height / 2f, Math.min(width, height) / 2f,
+            StationDial.hourAngle(now.getHour(), minute, second),
+            StationDial.minuteAngle(minute, second), seconds ? StationDial.secondAngle(second) : -1f);
+    }
+
     /** A squared bar hand: {@code length} out from the centre, {@code tail} back past it. */
     private void hand(@NonNull Canvas canvas, float cx, float cy, float degrees, float width,
                       float length, float tail, @ColorInt int color) {
@@ -489,9 +498,6 @@ public final class ClockFaceDrawer {
     // ----- for tests and the view -------------------------------------------------------------
 
     @NonNull public ClockFace face() { return face; }
-    boolean showsSeconds() { return seconds; }
-    boolean is24Hour() { return is24; }
-
     /** The dial laid out for a {@code width}×{@code height} box. */
     @VisibleForTesting @NonNull StationDial.Geometry dialGeometry(int width, int height) {
         return StationDial.layout(Math.min(width, height), density, scaledDensity, oneByOne,

@@ -473,7 +473,8 @@ public class WallpaperBlurCacheComposedTest {
                 return true;
             }
 
-            @Override public void drawRect(android.graphics.Rect rect, android.graphics.Paint paint) {
+            @Override public void drawRect(float left, float top, float right, float bottom,
+                                           android.graphics.Paint paint) {
                 alphas.add(paint.getAlpha());
             }
         };

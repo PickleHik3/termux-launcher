@@ -16,7 +16,7 @@ import com.termux.app.ReducedMotion;
  * radius. The drawable is a vector 360dp wide whose colours are theme attributes, so it is dressed
  * by the theme the page is drawn in and sharp at any size.
  *
- * <p>Only one diagram moves: Mouse mode's is an animated vector that loops while the page is on
+ * <p>Only one diagram moves: Touch and Trackpad's is an animated vector that loops while the page is on
  * screen. It starts when the view is attached and visible, stops the moment it is not, and is
  * never started when the phone is set to play no animations, when the card holds the first frame.
  *

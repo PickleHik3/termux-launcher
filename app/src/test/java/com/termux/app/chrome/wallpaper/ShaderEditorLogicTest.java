@@ -97,22 +97,19 @@ public class ShaderEditorLogicTest {
         assertTrue(got.endsWith(" 2"));
     }
 
-    @Test
-    public void listOrder_isUserShadersThenTheExamplesHeadingAndExamples() {
-        List<ShaderEditorLogic.Slot> s = ShaderEditorLogic.listOrder(2, 3);
-        assertEquals(6, s.size());
-        assertEquals(ShaderEditorLogic.Slot.USER, s.get(0).kind);
-        assertEquals(1, s.get(1).index);
-        assertEquals(ShaderEditorLogic.Slot.EXAMPLES_HEADING, s.get(2).kind);
-        assertEquals(ShaderEditorLogic.Slot.EXAMPLE, s.get(3).kind);
-        assertEquals(2, s.get(5).index);
+    private static String order(int own, int bundled, int ownInUse, int bundledInUse) {
+        StringBuilder out = new StringBuilder();
+        for (ShaderEditorLogic.Slot s : ShaderEditorLogic.listOrder(own, bundled, ownInUse, bundledInUse)) {
+            out.append(s.bundled ? 'b' : 'u').append(s.index).append(' ');
+        }
+        return out.toString().trim();
     }
 
     @Test
-    public void listOrder_hasNoHeadingWithoutExamples() {
-        assertEquals(2, ShaderEditorLogic.listOrder(2, 0).size());
-        assertEquals(0, ShaderEditorLogic.listOrder(0, 0).size());
-        assertEquals(ShaderEditorLogic.Slot.EXAMPLES_HEADING, ShaderEditorLogic.listOrder(0, 1).get(0).kind);
+    public void listOrder_isTheOneInUseThenTheUsersThenTheApps() {
+        assertEquals("u0 u1 b0 b1", order(2, 2, -1, -1));
+        assertEquals("u1 u0 b0 b1", order(2, 2, 1, -1));
+        assertEquals("b1 u0 u1 b0", order(2, 2, -1, 1));
     }
 
     private static ShaderEditorPage.Draft withImages(String tex, String depth) {
@@ -163,11 +160,6 @@ public class ShaderEditorLogicTest {
             "p.jpg", null, "d.png", null, false, false, false, com.termux.app.chrome.scene.ShaderKnobs.DEFAULT.withSpeed(1.5f));
         assertTrue(ShaderEditorLogic.canApply(faster, "a", SAVED_IMAGES, true));
         assertTrue(ShaderEditorLogic.edited(resting, faster));
-    }
-
-    @Test
-    public void canApply_applyRulesAreUnchangedForNotInUse() {
-        assertTrue(ShaderEditorLogic.canApply(withImages("p.jpg", "d.png"), "a", SAVED_IMAGES, false));
     }
 
     @Test

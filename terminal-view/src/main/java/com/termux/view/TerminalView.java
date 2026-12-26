@@ -102,12 +102,10 @@ public final class TerminalView extends View {
      */
     static final long HIDDEN_REPORT_DWELL_MS = 200;
 
-    /** The pane is hidden by the Overview being fully open. */
-    public static final int HIDDEN_BY_OVERVIEW = 1;
     /** The pane is hidden by a Linux window standing over the Terminal page. */
-    public static final int HIDDEN_BY_LINUX_WINDOW = 1 << 1;
+    public static final int HIDDEN_BY_LINUX_WINDOW = 1;
     /** The pane is hidden by its Trmx column being wholly off screen. */
-    public static final int HIDDEN_BY_TRMX_COLUMN = 1 << 2;
+    public static final int HIDDEN_BY_TRMX_COLUMN = 1 << 1;
 
     /** The {@code HIDDEN_BY_*} inputs that say the pane cannot be seen right now. */
     private int mHiddenBy;
@@ -195,8 +193,9 @@ public final class TerminalView extends View {
     /**
      * Room kept clear below the grid, px: a bare pane's reach under the fold's capsules, which the
      * pane's glass still reaches. The rows are counted in what is left above it and the grid is
-     * centred there; zero everywhere else. While the transcript is scrolled back, the band shows
-     * the lines below the screen ({@link #setHistoryBand}).
+     * centred there; zero everywhere else. While the transcript is scrolled back, the lines below
+     * the screen are drawn there; scrolled back by no more than this room, the view still follows
+     * the output ({@link #followsOutput}).
      */
     private int mTextBottomInsetPx;
     /**
@@ -208,6 +207,8 @@ public final class TerminalView extends View {
     /** How strongly the band is drawn, 0 to 1: it fades in or out when it turns on or off. */
     private float mHistoryBandShown;
     @Nullable private ValueAnimator mHistoryBandFade;
+    /** How far above the grid the lines that scrolled away are drawn, past the view's top ({@link #setLinesAbove}). */
+    private int mLinesAbovePx;
     @Nullable private Paint mHistoryBandVeil;
     private static final android.graphics.PorterDuffXfermode VEIL_OUT =
         new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT);
@@ -337,6 +338,9 @@ public final class TerminalView extends View {
      */
     int mTopRow;
 
+    /** A finger or the wheel put {@link #mTopRow} where it is, not a jump to a line; see {@link #followsOutput}. */
+    private boolean mTopRowByHand;
+
     int[] mDefaultSelectors = new int[] { -1, -1, -1, -1 };
 
     /** Find-session highlights, copy-mode cursor and selection, or null when no find is running. */
@@ -431,9 +435,6 @@ public final class TerminalView extends View {
     @Nullable
     private TerminalRenderer mScrollGridRenderer;
 
-    /** Mirrors {@link TerminalRenderer#setRowCacheBypassed}: a frozen copy is drawing this view. */
-    private boolean mRowCacheBypassed;
-
     private static final int SCROLL_SETTLE_DURATION_MS = 120;
 
     /**
@@ -488,18 +489,6 @@ public final class TerminalView extends View {
 
     private final MousePoint mTouchMouseDragLast = new MousePoint();
 
-    /**
-     * Mouse mode: every touch is the mouse, for a program that asked for one. A finger down is
-     * the left button down at its cell, a move is the button held and moved, a lift is the
-     * release; two fingers turn the wheel, one notch per line of travel in the natural direction
-     * - the content follows the fingers - and a fast lift lets it run on, as the transcript
-     * does. A program that is not tracking the mouse gets none of this typed at it: a finger
-     * does nothing and two fingers scroll the transcript instead. None of the view's own touch
-     * behaviour - dragging the transcript, selecting text, the long-press menu - applies while
-     * it is on, and it all comes back when it is off.
-     */
-    private boolean mTouchMouseMode;
-
     /** The pointer shape a running program asked for with OSC 22, or null for the usual one. */
     @Nullable private String mRequestedPointerShape;
 
@@ -510,30 +499,6 @@ public final class TerminalView extends View {
      * See {@link HoldTiming} for why the two holds must never race.
      */
     private boolean mHoldExempt;
-    /** Mouse mode's left button, and whether its press is still waiting on a pane corner. */
-    private final MouseModePress mTouchMouseModePress = new MouseModePress();
-    private final MousePoint mTouchMouseModeLast = new MousePoint();
-    /** Two fingers are down and their travel is the wheel. */
-    private boolean mTouchMouseWheelActive;
-    private float mTouchMouseWheelStartY;
-    private int mTouchMouseWheelSent;
-    private final MousePoint mTouchMouseWheelAt = new MousePoint();
-    private android.view.VelocityTracker mTouchMouseWheelVelocity;
-    /** Carries the wheel on after a fast two-finger lift; its axis is finger travel in pixels. */
-    private Scroller mTouchMouseWheelFling;
-    private int mTouchMouseWheelFlingSent;
-    private final Runnable mTouchMouseWheelFlingStep = new Runnable() {
-        @Override
-        public void run() {
-            if (mTouchMouseWheelFling == null || mEmulator == null) return;
-            if (!mTouchMouseWheelFling.computeScrollOffset()) return;
-            int notches = Math.round(mTouchMouseWheelFling.getCurrY() / touchMouseWheelNotchPx());
-            turnWheel(notches - mTouchMouseWheelFlingSent, mTouchMouseWheelAt);
-            mTouchMouseWheelFlingSent = notches;
-            if (!mTouchMouseWheelFling.isFinished()) postOnAnimation(this);
-        }
-    };
-
     private final int mTouchSlop;
 
     /** Where the current gesture's finger landed, which is where a still finger clicks. */
@@ -1150,11 +1115,49 @@ public final class TerminalView extends View {
         return mEmulator == null ? 1 : mEmulator.getContent().activeRows() + mTopRow - mEmulator.mRows;
     }
 
+    /** The rows are being scrolled: the one thing the scrollbar shows for. */
+    private boolean mScrollWakesBar;
+
+    /**
+     * Android wakes the bar of every view that comes on screen, too. A terminal shows it only as it
+     * is scrolled: on an arrival it would flash with nothing touched, and its fade would paint the
+     * whole terminal again on every frame.
+     */
+    @Override
+    protected boolean awakenScrollBars(int startDelay, boolean invalidate) {
+        return mScrollWakesBar && computeVerticalScrollRange() > computeVerticalScrollExtent()
+            && super.awakenScrollBars(startDelay, invalidate);
+    }
+
+    /** The rows were scrolled: shows the bar, and answers whether that drew the view again. */
+    @androidx.annotation.VisibleForTesting
+    boolean wakeScrollBar(boolean invalidate) {
+        mScrollWakesBar = true;
+        try {
+            return awakenScrollBars(ViewConfiguration.getScrollDefaultDelay(), invalidate);
+        } finally {
+            mScrollWakesBar = false;
+        }
+    }
+
+    /** The screen changed and was not drawn, since nobody could see it ({@link #noteScreenMissed}). */
+    private boolean mScreenMissed;
+
+    /** The screen changed while this view was out of sight: {@link #onScreenUpdated} is still owed. */
+    public void noteScreenMissed() {
+        mScreenMissed = true;
+    }
+
+    public boolean isScreenMissed() {
+        return mScreenMissed;
+    }
+
     public void onScreenUpdated() {
         onScreenUpdated(false);
     }
 
     public void onScreenUpdated(boolean skipScrolling) {
+        mScreenMissed = false;
         if (mEmulator == null)
             return;
         TerminalContent content = mEmulator.getContent();
@@ -1165,11 +1168,19 @@ public final class TerminalView extends View {
             mTopRow = -rowsInHistory;
             clearScrollOffset();
         }
-        if (isSelectingText() || mEmulator.isAutoScrollDisabled() || mTopRow < 0) {
-            // Do not scroll when selecting text or when the user has scrolled up in the
-            // transcript: keep the viewport pinned to the same content while output arrives.
-            // The user gets back to following the output by scrolling to the bottom or by
-            // typing (see snapToBottomForInput()).
+        boolean findShown = mFindOverlay != null && mFindOverlay.showsOn(mEmulator);
+        boolean held = isSelectingText() || findShown || mEmulator.isAutoScrollDisabled();
+        // A program that takes the mouse takes the finger too: nothing could bring the last lines out again.
+        if (!held && standsBehindInset() && mEmulator.isMouseTrackingActive()) {
+            mTopRow = 0;
+            clearScrollOffset();
+        }
+        if (held || !followsOutput()) {
+            // Do not scroll when selecting text, while a search has something lit, or when the user
+            // has scrolled up in the transcript: keep the viewport pinned to the same content
+            // while output arrives.
+            // The user gets back to following the output by scrolling to the bottom, or to where the
+            // last lines stand behind the bottom inset, or by typing (see snapToBottomForInput()).
             if (-mTopRow + rowShift > rowsInHistory) {
                 // .. unless we're hitting the end of the history transcript, in which
                 // case we abort text selection and stay pinned at the oldest line.
@@ -1178,6 +1189,8 @@ public final class TerminalView extends View {
                 mTopRow = -rowsInHistory;
                 clearScrollOffset();
             } else {
+                // Held at the bottom, it is the output that takes the last lines down, not a finger.
+                if (mTopRow == 0 && rowShift > 0) mTopRowByHand = false;
                 mTopRow -= rowShift;
                 decrementYTextSelectionCursors(rowShift);
             }
@@ -1303,7 +1316,7 @@ public final class TerminalView extends View {
             // because TalkBack might omit speaking out whitespace or punctuation,
             // get the character under cursor to get a better idea what "column 24" means...
             // in conjunction with "speak line", it should give you a good idea where you are
-            Character charAtCursor = mEmulator.getChar(mEmulator.getCursorCol(), mTopRow + mEmulator.getCursorRow());
+            Character charAtCursor = mEmulator.getChar(mEmulator.getCursorCol(), mEmulator.getCursorRow());
             // get the unicode name of the character; The screen reader may be configured to not
             // speak out punctuation, and it will probably not say " "
             String namedCharAtCursor = charAtCursor != null
@@ -1330,7 +1343,7 @@ public final class TerminalView extends View {
             announceForAccessibility(text);
             return true;
         } else if (action == R.id.a11y_speak_cursor_line && mEmulator != null) {
-            CharSequence lineText = mEmulator.getContent().text(0, mTopRow + mEmulator.getCursorRow(), mEmulator.mColumns, mTopRow + mEmulator.getCursorRow());
+            CharSequence lineText = mEmulator.getContent().text(0, mEmulator.getCursorRow(), mEmulator.mColumns, mEmulator.getCursorRow());
             announceForAccessibility(lineText);
             return true;
         }
@@ -1397,12 +1410,6 @@ public final class TerminalView extends View {
         updateSize();
     }
 
-    /** See {@link TerminalRenderer#setRowCacheBypassed}: for a frozen copy of this view. */
-    public void setRowCacheBypassed(boolean bypassed) {
-        mRowCacheBypassed = bypassed;
-        if (mRenderer != null) mRenderer.setRowCacheBypassed(bypassed);
-    }
-
     private int mUrlUnderlineColor;
 
     /** See {@link TerminalRenderer#setUrlUnderlineColor}; survives a renderer rebuild. */
@@ -1425,10 +1432,6 @@ public final class TerminalView extends View {
         mContrastBackdrop = color;
         if (mRenderer != null) mRenderer.setContrastBackdrop(color);
         invalidate();
-    }
-
-    public int getContrastBackdrop() {
-        return mContrastBackdrop;
     }
 
     private double mContrastFloor = ContrastFloor.TEXT;
@@ -1788,20 +1791,6 @@ public final class TerminalView extends View {
             requestLayout();
     }
 
-    /**
-     * The cursor cell's centre in this view's own pixels, written to {@code out[0..1]}. False
-     * before an emulator and a renderer exist. Allocation-free; a reaction that starts at the cursor
-     * (the wallpaper scene's spark) reads it.
-     */
-    public boolean getCursorCenter(float[] out) {
-        if (mEmulator == null || mRenderer == null) return false;
-        int row = mEmulator.getCursorRow() - mTopRow;
-        out[0] = getHorizontalContentOffset() + (mEmulator.getCursorCol() + 0.5f) * mRenderer.mFontWidth;
-        out[1] = getVerticalContentOffset() - mScrollOffsetPixels + mRenderer.mFontLineSpacingAndAscent
-            + (row + 0.5f) * mRenderer.mFontLineSpacing;
-        return true;
-    }
-
     private int getColumnForX(float x) {
         return (int) (textAreaOffsetX(x) / mRenderer.mFontWidth);
     }
@@ -1889,22 +1878,6 @@ public final class TerminalView extends View {
         return (int) Math.max(0, Math.min(cells * reportedCellPx - 1L, pixel));
     }
 
-    /** Turn mouse mode on or off; see {@link #mTouchMouseMode}. */
-    public void setTouchMouseMode(boolean enabled) {
-        if (mTouchMouseMode == enabled) return;
-        MouseModePress.Step step = mTouchMouseModePress.release();
-        if (step == MouseModePress.Step.RELEASE && mEmulator != null) {
-            sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mTouchMouseModeLast, false);
-        }
-        mTouchMouseWheelActive = false;
-        stopTouchMouseWheelFling();
-        mTouchMouseMode = enabled;
-    }
-
-    public boolean isTouchMouseMode() {
-        return mTouchMouseMode;
-    }
-
     /**
      * The pointer a running program asked for — a text bar in an editor, a busy pointer for a long
      * job — or null for the usual one.
@@ -1918,12 +1891,6 @@ public final class TerminalView extends View {
         mRequestedPointerShape = shape;
         setPointerIcon(shape == null ? null : PointerIcon.getSystemIcon(getContext(),
             pointerIconType(shape)));
-    }
-
-    /** The pointer a running program last asked for, or null for the usual one. */
-    @Nullable
-    public String getRequestedPointerShape() {
-        return mRequestedPointerShape;
     }
 
     /**
@@ -2002,162 +1969,6 @@ public final class TerminalView extends View {
             default:
                 return PointerIcon.TYPE_ARROW;
         }
-    }
-
-    /**
-     * The whole of a touch stream in mouse mode. One finger is the left button: down at the cell
-     * under it, held while it moves cell to cell, released where it lifts. A second finger makes
-     * the gesture the wheel instead - one notch per line of travel, from the fingers' midpoint -
-     * and releases the button; lifting fast lets the wheel run on. Nothing is typed at a program
-     * that did not ask for the mouse: see {@link #turnWheel}.
-     */
-    private void handleTouchMouseMode(MotionEvent event) {
-        int action = event.getActionMasked();
-        MousePoint at = pointAt(event.getX(), event.getY(), mMousePointScratch);
-        boolean tracking = mEmulator.isMouseTrackingActive();
-        switch (action) {
-            case MotionEvent.ACTION_DOWN:
-                stopTouchMouseWheelFling();
-                if (mTouchMouseWheelVelocity == null) {
-                    mTouchMouseWheelVelocity = android.view.VelocityTracker.obtain();
-                } else {
-                    mTouchMouseWheelVelocity.clear();
-                }
-                mTouchMouseWheelVelocity.addMovement(event);
-                mTouchMouseModeLast.set(at);
-                applyMouseModePress(mTouchMouseModePress.down(tracking, mHoldExempt));
-                break;
-            case MotionEvent.ACTION_POINTER_DOWN:
-                applyMouseModePress(mTouchMouseModePress.pointerDown());
-                if (mTouchMouseWheelVelocity != null) mTouchMouseWheelVelocity.addMovement(event);
-                mTouchMouseWheelActive = true;
-                mTouchMouseWheelStartY = meanY(event);
-                mTouchMouseWheelSent = 0;
-                mTouchMouseWheelAt.set(at);
-                break;
-            case MotionEvent.ACTION_MOVE:
-                if (mTouchMouseWheelVelocity != null) mTouchMouseWheelVelocity.addMovement(event);
-                if (mTouchMouseWheelActive && event.getPointerCount() >= 2) {
-                    // Fingers moving up bring the content up, which is the wheel turning down.
-                    int notches = Math.round((mTouchMouseWheelStartY - meanY(event))
-                        / touchMouseWheelNotchPx());
-                    turnWheel(notches - mTouchMouseWheelSent, mTouchMouseWheelAt);
-                    mTouchMouseWheelSent = notches;
-                    break;
-                }
-                // A press deferred for a pane corner goes out here, at the cell the finger landed
-                // on, the moment the movement is real enough that no corner is going to claim it.
-                applyMouseModePress(mTouchMouseModePress.move(movedPastSlop(event)));
-                // Motion goes out per cell, or per pixel to a program that asked for pixels.
-                if (mTouchMouseModePress.isPressed()
-                    && !at.sameAs(mTouchMouseModeLast, mEmulator.isMousePixelPositionActive())) {
-                    mTouchMouseModeLast.set(at);
-                    sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, mTouchMouseModeLast, true);
-                }
-                break;
-            case MotionEvent.ACTION_POINTER_UP:
-                if (mTouchMouseWheelActive) {
-                    mTouchMouseWheelActive = false;
-                    flingTouchMouseWheel();
-                }
-                break;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                if (mTouchMouseWheelActive) {
-                    mTouchMouseWheelActive = false;
-                    if (action == MotionEvent.ACTION_UP) flingTouchMouseWheel();
-                }
-                applyMouseModePress(action == MotionEvent.ACTION_UP
-                    ? mTouchMouseModePress.up() : mTouchMouseModePress.cancel());
-                if (mTouchMouseWheelVelocity != null) {
-                    mTouchMouseWheelVelocity.recycle();
-                    mTouchMouseWheelVelocity = null;
-                }
-                break;
-            default:
-                break;
-        }
-    }
-
-    /** Send what mouse mode's button owes the program, always at the cell it is tracking. */
-    private void applyMouseModePress(MouseModePress.Step step) {
-        switch (step) {
-            case PRESS:
-                sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mTouchMouseModeLast, true);
-                break;
-            case CLICK:
-                sendClickAt(mTouchMouseModeLast, null);
-                break;
-            case RELEASE:
-                sendMouseEventAt(TerminalEmulator.MOUSE_LEFT_BUTTON, mTouchMouseModeLast, false);
-                break;
-            default:
-                break;
-        }
-    }
-
-    /** Whether this gesture has travelled far enough to be a drag rather than a finger resting. */
-    private boolean movedPastSlop(MotionEvent event) {
-        float dx = event.getX() - mTouchDownX;
-        float dy = event.getY() - mTouchDownY;
-        return dx * dx + dy * dy > (float) mTouchSlop * mTouchSlop;
-    }
-
-    /** The midpoint of every finger down, so one finger drifting does not jolt the wheel. */
-    private static float meanY(MotionEvent event) {
-        int count = event.getPointerCount();
-        float sum = 0f;
-        for (int i = 0; i < count; i++) sum += event.getY(i);
-        return count == 0 ? 0f : sum / count;
-    }
-
-    /** One wheel notch is one line of finger travel: content follows the fingers. */
-    private float touchMouseWheelNotchPx() {
-        float lineHeight = mRenderer == null ? 0f : mRenderer.mFontLineSpacing;
-        return lineHeight > 0f ? lineHeight : 16f * getResources().getDisplayMetrics().density;
-    }
-
-    /**
-     * Turn the wheel {@code notches} clicks, down for positive. A program tracking the mouse gets
-     * wheel buttons at the gesture's point; the transcript scrolls itself otherwise, or arrow keys
-     * stand in on the alternate screen, exactly as a two-finger drag does outside mouse mode.
-     */
-    private void turnWheel(int notches, MousePoint at) {
-        if (notches == 0 || mEmulator == null) return;
-        boolean down = notches > 0;
-        int amount = Math.abs(notches);
-        for (int i = 0; i < amount; i++) {
-            if (mEmulator.isMouseTrackingActive()) {
-                sendMouseEventAt(down ? TerminalEmulator.MOUSE_WHEELDOWN_BUTTON
-                    : TerminalEmulator.MOUSE_WHEELUP_BUTTON, at, true);
-            } else if (mEmulator.isAlternateBufferActive()) {
-                handleKeyCode(down ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP, 0);
-            } else {
-                mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()),
-                    mTopRow + (down ? 1 : -1)));
-                if (!awakenScrollBars()) invalidate();
-            }
-        }
-    }
-
-    /** Let the wheel run on from the fingers' speed at the lift, slowing as a fling does. */
-    private void flingTouchMouseWheel() {
-        if (mTouchMouseWheelVelocity == null) return;
-        mTouchMouseWheelVelocity.computeCurrentVelocity(1000);
-        float velocityY = mTouchMouseWheelVelocity.getYVelocity();
-        int minimum = ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity();
-        if (Math.abs(velocityY) < minimum) return;
-        if (mTouchMouseWheelFling == null) mTouchMouseWheelFling = new Scroller(getContext());
-        // The fling's axis is finger travel upwards, the same sign as the notch count.
-        mTouchMouseWheelFling.fling(0, 0, 0, Math.round(-velocityY), 0, 0,
-            Integer.MIN_VALUE / 2, Integer.MAX_VALUE / 2);
-        mTouchMouseWheelFlingSent = 0;
-        postOnAnimation(mTouchMouseWheelFlingStep);
-    }
-
-    private void stopTouchMouseWheelFling() {
-        removeCallbacks(mTouchMouseWheelFlingStep);
-        if (mTouchMouseWheelFling != null) mTouchMouseWheelFling.abortAnimation();
     }
 
     /**
@@ -2264,7 +2075,8 @@ public final class TerminalView extends View {
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
                 mTopRow = Math.min(0, Math.max(-(mEmulator.getContent().historyRows()), mTopRow + (up ? -1 : 1)));
-                if (!awakenScrollBars())
+                mTopRowByHand = true;
+                if (!wakeScrollBar(true))
                     invalidate();
             }
         }
@@ -2322,6 +2134,7 @@ public final class TerminalView extends View {
             offset = 0f;
         }
         mTopRow = newTopRow;
+        mTopRowByHand = true;
         mScrollOffsetPixels = offset;
         invalidateScrollPosition();
     }
@@ -2332,7 +2145,7 @@ public final class TerminalView extends View {
      * without its own invalidate, which would arrive later, outside the flag, and count as content.
      */
     private void invalidateScrollPosition() {
-        awakenScrollBars(ViewConfiguration.getScrollDefaultDelay(), false);
+        wakeScrollBar(false);
         mScrollPositionInvalidate = true;
         try {
             invalidate();
@@ -2406,11 +2219,38 @@ public final class TerminalView extends View {
     }
 
     private void snapToBottomForInput() {
-        if (mTopRow != 0) {
-            mTopRow = 0;
-            clearScrollOffset();
-            invalidate();
-        }
+        if (mTopRow == 0 || staysForInput()) return;
+        mTopRow = 0;
+        clearScrollOffset();
+        invalidate();
+    }
+
+    /** The last lines stand behind what floats over the bottom inset, and no fling is taking them out of sight. */
+    private boolean staysForInput() {
+        return followsOutput() && (!mSmoothFlingActive
+            || mScroller.getFinalY() >= -behindRows() * mRenderer.mFontLineSpacing);
+    }
+
+    /**
+     * Whether new output and typing leave the view where it stands: at the bottom, or scrolled back
+     * by no more lines than fit in the bottom inset, behind what floats over it. Only a finger or the
+     * wheel puts them there, and takes them out again; from further back, or where a search or a jump
+     * left the view, typing returns to the bottom.
+     */
+    private boolean followsOutput() {
+        return mTopRow == 0 || standsBehindInset() && !mEmulator.isMouseTrackingActive()
+            && !mEmulator.isAlternateBufferActive();
+    }
+
+    /** Whether the last lines were scrolled behind what floats over the bottom inset, and no further. */
+    private boolean standsBehindInset() {
+        return mTopRowByHand && mTopRow < 0 && mTopRow >= -behindRows();
+    }
+
+    /** The lines the bottom inset has room for, one that is half in it counted: 0 without an inset. */
+    private int behindRows() {
+        if (mTextBottomInsetPx <= 0 || mRenderer == null || mRenderer.mFontLineSpacing <= 0) return 0;
+        return Math.round(mTextBottomInsetPx / (float) mRenderer.mFontLineSpacing);
     }
 
     /** Drop any fractional offset, for the cases where the row position is set from elsewhere. */
@@ -2534,11 +2374,11 @@ public final class TerminalView extends View {
 
     /**
      * A hold is offered to any finger on the terminal itself, whether or not a program is reading
-     * the mouse - a plain shell's hold is text selection. Mouse mode is its own explicit mode, a
-     * real pointer needs no hold, and a finger in a pane corner belongs to the corner's tab.
+     * the mouse - a plain shell's hold is text selection. A real pointer needs no hold, and a
+     * finger in a pane corner belongs to the corner's tab.
      */
     private boolean isHoldAvailable(MotionEvent event) {
-        return mEmulator != null && mRenderer != null && !mTouchMouseMode
+        return mEmulator != null && mRenderer != null
             && !event.isFromSource(InputDevice.SOURCE_MOUSE) && !isSelectingText() && !mHoldExempt;
     }
 
@@ -2934,11 +2774,6 @@ public final class TerminalView extends View {
             mScrollAxis = SCROLL_AXIS_UNDECIDED;
         }
         handleHoldTouch(event);
-        if (mTouchMouseMode && !event.isFromSource(InputDevice.SOURCE_MOUSE)) {
-            if (isSelectingText()) stopTextSelectionMode();
-            handleTouchMouseMode(event);
-            return true;
-        }
         if (isSelectingText()) {
             updateFloatingToolbarVisibility(event);
             mGestureRecognizer.onTouchEvent(event);
@@ -3756,7 +3591,8 @@ public final class TerminalView extends View {
         if (mTerminalSizeUpdatesPaused) {
             // Held (ADR 0019): the grid is what it was, so its recording stays good and this
             // redraw does not count as new content; the resize that ends the hold retires it.
-            holdGridAtTop(oldh);
+            holdGridAtTop(oldh > 0 ? oldh : h);
+            if (mTravelLands) placeLanded(h);
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
         } else {
@@ -3789,7 +3625,9 @@ public final class TerminalView extends View {
      */
     private void updateSize(boolean allowZeroHeight, @NonNull String cause) {
         if (mTerminalSizeUpdatesPaused) {
+            takeRunningGrid();
             holdGridAtTop(getHeight());
+            if (mTravelLands) placeLanded(getHeight());
             mTerminalSizeUpdatePending = true;
             invalidateGeometryOnly();
             return;
@@ -3823,6 +3661,7 @@ public final class TerminalView extends View {
         if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
             reflowed = true;
             logSessionResize(newColumns, newRows, cause);
+            boolean follows = mEmulator != null && followsOutput();
             android.os.Trace.beginSection("Terminal.updateSize");
             try {
                 mTermSession.updateSize(newColumns, newRows, (int) mRenderer.getFontWidth(),
@@ -3835,7 +3674,10 @@ public final class TerminalView extends View {
                 // Update mTerminalCursorBlinkerRunnable inner class mEmulator on session change
                 if (mTerminalCursorBlinkerRunnable != null)
                     mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
-                mTopRow = 0;
+                // Behind the bottom inset the last lines stay there; anywhere else the resize goes to the last line.
+                mTopRow = follows && mEmulator != null
+                    ? Math.max(mTopRow, -mEmulator.getContent().historyRows()) : 0;
+                mFindLiftRows = mFindOverlay == null ? 0 : cursorLiftRows();
                 clearScrollOffset();
                 scrollTo(0, 0);
                 // Reflow moved every cell, so the remembered cursor cell no longer means anything.
@@ -3846,6 +3688,24 @@ public final class TerminalView extends View {
             }
         }
         if (travelling) endTravelDisplacement(reflowed);
+    }
+
+    /**
+     * A view given a session that runs already, while sizes are held: it shows the session's grid
+     * as it stands, and only the resize waits. Without it a pane that came back into view stood
+     * empty until the hold ended.
+     */
+    private void takeRunningGrid() {
+        if (mEmulator != null || mTermSession == null || mRenderer == null) return;
+        TerminalEmulator running = mTermSession.getEmulator();
+        if (running == null) return;
+        mEmulator = running;
+        updateKittyAnimationVisibility();
+        mClient.onEmulatorSet();
+        reportFocus();
+        if (mTerminalCursorBlinkerRunnable != null) mTerminalCursorBlinkerRunnable.setEmulator(running);
+        mTopRow = 0;
+        clearScrollOffset();
     }
 
     /**
@@ -3919,6 +3779,7 @@ public final class TerminalView extends View {
      * while a travel runs; {@link #setTravelDisplacement} begins one itself when none has.
      */
     public void beginTravelDisplacement() {
+        mTravelLands = false;
         if (mTravelActive) return;
         mTravelActive = true;
         mTravelAnchorOffsetPx = getVerticalContentOffset();
@@ -3958,9 +3819,50 @@ public final class TerminalView extends View {
         invalidate();
     }
 
-    /** How far down from its laid-out place the grid is drawn right now; 0 outside a travel. */
-    public float getTravelDisplacementPx() {
-        return mTravelActive ? mTravelDisplacementPx : 0f;
+    /** The view is laid out where it stays, under a grid still held: see {@link #landHeldGrid}. */
+    private boolean mTravelLands;
+
+    /**
+     * This view gets the size it stays at while its grid is held: from that layout to the resize
+     * that ends the hold the rows are drawn where the resize puts them, not where the held grid
+     * stands. Nothing with no hold: the layout resizes the grid itself.
+     */
+    public void landHeldGrid() {
+        if (!mTerminalSizeUpdatesPaused) return;
+        endTravelDisplacement(false);
+        beginTravelDisplacement();
+        mTravelLands = true;
+    }
+
+    /** {@link #landHeldGrid}, laid out {@code heightPx} tall. */
+    private void placeLanded(int heightPx) {
+        if (!canPredictResize(heightPx, heightPx)) return;
+        int rows = rowsForHeight(heightPx);
+        // Scrolled back the rows stay, as rowsMovePx has it: the resize goes to the last line.
+        int shift = !followsOutput() ? 0 : mEmulator.predictRowsOnlyResizeShift(rows);
+        // From the held grid's own place, whatever inset and slack it kept.
+        mTravelAnchorOffsetPx = getVerticalContentOffset();
+        mTravelHeadroomChangePx = verticalContentOffsetPx(gridHeightPx(heightPx), mTextTopInsetPx,
+            rows * mRenderer.mFontLineSpacing + mRenderer.mFontLineSpacingAndAscent) - mTravelAnchorOffsetPx;
+        mTravelDisplacementPx = mTravelHeadroomChangePx + shift * (float) mRenderer.mFontLineSpacing;
+        mTravelRevealRows = Math.max(0, shift);
+        mTravelProgress = 1f;
+        notifyCursorTrailSnap();
+    }
+
+    /** Ends a travel that comes to nothing: the rows stand where the grid has them, held or not. */
+    public void dropTravelDisplacement() {
+        endTravelDisplacement(false);
+    }
+
+    /**
+     * How far down {@link #setTravelDisplacement} puts the grid by the end of that change of height.
+     * A caller that moves this whole view along the way holds the grid at one end of it instead, so
+     * nothing is drawn again until the travel lands.
+     */
+    public float travelDisplacementFor(int futureHeightDeltaPx) {
+        if (!mTravelActive) return 0f;
+        return predictResizeDisplacementPx(mTravelAnchorHeightPx, mTravelAnchorHeightPx + futureHeightDeltaPx);
     }
 
     /**
@@ -4011,6 +3913,7 @@ public final class TerminalView extends View {
     private void endTravelDisplacement(boolean reflowed) {
         if (!mTravelActive) return;
         mTravelActive = false;
+        mTravelLands = false;
         mTravelDisplacementPx = 0f;
         mTravelRevealRows = 0;
         mTravelHeadroomChangePx = 0f;
@@ -4242,6 +4145,9 @@ public final class TerminalView extends View {
             // Run after the final split layout pass so only the settled geometry reaches the PTY.
             new Handler(Looper.getMainLooper()).post(
                 () -> updateSize(allowZeroHeightOnResume, resumeCause));
+        } else if (!paused && mTravelLands) {
+            // Landed at the size it had: no resize comes to end it.
+            endTravelDisplacement(false);
         }
     }
 
@@ -4263,9 +4169,8 @@ public final class TerminalView extends View {
     /**
      * Draws the transcript's last lines in the text top inset ({@link #setTextTopInsetPx}), above
      * the grid, as if the view's top were the grid's: only lines that really scrolled away, none on
-     * the alternate screen. In a text bottom inset ({@link #setTextBottomInsetPx}) it draws the lines
-     * below the screen, which only a transcript scrolled back has. Changes nothing the session or a
-     * touch sees.
+     * the alternate screen. Changes nothing the session or a touch sees. The lines below the screen
+     * show in a text bottom inset whether this is on or not.
      */
     public void setHistoryBand(boolean on) {
         setHistoryBand(on, true);
@@ -4283,7 +4188,8 @@ public final class TerminalView extends View {
         ValueAnimator running = mHistoryBandFade;
         mHistoryBandFade = null;
         if (running != null) running.cancel();
-        if (!fade || !isShown() || mEmulator == null) {
+        // The lines of a pane that grew (setLinesAbove) are there already: nothing to fade in.
+        if (!fade || !isShown() || mEmulator == null || on && mLinesAbovePx > 0) {
             mHistoryBandShown = target;
             invalidate();
             return;
@@ -4304,6 +4210,58 @@ public final class TerminalView extends View {
         });
         mHistoryBandFade = motion;
         motion.start();
+    }
+
+    /**
+     * Draws the lines that scrolled away for {@code px} above the grid, past this view's own top,
+     * at full strength; 0 ends it. For a pane that grows with this view laid out as it was: its
+     * frame carries the view down to where the rows will stand ({@link #rowsMovePx}), uncovers these
+     * lines above them through the view's clip bounds, and nothing is drawn again on the way.
+     */
+    public void setLinesAbove(int px) {
+        if (px == mLinesAbovePx) return;
+        mLinesAbovePx = px;
+        invalidate();
+    }
+
+    /** The top edge of the grid's first row in this view, as it is drawn now. */
+    public int gridTopPx() {
+        return mRenderer == null ? 0 : Math.round(currentDrawOffset()) + mRenderer.mFontLineSpacingAndAscent;
+    }
+
+    /** How far above the grid {@link #setLinesAbove} draws. */
+    public int linesAbovePx() {
+        return mLinesAbovePx;
+    }
+
+    /**
+     * How far down, px, the rows on screen go in the grid when it gets {@code heightPx} for its text
+     * at these columns, negative for up: the last line stays in a shorter one, and a taller one
+     * brings lines back above them. 0 scrolled back, where the resize goes to the last line, and on
+     * the alternate screen.
+     */
+    public int rowsMovePx(int heightPx) {
+        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || !followsOutput()) return 0;
+        int rows = rowsFor(Math.max(0, heightPx), 0, mRenderer.mFontLineSpacingAndAscent, mRenderer.mFontLineSpacing);
+        return mEmulator.predictRowsOnlyResizeShift(rows) * mRenderer.mFontLineSpacing;
+    }
+
+    /**
+     * {@link #rowsMovePx} on the way there, as a finger takes the text's height from {@code fromPx}
+     * to {@code toPx}: with the finger between two counts of rows, not a line at a time.
+     */
+    public float rowsTravelPx(int fromPx, float toPx) {
+        if (mEmulator == null || mRenderer == null || mRenderer.mFontLineSpacing <= 0 || !followsOutput()) return 0f;
+        return rowsAlongPx(toPx) - rowsAlongPx(fromPx);
+    }
+
+    private float rowsAlongPx(float heightPx) {
+        float rows = Math.max(LEAST_ROWS,
+            (heightPx - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing);
+        int whole = (int) rows;
+        int at = mEmulator.predictRowsOnlyResizeShift(whole);
+        int next = mEmulator.predictRowsOnlyResizeShift(whole + 1);
+        return (at + (next - at) * (rows - whole)) * mRenderer.mFontLineSpacing;
     }
 
     /** How strongly the band is drawn now, 0 to 1. */
@@ -4356,11 +4314,6 @@ public final class TerminalView extends View {
         return textTopInsetPx <= 0 ? -drawOffset : firstRowTopPx;
     }
 
-    /** The text's top inset now; see {@link #setTextTopInsetPx}. */
-    public int getTextTopInsetPx() {
-        return mTextTopInsetPx;
-    }
-
     /**
      * Keeps the grid {@code px} above this view's bottom edge (see {@link #mTextBottomInsetPx}):
      * fewer rows, the grid centred in what is left, so the prompt never stands in that room. A
@@ -4369,15 +4322,17 @@ public final class TerminalView extends View {
     public void setTextBottomInsetPx(int px) {
         int inset = Math.max(0, px);
         if (inset == mTextBottomInsetPx) return;
+        boolean follows = mEmulator != null && followsOutput();
         mTextBottomInsetPx = inset;
+        if (follows && mTopRow < -behindRows()) {
+            mTopRow = -behindRows();
+            clearScrollOffset();
+        }
+        // Scrolled back with nothing over these lines yet: nobody put them behind it.
+        if (!follows) mTopRowByHand = false;
         retireScrollCache();
         updateSize(false, "text-inset");
         invalidate();
-    }
-
-    /** The text's bottom inset now; see {@link #setTextBottomInsetPx}. */
-    public int getTextBottomInsetPx() {
-        return mTextBottomInsetPx;
     }
 
     /** The height the grid is sized and centred in, of a view {@code heightPx} tall: above the bottom inset. */
@@ -4386,14 +4341,14 @@ public final class TerminalView extends View {
     }
 
     /**
-     * How many lines a history band draws below a grid whose bottom edge is {@code gridBottomPx}
-     * down a view {@code heightPx} tall: enough to reach the view's bottom, and no more than lie
-     * below the screen, which only a transcript scrolled back ({@code topRow} above 0) has. None
-     * while off, on the alternate screen, or with no room below the grid.
+     * How many lines are drawn below a grid whose bottom edge is {@code gridBottomPx} down a view
+     * {@code heightPx} tall: enough to reach the view's bottom, and no more than lie below the
+     * screen, which only a transcript scrolled back ({@code topRow} above 0) has. None on the
+     * alternate screen, or with no room below the grid.
      */
-    static int historyBelowRows(boolean on, boolean alternateScreen, float gridBottomPx, int heightPx,
+    static int historyBelowRows(boolean alternateScreen, float gridBottomPx, int heightPx,
                                 int lineSpacingPx, int topRow) {
-        if (!on || alternateScreen || topRow >= 0 || lineSpacingPx <= 0) return 0;
+        if (alternateScreen || topRow >= 0 || lineSpacingPx <= 0) return 0;
         float room = heightPx - gridBottomPx;
         if (room <= 0f) return 0;
         int reach = (int) Math.ceil(room / lineSpacingPx);
@@ -4406,7 +4361,7 @@ public final class TerminalView extends View {
      */
     public static int rowsFor(int heightPx, int topInsetPx, int spacingAndAscentPx, int lineSpacingPx) {
         int usable = heightPx - Math.max(0, topInsetPx);
-        return Math.max(4, (usable - spacingAndAscentPx) / lineSpacingPx);
+        return Math.max(LEAST_ROWS, (usable - spacingAndAscentPx) / lineSpacingPx);
     }
 
     /**
@@ -4419,11 +4374,31 @@ public final class TerminalView extends View {
     }
 
     /**
+     * Where the grid's first row starts in this view once it has {@code widthPx} by
+     * {@code heightPx} for its text (its insets taken off), into {@code out} (x, y): with the
+     * columns and rows {@link #updateSize} gives it there, centred as
+     * {@link #getHorizontalContentOffset} and {@link #getVerticalContentOffset} do. False without
+     * a renderer.
+     */
+    public boolean gridAt(int widthPx, int heightPx, @NonNull float[] out) {
+        if (mRenderer == null) return false;
+        int columns = Math.max(4, (int) (widthPx / mRenderer.mFontWidth));
+        out[0] = Math.max(0f, (widthPx - columns * mRenderer.mFontWidth) / 2f);
+        int height = Math.max(0, heightPx);
+        int rows = rowsFor(height, 0, mRenderer.mFontLineSpacingAndAscent, mRenderer.mFontLineSpacing);
+        out[1] = verticalContentOffsetPx(height, 0, rows * mRenderer.mFontLineSpacing
+            + mRenderer.mFontLineSpacingAndAscent) + mRenderer.mFontLineSpacingAndAscent;
+        return true;
+    }
+
+    /**
      * The first time a pending resize is held, keeps the slack the grid had above it in a view
      * {@code heightPx} tall, so the held grid stays where it was at the top from then on.
      */
     private void holdGridAtTop(int heightPx) {
         if (mHeldGridSlackPx >= 0) return;
+        // Not laid out yet: the slack is the first height's.
+        if (heightPx <= 0 && getHeight() <= 0) return;
         if (mEmulator == null || mRenderer == null || heightPx <= 0) {
             mHeldGridSlackPx = 0;
             return;
@@ -4444,6 +4419,8 @@ public final class TerminalView extends View {
         mHeldGridSlackPx = -1;
         mTerminalSizeUpdatePending = false;
         mTerminalSizeUpdatesPaused = false;
+        // The resize the rows were travelling to is the one discarded.
+        endTravelDisplacement(false);
     }
 
     public void setSizeUpdateObserverForTests(SizeUpdateObserver observer) {
@@ -4494,24 +4471,29 @@ public final class TerminalView extends View {
             final int travelRows = currentTravelFillRows();
             // Outside a travel, a bare pane's band shows the lines that scrolled away above the
             // grid, up to the view's top: drawn the same way, with nothing cut above them.
-            final float bandShown = mHistoryBandShown;
             final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
-            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
-                mEmulator.isAlternateBufferActive(), gridTopPx,
+            // A pane that grows shows them higher than that, and whole.
+            final float pastTopPx = mLinesAbovePx > 0 ? Math.max(0f, mLinesAbovePx - gridTopPx) : 0f;
+            final float bandShown = mLinesAbovePx > 0 ? 1f : mHistoryBandShown;
+            // Rows raised over the top of a very short view take no place in it: there it draws nothing.
+            final boolean lifted = travelRows == 0 && liftRows() > 0;
+            final int fillRows = travelRows > 0 ? travelRows : lifted ? 0 : historyBandRows(
+                bandShown > 0f && (mTextTopInsetPx > 0 || mLinesAbovePx > 0),
+                mEmulator.isAlternateBufferActive(), gridTopPx + pastTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
-            // Under a bottom inset (the fold's capsules over a bare pane) the band shows the lines
-            // below the screen while the transcript is scrolled back: following it, none.
+            // Under a bottom inset (the fold's capsules over a bare pane) the lines below the screen
+            // show while the transcript is scrolled back, a travel's rows carrying them along.
             final float gridBottomPx = drawOffset + mRenderer.mFontLineSpacingAndAscent
                 + mEmulator.mRows * (float) mRenderer.mFontLineSpacing;
-            final int belowRows = travelRows > 0 || mTextBottomInsetPx <= 0 ? 0
-                : historyBelowRows(bandShown > 0f, mEmulator.isAlternateBufferActive(), gridBottomPx,
-                    getHeight(), mRenderer.mFontLineSpacing, mTopRow);
+            final int belowRows = mTextBottomInsetPx <= 0 ? 0
+                : historyBelowRows(mEmulator.isAlternateBufferActive(), gridBottomPx, getHeight(),
+                    mRenderer.mFontLineSpacing, mTopRow);
             // A band fading in or out is drawn whole in a layer, then thinned there to its strength.
-            final int bandLayer = travelRows == 0 && (fillRows > 0 || belowRows > 0) && bandShown < 1f
+            final int bandLayer = travelRows == 0 && fillRows > 0 && bandShown < 1f
                 ? canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null) : -1;
             final float fillClipTop = travelRows > 0 ? GridPixels.snap(travelFillClipTopPx(
                 mTravelAnchorOffsetPx, mTravelHeadroomChangePx, mTravelProgress,
-                mRenderer.mFontLineSpacingAndAscent)) : 0f;
+                mRenderer.mFontLineSpacingAndAscent)) : -pastTopPx;
             final int drawTopRow = mTopRow - fillRows;
             final int extraRows = fillRows + belowRows + (scrollOffset != 0f ? 1 : 0);
             // Everything this pane draws stays inside it, in every state: rows displaced by a
@@ -4520,7 +4502,7 @@ public final class TerminalView extends View {
             // children draw outside their bounds on purpose (glows, rims, shadows), so the clip
             // is this view's own, not the frame's (ADR 0019).
             canvas.save();
-            canvas.clipRect(0, 0, getWidth(), getHeight());
+            canvas.clipRect(0f, -pastTopPx, getWidth(), getHeight());
             if (drawOffset != 0f) canvas.translate(0f, drawOffset);
             if (paintingPaddingFill)
                 drawPaddingFill(canvas, getHorizontalContentOffset(), drawOffset,
@@ -4536,6 +4518,12 @@ public final class TerminalView extends View {
                 canvas.clipRect(0f, fillClipTop - drawOffset, getWidth(), getHeight() - drawOffset);
                 canvas.translate(0f, -fillRows * (float) mRenderer.mFontLineSpacing);
             }
+            if (lifted) {
+                mRenderer.clearFrame(mEmulator, canvas, mUseTransparentFrameClear,
+                    mTransparentFrameOverlayColor);
+                canvas.clipRect(0f, mTextTopInsetPx + mRenderer.mFontLineSpacingAndAscent - drawOffset, getWidth(),
+                    getHeight() - drawOffset);
+            }
             // Between row crossings a smooth scroll only moves the grid, so it is drawn from a
             // recording made at zero translation; the translation above stays outside it. A held
             // resize (ADR 0019) only changes the frame around a grid that stays as it was, so a
@@ -4543,7 +4531,7 @@ public final class TerminalView extends View {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 && ScrollRenderCache.applies(canvas.isHardwareAccelerated(), Build.VERSION.SDK_INT,
                     isSmoothScrollMoving() || mHeldGridSlackPx >= 0, mTravelActive, fillRows,
-                    isSelectingText() || !selectorsAtRest(sel), mRowCacheBypassed)) {
+                    isSelectingText() || !selectorsAtRest(sel))) {
                 drawGridThroughScrollCache(canvas, drawTopRow, sel, extraRows);
             } else {
                 // This frame's recording no longer draws the cached grid, so it can go. A software
@@ -4559,7 +4547,7 @@ public final class TerminalView extends View {
             // The trail itself is drawn by whoever composes the panes (it spans all of them, not
             // just this view); this pane only reports that its cursor may have moved, or — while
             // selecting text — that it should be hidden and not smeared into.
-            if (mCursorTrailListener != null) {
+            if (mCursorTrailListener != null && !mRecordingAhead) {
                 final long cursorStamp = mEmulator.getCursorPositionChangedAtMillis();
                 final boolean programMoved = cursorStamp != mTrailCursorStampMillis;
                 final boolean slackChanged = mHeldGridSlackPx != mTrailHeldSlackPx;
@@ -4573,13 +4561,12 @@ public final class TerminalView extends View {
             }
             canvas.restore();
             if (bandLayer >= 0) {
-                if (fillRows > 0) veilHistoryBand(canvas, 0f, Math.min(getHeight(), gridTopPx), bandShown);
-                if (belowRows > 0)
-                    veilHistoryBand(canvas, Math.max(0f, gridBottomPx), getHeight(), bandShown);
+                veilHistoryBand(canvas, 0f, Math.min(getHeight(), gridTopPx), bandShown);
                 canvas.restoreToCount(bandLayer);
             }
             // render the text selection handles
             renderTextSelection();
+            if (mRecordingAhead) return;
             long drawEndNanos = SystemClock.elapsedRealtimeNanos();
             mRenderMetrics.recordDraw(drawStartNanos, drawEndNanos, mFrameBudgetNanos);
             if (sMotionLogEnabled && mTermSession != null) {
@@ -4722,10 +4709,6 @@ public final class TerminalView extends View {
         mCursorTrailEnabled = enabled;
         if (mCursorTrailListener != null)
             mCursorTrailListener.onCursorTrailEnabledChanged(this, enabled);
-    }
-
-    public boolean isCursorTrailEnabled() {
-        return mCursorTrailEnabled;
     }
 
     /**
@@ -5013,9 +4996,11 @@ public final class TerminalView extends View {
     /** A cell's resolved background colour, or 0 (transparent) when it is the default background —
      *  reusing {@link TerminalRenderer#resolveRunColors} so the gutter and the grid never disagree
      *  about what a cell's background actually is. */
-    private static int edgeBackColor(TerminalContent screen, int externalRow, int column, int[] palette,
+    static int edgeBackColor(TerminalContent screen, int externalRow, int column, int[] palette,
                                       boolean boldWithBright, boolean reverseVideo, int defaultBack) {
         final long style = screen.row(externalRow).getStyle(column);
+        // A picture's cell holds the picture's number where another holds its colours.
+        if (TextStyle.isBitmap(style)) return 0;
         final int backColor = (int) TerminalRenderer.resolveRunColors(style, palette, boldWithBright, reverseVideo);
         return backColor == defaultBack ? 0 : backColor;
     }
@@ -5105,8 +5090,11 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeLeftColors[runEnd] == leftColor) runEnd++;
                 if (leftColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    // Into a corner only where the edge row runs on into its padding too: beside a
+                    // row that does not, the strip's end stood under it as a tab of its own.
+                    final float top = r == 0 && mEdgeTopColors[0] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[0] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(leftColor);
                     canvas.drawRect(0f, top, leftSlackRight, bottom, mPaddingFillPaint);
@@ -5119,8 +5107,9 @@ public final class TerminalView extends View {
                 int runEnd = r + 1;
                 while (runEnd < mEdgeColorsRows && mEdgeRightColors[runEnd] == rightColor) runEnd++;
                 if (rightColor != 0) {
-                    final float top = r == 0 ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
-                    final float bottom = runEnd == mEdgeColorsRows
+                    final float top = r == 0 && mEdgeTopColors[mEdgeColorsColumns - 1] != 0
+                        ? viewTop : Math.round(firstRowTop + r * fontLineSpacing);
+                    final float bottom = runEnd == mEdgeColorsRows && mEdgeBottomColors[mEdgeColorsColumns - 1] != 0
                         ? viewBottom : Math.round(firstRowTop + runEnd * fontLineSpacing);
                     mPaddingFillPaint.setColor(rightColor);
                     canvas.drawRect(rightSlackLeft, top, viewWidth, bottom, mPaddingFillPaint);
@@ -5137,6 +5126,30 @@ public final class TerminalView extends View {
     private CharSequence getText() {
         if (mEmulator == null) return "";
         return mEmulator.getContent().text(0, mTopRow, mEmulator.mColumns, mTopRow + mEmulator.mRows);
+    }
+
+    /**
+     * Where the owner draws this view's points when it bends the picture on its way to the screen
+     * (a CRT effect). Both directions take and leave the point in this view's px.
+     */
+    public interface PictureMap {
+        /** Where the view's own point shows. */
+        void shown(@NonNull float[] point);
+
+        /** The view's own point that shows here. */
+        void source(@NonNull float[] point);
+    }
+
+    @Nullable private PictureMap mPictureMap;
+
+    /** How the picture is bent, for what stands over the view in a window of its own; null for flat. */
+    public void setPictureMap(@Nullable PictureMap map) {
+        mPictureMap = map;
+    }
+
+    @Nullable
+    public PictureMap getPictureMap() {
+        return mPictureMap;
     }
 
     public int getCursorX(float x) {
@@ -5159,27 +5172,27 @@ public final class TerminalView extends View {
         return Math.round((cy - mTopRow) * mRenderer.mFontLineSpacing + getVerticalContentOffset());
     }
 
-    /**
-     * The columns this view's present size holds, whatever the session is sized to now: during a
-     * held resize, the columns the resize will give it. 0 before a font is set.
-     */
-    public int getColumnsForViewSize() {
-        if (mRenderer == null) return 0;
-        return Math.max(4, (int) (getWidth() / mRenderer.mFontWidth));
-    }
-
-    /** As {@link #getColumnsForViewSize}, for rows. */
+    /** The rows this view's height holds at the current text size. */
     public int getRowsForViewSize() {
         if (mRenderer == null) return 0;
         return rowsFor(gridHeightPx(getHeight()), mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
             mRenderer.mFontLineSpacing);
     }
 
+    /**
+     * The columns this view's present size holds, whatever the session is sized to now: during a
+     * held resize, the columns the resize will give it.
+     */
+    private int columnsForViewSize() {
+        return Math.max(4, (int) (getWidth() / mRenderer.mFontWidth));
+    }
+
     public float getHorizontalContentOffset() {
         if (mEmulator == null || mRenderer == null) {
             return 0f;
         }
-        float contentWidth = mEmulator.mColumns * mRenderer.mFontWidth;
+        // Landed (landHeldGrid), as wide as the resize it waits for makes it.
+        float contentWidth = (mTravelLands ? columnsForViewSize() : mEmulator.mColumns) * mRenderer.mFontWidth;
         return Math.max(0f, (getWidth() - contentWidth) / 2f);
     }
 
@@ -5239,11 +5252,12 @@ public final class TerminalView extends View {
         if (mEmulator == null || mRenderer == null) {
             return 0f;
         }
+        float lift = liftRows() * (float) mRenderer.mFontLineSpacing;
         // A held grid stays at the top of its pane while the pane changes size under it.
-        if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx;
+        if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx - lift;
         int contentHeight = mEmulator.mRows * mRenderer.mFontLineSpacing
             + mRenderer.mFontLineSpacingAndAscent;
-        return verticalContentOffsetPx(gridHeightPx(getHeight()), mTextTopInsetPx, contentHeight);
+        return verticalContentOffsetPx(gridHeightPx(getHeight()), mTextTopInsetPx, contentHeight) - lift;
     }
 
     /**
@@ -5271,6 +5285,7 @@ public final class TerminalView extends View {
     }
 
     public void setTopRow(int mTopRow) {
+        if (mTopRow != this.mTopRow) mTopRowByHand = false;
         this.mTopRow = mTopRow;
         clearScrollOffset();
     }
@@ -5281,13 +5296,13 @@ public final class TerminalView extends View {
      * The view only draws them; every decision about what they contain lives above it.
      */
     public void setFindOverlay(@Nullable TerminalFindOverlay overlay) {
+        if ((overlay == null) != (mFindOverlay == null) && mEmulator != null && overflowRows() > 0) {
+            // A search starts from what shows, and gives the view back to the cursor.
+            mFindLiftRows = overlay == null ? 0 : cursorLiftRows();
+            notifyCursorTrailSnap();
+        }
         mFindOverlay = overlay;
         invalidate();
-    }
-
-    @Nullable
-    public TerminalFindOverlay getFindOverlay() {
-        return mFindOverlay;
     }
 
     /**
@@ -5299,18 +5314,59 @@ public final class TerminalView extends View {
     public boolean revealBufferRow(int row, int marginRows) {
         if (mEmulator == null) return false;
         int lowest = -mEmulator.getContent().historyRows();
-        int margin = Math.max(0, Math.min(marginRows, Math.max(0, (mEmulator.mRows - 1) / 2)));
-        int target = mTopRow;
-        if (row < mTopRow + margin) target = row - margin;
-        else if (row > mTopRow + mEmulator.mRows - 1 - margin)
-            target = row - mEmulator.mRows + 1 + margin;
-        target = Math.max(lowest, Math.min(0, target));
-        if (target == mTopRow) return false;
-        mTopRow = target;
+        int shown = rowsInSight();
+        int margin = Math.max(0, Math.min(marginRows, Math.max(0, (shown - 1) / 2)));
+        int lift = liftRows();
+        int first = mTopRow + lift;
+        int target = first;
+        if (row < first + margin) target = row - margin;
+        else if (row > first + shown - 1 - margin)
+            target = row - shown + 1 + margin;
+        target = Math.max(lowest, Math.min(mEmulator.mRows - shown, target));
+        if (target == first) return false;
+        // Past the live screen's top there is nothing to scroll: the grid is drawn higher instead.
+        mFindLiftRows = Math.max(0, target);
+        mTopRow = Math.min(0, target);
+        mTopRowByHand = false;
         clearScrollOffset();
         notifyCursorTrailSnap();
         invalidate();
         return true;
+    }
+
+    /** A session has at least this many rows, however short its view. */
+    private static final int LEAST_ROWS = 4;
+
+    /** How many rows a search has raised the live screen by ({@link #liftRows}). */
+    private int mFindLiftRows;
+
+    /**
+     * Rows of the live screen that stand out over the top of a view too short to show them all: the
+     * cursor's row stays in sight, or while a search is open the row it stands on.
+     */
+    private int liftRows() {
+        int over = overflowRows();
+        if (over <= 0) return 0;
+        int lift = Math.min(over, mFindOverlay != null ? mFindLiftRows : cursorLiftRows());
+        // Scrolled back to the oldest rows it is given up, or they would stay over the top.
+        return mTopRow == 0 ? lift
+            : Math.min(lift, Math.max(0, mEmulator.getContent().historyRows() + mTopRow));
+    }
+
+    private int cursorLiftRows() {
+        return Math.max(0, Math.min(overflowRows(), mEmulator.getCursorRow() - rowsInSight() + 1));
+    }
+
+    /** The live rows this view has no room for. A grid with more than the least is only held a while. */
+    private int overflowRows() {
+        return mEmulator.mRows > LEAST_ROWS ? 0 : mEmulator.mRows - rowsInSight();
+    }
+
+    /** The rows that fit in this view. */
+    private int rowsInSight() {
+        if (mRenderer == null || getHeight() <= 0) return mEmulator.mRows;
+        return Math.max(1, Math.min(mEmulator.mRows, (gridHeightPx(getHeight()) - mTextTopInsetPx
+            - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing));
     }
 
     public boolean jumpToBufferRow(int row) {
@@ -5319,6 +5375,7 @@ public final class TerminalView extends View {
         int newTopRow = Math.max(lowest, Math.min(0, row));
         if (newTopRow == mTopRow) return false;
         mTopRow = newTopRow;
+        mTopRowByHand = false;
         clearScrollOffset();
         notifyCursorTrailSnap();
         if (isSelectingText()) stopTextSelectionMode();
@@ -5346,6 +5403,7 @@ public final class TerminalView extends View {
             return false;
         }
         mTopRow = newTopRow;
+        mTopRowByHand = false;
         clearScrollOffset();
         // A jump is a discontinuity, so do not streak the cursor across it.
         notifyCursorTrailSnap();
@@ -5567,6 +5625,9 @@ public final class TerminalView extends View {
                 mTerminalCursorBlinkerHandler = new Handler(Looper.getMainLooper());
             mTerminalCursorBlinkerRunnable = new TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate);
             mEmulator.setCursorBlinkingEnabled(true);
+            // Every blinker starts with the cursor shown; one started under a hold would not say so
+            // itself, and the cursor would stay off where the last one left it.
+            if (mBlinkHeld) mEmulator.setCursorBlinkState(true);
             mTerminalCursorBlinkerRunnable.run();
         }
     }
@@ -5580,6 +5641,14 @@ public final class TerminalView extends View {
                 mClient.logVerbose(LOG_TAG, "Stopping cursor blinker");
             mTerminalCursorBlinkerHandler.removeCallbacks(mTerminalCursorBlinkerRunnable);
         }
+    }
+
+    /** Whether the cursor keeps the state it is in ({@link #holdBlink}). */
+    private boolean mBlinkHeld;
+
+    /** Holds the cursor as it is while the view moves: a blink draws the whole view again. */
+    public void holdBlink(boolean held) {
+        mBlinkHeld = held;
     }
 
     private class TerminalCursorBlinkerRunnable implements Runnable {
@@ -5602,7 +5671,7 @@ public final class TerminalView extends View {
 
         public void run() {
             try {
-                if (mEmulator != null) {
+                if (mEmulator != null && !mBlinkHeld) {
                     // Toggle the blink state and then invalidate() the view so
                     // that onDraw() is called, which then calls TerminalRenderer.render()
                     // which checks with TerminalEmulator.shouldCursorBeVisible() to decide whether
@@ -5840,6 +5909,43 @@ public final class TerminalView extends View {
         mRowKeeperRoot = root;
     }
 
+    /** Drawn by {@link #recordAhead}: nothing of this pass is on screen, so nobody hears of it. */
+    private boolean mRecordingAhead;
+
+    /**
+     * Records the grid's rows while this view is hidden and has none yet, for the {@link RowKeeper}
+     * to hold: the first frame that shows a terminal then replays them. Recorded in that frame they
+     * took 8 to 17 ms each (pong, 12-23), under the finger that brings the first Workspace in.
+     *
+     * @return whether it recorded; false when there is nothing to do.
+     */
+    public boolean recordAhead() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || mRowKeeper == null || mRowKeeperRoot == null
+            || mEmulator == null || mRenderer == null || getWidth() <= 0 || getHeight() <= 0
+            // A held resize draws a recording of its own: its images are not let go under it.
+            || mHeldGridSlackPx >= 0 || mRenderer.holdsRows()) return false;
+        android.graphics.RenderNode scratch = new android.graphics.RenderNode("TerminalAhead");
+        scratch.setPosition(0, 0, getWidth(), getHeight());
+        android.os.Trace.beginSection("Terminal.ahead");
+        mRecordingAhead = true;
+        try {
+            Canvas into = scratch.beginRecording(getWidth(), getHeight());
+            try {
+                onDraw(into);
+            } finally {
+                scratch.endRecording();
+                // Pixels stay within the image store's budget only while drawn (drawKeptRows).
+                mRenderer.dropRowImages();
+                scratch.discardDisplayList();
+            }
+        } finally {
+            mRecordingAhead = false;
+            android.os.Trace.endSection();
+        }
+        mRowKeeperRoot.invalidate();
+        return mRenderer.holdsRows();
+    }
+
     private void dropRowKeeper() {
         RowKeeper keeper = mRowKeeper;
         View root = mRowKeeperRoot;
@@ -5885,7 +5991,10 @@ public final class TerminalView extends View {
      * frame give one report.
      */
     private void reportVisibility(boolean visible) {
+        boolean comesIn = visible && !mVisibleNow;
         mVisibleNow = visible;
+        // Whatever brings it in, a slide, a finger or its app, its first frame is up to date.
+        if (comesIn && mScreenMissed) onScreenUpdated();
         if (visible) {
             if (mHiddenReportPending) {
                 removeCallbacks(mReportHidden);

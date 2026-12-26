@@ -86,11 +86,6 @@ public final class SetupCards {
         @Nullable public final String descriptionArg;
 
         Card(@NonNull String id, int name, int description, @NonNull int[] steps,
-             @NonNull State state, int completed) {
-            this(id, name, description, steps, state, completed, null);
-        }
-
-        Card(@NonNull String id, int name, int description, @NonNull int[] steps,
              @NonNull State state, int completed, @Nullable String descriptionArg) {
             this.descriptionArg = descriptionArg;
             this.id = id;

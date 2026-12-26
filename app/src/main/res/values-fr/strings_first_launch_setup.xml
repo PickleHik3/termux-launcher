@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_setup_gui_title">Applis Linux</string>
+    <string name="first_setup_gui_line">Des applis de bureau, chacune dans une fenêtre</string>
+    <string name="first_setup_linux_app">%1$s (%2$s)</string>
+    <string name="first_setup_linux_more">Plus de choix</string>
+    <string name="first_setup_linux_on_the_way">Installation en cours. Appuyez pour la voir</string>
+    <string name="first_setup_linux_account">%1$s demande un nom d’utilisateur et un mot de passe. Appuyez sur Plus de choix pour l’installer.</string>
+    <string name="first_setup_key_pasted">Clé collée, finissant par %1$s. Appuyez pour en coller une autre.</string>
+    <string name="first_setup_key_page">Où obtenir une clé gratuite</string>
+    <string name="first_setup_unavailable_models">Ce téléphone ne peut pas exécuter de modèles.</string>
+    <string name="first_setup_installed_note">Installé</string>
+    <string name="first_setup_installed">Déjà configuré.</string>
+    <string name="install_title_first_setup">Première configuration</string>
+</resources>

@@ -107,22 +107,6 @@ public class TerminalFontConfigFilesTest {
     }
 
     @Test
-    public void dropInsThatExhaustTheBudgetCannotSkipTheUsersFontsConf() throws Exception {
-        for (int i = 1; i <= 6; i++)
-            dropIn(String.format("%02d.conf", i), "italic_font family=f" + i + "\n" + padding());
-        fontsConf("font_family path=~/.termux/user.ttf\n");
-
-        TerminalFontConfig.Result result = load();
-
-        assertTrue(result.filePresent);
-        assertEquals("~/.termux/user.ttf", result.face(TerminalFontConfig.Face.REGULAR).value);
-        assertEquals(TerminalFontConfig.SourceType.PATH,
-            result.face(TerminalFontConfig.Face.REGULAR).type);
-        assertTrue(result.errors.toString(), result.errors.contains(
-            "fonts.d: drop-in set exceeds 262144 bytes; remaining fonts.d files skipped"));
-    }
-
-    @Test
     public void oversizedDropInSkipsOnlyThatFile() throws Exception {
         StringBuilder big = new StringBuilder("bold_font family=big\n");
         while (big.length() < 70 * 1024) big.append(padding());

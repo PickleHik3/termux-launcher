@@ -135,11 +135,6 @@ public final class GlassSource {
         mSceneBound = false;
     }
 
-    /** The kind {@link #select} last picked. */
-    public int kind() {
-        return mKind;
-    }
-
     /** The selected frame's bitmap; null for {@link #LIVE} and {@link #NONE}. */
     @Nullable
     public Bitmap bitmap() {

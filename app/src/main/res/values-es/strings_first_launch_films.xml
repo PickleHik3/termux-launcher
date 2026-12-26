@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="film_tiling">Terminales en mosaico</string>
+    <string name="film_tiling_line">Las terminales nuevas se acomodan solas en tu diseño.</string>
+    <string name="film_tiling_share_line">Arrastra el divisor para cambiar el tamaño de las dos terminales.</string>
+    <string name="film_tiling_push_line">Cambia el tamaño de una terminal mientras la otra conserva el suyo.</string>
+    <string name="film_floating">Terminales flotantes</string>
+    <string name="film_floating_line">Mantén una terminal a la vista, incluso en Inicio.</string>
+    <string name="film_screens">Efectos de pantalla</string>
+    <string name="film_screens_line">Dale a tu terminal el aspecto clásico de una pantalla CRT o TFT.</string>
+    <string name="film_pictures">Imágenes</string>
+    <string name="film_pictures_line">Mira imágenes directamente en la terminal.</string>
+    <string name="film_linux">Apps Linux</string>
+    <string name="film_linux_line">Usa apps Linux de escritorio junto a tu terminal.</string>
+    <string name="film_voice">Voz</string>
+    <string name="film_voice_line">Dicta texto o escucha en voz alta el texto seleccionado.</string>
+    <string name="film_sorting">Orden de apps</string>
+    <string name="film_sorting_line">Usa la IA para agrupar tus apps por categoría.</string>
+</resources>

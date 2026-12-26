@@ -94,3 +94,13 @@ choice, Status look (Classic or Minimal), stands in the Layout tab's Grid row (a
 is read once more, to bring a saved layout forward: Top moves the row's items to the top row,
 Hidden leaves them on the table. Workspaces Below or Beside Home is unchanged
 (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Status").
+
+## Amended 2026-12-24: no pages view
+
+Rule 6 is gone, with its pinch: Overview had taken over most of the pages view's work, and two places
+for the same pages were one too many (developer: "i think it was a left over from old code"). What only
+the pages view did moved to Overview: a held Home page or Workspace is dragged to its place in the
+order, a Workspace is renamed or closed whole from its row's menu, and a + after Home's last page adds
+one. In edit mode the buttons beside the miniature step through the Home pages and the Workspaces.
+Overview's changes are no steps of edit mode's Undo. The Add sheet's Pages still are: `PageAdds` and
+`PagesJournal` keep that part.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_lock">Заблокировать экран</string>
+    <string name="wallpaper_picker_slot_home">Главный экран</string>
+    <string name="wallpaper_picker_back">Назад</string>
+    <string name="wallpaper_picker_same_as_home">Как на главном экране</string>
+    <string name="wallpaper_picker_photo">Выбрать фото</string>
+    <string name="wallpaper_picker_glass_hint">Поставьте обои здесь, чтобы стекло выглядело красивее.</string>
+    <string name="wallpaper_picker_recent_photo">Недавнее фото %1$d</string>
+    <string name="wallpaper_picker_apply_failed">Не удалось применить фон</string>
+</resources>

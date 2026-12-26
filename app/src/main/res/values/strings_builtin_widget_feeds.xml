@@ -3,6 +3,7 @@
     <!-- Built-in Weather widget. -->
     <string name="bw_feeds_weather_empty">No weather yet</string>
     <string name="bw_feeds_weather_no_location">Weather needs a location fix</string>
+    <string name="bw_feeds_weather_place_not_found">Can\'t find %1$s</string>
     <string name="bw_feeds_weather_tap_refresh">Tap to refresh</string>
     <string name="bw_feeds_weather_set_place">Set a place</string>
     <string name="bw_feeds_weather_updated_ago">Updated %1$d min ago</string>

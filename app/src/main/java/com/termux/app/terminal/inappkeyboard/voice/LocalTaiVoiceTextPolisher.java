@@ -6,16 +6,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.FeatureRequest;
-import com.termux.ai.ModelAvailability;
 import com.termux.ai.TaiCallerRequests;
-import com.termux.ai.TaiDeviceCapabilities;
 import com.termux.ai.TaiFeaturePlan;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
-import com.termux.ai.TaiManager;
-import com.termux.ai.TaiModelSpec;
-import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiRuntimePresence;
 import com.termux.ai.TaiTierPolicy;
 import com.termux.shared.logger.Logger;
@@ -23,9 +18,6 @@ import com.termux.shared.logger.Logger;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * {@link VoiceTextPolisher} on the local Gemma chat model through the TAI runtime: one
@@ -144,27 +136,6 @@ public final class LocalTaiVoiceTextPolisher implements VoiceTextPolisher {
     @NonNull
     public static Plan resolvePlan(@NonNull Context context) {
         return plan(TaiFeaturePlans.forContext(context).plan(TaiFunction.TIDY_DICTATION));
-    }
-
-    /**
-     * Every installed model this feature could be pointed at: readable downloads plus imported
-     * user models, filtered to a runnable text-chat endpoint that is not speech-to-text — the same
-     * filter {@code TaiManager.openAiModels} applies (MNN skipped when the device cannot run it).
-     * Reads the model store: not for the main thread.
-     */
-    @NonNull
-    public static Map<String, TaiModelSpec> installedChatModels(@NonNull Context context) {
-        Map<String, TaiModelSpec> all = ModelAvailability.get(context).models();
-        boolean mnnSupported = TaiDeviceCapabilities.detect(context).mnnSupported;
-        Map<String, TaiModelSpec> chatModels = new LinkedHashMap<>();
-        for (Map.Entry<String, TaiModelSpec> entry : all.entrySet()) {
-            TaiModelSpec spec = entry.getValue();
-            if (TaiModelSpec.BACKEND_MNN_LLM.equals(spec.backend) && !mnnSupported) continue;
-            if (!spec.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TEXT_CHAT)) continue;
-            if (spec.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT)) continue;
-            chatModels.put(entry.getKey(), spec);
-        }
-        return chatModels;
     }
 
     /**

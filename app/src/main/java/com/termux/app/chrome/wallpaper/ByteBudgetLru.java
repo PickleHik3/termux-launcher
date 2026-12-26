@@ -39,10 +39,6 @@ final class ByteBudgetLru<V> {
         mEvicted = evicted;
     }
 
-    long budgetBytes() {
-        return mBudget;
-    }
-
     /** The bytes held now; never above {@link #budgetBytes()}. */
     long bytes() {
         return mBytes;

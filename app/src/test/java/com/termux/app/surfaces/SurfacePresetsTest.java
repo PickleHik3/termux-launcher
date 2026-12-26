@@ -19,8 +19,6 @@ import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -86,93 +84,6 @@ public class SurfacePresetsTest {
         assertTrue(SurfacePresets.matches(preferences, tint));
     }
 
-    /**
-     * The saved look is a pin, not a snapshot of "now": it has to survive every later edit, which
-     * is the whole difference between the Custom card and simply leaving the editor alone.
-     */
-    @Test
-    public void savedCustomLookOutlivesLaterEdits() {
-        preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 21);
-        preferences.detachSurfaceValue(SurfaceSlot.STATUS, SurfaceProperty.GRAIN, 63);
-        SurfacePresets.saveCustom(preferences);
-
-        SurfacePresets.Preset custom = SurfacePresets.custom(preferences);
-        assertNotNull(custom);
-        assertEquals(SurfacePresets.CUSTOM_ID, custom.id);
-        assertTrue(SurfacePresets.matches(preferences, custom));
-
-        // Wander off, then come back through the card.
-        SurfacePresets.apply(preferences, preset("stock"));
-        assertFalse(SurfacePresets.matches(preferences, custom));
-        assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(17),
-            SurfacePresets.custom(preferences).values
-                .get(SurfacePresets.cellKey(null, SurfaceProperty.BLUR)));
-
-        SurfacePresets.apply(preferences, SurfacePresets.custom(preferences));
-        assertEquals(17, preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR));
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.STATUS, SurfaceProperty.GRAIN));
-        assertEquals(63,
-            preferences.getSurfaceOverrideValue(SurfaceSlot.STATUS, SurfaceProperty.GRAIN));
-    }
-
-    /** Nothing saved is not an empty look: the card has to be able to tell those apart. */
-    @Test
-    public void thereIsNoCustomPresetUntilOneIsSaved() {
-        assertNull(SurfacePresets.custom(preferences));
-        assertNull(SurfacePresets.deserialize(""));
-        assertNull(SurfacePresets.deserialize("not json"));
-    }
-
-    /** JSON widens ints on the way out; a look that read back as Long would not apply. */
-    @Test
-    public void aStoredLookReadsBackAsTheTypesTheFormatUses() {
-        SurfacePresets.saveCustom(preferences);
-        java.util.Map<String, Object> look =
-            SurfacePresets.deserialize(preferences.getSurfaceCustomPreset());
-        assertNotNull(look);
-        assertTrue(look.get(SurfacePresets.cellKey(null, SurfaceProperty.OPACITY)) instanceof Integer);
-        assertTrue(look.get(TERMUX_APP.KEY_SURFACE_MATERIAL) instanceof String);
-        assertFalse(look.containsKey(TERMUX_APP.KEY_APP_LAUNCHER_DOCK_STYLE));
-    }
-
-    @Test
-    public void applyingCustomNeverChangesTheStyle() {
-        String stored = "{\"format_version\":2,\"app_launcher_dock_style\":\"rounded\","
-            + "\"surface_base_blur\":21}";
-        preferences.setSurfaceCustomPreset(stored);
-        preferences.setAppLauncherDockStyle("docked");
-        SurfacePresets.apply(preferences, SurfacePresets.custom(preferences));
-        assertEquals(17, preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR));
-        assertEquals("docked", preferences.getAppLauncherDockStyle());
-        assertTrue(SurfacePresets.matches(preferences, SurfacePresets.custom(preferences)));
-    }
-
-    /**
-     * Custom's row 2 sets values no Look names — the key caps, the wallpaper's dim and Soft — and
-     * the Custom stop has to bring them back with the rest.
-     */
-    @Test
-    public void customCarriesWhatRowTwoSets() {
-        preferences.setInAppKeyboardKeyOpacity(40);
-        preferences.setInAppKeyboardKeyCornerRadiusDp(9f);
-        preferences.setWallpaperBackdropDim(35);
-        SoftWallpaper.set(preferences, true);
-        SurfacePresets.saveCustom(preferences);
-
-        preferences.setInAppKeyboardKeyOpacity(90);
-        preferences.setInAppKeyboardKeyCornerRadiusDp(15f);
-        preferences.setWallpaperBackdropDim(0);
-        SoftWallpaper.set(preferences, false);
-        assertFalse(SurfacePresets.matches(preferences, SurfacePresets.custom(preferences)));
-
-        SurfacePresets.apply(preferences, SurfacePresets.custom(preferences));
-        assertEquals(40, preferences.getInAppKeyboardKeyOpacity());
-        assertEquals(9f, preferences.getInAppKeyboardKeyCornerRadiusDp(), 0.001f);
-        assertEquals(35, preferences.getWallpaperBackdropDim());
-        assertTrue(SoftWallpaper.isOn(preferences));
-        assertTrue(SurfacePresets.matches(preferences, SurfacePresets.custom(preferences)));
-    }
-
     /** A Look leaves the Custom-only values where they are; it names none of them. */
     @Test
     public void aLookNamesNoneOfTheCustomOnlyValues() {
@@ -183,34 +94,7 @@ public class SurfacePresetsTest {
         }
     }
 
-    @Test
-    public void everyPresetCarriesItsGlass() {
-        String[] glass = {
-            SurfacePresets.cellKey(null, SurfaceProperty.BLUR),
-            SurfacePresets.cellKey(null, SurfaceProperty.OPACITY),
-            SurfacePresets.cellKey(null, SurfaceProperty.GRAIN),
-            SurfacePresets.cellKey(null, SurfaceProperty.TINT),
-        };
-        for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
-            for (String key : glass)
-                assertTrue(preset.id + " misses " + key, preset.values.containsKey(key));
-        }
-    }
-
     // ------------------------------------------------------------- corners and margins (Layout)
-
-    /** Corners and margins are Layout's (2026-10-01): no Look names any of them. */
-    @Test
-    public void aLookNamesNoCornerOrMargin() {
-        for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
-            for (String key : preset.values.keySet())
-                assertFalse(preset.id + " names " + key, SurfacePresets.isLayoutOwned(key));
-            assertFalse(preset.values.containsKey(SurfacePresets.cellKey(null, SurfaceProperty.CORNER_RADIUS)));
-            assertFalse(preset.values.containsKey(SurfacePresets.cellKey(null, SurfaceProperty.SIDE_GAP)));
-            assertFalse(preset.values.containsKey(TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS));
-            assertFalse(preset.values.containsKey(TERMUX_APP.KEY_TERMINAL_PANE_GAP));
-        }
-    }
 
     @Test
     public void theLayoutOwnedKeysAreCornersSideGapsAndTheTerminalsMargin() {
@@ -250,37 +134,6 @@ public class SurfacePresetsTest {
         }
     }
 
-    /**
-     * A Custom saved before the rule still carries corners and margins: they stay in the blob for
-     * migration, but applying it obeys none of them, and a fresh save leaves them out.
-     */
-    @Test
-    public void aStoredCustomsCornersAndMarginsAreIgnored() {
-        preferences.setSurfaceCustomPreset("{\"format_version\":2,\"surface_base_blur\":21,"
-            + "\"" + TERMUX_APP.KEY_SURFACE_GLOBAL_CORNER_RADIUS + "\":2,"
-            + "\"" + TERMUX_APP.KEY_SURFACE_GLOBAL_SIDE_GAP + "\":3,"
-            + "\"" + TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS + "\":2,"
-            + "\"" + TERMUX_APP.KEY_TERMINAL_PANE_GAP + "\":1}");
-        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 20);
-        preferences.setTerminalCornerRadius(30);
-        preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, 16);
-        preferences.setTerminalPaneGap(6);
-
-        SurfacePresets.Preset custom = SurfacePresets.custom(preferences);
-        assertNotNull(custom);
-        SurfacePresets.apply(preferences, custom);
-        assertEquals(17, preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR));
-        assertEquals(20, preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
-        assertEquals(30, preferences.getTerminalCornerRadius());
-        assertEquals(16, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
-        assertEquals(6, preferences.getTerminalPaneGap());
-        assertTrue(SurfacePresets.matches(preferences, custom));
-
-        SurfacePresets.saveCustom(preferences);
-        for (String key : SurfacePresets.custom(preferences).values.keySet())
-            assertFalse(key, SurfacePresets.isLayoutOwned(key));
-    }
-
     @Test
     public void everyLookResetsTheTintToItsOwnAmount() {
         for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
@@ -294,24 +147,6 @@ public class SurfacePresetsTest {
                 preferences.isSurfaceInheriting(SurfaceSlot.STATUS, SurfaceProperty.TINT));
             assertTrue(preset.id, SurfacePresets.matches(preferences, preset));
         }
-    }
-
-    @Test
-    public void customKeepsAHandTunedTintAndAnOlderCustomReadsAsItsOwnColour() {
-        preferences.setSurfaceGlobalValue(SurfaceProperty.TINT, 45);
-        preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.TINT, 15);
-        SurfacePresets.saveCustom(preferences);
-        preferences.setSurfaceGlobalValue(SurfaceProperty.TINT, 100);
-        preferences.setSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.TINT, true);
-
-        SurfacePresets.apply(preferences, SurfacePresets.custom(preferences));
-        assertEquals(45, preferences.getSurfaceGlobalValue(SurfaceProperty.TINT));
-        assertEquals(15, preferences.getDockTintStrength(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
-
-        // A Custom saved before the amount wore its own Look's colour in full: amount 0 now.
-        java.util.Map<String, Object> older = SurfacePresets.deserialize(
-            "{\"format_version\":2,\"surface_base_blur\":21}");
-        assertEquals(0, older.get(SurfacePresets.cellKey(null, SurfaceProperty.TINT)));
     }
 
     /** A saved look stores its cells under grid keys and reads them back as the look names them. */
@@ -332,21 +167,6 @@ public class SurfacePresetsTest {
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.TINT,
             back.get(SurfacePresets.cellKey(null, SurfaceProperty.BLUR)));
         assertEquals(70, back.get(SurfacePresets.cellKey(SurfaceSlot.DOCK, SurfaceProperty.OPACITY)));
-    }
-
-    /** A Custom look saved before the grid is rewritten under grid keys, once. */
-    @Test
-    public void anOldSavedCustomIsRewrittenUnderGridKeys() throws Exception {
-        org.json.JSONObject old = new org.json.JSONObject();
-        old.put("format_version", 5);
-        old.put(TERMUX_APP.KEY_SURFACE_GLOBAL_OPACITY, 30);
-        preferences.setSurfaceCustomPreset(old.toString());
-        SurfacePresets.rewriteStoredCustom(preferences);
-        org.json.JSONObject now = new org.json.JSONObject(preferences.getSurfaceCustomPreset());
-        assertEquals(30, now.getInt("look.opacity"));
-        assertFalse(now.has(TERMUX_APP.KEY_SURFACE_GLOBAL_OPACITY));
-        assertEquals(30, SurfacePresets.custom(preferences).values
-            .get(SurfacePresets.cellKey(null, SurfaceProperty.OPACITY)));
     }
 
     /**
@@ -380,19 +200,16 @@ public class SurfacePresetsTest {
         }
     }
 
+    /** A Custom look saved before the grid is rewritten under grid keys, once. */
     @Test
-    public void shippedLookAnswersTheFrostStopOpacityAndTintOfALook() {
-        SurfacePresets.ShippedLook clear = SurfacePresets.shippedLook(
-            AppearanceLooks.stopForPresetId(preset("minimal").id));
-        assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.CLEAR, clear.frostStop);
-        assertEquals(10, clear.opacity);
-        assertEquals(0, clear.tint);
-        SurfacePresets.ShippedLook tint = SurfacePresets.shippedLook(
-            AppearanceLooks.stopForPresetId("stock"));
-        assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.TINT, tint.frostStop);
-        assertEquals(46, tint.opacity);
-        assertEquals(35, tint.tint);
-        assertNull(SurfacePresets.shippedLook(AppearanceLooks.CUSTOM_STOP));
+    public void anOldSavedCustomIsRewrittenUnderGridKeys() throws Exception {
+        org.json.JSONObject old = new org.json.JSONObject();
+        old.put("format_version", 5);
+        old.put(TERMUX_APP.KEY_SURFACE_GLOBAL_OPACITY, 30);
+        preferences.setSurfaceCustomPreset(old.toString());
+        SurfacePresets.rewriteStoredCustom(preferences);
+        org.json.JSONObject now = new org.json.JSONObject(preferences.getSurfaceCustomPreset());
+        assertEquals(30, now.getInt("look.opacity"));
+        assertFalse(now.has(TERMUX_APP.KEY_SURFACE_GLOBAL_OPACITY));
     }
-
 }

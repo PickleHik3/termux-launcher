@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_check_section_title">Тесты функций</string>
+    <string name="tai_check_section_summary">Как каждая функция работает на телефоне. Нажмите на функцию, чтобы проверить только её.</string>
+    <string name="tai_check_action">Проверить все</string>
+    <string name="tai_check_not_checked">Ещё не проверено</string>
+    <string name="tai_check_older_version">Из прежней версии</string>
+    <string name="tai_check_wrong_answers">Ответы выглядели неверными</string>
+    <string name="tai_check_could_not_run">Не удалось запустить на телефоне</string>
+    <string name="tai_check_stopped">Остановлено до завершения</string>
+    <string name="tai_check_row_desc">%1$s: %2$s. Нажмите, чтобы повторить.</string>
+    <string name="tai_check_row_run">Запустить</string>
+    <string name="tai_check_row_run_again">Запустить снова</string>
+    <string name="tai_check_name_cleanup">Чистка диктовки</string>
+    <string name="tai_check_name_sorting">Категории приложений</string>
+    <string name="tai_check_name_assistant">Ассистент</string>
+    <string name="tai_check_name_dawn_chat">Чат Dawn</string>
+    <string name="tai_check_name_dawn_search">Поиск Dawn</string>
+    <string name="tai_check_name_read_aloud">Чтение вслух</string>
+    <string name="tai_check_figure_cleanup">Минута речи вычищена за %1$s с</string>
+    <string name="tai_check_figure_sorting">%1$s с на приложение</string>
+    <string name="tai_check_figure_chat">Пишет %1$s токенов в секунду</string>
+    <string name="tai_check_figure_search">Читает %1$s заметок в секунду</string>
+    <string name="tai_check_figure_read_aloud">Начинает говорить через %1$s с</string>
+    <plurals name="tai_check_sheet_summary">
+        <item quantity="one">Проверяет %d функцию так, как вы ей пользуетесь.</item>
+        <item quantity="few">Проверяет %d функции так, как вы ими пользуетесь.</item>
+        <item quantity="many">Проверяет %d функций так, как вы ими пользуетесь.</item>
+        <item quantity="other">Проверяет %d функции так, как вы ими пользуетесь.</item>
+    </plurals>
+    <string name="tai_check_phase_feature">реальное использование</string>
+    <string name="tai_fn_check_offer">Проверить работу на телефоне</string>
+    <string name="tai_fn_check_offer_dismiss">Не сейчас</string>
+</resources>

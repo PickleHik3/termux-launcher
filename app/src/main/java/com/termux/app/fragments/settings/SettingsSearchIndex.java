@@ -124,12 +124,13 @@ public final class SettingsSearchIndex {
      */
     private static boolean hiddenOnThisPhone(@Nullable String key) {
         return "terminal_engine".equals(key)
-            || (("terminal_retro_effect".equals(key) || "terminal_screen_events".equals(key)
+            || (("terminal_retro_effect".equals(key) || "terminal_retro_strength".equals(key)
+                || "terminal_retro_curve".equals(key) || "terminal_screen_events".equals(key)
                 || "terminal_retro_composite".equals(key))
                 && !com.termux.app.terminal.PaneRetroEffect.available())
             || ("terminal_clipboard_read_reset".equals(key)
                 && !com.termux.terminal.TerminalEngine.isAvailable())
-            || ("linux_display_backend".equals(key) && !com.termux.BuildConfig.WAYLAND_DISPLAY);
+            || ("linux_display_backend".equals(key) && !com.termux.app.wayland.WaylandSupport.available());
     }
 
     /** Reads give the default; writes go nowhere. */
@@ -203,65 +204,4 @@ public final class SettingsSearchIndex {
         return row.getSummary();
     }
 
-    /**
-     * The entries matching {@code query}, best first: a title that is the query, then one that
-     * starts with it, then a title holding it as a word start, then anywhere in the title, then
-     * in the row's summary.
-     * Within a rank, hits in {@code scope} (the section the reader searched from) come first, then
-     * pages before rows, then tree order. Every word of a multi-word query must match.
-     */
-    @NonNull
-    public List<Entry> search(@NonNull String query, @Nullable SettingsTree.Section scope, int limit) {
-        return search(query, scope, limit, null);
-    }
-
-    /**
-     * {@link #search}, less every hit in {@code hidden}: Home's section under Use as Terminal
-     * only, whose pages a hit would open.
-     */
-    @NonNull
-    public List<Entry> search(@NonNull String query, @Nullable SettingsTree.Section scope, int limit,
-                              @Nullable SettingsTree.Section hidden) {
-        String needle = query.trim().toLowerCase(Locale.ROOT);
-        List<Entry> hits = new ArrayList<>();
-        if (needle.isEmpty()) return hits;
-        String[] words = needle.split("\\s+");
-        String singular = SettingsSearchRank.singularOf(needle);
-        List<int[]> ranks = new ArrayList<>();
-        for (int i = 0; i < mEntries.size(); i++) {
-            Entry entry = mEntries.get(i);
-            if (hidden != null && entry.section == hidden) continue;
-            // A Home card row found through the Appearance door goes with Home's section.
-            if (hidden == SettingsTree.Section.HOME && entry.key != null
-                && entry.section == SettingsTree.Section.APPEARANCE
-                && com.termux.app.fragments.settings.termux.SettingsEditorDoors.isHomeOnlyKey(entry.key))
-                continue;
-            // A title that is the query itself comes first, so "start in" finds Start in before
-            // "Start in the lower half".
-            int rank = SettingsSearchRank.of(entry.titleLower, entry.summaryLower, needle, singular, words);
-            if (rank < 0) continue;
-            int scoped = scope != null && entry.section == scope ? 0 : 1;
-            int kind = entry.key == null ? 0 : 1;
-            ranks.add(new int[] {rank, scoped, kind, i});
-        }
-        Collections.sort(ranks, (a, b) -> {
-            for (int k = 0; k < 4; k++) if (a[k] != b[k]) return Integer.compare(a[k], b[k]);
-            return 0;
-        });
-        for (int[] r : ranks) {
-            if (hits.size() >= limit) break;
-            Entry entry = mEntries.get(r[3]);
-            if (isDuplicate(hits, entry)) continue;
-            hits.add(entry);
-        }
-        return hits;
-    }
-
-    private static boolean isDuplicate(@NonNull List<Entry> hits, @NonNull Entry entry) {
-        for (Entry hit : hits) {
-            if (hit.screenClass.equals(entry.screenClass) && hit.title.equals(entry.title)
-                && (hit.key == null ? entry.key == null : hit.key.equals(entry.key))) return true;
-        }
-        return false;
-    }
 }

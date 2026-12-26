@@ -6,7 +6,6 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.assistant.AssistantOffersPolicy.Kind;
 import com.termux.app.assistant.AssistantOffersPolicy.Offer;
-import com.termux.app.launcher.drawer.AppDrawerCategoryNudgePolicy;
 import com.termux.shared.file.OlderThanSweeper;
 
 import org.junit.Test;
@@ -20,10 +19,6 @@ public class AssistantOffersPolicyTest {
 
     private static List<Offer> offers(long pending, long tmpBytes, long dPending, long dTmp) {
         return AssistantOffersPolicy.offers(pending, tmpBytes, dPending, dTmp);
-    }
-
-    @Test public void pendingThresholdIsTheDrawerNudgesMinimum() {
-        assertEquals(AppDrawerCategoryNudgePolicy.MIN_PENDING, AssistantOffersPolicy.PENDING_THRESHOLD);
     }
 
     @Test public void nothingBelowTheThresholds() {

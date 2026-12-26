@@ -108,4 +108,9 @@ public class UnicodeInputTest extends TerminalTestCase {
         withTerminalSized(3, 3).enterString("\033[?7l").enterString("枝枝枝").assertLinesAre("枝 ", "   ", "   ");
         enterString("a枝").assertLinesAre("枝a", "   ", "   ");
     }
+
+	/** The accent of a letter that a wide character's second half replaces goes with the letter. */
+	public void testWideCharacterOverAnAccentedLetterTakesTheAccentToo() {
+		withTerminalSized(5, 1).enterString("abe\u0301c\033[1;2H\u6f22").assertLinesAre("a\u6f22c ");
+	}
 }

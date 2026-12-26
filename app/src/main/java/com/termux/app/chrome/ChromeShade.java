@@ -41,7 +41,7 @@ import androidx.annotation.VisibleForTesting;
  *
  * <h3>What it measures against</h3>
  * <p>The mode's nominal glass — the base colour a band veils toward — rather than a per-band
- * sample. A rim is not a band: the same {@code GlassRimRenderer} draws the drawer plane, the dock
+ * sample. A rim is not a band: the same rim goes round the drawer plane, the dock
  * capsule, every anchored menu and every terminal pane, and most of those are not bands at all, so
  * there is no {@link GlassBackdropCache.Band} to ask. The nominal glass is the right single
  * reference anyway, because it is where a veiled band ends up: on the reporting device a rim

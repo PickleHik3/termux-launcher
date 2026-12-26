@@ -46,9 +46,6 @@ public class MediaSeekViewTest {
         @Override public boolean skipPrevious() { return false; }
         @Override public boolean togglePlayPause(boolean play) { return false; }
         @Override public boolean skipNext() { return false; }
-        @Override public boolean dismissPinned(@NonNull String key, boolean clear) { return false; }
-        @Override public boolean openPinned(@NonNull String key) { return false; }
-        @Override public void refreshPinned() { }
         @Override public void resyncMedia() { }
         @Override public boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
             seeks.add(positionMs);

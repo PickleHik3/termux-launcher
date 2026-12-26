@@ -65,14 +65,6 @@ public final class AppDrawerCategoryGesturePolicy {
         return latch(Claim.SCROLL);
     }
 
-    public boolean finishOverview(float overpullPx, float armPx, float velocity, boolean atTop,
-                                  long nowMs) {
-        if (!active || finalized) return overviewClose.isArmed();
-        finalized = true;
-        active = false;
-        return overviewClose.end(overpullPx, armPx, velocity, atTop, nowMs);
-    }
-
     public boolean finishOnce() {
         if (!active || finalized) return false;
         finalized = true;
@@ -87,13 +79,9 @@ public final class AppDrawerCategoryGesturePolicy {
         clickSuppressed = true;
     }
 
-    public void disarm() { overviewClose.disarm(); }
-    public boolean isArmed() { return overviewClose.isArmed(); }
     public boolean suppressClick() { return clickSuppressed || claim == Claim.CLOSE_DRAG
         || claim == Claim.COLLAPSE_DRAG || claim == Claim.SCROLL || claim == Claim.OVERPULL; }
     @NonNull public Claim claim() { return claim; }
-    @NonNull public Down down() { return down; }
-
     @NonNull private Claim latch(@NonNull Claim next) {
         claim = next;
         if (next != Claim.ACTION && next != Claim.PENDING) clickSuppressed = true;

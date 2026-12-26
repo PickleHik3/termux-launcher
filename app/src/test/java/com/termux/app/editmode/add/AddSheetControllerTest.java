@@ -46,7 +46,7 @@ import java.util.List;
 /**
  * The one Add sheet through its real view: the Dock's entries whenever some target takes them
  * (placed and replaced through that target), a hold carrying an entry to the target under the
- * finger (the one in front before Home), the pages view's add before the fallback, the Widgets
+ * finger (the one in front before Home), the pages' own add before the fallback, the Widgets
  * section saying why it is empty, the Add and Replace titles kept while widgets load, and a sheet
  * closed mid-carry letting the target go.
  */
@@ -58,34 +58,16 @@ public class AddSheetControllerTest {
     private static final AddItem TAB = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", null);
     private static final AddItem APP = new AddItem(AddItem.KIND_APP, "pkg/Main", "Mail", null);
 
-    @Test public void theSheetHasNoDockSectionTheLayoutTableAddsAndReplaces() {
-        Fixture f = new Fixture();
-        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
-        f.providers.add(dock);
-
-        f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
-        WidgetPickerSheetView view = f.view();
-        assertEquals("Widgets, Apps and Pages: the Dock's items are the Layout table's", 3,
-            view.sectionBar().getChildCount());
-    }
-
-    /** Arrange's shelf finds the Dock editor though the thing named Dock belongs to edit mode itself. */
-    @Test public void theShelfOffersTheDockEntriesWhenEditModeOwnsTheDockThing() {
-        Fixture f = new Fixture();
-        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
-        f.providers.add(dock);
-        View shelf = f.sheet.shelf(f.activity);
-        ViewGroup flow = f.sheet.shelfFlowForTest();
-        assertTrue("the shelf has tiles", flow.getChildCount() > 0);
-    }
-
-    /** An item this phone cannot use stands greyed on the shelf, and a tap tells why instead of placing it. */
+    /** An item this phone cannot use is no offer; a search finds it greyed, and a tap tells why instead of placing it. */
     @Test public void anUnavailableTileIsGreyAndATapPlacesNothing() {
         Fixture f = new Fixture();
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
         dock.unavailableKey = ESC.key;
         f.providers.add(dock);
-        f.sheet.shelf(f.activity);
+        View shelf = f.sheet.shelf(f.activity);
+        assertNull(tile(f, ESC.label));
+        java.util.Objects.requireNonNull(editor(shelf)).setText("esc");
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
         ViewGroup flow = f.sheet.shelfFlowForTest();
         View grey = null;
         for (int i = 0; i < flow.getChildCount(); i++) {
@@ -98,6 +80,113 @@ public class AddSheetControllerTest {
         grey.performClick();
         assertEquals("a tap places nothing", 0, dock.placed.size());
         assertEquals(Collections.singletonList("Needs something this phone lacks"), f.notices);
+    }
+
+    /** What may not go in again keeps its place in the list, greyed: a tap or a hold adds nothing, and shows where it is. */
+    @Test public void whatMayNotGoInAgainStaysGreyedInItsPlace() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.standsKey = ESC.key;
+        f.providers.add(dock);
+        f.sheet.shelf(f.activity);
+        assertEquals(1f, tile(f, TAB.label).getAlpha(), 0.001f);
+        View found = tile(f, ESC.label);
+        assertNotNull(found);
+        assertEquals(DockShelfFlow.STANDS_ALPHA, found.getAlpha(), 0.001f);
+        found.performClick();
+        found.performLongClick();
+        assertEquals(0, dock.placed.size());
+        assertNull(f.sheet.carriedForTest());
+        assertEquals(ESC.key, dock.shown);
+        assertEquals(f.activity.getString(R.string.dock_shelf_stands, ESC.label), found.getContentDescription());
+    }
+
+    /** A widget is shown as the Dock draws it and lifts from where it is held: nothing jumps to the finger. */
+    @Test public void aWidgetLiftsFromWhereItIsHeldAndLandsByItsMiddle() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.reach = 5000f;
+        dock.picture = new android.graphics.Picture();
+        dock.picture.beginRecording(100, 60);
+        dock.picture.endRecording();
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        f.layer.addView(shelf, new FrameLayout.LayoutParams(800, ViewGroup.LayoutParams.WRAP_CONTENT));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        DockShelfFlow.WidgetTile widget = (DockShelfFlow.WidgetTile) tile(f, ESC.label);
+        assertNotNull(widget);
+        // The tile is as wide as its columns; the widget stands in its middle.
+        assertTrue(widget.face.getWidth() > 100);
+        int[] at = new int[2];
+        widget.face.getLocationOnScreen(at);
+        at[0] += (widget.face.getWidth() - 100) / 2;
+        f.sheet.shelfHoldForTest(shelf, ESC, at[0] + 20f, at[1] + 10f);
+        assertEquals("the Dock is asked about its middle", at[0] + 50f, dock.lastX, 1f);
+        View ghost = f.layer.getChildAt(f.layer.getChildCount() - 1);
+        int[] layer = new int[2];
+        f.layer.getLocationOnScreen(layer);
+        assertEquals("it has not moved yet", at[0] - layer[0], ghost.getTranslationX(), 1f);
+        assertEquals(at[1] - layer[1], ghost.getTranslationY(), 1f);
+    }
+
+    /** The widgets are drawn for the width they stand at before the first frame, not a frame later. */
+    @Test public void widgetsAreDrawnAtTheirWidthBeforeTheFirstFrame() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.picture = new android.graphics.Picture();
+        dock.picture.beginRecording(100, 60);
+        dock.picture.endRecording();
+        f.providers.add(dock);
+        FrameLayout holder = new FrameLayout(f.activity);
+        holder.addView(f.sheet.shelf(f.activity));
+        f.layer.addView(holder);
+        holder.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY));
+        holder.layout(0, 0, 800, 2000);
+        DockShelfFlow.WidgetTile widget = (DockShelfFlow.WidgetTile) tile(f, ESC.label);
+        assertNotNull(widget);
+
+        holder.getViewTreeObserver().dispatchOnPreDraw();
+
+        assertFalse(widget.face.wantsPicture());
+    }
+
+    @Nullable
+    private static View tile(@NonNull Fixture f, @NonNull String label) {
+        ViewGroup flow = f.sheet.shelfFlowForTest();
+        for (int i = 0; i < flow.getChildCount(); i++) {
+            CharSequence said = flow.getChildAt(i).getContentDescription();
+            if (said != null && said.toString().startsWith(label)) return flow.getChildAt(i);
+        }
+        return null;
+    }
+
+    @Nullable
+    private static android.widget.EditText editor(@NonNull View in) {
+        if (in instanceof android.widget.EditText) return (android.widget.EditText) in;
+        if (!(in instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) in).getChildCount(); i++) {
+            android.widget.EditText found = editor(((ViewGroup) in).getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Picked up with the finger nowhere near the Dock, the Dock knows; let go there, it knows that too. */
+    @Test public void theDockIsToldOfAPickUpBeforeTheFingerReachesIt() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        f.layer.addView(shelf, new FrameLayout.LayoutParams(800, ViewGroup.LayoutParams.WRAP_CONTENT));
+        f.pictureBottom = 0f;
+        f.sheet.shelfHoldForTest(shelf, ESC, 50f, 50f);
+        assertTrue(dock.told);
+        assertEquals("never over it", -1f, dock.lastX, 0f);
+        MotionEvent up = MotionEvent.obtain(0L, 10L, MotionEvent.ACTION_UP, 50f, 50f, 0);
+        shelf.dispatchTouchEvent(up);
+        up.recycle();
+        assertFalse(dock.told);
     }
 
     /** A target that shows its drops itself (the Dock) is not made to pick them; the others are. */
@@ -299,21 +388,14 @@ public class AddSheetControllerTest {
         assertEquals(Collections.singletonList(MotionEvent.ACTION_CANCEL), seen);
     }
 
-    @Test public void pagesGoThroughThePagesViewWhenItIsThere() {
+    @Test public void pagesGoThroughTheirOwnTargetWhenItIsThere() {
         Fixture f = new Fixture();
-        FakeTarget fallback = new FakeTarget("page:", AddItem.KIND_PAGE);
-        f.sheet.addTarget(fallback);
         AddItem home = new AddItem(AddItem.KIND_PAGE, AddSheetPolicy.PAGE_HOME, "Home page", null);
-        f.sheet.open(null, null);
-        f.sheet.pickForTest(home);
-        assertEquals("without the pages view, the fallback adds", 1, fallback.placed.size());
-
         FakeTarget pages = new FakeTarget("page:", AddItem.KIND_PAGE);
         f.sheet.setPagesTarget(pages);
         f.sheet.open(null, null);
         f.sheet.pickForTest(home);
-        assertEquals("the pages view adds", 1, pages.placed.size());
-        assertEquals(1, fallback.placed.size());
+        assertEquals(1, pages.placed.size());
     }
 
     @Test public void widgetSearchAndReplacementExplainEmptyResults() {
@@ -397,6 +479,20 @@ public class AddSheetControllerTest {
             return prefix + item.key;
         }
 
+        /** The key of an item that stands already. */
+        @Nullable String standsKey;
+        /** Every item as a widget drawn so, or null for glyph tiles. */
+        @Nullable android.graphics.Picture picture;
+
+        @Override public boolean stands(@NonNull AddItem item) { return item.key.equals(standsKey); }
+
+        /** What a tap on a greyed one asked to be shown. */
+        @Nullable String shown;
+
+        @Override public void showStanding(@NonNull AddItem item) { shown = item.key; }
+
+        @Nullable @Override public android.graphics.Picture picture(@NonNull AddItem item, int widthPx) { return picture; }
+
         /** The key of an item this phone cannot use now, greyed with a hint on the shelf. */
         @Nullable String unavailableKey;
 
@@ -423,6 +519,13 @@ public class AddSheetControllerTest {
             over = false;
             return prefix + item.key;
         }
+
+        /** Told of a pick-up and not yet of its end. */
+        boolean told;
+
+        @Override public void carryBegan(@NonNull AddItem item) { told = true; }
+
+        @Override public void carryEnded(@NonNull AddItem item) { told = false; }
 
         @Override public void carryLeft(@NonNull AddItem item) {
             left++;

@@ -14,8 +14,6 @@ interface SetupCardPage {
 
     /** What a page may ask of the sheet and the wizard. */
     interface Host {
-        @NonNull Context context();
-
         /** Back to the card list. */
         void back();
 
@@ -24,9 +22,6 @@ interface SetupCardPage {
 
         /** Records the whole card as done and goes back to the list. */
         void completeCard(@NonNull String cardId);
-
-        /** Starts an activity, swallowing "no such page" errors. */
-        void startSafely(@NonNull android.content.Intent intent);
     }
 
     /** Builds the page's view; called each time the page is shown. */

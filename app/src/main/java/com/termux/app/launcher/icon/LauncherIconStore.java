@@ -95,7 +95,6 @@ public final class LauncherIconStore {
     @NonNull private final ArtworkLoader loader;
     @NonNull private final LruCache<String, Drawable> cache;
     private final int memoryClassMb;
-    private final float density;
     /** The per-icon cap now in force; see {@link IconArtworkPolicy}. */
     private volatile int capPx;
     /** Which icon packs produced the held artwork. See {@link #artworkKey}. */
@@ -106,14 +105,15 @@ public final class LauncherIconStore {
      * treatment cannot be put back after the eviction meant to remove it.
      */
     private volatile int epoch;
+    /** Monochrome icons: everything handed out is grey. See {@link #setMonochrome}. */
+    private volatile boolean monochrome;
 
     public LauncherIconStore(@NonNull Resources resources, int memoryClassMb,
                              @NonNull ArtworkLoader loader) {
         this.resources = resources;
         this.loader = loader;
         this.memoryClassMb = memoryClassMb;
-        this.density = resources.getDisplayMetrics().density;
-        this.capPx = IconArtworkPolicy.capPx(density, DEFAULT_LARGEST_ICON_DP);
+        this.capPx = IconArtworkPolicy.capPx(resources.getDisplayMetrics().density, DEFAULT_LARGEST_ICON_DP);
         this.cache = new LruCache<String, Drawable>(
             IconArtworkPolicy.budgetBytes(memoryClassMb, capPx)) {
             @Override
@@ -121,11 +121,6 @@ public final class LauncherIconStore {
                 return DrawablePixels.heldBytes(value);
             }
         };
-    }
-
-    /** One sixteenth of the per-app heap, clamped into [4MB, 16MB]: the budget at the base cap. */
-    public static int resolveBudgetBytes(int memoryClassMb) {
-        return IconArtworkPolicy.budgetBytes(memoryClassMb, IconArtworkPolicy.BASE_PX);
     }
 
     /**
@@ -139,7 +134,8 @@ public final class LauncherIconStore {
      *         artwork are stale too.
      */
     public boolean setLargestIconDp(float largestIconDp) {
-        int next = IconArtworkPolicy.capPx(density, largestIconDp);
+        // Read each time: Android's Display size can move while the process lives.
+        int next = IconArtworkPolicy.capPx(resources.getDisplayMetrics().density, largestIconDp);
         if (next == capPx) return false;
         boolean raised = next > capPx;
         capPx = next;
@@ -180,6 +176,28 @@ public final class LauncherIconStore {
         if (entry == null) return Artwork.NONE;
         if (entry.icon != null) return Artwork.kept(entry.icon);
         return load(entry.appRef);
+    }
+
+    /**
+     * Monochrome icons on or off. What is held keeps its colour until {@link #invalidateAll()}, so
+     * the owner drops it, and tells the surfaces, as for a new icon pack.
+     */
+    public void setMonochrome(boolean monochrome) {
+        this.monochrome = monochrome;
+    }
+
+    /** Whether the artwork handed out is grey, for what is drawn onto it. */
+    public boolean isMonochrome() {
+        return monochrome;
+    }
+
+    /**
+     * {@code artwork} as every surface shows it: in grey under Monochrome icons. For an icon an
+     * entry is to carry itself; what the store loads is dressed already.
+     */
+    @Nullable
+    public Drawable dressed(@Nullable Drawable artwork) {
+        return monochrome ? GreyArtwork.of(resources, artwork) : artwork;
     }
 
     /**
@@ -224,7 +242,7 @@ public final class LauncherIconStore {
         Drawable held = cache.get(key);
         if (held != null) return Artwork.kept(held);
         Artwork loaded = loader.loadArtwork(ref);
-        Drawable retained = shrink(loaded.drawable);
+        Drawable retained = dressed(shrink(loaded.drawable));
         if (loaded.provisional) return Artwork.standIn(retained);
         if (retained != null && startEpoch == epoch && identity.equals(iconPackIdentity)) {
             cache.put(key, retained);
@@ -239,7 +257,7 @@ public final class LauncherIconStore {
      */
     public void prime(@Nullable AppRef ref, @Nullable Drawable artwork) {
         if (ref == null || artwork == null) return;
-        Drawable retained = shrink(artwork);
+        Drawable retained = dressed(shrink(artwork));
         if (retained != null) cache.put(artworkKey(ref, iconPackIdentity), retained);
     }
 

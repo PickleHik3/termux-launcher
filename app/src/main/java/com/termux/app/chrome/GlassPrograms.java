@@ -2,12 +2,15 @@ package com.termux.app.chrome;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
+import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Shader;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 /**
  * The programs a blurred picture is drawn through, or none where the look, the phone or the
@@ -41,8 +44,19 @@ public final class GlassPrograms {
      */
     private boolean mFrostsWhileLive;
 
-    public void setFrostsWhileLive(boolean frost) {
+    /** Live blur as it stood when {@link #setFrostsWhileLive} last answered: the edge follows both. */
+    private boolean mFrostLiveOn;
+
+    /**
+     * @return whether the edge it asks for may have changed since the last ask: the flag moved, or
+     *     Live blur was turned on or off between (a card is worn again after either)
+     */
+    public boolean setFrostsWhileLive(boolean frost) {
+        boolean live = sLiveOn;
+        if (mFrostsWhileLive == frost && mFrostLiveOn == live) return false;
         mFrostsWhileLive = frost;
+        mFrostLiveOn = live;
+        return true;
     }
 
 
@@ -114,6 +128,68 @@ public final class GlassPrograms {
             previous.applyTo(mPreviousPaint);
         }
         return true;
+    }
+
+    /** The flat face of the slab being drawn, and the paints it and a slab at rest are drawn with: {@link #draw}. */
+    @NonNull private final Rect mFace = new Rect();
+    @Nullable private Paint mFacePaint;
+    @Nullable private Paint mRestPaint;
+
+    /** Draws the slab's picture over the rect given: through its program, or plain. */
+    public void draw(@NonNull Canvas canvas, int left, int top, int right, int bottom) {
+        draw(canvas, left, top, right, bottom, mProgram, mPaint);
+    }
+
+    /** {@link #draw} for the picture it crossfades from. */
+    public void drawPrevious(@NonNull Canvas canvas, int left, int top, int right, int bottom) {
+        if (mPreviousPaint != null) draw(canvas, left, top, right, bottom, mPrevious, mPreviousPaint);
+    }
+
+    /**
+     * The flat face through its own small shader and the program, the smaller one for a slab at rest
+     * where it is, over the band round it alone: the same pixels as the whole program over the whole
+     * slab. Each piece ends on whole px, so no pixel is drawn twice or left out.
+     */
+    private void draw(@NonNull Canvas canvas, int left, int top, int right, int bottom,
+                      @Nullable GlassRefraction.Program program, @NonNull Paint paint) {
+        if (program == null) {
+            canvas.drawRect(left, top, right, bottom, paint);
+            return;
+        }
+        Paint rest = mRestPaint;
+        if (rest == null) mRestPaint = rest = new Paint();
+        // The slab's own alpha and filter under the other shader, here and for the face.
+        likePaint(rest, paint);
+        if (program.applyRestTo(rest)) paint = rest;
+        Rect face = mFace;
+        if (!program.faceRect(face) || !face.intersect(left, top, right, bottom)) {
+            canvas.drawRect(left, top, right, bottom, paint);
+            return;
+        }
+        Paint facePaint = mFacePaint;
+        if (facePaint == null) mFacePaint = facePaint = new Paint();
+        likePaint(facePaint, paint);
+        if (!program.applyFaceTo(facePaint)) {
+            canvas.drawRect(left, top, right, bottom, paint);
+            return;
+        }
+        canvas.drawRect(face, facePaint);
+        if (top < face.top) canvas.drawRect(left, top, right, face.top, paint);
+        if (face.bottom < bottom) canvas.drawRect(left, face.bottom, right, bottom, paint);
+        if (left < face.left) canvas.drawRect(left, face.top, face.left, face.bottom, paint);
+        if (face.right < right) canvas.drawRect(face.right, face.top, right, face.bottom, paint);
+    }
+
+    /**
+     * Makes {@code to} draw as {@code from} does but for its shader. Not {@link Paint#set}: a Paint
+     * takes a new filter only as it is drawn with, and {@code set} copies the one it had till then
+     * without {@code to} hearing of it, so a pane's face stayed dimmed once its pane was in front.
+     */
+    @VisibleForTesting
+    static void likePaint(@NonNull Paint to, @NonNull Paint from) {
+        to.setFlags(from.getFlags());
+        to.setAlpha(from.getAlpha());
+        to.setColorFilter(from.getColorFilter());
     }
 
     /** The crossfade is over: its program is kept as the spare for the next one. */
@@ -198,16 +274,16 @@ public final class GlassPrograms {
         program.setLocal(local);
     }
 
+    /** The screen effect's curve on the picture ({@link ScreenCurve}), in the slab's pixels. */
+    public void curve(float bend, @NonNull float[] rect) {
+        if (mProgram != null) mProgram.setCurve(bend, rect[0], rect[1], rect[2], rect[3]);
+        if (mPrevious != null) mPrevious.setCurve(bend, rect[0], rect[1], rect[2], rect[3]);
+    }
+
     /** The rounded rect the rim runs along, in the slab's pixels. */
     public void rect(float left, float top, float right, float bottom, float cornerRadiusPx) {
         if (mProgram != null) mProgram.setRect(left, top, right, bottom, cornerRadiusPx);
         if (mPrevious != null) mPrevious.setRect(left, top, right, bottom, cornerRadiusPx);
-    }
-
-    /** The star-free ring and its smoothing, px, around the frame's corners. */
-    public void starless(float ringPx, float smoothPx) {
-        if (mProgram != null) mProgram.setStarless(ringPx, smoothPx);
-        if (mPrevious != null) mPrevious.setStarless(ringPx, smoothPx);
     }
 
     /** The program the picture is drawn through, or null when it is drawn plain. */

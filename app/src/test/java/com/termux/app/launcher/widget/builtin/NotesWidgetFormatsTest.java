@@ -22,12 +22,6 @@ public class NotesWidgetFormatsTest {
             "%dh", Locale.US, UTC);
     }
 
-    @Test public void nowIsTuesdayAfternoon() {
-        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("EEE d MMM HH:mm", Locale.US);
-        format.setTimeZone(UTC);
-        assertEquals("Tue 6 Oct 13:40", format.format(new java.util.Date(NOW)));
-    }
-
     @Test public void underAMinuteIsJustNow() {
         assertEquals("just now", compact(NOW));
         assertEquals("just now", compact(NOW - 59_000L));

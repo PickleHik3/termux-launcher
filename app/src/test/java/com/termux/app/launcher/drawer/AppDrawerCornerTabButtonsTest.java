@@ -22,12 +22,6 @@ public class AppDrawerCornerTabButtonsTest {
         }
     }
 
-    @Test public void onceShippedEditComesBeforeTheGear() {
-        assertArrayEquals(
-            new int[] {AppDrawerCornerTabButtons.EDIT, AppDrawerCornerTabButtons.SETTINGS},
-            ids(AppDrawerEditModel.OFF, AppDrawerViewType.VERTICAL, AppDrawerSection.APPS, true));
-    }
-
     @Test public void editingShowsGridSizeAndTickButNotTheGear() {
         AppDrawerEditModel editing =
             AppDrawerEditModel.enter(AppDrawerEditModel.Entry.CORNER_BUTTON);

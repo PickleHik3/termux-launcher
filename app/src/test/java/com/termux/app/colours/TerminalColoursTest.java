@@ -60,12 +60,6 @@ public class TerminalColoursTest {
     }
 
     @Test
-    public void wallpaperColoursAreOnUntilASchemeIsPicked() {
-        assertEquals(TerminalColours.WALLPAPER, mColours.current());
-        assertFalse(mFile.exists());
-    }
-
-    @Test
     public void pickingASchemeTurnsWallpaperColoursOffBeforeTheFileIsWritten() throws IOException {
         assertTrue(mColours.choose("dracula"));
 

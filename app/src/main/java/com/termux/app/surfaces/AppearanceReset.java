@@ -106,7 +106,8 @@ public final class AppearanceReset {
         TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY,
         TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED,
         TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL, TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE,
-        TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT,
+        TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, TERMUX_APP.KEY_TERMINAL_RETRO_STRENGTH,
+        TERMUX_APP.KEY_TERMINAL_RETRO_CURVE,
         // The rows #286 moved onto the Terminal and Keyboard cards.
         TERMUX_APP.KEY_TERMINAL_SCREEN_EVENTS, TERMUX_APP.KEY_TERMINAL_RETRO_COMPOSITE,
         TERMUX_APP.KEY_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE,
@@ -165,7 +166,7 @@ public final class AppearanceReset {
         return NAMED.contains(key) || SURFACE_KEYS.contains(key)
             || LookGrid.parse(key) != null
             || key.startsWith(LookGridMigration.INHERIT_PREFIX)
-            || AppearanceSnapshot.isPageKey(key, PAGE_ABLE)
+            || isPageKey(key, PAGE_ABLE)
             || SettingDeclarations.resets(SettingDeclaration.ResetGroup.APPEARANCE, key)
             || LayoutReset.isFlatLayoutKey(key);
     }
@@ -273,15 +274,53 @@ public final class AppearanceReset {
                 if (own != null) keys.add(own);
             }
         }
-        keys.addAll(AppearanceSnapshot.halfAbleKeys());
+        keys.addAll(halfAbleKeys());
         keys.addAll(PageLookKeys.everHeld());
         return Collections.unmodifiableSet(keys);
     }
 
     @NonNull
     private static Set<String> pageAble() {
-        Set<String> able = new HashSet<>(AppearanceSnapshot.halfAbleKeys());
+        Set<String> able = new HashSet<>(halfAbleKeys());
         able.addAll(PageLookKeys.everHeld());
         return Collections.unmodifiableSet(able);
+    }
+
+    /**
+     * The shared keys a half may hold its own copy of: the per-half Global numbers, every per-half
+     * surface cell and its link, the material point, and the keyboard's backdrop fade.
+     */
+    @NonNull
+    private static java.util.List<String> halfAbleKeys() {
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (SurfaceProperty property : SurfaceProperty.values()) {
+            if (TermuxAppSharedPreferences.isPerPageProperty(property))
+                keys.add(property.globalKey);
+        }
+        for (SurfaceSlot slot : SurfaceSlot.values()) {
+            for (SurfaceProperty property : SurfaceProperty.values()) {
+                if (!TermuxAppSharedPreferences.isPerPage(slot, property))
+                    continue;
+                String own = TermuxAppSharedPreferences.surfaceOverrideKey(slot, property);
+                if (own != null) keys.add(own);
+            }
+        }
+        keys.add(TERMUX_APP.KEY_SURFACE_MATERIAL);
+        keys.add(TERMUX_APP.KEY_SURFACE_MATERIAL_INTENSITY);
+        keys.add(TERMUX_APP.KEY_IN_APP_KEYBOARD_BACKDROP_OPACITY);
+        return keys;
+    }
+
+    /** Whether {@code key} is one page's override ({@code <able key>@<page id>}). */
+    private static boolean isPageKey(@NonNull String key, @NonNull Set<String> able) {
+        String separator = com.termux.shared.termux.settings.preferences.PageLookKeys.PAGE_SEPARATOR;
+        int at = key.lastIndexOf(separator);
+        if (at <= 0 || at + separator.length() >= key.length())
+            return false;
+        for (int i = at + separator.length(); i < key.length(); i++) {
+            if (!Character.isDigit(key.charAt(i)))
+                return false;
+        }
+        return able.contains(key.substring(0, at));
     }
 }

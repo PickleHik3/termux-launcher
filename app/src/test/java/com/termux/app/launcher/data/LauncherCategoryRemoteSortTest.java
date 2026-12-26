@@ -69,19 +69,18 @@ public class LauncherCategoryRemoteSortTest {
     }
 
     @Test
-    public void missingApps_getOneFollowUpBlock_thenOneAppAtATime() {
+    public void missingApps_areAskedAgainInSmallLists_thenOneAppAtATime() {
         Fake fake = new Fake();
         List<String> all = apps(150);
         // The first answers leave out three apps; the follow-up names one of them.
         fake.drop.addAll(Arrays.asList(all.get(3), all.get(80), all.get(149)));
         fake.dropInFollowUp.addAll(Arrays.asList(all.get(80), all.get(149)));
         fake.singleMiss.add(all.get(149));
-        fake.firstRoundBlocks = 2;
 
         LauncherCategoryRemoteSort.Result result = LauncherCategoryRemoteSort.run(all, fake);
 
-        assertEquals(Arrays.asList(75, 75, 3), sizes(fake.batches));
-        assertEquals(Arrays.asList(all.get(3), all.get(80), all.get(149)), fake.batches.get(2));
+        assertEquals(Arrays.asList(75, 75), sizes(fake.batches));
+        assertEquals(Collections.singletonList(Arrays.asList(all.get(3), all.get(80), all.get(149))), fake.lists);
         assertEquals(Arrays.asList(all.get(80), all.get(149)), fake.singles);
         assertEquals(5, result.requests);
         assertEquals(149, result.assigned);
@@ -89,6 +88,38 @@ public class LauncherCategoryRemoteSortTest {
         // Every app is counted once, the one nobody could place included.
         assertEquals(150, fake.settled);
         assertFalse(fake.assigned.containsKey(all.get(149)));
+    }
+
+    @Test
+    public void aModelThatLosesTheWholeBlock_stillSortsEveryAppInShortLists() {
+        Fake fake = new Fake();
+        List<String> all = apps(97);
+        fake.drop.addAll(all);
+
+        LauncherCategoryRemoteSort.Result result = LauncherCategoryRemoteSort.run(all, fake);
+
+        assertEquals(97, result.assigned);
+        assertTrue(fake.singles.isEmpty());
+        for (List<String> list : fake.lists)
+            assertTrue(list.size() <= LauncherCategoryRemoteSort.MAX_APPS_PER_FOLLOW_UP);
+    }
+
+    @Test
+    public void appsABlockLeavesInOther_areAskedOnceMoreInAShortList() {
+        Fake fake = new Fake();
+        List<String> all = apps(5);
+        fake.otherInBlock.addAll(all);
+        // The short list places three; one it calls Other too, one it leaves out.
+        fake.otherInList.add(all.get(3));
+        fake.dropInFollowUp.add(all.get(4));
+
+        LauncherCategoryRemoteSort.Result result = LauncherCategoryRemoteSort.run(all, fake);
+
+        assertEquals(2, result.requests);
+        assertEquals(5, fake.settled);
+        assertEquals("utilities", fake.assigned.get(all.get(0)));
+        assertEquals("other", fake.assigned.get(all.get(3)));
+        assertEquals("other", fake.assigned.get(all.get(4)));
     }
 
     @Test
@@ -119,7 +150,6 @@ public class LauncherCategoryRemoteSortTest {
         fake.drop.addAll(all);
         fake.dropInFollowUp.addAll(all);
         fake.failSingles = true;
-        fake.firstRoundBlocks = 1;
         LauncherCategoryRemoteSort.Result result = LauncherCategoryRemoteSort.run(all, fake);
         assertEquals("rate limited", result.error);
         assertEquals(Collections.singletonList(all.get(0)), fake.singles);
@@ -156,9 +186,12 @@ public class LauncherCategoryRemoteSortTest {
     /** Answers every app with "utilities" unless told to drop it, fail, or cancel. */
     private static final class Fake implements LauncherCategoryRemoteSort.Requests {
         final List<List<String>> batches = new ArrayList<>();
+        final List<List<String>> lists = new ArrayList<>();
         final List<String> singles = new ArrayList<>();
         final Set<String> drop = new HashSet<>();
         final Set<String> dropInFollowUp = new HashSet<>();
+        final Set<String> otherInBlock = new HashSet<>();
+        final Set<String> otherInList = new HashSet<>();
         final Set<String> singleMiss = new HashSet<>();
         final Map<String, String> extra = new HashMap<>();
         final Map<String, String> assigned = new LinkedHashMap<>();
@@ -166,8 +199,6 @@ public class LauncherCategoryRemoteSortTest {
         int failBatchNumber;
         boolean failSingles;
         int cancelAfterBatches = -1;
-        /** Blocks after this many are the follow-up round, which drops {@link #dropInFollowUp}. */
-        int firstRoundBlocks = Integer.MAX_VALUE;
 
         @Override
         public boolean cancelled() {
@@ -179,12 +210,23 @@ public class LauncherCategoryRemoteSortTest {
         public LauncherCategoryRemoteSort.Answer batch(@NonNull List<String> packages) {
             batches.add(packages);
             if (batches.size() == failBatchNumber) return LauncherCategoryRemoteSort.Answer.failed("rate limited");
-            boolean followUp = batches.size() > firstRoundBlocks;
+            return answer(packages, drop, otherInBlock);
+        }
+
+        @NonNull
+        @Override
+        public LauncherCategoryRemoteSort.Answer lines(@NonNull List<String> packages) {
+            lists.add(packages);
+            return answer(packages, dropInFollowUp, otherInList);
+        }
+
+        @NonNull
+        private LauncherCategoryRemoteSort.Answer answer(@NonNull List<String> packages, @NonNull Set<String> dropped,
+                                                         @NonNull Set<String> other) {
             Map<String, String> reply = new LinkedHashMap<>(extra);
-            for (String packageName : packages) {
-                if ((followUp ? dropInFollowUp : drop).contains(packageName)) continue;
-                reply.put(packageName, "utilities");
-            }
+            for (String packageName : packages)
+                if (!dropped.contains(packageName))
+                    reply.put(packageName, other.contains(packageName) ? "other" : "utilities");
             return LauncherCategoryRemoteSort.Answer.of(reply);
         }
 

@@ -63,14 +63,15 @@ public final class TipsDone {
     /**
      * The hint to show now: the first one not gone, when Home is in front and nothing else holds
      * the screen; null otherwise. The slide hint is passed over (not gone) while there is nothing
-     * to slide between: one mark, or the rail with none.
+     * to slide between: one mark, or the rail with none; so is the home app's until {@code homeAppDue}.
      */
     @Nullable
-    public Tip next(boolean homeInFront, boolean screenBusy, boolean canSlide) {
+    public Tip next(boolean homeInFront, boolean screenBusy, boolean canSlide, boolean homeAppDue) {
         if (!homeInFront || screenBusy) return null;
         for (Tip tip : Tip.values()) {
             if (tip.situational()) continue;
-            if (mDone.contains(tip) || (tip == Tip.MARK_SLIDE && !canSlide)) continue;
+            if (mDone.contains(tip) || tip == Tip.MARK_SLIDE && !canSlide
+                || tip == Tip.HOME_APP && !homeAppDue) continue;
             return tip;
         }
         return null;
@@ -88,7 +89,7 @@ public final class TipsDone {
     }
 
     /** Whether a hint is still to come, whatever holds the screen now. */
-    public boolean anyLeft(boolean canSlide) {
-        return next(true, false, canSlide) != null;
+    public boolean anyLeft(boolean canSlide, boolean homeAppDue) {
+        return next(true, false, canSlide, homeAppDue) != null;
     }
 }

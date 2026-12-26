@@ -188,18 +188,6 @@ public final class LayeredTapping {
         }
     }
 
-    /** Stops the encoder or the tap in flight, if any. Blocking (a request to the runtime); off the main thread. */
-    @WorkerThread
-    public static void cancel(@NonNull Context context) {
-        TaiSubject.cancel();
-        try {
-            TaiManager.getInstance(context.getApplicationContext() == null ? context
-                : context.getApplicationContext()).subject().cancel();
-        } catch (org.json.JSONException | RuntimeException ignored) {
-            // Nothing to stop, or the runtime is gone: either way nothing of the tap stays.
-        }
-    }
-
     /**
      * The share of the photo (percent) in front now and with {@code object} added or taken out as
      * one tap: what {@code tai layered tap} reports. Null when a mask cannot be read.
@@ -244,15 +232,6 @@ public final class LayeredTapping {
          * is, no matte).
          */
         boolean fill(@NonNull File photo, @Nullable File mask, @NonNull File out, @NonNull File matteOut);
-    }
-
-    /**
-     * Saves {@code taps} into the made Layered photo {@code id}, over the base it has (the subject
-     * found, or its depth cut): {@link #commit(Context, String, float, List)} at the saved base.
-     */
-    @WorkerThread
-    public static boolean commit(@NonNull Context context, @NonNull String id, @NonNull List<LayeredTaps.Tap> taps) {
-        return commit(context, id, KEEP_BASE, taps);
     }
 
     /** {@link #commit(Context, String, float, List)}'s level for "the base the photo has now". */

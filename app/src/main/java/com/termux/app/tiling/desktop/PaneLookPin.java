@@ -19,6 +19,7 @@ public final class PaneLookPin {
 
     public static void run(@NonNull SharedPreferences prefs, boolean freshInstall) {
         pinFrameSinglePane(prefs, freshInstall);
+        pinFrameSingleDisplay(prefs, freshInstall);
         if (prefs.getBoolean(TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, false)) return;
         SharedPreferences.Editor editor = prefs.edit();
         if (!freshInstall) {
@@ -48,5 +49,21 @@ public final class PaneLookPin {
             editor.putBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, true);
         }
         editor.putBoolean(TERMUX_APP.KEY_TRMX_FRAME_SINGLE_PANE_PINNED, true).commit();
+    }
+
+    /**
+     * One-time, with its own marker (2026-12-23), after {@link #pinFrameSinglePane}: that switch
+     * framed Displays too until they got their own, so an existing install starts its own as the
+     * shared one stood.
+     */
+    static void pinFrameSingleDisplay(@NonNull SharedPreferences prefs, boolean freshInstall) {
+        if (prefs.getBoolean(TERMUX_APP.KEY_TRMX_FRAME_SINGLE_DISPLAY_PINNED, false)) return;
+        SharedPreferences.Editor editor = prefs.edit();
+        if (!freshInstall && !prefs.contains(TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY)
+            && prefs.getBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE,
+                TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE)) {
+            editor.putBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY, true);
+        }
+        editor.putBoolean(TERMUX_APP.KEY_TRMX_FRAME_SINGLE_DISPLAY_PINNED, true).commit();
     }
 }

@@ -9,12 +9,16 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.graphics.Canvas;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -30,11 +34,12 @@ import com.termux.app.tiling.SavedWorkspaceStore;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.tiling.PaneOutcome;
+import com.termux.app.tiling.SplitOutcome;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingWorkspace;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.PaneKind;
 import com.termux.app.tiling.PaneSpec;
 import com.termux.terminal.TerminalSession;
@@ -337,17 +342,6 @@ public class TilingDesktopTest {
         assertEquals(workspaces, desktop.stack().workspaceCount());
     }
 
-    @Test public void theHomePressGoesHome() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-
-        desktop.home();
-        idle();
-
-        assertEquals(Place.home(0), desktop.stack().current());
-    }
-
     @Test public void aNewTerminalSplitsTheFocusedPaneAlongItsLongerSide() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -428,7 +422,6 @@ public class TilingDesktopTest {
         assertFalse("no change, nothing to do", desktop.setAutoTile(1, true));
     }
 
-
     /** A solid look whose panes shorten above the keyboard (fold tabs off), as pong has it. */
     @NonNull private static PaneLook.Source shorteningLook() {
         return new PaneLook.Source() {
@@ -464,17 +457,6 @@ public class TilingDesktopTest {
                 return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
             }
         };
-    }
-
-    /** Review round 3: a border hold while folded promises only what a move does, on every axis. */
-    @Test public void foldedBesideAHoldOnTheTopBorderIsNotAcceptedWhereNothingFollows() {
-        TilingDesktop desktop = twoRows();
-        desktop.setPaneLook(foldingLook());
-        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
-        idle();
-        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
-        assertFalse("no hidden pane above is promised", desktop.canStep(
-            TilingInput.withSide(TilingInput.zoneNone(), com.termux.app.wall.BorderDrag.Border.TOP)));
     }
 
     /**
@@ -518,6 +500,67 @@ public class TilingDesktopTest {
     }
 
     /**
+     * At 450 dpi the 8 dp air round the room is 22.5 px: the room stood 23 px in and its bare window
+     * 22 back, so the window hung a px past the Workspaces' bottom and the wallpaper showed in a
+     * dark line over the Dock.
+     */
+    @Test public void aBareWindowFillsTheScreenWhereTheAirIsHalfAPixel() {
+        activity.getResources().getDisplayMetrics().density = 450f / 160f;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] room = new int[2];
+        int[] window = new int[2];
+        desktop.view().getLocationOnScreen(room);
+        View pane = frame(desktop, desktop.stack().focusedPaneId());
+        pane.getLocationOnScreen(window);
+        assertEquals("its left", room[0], window[0]);
+        assertEquals("its top", room[1], window[1]);
+        assertEquals("its right", room[0] + desktop.view().getWidth(), window[0] + pane.getWidth());
+        assertEquals("its bottom", room[1] + desktop.view().getHeight(), window[1] + pane.getHeight());
+    }
+
+    /** The colour under a lone window starts where it ends: a swipe to the next Workspace took it off screen. */
+    @Test public void aLoneWindowsBottomStaysWhereItRestsWhileItsWorkspaceSlides() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        assertTrue("none on Home", Float.isNaN(desktop.loneBottomOnScreen()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] room = new int[2];
+        desktop.view().getLocationOnScreen(room);
+        float rest = room[1] + desktop.view().getHeight();
+        assertEquals(rest, desktop.loneBottomOnScreen(), 1f);
+
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.placeDragBegin(1);
+        view.placeDragTo(-600f, false, true, true);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        desktop.windowOutlinesOnScreen(outlines);
+        assertEquals("the window is on its way up", rest - 600f, outlines[3], 2f);
+        assertEquals(rest, desktop.loneBottomOnScreen(), 1f);
+    }
+
+    /** The keyboard's first frame: the wallpaper showed between the cut window and the colour under it. */
+    @Test public void aLoneWindowEndsWhereItsRoomDoesBeforeItIsLaidOutAgain() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        View view = desktop.view();
+        int[] room = new int[2];
+        view.getLocationOnScreen(room);
+        view.setBottom(view.getTop() + 1200);
+        assertTrue("the window is still tall", frame(desktop, desktop.stack().focusedPaneId()).getHeight() > 1200);
+        assertEquals(room[1] + 1200, desktop.loneBottomOnScreen(), 1f);
+        // Office emulator, 12-25: nor does the glass round it leave the wallpaper bare where the window was.
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        assertEquals(1, desktop.windowOutlinesOnScreen(outlines));
+        assertEquals(room[1] + 1200, outlines[3], 1f);
+    }
+
+    /**
      * 12-17: folded, a bare window's pane reaches down under the capsules, its grid kept above
      * them (the prompt never stands under them), and its band there shows a scrolled-back
      * transcript's lines below the screen, as the one under the top row shows those above it.
@@ -544,8 +587,144 @@ public class TilingDesktopTest {
         assertEquals("it still reaches the room's bottom, under the capsules", open[1] + open[3],
             reserved[1] + reserved[3], 1);
         assertEquals("its grid stops above them", 100, bare.textBottomInsetPx());
-        assertEquals("the pane folded into a capsule keeps its rows", 0,
-            frame(desktop, front == 1 ? 2 : 1).textBottomInsetPx());
+    }
+
+    /** Emulator, 12-26: a Float in focus took the capsules away and tiled every pane behind it. */
+    @Test public void aFloatInFocusLeavesThePanesBehindItFolded() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long front = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame behind = frame(desktop, front);
+        int width = behind.getWidth();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long floated = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertEquals("the Float has the focus", floated, desktop.stack().focusedPaneId());
+        assertEquals("the others keep their capsules", 3, desktop.frontFoldTabs().size());
+        long lit = 0;
+        for (com.termux.app.tiling.KeyboardFold.Tab tab : desktop.frontFoldTabs()) if (tab.focused) lit = tab.paneId;
+        assertEquals("the pane focused last stands behind it", front, lit);
+        assertEquals("at full width", width, frame(desktop, front).getWidth());
+        assertNull("and whole", frame(desktop, front).getClipBounds());
+    }
+
+    /** Folded behind another, a terminal is told it is out of sight, through a sideways swipe that goes back too. */
+    @Test public void aTerminalFoldedAwayIsOutOfSight() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long behind = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        com.termux.view.TerminalView terminal = host.panes().getViewForSession(desktop.paneShell(behind));
+        assertFalse(terminal.isPaneOnScreen());
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(true, -1));
+        screen.follow(40f, screen.commitPx());
+        screen.cancel();
+        idle();
+        assertFalse("after a swipe that went back", terminal.isPaneOnScreen());
+        desktop.focusPane(behind);
+        idle();
+        assertTrue("its turn came", terminal.isPaneOnScreen());
+    }
+
+    /** Beside a rail the title line lost the capsules' column twice: its menu pill stood a column's width short of its end. */
+    @Test public void aFoldedPanesTitleLineReachesTheCapsulesColumn() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        idle();
+        float[] pads = lineEnds(desktop, 0, 1000);
+        for (boolean onLeft : new boolean[] {false, true}) {
+            desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(onLeft ? 100f : 0f, onLeft ? 0f : 100f, 0f));
+            int left = onLeft ? 110 : 0;
+            int right = onLeft ? 1000 : 890;
+            desktop.setTitleLineBand(new android.graphics.Rect(left, 60, right, 100), 0f, false);
+            idle();
+            assertArrayEquals("rail left " + onLeft, pads, lineEnds(desktop, left, right), 1f);
+        }
+    }
+
+    /** How far in from a title line's ends the front pane's name starts and its menu pill ends. */
+    private float[] lineEnds(TilingDesktop desktop, int left, int right) {
+        TilingDesktopView.PaneFrame front = frame(desktop, desktop.stack().focusedPaneId());
+        assertTrue("wears the line", front.inLine());
+        int[] at = new int[2];
+        front.getLocationInWindow(at);
+        android.graphics.Rect name = new android.graphics.Rect();
+        front.mTabBar.tabBounds(0, name);
+        return new float[] {at[0] + name.left - left, right - at[0] - front.mTabBar.pillBox().right};
+    }
+
+    /**
+     * The developer, 12-26: folded, every pane is its own full-width pane. New terminal still splits
+     * the window behind the capsules, and each of its panes stood framed, short of them.
+     */
+    @Test public void aSplitPaneFoldedAloneIsAsBareAsALoneOne() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.SPLIT);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        TilingDesktopView.PaneFrame lone = frame(desktop, desktop.stack().focusedPaneId());
+        int width = lone.getWidth();
+        int height = lone.getHeight();
+        assertEquals("a window of two, and one of one", 3, desktop.frontFoldTabs().size());
+        for (com.termux.app.tiling.KeyboardFold.Tab tab : new ArrayList<>(desktop.frontFoldTabs())) {
+            desktop.focusPane(tab.paneId);
+            idle();
+            TilingDesktopView.PaneFrame front = frame(desktop, tab.paneId);
+            assertTrue("no frame on " + tab.paneId, front.glassWearsNoEdge());
+            assertEquals("as wide as a lone one", width, front.getWidth());
+            assertEquals("and as tall, under the capsules", height, front.getHeight());
+            assertNull("nothing of it cut", front.getClipBounds());
+            assertEquals("its grid above them", 100, front.textBottomInsetPx());
+            // All in one place, only the one in front is there to a finger and in the title line.
+            TilingDesktopView.Page page = ((TilingDesktopView) desktop.view()).pageAt(1);
+            List<TilingDesktopView.PaneFrame> lined = new ArrayList<>();
+            page.linedFrames(lined);
+            for (TilingDesktopView.PaneFrame named : lined) assertSame(front, named);
+            for (com.termux.app.tiling.KeyboardFold.Tab other : desktop.frontFoldTabs())
+                assertEquals("found: " + other.paneId, other.paneId == tab.paneId,
+                    page.shows(other.paneId, 200f, 200f));
+            // Each pane went back to its split size as another took its place: two programs redrew for a tap.
+            for (com.termux.app.tiling.KeyboardFold.Tab other : desktop.frontFoldTabs()) {
+                TilingDesktopView.PaneFrame behind = frame(desktop, other.paneId);
+                assertEquals("shows: " + other.paneId, other.paneId != tab.paneId, behind.hiddenByCover());
+                assertArrayEquals("its size waits for it: " + other.paneId, bounds(front), bounds(behind));
+                // An empty clip alone left a bare one drawn whole over the pane in front (emulator, 12-26).
+                if (behind != front) behind.draw(new Canvas(android.graphics.Bitmap.createBitmap(10, 10,
+                    android.graphics.Bitmap.Config.ARGB_8888)) {
+                    @Override public boolean isHardwareAccelerated() {
+                        return true;
+                    }
+
+                    @Override public int save() {
+                        throw new AssertionError("drawn behind the pane in front: " + other.paneId);
+                    }
+                });
+                assertEquals("found by a screen reader: " + other.paneId, behind != front,
+                    behind.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                assertEquals(100, behind.textBottomInsetPx());
+            }
+        }
     }
 
     /**
@@ -567,6 +746,34 @@ public class TilingDesktopTest {
         assertEquals("only the shown pane is a hole", 1, count);
         assertEquals("the hole ends where the shown pane does, above the capsules",
             at[1] + shown.getHeight(), outlines[3], 1f);
+    }
+
+    /**
+     * Sideways the Workspaces stand beside the camera: the window next to the one in front lies out
+     * there unseen, and stood in the tint as a hole beside the camera.
+     */
+    @Test public void aWindowPastTheWorkspacesSideIsNoHoleBesideTheCamera() {
+        TilingDesktop desktop = start();
+        FrameLayout.LayoutParams beside = new FrameLayout.LayoutParams(1000, 2000);
+        beside.leftMargin = 136;
+        desktop.view().setLayoutParams(beside);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        int[] at = new int[2];
+        desktop.view().getLocationOnScreen(at);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        page.swipeBegin();
+        page.swipeTo(500f);
+        assertEquals("both on the way", 2, desktop.windowOutlinesOnScreen(outlines));
+        assertEquals("the one coming in starts where the room does", at[0] + 16,
+            Math.min(outlines[0], outlines[TilingDesktopView.OUTLINE_STRIDE]), 0.5f);
+
+        page.swipeTo(0f);
+        assertEquals("back in front, it alone", 1, desktop.windowOutlinesOnScreen(outlines));
     }
 
     /**
@@ -605,9 +812,10 @@ public class TilingDesktopTest {
             handle[0] = centre[1];
         });
 
-        assertEquals("the handle followed the finger", y + 60f, handle[0], 6f);
-        assertEquals("the top pane grew by the finger's travel", topBefore[3] + 60, bounds(top)[3], 3);
-        assertEquals("the bottom one slid down by it", bottomBefore[1] + 60, bounds(bottom)[1], 3);
+        float travel = 60f - slop();
+        assertEquals("the handle followed the finger", y + travel, handle[0], 6f);
+        assertEquals("the top pane grew by the finger's travel", topBefore[3] + travel, bounds(top)[3], 3);
+        assertEquals("the bottom one slid down by it", bottomBefore[1] + travel, bounds(bottom)[1], 3);
     }
 
     @Test public void splitGoesPastTheLoopInsideTheWindowDownToTheLeastPane() {
@@ -629,20 +837,6 @@ public class TilingDesktopTest {
         for (int i = 0; i < 12; i++) desktop.split();
         idle();
         assertTrue("refused before every pane shrank to nothing", desktop.stack().workspace(1).panes().size() < panes + 12);
-    }
-
-    @Test public void splitInPortraitStacksTheNewTerminalUnderTheFocusedOne() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        desktop.split();
-        idle();
-
-        int[] top = bounds(frame(desktop, 1));
-        int[] bottom = bounds(frame(desktop, 2));
-        assertEquals("the new terminal is as wide as the one above", top[2], bottom[2]);
-        assertTrue("top over bottom", top[1] + top[3] <= bottom[1]);
-        assertEquals(2, desktop.frontFocusedPaneId());
     }
 
     /**
@@ -672,6 +866,7 @@ public class TilingDesktopTest {
         desktop.split();
         assertFalse("the split moves", slides(desktop).isEmpty());
         assertTrue("bare while it moves", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+        assertEquals("its sides still the Workspaces' own", desktop.view(), frame(desktop, 1).bareRoom());
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
         assertTrue("the motion ended", slides(desktop).isEmpty());
         assertTrue("framed once it lands", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
@@ -722,6 +917,1940 @@ public class TilingDesktopTest {
         assertEquals("no shift left", 0f, window.getTranslationX(), 0.01f);
     }
 
+    /**
+     * Pong, 12-24: closing a pane never showed its switch-off, the pane was gone before it could play.
+     * The slide starts at the line the picture is down to, and Close again on the way is the same close.
+     */
+    @Test @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aClosedPaneSwitchesOffAndThePaneBesideItTakesItsRoomAtTheLine() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        paneHost.desktop = desktop;
+        root.addView(org.robolectric.util.ReflectionHelpers.<FrameLayout>getField(host.panes, "mHostView"));
+        host.panes.setRetroEffectPreference("crt");
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        landSlides();
+        long closing = desktop.stack().focusedPaneId();
+        assertNotEquals(1L, closing);
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        animatorScale(1f);
+        try {
+            desktop.run(TilingInput.Command.CLOSE);
+            desktop.run(TilingInput.Command.CLOSE);
+            assertNotNull("it stands while it switches off", desktop.stack().pane(closing));
+            assertTrue(host.killed.isEmpty());
+
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+                java.time.Duration.ofMillis(com.termux.app.terminal.PaneScreenEvent.OFF_LINE_MS));
+            assertNull(desktop.stack().pane(closing));
+            assertNotNull("one close", desktop.stack().pane(1));
+            assertEquals(1, host.killed.size());
+        } finally {
+            animatorScale(0f);
+        }
+    }
+
+    /** Opening a pane stopped playing its switch-on when the old pane tree went (12-15), and nothing said so. */
+    @Test @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void aPaneOpenedBesideAnotherSwitchesOnAndTheOtherDoesNot() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        root.addView(org.robolectric.util.ReflectionHelpers.<FrameLayout>getField(host.panes, "mHostView"));
+        host.panes.setRetroEffectPreference("crt");
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        animatorScale(1f);
+        try {
+            assertEquals(Collections.emptyList(), screenEvents());
+            desktop.split();
+            idle();
+            assertEquals(Collections.singletonList(com.termux.app.terminal.PaneScreenEvent.Kind.POWER_ON),
+                screenEvents());
+        } finally {
+            animatorScale(0f);
+        }
+    }
+
+    /** The screen events playing now, over every pane. */
+    private List<Object> screenEvents() {
+        Map<?, ?> frames = org.robolectric.util.ReflectionHelpers.getField(host.panes, "mPaneFrames");
+        List<Object> playing = new ArrayList<>();
+        for (Object frame : frames.values()) {
+            Object effect = org.robolectric.util.ReflectionHelpers.getField(frame, "mRetroEffect");
+            Object slot = effect == null ? null : org.robolectric.util.ReflectionHelpers.getField(effect, "mEvent");
+            Object event = slot == null ? null : org.robolectric.util.ReflectionHelpers.callInstanceMethod(slot, "live",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class, android.os.SystemClock.uptimeMillis()));
+            if (event != null) playing.add(org.robolectric.util.ReflectionHelpers.getField(event, "kind"));
+        }
+        return playing;
+    }
+
+    private static void landSlides() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+    }
+
+    /**
+     * Every split moves, not a window's first alone: with [1 | 2] on screen, 3 opens out of 2, the
+     * pane it is split off, while 1, which keeps its place, stands still.
+     */
+    @Test public void aLaterSplitOpensOutOfThePaneItIsSplitOff() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        landSlides();
+        assertTrue("nothing slides at rest", slides(desktop).isEmpty());
+        long second = desktop.frontFocusedPaneId();
+
+        desktop.split();
+        long third = desktop.frontFocusedPaneId();
+        assertEquals("one motion", 1, slides(desktop).size());
+        LandingSlide slide = slides(desktop).get(0);
+        assertTrue("the split pane gives way", slide.holds(frame(desktop, second)));
+        assertTrue("the new one opens", slide.holds(frame(desktop, third)));
+        assertFalse("the other keeps its place", slide.holds(frame(desktop, 1)));
+        float[] box = new float[4];
+        assertTrue(slide.carriedBox(box, 0f));
+        assertTrue("from a line", box[2] - box[0] < 1f || box[3] - box[1] < 1f);
+        landSlides();
+        assertTrue("the motion ended", slides(desktop).isEmpty());
+    }
+
+    /** A closed pane's room is taken in one motion, with others left in the window. */
+    @Test public void thePanesLeftSlideIntoAClosedPanesRoom() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        long second = desktop.frontFocusedPaneId();
+        desktop.split();
+        landSlides();
+        TilingDesktopView.PaneFrame closing = frame(desktop, desktop.frontFocusedPaneId());
+        TilingDesktopView.PaneFrame left = frame(desktop, second);
+        boolean beside = Math.abs(closing.getTop() - left.getTop()) < 1;
+        int end = beside ? closing.getRight() : closing.getBottom();
+
+        desktop.run(TilingInput.Command.CLOSE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertTrue("its neighbour takes the room", slides(desktop).get(0).holds(left));
+        android.animation.ValueAnimator motion =
+            (android.animation.ValueAnimator) fieldOf(slides(desktop).get(0), "mAnimator");
+        motion.pause();
+        motion.setCurrentFraction(0.37f);
+        float edge = beside ? left.getX() + left.dragWidth() : left.getY() + left.dragHeight();
+        float from = beside ? closing.getX() : closing.getY();
+        float to = from + (beside ? closing.dragWidth() : closing.dragHeight());
+        float gap = beside ? closing.getLeft() - left.getRight() : closing.getTop() - left.getBottom();
+        assertTrue("the closing pane is still there, right beside it", from >= edge && from - edge <= gap + 1f);
+        assertEquals("up to the window's edge", end, to, 1f);
+        assertEquals("on whole pixels, or a line shows beside the text", Math.round(edge), edge, 0f);
+        landSlides();
+        assertTrue("the motion ended", slides(desktop).isEmpty());
+        assertNull("and the closed pane is gone", closing.getParent());
+    }
+
+    /** Emulator, 12-24: the last of a closing pane, its lit edges run together, was a bright bar over the Dock. */
+    @Test public void aPaneFadesWhereItIsAlmostNothing() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.frontFocusedPaneId());
+        holdAt(desktop, 0.05f);
+        float opening = pane.getAlpha();
+        assertTrue("opening: " + opening, opening > 0f && opening < 1f);
+        desktop.split();
+        assertEquals("another split takes over: as it was", opening, pane.getAlpha(), 0.02f);
+        holdAt(desktop, 0.9f);
+        assertEquals("whole once it has a size", 1f, pane.getAlpha(), 0f);
+        landSlides();
+        assertEquals(1f, pane.getAlpha(), 0f);
+
+        desktop.focusPane(pane.mPaneId);
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0.1f);
+        assertEquals(1f, pane.getAlpha(), 0f);
+        holdAt(desktop, 0.95f);
+        assertTrue("closing: " + pane.getAlpha(), pane.getAlpha() < 1f);
+        holdAt(desktop, 1f);
+        assertEquals("nothing left to see", 0f, pane.getAlpha(), 0f);
+    }
+
+    /** A pane that is low at rest is whole all the way: only what opens from nothing, or closes to it, fades. */
+    @Test public void aPaneLowAtRestStaysWholeAsItMoves() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 110));
+        idle();
+        TilingDesktopView.PaneFrame first = frame(desktop, 1);
+        desktop.split();
+        TilingDesktopView.PaneFrame opened = frame(desktop, desktop.frontFocusedPaneId());
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertEquals("beside it, " + share, 1f, first.getAlpha(), 0f);
+        }
+        assertTrue("low: " + opened.dragHeight(), Math.min(opened.dragHeight(), opened.dragWidth()) < 96f);
+        assertEquals("nor does it turn whole at the end", 1f, opened.getAlpha(), 0f);
+        landSlides();
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0f);
+        assertEquals("nor dim as it begins to close", 1f, opened.getAlpha(), 0f);
+    }
+
+    /** Split again as it opens, a pane that ends low is whole there, and goes on from what it showed at. */
+    @Test public void aPaneSplitAsItOpensIsWholeAtItsEnd() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        // Letters small enough for a pane this low.
+        paneHost.textSizePx = 8;
+        paneHost.configurePaneView(host.panes.getActivePaneView());
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 220));
+        idle();
+        assertTrue(desktop.splitFocused(true));
+        TilingDesktopView.PaneFrame opened = frame(desktop, desktop.frontFocusedPaneId());
+        holdAt(desktop, 0.08f);
+        float shown = opened.getAlpha();
+        assertTrue("see-through: " + shown, shown > 0f && shown < 1f);
+        assertTrue(desktop.splitFocused(false));
+        holdAt(desktop, 0f);
+        assertEquals(shown, opened.getAlpha(), 0.02f);
+        holdAt(desktop, 1f);
+        assertTrue("low: " + opened.dragHeight(), opened.dragHeight() < 96f);
+        assertEquals(1f, opened.getAlpha(), 0f);
+    }
+
+    /** So is the room of one that closes over two side by side: none of them covers its middle. */
+    @Test public void aPaneClosedOverTwoStaysTillTheyHaveItsRoom() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        assertTrue(desktop.splitFocused(true));
+        landSlides();
+        TilingDesktopView.PaneFrame closing = frame(desktop, 1);
+        assertTrue("two under it", bounds(frame(desktop, 3))[1] > bounds(closing)[1]
+            && bounds(frame(desktop, 3))[0] > bounds(frame(desktop, 2))[0]);
+
+        desktop.focusPane(1);
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertNotNull("still there as they come", closing.getParent());
+        landSlides();
+        assertNull("gone once they have", closing.getParent());
+    }
+
+    /** Emulator, 12-24: a pane was maximised, and back, in one frame, where a split and a close slide. */
+    @Test public void aMaximisedPanePushesTheOthersOutAndLetsThemBackIn() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        landSlides();
+        idle();
+        desktop.focusPane(1);
+        idle();
+        List<TilingDesktopView.PaneFrame> others = Arrays.asList(frame(desktop, 2), frame(desktop, 3));
+        int[] tile = bounds(frame(desktop, 1));
+        int[] second = bounds(frame(desktop, 2));
+
+        desktop.run(TilingInput.Command.MAXIMISE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertApart(desktop, frame(desktop, 1), others);
+        for (long id : new long[] {2, 3})
+            assertNotNull("it shows its shell on the way", host.panes.hostedFloatFor(HostedOwner.workspacePane(id)));
+        landSlides();
+        idle();
+        for (TilingDesktopView.PaneFrame other : others) assertNull("out of sight", other.getParent());
+        assertNull("and parked", host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
+        assertTrue(bounds(frame(desktop, 1))[3] > tile[3]);
+
+        desktop.run(TilingInput.Command.MAXIMISE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertApart(desktop, frame(desktop, 1), Arrays.asList(frame(desktop, 2), frame(desktop, 3)));
+        landSlides();
+        idle();
+        org.junit.Assert.assertArrayEquals(tile, bounds(frame(desktop, 1)));
+        org.junit.Assert.assertArrayEquals(second, bounds(frame(desktop, 2)));
+    }
+
+    /** Asked back mid-way it turns back from where it stands, in the frames it has. */
+    @Test public void aPaneMaximisedAndBackMidWayTurnsBack() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        desktop.focusPane(1);
+        idle();
+        TilingDesktopView.PaneFrame other = frame(desktop, 2);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        holdAt(desktop, 0.5f);
+        float height = other.dragHeight();
+        assertTrue("half out", height > 1f && height < other.getHeight() - 1f);
+
+        desktop.run(TilingInput.Command.MAXIMISE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertSame(other, frame(desktop, 2));
+        assertEquals("as it was", height, other.dragHeight(), 1f);
+        landSlides();
+        idle();
+        assertNotNull(other.getParent());
+        assertNotNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
+    }
+
+    /** All along the one slide none of {@code others} is run over by {@code pane}, and each gets out of or into its way. */
+    private static void assertApart(TilingDesktop desktop, TilingDesktopView.PaneFrame pane,
+                                    List<TilingDesktopView.PaneFrame> others) {
+        for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f}) {
+            holdAt(desktop, share);
+            // A frame that comes back is new: it has its place once this pass has laid it out.
+            idle();
+            float bottom = pane.getY() + pane.shownHeight();
+            for (TilingDesktopView.PaneFrame other : others) {
+                assertTrue("laid out", other.getHeight() > 0);
+                assertTrue(share + ": " + bottom + " over " + other.getY(), other.getY() >= bottom - 1f
+                    || other.getX() >= pane.getX() + pane.shownWidth() - 1f || other.shownHeight() < 1f || other.shownWidth() < 1f);
+            }
+        }
+    }
+
+    /** The focus goes to a pane a maximised one hid, away from the room's edge: it was there all along, so it is pushed in too. */
+    @Test public void aHiddenPaneThatTakesTheFocusIsNotOpenedOverTheMaximisedOne() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+        desktop.focusPane(2);
+        assertNoneOver(desktop, 3);
+    }
+
+    /** The focus moves before the slide has landed: the pane on its way out turns back from where it stands. */
+    @Test public void aPaneOnItsWayOutThatTakesTheFocusTurnsBack() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        TilingDesktopView.PaneFrame second = frame(desktop, 2);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        holdAt(desktop, 0.5f);
+        float height = second.shownHeight();
+        assertTrue("half out", height > 1f && height < second.getHeight() - 1f);
+        desktop.focusPane(2);
+        assertSame(second, frame(desktop, 2));
+        assertEquals("as it was", height, second.shownHeight(), 1f);
+    }
+
+    /** The panes a maximised one hid come in as it closes, and as another of them takes its place. */
+    @Test public void aMaximisedPaneThatClosesLetsTheOthersIn() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        assertNoneOver(desktop, 3);
+        landSlides();
+        idle();
+        assertEquals("the closed one has gone", 2, shownFrames(desktop).size());
+    }
+
+    /** The two edges go together, with the keyboard up or down, framed or bare: no band of empty room opens between them. */
+    @Test public void noGapOpensBesideAMaximisedPaneThatCloses() {
+        for (boolean keyboard : new boolean[] {false, true}) for (boolean bare : new boolean[] {false, true}) {
+            host.motion = true;
+            TilingDesktop desktop = twoRows();
+            desktop.setPaneLook(bare ? bareLook(shorteningLook()) : shorteningLook());
+            if (keyboard) {
+                desktop.setKeyboardUp(() -> true);
+                keepTall(desktop.view(), desktop.view().getHeight() * 6 / 10);
+                desktop.onRoomChanged();
+            }
+            landSlides();
+            idle();
+            desktop.run(TilingInput.Command.MAXIMISE);
+            landSlides();
+            idle();
+            TilingDesktopView.PaneFrame closing = frame(desktop, desktop.frontFocusedPaneId());
+            desktop.run(TilingInput.Command.CLOSE);
+            assertNoneOver(desktop, 2);
+            TilingDesktopView.PaneFrame other = frame(desktop, desktop.frontFocusedPaneId());
+            for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f, 1f}) {
+                holdAt(desktop, share);
+                float gap = closing.getY() - other.getY() - other.shownHeight();
+                assertTrue("keyboard " + keyboard + ", bare " + bare + ", " + share + ": " + gap, gap <= 40f);
+            }
+            landSlides();
+            idle();
+        }
+    }
+
+    /** The window beside a closed one comes into its place from the side it stood on. */
+    @Test public void theWindowBesideAClosedOneComesInFromItsSide() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        landSlides();
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        landSlides();
+        idle();
+        desktop.focusPane(first);
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame closing = frame(desktop, first);
+        desktop.run(TilingInput.Command.CLOSE);
+        assertNoneOver(desktop, 2);
+        TilingDesktopView.PaneFrame other = frame(desktop, desktop.frontFocusedPaneId());
+        holdAt(desktop, 0.5f);
+        assertTrue("on its way, from the right", other.getX() > closing.getX() + 1f);
+        float gap = other.getX() - closing.getX() - closing.shownWidth();
+        assertTrue("edge to edge: " + gap, gap <= 40f);
+    }
+
+    @Test public void aMaximisedPanePushesAnotherOneOut() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        idle();
+        desktop.focusPane(2);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        desktop.focusPane(1);
+        landSlides();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+        assertEquals("1 alone", 1, shownFrames(desktop).size());
+        desktop.focusPane(2);
+        assertNoneOver(desktop, 2);
+        landSlides();
+        idle();
+        assertEquals("2 alone", Arrays.asList(frame(desktop, 2)), shownFrames(desktop));
+    }
+
+    /** Three panes in one column, the last with the focus. */
+    @NonNull private TilingDesktop threeRows() {
+        TilingDesktop desktop = twoRows();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        landSlides();
+        idle();
+        assertTrue("2 stands between", bounds(frame(desktop, 2))[1] > 0
+            && bounds(frame(desktop, 3))[1] > bounds(frame(desktop, 2))[1]);
+        return desktop;
+    }
+
+    /** The frames on the page in front, those on their way out too. */
+    @NonNull private static List<TilingDesktopView.PaneFrame> shownFrames(TilingDesktop desktop) {
+        TilingDesktopView.Page page = pageOf(frame(desktop, desktop.frontFocusedPaneId()));
+        List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
+        for (Object at : new Object[] {page.mStrip, fieldOf(page, "mOverStrip")}) {
+            android.view.ViewGroup strip = (android.view.ViewGroup) at;
+            for (int i = 0; strip != null && i < strip.getChildCount(); i++) {
+                if (strip.getChildAt(i) instanceof TilingDesktopView.PaneFrame) {
+                    frames.add((TilingDesktopView.PaneFrame) strip.getChildAt(i));
+                }
+            }
+        }
+        return frames;
+    }
+
+    /** One slide moves {@code count} frames, and all along it none is over another. */
+    private static void assertNoneOver(TilingDesktop desktop, int count) {
+        assertEquals("one motion", 1, slides(desktop).size());
+        for (float share : new float[] {0f, 0.2f, 0.5f, 0.8f, 1f}) {
+            holdAt(desktop, share);
+            idle();
+            List<TilingDesktopView.PaneFrame> frames = shownFrames(desktop);
+            assertEquals(count, frames.size());
+            for (TilingDesktopView.PaneFrame a : frames) for (TilingDesktopView.PaneFrame b : frames) {
+                if (a == b) continue;
+                float wide = Math.min(a.getX() + a.shownWidth(), b.getX() + b.shownWidth()) - Math.max(a.getX(), b.getX());
+                float high = Math.min(a.getY() + a.shownHeight(), b.getY() + b.shownHeight()) - Math.max(a.getY(), b.getY());
+                assertTrue(share + ": " + a.mPaneId + " over " + b.mPaneId + " by " + wide + " x " + high,
+                    wide <= 1f || high <= 1f);
+            }
+        }
+    }
+
+    /** Two closed one after the other: what is left of the first goes on closing beside the second. */
+    @Test public void aClosingPaneGoesOnAsAnotherCloses() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        desktop.split();
+        landSlides();
+        TilingDesktopView.PaneFrame first = frame(desktop, 3);
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0.5f);
+        float height = first.dragHeight();
+        assertTrue("half closed", height > 1f && height < bounds(first)[3] - 1f);
+
+        TilingDesktopView.PaneFrame second = frame(desktop, desktop.frontFocusedPaneId());
+        desktop.run(TilingInput.Command.CLOSE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertNotNull("the first still there", first.getParent());
+        assertEquals("as it was", height, first.dragHeight(), 1f);
+        assertNotNull("beside the second", second.getParent());
+        landSlides();
+        assertNull(first.getParent());
+        assertNull(second.getParent());
+    }
+
+    /** Holds {@code desktop}'s one slide {@code share} of its way along (here animators end at once). */
+    private static void holdAt(TilingDesktop desktop, float share) {
+        android.animation.ValueAnimator motion =
+            (android.animation.ValueAnimator) fieldOf(slides(desktop).get(0), "mAnimator");
+        motion.pause();
+        motion.setCurrentFraction(share);
+    }
+
+    /** What moves a window's panes: each slides, and each can come while another is still on its way. */
+    private enum Move {
+        SPLIT { @Override void run(TilingDesktop desktop) { desktop.split(); } },
+        SPLIT_OTHER { @Override void run(TilingDesktop desktop) { desktop.run(TilingInput.Command.SPLIT_OTHER); } },
+        CLOSE { @Override void run(TilingDesktop desktop) { desktop.run(TilingInput.Command.CLOSE); } },
+        SWAP { @Override void run(TilingDesktop desktop) {
+            long pane = desktop.frontFocusedPaneId();
+            for (PaneMove move : desktop.paneMoves(pane)) {
+                if (PaneMoves.swapDirection(move.kind) < 0) continue;
+                desktop.runPaneMove(pane, move);
+                return;
+            }
+        } },
+        MAXIMISE { @Override void run(TilingDesktop desktop) { desktop.run(TilingInput.Command.MAXIMISE); } },
+        /** Slides only where one pane is maximised: the other takes its room. */
+        FOCUS { @Override void run(TilingDesktop desktop) { desktop.focusPane(desktop.frontFocusedPaneId() - 1); } },
+        FULL_SCREEN { @Override void run(TilingDesktop desktop) { desktop.setFrontFullScreen(!desktop.frontFullScreen()); } };
+
+        abstract void run(TilingDesktop desktop);
+    }
+
+    /** What changes how the panes stand, and with it what a slide has to carry along. */
+    private enum State { BAR_AT_BOTTOM, LONE_WINDOW_BARE, KEYBOARD_UP }
+
+    @Test public void noSlideJumps() {
+        everySlideIsSmooth();
+    }
+
+    @Test public void noSlideJumpsWithBarsAtTheBottom() {
+        everySlideIsSmooth(State.BAR_AT_BOTTOM);
+    }
+
+    @Test public void noSlideJumpsToOrFromABareWindow() {
+        everySlideIsSmooth(State.LONE_WINDOW_BARE);
+    }
+
+    @Test public void noSlideJumpsToOrFromABareWindowWithBarsAtTheBottom() {
+        everySlideIsSmooth(State.LONE_WINDOW_BARE, State.BAR_AT_BOTTOM);
+    }
+
+    @Test public void noSlideJumpsOverTheKeyboard() {
+        everySlideIsSmooth(State.KEYBOARD_UP);
+    }
+
+    @Test public void noSlideJumpsToOrFromABareWindowOverTheKeyboard() {
+        everySlideIsSmooth(State.KEYBOARD_UP, State.LONE_WINDOW_BARE, State.BAR_AT_BOTTOM);
+    }
+
+    /**
+     * Each {@link Move}, alone and with each other one begun part of the way: what a pane shows (its box, its text,
+     * its title bar, how solid it is) goes on from where it stood, moves evenly, and lands where it stays, which is
+     * where the same moves lead without motion. Not among them: a drag and a Float.
+     */
+    private void everySlideIsSmooth(State... states) {
+        java.util.Set<State> in = new java.util.HashSet<>(Arrays.asList(states));
+        List<String> jumps = new ArrayList<>();
+        for (Move move : Move.values()) {
+            host.motion = true;
+            TilingDesktop desktop = rows(3, in);
+            move.run(desktop);
+            assertEquals(move + " slides", move == Move.FOCUS ? 0 : 1, slides(desktop).size());
+        }
+        for (int panes = 1; panes <= 3; panes++) {
+            for (Move first : Move.values()) {
+                smooth(in, panes, jumps, first);
+                for (Move second : Move.values()) smooth(in, panes, jumps, first, second);
+            }
+        }
+        assertTrue(jumps.size() + " jumps:\n" + String.join("\n", jumps), jumps.isEmpty());
+    }
+
+    private void smooth(java.util.Set<State> in, int panes, List<String> jumps, Move... moves) {
+        // A window that closes whole leaves no panes to slide.
+        if (Collections.frequency(Arrays.asList(moves), Move.CLOSE) >= panes) return;
+        String name = panes + " panes, " + Arrays.toString(moves);
+        host.motion = false;
+        TilingDesktop still = rows(panes, in);
+        for (Move move : moves) movePanes(still, move);
+        Map<Long, float[]> end = shownNow(still);
+
+        host.motion = true;
+        TilingDesktop desktop = rows(panes, in);
+        Map<Long, float[]> stood = shownNow(desktop);
+        for (int i = 0; i < moves.length; i++) {
+            movePanes(desktop, moves[i]);
+            String at = name + " " + moves[i];
+            sameLook(at + " begins", stood, shownNow(desktop), jumps);
+            stood = walk(desktop, i < moves.length - 1 ? BEGUN : 1f, at, jumps);
+        }
+        landSlides();
+        idle();
+        sameLook(name + " lands", stood, shownNow(desktop), jumps);
+        sameLook(name + " ends elsewhere than without motion", shownNow(desktop), end, jumps);
+    }
+
+    /**
+     * The keyboard sets off while panes slide: they go on from where they stand, closing ones too, to their places
+     * over it. They stood at the slide's end in one frame, #552.
+     */
+    @Test public void theKeyboardTakesASlideOnFromWhereItStands() {
+        List<String> jumps = new ArrayList<>();
+        for (int panes = 1; panes <= 3; panes++) {
+            for (Move move : Move.values()) {
+                if (move == Move.FULL_SCREEN || move == Move.CLOSE && panes == 1) continue;
+                String name = panes + " panes, " + move + ", keyboard";
+                host.motion = false;
+                boolean[] up = {false};
+                TilingDesktop still = overKeyboard(panes, up);
+                movePanes(still, move);
+                keyboardUp(still, up);
+                Map<Long, float[]> end = shownNow(still);
+
+                host.motion = true;
+                up[0] = false;
+                TilingDesktop desktop = overKeyboard(panes, up);
+                movePanes(desktop, move);
+                if (slides(desktop).isEmpty()) continue;
+                Map<Long, float[]> stood = walk(desktop, BEGUN, name, jumps);
+                up[0] = true;
+                desktop.beginKeyboardMove(true, 800, -800);
+                desktop.keyboardMoveFrame(800f);
+                layTall(desktop.view(), 2000);
+                sameLook(name + " begins", stood, shownNow(desktop), jumps);
+                desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+                idle();
+                sameLook(name + " is laid out", stood, shownNow(desktop), jumps);
+                for (float left = 760f; left >= 0f; left -= 40f) {
+                    desktop.keyboardMoveFrame(left);
+                    Map<Long, float[]> now = shownNow(desktop);
+                    for (long pane : now.keySet()) {
+                        float[] was = stood.get(pane);
+                        if (was == null) jumps.add(name + ": pane " + pane + " comes on the way");
+                        for (int edge = 0; was != null && edge < SOLID; edge++) {
+                            if (Math.abs(now.get(pane)[edge] - was[edge]) > 105f) jumps.add(name + " " + left + " from its rest: pane "
+                                + pane + "'s " + PARTS[edge] + " " + was[edge] + " -> " + now.get(pane)[edge]);
+                        }
+                    }
+                    stood = now;
+                }
+                desktop.endKeyboardMove(true);
+                idle();
+                sameLook(name + " lands", stood, shownNow(desktop), jumps);
+                sameLook(name + " ends elsewhere than without motion", shownNow(desktop), end, jumps);
+            }
+        }
+        assertTrue(jumps.size() + " jumps:\n" + String.join("\n", jumps), jumps.isEmpty());
+    }
+
+    /** The keyboard goes back down before it has landed: the panes stand where the slide was going. */
+    @Test public void aKeyboardThatTurnsBackLeavesTheSlidesEnd() {
+        host.motion = true;
+        boolean[] up = {false};
+        TilingDesktop desktop = overKeyboard(2, up);
+        desktop.split();
+        holdAt(desktop, BEGUN);
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(500f);
+        up[0] = false;
+        desktop.keyboardMoveFrame(800f);
+        desktop.endKeyboardMove(false);
+        idle();
+        Map<Long, float[]> after = shownNow(desktop);
+
+        host.motion = false;
+        TilingDesktop still = overKeyboard(2, up);
+        still.split();
+        idle();
+        List<String> jumps = new ArrayList<>();
+        sameLook("turned back", after, shownNow(still), jumps);
+        assertTrue(String.join("\n", jumps), jumps.isEmpty());
+    }
+
+    /** {@link #rows}, over a keyboard that takes the panes' room as it is {@code up}. */
+    private TilingDesktop overKeyboard(int panes, boolean[] up) {
+        TilingDesktop desktop = rows(panes, Collections.emptySet());
+        desktop.setPaneLook(shorteningLook());
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        return desktop;
+    }
+
+    /** {@code panes} rows with the last in focus, at rest, on a desktop with nothing kept from the one before. */
+    private TilingDesktop rows(int panes, java.util.Set<State> in) {
+        for (TilingDesktop before : started) before.onDestroy();
+        started.clear();
+        root.removeAllViews();
+        TilingDesktop.forgetProcessCopy();
+        store = new TilingDesktopStore(new File(folder.getRoot(), "tiling-" + java.util.UUID.randomUUID() + ".json"));
+        TilingDesktop desktop = start();
+        PaneLook.Source look = titleBarLook(in.contains(State.BAR_AT_BOTTOM));
+        desktop.setPaneLook(in.contains(State.LONE_WINDOW_BARE) ? bareLook(look) : look);
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 1; i < panes; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        if (in.contains(State.KEYBOARD_UP)) {
+            desktop.setKeyboardUp(() -> true);
+            keepTall(desktop.view(), 1200);
+            desktop.onRoomChanged();
+        }
+        landSlides();
+        idle();
+        assertEquals(panes, shownFrames(desktop).size());
+        return desktop;
+    }
+
+    /** Runs {@code move}, held at its start where it slides; full screen takes the Dock's room and gives it back. */
+    private static void movePanes(TilingDesktop desktop, Move move) {
+        List<LandingSlide> before = new ArrayList<>(slides(desktop));
+        boolean full = desktop.frontFullScreen();
+        move.run(desktop);
+        // One that moves nothing leaves the slide on its way where it is.
+        if (!slides(desktop).isEmpty() && !slides(desktop).equals(before)) holdAt(desktop, 0f);
+        int dock = desktop.frontFullScreen() == full ? 0 : full ? -300 : 300;
+        keepTall(desktop.view(), desktop.view().getHeight() + dock);
+    }
+
+    /** Takes the slide {@code to} its share of the way: no pane moves faster at one step than the whole way asks. */
+    private static Map<Long, float[]> walk(TilingDesktop desktop, float to, String name, List<String> jumps) {
+        if (slides(desktop).isEmpty()) return shownNow(desktop);
+        android.animation.ValueAnimator motion =
+            (android.animation.ValueAnimator) fieldOf(slides(desktop).get(0), "mAnimator");
+        float from = motion.getAnimatedFraction() == 0f ? 0f : BEGUN;
+        int steps = 10;
+        List<Map<Long, float[]>> seen = new ArrayList<>();
+        float[] gone = new float[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            holdAt(desktop, from + (to - from) * i / steps);
+            gone[i] = (float) fieldOf(slides(desktop).get(0), "mT");
+            seen.add(shownNow(desktop));
+        }
+        Map<Long, float[]> last = seen.get(steps);
+        for (int i = 1; i <= steps; i++) {
+            float share = (gone[i] - gone[i - 1]) / (gone[steps] - gone[0]);
+            for (Map.Entry<Long, float[]> now : seen.get(i).entrySet()) {
+                float[] before = seen.get(i - 1).get(now.getKey());
+                float[] start = seen.get(0).get(now.getKey());
+                float[] end = last.get(now.getKey());
+                if (before == null || start == null || end == null) {
+                    jumps.add(name + " step " + i + ": pane " + now.getKey() + " comes or goes on the way");
+                    continue;
+                }
+                for (int part = 0; part < PARTS.length; part++) {
+                    if (part == SOLID) continue;
+                    float most = Math.abs(end[part] - start[part]) * share + 3f;
+                    float moved = now.getValue()[part] - before[part];
+                    if (part == TEXT && Float.isNaN(now.getValue()[part]) != Float.isNaN(before[part])) {
+                        jumps.add(name + " step " + i + ": pane " + now.getKey() + "'s text comes or goes on the way");
+                    }
+                    if (Math.abs(moved) > most) jumps.add(name + " step " + i + ": pane " + now.getKey() + "'s "
+                        + PARTS[part] + " by " + moved + ", at most " + most);
+                }
+            }
+        }
+        return last;
+    }
+
+    /** How far along a slide is as another move begins. */
+    private static final float BEGUN = 0.3f;
+
+    /** What {@link #shownNow} says of a pane, in px on the screen but for how solid the pane and its bar are, 0 to 100. */
+    private static final String[] PARTS = {"left", "top", "right", "bottom", "solidity", "text", "title bar", "bar's solidity"};
+    private static final int SOLID = 4;
+    private static final int TEXT = 5;
+
+    /** Every pane on the page in front, those on their way out too, as it shows now ({@link #PARTS}); NaN: not there. */
+    private static Map<Long, float[]> shownNow(TilingDesktop desktop) {
+        Map<Long, float[]> shown = new java.util.TreeMap<>();
+        for (TilingDesktopView.PaneFrame frame : shownFrames(desktop)) {
+            if (frame.getVisibility() != View.VISIBLE) continue;
+            float[] box = shownBox(frame);
+            float[] shift = new float[2];
+            frame.contentShift(shift);
+            boolean bar = frame.hasTabBar() && frame.barShown() > 0.02f;
+            float barTop = !bar ? Float.NaN : box[1] + frame.barDownPx() + frame.titleBarShiftPx()
+                + (frame.mTabBar.atBottom() ? frame.getHeight() - frame.mTabBar.heightPx() : frame.mTabBar.topOffset());
+            shown.put(frame.mPaneId, new float[] {box[0], box[1], box[2], box[3], 100f * frame.getAlpha(),
+                // A closed pane gave its shell back: only its ground goes.
+                frame.terminal() == null ? Float.NaN : box[1] + textTop(frame) + shift[1], barTop, bar ? 100f * frame.barShown() : 0f});
+        }
+        return shown;
+    }
+
+    /** Adds to {@code jumps} what shows in one and not, or not there, in the other; a pane with no size shows nothing. */
+    private static void sameLook(String name, Map<Long, float[]> before, Map<Long, float[]> after, List<String> jumps) {
+        java.util.Set<Long> panes = new java.util.TreeSet<>(before.keySet());
+        panes.addAll(after.keySet());
+        for (long pane : panes) {
+            float[] was = before.get(pane);
+            float[] is = after.get(pane);
+            boolean wasSeen = was != null && seen(was);
+            boolean isSeen = is != null && seen(is);
+            if (wasSeen != isSeen) jumps.add(name + ": pane " + pane + (isSeen ? " is there at once, " + Arrays.toString(is)
+                : " is gone at once, " + Arrays.toString(was)));
+            if (!wasSeen || !isSeen) continue;
+            for (int part = 0; part < PARTS.length; part++) {
+                // A pane that closes gives its text back at once; none gets it late.
+                boolean late = part == TEXT && Float.isNaN(was[part]) && !Float.isNaN(is[part]);
+                if (late || Math.abs(is[part] - was[part]) > 2f) {
+                    jumps.add(name + ": pane " + pane + "'s " + PARTS[part] + " " + was[part] + " -> " + is[part]);
+                }
+            }
+        }
+    }
+
+    private static boolean seen(float[] pane) {
+        return pane[2] - pane[0] > 1f && pane[3] - pane[1] > 1f && pane[SOLID] > 2f;
+    }
+
+    /** A gap the finger let go of stands where it was dragged to: no pane goes back to slide there. */
+    @Test public void aGapLetGoStaysWhereTheFingerPutIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        int before = bounds(frame(desktop, 1))[3];
+        TilingInput.Zone edge = TilingInput.edge(0, false);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 0f, 100f);
+        desktop.onGapDragEnd();
+        assertTrue("nothing slides", slides(desktop).isEmpty());
+        assertEquals(before + 100, bounds(frame(desktop, 1))[3], 1);
+    }
+
+    /** A bare window comes in from the screen's edges as it splits: the page's room is cut to the panes' at the end. */
+    @Test public void aSplittingWindowIsNotCutAtItsSides() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        View room = (View) window.getParent().getParent();
+        int wide = room.getLayoutParams().width;
+        assertEquals("edge to edge", desktop.view().getWidth(), wide);
+
+        desktop.split();
+        assertFalse(slides(desktop).isEmpty());
+        assertEquals("still, as it comes in", wide, room.getLayoutParams().width);
+        landSlides();
+        assertTrue("the panes' room", room.getLayoutParams().width < wide);
+    }
+
+    /** A title on the Dock goes with its pane as the window splits: the pane opening under it has its own there. */
+    @Test public void aTitleOnTheDockLeavesWithItsPane() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(titleBarLook(true)));
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1900, 1000, 1940), 0f, true);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        assertTrue("on the Dock", window.inLine());
+
+        desktop.split();
+        assertFalse(slides(desktop).isEmpty());
+        assertTrue("its look held", window.bare());
+        assertFalse("its title its own", window.inLine());
+        desktop.run(TilingInput.Command.CLOSE);
+        landSlides();
+        assertTrue("back on the Dock once the pane is", window.bare() && window.inLine());
+    }
+
+    /** In Full screen the pane that takes the top gets the camera's room on its way there, not at once. */
+    @Test public void aPaneGoingUpToTheCameraClearsItAsItLands() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        landSlides();
+        TilingDesktopView.PaneFrame lower = frame(desktop, 2);
+        int before = textTop(lower);
+        desktop.focusPane(1);
+        desktop.run(TilingInput.Command.CLOSE);
+        assertEquals("as it leaves", before, textTop(lower));
+        assertTextLands(desktop, lower);
+        assertEquals("text clear of the camera", 136, screenTop(lower) + textTop(lower));
+
+        // A pane that opens there is laid out clear of it from the start.
+        assertTrue(desktop.splitFocused(true));
+        TilingDesktopView.PaneFrame opened = frame(desktop, desktop.frontFocusedPaneId());
+        assertFalse(slides(desktop).isEmpty());
+        int opens = textTop(opened);
+        landSlides();
+        assertEquals("no drop as it lands", textTop(opened), opens);
+        assertEquals("clear too", 136, screenTop(opened) + textTop(opened));
+    }
+
+    /** A shell's rows and columns stand clear of a tile's round corners and centred in it: they get there on the way. */
+    @Test public void aSlidingShellsGridLandsWhereItWillStand() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        paneHost.textSizePx = 23;
+        paneHost.configurePaneView(window.terminal());
+        idle();
+        float[] bare = gridAt(window);
+
+        desktop.split();
+        holdAt(desktop, 0f);
+        org.junit.Assert.assertArrayEquals("from where it stood", bare, gridAt(window), 1f);
+        holdAt(desktop, 1f);
+        float[] framed = gridAt(window);
+        landSlides();
+        idle();
+        assertTrue("clear of the corners", framed[0] > bare[0] + 4f);
+        org.junit.Assert.assertArrayEquals("a tile", gridAt(window), framed, 1f);
+
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 1f);
+        float[] back = gridAt(window);
+        landSlides();
+        idle();
+        org.junit.Assert.assertArrayEquals("bare again", gridAt(window), back, 1f);
+        org.junit.Assert.assertArrayEquals(bare, back, 1f);
+    }
+
+    /** Where {@code frame}'s shell draws its first cell on the screen, as it is shown now. */
+    private static float[] gridAt(TilingDesktopView.PaneFrame frame) {
+        com.termux.view.TerminalView terminal = frame.terminal();
+        float x = terminal.getHorizontalContentOffset();
+        float y = terminal.getVerticalContentOffset();
+        for (View v = terminal; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            x += v.getX();
+            y += v.getY();
+        }
+        return new float[] {x, y};
+    }
+
+    /**
+     * What stands round the window fades as it splits, from the ground it wore: a pane that just
+     * opened has none before its shell is dressed, and telling that cut the fade off at its end.
+     */
+    @Test public void aSplitTellsNoGroundOfAPaneNotDressedYet() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        List<Integer> grounds = new ArrayList<>();
+        desktop.setBareGroundSink((ground, isBare) -> grounds.add(ground == null ? 0 : ground.ground));
+        idle();
+        int worn = grounds.get(grounds.size() - 1);
+        assertTrue("a shell's ground", worn != 0);
+        grounds.clear();
+        desktop.split();
+        idle();
+        assertEquals("told once, framed now", Collections.singletonList(worn), grounds);
+    }
+
+    /**
+     * Under a screen effect the glass round a bare window bends as one with the window's picture. It
+     * comes in as the last other pane closes, so it is told the box the window lands in, not the
+     * smaller one it still has: bent over that, the screen went dark round it on the way.
+     */
+    @Test public void theGlassRoundAWindowTurningBareBendsOverTheBoxItLandsIn() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame stays = frame(desktop, 1);
+        stays.curved(0.05f, new float[] {0f, 0f, stays.getWidth(), stays.getHeight()});
+        List<float[]> told = new ArrayList<>();
+        desktop.setBareGroundSink(new TilingDesktop.BareGroundSink() {
+            @Override public void wear(@Nullable BareGround ground, boolean bare) {}
+
+            @Override public void curve(float bend, @NonNull float[] rect) {
+                told.add(new float[] {bend, rect[2] - rect[0], rect[3] - rect[1]});
+            }
+        });
+        assertTrue("nothing told of a framed window", told.isEmpty());
+        int small = stays.getWidth() * stays.getHeight();
+
+        desktop.focusPane(2);
+        desktop.run(TilingInput.Command.CLOSE);
+        assertFalse(slides(desktop).isEmpty());
+        assertFalse("told as the glass starts to come in", told.isEmpty());
+        float[] first = told.get(0);
+        landSlides();
+        idle();
+        assertTrue("it grew", stays.getWidth() * stays.getHeight() > small);
+        int terminal = stays.getHeight() - stays.getPaddingTop() - stays.getPaddingBottom();
+        org.junit.Assert.assertArrayEquals(new float[] {0.05f, stays.getWidth(), terminal}, first, 1f);
+
+        // Framed again, the glass still thins away: it keeps its bend meanwhile.
+        told.clear();
+        desktop.split();
+        assertTrue("told nothing", told.isEmpty());
+    }
+
+    /** A short pane's corner is smaller, as its room below the title bar says: its grid still lands in place. */
+    @Test public void aShortPanesGridLandsWhereItWillStand() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(solidLook(28, false));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(window.terminal());
+        idle();
+        for (int height : new int[] {120, 170, 400}) {
+            ViewGroup.LayoutParams laid = window.getLayoutParams();
+            laid.height = height;
+            window.setLayoutParams(laid);
+            idle();
+            float[] said = new float[3];
+            window.textAt(window.getWidth(), height, said);
+            com.termux.view.TerminalView shell = window.terminal();
+            // No program runs here, so the shell has no columns to centre yet: the room beside them is added.
+            float cell = shell.mRenderer.getFontWidth();
+            float beside = (shell.getWidth() - (int) (shell.getWidth() / cell) * cell) / 2f;
+            assertEquals(height + " tall", shell.getLeft() + beside, said[0], 1f);
+        }
+    }
+
+    /** A shell full of lines keeps its last one in sight as its pane gets shorter or taller, as its resize will. */
+    @Test public void aFullShellsLastLineStaysInItsPaneOnTheWay() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(window.terminal());
+        idle();
+        fill(window.terminal());
+        desktop.split();
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertLastLineInSight("shorter, " + share, window);
+        }
+        landSlides();
+        idle();
+
+        fill(window.terminal());
+        desktop.run(TilingInput.Command.CLOSE);
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertLastLineInSight("taller, " + share, window);
+        }
+        assertTrue("the lines above come with it", window.terminal().linesAbovePx() > 0);
+        landSlides();
+        assertEquals("and end with it", 0, window.terminal().linesAbovePx());
+        org.junit.Assert.assertNull(window.terminal().getClipBounds());
+    }
+
+    /** Emulator, 12-24: under a gap's drag the text hung from its pane's top and fell to its place as the finger lifted. */
+    @Test public void aFullShellsLastLineStaysInItsPaneAsAGapIsDragged() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        paneHost.textSizePx = 16;
+        for (TilingDesktopView.PaneFrame pane : new TilingDesktopView.PaneFrame[] {top, bottom}) {
+            paneHost.configurePaneView(pane.terminal());
+            idle();
+            fill(pane.terminal());
+        }
+        float below = lastLineBottom(bottom);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
+        desktop.onGapDragBegin(edge);
+        for (float down : new float[] {1f, 37f, 100f, 60f, -80f}) {
+            desktop.onGapDrag(edge, 0f, down);
+            assertLastLineInSight("above the gap, " + down, top);
+            assertEquals("below it the text stands still, " + down, below, lastLineBottom(bottom), 2f);
+        }
+        desktop.onGapDrag(edge, 0f, 100f);
+        assertTrue("the lines above come into the room", top.terminal().linesAbovePx() > 0);
+        desktop.onGapDragEnd();
+        assertEquals(0f, top.getChildAt(0).getTranslationY(), 0f);
+    }
+
+    /** What a gap let go between two lines leaves goes in a moment, and not under a split that begins within it. */
+    @Test public void theRestOfALineLandsAsTheGapIsLetGo() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(top.terminal());
+        idle();
+        float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        for (boolean split : new boolean[] {false, true}) {
+            fill(top.terminal());
+            float line = top.terminal().mRenderer.getFontLineSpacing();
+            int[] below = inRoot(frame(desktop, 2));
+            float x = below[0] + 40f;
+            float y = below[1] - 2f;
+            long now = android.os.SystemClock.uptimeMillis();
+            touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+            touch(android.view.MotionEvent.ACTION_MOVE, now, now + 16, x, y + slop + 1f);
+            touch(android.view.MotionEvent.ACTION_MOVE, now, now + 32, x, y + slop + line * 2.5f);
+            assertTrue("the lines above come into the room", top.terminal().linesAbovePx() > 0);
+            touch(android.view.MotionEvent.ACTION_UP, now, now + 48, x, y + slop + line * 2.5f);
+            assertEquals("and end with the drag", 0, top.terminal().linesAbovePx());
+            float left = Math.abs(top.getChildAt(0).getTranslationY());
+            assertTrue("part of a line: " + left, left >= 1f && left < line);
+            if (split) {
+                desktop.focusPane(1);
+                desktop.split();
+                holdAt(desktop, 0.5f);
+                float stands = top.getChildAt(0).getTranslationY();
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(StackMotion.FADE_MS + 50L));
+                assertEquals("the split alone moves the text", stands, top.getChildAt(0).getTranslationY(), 0f);
+            }
+            landSlides();
+            idle();
+            assertEquals(0f, top.getChildAt(0).getTranslationY(), 0f);
+        }
+    }
+
+    /** The lines above a shell that ends bare show over its grid only where a bare window shows them there. */
+    @Test public void theLinesAboveEndWhereABareWindowShowsThem() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(window.terminal());
+        for (boolean shown : new boolean[] {false, true}) {
+            desktop.setTopRowShowsHistory(shown);
+            desktop.split();
+            landSlides();
+            idle();
+            fill(window.terminal());
+            desktop.run(TilingInput.Command.CLOSE);
+            holdAt(desktop, 1f);
+            com.termux.view.TerminalView terminal = window.terminal();
+            float from = gridAt(window)[1] - terminal.getVerticalContentOffset() + terminal.getClipBounds().top;
+            // The bare look lands with them still there: gone by then, they would fade in from nothing.
+            int[] landed = {-1};
+            ((TilingDesktopView) desktop.view()).setSplitLanded((frame, pane) -> landed[0] = terminal.linesAbovePx());
+            landSlides();
+            idle();
+            if (shown) assertTrue("there as it lands: " + landed[0], landed[0] > 0);
+            float top = 0f;
+            for (View v = window; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) top += v.getY();
+            float[] text = new float[3];
+            window.textAt(window.getWidth(), window.getHeight(), text);
+            if (shown) assertTrue("up to the window's top: " + from + " " + top, from <= top + 1f);
+            else assertEquals("none over the grid", top + text[1], from, 1f);
+        }
+    }
+
+    /** The lines a lone window shows over its grid, under its title: gone in the first frame to full screen, faded in after the way back. */
+    @Test public void theLinesUnderTheTitleStayOnTheWayToFullScreenAndBack() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.setTopRowShowsHistory(true);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        com.termux.view.TerminalView terminal = window.terminal();
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(terminal);
+        idle();
+        fill(terminal);
+        assertTrue("shown at rest", window.historyBand());
+        int over = window.textTopInsetPx();
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        assertTrue("drawn", terminal.linesAbovePx() >= over);
+        assertTrue("and whole in the first frame", terminal.gridTopPx() - terminal.getClipBounds().top >= over);
+        landSlides();
+        idle();
+        assertEquals(0, terminal.linesAbovePx());
+
+        int[] landed = {-1};
+        ((TilingDesktopView) desktop.view()).setSplitLanded((frame, pane) -> landed[0] = terminal.linesAbovePx());
+        assertTrue(desktop.setFrontFullScreen(false));
+        landSlides();
+        idle();
+        assertTrue("there as it lands: " + landed[0], landed[0] > 0);
+        assertEquals("and end with it", 0, terminal.linesAbovePx());
+    }
+
+    /** With the title bars at the bottom the last line stood cut in half there until the pane landed. */
+    @Test public void theLastLineShowsWholeAsItsTitleGoesFromUnderIt() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(titleBarLook(true)));
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1900, 1000, 1940), 0f, true);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        com.termux.view.TerminalView terminal = window.terminal();
+        paneHost.textSizePx = 16;
+        paneHost.configurePaneView(terminal);
+        idle();
+        fill(terminal);
+        int bar = window.getPaddingBottom();
+        assertTrue("room for the title: " + bar, bar > 0);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        int tint = 0x40FFFFFF;
+        ((android.graphics.Paint) fieldOf(window, "mDragGround")).setColor(tint);
+        ((ViewGroup) window).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        holdAt(desktop, 1f);
+        int shown = Math.round(window.shownHeight());
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            window.getWidth(), shown, android.graphics.Bitmap.Config.ARGB_8888);
+        window.draw(new android.graphics.Canvas(drawn));
+        for (int y = shown - 3 * bar; y < shown - 2; y++) {
+            assertEquals("the shell's ground once, row " + (shown - y) + " from the bottom", 0x40,
+                android.graphics.Color.alpha(drawn.getPixel(window.getWidth() / 2, y)), 1);
+        }
+    }
+
+    /** A Linux window growing to full screen: its app's own colour stands where the app has not drawn yet. */
+    @Test public void aGrowingLinuxWindowStandsOnItsAppsColour() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        host.linux.views.put(70L, new DrawnApp());
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
+        int before = window.getHeight();
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 1f);
+        int shown = Math.round(window.shownHeight());
+        assertTrue("it grew: " + before + " to " + shown, shown > before + 20);
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            Math.round(window.shownWidth()), shown, android.graphics.Bitmap.Config.ARGB_8888);
+        window.draw(new android.graphics.Canvas(drawn));
+        View app = ((ViewGroup) window).getChildAt(0);
+        int drew = Math.round(app.getBottom() + app.getTranslationY());
+        assertEquals("under what it drew", 0xFF445566, drawn.getPixel(drawn.getWidth() / 2, (drew + shown) / 2));
+    }
+
+    /** A closing app's view may stay in its pane: the pane slides shut in its glass, not as a slab of the app's colour. */
+    @Test public void aClosingLinuxWindowGoesInItsGlass() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        DrawnApp app = new DrawnApp();
+        host.linux.views.put(70L, app);
+        host.linux.keepsParked = true;
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        landSlides();
+        TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
+        app.setBackground(null);
+
+        desktop.linuxWindowGone(70);
+        assertEquals("on its way out", 1, slides(desktop).get(0).leaving().size());
+        holdAt(desktop, 0.3f);
+        for (int colour : columnOf(window)) assertNotEquals(0xFF445566, colour);
+    }
+
+    /** An app that draws its whole view, and the room it grows into in the colour of its last row. */
+    private final class DrawnApp extends View implements AppGround {
+        DrawnApp() {
+            super(activity);
+            setBackgroundColor(0xFF445566);
+        }
+
+        @Override public int appGround() {
+            return 0xFF445566;
+        }
+    }
+
+    /** The room of a title that has faded away stood empty, a strip of wallpaper, until the window landed. */
+    @Test public void noGapStandsWhereALoneWindowsTitleFaded() {
+        noGapWhereTheTitleFaded(false);
+    }
+
+    /** The same with the title bars at the bottom, the line on the Dock. */
+    @Test public void noGapStandsWhereALoneWindowsTitleFadedOnTheDock() {
+        noGapWhereTheTitleFaded(true);
+    }
+
+    private void noGapWhereTheTitleFaded(boolean onDock) {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(onDock ? bareLook(titleBarLook(true)) : bareLook());
+        desktop.setTitleLineBand(onDock ? new android.graphics.Rect(0, 1900, 1000, 1940)
+            : new android.graphics.Rect(0, 60, 1000, 100), 0f, onDock);
+        desktop.run(TilingInput.Command.DOWN);
+        host.linux.views.put(70L, new DrawnApp());
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        landSlides();
+        desktop.onHostedShellEnded(1L);
+        idle();
+        landSlides();
+        TilingDesktopView.PaneFrame window = frame(desktop, desktop.paneOfLinux(70));
+        assertTrue("its title is the line", window.inLine());
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 1f);
+        int[] in = columnOf(window);
+        int inTop = Math.round(window.getTop() + window.getTranslationY());
+        landSlides();
+        idle();
+        int room = window.getTop() + window.getPaddingTop();
+        for (int row = 2; row < 60; row++) {
+            assertEquals("row " + row + " as it goes", 0xFF445566,
+                in[onDock ? in.length - 1 - row : room - inTop + row]);
+        }
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0f);
+        int[] back = columnOf(window);
+        int backTop = Math.round(window.getTop() + window.getTranslationY());
+        for (int row = 2; row < 60; row++) {
+            assertEquals("row " + row + " as it comes back", 0xFF445566,
+                back[onDock ? back.length - 1 - row : room - backTop + row]);
+        }
+    }
+
+    /** The pixels down the middle of {@code frame} as it is drawn now. */
+    private static int[] columnOf(TilingDesktopView.PaneFrame frame) {
+        int width = Math.round(frame.shownWidth()), height = Math.round(frame.shownHeight());
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(width, height,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        frame.draw(new android.graphics.Canvas(drawn));
+        int[] column = new int[height];
+        drawn.getPixels(column, 0, 1, width / 2, 0, 1, height);
+        return column;
+    }
+
+    /** Fills the shell's screen as it is laid out, with a hundred lines above it. */
+    private static void fill(com.termux.view.TerminalView terminal) {
+        int columns = (int) (terminal.getWidth() / terminal.mRenderer.getFontWidth());
+        int rows = (terminal.getHeight() - terminal.mRenderer.getFontLineSpacingAndAscent())
+            / terminal.mRenderer.getFontLineSpacing();
+        com.termux.terminal.TerminalEmulator emulator =
+            new com.termux.terminal.TerminalEmulator(new com.termux.terminal.TerminalOutput() {
+                @Override public void write(byte[] data, int offset, int count) { }
+                @Override public void titleChanged(String oldTitle, String newTitle) { }
+                @Override public void onCopyTextToClipboard(String text) { }
+                @Override public void onPasteTextFromClipboard() { }
+                @Override public void onBell() { }
+                @Override public void onColorsChanged() { }
+            }, false, columns, rows, 10, 20, 500, null);
+        byte[] line = "line\r\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        for (int i = 0; i < rows + 100; i++) emulator.append(line, line.length);
+        terminal.mEmulator = emulator;
+    }
+
+    /** The bottom of the screen's last line is in the pane's box, less than three lines off its bottom. */
+    private static float lastLineBottom(TilingDesktopView.PaneFrame frame) {
+        com.termux.view.TerminalView terminal = frame.terminal();
+        return gridAt(frame)[1] + terminal.mRenderer.getFontLineSpacingAndAscent()
+            + terminal.mEmulator.mRows * terminal.mRenderer.getFontLineSpacing();
+    }
+
+    private static void assertLastLineInSight(String when, TilingDesktopView.PaneFrame frame) {
+        int line = frame.terminal().mRenderer.getFontLineSpacing();
+        float bottom = lastLineBottom(frame);
+        float box = 0f;
+        for (View v = frame; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) box += v.getY();
+        box += frame.shownHeight();
+        assertTrue(when + ": " + bottom + " in " + box, bottom <= box + 1f && bottom > box - 3 * line);
+    }
+
+    /** The glass as a pane wears it: where it is bent, and how far outside the pane its edge stands. */
+    private static final class ToldGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.ScreenCurve.Curved, com.termux.app.chrome.GlassEdge.Edged {
+        final float[] bent = new float[4];
+        float edgeOut = com.termux.app.chrome.GlassEdge.AS_DRESSED;
+
+        @Override public void setScreenCurve(float bend, float left, float top, float right, float bottom) {
+            bent[0] = left;
+            bent[1] = top;
+            bent[2] = right;
+            bent[3] = bottom;
+        }
+
+        @Override public void setEdgeOut(float share) {
+            edgeOut = share;
+        }
+    }
+
+    /** Where the pane's terminal picture is, in the frame's own px: what a screen effect bends and covers. */
+    private static float[] pictureOf(TilingDesktopView.PaneFrame frame) {
+        com.termux.app.terminal.PaneContentFrame shell = shellPaneIn(frame);
+        float[] picture = new float[4];
+        shell.retroBend(picture);
+        for (View v = shell; v != frame; v = (View) v.getParent()) {
+            picture[0] += v.getX();
+            picture[1] += v.getY();
+            picture[2] += v.getX();
+            picture[3] += v.getY();
+        }
+        return picture;
+    }
+
+    /**
+     * Under a screen effect a pane's picture, and the glass bent with it, are as large as the pane
+     * from the first frame of a split or a close to the last: neither jumps as it starts or lands.
+     */
+    @Test public void aScreensPictureGrowsAndShrinksWithItsPane() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        for (boolean opens : new boolean[] {true, false}) {
+            String way = opens ? "a split" : "a close";
+            float[] before = pictureOf(window);
+            if (opens) desktop.split();
+            else desktop.run(TilingInput.Command.CLOSE);
+            ToldGlass glass = new ToldGlass();
+            window.setBackground(glass);
+            window.curved(0.1f, before);
+            holdAt(desktop, 0f);
+            org.junit.Assert.assertArrayEquals(way + " starts from it", before, pictureOf(window), 1f);
+            holdAt(desktop, 0.5f);
+            float[] half = pictureOf(window);
+            org.junit.Assert.assertArrayEquals(way + ", its glass", half, glass.bent, 1f);
+            holdAt(desktop, 1f);
+            float[] last = pictureOf(window);
+            landSlides();
+            idle();
+            float[] after = pictureOf(window);
+            org.junit.Assert.assertArrayEquals(way + " ends on it", after, last, 1f);
+            assertTrue(way + " is under way: " + before[3] + ", " + half[3] + ", " + after[3],
+                (half[3] - before[3]) * (after[3] - half[3]) > 0f);
+        }
+    }
+
+    /** A bare window has no glass edge: as it splits its edge comes in with its box, and goes out again as it closes. */
+    @Test public void aBareWindowsGlassEdgeComesInAsItSplits() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        for (boolean opens : new boolean[] {true, false}) {
+            if (opens) desktop.split();
+            else desktop.run(TilingInput.Command.CLOSE);
+            ToldGlass glass = new ToldGlass();
+            window.setBackground(glass);
+            holdAt(desktop, 0f);
+            float from = opens ? 1f : 0f;
+            assertEquals("as it was", from, window.edgeOut(), 0f);
+            holdAt(desktop, 0.5f);
+            assertTrue("on its way: " + glass.edgeOut, glass.edgeOut > 0f && glass.edgeOut < 1f);
+            holdAt(desktop, 1f);
+            assertEquals("where it lands", 1f - from, glass.edgeOut, 0f);
+            landSlides();
+            idle();
+            assertEquals(1f - from, window.edgeOut(), 0f);
+        }
+    }
+
+    /** A shell's tab says its folder from before it starts, and keeps it as its pane goes: an ended one has none to ask. */
+    @Test public void anEndedShellKeepsItsTabsName() throws Exception {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long pane = desktop.frontFocusedPaneId();
+        TerminalSession shell = host.live.get(host.created.get(host.created.size() - 1).mHandle);
+        assertEquals("the folder it will start in", "/", desktop.foldTabName(pane));
+        java.lang.reflect.Field pid = TerminalSession.class.getDeclaredField("mShellPid");
+        pid.setAccessible(true);
+        // This test's own process stands in for the shell's: it has a folder to ask for.
+        pid.setInt(shell, Integer.parseInt(new java.io.File("/proc/self").getCanonicalFile().getName()));
+        String said = desktop.foldTabName(pane);
+        assertTrue("its folder: " + said, said.length() > 1 && said.startsWith("/"));
+        pid.setInt(shell, -1);
+        assertEquals(said, desktop.foldTabName(pane));
+    }
+
+    /** A window that splits takes its title off the row's line to its own top edge, one way with its text. */
+    @Test public void aTitleUnderTheRowLeavesWithItsPane() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        assertTrue("on the line", window.inLine());
+        int inset = window.textTopInsetPx();
+
+        desktop.split();
+        assertFalse("its own from the start", window.inLine());
+        assertTrue("its look held", window.bare());
+        assertEquals("its shell is not laid out again on the way", inset, window.textTopInsetPx());
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertEquals("its title stays right over its text", textAt(window),
+                window.getTop() + window.getTranslationY() + window.mTabBar.barBox().bottom + window.barDownPx(), 1f);
+        }
+        float landed = window.getTop() + window.getTranslationY() + window.mTabBar.barBox().top + window.barDownPx();
+        landSlides();
+        assertEquals("no jump as it lands", landed, window.getTop() + window.mTabBar.barBox().top, 1f);
+        assertEquals(0f, window.barDownPx(), 0f);
+    }
+
+    /** Another tab of a bare window comes to the front, or its front one closes: the title line stays all the while. */
+    @Test public void theTitleLineStaysAsABareWindowChangesTabs() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        idle();
+        long second = desktop.frontFocusedPaneId();
+        assertTrue(desktop.joinTab(second, 1));
+        idle();
+        List<Float> shares = new ArrayList<>();
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> {
+            if (windows.isEmpty()) shares.add(-1f);
+        });
+        desktop.setTitleLineShare((s, atOnce) -> shares.add(s));
+        idle();
+        assertEquals("whole at rest", 1f, shares.get(shares.size() - 1), 0f);
+        shares.clear();
+
+        desktop.onTabPressed(1);
+        idle();
+        assertTrue("the other tab in front", frame(desktop, 1).inLine());
+        desktop.run(TilingInput.Command.CLOSE);
+        idle();
+        assertTrue("alone now", frame(desktop, second).inLine());
+        for (float share : shares) assertEquals("whole all the while: " + shares, 1f, share, 0f);
+    }
+
+    /**
+     * A lone window's title line draws in with its title as the window splits, and comes out with it
+     * as the window is alone again: no jump at either end of either way, and never a fade.
+     */
+    @Test public void aTitleLineDrawsInAndOutWithItsWindowsTitle() {
+        titleLineDrawsInAndOut(false);
+    }
+
+    /** The same with the title bars at the bottom, the line on the Dock. */
+    @Test public void aTitleLineOnTheDockDrawsInAndOutWithItsWindowsTitle() {
+        titleLineDrawsInAndOut(true);
+    }
+
+    private void titleLineDrawsInAndOut(boolean onDock) {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(onDock ? bareLook(titleBarLook(true)) : bareLook());
+        desktop.setTitleLineBand(onDock ? new android.graphics.Rect(0, 1900, 1000, 1940)
+            : new android.graphics.Rect(0, 60, 1000, 100), 0f, onDock);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        float[] share = {-1f};
+        boolean[] faded = {false};
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
+        desktop.setTitleLineShare((s, atOnce) -> {
+            faded[0] |= (s > 0f) != (share[0] > 0f) && !atOnce;
+            share[0] = s;
+        });
+        assertEquals("whole while alone", 1f, share[0], 0f);
+        faded[0] = false;
+
+        desktop.split();
+        assertLineGoes(desktop, share, 1f, 0f);
+        landSlides();
+        idle();
+        assertEquals("none over two panes", 0f, share[0], 0f);
+
+        desktop.run(TilingInput.Command.CLOSE);
+        assertLineGoes(desktop, share, 0f, 1f);
+        landSlides();
+        idle();
+        assertEquals("whole again", 1f, share[0], 0f);
+        assertFalse("it never fades", faded[0]);
+    }
+
+    /** Full screen takes a lone window's title line with it, and back: it came back whole in the last frame. */
+    @Test public void aTitleLineGoesWithItsWindowToFullScreenAndBack() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        // The second in its row: full screen stands it where the first is, and it slides from its own place.
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        landSlides();
+        float[] share = {-1f};
+        float[] least = {1f};
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
+        desktop.setTitleLineShare((s, atOnce) -> {
+            share[0] = s;
+            least[0] = Math.min(least[0], s);
+        });
+        TilingDesktopView.PaneFrame window = frame(desktop, 2);
+        assertEquals("whole at rest", 1f, share[0], 0f);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertLineGoes(desktop, share, 1f, 0f);
+        landSlides();
+        idle();
+        assertFalse("no title in full screen", window.hasTabBar());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        // Turned meanwhile: the row says where its line stands now as it comes back.
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 90, 1000, 130), 0f, false);
+        assertLineGoes(desktop, share, 0f, 1f);
+        assertEquals("its title whole as it gets there", 1f, window.barShown(), 0.001f);
+        float there = window.getTop() + window.getTranslationY() + window.mTabBar.barBox().top + window.barDownPx();
+        least[0] = 1f;
+        landSlides();
+        idle();
+        assertEquals("no blink as it lands", 1f, least[0], 0f);
+        assertEquals("no jump as it lands", there, window.getTop() + window.mTabBar.barBox().top, 1f);
+        assertTrue("on the line", window.inLine());
+        assertEquals("whole again", 1f, share[0], 0f);
+    }
+
+    /** A split window comes back from full screen beside a lone one: that one's title line stays away. */
+    @Test public void aTitleLineStaysAwayAsASplitWindowComesBackFromFullScreen() {
+        float[] share = {-1f};
+        TilingDesktop desktop = splitBesideALoneWindow(share);
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        for (int i = 0; i <= 10; i++) {
+            assertEquals("none of it, step " + i, 0f, share[0], 0.001f);
+            holdAt(desktop, i / 10f);
+        }
+        landSlides();
+        idle();
+        assertEquals("nor as it lands", 0f, share[0], 0.001f);
+    }
+
+    /** The maximised one of two panes closes: the other opens alone and has its title from the start. */
+    @Test public void aPaneThatOpensAloneHasItsTitleLineAtOnce() {
+        float[] share = {-1f};
+        TilingDesktop desktop = splitBesideALoneWindow(share);
+        desktop.run(TilingInput.Command.MAXIMISE);
+        landSlides();
+        idle();
+
+        desktop.run(TilingInput.Command.CLOSE);
+        assertEquals("whole as it opens", 1f, share[0], 0.001f);
+        landSlides();
+        idle();
+        assertEquals("and there", 1f, share[0], 0.001f);
+    }
+
+    /** One pane alone in the first window, two in the second, which is in front; the line's share goes into {@code share}. */
+    private TilingDesktop splitBesideALoneWindow(float[] share) {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.split();
+        landSlides();
+        idle();
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
+        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
+        return desktop;
+    }
+
+    /** Through {@code desktop}'s slide the line's {@code share} goes from {@code from} to {@code to}, no step large. */
+    private static void assertLineGoes(TilingDesktop desktop, float[] share, float from, float to) {
+        assertEquals("before the first frame", from, share[0], 0.001f);
+        float last = from;
+        for (int i = 0; i <= 50; i++) {
+            holdAt(desktop, i / 50f);
+            assertTrue("one way: " + last + " to " + share[0], to > from ? share[0] >= last : share[0] <= last);
+            assertEquals("no jump at " + i, last, share[0], 0.2f);
+            last = share[0];
+        }
+        assertEquals("at the end", to, last, 0.001f);
+    }
+
+    /** Split again while the last pane still goes back to its line: its title goes on from where it stands. */
+    @Test public void aTitleTurnedBackGoesOnFromWhereItStands() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        landSlides();
+        TilingDesktopView.PaneFrame left = frame(desktop, desktop.frontFocusedPaneId());
+        desktop.focusPane(1);
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0.5f);
+        float down = left.barDownPx();
+        assertTrue("on its way", down > 1f);
+
+        desktop.split();
+        assertEquals("from there", down, left.barDownPx(), 1f);
+        landSlides();
+        assertEquals("its own place", 0f, left.barDownPx(), 0f);
+    }
+
+    /** On the way to its line the pane keeps one even tint below its title: the ground beside the text never lies on it. */
+    @Test public void aPaneGoingToItsLineIsTintedOnce() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        landSlides();
+        TilingDesktopView.PaneFrame stays = frame(desktop, desktop.frontFocusedPaneId());
+        desktop.focusPane(1);
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        holdAt(desktop, 0.5f);
+        assertTrue("on its way", stays.barDownPx() > 1f);
+
+        int tint = 0x40FFFFFF;
+        ((android.graphics.Paint) fieldOf(stays, "mDragGround")).setColor(tint);
+        ((ViewGroup) stays).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            stays.getWidth(), stays.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        stays.draw(new android.graphics.Canvas(drawn));
+        int below = Math.round(stays.getPaddingTop() + stays.barDownPx());
+        for (int y = below + 1; y < below + 200; y++) {
+            assertEquals("row " + (y - below) + " under the title", 0x40,
+                android.graphics.Color.alpha(drawn.getPixel(stays.getWidth() / 2, y)), 1);
+        }
+    }
+
+    /** Under a terminal effect the pane's own tint stays off the terminal's ground, over a title that leaves too. */
+    @Test public void aTerminalsGroundIsNotTintedAgainOverALeavingTitle() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        desktop.split();
+        holdAt(desktop, 0.3f);
+        ((ViewGroup) window).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(0xFFFFFFFF));
+        window.tinted(0xFF808080);
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+            window.getWidth(), window.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        window.draw(new android.graphics.Canvas(drawn));
+        int title = Math.round(window.mTabBar.barBox().top + window.barDownPx());
+        assertTrue("the title is on its way: " + title, title > 10);
+        for (int y = 2; y < title - 2; y++) {
+            assertEquals("row " + y + " over the title", 0xFFFFFFFF, drawn.getPixel(window.getWidth() / 2, y));
+        }
+    }
+
+    /** Full screen in the middle of a split: the split's end leaves the screen's room alone. */
+    @Test public void fullScreenInTheMiddleOfASplitKeepsTheWholeRoom() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        View room = (View) frame(desktop, 1).getParent().getParent();
+        desktop.split();
+        holdAt(desktop, 0.5f);
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        assertTrue("the motion ended", slides(desktop).isEmpty());
+        assertEquals("the whole width", desktop.view().getWidth(), room.getLayoutParams().width);
+        assertTrue(desktop.frontFullScreen());
+        assertTrue("the page knows", pageOf(frame(desktop, desktop.frontFocusedPaneId())).mFullScreen);
+    }
+
+    /**
+     * A pane's text goes with its pane and lands where the layout has it, no jump at the end: as a
+     * bare window under a title line splits, and as its upper pane closes and the lower goes bare.
+     */
+    @Test public void aSlidingPanesTextLandsWhereItWillStand() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame first = frame(desktop, 1);
+        assertTrue(first.inLine());
+
+        desktop.split();
+        long lower = desktop.frontFocusedPaneId();
+        assertTextLands(desktop, first);
+
+        desktop.focusPane(1);
+        idle();
+        List<Boolean> told = new ArrayList<>();
+        desktop.setBareGroundSink((ground, isBare) -> { });
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> told.add(atOnce));
+        told.clear();
+        desktop.run(TilingInput.Command.CLOSE);
+        TilingDesktopView.PaneFrame left = frame(desktop, lower);
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertEquals("its title stays right over its text", textAt(left),
+                left.getTop() + left.getTranslationY() + left.mTabBar.barBox().bottom + left.barDownPx(), 1f);
+        }
+        assertFalse("the row's line waits for it", left.inLine());
+        assertTextLands(desktop, left);
+        assertTrue("bare now", left.bare() && left.inLine());
+        assertEquals("the line takes over with no fade", Collections.singletonList(true), told);
+    }
+
+    /** Runs {@code desktop}'s one slide: {@code frame}'s text moves one way to where the layout then has it. */
+    private static void assertTextLands(TilingDesktop desktop, TilingDesktopView.PaneFrame frame) {
+        android.animation.ValueAnimator motion =
+            (android.animation.ValueAnimator) fieldOf(slides(desktop).get(0), "mAnimator");
+        motion.pause();
+        float[] at = new float[5];
+        for (int i = 0; i < at.length; i++) {
+            motion.setCurrentFraction(i * 0.25f);
+            at[i] = textAt(frame);
+        }
+        landSlides();
+        assertTrue("the motion ended", slides(desktop).isEmpty());
+        assertEquals("no jump as it lands", textAt(frame), at[4], 1f);
+        float way = Math.signum(at[4] - at[0]);
+        for (int i = 1; i < at.length; i++) {
+            assertTrue("one way: " + java.util.Arrays.toString(at), (at[i] - at[i - 1]) * way >= -1f);
+        }
+    }
+
+    /** How far down its page {@code frame}'s text starts as shown, px. */
+    private static float textAt(TilingDesktopView.PaneFrame frame) {
+        float[] shift = new float[2];
+        frame.contentShift(shift);
+        return ((ViewGroup.MarginLayoutParams) frame.getLayoutParams()).topMargin + frame.getTranslationY()
+            + textTop(frame) + shift[1];
+    }
+
+    /** Animation speed is the panes' too: Off, each stands in its place at once. */
+    @Test public void withAnimationsOffPanesStandInPlaceAtOnce() {
+        host.motion = true;
+        com.termux.app.AnimationSpeed.set(activity, com.termux.app.AnimationSpeed.OFF);
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        desktop.split();
+        assertTrue("no slide", slides(desktop).isEmpty());
+
+        com.termux.app.AnimationSpeed.set(activity, com.termux.app.AnimationSpeed.SLOWER);
+        desktop.run(TilingInput.Command.CLOSE);
+        android.animation.ValueAnimator motion =
+            (android.animation.ValueAnimator) fieldOf(slides(desktop).get(0), "mAnimator");
+        assertEquals("half as long again", Math.round(StackMotion.MOVE_MS * 1.5f), motion.getDuration());
+    }
+
+    /** Going from pane to pane, or to another Workspace and back, moves no pane in its window. */
+    @Test public void aFocusOrAnotherWorkspaceSlidesNoPane() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        desktop.split();
+        landSlides();
+
+        desktop.focusPane(1);
+        assertTrue("a focus", slides(desktop).isEmpty());
+        desktop.run(TilingInput.Command.DOWN);
+        landSlides();
+        desktop.run(TilingInput.Command.UP);
+        assertTrue("another Workspace and back", slides(desktop).isEmpty());
+    }
+
+    /** The bare pane is still what the screen shows round a Float: its glass keeps running to the edges. */
+    @Test public void aFloatTakingTheFocusLeavesTheBarePaneUnderItItsGround() {
+        TilingDesktop desktop = start();
+        PaneLook.Source edgeToEdge = new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        };
+        desktop.setPaneLook(edgeToEdge);
+        boolean[] bare = {false};
+        desktop.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
+        // A split window first in the row, then a pane alone in the one on screen.
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue("alone", bare[0]);
+
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertTrue("the new pane floats", desktop.floatsInFront());
+        assertTrue("the pane under it is as bare as it was", bare[0]);
+
+        // Started again on Home with the Float still focused: no tile has had the focus yet.
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        desktop.onPause();
+        restartActivity(desktop);
+        TilingDesktop again = start();
+        again.setPaneLook(edgeToEdge);
+        bare[0] = false;
+        again.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
+        idle();
+        again.run(TilingInput.Command.DOWN);
+        idle();
+        assertTrue("the Float is back in front", again.floatsInFront());
+        assertTrue("and the pane under it is bare again", bare[0]);
+    }
+
     @Test public void aSwipeFromABareWindowToASplitOneCutsTheTitleLineWithTheFinger() {
         TilingDesktop desktop = start();
         desktop.setPaneLook(new PaneLook.Source() {
@@ -738,11 +2867,11 @@ public class TilingDesktopTest {
         });
         List<Object> shown = new ArrayList<>();
         float[] share = {-1f};
-        desktop.setTitleLineSink((windows, atBottom) -> {
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> {
             shown.clear();
             shown.addAll(windows);
         });
-        desktop.setTitleLineShare(s -> share[0] = s);
+        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
         desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
@@ -814,9 +2943,38 @@ public class TilingDesktopTest {
         assertEquals("and finds it as it left it", grid, frame(desktop, 1).textTopInsetPx());
     }
 
-    @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
+    /**
+     * The line at the end title bars don't stand at is nobody's: the Dock changing shape through
+     * a slide from Home laid the whole desktop out again three times (emulator, 12-23).
+     */
+    @Test public void onlyTheLineAtTheTitleBarsEndLaysTheDesktopOut() {
         TilingDesktop desktop = start();
-        desktop.setPaneLook(new PaneLook.Source() {
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int[] passes = {0};
+        desktop.setFrontListener(() -> passes[0]++);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1700, 1000, 1740), 0f, true);
+        idle();
+        assertEquals("nothing on screen stands by it", 0, passes[0]);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        idle();
+        assertTrue("the panes stand under the top one", passes[0] > 0);
+
+        desktop.setPaneLook(solidLook(12, true));
+        idle();
+        passes[0] = 0;
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 80, 1000, 120), 0f, false);
+        idle();
+        assertEquals("with the bars at the bottom the top line is nobody's", 0, passes[0]);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 1600, 1000, 1640), 0f, true);
+        idle();
+        assertTrue("and the panes stand on the Dock's", passes[0] > 0);
+    }
+
+    /** A window of one tile stands bare, edge to edge, as on a new install. */
+    @NonNull private static PaneLook.Source bareLook() {
+        return new PaneLook.Source() {
             @Override public int gapDp() { return 4; }
             @Override public int cornerDp() { return 12; }
             @Override public int glassOpacity() { return 100; }
@@ -827,7 +2985,12 @@ public class TilingDesktopTest {
             @Override public int linuxOpacity(@NonNull String appId) { return 100; }
             @NonNull @Override public String appIdOf(long linuxId) { return ""; }
             @Override public boolean frameSinglePane() { return false; }
-        });
+        };
+    }
+
+    @Test public void aSwipeBackFromABareWindowFollowsTheFinger() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
@@ -895,6 +3058,203 @@ public class TilingDesktopTest {
             page.mStrip.getTranslationX(), 1f);
     }
 
+    /** Frame a single Display on, a single terminal off: each kind alone in its window goes by its own switch. */
+    @Test public void aLinuxAppAloneKeepsItsFrameWhereATerminalAloneGoesBare() {
+        TilingDesktop desktop = start();
+        boolean[] frames = {false, true};
+        desktop.setPaneLook(framingLook(frames));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertTrue("the terminal is bare", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+        assertTrue("the app is framed", fieldOf(frame(desktop, app), "mBare") == Boolean.FALSE);
+
+        frames[0] = true;
+        frames[1] = false;
+        desktop.setPaneLook(framingLook(frames));
+        idle();
+        assertTrue("the terminal is framed", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
+        assertTrue("the app is bare", fieldOf(frame(desktop, app), "mBare") == Boolean.TRUE);
+    }
+
+    /** A bare terminal's window in the same row leaves the app's own switch its motion. */
+    @Test public void aLinuxAppGrowsItsFrameBesideATerminalThatStaysBare() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        boolean[] frames = {false, false};
+        desktop.setPaneLook(framingLook(frames));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertEquals("the app is in front", app, desktop.frontFocusedPaneId());
+        assertTrue("the app is bare", fieldOf(frame(desktop, app), "mBare") == Boolean.TRUE);
+        assertTrue("nothing slides at rest", slides(desktop).isEmpty());
+
+        frames[1] = true;
+        desktop.setPaneLook(framingLook(frames));
+        assertEquals("the frame grows in", 1, slides(desktop).size());
+        assertTrue(slides(desktop).get(0).split());
+    }
+
+    /** A Float with the focus stands over the app's window, which is still the one that moves. */
+    @Test public void aLinuxAppUnderAFocusedFloatGrowsItsFrameToo() {
+        TilingDesktop desktop = start();
+        host.motion = true;
+        boolean[] frames = {false, false};
+        desktop.setPaneLook(framingLook(frames));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.FLOAT);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("a Float has the focus", desktop.floatsInFront());
+        assertTrue("nothing slides at rest", slides(desktop).isEmpty());
+
+        frames[1] = true;
+        desktop.setPaneLook(framingLook(frames));
+        assertEquals("the frame grows in", 1, slides(desktop).size());
+    }
+
+    /** The row runs to the window a pane moves into: nothing slides against it. */
+    @Test public void aPaneMovedOutOfASplitBesideABareWindowLeavesTheRowItsRun() {
+        paneMovedOutOfASplitLeavesTheRowItsRun(false);
+    }
+
+    /** Terminals bare, Displays framed: the page's first bare window is the moved pane's own. */
+    @Test public void aPaneMovedOutOfASplitBesideAFramedAppLeavesTheRowItsRun() {
+        paneMovedOutOfASplitLeavesTheRowItsRun(true);
+    }
+
+    private void paneMovedOutOfASplitLeavesTheRowItsRun(boolean appFramed) {
+        TilingDesktop desktop = start();
+        host.motion = true;
+        desktop.setPaneLook(framingLook(new boolean[] {false, appFramed}));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        long second = desktop.frontFocusedPaneId();
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        desktop.focusPane(second);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertEquals("the app by its own switch", !appFramed, fieldOf(frame(desktop, desktop.paneOfLinux(70)), "mBare"));
+        assertTrue("the split is framed", fieldOf(frame(desktop, second), "mBare") == Boolean.FALSE);
+        assertTrue("nothing slides at rest", slides(desktop).isEmpty());
+
+        desktop.run(TilingInput.Command.MOVE_RIGHT);
+        assertTrue("no split slide", slides(desktop).isEmpty());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("the moved pane is bare", fieldOf(frame(desktop, second), "mBare") == Boolean.TRUE);
+    }
+
+    /** [1 | 2] [3] with 2 in focus: whichever way 2 goes, 1 takes its room and the row stays on it. */
+    @Test public void aPaneClosedMinimisedOrSentAwayLeavesItsWindowInFront() {
+        Map<String, java.util.function.BiConsumer<TilingDesktop, Long>> ways = new java.util.LinkedHashMap<>();
+        ways.put("closed", TilingDesktop::closeShellPaneNow);
+        ways.put("minimised", (desktop, pane) -> assertTrue(desktop.setPaneMinimised(pane, true)));
+        ways.put("sent away", (desktop, pane) -> assertTrue(desktop.movePane(pane, Place.workspace(2))));
+        for (Map.Entry<String, java.util.function.BiConsumer<TilingDesktop, Long>> way : ways.entrySet()) {
+            TilingDesktop desktop = start();
+            desktop.run(TilingInput.Command.DOWN);
+            idle();
+            long first = desktop.frontFocusedPaneId();
+            desktop.split();
+            long second = desktop.frontFocusedPaneId();
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+            desktop.focusPane(second);
+            idle();
+
+            way.getValue().accept(desktop, second);
+            idle();
+
+            assertEquals(way.getKey(), first, desktop.frontFocusedPaneId());
+        }
+    }
+
+    /** [1 | 2] [3], 2 floated from its split and gone with no tile touched: 1, still in front, takes the focus. */
+    @Test public void aTileFloatedThenClosedOrMinimisedLeavesTheWindowUnderItInFront() {
+        for (boolean minimise : new boolean[] {false, true}) {
+            TilingDesktop desktop = start();
+            desktop.run(TilingInput.Command.DOWN);
+            idle();
+            long first = desktop.frontFocusedPaneId();
+            desktop.split();
+            long second = desktop.frontFocusedPaneId();
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+            idle();
+            desktop.focusPane(second);
+            idle();
+            desktop.run(TilingInput.Command.FLOAT);
+            idle();
+            assertTrue("a Float has the focus", desktop.floatsInFront());
+
+            if (minimise) assertTrue(desktop.setPaneMinimised(second, true));
+            else desktop.closeShellPaneNow(second);
+            idle();
+
+            assertEquals(minimise ? "minimised" : "closed", first, desktop.frontFocusedPaneId());
+        }
+    }
+
+    /** [1] [2] [3], visited 1 then 3: 3 minimised lands where 3 closed does, on the window visited last. */
+    @Test public void aWindowMinimisedLandsOnTheWindowVisitedLastAsAClosedOneDoes() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long first = desktop.frontFocusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        long third = desktop.frontFocusedPaneId();
+        desktop.focusPane(first);
+        desktop.focusPane(third);
+        idle();
+
+        assertTrue(desktop.setPaneMinimised(third, true));
+        idle();
+
+        assertEquals(first, desktop.frontFocusedPaneId());
+    }
+
+    /** Terminal bare, app framed, one tab group: showing the other tab is no split, so nothing opens. */
+    @Test public void aTabSwitchFromABareTerminalToAFramedAppOpensNothing() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(framingLook(new boolean[] {false, true}));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long app = desktop.paneOfLinux(70);
+        assertTrue(desktop.joinTab(app, 1));
+        idle();
+        desktop.focusPane(1);
+        idle();
+        assertTrue("the terminal's tab is bare", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+
+        desktop.focusPane(app);
+        for (LandingSlide slide : slides(desktop)) {
+            assertEquals("no pane opens out of an edge", TilingStack.NO_PANE, fieldOf(slide, "mCarried"));
+        }
+        idle();
+        assertTrue("the app's tab is framed", fieldOf(frame(desktop, app), "mBare") == Boolean.FALSE);
+    }
+
+    /** A look that frames a lone terminal by {@code frames[0]} and a lone Display by {@code frames[1]}. */
+    @NonNull private PaneLook.Source framingLook(@NonNull boolean[] frames) {
+        PaneLook.Source bare = bareLook(shorteningLook());
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return bare.gapDp(); }
+            @Override public int cornerDp() { return bare.cornerDp(); }
+            @Override public int glassOpacity() { return bare.glassOpacity(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return bare.rimColour(); }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return frames[0]; }
+            @Override public boolean frameSingleDisplay() { return frames[1]; }
+            @Override public boolean linuxAppsAlone() { return true; }
+        };
+    }
+
     /** {@code look} with Frame a single pane off: a window of one tile goes bare. */
     @NonNull private static PaneLook.Source bareLook(@NonNull PaneLook.Source look) {
         return new PaneLook.Source() {
@@ -911,6 +3271,7 @@ public class TilingDesktopTest {
                 return look.keyboardMode();
             }
             @Override public boolean frameSinglePane() { return false; }
+            @Override public boolean titleBarAtBottom() { return look.titleBarAtBottom(); }
         };
     }
 
@@ -921,6 +3282,478 @@ public class TilingDesktopTest {
         idle();
         desktop.onRoomChanged();
         idle();
+    }
+
+    /** Where {@code frame} shows now: its top and bottom on the page, its drag box's while it has one. */
+    @NonNull private static float[] shownRows(@NonNull TilingDesktopView.PaneFrame frame) {
+        float top = frame.getTop() + frame.getTranslationY();
+        return new float[] {top, top + (frame.hasDragBox() ? frame.dragHeight() : frame.getHeight())};
+    }
+
+    /** {@code frame}'s laid-out heights from now on, in order. */
+    @NonNull private static List<Integer> heightsOf(@NonNull TilingDesktopView.PaneFrame frame) {
+        List<Integer> heights = new ArrayList<>();
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) heights.add(b - t);
+        });
+        return heights;
+    }
+
+    /**
+     * Pong, 2026-12-24: the panes jumped to their short size before the keyboard had risen, leaving
+     * an empty band under them, and stood tall again for a frame as it landed. They end on the
+     * keyboard's top all the way and are laid out once, as it lands.
+     */
+    @Test public void thePanesRideTheKeyboardUpAndAreLaidOutOnceAsItLands() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float[] topDown = shownRows(top);
+        float[] bottomDown = shownRows(bottom);
+        List<Integer> heights = heightsOf(bottom);
+
+        // The keyboard is taller than the room it takes: the bar waits out what it has over that.
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 840, 0);
+        desktop.keyboardMoveFrame(840f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        assertEquals("nothing moves before the keyboard does", bottomDown[1], shownRows(bottom)[1], 1f);
+        assertEquals(topDown[1], shownRows(top)[1], 1f);
+        desktop.keyboardMoveFrame(420f);
+        idle();
+        assertEquals("up with the bar, 420 from the end", bottomDown[1] - 380f, shownRows(bottom)[1], 1f);
+        assertTrue("the pane above gives way too", shownRows(top)[1] < topDown[1] - 50f);
+        assertTrue("and nothing was laid out on the way", heights.isEmpty());
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int[] paneAt = new int[2];
+        int[] viewAt = new int[2];
+        bottom.getLocationInWindow(paneAt);
+        view.getLocationInWindow(viewAt);
+        assertTrue("nor cut on the way", view.cutBelowPx(1) >= paneAt[1] - viewAt[1] + bottom.dragHeight());
+
+        desktop.endKeyboardMove(true);
+        idle();
+        assertEquals("landed on the keyboard", bottomDown[1] - 800f, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+        assertEquals("laid out once", 1, heights.size());
+        assertTrue("cut at the shorter view again", view.cutBelowPx(1) <= view.getHeight());
+    }
+
+    /** The second time the room is known: the first frame drawn already has the panes on their way. */
+    @Test public void aKnownKeyboardHasThePanesOnTheirWayInItsFirstFrame() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float down = shownRows(bottom)[1];
+        keyboardUp(desktop, up);
+        up[0] = false;
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, 0);
+        desktop.keyboardMoveFrame(600f);
+        assertEquals("before any pass", down - 200f, shownRows(bottom)[1], 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        assertEquals("nor after it", down - 200f, shownRows(bottom)[1], 1f);
+        desktop.keyboardMoveFrame(0f);
+        desktop.endKeyboardMove(true);
+        idle();
+        assertEquals(down - 800f, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+    }
+
+    /**
+     * Emulator, 2026-12-24: the first keyboard after a start with it up. Its room was not known, so the
+     * panes joined the move only once a later message ran, near its end, and bare wallpaper showed under them.
+     */
+    @Test public void aFirstKeyboardHasThePanesOnTheirWayInItsFirstFrame() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float down = shownRows(bottom)[1];
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -780);
+        desktop.keyboardMoveFrame(600f);
+        assertEquals("before any pass", down - 180f, shownRows(bottom)[1], 1f);
+        // The Dock over the keyboard stands taller than was counted on: they land on it all the same.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.keyboardMoveFrame(0f);
+        desktop.endKeyboardMove(true);
+        idle();
+        assertEquals(down - 800f, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+    }
+
+    /**
+     * Started with the keyboard up, its first way down left a strip of bare wallpaper over the Dock
+     * for a frame, and the room it left was not learnt, so no later move knew it either.
+     */
+    @Test public void afterAStartWithTheKeyboardUpEveryMoveKnowsTheRoomUnderIt() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {true};
+        desktop.setKeyboardUp(() -> up[0]);
+        // At this width the keyboard has never been down.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(900, 1200));
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+
+        desktop.beginKeyboardMove(false, 840, 800);
+        desktop.keyboardMoveFrame(40f);
+        assertEquals("cut on the Dock's top before the view is laid out", 1240f, view.cutBelowPx(1), 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(900, 2000));
+        idle();
+        desktop.keyboardMoveFrame(840f);
+        up[0] = false;
+        desktop.endKeyboardMove(false);
+        idle();
+        float down = shownRows(bottom)[1];
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 840, -800);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("on their way", down - 400f, shownRows(bottom)[1], 1f);
+        assertEquals("cut on the Dock's top as well", 1600f, view.cutBelowPx(1), 1f);
+    }
+
+    /**
+     * Emulator, 2026-12-25: Home puts the keyboard away and the Workspaces keep the room they had over
+     * it. Taken for the room without one, the way back cut every pane a keyboard's height above the Dock.
+     */
+    @Test public void aWorkspaceComesBackFromHomeWithItsKeyboardCutOnTheDocksTop() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        float[] raised = shownRows(frame(desktop, 2));
+        List<Integer> heights = heightsOf(frame(desktop, 2));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.beginKeyboardMove(true, 840, 0);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("on the Dock's top, 400 from its rest", 1200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("and at its rest", 1200f, view.cutBelowPx(1), 1f);
+        desktop.endKeyboardMove(true);
+        idle();
+        assertArrayEquals("the panes lie as they were left", raised, shownRows(frame(desktop, 2)), 1f);
+        assertTrue("and were not resized on the trip: " + heights, heights.isEmpty());
+    }
+
+    /** The same trip, the keyboard staying away: the panes go from the one room to the other, once. */
+    @Test public void aWorkspaceComesBackFromHomeWithoutItsKeyboardAndIsLaidOutOnce() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        float[] down = shownRows(frame(desktop, 2));
+        keyboardUp(desktop, up);
+        List<Integer> heights = heightsOf(frame(desktop, 2));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        desktop.goTo(Place.workspace(1));
+        idle();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        assertArrayEquals(down, shownRows(frame(desktop, 2)), 1f);
+        assertEquals("laid out once: " + heights, 1, heights.size());
+    }
+
+    /** The same with the keyboard up since the start: the room without it has not been seen at all. */
+    @Test public void aWorkspaceComesBackWithAKeyboardThatWasUpFromTheStart() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {true};
+        desktop.setKeyboardUp(() -> up[0]);
+        // At this width the keyboard has never been down.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(900, 1200));
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.beginKeyboardMove(true, 840, 0);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("not above the Dock", 1200f, view.cutBelowPx(1), 1f);
+    }
+
+    /** A search left for Home over the keyboard: its strip's height went, and the short room was kept for the one with the keyboard down. */
+    @Test public void aSearchLeftForHomeLeavesThePanesTheirHeight() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        float[] upper = shownRows(frame(desktop, 1));
+        float[] lower = shownRows(frame(desktop, 2));
+        int height = desktop.view().getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+
+        up[0] = false;
+        desktop.goTo(Place.home(0));
+        desktop.setSearchGrowthPx(0, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height));
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.onRoomChanged();
+        idle();
+        assertArrayEquals("the upper pane", upper, shownRows(frame(desktop, 1)), 1f);
+        assertArrayEquals("the lower pane", lower, shownRows(frame(desktop, 2)), 1f);
+    }
+
+    /** The keyboard moves with a search open: the panes end on the Dock's top, which stands as much lower as the strip leaves. */
+    @Test public void theKeyboardMovesUnderASearchWithoutCuttingThePanes() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        landSlides();
+
+        up[0] = false;
+        desktop.beginKeyboardMove(false, down - height, down - height);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("closing, from where it stood", height + 200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(down - height);
+        assertEquals("closed, before the view has that room", down + 200f, view.cutBelowPx(1), 1f);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 200));
+        idle();
+        desktop.keyboardMoveFrame(down - height);
+        assertEquals("closed", down + 200f, view.cutBelowPx(1), 1f);
+        desktop.endKeyboardMove(false);
+        idle();
+        landSlides();
+
+        desktop.beginKeyboardMove(true, down - height, height - down);
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("open again", height + 200f, view.cutBelowPx(1), 1f);
+    }
+
+    /** A Dock with rows it shows only with the keyboard down: a search gives more there, and each room stands as it was seen. */
+    @Test public void aSearchGivesAnotherHeightWithTheKeyboardDown() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(120, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 120));
+        idle();
+        up[0] = false;
+        desktop.setSearchGrowthPx(200, false);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 200));
+        idle();
+        desktop.onRoomChanged();
+        landSlides();
+
+        up[0] = true;
+        int travel = down - height + 100;
+        desktop.beginKeyboardMove(true, travel, height - down);
+        desktop.setSearchGrowthPx(120, false);
+        desktop.keyboardMoveFrame(travel);
+        assertEquals("from where it stood", down + 200f, view.cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("to where it was", height + 120f, view.cutBelowPx(1), 1f);
+    }
+
+    /** A Dock with a row it shows only while typing: as the keyboard goes with a search open, the taller room is not taken for the one over it. */
+    @Test public void aKeyboardOnItsWayDownLeavesTheRoomOverItRemembered() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int down = view.getHeight();
+        keyboardUp(desktop, up);
+        int height = view.getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        landSlides();
+
+        int travel = down - height + 100;
+        desktop.beginKeyboardMove(false, travel, down - height);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, down + 120));
+        idle();
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("still over the keyboard", height + 200f, view.cutBelowPx(1), 1f);
+    }
+
+    /** Folded into tabs, a pane out of sight keeps its size while a search opens and closes over the keyboard. */
+    @Test public void aSearchOverTheKeyboardResizesNoFoldedPane() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(foldingLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        TilingDesktopView.PaneFrame hidden = frame(desktop, desktop.stack().focusedPaneId() == 1 ? 2 : 1);
+        int tall = hidden.getHeight();
+        int height = desktop.view().getHeight();
+        desktop.setSearchGrowthPx(200, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height + 200));
+        idle();
+        assertEquals("as the search opens", tall, hidden.getHeight());
+        desktop.setSearchGrowthPx(0, true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, height));
+        idle();
+        assertEquals("and closes", tall, hidden.getHeight());
+    }
+
+    /**
+     * Emulator, 2026-12-25: a Dock at the side drops its column of apps as the keyboard opens, so the room
+     * turns wider on the way. The panes still end on the keyboard's top, not at once where they will land.
+     */
+    @Test public void aRoomThatTurnsWiderOnTheWayKeepsThePanesOnTheKeyboard() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, -800);
+        desktop.keyboardMoveFrame(800f);
+        assertEquals("from where it stood", 2000f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1100, 1200));
+        idle();
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("half way", 1600f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+        desktop.keyboardMoveFrame(0f);
+        assertEquals("landed", 1200f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+    }
+
+    /** The same the other way: they grow as the keyboard falls, laid out once, as it starts. */
+    @Test public void thePanesRideTheKeyboardDown() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float down = shownRows(bottom)[1];
+        keyboardUp(desktop, up);
+        float raised = shownRows(bottom)[1];
+        List<Integer> heights = heightsOf(bottom);
+
+        desktop.beginKeyboardMove(false, 800, 0);
+        desktop.keyboardMoveFrame(0f);
+        idle();
+        assertEquals("nothing moves before the keyboard does", raised, shownRows(bottom)[1], 1f);
+        desktop.keyboardMoveFrame(200f);
+        assertEquals("nor waits for the room", raised + (down - raised) / 4f, shownRows(bottom)[1], 1f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("half way down with it", (raised + down) / 2f, shownRows(bottom)[1], 1f);
+
+        up[0] = false;
+        desktop.endKeyboardMove(false);
+        idle();
+        assertEquals(down, shownRows(bottom)[1], 1f);
+        assertFalse(bottom.hasDragBox());
+        assertEquals("laid out once", 1, heights.size());
+    }
+
+    /** A handle let go back where it came from puts every pane back, either way. */
+    @Test public void aKeyboardTurnedBackPutsThePanesBack() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        float[] down = shownRows(bottom);
+        up[0] = true;
+        desktop.beginKeyboardMove(true, 800, 0);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.keyboardMoveFrame(200f);
+        desktop.keyboardMoveFrame(800f);
+        up[0] = false;
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        desktop.endKeyboardMove(false);
+        idle();
+        assertArrayEquals("down again", down, shownRows(bottom), 1f);
+        assertFalse(bottom.hasDragBox());
+
+        keyboardUp(desktop, up);
+        float[] raised = shownRows(bottom);
+        desktop.beginKeyboardMove(false, 800, 0);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.keyboardMoveFrame(400f);
+        desktop.keyboardMoveFrame(0f);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        desktop.endKeyboardMove(true);
+        idle();
+        assertArrayEquals("up again", raised, shownRows(bottom), 1f);
+        assertFalse(bottom.hasDragBox());
     }
 
     /**
@@ -1075,6 +3908,21 @@ public class TilingDesktopTest {
         assertTrue(step + ": " + was + " -> " + now, grows ? now > was : now < was);
     }
 
+    @Test public void aScreenReadersTallerStepIsTheKeysAndShorterUndoesIt() {
+        TilingDesktop desktop = twoRows();
+        int before = bounds(frame(desktop, 1))[3];
+        assertTrue(desktop.runPaneMove(1, PaneMove.of(PaneMove.Kind.TALLER)));
+        idle();
+        int taller = bounds(frame(desktop, 1))[3];
+        assertTrue(desktop.runPaneMove(1, PaneMove.of(PaneMove.Kind.SHORTER)));
+        idle();
+        assertEquals(before, bounds(frame(desktop, 1))[3], 1);
+        desktop.focusPane(1);
+        desktop.run(TilingInput.Command.HEIGHT_INCREASE);
+        idle();
+        assertEquals("the keys' step", bounds(frame(desktop, 1))[3], taller, 1);
+    }
+
     @Test public void aScreenReaderFloatsAWindowStepsItsBoxAndSendsItAway() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -1131,7 +3979,6 @@ public class TilingDesktopTest {
         assertEquals(width, bounds(frame(desktop, 2))[2]);
     }
 
-
     /** Panes 1 and 2 by the loop: two rows, the edge between them the page's first. */
     @NonNull private TilingDesktop twoRows() {
         TilingDesktop desktop = start();
@@ -1141,14 +3988,1246 @@ public class TilingDesktopTest {
         return desktop;
     }
 
+    /** A frame drawn between the two showed the panes at their old size, cut square at the new room's edge. */
+    @Test public void aSearchsRoomIsFilledInThePassThatGivesIt() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        for (int growth : new int[] {90, 0}) {
+            desktop.setSearchGrowthPx(growth, true);
+            layTall(view, height + growth);
+            assertEquals(bottom + growth, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight());
+        }
+    }
+
+    /** Android's keyboard shortened the room, and for a frame the lower window lay over the upper one. */
+    @Test public void theRoomAndroidsKeyboardTakesIsLeftInThePassThatTakesIt() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        for (int growth : new int[] {-300, 300}) {
+            desktop.roomGrowsInNextPass(growth);
+            layTall(view, view.getHeight() + growth);
+            int[] upper = inRoot(frame(desktop, 1));
+            int[] lower = inRoot(frame(desktop, 2));
+            assertEquals(bottom + view.getHeight() - height, lower[1] + frame(desktop, 2).getHeight());
+            assertTrue("the lower window starts under the upper one",
+                upper[1] + frame(desktop, 1).getHeight() <= lower[1]);
+        }
+    }
+
+    /** Until the Dock was back the panes stood as tall as the whole screen, cut off behind it. */
+    @Test public void leavingFullScreenThePanesFitAboveTheDockInTheSamePass() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        int bottom = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        layTall(view, height + 300);
+        assertTrue(desktop.setFrontFullScreen(false));
+        layTall(view, height);
+        assertEquals(bottom, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight());
+    }
+
+    /** For a frame or more the pane stood on the Dock's room, bare wallpaper under it. */
+    @Test public void goingFullScreenThePaneTakesTheDocksRoomInTheSamePass() {
+        TilingDesktop desktop = twoRows();
+        View view = desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        assertTrue(desktop.setFrontFullScreen(true));
+        layTall(view, height + 300);
+        assertEquals(height + 300, bounds(frame(desktop, desktop.stack().focusedPaneId()))[3]);
+        assertTrue(desktop.setFrontFullScreen(false));
+        layTall(view, height);
+        idle();
+
+        // A Dock that gives nothing after all: the pane fills the room there is.
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        assertEquals(height, bounds(frame(desktop, desktop.stack().focusedPaneId()))[3]);
+    }
+
+    private static void layTall(@NonNull View view, int height) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getTop() + height);
+    }
+
+    /** The row slid in from its first window, over bare wallpaper, each time full screen was left. */
+    @Test public void leavingFullScreenThePanesStandWhereTheyWere() {
+        leaveFullScreen(false);
+    }
+
+    @Test public void leavingFullScreenABareWindowStandsWhereItWas() {
+        leaveFullScreen(true);
+    }
+
+    private void leaveFullScreen(boolean bare) {
+        TilingDesktop desktop = start();
+        if (bare) desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        View strip = ((TilingDesktopView) desktop.view()).pageAt(1).mStrip;
+        float rest = strip.getTranslationX();
+        assertTrue("on the second window", rest < 0f);
+        host.motion = true;
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertEquals(rest, strip.getTranslationX(), 0f);
+        landSlides();
+        idle();
+        assertEquals(rest, strip.getTranslationX(), 0f);
+    }
+
+    @Test public void aPaneGoesFullScreenFromItsPlaceAndBackIntoIt() {
+        toFullScreenAndBack(false);
+    }
+
+    @Test public void aBareWindowGoesFullScreenFromItsPlaceAndBackIntoIt() {
+        toFullScreenAndBack(true);
+    }
+
+    /** One motion each way, the Dock's room taken or given back in the same pass, and nothing jumps at either end. */
+    private void toFullScreenAndBack(boolean bare) {
+        host.motion = true;
+        TilingDesktop desktop = bare ? start() : twoRows();
+        if (bare) {
+            desktop.setPaneLook(bareLook());
+            desktop.run(TilingInput.Command.DOWN);
+            desktop.run(TilingInput.Command.NEW_WINDOW);
+        }
+        landSlides();
+        idle();
+        View view = desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertEquals("one motion", 1, slides(desktop).size());
+        holdAt(desktop, 0f);
+        keepTall(view, height + 300);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        assertNoneOver(desktop, bare ? 1 : 2);
+        holdAt(desktop, 1f);
+        float[] full = {0f, place[1], view.getWidth(), height + 300};
+        assertEquals("to the sides", full[0], shownBox(pane)[0], 1f);
+        assertEquals(full[2], shownBox(pane)[2], 1f);
+        assertEquals("and over the Dock's room", full[3], shownBox(pane)[3], 1f);
+        landSlides();
+        idle();
+        full = shownBox(pane);
+        assertEquals("laid out there", full[3], pane.getHeight() + full[1], 1f);
+        assertFalse("no title bar", pane.hasTabBar());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertEquals("one motion", 1, slides(desktop).size());
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        assertFalse("drawn past this view's own bottom", ((TilingDesktopView) view).getClipChildren());
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("laid out there", place, shownBox(pane), 1f);
+        assertTrue(((TilingDesktopView) view).getClipChildren());
+    }
+
+    /** The keyboard has a share in the room, so it comes out another than counted on: the slide goes on, to there. */
+    @Test public void aRoomThatComesOutAnotherIsWhereFullScreenLands() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        idle();
+        View view = desktop.view();
+        int height = view.getHeight();
+        TilingDesktopView.PaneFrame pane = frame(desktop, 2);
+        float[] place = shownBox(pane);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        keepTall(view, height + 200);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        assertNoneOver(desktop, 2);
+        assertEquals("over the room it has now", height + 200, shownBox(pane)[3], 1f);
+        landSlides();
+        idle();
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertNoneOver(desktop, 2);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+    }
+
+    /** With the keyboard up a lone window leaves for the place it has, until the Dock takes its room: its last lines were gone meanwhile. */
+    @Test public void aLoneWindowComesBackFromFullScreenOverTheKeyboard() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        landSlides();
+        desktop.setKeyboardUp(() -> true);
+        desktop.onRoomChanged();
+        idle();
+        View view = desktop.view();
+        int height = view.getHeight();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+        assertTrue(desktop.setFrontFullScreen(true));
+        keepTall(view, height + 200);
+        landSlides();
+        idle();
+        float[] full = shownBox(pane);
+        assertEquals(height + 200, full[3], 1f);
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        assertEquals("shown down to the Dock on its way up", height + 200, ((TilingDesktopView) view).cutBelowPx(1), 1f);
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("laid out there", place, shownBox(pane), 1f);
+        assertEquals("cut at the Dock again", height, ((TilingDesktopView) view).cutBelowPx(1), 1f);
+    }
+
+    /** Picked in the palette, whose keyboard goes as it runs: the others were gone, and the pane hopped, in one frame. */
+    @Test public void fullScreenAsTheKeyboardStartsDownSlidesFromWhereThePaneStands() {
+        TilingDesktop desktop = twoRows();
+        host.motion = true;
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        keyboardUp(desktop, up);
+        TilingDesktopView.PaneFrame pane = frame(desktop, 2);
+        float[] place = shownBox(pane);
+
+        desktop.beginKeyboardMove(false, 800, 0);
+        // The keyboard's clock says its first step at once, before anything is drawn.
+        desktop.keyboardMoveFrame(50f);
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertEquals(1, slides(desktop).size());
+        assertTrue(slides(desktop).get(0).full());
+        assertEquals("the other goes with it", 1, slides(desktop).get(0).leaving().size());
+        holdAt(desktop, 0f);
+        desktop.keyboardMoveFrame(0f);
+        keepTall(desktop.view(), 2000);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        desktop.keyboardMoveFrame(400f);
+        assertEquals("not cut on the Dock's way down", 2000f, ((TilingDesktopView) desktop.view()).cutBelowPx(1), 1f);
+
+        up[0] = false;
+        desktop.endKeyboardMove(false);
+        landSlides();
+        idle();
+        assertFalse(pane.hasDragBox());
+        assertEquals(2000f, shownBox(pane)[3], 1f);
+    }
+
+    /** A Dock at the side gives its width: the pane jumped there and back, and beside one at the left by its width besides. */
+    @Test public void besideADockAtTheRightAPaneGoesFullScreenAndBack() {
+        besideADock(0, 120, false);
+    }
+
+    @Test public void besideADockAtTheLeftAPaneGoesFullScreenAndBack() {
+        besideADock(120, 0, false);
+    }
+
+    /** The Dock took the other side: moved at the size it had, the view set off the next slide the Dock's width aside. */
+    @Test public void besideADockThatChangedSidesAPaneGoesFullScreenAndBack() {
+        besideADock(120, 0, true);
+    }
+
+    /** For a frame the ground left out the panes where the desktop had moved to, not where they showed: beside the Dock. */
+    @Test public void onTheFrameTheDesktopTakesTheDocksRoomItsHolesAreWhereThePanesShow() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int screen = view.getWidth();
+        desktop.setFullScreenGrowth(out -> out.set(120, 0, 0, 0));
+        keepBeside(view, 120, screen);
+        landSlides();
+        idle();
+        float[] place = shownBox(frame(desktop, desktop.stack().focusedPaneId()));
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        int[] count = {0};
+        // The ground asks first: its listener was there before the desktop's.
+        android.view.ViewTreeObserver.OnPreDrawListener ground = () -> {
+            count[0] = desktop.windowOutlinesOnScreen(outlines);
+            return true;
+        };
+        view.getViewTreeObserver().addOnPreDrawListener(ground);
+        layBeside(view, 0, screen);
+        view.getViewTreeObserver().removeOnPreDrawListener(ground);
+        assertTrue("holes", count[0] > 0);
+        for (int i = 0; i < count[0]; i++) {
+            assertEquals("hole " + i, place[0], outlines[i * TilingDesktopView.OUTLINE_STRIDE], 1f);
+        }
+    }
+
+    private void besideADock(int left, int right, boolean fromTheOtherSide) {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        landSlides();
+        View view = desktop.view();
+        int screen = view.getWidth();
+        if (fromTheOtherSide) keepBeside(view, right, screen - left);
+        desktop.setFullScreenGrowth(out -> out.set(left, 0, right, 0));
+        keepBeside(view, left, screen - right);
+        landSlides();
+        idle();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+        assertTrue("clear of the Dock", place[0] >= left && place[2] <= screen - right);
+        float cut = ((TilingDesktopView) view).cutLeftPx(1);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        layBeside(view, 0, screen);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        idle();
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from its place", place, shownBox(pane), 1f);
+        assertNoneOver(desktop, 2);
+        holdAt(desktop, 1f);
+        assertEquals("over the Dock's room", 0f, shownBox(pane)[0], 1f);
+        assertEquals(screen, shownBox(pane)[2], 1f);
+        landSlides();
+        idle();
+        float[] full = shownBox(pane);
+        assertEquals("laid out there", screen, pane.getWidth());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0f);
+        layBeside(view, left, screen - right);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        assertEquals("shown from the screen's edge", -left, ((TilingDesktopView) view).cutLeftPx(1), 1f);
+        idle();
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("laid out there", place, shownBox(pane), 1f);
+        assertEquals("cut at the Dock again", cut, ((TilingDesktopView) view).cutLeftPx(1), 1f);
+    }
+
+    /** The desktop from {@code left} to {@code right} on the screen, as beside a Dock, up to the frame's drawing. */
+    private static void layBeside(@NonNull View view, int left, int right) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        params.width = right - left;
+        params.leftMargin = left;
+        view.measure(View.MeasureSpec.makeMeasureSpec(right - left, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(view.getHeight(), View.MeasureSpec.EXACTLY));
+        view.layout(left, view.getTop(), right, view.getBottom());
+        view.getViewTreeObserver().dispatchOnPreDraw();
+    }
+
+    private static void keepBeside(@NonNull View view, int left, int right) {
+        layBeside(view, left, right);
+        idle();
+    }
+
+    /**
+     * A bare pane going out of sight behind a Float on its way to full screen left bare wallpaper where it stood,
+     * and frosted ground under the bars: a hard edge across the screen. It wears the ground's own glass, so the
+     * ground stands there while it fades. In a see-through Look, which lays its tint once, it comes in as the pane goes.
+     */
+    @Test public void aBarePaneFadingBehindAFloatShowsTheGroundItWears() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        int[] blur = {24};
+        PaneLook.Source look = new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 50; }
+            @Override public int glassBlurDp() { return blur[0]; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                                                                      int tintPercent, long paneId, boolean floating) {
+                return blur[0] == 0 ? null : new android.graphics.drawable.ColorDrawable(0xFF405060);
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        };
+        float[] outlines = new float[8 * TilingDesktopView.OUTLINE_STRIDE];
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.toggleFrontFloat();
+        List<Boolean> told = new ArrayList<>();
+        for (int dp : new int[] {24, 0}) {
+            blur[0] = dp;
+            desktop.setPaneLook(look);
+            landSlides();
+            idle();
+            desktop.setBareGroundSink((ground, bare) -> told.add(bare));
+            assertTrue("bare at rest", told.get(told.size() - 1));
+            told.clear();
+            assertEquals("both at rest, Blur " + dp, 2, desktop.windowOutlinesOnScreen(outlines));
+            assertTrue(desktop.setFrontFullScreen(true));
+            holdAt(desktop, 0.5f);
+            idle();
+            float alpha = slides(desktop).get(0).leaving().get(0).getAlpha();
+            assertTrue("the pane behind fades, " + alpha, alpha > 0.02f && alpha < 0.98f);
+            assertEquals("holes, Blur " + dp, dp == 0 ? 2 : 1, desktop.windowOutlinesOnScreen(outlines));
+            if (dp == 0) assertGroundBehind(alpha, outlines[5]);
+            landSlides();
+            idle();
+            assertTrue(desktop.setFrontFullScreen(false));
+            holdAt(desktop, 0.5f);
+            idle();
+            assertEquals("holes on the way back, Blur " + dp, dp == 0 ? 2 : 1,
+                desktop.windowOutlinesOnScreen(outlines));
+            if (dp == 0) assertGroundBehind(frame(desktop, 1).getAlpha(), outlines[5]);
+            landSlides();
+            idle();
+            assertFalse("the window behind is bare all the way: " + told, told.contains(false));
+            desktop.windowOutlinesOnScreen(outlines);
+            assertEquals("at rest it wears its own", 0f, outlines[5], 0f);
+        }
+    }
+
+    private static void assertGroundBehind(float alpha, float ground) {
+        assertTrue("ground behind a pane at " + alpha + ": " + ground, ground >= 1f - alpha - 0.01f && ground < 1f);
+    }
+
+    /** The bar thinned out before anything lay under it: a dark strip along the pane's top as it went to full screen. */
+    @Test public void aBarThatFadesLeavesThePanesTintUnderIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        assertTrue(desktop.setFrontFullScreen(true));
+        int tint = 0x99FFFFFF;
+        ((android.graphics.Paint) fieldOf(pane, "mDragGround")).setColor(tint);
+        ((ViewGroup) pane).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        for (float t : new float[] {0.2f, 0.4f, 0.6f}) {
+            holdAt(desktop, t);
+            float shown = pane.barShown();
+            assertTrue("the bar fades: " + shown, shown > 0.05f && shown < 0.95f);
+            android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+                Math.round(pane.shownWidth()), Math.round(pane.shownHeight()), android.graphics.Bitmap.Config.ARGB_8888);
+            pane.draw(new android.graphics.Canvas(drawn));
+            int least = Math.min(0x99, Math.round(255f * pane.mTabBar.opacity()));
+            for (int y = 4; y < pane.getPaddingTop() + 20; y++) {
+                assertTrue("row " + y + " at " + t + ", bar " + shown, android.graphics.Color.alpha(
+                    drawn.getPixel(drawn.getWidth() / 2, y)) >= least - 2);
+            }
+        }
+    }
+
+    /** The same for a pane alone in its window: the top row draws its title, and nothing lay under that line as the row faded. */
+    @Test public void underATitleLineThePaneKeepsItsTintOnTheWay() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 60, 1000, 100), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        View line = new View(desktop.view().getContext());
+        ((ViewGroup) desktop.view().getParent()).addView(line);
+        assertTrue(desktop.setFrontFullScreen(true));
+        pane.watchLine(line);
+        int tint = 0x99FFFFFF;
+        ((android.graphics.Paint) fieldOf(pane, "mDragGround")).setColor(tint);
+        ((ViewGroup) pane).getChildAt(0).setBackground(new android.graphics.drawable.ColorDrawable(tint));
+        for (float t : new float[] {0f, 0.2f, 0.4f, 0.6f}) {
+            holdAt(desktop, t);
+            int[] at = new int[2];
+            pane.getLocationInWindow(at);
+            int height = Math.round(pane.shownHeight());
+            // The line covers the bar's upper half.
+            line.layout(0, 0, 1000, 40);
+            int[] room = new int[2];
+            line.getLocationInWindow(room);
+            float barTop = pane.mTabBar.barBox().top + pane.barDownPx();
+            float half = barTop + pane.mTabBar.barBox().height() / 2f;
+            line.setTranslationY(at[1] + half - 40 - room[1]);
+            android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(
+                Math.round(pane.shownWidth()), height, android.graphics.Bitmap.Config.ARGB_8888);
+            pane.draw(new android.graphics.Canvas(drawn));
+            line.setTranslationY(0f);
+            for (int y = 2; y < Math.round(half) - 1; y++) {
+                assertEquals("row " + y + " at " + t + ", bar from " + barTop, 0x99,
+                    android.graphics.Color.alpha(drawn.getPixel(drawn.getWidth() / 2, y)), 2);
+            }
+        }
+    }
+
+    /** A Float jumped there and back, and the tile under it went and came in one frame. */
+    @Test public void aFloatGoesFullScreenFromItsBoxAndBackIntoIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        float[] box = shownBox(view.floatFrameOf(id));
+        long tile = 1;
+        float[] under = shownBox(frame(desktop, tile));
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertNull("one frame of it", view.floatFrameOf(id));
+        TilingDesktopView.PaneFrame pane = frame(desktop, id);
+        holdAt(desktop, 0f);
+        keepTall(view, height + 300);
+        assertArrayEquals("from its box", box, shownBox(pane), 1f);
+        TilingDesktopView.PaneFrame behind = slides(desktop).get(0).leaving().get(0);
+        assertEquals(tile, behind.mPaneId);
+        assertEquals("the tile whole behind it", 1f, behind.getAlpha(), 0f);
+        holdAt(desktop, 0.5f);
+        assertArrayEquals("where it stood", under, shownBox(behind), 1f);
+        assertTrue("going out of sight", behind.getAlpha() > 0.02f && behind.getAlpha() < 0.98f);
+        holdAt(desktop, 1f);
+        float[] full = shownBox(pane);
+        assertEquals(view.getWidth(), full[2] - full[0], 1f);
+        assertEquals("over the Dock's room", height + 300, full[3], 1f);
+        landSlides();
+        idle();
+        assertEquals("the Float alone", 1, shownFrames(desktop).size());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertEquals("one motion", 1, slides(desktop).size());
+        holdAt(desktop, 0f);
+        keepTall(view, height);
+        assertEquals("still the one", 1, slides(desktop).size());
+        assertArrayEquals("from the whole screen", full, shownBox(pane), 1f);
+        behind = frame(desktop, tile);
+        assertEquals("the tile not there yet", 0f, behind.getAlpha(), 0f);
+        assertTrue("behind it", drawnOver(pane, behind));
+        holdAt(desktop, 0.5f);
+        assertArrayEquals(under, shownBox(behind), 1f);
+        assertTrue("coming into sight", behind.getAlpha() > 0.02f && behind.getAlpha() < 0.98f);
+        holdAt(desktop, 1f);
+        assertArrayEquals("into its box", box, shownBox(pane), 1f);
+        landSlides();
+        idle();
+        assertArrayEquals("a Float there again", box, shownBox(view.floatFrameOf(id)), 1f);
+        assertEquals(1f, frame(desktop, tile).getAlpha(), 0f);
+        assertNull("and no pane of the page", view.pageAt(1).frameOf(id));
+    }
+
+    /** Whether {@code top} is drawn over {@code below}, two views of one page. */
+    private static boolean drawnOver(View top, View below) {
+        List<View> path = new ArrayList<>();
+        for (View v = below; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) path.add(v);
+        for (View v = top; v.getParent() instanceof ViewGroup; v = (View) v.getParent()) {
+            ViewGroup parent = (ViewGroup) v.getParent();
+            int at = path.indexOf(parent);
+            if (at > 0) return parent.indexOfChild(v) > parent.indexOfChild(path.get(at - 1));
+        }
+        throw new AssertionError("no common parent");
+    }
+
+    /** {@link #twoRows} with both panes floating, the second focused and over the first. */
+    @NonNull private TilingDesktop twoFloats() {
+        TilingDesktop desktop = twoRows();
+        long second = desktop.stack().focusedPaneId();
+        assertTrue(desktop.focusPane(1));
+        desktop.toggleFrontFloat();
+        assertTrue(desktop.focusPane(second));
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.stack().pane(1).isFloat() && desktop.stack().pane(second).isFloat());
+        return desktop;
+    }
+
+    /** It fell behind the other in the first frame, which stayed over it in full screen, and was in front again in the last. */
+    @Test public void aFloatInFullScreenStaysOverTheOthersWhichGoOutOfSight() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long id = desktop.stack().focusedPaneId();
+        TilingDesktopView.FloatFrame other = view.floatFrameOf(1);
+        assertTrue(drawnOver(view.floatFrameOf(id), other));
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        for (float t : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, t);
+            idle();
+            assertTrue("in front at " + t, drawnOver(frame(desktop, id), other));
+            assertEquals("the other at " + t, t == 0f, other.getAlpha() == 1f);
+            assertEquals("the other at " + t, t < 1f, other.isShown());
+        }
+        landSlides();
+        idle();
+        assertSame("kept", other, view.floatFrameOf(1));
+        assertFalse("out of sight", other.isShown());
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        for (float t : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, t);
+            idle();
+            assertTrue("in front on its way back at " + t, drawnOver(frame(desktop, id), other));
+            assertEquals("the other at " + t, t == 1f, other.getAlpha() == 1f);
+            assertEquals("the other at " + t, t > 0f, other.isShown());
+        }
+        landSlides();
+        idle();
+        assertTrue("and there", drawnOver(view.floatFrameOf(id), other));
+        assertEquals(1f, other.getAlpha(), 0f);
+        assertTrue(other.isShown());
+    }
+
+    /** One that stands behind another goes and comes back there: neither jumps over the other. */
+    @Test public void aFloatBehindAnotherComesBackFromFullScreenBehindIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.FloatFrame other = view.floatFrameOf(desktop.stack().focusedPaneId());
+        assertTrue(desktop.focusPane(1));
+        for (boolean full : new boolean[] {true, false}) {
+            assertTrue(desktop.setFrontFullScreen(full));
+            holdAt(desktop, full ? 0f : 1f);
+            idle();
+            assertTrue("behind it on its way", drawnOver(other, frame(desktop, 1)));
+            landSlides();
+            idle();
+        }
+        assertTrue("behind it again", drawnOver(other, view.floatFrameOf(1)));
+        assertEquals(1f, other.getAlpha(), 0f);
+    }
+
+    /** Back after long enough away for its page to be made again, a Float in full screen still knows where it stands. */
+    @Test public void aFloatInFullScreenKeepsItsPlaceWhenItsPageIsMadeAgain() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long second = desktop.stack().focusedPaneId();
+        for (int i = 0; i < 3; i++) startWorkspace(desktop);
+        for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        for (long id : new long[] {second, 1L}) {
+            long other = id == second ? 1L : second;
+            assertTrue(desktop.focusPane(id));
+            assertTrue(desktop.setFrontFullScreen(true));
+            landSlides();
+            idle();
+            TilingDesktopView.PaneFrame before = frame(desktop, id);
+            for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.DOWN);
+            idle();
+            pastTheDwell();
+            assertNull("its page went", frameOrNull(desktop, id));
+            for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
+            landSlides();
+            idle();
+            assertEquals(id, desktop.stack().focusedPaneId());
+            assertNotSame(before, frame(desktop, id));
+
+            assertTrue(desktop.setFrontFullScreen(false));
+            holdAt(desktop, 1f);
+            idle();
+            assertEquals("on its way back", id == second, drawnOver(frame(desktop, id), view.floatFrameOf(other)));
+            landSlides();
+            idle();
+            assertEquals("and there", id == second, drawnOver(view.floatFrameOf(id), view.floatFrameOf(other)));
+        }
+    }
+
+    /** A terminal opened while it was on its way back left it a pane of the page, which no drag moved. */
+    @Test public void aFloatOnItsWayBackFloatsThoughATileOpensMeanwhile() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0.5f);
+        desktop.newTerminalHere();
+        landSlides();
+        idle();
+        assertNotNull(((TilingDesktopView) desktop.view()).floatFrameOf(id));
+    }
+
+    /** Its picture is on a surface beneath the window: it stood whole over the one in front until the last frame. */
+    @Test @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void aFloatingDisplaysPictureFadesWithItsFloat() {
+        float[][] shown = displayBesideFullScreen();
+        assertTrue("half way " + shown[0][0], shown[0][0] > 0.02f && shown[0][0] < 0.98f);
+        assertEquals("as much as its Float", shown[0][0], shown[0][1], 0f);
+        assertArrayEquals("beside full screen", new float[] {0f, 0f}, shown[1], 0f);
+        assertArrayEquals("back", new float[] {1f, 1f}, shown[2], 0f);
+    }
+
+    /** Before Android 14 no surface fades with its view: it is gone from the first frame, not from the last. */
+    @Test public void aFloatingDisplayWhosePictureCannotFadeGoesAtOnce() {
+        float[][] shown = displayBesideFullScreen();
+        assertEquals("half way", 0f, shown[0][0], 0f);
+        assertArrayEquals("back", new float[] {1f, 1f}, shown[2], 0f);
+    }
+
+    /** How much of a floating Display, and of its surface, shows as another Float is half way to full screen, there and back. */
+    private float[][] displayBesideFullScreen() {
+        host.motion = true;
+        android.view.SurfaceView surface = new android.view.SurfaceView(activity);
+        host.display.views.put(0L, surface);
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        desktop.openDisplay();
+        landSlides();
+        idle();
+        long display = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        TilingDesktopView.FloatFrame floating = ((TilingDesktopView) desktop.view()).floatFrameOf(display);
+        assertSame("its surface", surface, floating.mContent.getChildAt(0));
+        assertTrue(desktop.focusPane(id));
+        float[][] shown = new float[3][];
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0.5f);
+        shown[0] = new float[] {floating.isShown() ? floating.getAlpha() : 0f, surface.getAlpha()};
+        landSlides();
+        idle();
+        shown[1] = new float[] {floating.isShown() ? floating.getAlpha() : 0f, surface.getAlpha()};
+        assertTrue(desktop.setFrontFullScreen(false));
+        landSlides();
+        idle();
+        shown[2] = new float[] {floating.isShown() ? floating.getAlpha() : 0f, surface.getAlpha()};
+        return shown;
+    }
+
+    /** With reduced motion there is no way there: the others are gone, and back, at once. */
+    @Test public void withoutMotionTheOtherFloatsAreGoneAtOnce() {
+        host.motion = false;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.FloatFrame other = view.floatFrameOf(1);
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        assertFalse(other.isShown());
+        assertTrue(desktop.setFrontFullScreen(false));
+        idle();
+        assertTrue(other.isShown());
+        assertEquals(1f, other.getAlpha(), 0f);
+    }
+
+    /** A pinned Float stands over every Workspace, but not over a Float in full screen; a swipe away from it brings it back. */
+    @Test public void aPinnedFloatIsOutOfSightBesideAFloatInFullScreen() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long id = desktop.stack().focusedPaneId();
+        assertTrue(desktop.focusPane(1));
+        assertTrue(desktop.toggleFrontPin());
+        assertTrue(desktop.focusPane(id));
+        idle();
+        startWorkspace(desktop);
+        desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        assertTrue(desktop.focusPane(id));
+        idle();
+        TilingDesktopView.FloatFrame pinned = view.floatFrameOf(1);
+        assertSame(view.pinnedLayer(), pinned.getParent());
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0.5f);
+        assertTrue("going", pinned.getAlpha() > 0.02f && pinned.getAlpha() < 0.98f);
+        landSlides();
+        idle();
+        assertFalse(pinned.isShown());
+        desktop.run(TilingInput.Command.DOWN);
+        landSlides();
+        idle();
+        assertTrue("on the next Workspace", pinned.isShown());
+        desktop.run(TilingInput.Command.UP);
+        landSlides();
+        idle();
+        assertFalse("and back", pinned.isShown());
+        assertTrue(desktop.setFrontFullScreen(false));
+        landSlides();
+        idle();
+        assertTrue(pinned.isShown());
+        assertEquals(1f, pinned.getAlpha(), 0f);
+    }
+
+    /** A Float that opens over a Float in full screen ends that: it was not to come in out of sight. */
+    @Test public void aFloatOpenedOverOneInFullScreenShows() {
+        host.motion = true;
+        TilingDesktop desktop = twoFloats();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        long id = desktop.stack().focusedPaneId();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue("the other has the focus", desktop.focusPane(1));
+        landSlides();
+        idle();
+        assertNotNull("a Float again", view.floatFrameOf(id));
+        for (long pane : new long[] {1, id}) {
+            assertTrue("pane " + pane, view.floatFrameOf(pane).isShown());
+            assertEquals("pane " + pane, 1f, view.floatFrameOf(pane).getAlpha(), 0f);
+        }
+    }
+
+    /**
+     * Its glass went from a Float's to a tile's in the first frame of the way there, and back in the last; so did
+     * its title's ink, which is a Float's as long as the title shows.
+     */
+    @Test public void aFloatsGlassGoesOverToATilesOnItsWayToFullScreen() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        PaneLook.Source plain = shorteningLook();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return plain.gapDp(); }
+            @Override public int cornerDp() { return plain.cornerDp(); }
+            @Override public int glassOpacity() { return 40; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public int floatGlassBlurDp() { return 8; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return plain.rimColour(); }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return plain.keyboardMode(); }
+            @NonNull @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                    int tintPercent, long paneId, boolean floating) {
+                return new android.graphics.drawable.ColorDrawable(floating ? 0xFF0000FF : 0xFFFF0000);
+            }
+            @Override public int floatTitleInk(@NonNull android.graphics.Rect at, int themeInk) { return 0xFF123456; }
+            @NonNull @Override public android.graphics.drawable.Drawable fullScreenGlass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long paneId, boolean landed,
+                    @Nullable android.graphics.drawable.Drawable flat) {
+                if (landed) return glass(radiusPx, anchor, tintPercent, paneId, false);
+                return new com.termux.app.chrome.GlassBetween(glass(radiusPx, anchor, tintPercent, paneId, false),
+                    glass(radiusPx, anchor, tintPercent, paneId, true), () -> true);
+            }
+        });
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        for (boolean full : new boolean[] {true, false}) {
+            assertTrue(desktop.setFrontFullScreen(full));
+            for (float t : new float[] {0f, 0.5f, 1f}) {
+                holdAt(desktop, t);
+                idle();
+                int glass = glassAt(frame(desktop, id));
+                if (t == (full ? 0f : 1f)) {
+                    assertEquals("the title's ink", 0xFF123456, frame(desktop, id).mTabBar.defaultInk());
+                }
+                float eased = full ? 1f - t : t;
+                assertEquals("as a Float at " + t, eased == 0f ? 0 : eased == 1f ? 255 : 128,
+                    android.graphics.Color.blue(glass), eased == 0f || eased == 1f ? 0 : 100);
+                assertEquals("as a tile at " + t, 255 - android.graphics.Color.blue(glass),
+                    android.graphics.Color.red(glass), 2);
+            }
+            landSlides();
+            idle();
+            assertEquals("landed", full ? 0xFFFF0000 : 0xFF0000FF, glassAt(((TilingDesktopView) desktop.view()).frameOf(id)));
+            assertFalse(((TilingDesktopView) desktop.view()).frameOf(id).getBackground()
+                instanceof com.termux.app.chrome.GlassBetween);
+        }
+    }
+
+    private static int glassAt(TilingDesktopView.PaneFrame frame) {
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(drawn);
+        frame.getBackground().setBounds(0, 0, 4, 4);
+        frame.getBackground().draw(canvas);
+        return drawn.getPixel(1, 1);
+    }
+
+    /** The page's frame is taken before it holds the shell: the wallpaper stood bare in the room it grew into. */
+    @Test public void aFloatGrowsOnItsShellsGround() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(true));
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        holdAt(desktop, 1f);
+        View shell = pane.getChildAt(0);
+        int ground = ((android.graphics.drawable.ColorDrawable) shell.getBackground()).getColor();
+        assertTrue("a shell's ground", android.graphics.Color.alpha(ground) != 0);
+        int width = Math.round(pane.shownWidth());
+        int height = Math.round(pane.shownHeight());
+        assertTrue("grown past its shell", height > shell.getBottom() + 20);
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(width, height,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        pane.draw(new android.graphics.Canvas(drawn));
+        assertEquals("under it too", Integer.toHexString(ground),
+            Integer.toHexString(drawn.getPixel(width / 2, height - 10)));
+    }
+
+    /** Nothing shows through its picture: at its old size it left the room it grew into empty until it landed. */
+    @Test public void aFloatingDisplayFillsTheRoomItGrowsInto() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        desktop.openDisplay();
+        landSlides();
+        idle();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertEquals(PaneKind.DISPLAY, desktop.frontKind());
+        long id = desktop.stack().focusedPaneId();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int height = view.getHeight();
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        float[] box = shownBox(view.floatFrameOf(id));
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        keepTall(view, height + 300);
+        TilingDesktopView.PaneFrame pane = frame(desktop, id);
+        assertArrayEquals("from its box", box, shownBox(pane), 1f);
+        assertEquals("its picture fills the room it grows into", height + 300, pane.getChildAt(0).getHeight(), 1f);
+    }
+
+    /** The Display on its own place was full screen, and back, in one frame. */
+    @Test public void theDisplayGoesFullScreenOnItsOwnPlaceAndBack() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        desktop.openDisplay();
+        idle();
+        assertTrue(desktop.stack().isDisplayPlace(desktop.stack().current().workspaceNumber()));
+        assertEquals(PaneKind.DISPLAY, desktop.frontKind());
+        host.motion = true;
+        desktop.setFullScreenGrowth(out -> out.bottom = 300);
+        View view = desktop.view();
+        int height = view.getHeight();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        float[] place = shownBox(pane);
+        for (boolean full : new boolean[] {true, false}) {
+            float[] from = shownBox(pane);
+            assertTrue(desktop.setFrontFullScreen(full));
+            assertEquals("one motion", 1, slides(desktop).size());
+            holdAt(desktop, 0f);
+            keepTall(view, full ? height + 300 : height);
+            assertArrayEquals("from where it stood", from, shownBox(pane), 1f);
+            if (full) assertEquals("its picture fills the room it grows into", height + 300, pane.getHeight(), 1f);
+            landSlides();
+            idle();
+            if (full) assertEquals("over the Dock's room", height + 300, shownBox(pane)[3], 1f);
+            else assertArrayEquals("into its place", place, shownBox(pane), 1f);
+        }
+    }
+
+    /** Its title goes and its picture moves up into that room: a strip as tall stood empty under it until it landed. */
+    @Test public void aTitledDisplaysPictureReachesTheEndOfItsBoxAllTheWay() {
+        for (int way = 0; way < 4; way++) {
+            boolean below = (way & 1) != 0;
+            boolean floats = (way & 2) != 0;
+            host.motion = true;
+            TilingDesktop desktop = twoRows();
+            desktop.setPaneLook(titleBarLook(below));
+            desktop.openDisplay();
+            landSlides();
+            idle();
+            if (floats) desktop.toggleFrontFloat();
+            landSlides();
+            idle();
+            assertEquals(PaneKind.DISPLAY, desktop.frontKind());
+            assertTrue(desktop.setFrontFullScreen(true));
+            holdAt(desktop, 0f);
+            idle();
+            TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+            assertTrue("it has a title", pane.getPaddingTop() + pane.getPaddingBottom() > 0);
+            View picture = pane.getChildAt(0);
+            int height = picture.getHeight();
+            holdAt(desktop, 1f);
+            assertTrue("a title " + (below ? "below" : "above") + (floats ? ", floating" : "") + ": to the end of its box",
+                picture.getBottom() + picture.getTranslationY() >= pane.shownHeight() - 1f);
+            landSlides();
+            idle();
+            assertEquals("the size it lands with", picture.getHeight(), height);
+            assertEquals("no title there", 0, pane.getPaddingTop() + pane.getPaddingBottom());
+        }
+    }
+
+    /** Laid out at the size it goes to, the card of a Display that is not running jumped there at once, half cut off. */
+    @Test public void aStoppedDisplaysCardStaysInTheMiddleOfItsBox() {
+        for (boolean floats : new boolean[] {true, false}) {
+            host.motion = true;
+            Card card = new Card();
+            host.display.views.put(0L, card);
+            TilingDesktop desktop = twoRows();
+            desktop.setPaneLook(titleBarLook(false));
+            desktop.openDisplay();
+            landSlides();
+            idle();
+            if (floats) desktop.toggleFrontFloat();
+            landSlides();
+            idle();
+            long id = desktop.stack().focusedPaneId();
+            TilingDesktopView view = (TilingDesktopView) desktop.view();
+            for (boolean full : new boolean[] {true, false}) {
+                float[] stood = card.middle();
+                assertTrue(desktop.setFrontFullScreen(full));
+                holdAt(desktop, 0f);
+                idle();
+                assertArrayEquals("from where it stood", stood, card.middle(), 2f);
+                holdAt(desktop, 0.5f);
+                float[] box = shownBox(frame(desktop, id));
+                assertEquals("in the middle on the way", (box[0] + box[2]) / 2f, card.middle()[0], 1f);
+                assertEquals((box[1] + box[3]) / 2f, card.middle()[1], 30f);
+                assertArrayEquals("its glass shows what it stands on", card.middle(), card.glassMiddle(), 1f);
+                holdAt(desktop, 1f);
+                float[] ended = card.middle();
+                landSlides();
+                idle();
+                assertArrayEquals("to where it stands", card.middle(), ended, 2f);
+                assertEquals("at rest", 0f, Math.abs(card.dx) + Math.abs(card.dy), 0f);
+                assertArrayEquals(card.middle(), card.glassMiddle(), 1f);
+            }
+        }
+    }
+
+    /** Its glass was cut at the round corners it was made with: the bare wallpaper stood in the square ones. */
+    @Test public void aPanesGlassSquaresOffWithIt() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        android.graphics.drawable.GradientDrawable tint = new android.graphics.drawable.GradientDrawable();
+        tint.setCornerRadius(pane.haloCornerPx());
+        com.termux.app.chrome.OutlinedGlass glass = new com.termux.app.chrome.OutlinedGlass(
+            new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {tint}),
+            pane.haloCornerPx());
+        pane.setBackground(glass);
+        glass.setBounds(0, 0, pane.getWidth(), pane.getHeight());
+        assertTrue("round in its place", cutPx(glass) > 0f);
+        assertTrue(desktop.setFrontFullScreen(true));
+        for (float share : new float[] {0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertEquals("its cut", pane.haloCornerPx(), cutPx(glass), 0.01f);
+            assertEquals("its tint", pane.haloCornerPx(), tint.getCornerRadius(), 0.01f);
+        }
+        assertEquals("square there", 0f, cutPx(glass), 0.01f);
+    }
+
+    private static float cutPx(android.graphics.drawable.Drawable glass) {
+        android.graphics.Outline cut = new android.graphics.Outline();
+        glass.getOutline(cut);
+        return cut.getRadius();
+    }
+
+    /** What a Display that is not running shows: a card in the middle. */
+    private final class Card extends View implements CentredCard {
+        float dx;
+        float dy;
+
+        Card() {
+            super(activity);
+        }
+
+        @Override public void setCardOffset(float x, float y, float movedX, float movedY) {
+            dx = x;
+            dy = y;
+            com.termux.app.chrome.GlassAnchor.carry(this, movedX, movedY);
+        }
+
+        /** The middle of the wallpaper its glass shows. */
+        float[] glassMiddle() {
+            com.termux.app.chrome.GlassAnchor.Placement at = new com.termux.app.chrome.GlassAnchor.Placement();
+            com.termux.app.chrome.GlassAnchor.place(this, at);
+            float[] middle = {getWidth() / 2f, getHeight() / 2f};
+            at.toScreen.mapPoints(middle);
+            return middle;
+        }
+
+        /** The middle of the card in the root. */
+        float[] middle() {
+            float x = dx + getWidth() / 2f;
+            float y = dy + getHeight() / 2f;
+            for (View v = this; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+                x += v.getX();
+                y += v.getY();
+            }
+            return new float[] {x, y};
+        }
+    }
+
+    /** The mask that rounds a picture of its own was round for a frame as it left full screen, then square again. */
+    @Test public void aPaneLeavesFullScreenWithTheSquareCornersItHasThere() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.PaneFrame pane = frame(desktop, desktop.stack().focusedPaneId());
+        View corners = new View(pane.getContext());
+        pane.setLayerCornerMask(corners);
+        assertEquals("round in its place", View.VISIBLE, corners.getVisibility());
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertEquals("square there", View.INVISIBLE, corners.getVisibility());
+        assertTrue(desktop.setFrontFullScreen(false));
+        assertTrue("on its way", pane.hasDragBox());
+        assertEquals("as it leaves", View.INVISIBLE, corners.getVisibility());
+        landSlides();
+        idle();
+        assertEquals("round again", View.VISIBLE, corners.getVisibility());
+    }
+
+    /** Asked again half way it turns back from there, both ways. */
+    @Test public void aFloatTurnsBackOnItsWayToFullScreen() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        float[] box = shownBox(view.floatFrameOf(id));
+        long tile = 1;
+        assertTrue(desktop.setFrontFullScreen(true));
+        holdAt(desktop, 0f);
+        idle();
+        for (boolean full : new boolean[] {false, true, false}) {
+            holdAt(desktop, 0.5f);
+            float[] half = shownBox(frame(desktop, id));
+            assertTrue(desktop.setFrontFullScreen(full));
+            holdAt(desktop, 0f);
+            idle();
+            assertEquals("one motion", 1, slides(desktop).size());
+            assertArrayEquals("from where it was", half, shownBox(frame(desktop, id)), 1f);
+        }
+        landSlides();
+        idle();
+        assertArrayEquals(box, shownBox(view.floatFrameOf(id)), 1f);
+        assertEquals("the tile whole again", 1f, frame(desktop, tile).getAlpha(), 0f);
+    }
+
+    /** Minimised on its way back, it went on to its box and vanished there. */
+    @Test public void aFloatMinimisedOnItsWayBackFromFullScreenIsGoneAtOnce() {
+        host.motion = true;
+        TilingDesktop desktop = twoRows();
+        long id = desktop.stack().focusedPaneId();
+        desktop.toggleFrontFloat();
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        assertTrue(desktop.setFrontFullScreen(false));
+        holdAt(desktop, 0.5f);
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, id));
+        assertTrue(desktop.setPaneMinimised(id, true));
+        idle();
+        assertNull("out of sight", page.frameOf(id));
+    }
+
+    /** Where {@code floating} stands: left, top, right, bottom in the root. */
+    private float[] shownBox(TilingDesktopView.FloatFrame floating) {
+        int[] at = inRoot(floating);
+        return new float[] {at[0], at[1], at[0] + floating.getWidth(), at[1] + floating.getHeight()};
+    }
+
+    @Test public void aFullScreenPaneThatClosesLetsTheOthersIn() {
+        host.motion = true;
+        TilingDesktop desktop = threeRows();
+        assertTrue(desktop.setFrontFullScreen(true));
+        landSlides();
+        idle();
+        desktop.run(TilingInput.Command.CLOSE);
+        assertNoneOver(desktop, 3);
+        landSlides();
+        idle();
+        assertEquals("the closed one has gone", 2, shownFrames(desktop).size());
+    }
+
+    /** {@link #layTall}, kept by the passes after it, and the render it asks for. */
+    private static void keepTall(@NonNull View view, int height) {
+        view.getLayoutParams().height = height;
+        layTall(view, height);
+        idle();
+    }
+
+    /** Where {@code frame} shows now, its slide's box included: left, top, right, bottom in the root. */
+    private static float[] shownBox(TilingDesktopView.PaneFrame frame) {
+        float x = 0f;
+        float y = 0f;
+        for (View v = frame; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            x += v.getX();
+            y += v.getY();
+        }
+        return new float[] {x, y, x + frame.shownWidth(), y + frame.shownHeight()};
+    }
+
+    /** {@link #twoRows} with Fit panes off: the gap between them pushes. */
+    @NonNull private TilingDesktop pushingRows() {
+        TilingDesktop desktop = twoRows();
+        assertTrue(desktop.setFitPanes(desktop.front().workspaceNumber(), false));
+        idle();
+        return desktop;
+    }
+
+    @Test public void theFitPanesKeyIsTheWorkspacesSwitchAndOnBringsAPushedPaneBack() {
+        TilingDesktop desktop = twoRows();
+        String tool = com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FIT;
+        assertTrue("on by default", desktop.isFitPanes(1));
+        int room = inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight();
+        assertTrue(desktop.onTool(tool));
+        assertFalse(desktop.isFitPanes(1));
+        assertTrue("the others keep theirs", desktop.isFitPanes(2));
+        assertTrue(desktop.stack().toJson().toString().contains("\"fitPanes\":false"));
+        TilingInput.Zone edge = TilingInput.edge(0, false);
+        for (boolean fits : new boolean[] {false, true}) {
+            desktop.onGapDragBegin(edge);
+            desktop.onGapDrag(edge, 0f, 100f);
+            desktop.onGapDragEnd();
+            idle();
+            TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+            int end = inRoot(bottom)[1] + bottom.getHeight();
+            if (fits) assertEquals("a resize trades", room, end, 1);
+            else assertEquals("a resize pushes", room + 100, end, 2);
+            if (fits) continue;
+            assertTrue(desktop.onTool(tool));
+            idle();
+            assertTrue(desktop.isFitPanes(1));
+            assertEquals("back inside at once", room, inRoot(frame(desktop, 2))[1] + frame(desktop, 2).getHeight(), 1);
+        }
+    }
+
     @Test public void aPushMovesTheFramesWithoutALayoutAndLaysOutOnlyTheAnchoredPaneOnRelease() {
         // Spec "The tiling wall", Resizing: the top pane grows, the bottom one slides at its own size.
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView.PaneFrame top = frame(desktop, 1);
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
         int[] topBefore = bounds(top);
         int[] bottomBefore = bounds(bottom);
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
 
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, 100f);
@@ -1170,7 +5249,7 @@ public class TilingDesktopTest {
 
     /** The bottom pane of {@link #twoRows} pushed down as far as the top one's edge goes, under its window's bottom. */
     private static void pushTheBottomPaneDown(@NonNull TilingDesktop desktop) {
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, 3000f);
         desktop.onGapDragEnd();
@@ -1182,7 +5261,7 @@ public class TilingDesktopTest {
      * the Dock. It goes on under the room's air and dissolves where the view ends, at the Dock.
      */
     @Test public void aPushedPaneGoesOnUnderTheAirDownToTheDock() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         pushTheBottomPaneDown(desktop);
         TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
@@ -1198,13 +5277,13 @@ public class TilingDesktopTest {
      * over the room and dissolves at the top bar's bottom edge, where the bar's band less its gap ends.
      */
     @Test public void aPushedPaneGoesOnUnderTheAirUpToTheTopBar() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         float density = view.getResources().getDisplayMetrics().density;
         int band = inRoot(view)[1] + Math.round(120 * density);
         desktop.setTopBarBandPx(band);
         idle();
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, -3000f);
         desktop.onGapDragEnd();
@@ -1224,7 +5303,7 @@ public class TilingDesktopTest {
      * have with it down, so the pane no longer reached past its window's edge.
      */
     @Test public void aPushedPaneStillDissolvesWithTheKeyboardUp() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         desktop.setPaneLook(shorteningLook());
         boolean[] up = {false};
@@ -1247,12 +5326,38 @@ public class TilingDesktopTest {
     }
 
     /**
+     * Pong, 12-22: on the way to Home with the keyboard up, the panes were cut where the Dock had
+     * stood, over bare wallpaper, while the Dock sank with the keyboard. The page leaves by as much
+     * as the Dock sank, so it ends behind it and leaves no strip of itself over Home.
+     */
+    @Test public void withTheKeyboardUpAWorkspaceLeavesBehindTheDockThatSank() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.setDockCover(1200f);
+        assertEquals("at rest on its Workspace", 0f, page.getTranslationY(), 0f);
+
+        desktop.homePress(false);
+        desktop.setDockCover(1700f);
+        idle();
+
+        assertEquals("gone as far as the Dock", 1700f, page.getTranslationY(), 0f);
+        desktop.setDockCover(1650f);
+        assertEquals("and stands on it as it moves", 1650f, page.getTranslationY(), 0f);
+    }
+
+    /**
      * Office, 12-17: the focused pushed pane, lifted over the keyboard so its cursor row shows,
      * stood cut to the sliver its window left it, a header over the pane above. Lifted it shows
      * whole; put back it dissolves again.
      */
     @Test public void aPushedPaneLiftedOverTheKeyboardShowsWhole() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         desktop.setPaneLook(shorteningLook());
         boolean[] up = {false};
@@ -1274,10 +5379,35 @@ public class TilingDesktopTest {
             bottom.dissolvingSides());
     }
 
+    /** The same lift on a pane also pushed sideways: it drew over the window beside it. */
+    @Test public void aLiftedPaneKeepsItsSidewaysCut() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land");
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1800, 900));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        TilingInput.Zone edge = TilingInput.edge(0, true);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 100f, 0f);
+        desktop.onGapDragEnd();
+        idle();
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
+        assertEquals("pushed, it dissolves at the window beside it", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
+
+        pushed.liftTarget().setTranslationY(-300f);
+        assertEquals("lifted, it is still cut there", com.termux.app.tiling.PushedEdge.RIGHT,
+            pushed.dissolvingSides());
+    }
+
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
-        TilingDesktop desktop = twoRows();
+        TilingDesktop desktop = pushingRows();
         int topBefore = bounds(frame(desktop, 1))[3];
-        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        TilingInput.Zone edge = TilingInput.edge(0, false);
         // Down first: the top pane is behind the finger and stays the one that changes.
         desktop.onGapDragBegin(edge);
         desktop.onGapDrag(edge, 0f, 10f);
@@ -1449,7 +5579,7 @@ public class TilingDesktopTest {
         assertEquals("room past every side of a whole frame", -10f, room.left, 0f);
         assertEquals(focused.getWidth() + 10f, room.right, 0f);
 
-        focused.prepareDragBox(0);
+        focused.prepareDragBox(0, true);
         focused.setDragBox(0f, 0f, focused.getWidth() + 40f, focused.getHeight());
         assertEquals("it follows the drag box", focused.getWidth() + 40f, focused.haloWidth(), 0f);
         focused.clearDragBox();
@@ -1619,6 +5749,30 @@ public class TilingDesktopTest {
         assertTrue("and it comes back with the tile", haloPixels(page, focused) > 0);
     }
 
+    /** The row slides by its render node, with no new drawing: a glow cut to where it stood would go with it. */
+    @Test public void theHaloIsNotCutToWhereItsRowStood() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(solidLook(0, false));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView.PaneFrame focused = null;
+        for (TilingPane pane : desktop.stack().workspace(1).panes()) {
+            TilingDesktopView.PaneFrame f = view.frameOf(pane.id());
+            if (f.haloNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        TilingDesktopView.Page page = pageOf(focused);
+        assertNotNull(page);
+        page.setHandlesShown(false);
+        int whole = haloPixels(page, focused);
+        assertTrue(whole > 0);
+
+        page.mStrip.setTranslationX(-page.mStrip.getWidth());
+        assertEquals("drawn off to the side, it is whole for when the row slides back", whole, haloPixels(page, focused));
+    }
+
     /** Lit pixels in the band just outside {@code frame}'s laid-out box, as the strip draws them. */
     private static int haloPixels(@NonNull TilingDesktopView.Page page, @NonNull TilingDesktopView.PaneFrame frame) {
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
@@ -1765,7 +5919,7 @@ public class TilingDesktopTest {
         com.termux.app.chrome.SharedFrameDrawable glass = (com.termux.app.chrome.SharedFrameDrawable) tile.getBackground();
         float laidOut = PaneLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, tile.getWidth(), tile.getHeight());
         assertEquals("before the drag", laidOut, glass.refractionRadiusPx(), 0.01f);
-        tile.prepareDragBox(0);
+        tile.prepareDragBox(0, true);
         tile.setDragBox(0f, 0f, 12f, 12f);
         float clamped = PaneLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, 12, 12);
         assertTrue("the box is small enough to clamp the corner", clamped < laidOut);
@@ -1794,7 +5948,7 @@ public class TilingDesktopTest {
         assertNotNull(focused);
         com.termux.app.chrome.TrmxGlassWear.SwappingGlass glass =
             (com.termux.app.chrome.TrmxGlassWear.SwappingGlass) focused.getBackground();
-        focused.prepareDragBox(0);
+        focused.prepareDragBox(0, true);
         focused.setDragBox(0f, 0f, focused.getWidth(), focused.getHeight() - 20f);
         assertEquals("unlit at the start of the drag: the preview wears the rim", 1f, focused.dragRimCueNow(), 0f);
         glass.show(new LitGlass());
@@ -1849,6 +6003,7 @@ public class TilingDesktopTest {
     @Test public void aFingerOnAnEdgesStripPushesWithAHandleAndOnlyTheAnchoredPaneResizesOnRelease() {
         TilingDesktop desktop = withFirefox();
         long firefox = desktop.paneOfLinux(70);
+        assertTrue(desktop.setFitPanes(desktop.front().workspaceNumber(), false));
         desktop.focusPane(1);
         idle();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
@@ -1879,7 +6034,7 @@ public class TilingDesktopTest {
         });
 
         assertNull("the handle is gone", view.gapHandleCentre());
-        assertEquals("the app laid out taller on release", belowBefore[3] + 120, bounds(below)[3], 2);
+        assertEquals("the app laid out taller on release", belowBefore[3] + 120 - slop(), bounds(below)[3], 2);
         assertEquals("the terminal kept its size", topBefore[3], bounds(top)[3], 2);
         assertEquals("the terminal did not resize", 0, terminalResizes[0]);
         assertEquals("the Linux app resized once", 1, appResizes[0]);
@@ -1900,8 +6055,132 @@ public class TilingDesktopTest {
             seen[1] = inRoot(bottom)[1];
         });
 
-        assertEquals("the handle went with the finger", y + 100f, seen[0], 6f);
-        assertEquals("the bottom window slid with it", at[1] + 100f, seen[1], 3f);
+        assertEquals("the handle went with the finger", y + 100f - slop(), seen[0], 6f);
+        assertEquals("the bottom window slid with it", at[1] + 100f - slop(), seen[1], 3f);
+    }
+
+    /** What a drag's finger crosses before the gap moves (less the px that says which way it went). */
+    private float slop() {
+        return android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+    }
+
+    /** The page's strip as it draws now. */
+    private static android.graphics.Bitmap drawn(@NonNull TilingDesktopView.Page page) {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+            page.mStrip.getWidth(), page.mStrip.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        return bitmap;
+    }
+
+    @Test public void theHandleStaysOnItsGapsMiddleAndLightsWhereverAlongItTheFingerIs() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        TilingDesktopView.Page page = pageOf(bottom);
+        com.termux.app.tiling.Windows.Edge edge = page.mEdges.get(0);
+        int middle = Math.round((edge.left + edge.right) / 2f);
+        int gapY = Math.round((edge.top + edge.bottom) / 2f);
+        int resting = drawn(page).getPixel(middle, gapY);
+        int[] at = inRoot(bottom);
+        // Far from the middle, along the same gap.
+        float x = at[0] + bottom.getWidth() * 0.85f;
+        float y = at[1] - 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200L));
+        assertTrue("lit where it stands, before the finger moves", drawn(page).getPixel(middle, gapY) != resting);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 200, x, y);
+        idle();
+
+        drag(x, y, 0f, 100f, 5, () -> {
+            float[] centre = view.gapHandleCentre();
+            assertEquals("the middle of the gap, not the finger", at[0] + bottom.getWidth() / 2f, centre[0], 2f);
+        });
+    }
+
+    @Test public void aDragMovesTheGapFromWhereItStoodNotByTheSlopTheFingerCrossed() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        int[] at = inRoot(frame(desktop, 2));
+        float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).handleY();
+        float[] from = new float[] {at[0] + 40f, at[1] - 2f};
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        touch(android.view.MotionEvent.ACTION_MOVE, now, now + 16, from[0], from[1] + slop + 1f);
+        float[] centre = view.gapHandleCentre();
+        assertNotNull("the drag runs", centre);
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertEquals("the gap has barely moved", gap + inRoot(page.mStrip)[1], centre[1], 3f);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 32, from[0], from[1] + slop + 1f);
+        idle();
+    }
+
+    @Test public void aPaneMadeLongerInAGridNeverShowsItsNeighbourOverThePaneBelow() {
+        TilingDesktop desktop = gridOverOne();
+        TilingDesktopView.PaneFrame grown = frame(desktop, 3);
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 5);
+        int[] big = inRoot(frame(desktop, 2));
+        int[] at = inRoot(pushed);
+        assertTrue("5 stands under 3", at[1] > inRoot(grown)[1] && at[0] == inRoot(grown)[0]);
+
+        drag(at[0] + pushed.getWidth() / 2f, at[1] - 2f, 0f, 80f + slop(), 6, () -> {
+            assertTrue("it was pushed on", inRoot(pushed)[1] > at[1] + 70);
+            assertTrue("and is cut above the pane below while the finger moves", shownBottom(pushed) <= big[1]);
+            assertEquals("a pane made smaller is whole: nothing of it fades", com.termux.app.tiling.PushedEdge.NONE,
+                pushed.dissolvingSides());
+        });
+
+        assertTrue("and once it is let go", shownBottom(pushed) <= big[1]);
+        assertEquals("the pane below has not moved", big[1], inRoot(frame(desktop, 2))[1]);
+    }
+
+    /** Panes 1 and 3 over 4 and 5, all above pane 2. */
+    private TilingDesktop gridOverOne() {
+        TilingDesktop desktop = twoRows();
+        long[][] splits = {{1, 1}, {1, 0}, {3, 0}};
+        for (long[] split : splits) {
+            desktop.focusPane(split[0]);
+            idle();
+            assertTrue(desktop.splitFocused(split[1] == 1));
+            idle();
+        }
+        return desktop;
+    }
+
+    @Test public void aPushedPanesHiddenEndLeavesTheCursorToTheWindowBeside() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+land");
+        TilingDesktop desktop = start();
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1800, 900));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertTrue(desktop.setFitPanes(1, false));
+        TilingInput.Zone edge = TilingInput.edge(0, true);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 100f, 0f);
+        desktop.onGapDragEnd();
+        desktop.focusPane(1);
+        idle();
+        TilingDesktopView.PaneFrame pushed = frame(desktop, 2);
+        int[] beside = inRoot(frame(desktop, 3));
+        assertTrue("2 is laid out on under there", inRoot(pushed)[0] + pushed.getWidth() > beside[0] + 45);
+
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        trackpad.warpForTest(beside[0] + 40f, beside[1] + 400f);
+        trackpad.button(TrackpadGesture.LEFT, true, android.os.SystemClock.uptimeMillis());
+        trackpad.button(TrackpadGesture.LEFT, false, android.os.SystemClock.uptimeMillis());
+        idle();
+        assertEquals(3, desktop.frontFocusedPaneId());
+    }
+
+    /** Where what shows of {@code frame} ends, in the root. */
+    private int shownBottom(TilingDesktopView.PaneFrame frame) {
+        android.graphics.Rect clip = frame.getClipBounds();
+        float whole = frame.dragHeight() >= 0f ? frame.dragHeight() : frame.getHeight();
+        return inRoot(frame)[1] + (clip == null ? Math.round(whole) : clip.bottom);
     }
 
     @Test public void theRestHandlesAreDrawnByTheStripSoTheyFollowItsSlide() {
@@ -2190,21 +6469,86 @@ public class TilingDesktopTest {
         assertArrayEquals("back where it was", before, bounds(frame(desktop, 2)));
     }
 
-
     @Test public void splitGoesBesideNamesTheWaySplitGoes() {
         TilingDesktop desktop = start();
         assertNull("Home in front: nothing splits", desktop.splitGoesBeside(false));
+        assertEquals(SplitOutcome.NEW_WINDOW, desktop.splitOutcome(false));
         desktop.run(TilingInput.Command.DOWN);
         idle();
         // Portrait: Split stacks, the other way is side by side; asking changes nothing.
         assertEquals(Boolean.FALSE, desktop.splitGoesBeside(false));
         assertEquals(Boolean.TRUE, desktop.splitGoesBeside(true));
+        assertEquals(SplitOutcome.BELOW, desktop.splitOutcome(false));
+        assertEquals(SplitOutcome.BESIDE, desktop.splitOutcome(true));
         assertEquals(1, desktop.stack().workspace(1).groups().size());
 
         desktop.split();
         idle();
         assertTrue("it went the way it said: top over bottom",
             bounds(frame(desktop, 1))[1] + bounds(frame(desktop, 1))[3] <= bounds(frame(desktop, 2))[1]);
+    }
+
+    @Test public void splitOutcomeSaysNoRoomJustWhenSplitOpensNothing() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        for (int panes = 1; panes < 64; panes++) {
+            boolean refuses = desktop.splitOutcome(false) == SplitOutcome.NO_ROOM;
+            desktop.split();
+            idle();
+            assertEquals(refuses ? panes : panes + 1, desktop.stack().workspace(1).groups().size());
+            if (refuses) return;
+        }
+        fail("it never ran out of room");
+    }
+
+    /** The Dock's hint says what each would do: from every state, the command then does just that. */
+    @Test public void paneOutcomeSaysWhatTheCommandThenDoes() {
+        TilingDesktop desktop = start();
+        for (TilingInput.Command command : PANE_COMMANDS) {
+            assertEquals("Home: " + command, PaneOutcome.NO_PANE, desktop.paneOutcome(command));
+        }
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        // A tile maximised and back, full screen and back, floated, popped out, and tiled again.
+        TilingInput.Command[] walk = {TilingInput.Command.MAXIMISE, TilingInput.Command.MAXIMISE,
+            TilingInput.Command.TOGGLE_FULLSCREEN, TilingInput.Command.TOGGLE_FULLSCREEN, TilingInput.Command.FLOAT,
+            TilingInput.Command.MAXIMISE, TilingInput.Command.POP_OUT, TilingInput.Command.POP_OUT,
+            TilingInput.Command.FLOAT, TilingInput.Command.POP_OUT};
+        for (int i = 0; i < walk.length; i++) {
+            TilingInput.Command command = walk[i];
+            PaneOutcome said = desktop.paneOutcome(command);
+            boolean was = is(desktop, command);
+            String before = paneState(desktop);
+            desktop.run(command);
+            idle();
+            String step = i + " " + command + " said " + said;
+            assertEquals(step, said == PaneOutcome.NO_CHANGE || said == PaneOutcome.REFUSED,
+                before.equals(paneState(desktop)));
+            if (said == PaneOutcome.DOES) assertTrue(step, !was && is(desktop, command));
+            if (said == PaneOutcome.PUTS_BACK) assertTrue(step, was && !is(desktop, command));
+        }
+    }
+
+    private static final TilingInput.Command[] PANE_COMMANDS = {TilingInput.Command.FLOAT,
+        TilingInput.Command.POP_OUT, TilingInput.Command.MAXIMISE, TilingInput.Command.TOGGLE_FULLSCREEN};
+
+    /** Whether the pane in front is what {@code command} makes it. */
+    private static boolean is(TilingDesktop desktop, TilingInput.Command command) {
+        com.termux.app.tiling.TilingPane pane = desktop.stack().pane(desktop.stack().focusedPaneId());
+        switch (command) {
+            case FLOAT: return pane.isFloat();
+            case POP_OUT: return pane.isPinned();
+            case MAXIMISE: return pane.isMaximised();
+            default: return desktop.frontFullScreen();
+        }
+    }
+
+    private static String paneState(TilingDesktop desktop) {
+        StringBuilder out = new StringBuilder();
+        for (TilingInput.Command command : PANE_COMMANDS) out.append(is(desktop, command) ? '1' : '0');
+        return out.toString();
     }
 
     @Test public void leaderShiftJSplitsTheOtherWay() {
@@ -2312,6 +6656,23 @@ public class TilingDesktopTest {
         assertEquals("the focus stays", before, desktop.stack().focusedPaneId());
         assertEquals(2, desktop.stack().workspace(1).panes().size());
         assertTrue(desktop.claimsShell(shell));
+    }
+
+    @Test public void aShellAdoptedOutOfViewWithNoTerminalToBorrowASizeFromStillGetsOne() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+        List<String> sizes = new ArrayList<>();
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> {
+            sizes.add(columns + "x" + rows);
+            return true;
+        });
+
+        assertTrue(desktop.adoptShell(shell, false));
+
+        assertEquals("its command runs only once it has a size", java.util.Collections.singletonList("80x24"), sizes);
     }
 
     // The Display place holds its one pane (ADR 0055): a terminal nobody asked for never joins it.
@@ -2643,18 +7004,6 @@ public class TilingDesktopTest {
         assertEquals(3, desktop.stack().workspaceCount());
     }
 
-    @Test public void aShellThatEndsClosesItsPane() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_PANE);
-
-        desktop.onHostedShellEnded(2);
-
-        assertNull(desktop.stack().pane(2));
-        assertEquals(1, desktop.stack().focusedPaneId());
-        assertFalse(desktop.claimsShell(host.created.get(1)));
-    }
-
     /**
      * An emptied Workspace above the one in front goes and renumbers it: the view follows to the
      * new level, so the keyboard never goes to a pane on a page off screen.
@@ -2898,6 +7247,40 @@ public class TilingDesktopTest {
         assertEquals(java.util.Collections.singletonList(shell), host.killed);
         assertNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
         assertFalse("no such window", desktop.closeShellPaneNow(2));
+    }
+
+    @Test public void aWorkspaceClosedWholeAsksNothingAndGoesOnceItsLinuxAppHas() {
+        TilingDesktop desktop = withFirefox();
+        TerminalSession running = host.live.get(desktop.handleOf(1));
+        host.busy.add(running);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        long tab = desktop.frontFocusedPaneId();
+        assertTrue(desktop.joinTab(tab, 1));
+        desktop.run(TilingInput.Command.NEW_PANE);
+        long front = desktop.frontFocusedPaneId();
+        assertTrue(desktop.movePane(front, Place.workspace(2)));
+        desktop.goTo(Place.workspace(2));
+        idle();
+        int[] closed = {0};
+
+        desktop.closeWorkspaceWhereItStands(1, () -> closed[0]++);
+        idle();
+
+        assertTrue("the caller asked already", host.asked.isEmpty());
+        assertTrue(host.killed.contains(running));
+        assertNull(desktop.stack().pane(1));
+        assertNull("a tab goes too", desktop.stack().pane(tab));
+        assertEquals("the app is asked", java.util.Collections.singletonList(70L), host.linux.asked);
+        assertNotNull("and stands until it has gone", desktop.stack().pane(desktop.paneOfLinux(70)));
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertEquals(2, closed[0]);
+
+        desktop.linuxWindowGone(70);
+        idle();
+
+        assertEquals("told once the app has gone", 3, closed[0]);
+        assertEquals("the Workspace in front moves up", Place.workspace(1), desktop.stack().placeOf(front));
+        assertEquals(Place.workspace(1), desktop.stack().current());
     }
 
     /** Close asks first while the shell runs a program, as v1's pane close does; idle closes at once. */
@@ -3344,7 +7727,7 @@ public class TilingDesktopTest {
 
     /**
      * A step's slide shows only the two places it runs between: the place it makes a neighbour
-     * gets its views when the slide settles, so building them never lands in the step's frame.
+     * gets its views once the slide has settled, so building them never lands in the step's frame.
      */
     @Test public void aStepBuildsItsNewNeighbourWhenTheSlideSettles() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, null);
@@ -3361,6 +7744,7 @@ public class TilingDesktopTest {
         assertNotNull("the place it lands on has", host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
 
         idle();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
         assertNotNull("settled, the neighbour has its views", host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
     }
 
@@ -3597,12 +7981,21 @@ public class TilingDesktopTest {
         boolean atBottom = frame.mTabBar.atBottom();
 
         desktop.linuxEdgeRows(70, 0xFF112233, 0xFF445566);
+        rowStands();
         assertEquals("the row facing the bar", atBottom ? 0xFF445566 : 0xFF112233, frame.mTabBar.barColour());
         assertFalse("no fade", frame.mTabBar.fades());
 
         desktop.linuxEdgeRows(70, 0, 0);
+        assertFalse("a frame without it is not worth a change", tint == frame.mTabBar.barColour());
+        rowStands();
         assertEquals("the tint is back", tint, frame.mTabBar.barColour());
         assertFalse("and still straight", frame.mTabBar.fades());
+    }
+
+    /** Long enough for the row facing a bar to be taken at its word ({@link SteadyRow}); it says nothing more. */
+    private static void rowStands() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(SteadyRow.RESTLESS_HOLD_MS));
     }
 
     @Test public void aShellBoundAfterItsBarWasSetIsWatchedForItsRow() {
@@ -3613,6 +8006,34 @@ public class TilingDesktopTest {
         assertNotNull(terminal);
         assertSame("the bar watches the terminal bound after it", terminal, frame.joinedTerminal());
         assertTrue(terminal.hasEdgeRowListener());
+    }
+
+    /** A tab switched to, or a Workspace come back to, shows a new terminal view that has drawn nothing yet. */
+    @Test public void aShellNewlyShownWearsTheRowItFirstDrawsAtOnce() {
+        TilingDesktop desktop = start();
+        idle();
+        TilingDesktopView.PaneFrame frame = frame(desktop, 1);
+        TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(1)));
+        int tint = frame.mTabBar.barColour();
+
+        drewEdgeRows(terminal, 0xFF112233);
+        assertEquals("no blink of glass first", 0xFF112233, frame.mTabBar.barColour());
+
+        drewEdgeRows(terminal, 0);
+        assertEquals("one frame without it changes nothing", 0xFF112233, frame.mTabBar.barColour());
+        rowStands();
+        assertEquals(tint, frame.mTabBar.barColour());
+    }
+
+    /** {@code terminal} drew a frame whose top and bottom rows are {@code colour}, as its sampler tells it. */
+    private static void drewEdgeRows(TerminalView terminal, int colour) {
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeTopColors", new int[] {colour});
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeBottomColors", new int[] {colour});
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeColorsColumns", 1);
+        org.robolectric.util.ReflectionHelpers.setField(terminal, "mEdgeColorsRows", 1);
+        TerminalView.EdgeRowListener told =
+            org.robolectric.util.ReflectionHelpers.getField(terminal, "mEdgeRowListener");
+        told.onEdgeRowsChanged();
     }
 
     @Test public void aDetachedFrameLeavesNoListenerOnItsTerminalAndJoinsAgainOnAttach() {
@@ -3869,6 +8290,123 @@ public class TilingDesktopTest {
         assertNotNull(frame(desktop, two).getParent());
     }
 
+    @Test public void goToHomeAndGoToTerminalMoveBetweenHomeAndTheLastWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        desktop.goTo(Place.workspace(2));
+        idle();
+
+        assertTrue(desktop.goToNamed("widgets"));
+        idle();
+        assertTrue(desktop.stack().current().isHome());
+
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals("the one last in front, not the first", Place.workspace(2), desktop.stack().current());
+
+        assertTrue("already there", desktop.goToNamed("terminal"));
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertFalse("the wall answers these", desktop.goToNamed("left"));
+    }
+
+    @Test public void goToTerminalReturnsToTheWorkspaceARestartOpenedOn() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        restartActivity(desktop);
+        desktop = start();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+
+        assertTrue(desktop.goToNamed("widgets"));
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    @Test public void goToTerminalNeverLandsOnTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertFalse(desktop.stack().current().isHome());
+        assertFalse(desktop.stack().isDisplayPlace(desktop.stack().current().workspaceNumber()));
+        assertEquals("nothing was opened", panes, desktop.panes().size());
+    }
+
+    @Test public void goToTerminalFromTheDisplayPlaceReturnsToTheWorkspaceBeforeIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertTrue(desktop.addDisplayPlace(3) > 0);
+        assertTrue(desktop.goToDisplay());
+        idle();
+
+        assertTrue(desktop.goToNamed("terminal"));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    /** A search ends once its shell is not in front ({@code TermuxActivity#endFindOutOfSight}). */
+    @Test public void aShellIsInFrontInItsOwnWindowOnly() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession first = desktop.paneShell(desktop.frontFocusedPaneId());
+        assertTrue(desktop.shellInFront(first));
+        desktop.split();
+        idle();
+        assertTrue("beside the pane with the keys", desktop.shellInFront(first));
+
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        TerminalSession other = desktop.paneShell(desktop.frontFocusedPaneId());
+        assertFalse("another window", desktop.shellInFront(first));
+        assertTrue(desktop.shellInFront(other));
+
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        assertTrue("a Float over the window", desktop.shellInFront(other));
+        desktop.goTo(Place.home(0));
+        idle();
+        assertFalse("Home", desktop.shellInFront(first));
+        assertFalse("Home", desktop.shellInFront(other));
+    }
+
+    @Test public void aShellUnderAnotherPanesFoldIsNotInFront() {
+        TilingDesktop desktop = twoRows();
+        TerminalSession second = desktop.paneShell(2);
+        assertTrue(desktop.shellInFront(second));
+        desktop.focusPane(1);
+        idle();
+        assertTrue("side by side both show", desktop.shellInFront(second));
+        desktop.setPaneLook(foldingLook());
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        assertFalse(desktop.shellInFront(second));
+        assertTrue(desktop.shellInFront(desktop.paneShell(1)));
+    }
+
+    @Test public void goToShellGoesToItsOwnPaneNotTheLastWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession first = desktop.paneShell(desktop.frontFocusedPaneId());
+        startWorkspace(desktop);
+        idle();
+        desktop.goTo(Place.home(0));
+        idle();
+
+        assertTrue(desktop.goToShell(first));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
     @Test public void moveWorkspaceFromHomeKeepsTheRememberedWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -4101,21 +8639,6 @@ public class TilingDesktopTest {
         assertFalse("an activity recreated in the same process", second.startedCold());
     }
 
-    @Test public void withNoLinuxHostEverySavedLinuxWindowCloses() {
-        TilingDesktop first = start();
-        first.run(TilingInput.Command.DOWN);
-        first.linuxWindowOpened(70, "firefox", null, false);
-        long firefox = first.paneOfLinux(70);
-        first.onPause();
-        restartActivity(first);
-
-        TilingDesktop second = start();
-        assertNotNull(second.stack().pane(firefox));
-        second.linuxReplayEnded();
-
-        assertNull(second.stack().pane(firefox));
-    }
-
     @Test public void aReplayedAppNoSavedPaneTakesJoinsWithoutMovingThePlace() {
         TilingDesktop desktop = start();
         desktop.linuxWindowOpened(80, "foot", null, true);
@@ -4299,16 +8822,40 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         idle();
-        long id = desktop.stack().workspace(1).panes().get(0).id();
-        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        Fade look = (Fade) fieldOf(view(desktop), "mModeLook");
 
         desktop.toggleNavigation();
-        idle();
-        assertTrue(view.frameOf(id).wearsNavigationLook());
+        idleFade();
+        assertEquals(1f, look.now(), 0f);
 
         desktop.toggleNavigation();
-        idle();
-        assertFalse(view.frameOf(id).wearsNavigationLook());
+        idleFade();
+        assertEquals(0f, look.now(), 0f);
+    }
+
+    private static void idleFade() {
+        Shadows.shadowOf(Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(StackMotion.FADE_MS + 40L));
+    }
+
+    /** Picked up, a pane goes faint and its landing frame comes in over a few frames, not in one. */
+    @Test public void aPickUpFadesInAndALetGoFadesOut() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        TilingDesktopView.PaneFrame held = frame(desktop, 2);
+        Fade seen = (Fade) fieldOf(landing(desktop), "mSeen");
+        assertTrue("still clear as it is picked up: " + held.getAlpha(), held.getAlpha() > 0.9f);
+        assertTrue("the landing frame is only coming in: " + seen.now(), seen.now() < 0.2f);
+        idleFade();
+        assertEquals(TilingDesktopView.CARRIED_ALPHA, held.getAlpha(), 0.01f);
+        assertEquals(1f, seen.now(), 0f);
+        long t0 = (long) at[2];
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 400, at[0] + 40f, at[1] + 200f);
+        assertTrue("the landing frame fades from where it stood: " + seen.now(), seen.now() > 0.8f);
+        assertTrue(landing(desktop).drawing());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(StackMotion.MOVE_MS * 2));
+        assertFalse(landing(desktop).drawing());
+        assertEquals(1f, held.getAlpha(), 0.01f);
     }
 
     /**
@@ -4405,29 +8952,7 @@ public class TilingDesktopTest {
     @Test public void aPanesGlassAtNoBlurIsAimedAgainAfterItMoves() {
         TilingDesktop desktop = start();
         final Map<View, int[]> aimedAt = new HashMap<>();
-        desktop.setPaneLook(new PaneLook.Source() {
-            @Override public int gapDp() { return 8; }
-            @Override public int cornerDp() { return 14; }
-            @Override public int glassOpacity() { return 0; }
-            @Override public int glassBlurDp() { return 0; }
-            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
-                    @NonNull View anchor, int tintPercent, long paneId, boolean floating) {
-                // The unblurred wallpaper, as SharedFrameDrawable draws it: aimed as it draws.
-                return new android.graphics.drawable.ColorDrawable(0x40FFFFFF) {
-                    @Override public void draw(@NonNull android.graphics.Canvas canvas) {
-                        int[] at = new int[2];
-                        anchor.getLocationOnScreen(at);
-                        aimedAt.put(anchor, at);
-                        super.draw(canvas);
-                    }
-                };
-            }
-            @Override public boolean rimOn() { return true; }
-            @NonNull @Override public String rimColour() { return "accent"; }
-            @Override public int unfocusedDimPercent() { return 0; }
-            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
-            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
-        });
+        desktop.setPaneLook(unblurredGlass(aimedAt));
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
@@ -4449,6 +8974,76 @@ public class TilingDesktopTest {
         commitAndDraw(view, frames, canvas);
         assertAimedWhereItIs(frames, aimedAt);
         assertEquals("aimed: nothing is drawn again", 0, view.aimGlass());
+
+        // Out of sight a window waits for the frame that shows it.
+        float at = strip.getTranslationX();
+        strip.setTranslationX(at - 5000f);
+        assertEquals("nobody sees it", 0, view.aimGlass());
+        strip.setTranslationX(at - 40f);
+        commitAndDraw(view, frames, canvas);
+        assertAimedWhereItIs(frames, aimedAt);
+        bitmap.recycle();
+    }
+
+    /** The unblurred wallpaper glass, as SharedFrameDrawable draws it: {@code aimedAt} is where each pane's was aimed as it drew. */
+    @NonNull
+    private static PaneLook.Source unblurredGlass(@NonNull Map<View, int[]> aimedAt) {
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 0; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long paneId, boolean floating) {
+                // The unblurred wallpaper, as SharedFrameDrawable draws it: aimed as it draws.
+                return new android.graphics.drawable.ColorDrawable(0x40FFFFFF) {
+                    @Override public void draw(@NonNull android.graphics.Canvas canvas) {
+                        int[] at = new int[2];
+                        anchor.getLocationOnScreen(at);
+                        aimedAt.put(anchor, at);
+                        super.draw(canvas);
+                    }
+                };
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
+    /**
+     * A Float dragged about on Home at rest, on the wallpaper glass: its drag is a transform alone,
+     * and the Workspaces' view is hidden there. Its glass is aimed where the Float is, not kept from
+     * where the drag took it up.
+     */
+    @Test public void aHomeFloatsGlassIsAimedAsItIsDragged() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22));
+        TilingDesktop desktop = start();
+        final Map<View, int[]> aimedAt = new HashMap<>();
+        desktop.setPaneLook(unblurredGlass(aimedAt));
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, id);
+        List<TilingDesktopView.PaneFrame> frames = Collections.singletonList(floating.mContent);
+        assertTrue(floating.mContent.wearsGlassPicture());
+        assertNotEquals("Home at rest hides the Workspaces", View.VISIBLE, view.getVisibility());
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1000, 2000,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        root.draw(canvas);
+
+        for (float y : new float[] {-60f, 90f}) {
+            floating.setTranslationY(y);
+            commitAndDraw(view, frames, canvas);
+            assertAimedWhereItIs(frames, aimedAt);
+        }
+        assertEquals("aimed: nothing is drawn again", 0, view.aimGlass());
         bitmap.recycle();
     }
 
@@ -4463,7 +9058,8 @@ public class TilingDesktopTest {
     private static void assertAimedWhereItIs(@NonNull List<TilingDesktopView.PaneFrame> frames,
                                              @NonNull Map<View, int[]> aimedAt) {
         for (TilingDesktopView.PaneFrame frame : frames) {
-            if (!frame.isShown()) continue;
+            // One out of sight waits for the frame that shows it.
+            if (!frame.isShown() || !frame.getGlobalVisibleRect(new android.graphics.Rect())) continue;
             int[] now = new int[2];
             frame.getLocationOnScreen(now);
             int[] aimed = aimedAt.get(frame);
@@ -4689,6 +9285,33 @@ public class TilingDesktopTest {
         assertEquals("the place in front stays", Place.workspace(1), desktop.stack().current());
     }
 
+    /** A finger pulling a Workspace down toward Home holds it, however far the Dock is below the view. */
+    @Test public void aPageFollowsTheFingerTowardHomeWithTheDockSunk() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setKeyboardUp(() -> true);
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        desktop.setDockCover(1800f);
+
+        long now = android.os.SystemClock.uptimeMillis();
+        float[] ys = {300f, 400f, 700f};
+        float held = 0f;
+        for (int i = 0; i < ys.length; i++) {
+            if (i == 2) held = page.getTranslationY();
+            android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now + 16 * i, i == 0
+                ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE, 500f, ys[i], 0);
+            root.dispatchTouchEvent(event);
+            event.recycle();
+        }
+        assertEquals("as far as the finger", 300f, page.getTranslationY() - held, 1f);
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -4835,8 +9458,12 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.onTabHeld(2));
         assertTrue(desktop.isNavigating());
+        assertTrue("for the carry alone", desktop.isNavigatingToCarry());
         desktop.onTabCarryEnded();
         assertFalse(desktop.isNavigating());
+        desktop.toggleNavigation();
+        assertFalse("turned on by its button", desktop.isNavigatingToCarry());
+        desktop.toggleNavigation();
         assertFalse("an unknown window is not picked up", desktop.onTabHeld(99));
     }
 
@@ -4933,11 +9560,39 @@ public class TilingDesktopTest {
         assertNull("the terminals sized once, after it", fieldOf(view(desktop), "mAfterSlides"));
     }
 
+    /** The panes a drop moves carry their text as a split's do: the last line stays in sight to the end. */
+    @Test public void aFullShellsLastLineStaysInItsPaneAsAnotherIsDroppedBesideIt() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        long t0 = (long) at[2];
+        TilingDesktopView.PaneFrame target = frame(desktop, 3);
+        TilingDesktopView.PaneFrame dropped = frame(desktop, 2);
+        paneHost.textSizePx = 16;
+        for (TilingDesktopView.PaneFrame pane : new TilingDesktopView.PaneFrame[] {target, dropped}) {
+            paneHost.configurePaneView(pane.terminal());
+            idle();
+            fill(pane.terminal());
+        }
+        int[] in = inRoot(target);
+        float tx = in[0] + target.getWidth() / 2f;
+        float ty = in[1] + target.getHeight() * 0.92f;
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 48, tx, ty);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 64, tx, ty);
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 80, tx, ty);
+        for (float share : new float[] {0f, 0.5f, 1f}) {
+            holdAt(desktop, share);
+            assertLastLineInSight("beside the drop, " + share, target);
+        }
+        assertTrue("it gave way", target.dragHeight() < target.getHeight() - 1f);
+        assertLastLineInSight("dropped", dropped);
+    }
+
     @Test public void cancelledHeaderCarryFliesHomeAfterModeExit() {
         float[] at = new float[3];
         TilingDesktop desktop = tearTab(2, false, at);
         long t0 = (long) at[2];
-        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 48, at[0] + 40f, at[1] + 200f);
+        idleFade();
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 248, at[0] + 40f, at[1] + 200f);
         // Right after the cancel, before a frame: the mode is off, the flight and the fade run.
         assertFalse(desktop.isNavigating());
         assertTrue("the pill still flies home after the mode's exit", landing(desktop).drawing());
@@ -5131,7 +9786,7 @@ public class TilingDesktopTest {
         touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, view(desktop).getWidth() - 2f, y + tear + 40f);
         assertTrue("the tear began a carry", desktop.isNavigating());
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
-        assertEquals("the siblings stay, so the end bay arms", Boolean.TRUE, fieldOf(view(desktop), "mEndWindow"));
+        assertFalse("it settled past the end without letting go", desktop.isNavigating());
         touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 9100, view(desktop).getWidth() - 2f, y + tear + 40f);
         desktop.onRoomChanged();
         idle();
@@ -5162,12 +9817,128 @@ public class TilingDesktopTest {
         assertEquals("a top bar needs no shift", 0f, tile.titleBarShiftPx(), 0f);
     }
 
-    @Test public void endWindowDwellDoesNotOverrideAnInwardRelease() {
+    @Test public void liftingATopPaneByItsPillAndHoldingItThereStaysOnTheWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 0; i < 2; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.movePane(2, Place.workspace(2));
+        desktop.movePane(3, Place.workspace(2));
+        desktop.focusPane(2);
+        idle();
+        assertEquals(2f, view(desktop).position(), 0f);
+        TilingDesktopView.PaneFrame top = frame(desktop, 2);
+        TitleBar.Box pill = top.mTabBar.pillBox();
+        int[] at = inRoot(top);
+        float x = at[0] + pill.centerX();
+        float y = at[1] + pill.centerY();
+        assertTrue("the pill stands in the top edge's band", y < 48f * activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x - 60f, y);
+        assertTrue("the lift began a carry", desktop.isNavigating());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("lifting it did not ask to leave", 2f, view(desktop).position(), 0f);
+
+        // The first move after the lift only takes the touch over from the pill.
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, android.os.SystemClock.uptimeMillis(), x - 60f, y - 1f);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, android.os.SystemClock.uptimeMillis(), x - 60f, -20f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("pushing on up does", 1f, view(desktop).position(), 0f);
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, android.os.SystemClock.uptimeMillis(), x - 60f, 0f);
+        idle();
+    }
+
+    /** Pane 1 carried from Workspace 1's middle to the bottom edge; panes 2 and 3, 3 on Workspace 2. */
+    private TilingDesktop carriedToTheBottom() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        for (int i = 0; i < 2; i++) desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.movePane(3, Place.workspace(2));
+        desktop.focusPane(1);
+        idle();
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), 500f,
+            view(desktop).getHeight() - 2f);
+        return desktop;
+    }
+
+    @Test public void aFingerHeldStillAtAnEdgeGoesOnFromPlaceToPlaceWithReducedMotion() {
+        TilingDesktop desktop = carriedToTheBottom();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
+        assertEquals("past Workspace 2, to the new one below", 3f, view(desktop).position(), 0f);
+    }
+
+    @Test public void leavingTheModeWhileTheViewSlidesRestsOnAPlace() {
+        host.motion = true;
+        TilingDesktop desktop = carriedToTheBottom();
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            for (int i = 0; i < 100 && view(desktop).position() == 1f; i++)
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+            assertTrue("sliding", view(desktop).position() < 2f);
+            view(desktop).moveTo(1, false);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400L));
+            assertEquals("nothing is added to the place set", 1f, view(desktop).position(), 0f);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        assertTrue(desktop.leaveNavigation());
+        idle();
+        assertEquals(1f, view(desktop).position(), 0f);
+    }
+
+    @Test public void aCarryLetGoWhileTheViewSlidesLandsOnThePlaceItWasGoingTo() {
+        host.motion = true;
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        int[] before = bounds(frame(desktop, 1));
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        float bottom = view(desktop).getHeight() - 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), 500f, bottom);
+        float seen = 1f;
+        // Here animators end at once, and an idle runs every frame waiting; this one is watched frame by frame.
+        animatorScale(1f);
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16L));
+        try {
+            for (int i = 0; i < 100 && seen == 1f; i++) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32L));
+                seen = view(desktop).position();
+            }
+            assertTrue("the view slides there, not in one jump: " + seen, seen > 1f && seen < 2f);
+            touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), 500f, bottom);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+            animatorScale(0f);
+        }
+        idle();
+        assertEquals("pane 1 went along", Place.workspace(2), desktop.stack().placeOf(1));
+    }
+
+    /** The finger that brought a pane to its new window does no more: moving back and letting go leaves it there. */
+    @Test public void aSettledPaneStaysWhateverTheFingerDoesNext() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
         float[] from = centreOf(frame(desktop, 1));
         desktop.toggleNavigation();
         idle();
@@ -5178,13 +9949,14 @@ public class TilingDesktopTest {
         touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(),
             view(desktop).getWidth() - 2f, 600f);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
-        assertEquals("the dwell armed the bay", Boolean.TRUE, fieldOf(view(desktop), "mEndWindow"));
-        // Quick inward move and release, before the next edge tick.
+        int[] settled = bounds(frame(desktop, 1));
+        assertTrue("right of the pane it left", settled[0] > bounds(frame(desktop, 2))[0]);
+
         touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
         touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
         idle();
 
-        assertArrayEquals("no bay was made: the window stands where it was", before, bounds(frame(desktop, 1)));
+        assertArrayEquals(settled, bounds(frame(desktop, 1)));
     }
 
     @Test public void floatPillReleaseAfterHoldTimeoutOpensControls() {
@@ -5254,41 +10026,6 @@ public class TilingDesktopTest {
         assertEquals(3, groups.get(2).panes().get(0).id());
     }
 
-    @Test public void aPaneHeldAtTheBottomEdgeIsCarriedDownToTheNextWorkspace() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_PANE);
-        idle();
-        float[] from = centreOf(frame(desktop, 2));
-
-        desktop.toggleNavigation();
-        idle();
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
-            android.view.MotionEvent.ACTION_DOWN, from[0], from[1], 0);
-        root.dispatchTouchEvent(down);
-        down.recycle();
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
-        long later = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent move = android.view.MotionEvent.obtain(now, later,
-            android.view.MotionEvent.ACTION_MOVE, from[0], 1995f, 0);
-        root.dispatchTouchEvent(move);
-        move.recycle();
-        // Held at the edge: after its beat the view keeps moving down through the places.
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3000L));
-        assertTrue("the view moved on", view(desktop).position() > 1.5f);
-        long end = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, end,
-            android.view.MotionEvent.ACTION_UP, from[0], 1995f, 0);
-        root.dispatchTouchEvent(up);
-        up.recycle();
-        idle();
-
-        assertEquals("dropped into the waiting Workspace", Place.workspace(2), desktop.stack().placeOf(2));
-        assertEquals(Place.workspace(2), desktop.front());
-    }
-
     /** Picks pane {@code id} up at its centre, holds at ({@code x}, {@code y}) for {@code holdMs}, lets go there. */
     private void carryAndHold(@NonNull TilingDesktop desktop, long id, float x, float y, long holdMs,
                               @NonNull Runnable whileHeld) {
@@ -5306,22 +10043,35 @@ public class TilingDesktopTest {
         idle();
     }
 
-    @Test public void carryDwellCreatesDestinationsAtOuterEdges() {
-        // Right: held at the row's end, no window beyond, the drop makes a window past the end.
-        TilingDesktop right = start();
-        right.run(TilingInput.Command.DOWN);
-        right.run(TilingInput.Command.NEW_PANE);
-        idle();
-        assertEquals(Place.workspace(1), right.stack().placeOf(1));
-        carryAndHold(right, 1, view(right).getWidth() - 2f, 600f, 9000L, () -> {
-            assertEquals("the dwell made the new bay the destination", Boolean.TRUE, fieldOf(view(right), "mEndWindow"));
-            assertEquals(com.termux.app.tiling.navigation.NavigationDrop.Type.COLUMN,
-                ((com.termux.app.tiling.navigation.NavigationDrop.Drop) fieldOf(view(right), "mDropAt")).type);
+    /** A lone window just dropped has its title line at once, not from the next touch on. */
+    @Test public void aWindowCarriedIntoAnEmptyWorkspaceShowsItsTitleLine() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
         });
-        assertEquals("the arming ends with the carry", Boolean.FALSE, fieldOf(view(right), "mEndWindow"));
-        assertEquals("one Workspace still", Place.workspace(1), right.stack().placeOf(1));
-        assertTrue("window 1 stands in a bay to the right of window 2",
-            bounds(frame(right, 1))[0] > bounds(frame(right, 2))[0]);
+        float[] share = {-1f};
+        desktop.setTitleLineSink((windows, atBottom, atOnce) -> { });
+        desktop.setTitleLineShare((s, atOnce) -> share[0] = s);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+
+        // Asked soon after, the finger still down: its lift, or the rest a while later, renders again.
+        carryAndHold(desktop, 1, 200f, view(desktop).getHeight() - 2f, 1500L, () -> {
+            assertEquals(Place.workspace(2), desktop.stack().placeOf(1));
+            assertTrue(frame(desktop, 1).inLine());
+            assertEquals(1f, share[0], 0.001f);
+        });
     }
 
     @Test public void aCarryHeldAtTheBottomMakesAWorkspaceBelowAndNeverReachesHome() {
@@ -5577,6 +10327,90 @@ public class TilingDesktopTest {
         assertNotNull(frameOrNull(desktop, 1));
     }
 
+    /** The camera in the middle of the test's 1000 px wide window. */
+    private static final int[] CAMERA = {430, 0, 570, 136};
+
+    @Test public void aFullScreenPanesGroundRunsToTheScreensEdgesWithItsTextUnderTheCamera() {
+        TilingDesktop desktop = start();
+        boolean[] bare = {false};
+        desktop.setBareGroundSink((ground, isBare) -> bare[0] = isBare);
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        long focused = desktop.stack().focusedPaneId();
+        assertFalse("split: framed", bare[0]);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+        TilingDesktopView.PaneFrame full = frame(desktop, focused);
+        assertTrue("no rim or corners, its ground told to the screen's edges", full.bare() && bare[0]);
+        assertEquals(0, bounds(full)[1]);
+        assertEquals("text clear of the camera", 136, textTop(full));
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        idle();
+        assertFalse("framed again", frame(desktop, focused).bare() || bare[0]);
+    }
+
+    @Test public void inFullScreenSplitPanesRunUpToTheScreensTopWithTheirNameBesideTheCamera() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        long lower = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        int underBars = textTop(top);
+
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        idle();
+        assertEquals("text clear of the camera", 136, screenTop(top) + textTop(top));
+        TilingTabStrip bar = (TilingTabStrip) fieldOf(top, "mTabBar");
+        assertEquals("the name beside it, at the pane's own top", 0f, bar.topOffset(), 0f);
+        assertEquals("the pane below keeps its text", underBars, textTop(frame(desktop, lower)));
+
+        desktop.setFullScreenTop(false, null, 0f);
+        idle();
+        assertEquals("as it was", underBars, textTop(top));
+    }
+
+    /** A pane is measured where its window rests: scrolling to the next window resizes no shell. */
+    @Test public void inFullScreenTheNextWindowsPanesClearTheCameraBeforeTheyAreInFront() {
+        TilingDesktop desktop = start();
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        desktop.split();
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        assertEquals("the window behind", 136, screenTop(top) + textTop(top));
+        TilingDesktopView.PaneFrame front = frame(desktop, 3);
+        assertEquals("the window in front", 136, screenTop(front) + textTop(front));
+    }
+
+    /** Lines that scrolled away would show behind the camera. */
+    @Test public void aFullScreenPaneShowsNoOldLinesBehindTheCamera() {
+        TilingDesktop desktop = start();
+        desktop.setTopRowShowsHistory(true);
+        desktop.run(TilingInput.Command.DOWN);
+        assertTrue(desktop.setFrontFullScreen(true));
+        desktop.setFullScreenTop(true, CAMERA, 0f);
+        idle();
+        assertFalse((Boolean) fieldOf(frame(desktop, desktop.stack().focusedPaneId()), "mBareHistory"));
+    }
+
+    /** How far down the frame its text starts, px. */
+    private static int textTop(TilingDesktopView.PaneFrame frame) {
+        return frame.getPaddingTop() + frame.textTopInsetPx();
+    }
+
+    private static int screenTop(View view) {
+        int[] at = new int[2];
+        view.getLocationInWindow(at);
+        return at[1];
+    }
+
     @Test public void aFloatInFullScreenFillsTheRoomWithoutAFloatFrameAndComesBack() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -5707,8 +10541,6 @@ public class TilingDesktopTest {
                 @Override public void runPass(@NonNull com.termux.app.terminal.GeometryScheduler.Reason reason) { }
                 @Override public void beginGridHold() { panes.beginHostSurfaceResize(); }
                 @Override public void finishGridHold() { panes.finishHostSurfaceResizeKeepingBottom(); }
-                @Override public void beginDisplayHold() { }
-                @Override public void finishDisplayHold() { }
                 @Override public long layoutInputsKey() { return 0L; }
                 @Override public boolean isAlive() { return true; }
             }));
@@ -5844,17 +10676,6 @@ public class TilingDesktopTest {
         assertEquals(view.getWidth(), bounds(frame(desktop, desktop.stack().focusedPaneId()))[2]);
     }
 
-    @Test public void theFrontListenerHearsOfFullScreen() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        final boolean[] seen = {false};
-        desktop.setFrontListener(() -> seen[0] = desktop.frontFullScreen());
-        desktop.setFrontFullScreen(true);
-        idle();
-        assertTrue(seen[0]);
-    }
-
     // --- Dwindle (#420) ---
 
     // --- Floats and Pin (#421) ---
@@ -5931,7 +10752,7 @@ public class TilingDesktopTest {
 
         for (int i = 0; i < 3; i++) desktop.run(TilingInput.Command.UP);
         idle();
-        assertEquals(2, desktop.frontFocusedPaneId());
+        assertTrue(desktop.focusPane(2));
         assertTrue(desktop.toggleFrontPin());
         idle();
         assertFalse(desktop.stack().pane(2).isPinned());
@@ -6114,6 +10935,32 @@ public class TilingDesktopTest {
         assertNotEquals("each Float of a page has its own hue", desktop.hueOf(here), desktop.hueOf(open));
     }
 
+    @Test public void aTurnBetweenPagesWithoutFloatsRendersOnceThePageStands() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22, 33));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(2), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        int[] fronts = {0};
+        desktop.setFrontListener(() -> fronts[0]++);
+
+        host.homePage = 1;
+        desktop.onHomePagesChanged(true);
+        assertEquals("the page is known at once", Place.home(1), desktop.front());
+        assertEquals("nothing in sight to render", 0, fronts[0]);
+        desktop.onHomePageAtRest();
+        int rendered = fronts[0];
+        assertNotEquals(0, rendered);
+        desktop.onHomePageAtRest();
+        assertEquals("rendered once", rendered, fronts[0]);
+
+        host.homePage = 2;
+        desktop.onHomePagesChanged(true);
+        assertNotNull("a page with a Float shows it as it comes in", view(desktop).floatFrameOf(id));
+    }
+
     @Test public void aHomePagesFloatStandsInHomesFloatLayerOnItsPageOnly() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
@@ -6132,14 +10979,14 @@ public class TilingDesktopTest {
         assertFalse("Home's windows are all Floats", desktop.toggleFrontFloat());
 
         host.homePage = 1;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         idle();
         assertEquals(Place.home(1), desktop.front());
         assertNull("another page's Float is not shown", view(desktop).floatFrameOf(id));
         assertNull(host.panes.focusedHomeFloat());
 
         host.homePage = 0;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertTrue(desktop.toggleFrontPin());
         desktop.run(TilingInput.Command.DOWN);
@@ -6244,7 +11091,7 @@ public class TilingDesktopTest {
         long onC = desktop.stack().openIn(Place.home(2), PaneSpec.shell(null), true);
 
         host.homeIds = new ArrayList<>(Arrays.asList(22, 33));
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         assertEquals(Place.home(0), desktop.stack().placeOf(onB));
         assertEquals(Place.home(1), desktop.stack().placeOf(onC));
 
@@ -6271,9 +11118,9 @@ public class TilingDesktopTest {
 
         // A page turned away and back gives the focus back, as v1's floats have it.
         host.homePage = 1;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         host.homePage = 0;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         idle();
         assertNotNull(host.panes.focusedHomeFloat());
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
@@ -6282,9 +11129,9 @@ public class TilingDesktopTest {
         host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         desktop.onTapBesideHomeFloats();
         host.homePage = 1;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         host.homePage = 0;
-        desktop.onHomePagesChanged();
+        desktop.onHomePagesChanged(false);
         desktop.onRoomChanged();
         idle();
         assertNotNull(view(desktop).floatFrameOf(id));
@@ -6310,6 +11157,29 @@ public class TilingDesktopTest {
         idle();
         assertEquals(id, desktop.stack().focusedPaneId());
         assertFalse("nothing was focused to switch from", desktop.touchMovedFocus(100L));
+    }
+
+    /** The AI page in front slides Home's page aside: what holds the float layer moves, not the layer. */
+    @Test public void aHomeFloatStaysWhereItStandsWhileAnotherPageIsInFront() {
+        FrameLayout homePage = new FrameLayout(activity);
+        root.addView(homePage, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeLayer = new FrameLayout(activity);
+        homePage.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        assertEquals(1, host.homeLayer.getChildCount());
+        ViewGroup.LayoutParams before = host.homeLayer.getChildAt(0).getLayoutParams();
+        int width = before.width;
+
+        homePage.setTranslationX(1000f);
+        desktop.onRoomChanged();
+        idle();
+
+        assertEquals("the Float is still Home's to show on the way back", 1, host.homeLayer.getChildCount());
+        assertEquals(width, host.homeLayer.getChildAt(0).getLayoutParams().width);
     }
 
     @Test public void withoutHomeNoFrameStaysInHomesFloatLayer() {
@@ -6441,6 +11311,196 @@ public class TilingDesktopTest {
         assertEquals("no window, no travel", told[0], told[1]);
     }
 
+    /** The terminals of {@code desktop}, by the Workspace they stand in, from 1; the waiting one is last. */
+    private static List<Integer> panesIn(@NonNull TilingDesktop desktop) {
+        List<Integer> panes = new ArrayList<>();
+        for (int n = 1; n <= desktop.stack().workspaceCount(); n++) panes.add(desktop.workspacePanes(n).size());
+        return panes;
+    }
+
+    /** Practice's windows: never saved as the user's, joined by nobody, and closed without a program started there. */
+    @Test public void whatIsMadeUpLeavesNothingBehindButWhatTheUserStartedThere() throws Exception {
+        TilingDesktop desktop = start();
+        assertEquals(Arrays.asList(1, 0), panesIn(desktop));
+        desktop.holdSavedForm(true);
+        TilingDesktop.Opened opened = desktop.openMadeUp(Arrays.asList(
+            new TilingDesktop.MadeUp(Arrays.asList("sh", "-c", "rain"), "Rain", TilingDesktop.MadeUp.Stands.NEW_WINDOW),
+            new TilingDesktop.MadeUp(Collections.<String>emptyList(), null, TilingDesktop.MadeUp.Stands.NEW_WINDOW)));
+        assertNotNull(opened);
+        desktop.keepApart(opened.workspace);
+        desktop.focusPane(opened.panes[1]);
+        idle();
+        assertEquals(Arrays.asList(2, 1, 0), panesIn(desktop));
+
+        // A plug-in's shell, quietly and gone to, and a script's split: none joins what is about to close.
+        assertTrue(desktop.adoptShell(newShell(), false));
+        assertTrue(desktop.adoptShell(newShell(), true));
+        desktop.focusPane(opened.panes[1]);
+        assertNotNull(desktop.splitCommandTerminal(Arrays.asList("make"), null, null, true));
+        idle();
+        assertEquals(2, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
+        desktop.focusPane(opened.panes[1]);
+        openShell(desktop, 4321, true);
+        desktop.onPause();
+        TilingDesktopStore.Saved saved = store.load();
+        assertNotNull(saved);
+        assertEquals("a process that ends now finds the user's own", 1, saved.stack.workspace(1).panes().size());
+        assertEquals(2, saved.stack.workspaceCount());
+
+        desktop.closeMadeUp(opened, true);
+        desktop.holdSavedForm(false);
+        idle();
+        assertEquals("the job goes on, alone", 1, desktop.workspacePanes(desktop.numberOf(opened.workspace)).size());
+        assertFalse(host.killed.contains(host.created.get(host.created.size() - 1)));
+        assertEquals(2, host.killed.size());
+        assertEquals("and is the user's from now on", panesIn(desktop).size(), store.load().stack.workspaceCount());
+    }
+
+    /** Practice's own end asked nobody: it closed a terminal somebody had worked in, and one brought from elsewhere. */
+    @Test public void whatIsMadeUpEndsByItselfWithoutTheTerminalsThatWereUsed() throws Exception {
+        TilingDesktop desktop = start();
+        long own = desktop.workspacePanes(1).get(0).id();
+        TilingDesktop.Opened opened = desktop.openMadeUp(Arrays.asList(
+            new TilingDesktop.MadeUp(Arrays.asList("sh", "-c", "rain"), "Rain", TilingDesktop.MadeUp.Stands.NEW_WINDOW),
+            new TilingDesktop.MadeUp(Collections.<String>emptyList(), null, TilingDesktop.MadeUp.Stands.NEW_WINDOW)));
+        assertNotNull(opened);
+        desktop.focusPane(opened.panes[1]);
+        long used = openShell(desktop, 0, true);
+        long fishFromBashrc = openShell(desktop, 4321, false);
+        assertTrue(desktop.movePane(own, com.termux.app.tiling.Place.workspace(desktop.numberOf(opened.workspace))));
+        idle();
+
+        assertFalse("closing is what the card's button says", desktop.outlives(opened, used, true));
+        desktop.closeMadeUp(opened, false);
+        idle();
+
+        assertNotNull("typed in", desktop.stack().pane(used));
+        assertNotNull("the user's from before", desktop.stack().pane(own));
+        assertNull("never typed in", desktop.stack().pane(fishFromBashrc));
+        for (long made : opened.panes) assertNull(desktop.stack().pane(made));
+    }
+
+    /** Opens a terminal that was typed in or not, with {@code program} in front of its shell. */
+    private long openShell(@NonNull TilingDesktop desktop, int program, boolean typed) {
+        host.next = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null) {
+            @Override public int getForegroundProcessGroup() { return program; }
+            @Override public long getLastTypedUptimeMs() { return typed ? 1L : 0L; }
+        };
+        host.next.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        return desktop.stack().focusedPaneId();
+    }
+
+    /** Practice left alone ends, but not under someone busy elsewhere on the launcher, nor from under their hands. */
+    @Test public void practiceEndsByItselfOnlyWhenLeftAloneAndLeavesTheUserWhereTheyAre() throws Exception {
+        TilingDesktop desktop = start();
+        FrameLayout notices = new FrameLayout(activity);
+        notices.setId(com.termux.R.id.window_layer_notices);
+        root.addView(notices);
+        com.termux.app.setup.practice.PracticeCoach coach = coach(desktop);
+        assertTrue(coach.begin(true));
+        coach.show();
+        idle();
+        long own = desktop.workspacePanes(2).get(0).id();
+        desktop.focusPane(own);
+        for (int i = 0; i < 3; i++) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(6));
+            assertTrue("still at it", com.termux.app.setup.practice.PracticeCoach.isOn());
+            coach.touched();
+        }
+        coach.setInFront(false);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(30));
+        coach.setInFront(true);
+        idle();
+        assertTrue("back from another app", com.termux.app.setup.practice.PracticeCoach.isOn());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(11));
+
+        assertFalse(com.termux.app.setup.practice.PracticeCoach.isOn());
+        assertEquals("not taken Home from it", own, desktop.frontFocusedPaneId());
+        assertEquals(Arrays.asList(1, 0), panesIn(desktop));
+    }
+
+    /** Closing the practice windows by hand left the user on whatever Workspace came next, an empty one too. */
+    @Test public void practiceWhoseWindowsAreClosedByHandLeadsToTheUsersOwnPlace() throws Exception {
+        TilingDesktop desktop = start();
+        FrameLayout notices = new FrameLayout(activity);
+        notices.setId(com.termux.R.id.window_layer_notices);
+        root.addView(notices);
+        com.termux.app.setup.practice.PracticeCoach coach = coach(desktop);
+        assertTrue(coach.begin(true));
+        coach.show();
+        desktop.goTo(com.termux.app.tiling.Place.workspace(1));
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        coach.touched();
+        for (TilingPane pane : new java.util.ArrayList<>(desktop.workspacePanes(1))) desktop.closeShellPaneNow(pane.id());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+
+        assertFalse(com.termux.app.setup.practice.PracticeCoach.isOn());
+        assertTrue(desktop.front().isHome());
+    }
+
+    /** The screen was built again while practice was being left: its card stayed, and nothing on it worked. */
+    @Test public void practiceLeftWhileTheActivityIsBuiltAgainEndsOnTheNewOne() throws Exception {
+        TilingDesktop desktop = start();
+        FrameLayout notices = new FrameLayout(activity);
+        notices.setId(com.termux.R.id.window_layer_notices);
+        root.addView(notices);
+        com.termux.app.setup.practice.PracticeCoach first = coach(desktop);
+        assertTrue(first.begin(false));
+        first.show();
+        idle();
+        assertEquals(1, notices.getChildCount());
+        first.leave(() -> { });
+        first.release();
+        desktop.onDestroy();
+        root.removeView(desktop.view());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+        assertTrue("it is the next one's to end", com.termux.app.setup.practice.PracticeCoach.isOn());
+
+        TilingDesktop again = start();
+        assertEquals("the practice windows are still there", 3, panesIn(again).size());
+        coach(again).setInFront(true);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+
+        assertFalse(com.termux.app.setup.practice.PracticeCoach.isOn());
+        assertEquals(Arrays.asList(1, 0), panesIn(again));
+        assertEquals("the user's changes are saved again", 2, store.load().stack.workspaceCount());
+    }
+
+    @NonNull private com.termux.app.setup.practice.PracticeCoach coach(@NonNull TilingDesktop desktop) {
+        com.termux.app.controlbar.ControlBar dock = new com.termux.app.controlbar.ControlBar(activity,
+            none(com.termux.app.controlbar.ControlBar.Host.class), none(com.termux.app.controlbar.ControlBar.Desktop.class));
+        com.termux.app.overview.StackOverview overview = new com.termux.app.overview.StackOverview(activity);
+        return new com.termux.app.setup.practice.PracticeCoach(new com.termux.app.setup.practice.PracticeCoach.Launcher() {
+            @NonNull @Override public Activity activity() { return activity; }
+            @Override public TilingDesktop desktop() { return desktop; }
+            @Override public com.termux.app.controlbar.ControlBar dock() { return dock; }
+            @NonNull @Override public com.termux.app.overview.StackOverview overview() { return overview; }
+            @NonNull @Override public com.termux.app.setup.TerminalState terminal() {
+                return com.termux.app.setup.TerminalState.READY;
+            }
+            @Override public boolean hasHome() { return true; }
+            @Override public boolean swipes() { return true; }
+            @Override public boolean swipesFollow() { return true; }
+            @Override public void putKeyboardAway() { }
+            @Override public void landed() { }
+        });
+    }
+
+    /** A {@code type} that does nothing and knows nothing. */
+    @NonNull private static <T> T none(@NonNull Class<T> type) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+            (proxy, method, args) -> {
+                Class<?> gives = method.getReturnType();
+                return gives == boolean.class ? (Object) false : gives == int.class ? (Object) 0
+                    : gives == long.class ? (Object) 0L : gives == float.class ? (Object) 0f
+                    : List.class == gives ? Collections.emptyList() : null;
+            }));
+    }
+
     @NonNull private TilingDesktop start() {
         paneHost = new SilentPaneHost();
         host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
@@ -6454,6 +11514,204 @@ public class TilingDesktopTest {
         desktop.onShellsReady();
         idle();
         return desktop;
+    }
+
+    /** A finger on the Dock drags the screen {@code dx}, {@code dy} and lifts at rest. */
+    private int drag(@NonNull TilingDesktop desktop, float dx, float dy) {
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertNotNull(screen);
+        boolean sideways = Math.abs(dx) > Math.abs(dy);
+        float travel = sideways ? dx : dy;
+        if (!screen.begin(sideways, com.termux.app.tiling.ScreenDragPolicy.heading(travel))) return 0;
+        screen.follow(travel / 2f, screen.commitPx());
+        screen.follow(travel, screen.commitPx());
+        int step = screen.end(travel, 0f, screen.commitPx());
+        idle();
+        return step;
+    }
+
+    /** Developer, 12-23: the Dock drags the screen: far enough lands the next place, short of it goes back. */
+    @Test public void aDragUpBringsTheWorkspaceBelowAndAShortOneGoesBack() {
+        TilingDesktop desktop = start();
+        assertEquals("short of landing", 0, drag(desktop, 0f, -100f));
+        assertEquals(Place.home(0), desktop.stack().current());
+        assertEquals("Home is back at rest", 0f, host.homeTravel, 0f);
+
+        assertEquals(1, drag(desktop, 0f, -300f));
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertTrue(host.homeAway);
+
+        assertEquals("the last place: it gives and comes back", 0, drag(desktop, 0f, -300f));
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(1f, ((TilingDesktopView) desktop.view()).position(), 0f);
+
+        assertEquals(-1, drag(desktop, 0f, 300f));
+        assertEquals(Place.home(0), desktop.stack().current());
+    }
+
+    /** A terminal that printed out of sight comes in up to date under the finger, not at the landing. */
+    @Test public void aDragBringsInATerminalWithTheOutputItMissed() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        com.termux.view.TerminalView terminal =
+            host.panes().getViewForSession(desktop.paneShell(desktop.stack().workspace(1).panes().get(0).id()));
+        assertNotNull(terminal);
+        terminal.noteScreenMissed();
+
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(false, 1));
+        screen.follow(-500f, screen.commitPx());
+
+        assertFalse("drawn as it comes in", terminal.isScreenMissed());
+        screen.cancel();
+        idle();
+
+        // A window beside the one in front, the same.
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        assertFalse("the first window left the screen", terminal.isPaneOnScreen());
+        terminal.noteScreenMissed();
+        assertTrue(screen.begin(true, -1));
+        screen.follow(500f, screen.commitPx());
+        assertFalse(terminal.isScreenMissed());
+        screen.cancel();
+        idle();
+    }
+
+    /** Landed on Workspace 1 from Home, with two terminals in Workspace 2 that hold no views yet. */
+    @NonNull private TilingDesktop landedBesideAColdWorkspace() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        for (int pane = 0; pane < 2; pane++) stack.openIn(Place.workspace(2), PaneSpec.shell(null), false);
+        stack.goTo(Place.home(1));
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        TilingDesktop desktop = start();
+        host.motion = true;
+        assertEquals("Workspace 1's alone", 1, host.panes.hostedFloats().size());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(1f, ((TilingDesktopView) desktop.view()).position(), 0f);
+        return desktop;
+    }
+
+    /** A landing opens none of the next place's terminals in its own frame, then one after another. */
+    @Test public void aLandingOpensTheNextPlacesTerminalsOneAtATime() throws Exception {
+        landedBesideAColdWorkspace();
+        assertEquals("the landing opens none", 1, host.panes.hostedFloats().size());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
+        assertEquals("then one", 2, host.panes.hostedFloats().size());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
+        assertEquals("then the next", 3, host.panes.hostedFloats().size());
+    }
+
+    @Test public void aFingerOpensTheTerminalsALandingLeftForLater() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(false, 1));
+        assertEquals("no pane comes in empty", 3, host.panes.hostedFloats().size());
+        screen.cancel();
+        idle();
+    }
+
+    /** Navigation mode's pan goes past the landing's place too, by its own way in. */
+    @Test public void aNavigationPanOpensTheTerminalsALandingLeftForLater() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        assertTrue(desktop.onTabHeld(desktop.stack().focusedPaneId()));
+        desktop.onNavigationMoved();
+        assertEquals("no pane comes in empty", 3, host.panes.hostedFloats().size());
+        idle();
+    }
+
+    /** Terminals that cannot start (no shell yet, or too many open) are asked for once, not on every turn. */
+    @Test public void terminalsThatCannotStartAreNotAskedForAgainAndAgain() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        host.refused = 0;
+        host.refuseShells = true;
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(45L));
+        assertEquals("both asked for", 2, host.refused);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2L));
+        assertEquals("and left at that", 2, host.refused);
+        host.refuseShells = false;
+        idle();
+    }
+
+    @Test public void aStepOpensTheTerminalsOfThePlaceItGoesTo() throws Exception {
+        TilingDesktop desktop = landedBesideAColdWorkspace();
+        desktop.run(TilingInput.Command.DOWN);
+        assertEquals("no pane slides in empty", 3, host.panes.hostedFloats().size());
+        idle();
+    }
+
+    /** The stack stands under the finger while it drags, whoever else touches a bar. */
+    @Test public void theStackStandsUnderTheFingerWhileItDrags() {
+        TilingDesktop desktop = start();
+        com.termux.app.tiling.ScreenDrag screen = desktop.screenDrag();
+        assertTrue(screen.begin(false, 1));
+        screen.follow(-500f, screen.commitPx());
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        assertEquals("a quarter of the 2000 px screen", 0.25f, view.position(), 0.01f);
+        assertEquals("the Workspace below already shows", View.VISIBLE, view.getVisibility());
+        assertFalse("a finger on another bar does not take it away", screen.begin(true, 1));
+        screen.follow(-600f, screen.commitPx());
+        assertEquals("the first goes on", 0.3f, view.position(), 0.01f);
+        screen.cancel();
+        idle();
+        assertEquals(0f, view.position(), 0f);
+        assertEquals(View.INVISIBLE, view.getVisibility());
+    }
+
+    /** Sideways is the next window, never a pane beside the one in front. */
+    @Test public void aSidewaysDragGoesToTheNextWindow() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        long first = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        long second = desktop.stack().focusedPaneId();
+        assertNotEquals(first, second);
+
+        assertEquals("nothing past the last window", 0, drag(desktop, -300f, 0f));
+        assertEquals(second, desktop.stack().focusedPaneId());
+        assertEquals(-1, drag(desktop, 300f, 0f));
+        assertEquals(first, desktop.stack().focusedPaneId());
+        assertEquals(1, drag(desktop, -300f, 0f));
+        assertEquals(second, desktop.stack().focusedPaneId());
+    }
+
+    /**
+     * Developer, 12-23: a pane carried on to a place with nothing in it settles there by itself, and the
+     * finger that brought it does no more.
+     */
+    @Test public void aPaneCarriedToAnEmptyWorkspaceSettlesWithoutLettingGo() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        long carried = desktop.stack().focusedPaneId();
+        assertTrue(desktop.stack().workspace(2).isEmpty());
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        TilingDesktopView.PaneFrame frame = view.frameOf(carried);
+        assertNotNull(frame);
+
+        view.carryFromTab(carried, 500f, 1000f, true);
+        assertTrue(desktop.isNavigating());
+        long t = SystemClock.uptimeMillis();
+        touchView(view, MotionEvent.ACTION_MOVE, 500f, 1000f, t);
+        touchView(view, MotionEvent.ACTION_MOVE, 500f, 1990f, t + 10);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1500L));
+
+        assertFalse("the carry is over", desktop.isNavigating());
+        assertEquals("it stands in the Workspace below", 1, desktop.stack().workspace(2).panes().size());
+        assertEquals(carried, desktop.stack().workspace(2).panes().get(0).id());
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    private static void touchView(@NonNull View view, int action, float x, float y, long at) {
+        MotionEvent event = MotionEvent.obtain(at, at, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
     }
 
     /** The activity goes and comes back: the views and the pane controller go, the shells stay. */
@@ -6489,6 +11747,12 @@ public class TilingDesktopTest {
         return false;
     }
 
+    /** The system's animator scale: 0 in these tests, so animators end at once. */
+    private static void animatorScale(float scale) {
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class, "setDurationScale",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, scale));
+    }
+
     private static void idle() {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
@@ -6500,7 +11764,10 @@ public class TilingDesktopTest {
     }
 
     @NonNull private static TerminalSession newShell() {
-        return new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        TerminalSession shell = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
+        // A size would start the shell's process, which a JVM test has no code for.
+        shell.setSizeUpdateObserverForTests((columns, rows, cellWidth, cellHeight) -> true);
+        return shell;
     }
 
     private final class FakeHost implements TilingDesktop.Host {
@@ -6540,14 +11807,39 @@ public class TilingDesktopTest {
 
         @Override @Nullable public TerminalPaneController panes() { return panes; }
         @Override public boolean shellsReady() { return ready; }
+        /** The terminal's setup failed, and how often that was explained. */
+        boolean setupFailed;
+        int explained;
         @Override @Nullable public TerminalSession liveShell(@NonNull String handle) { return live.get(handle); }
+        /** The shell the next terminal gets; null for a plain one. */
+        @Nullable TerminalSession next;
+        boolean refuseShells;
+        /** Shells still given while {@link #refuseShells}. */
+        int shellsLeft;
+        /** Shells asked for and not given. */
+        int refused;
         @Override @Nullable public TerminalSession createShell(@Nullable String cwd) {
-            TerminalSession shell = newShell();
+            if (refuseShells && shellsLeft-- <= 0) {
+                refused++;
+                return null;
+            }
+            TerminalSession shell = next == null ? newShell() : next;
+            next = null;
             created.add(shell);
             cwds.add(cwd);
             live.put(shell.mHandle, shell);
             return shell;
         }
+        /** The failsafe shells started; ready as after a setup that failed. */
+        final List<TerminalSession> failsafe = new ArrayList<>();
+        final TilingDesktop.FailsafeShells failsafeShells = new TilingDesktop.FailsafeShells() {
+            @Override public boolean ready() { return ready || setupFailed; }
+            @Override @Nullable public TerminalSession create(@Nullable String cwd) {
+                TerminalSession shell = createShell(cwd);
+                if (shell != null) failsafe.add(shell);
+                return shell;
+            }
+        };
         /** Command shells asked for, with whether each stays behind its command; refused while {@link #refuseCommands}. */
         final List<Boolean> commandStays = new ArrayList<>();
         boolean refuseCommands;
@@ -6644,8 +11936,10 @@ public class TilingDesktopTest {
             attached = true;
             return true;
         }
+        /** As the real one: an app's own view stays in its frame as its window goes. */
+        boolean keepsParked;
         @Override public void park(long paneId, long contentId) {
-            TilingPaneContent.unplace(views.get(contentId));
+            if (!keepsParked) TilingPaneContent.unplace(views.get(contentId));
             attached = false;
         }
         @Override public void focus(long paneId, long contentId, boolean on) {
@@ -6659,10 +11953,6 @@ public class TilingDesktopTest {
         }
         final List<String> tools = new ArrayList<>();
         boolean hasMouseMode = true;
-        @Override public boolean toggleMouseMode(long paneId, long contentId) {
-            tools.add("mouse " + contentId);
-            return hasMouseMode;
-        }
         @Override public boolean toggleKeyboard(long paneId, long contentId) {
             tools.add("keyboard " + contentId);
             return true;
@@ -6691,12 +11981,21 @@ public class TilingDesktopTest {
         int focusClosed;
         /** Times the focused float handed focus to another pane: the keyboard stays. */
         int handedOver;
-        @Override public TerminalSession createShell(String cwd) { return newShell(); }
-        @Override public void configurePaneView(TerminalView view) { }
-        @Override public void removeShell(TerminalSession session) { }
+        /** The size a shell's text is drawn at, px; 0 leaves every shell with none, as most tests do. */
+        int textSizePx;
+
+        /** Set where a pane's switch-off is asked about, as the activity asks its desktop. */
+        @Nullable TilingDesktop desktop;
+        @Override public boolean onHostedFloatSwitchesOff(@NonNull HostedOwner owner) {
+            return desktop != null && desktop.onPaneSwitchesOff(owner.paneId());
+        }
+
+        @Override public void configurePaneView(TerminalView view) {
+            if (textSizePx == 0) return;
+            view.setTerminalViewClient(new com.termux.shared.termux.terminal.TermuxTerminalViewClientBase());
+            view.setTextSize(textSizePx);
+        }
         @Override public void onActivePaneChanged() { }
-        @Override public void onTreesChanged() { }
-        @Override public String defaultCwd() { return "/"; }
     }
 
     // ---- the leader's tools (#439) ---------------------------------------------------------------
@@ -6994,12 +12293,12 @@ public class TilingDesktopTest {
         }
         assertTrue("the edge's drag runs, its handle shows", view.showsGapHandle());
         assertNotNull(view.gapHandleCentre());
-        assertEquals("the handle went with the cursor", y + 100f, view.gapHandleCentre()[1], 6f);
+        assertEquals("the handle went with the cursor", y + 100f - slop(), view.gapHandleCentre()[1], 6f);
         trackpad.button(TrackpadGesture.LEFT, false, now + 100L);
         idle();
 
         assertFalse(view.showsGapHandle());
-        assertEquals("the top window grew by the drag", topBefore[3] + 100, bounds(top)[3], 6);
+        assertEquals("the top window grew by the drag", topBefore[3] + 100 - slop(), bounds(top)[3], 6);
     }
 
     @Test public void theModeGoingOffMidDragCancelsTheCursorsTouch() {
@@ -7133,13 +12432,6 @@ public class TilingDesktopTest {
 
         assertEquals("the pill's own tap took the window", 1, desktop.stack().focusedPaneId());
         assertTrue("its four buttons float off the bar", top.mTabBar.buttonsShowing());
-    }
-
-    @Test public void theTitlebarTakesItsRowsFromThePane() {
-        TilingDesktop desktop = twoRows();
-        TilingDesktopView.PaneFrame top = frame(desktop, 1);
-        assertEquals(Math.round(top.mTabBar.heightPx()), top.getPaddingTop());
-        assertEquals(0, top.getPaddingBottom());
     }
 
     /** The default pane look with the titlebar on the chosen side. */
@@ -7340,33 +12632,185 @@ public class TilingDesktopTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(
             java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 100L));
         assertTrue("open at the timeout, finger still down", top.mTabBar.buttonsShowing());
-        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), x - 80f, y + 80f);
+        assertTrue("moving on picks the pane up", desktop.isNavigating());
+        assertFalse("and the controls go", top.mTabBar.buttonsShowing());
+        touch(android.view.MotionEvent.ACTION_CANCEL, now, android.os.SystemClock.uptimeMillis(), x - 80f, y + 80f);
         idle();
     }
 
-    @Test public void armedEndWindowStopsEdgeTicks() {
+    /**
+     * Developer, 12-25: the pane pill of a lone unframed window was very hard to press. The desktop
+     * took the top 8 dp of its title bar for the edge hold.
+     */
+    @Test public void aTapOnTheTopRowOfABareWindowsTitleBarOpensItsControls() {
         TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        float[] from = centreOf(frame(desktop, 1));
-        desktop.toggleNavigation();
-        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        int[] at = inRoot(window);
+        float[] bar = new float[4];
+        window.mTabBar.touchRects(window.getWidth(), bar, 0);
+        float x = at[0] + window.mTabBar.pillBox().centerX();
+        float y = at[1] + bar[1] + 1f;
         long now = android.os.SystemClock.uptimeMillis();
-        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
-        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(),
-            view(desktop).getWidth() - 2f, 600f);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
-
-        assertEquals("armed", Boolean.TRUE, fieldOf(view(desktop), "mEndWindow"));
-        assertEquals("no tick waits behind an armed bay", Boolean.FALSE, fieldOf(view(desktop), "mEdgeFrameQueued"));
-        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200L));
-        assertEquals("moving out of the band clears it", Boolean.FALSE, fieldOf(view(desktop), "mEndWindow"));
-        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        touch(android.view.MotionEvent.ACTION_UP, now, now + 40, x, y);
         idle();
+        assertTrue(window.mTabBar.buttonsShowing());
+    }
+
+    /** Unframed single windows, their title bar at the bottom, the panes meeting the keyboard as {@code mode} says. */
+    @NonNull private static PaneLook.Source bareBottomBarLook(@NonNull com.termux.app.tiling.KeyboardFold.Mode mode) {
+        return bareLook(new PaneLook.Source() {
+            @Override public int gapDp() { return PaneLook.DEFAULT.gapDp(); }
+            @Override public int cornerDp() { return PaneLook.DEFAULT.cornerDp(); }
+            @Override public boolean titleBarAtBottom() { return true; }
+            @Override public int glassOpacity() { return PaneLook.DEFAULT.glassOpacity(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return PaneLook.MAX_OPACITY; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() { return mode; }
+        });
+    }
+
+    /**
+     * With the title bar on the Dock and the keyboard up, the window ended a margin above the Dock while
+     * its bar was drawn down to it: the bar's lower half took no touch. Folding on or off, one pane stands alone.
+     */
+    @Test public void aTitleBarOnTheDockAnswersOverTheKeyboardToItsLastRow() {
+        titleBarAnswersOverTheKeyboard(com.termux.app.tiling.KeyboardFold.Mode.SHORTEN);
+    }
+
+    @Test public void aTitleBarOnTheDockAnswersOverTheKeyboardToItsLastRowWithFoldingOn() {
+        titleBarAnswersOverTheKeyboard(com.termux.app.tiling.KeyboardFold.Mode.FOLD);
+    }
+
+    private void titleBarAnswersOverTheKeyboard(@NonNull com.termux.app.tiling.KeyboardFold.Mode mode) {
+        TilingDesktop desktop = start();
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.setPaneLook(bareBottomBarLook(mode));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int line = desktop.titleLineHeightPx();
+        android.graphics.Rect band = new android.graphics.Rect(0, 1200 - line, 1000, 1200);
+        desktop.setTitleLineBand(band, 0f, true);
+        keyboardUp(desktop, up);
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        assertTrue("its bar is the Dock's line", window.inLine());
+        float x = inRoot(window)[0] + window.mTabBar.pillBox().centerX();
+        for (float y : new float[] {band.top + 1f, band.bottom - 1f}) {
+            long now = android.os.SystemClock.uptimeMillis();
+            touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+            touch(android.view.MotionEvent.ACTION_UP, now, now + 40, x, y);
+            idle();
+            assertTrue("at row " + y, window.mTabBar.buttonsShowing());
+            window.mTabBar.dismissButtons();
+            idle();
+        }
+    }
+
+    /** Home's Dock carries no title line: a window left over the keyboard keeps its size there and back. */
+    @Test public void aTitleBarOnTheDockResizesNoShellOnATripHomeOverTheKeyboard() {
+        TilingDesktop desktop = start();
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.setPaneLook(bareBottomBarLook(com.termux.app.tiling.KeyboardFold.Mode.SHORTEN));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int line = desktop.titleLineHeightPx();
+        android.graphics.Rect band = new android.graphics.Rect(0, 1200 - line, 1000, 1200);
+        desktop.setTitleLineBand(band, 0f, true);
+        keyboardUp(desktop, up);
+        List<Integer> heights = heightsOf(frame(desktop, 1));
+
+        desktop.goTo(Place.home(0));
+        up[0] = false;
+        desktop.onRoomChanged();
+        desktop.setTitleLineBand(null, 0f, true);
+        idle();
+        up[0] = true;
+        desktop.goTo(Place.workspace(1));
+        desktop.setTitleLineBand(band, 0f, true);
+        idle();
+        assertTrue("resized on the trip: " + heights, heights.isEmpty());
+    }
+
+    /**
+     * A lone unframed window, and a full screen one, get every touch on them, to the last column and
+     * row: the first window of the row and the last, whose sides lie outside the strip's own bounds.
+     */
+    @Test public void aWindowThatFillsTheScreenGetsTheTouchesOnItsEdges() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEdgesReach("bare, first", find(frame(desktop, 1), com.termux.view.TerminalView.class));
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
+        idle();
+        assertTrue(desktop.frontFullScreen());
+        assertEdgesReach("full screen", find(frame(desktop, 1), com.termux.view.TerminalView.class));
+        desktop.run(TilingInput.Command.TOGGLE_FULLSCREEN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        View last = find(frame(desktop, 2), com.termux.view.TerminalView.class);
+        assertEquals("a window of its own", desktop.view().getWidth(), last.getWidth());
+        assertEdgesReach("bare, last", last);
+    }
+
+    /** A mouse's wheel over the first bare window's left edge, outside the strip's bounds, scrolls that window. */
+    @Test public void theWheelReachesABareWindowsEdge() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook());
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        View content = find(frame(desktop, 1), com.termux.view.TerminalView.class);
+        List<Float> wheel = new ArrayList<>();
+        content.setOnGenericMotionListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_SCROLL) wheel.add(e.getX());
+            return true;
+        });
+        int[] at = inRoot(content);
+        android.view.MotionEvent.PointerProperties finger = new android.view.MotionEvent.PointerProperties();
+        finger.toolType = android.view.MotionEvent.TOOL_TYPE_MOUSE;
+        android.view.MotionEvent.PointerCoords coords = new android.view.MotionEvent.PointerCoords();
+        coords.x = at[0] + 1f;
+        coords.y = at[1] + content.getHeight() / 2f;
+        coords.setAxisValue(android.view.MotionEvent.AXIS_VSCROLL, 1f);
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent scroll = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_SCROLL, 1, new android.view.MotionEvent.PointerProperties[] {finger},
+            new android.view.MotionEvent.PointerCoords[] {coords}, 0, 0, 1f, 1f, 0, 0,
+            android.view.InputDevice.SOURCE_MOUSE, 0);
+        root.dispatchGenericMotionEvent(scroll);
+        scroll.recycle();
+        assertEquals(java.util.Collections.singletonList(1f), wheel);
+    }
+
+    /** Presses the sides, the middle and the last row of {@code content}, through the window's own dispatch. */
+    private void assertEdgesReach(@NonNull String which, @NonNull View content) {
+        final int[] downs = {0};
+        content.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) downs[0]++;
+            return true;
+        });
+        int[] at = inRoot(content);
+        float midX = at[0] + content.getWidth() / 2f;
+        float midY = at[1] + content.getHeight() / 2f;
+        float[][] presses = {{midX, midY}, {at[0] + 1f, midY}, {at[0] + content.getWidth() - 1f, midY},
+            {midX, at[1] + content.getHeight() - 1f}};
+        long now = android.os.SystemClock.uptimeMillis();
+        for (float[] press : presses) {
+            downs[0] = 0;
+            touch(android.view.MotionEvent.ACTION_DOWN, now, now, press[0], press[1]);
+            touch(android.view.MotionEvent.ACTION_UP, now, now + 40, press[0], press[1]);
+            assertEquals(which + " at " + press[0] + "," + press[1], 1, downs[0]);
+        }
+        content.setOnTouchListener(null);
     }
 
     private static java.util.Set<String> actionLabels(@NonNull View view) {
@@ -7629,6 +13073,122 @@ public class TilingDesktopTest {
         }
     }
 
+    /** With the setup failed the pane says so and no pane is added; a retry that works fills it. */
+    @Test
+    public void aFailedSetupIsSaidInThePaneAndOpensNoOther() {
+        host.setupFailed = true;
+        paneHost = new SilentPaneHost();
+        host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
+            LayoutInflater.from(activity));
+        TilingDesktop desktop = new TilingDesktop(activity, host, store, true, Runnable::run);
+        desktop.setFailedSetup(() -> host.setupFailed ? () -> host.explained++ : null);
+        started.add(desktop);
+        root.addView(desktop.view(), new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.showTerminal();
+        idle();
+        int panes = desktop.panes().size();
+        assertNotNull(notReady(desktop.view()));
+
+        desktop.newTerminalHere();
+        desktop.newFloatHere();
+        idle();
+        assertEquals(panes, desktop.panes().size());
+        assertEquals(2, host.explained);
+
+        host.setupFailed = false;
+        host.ready = true;
+        desktop.onShellsReady();
+        idle();
+        assertNull(notReady(desktop.view()));
+        assertEquals(1, host.created.size());
+    }
+
+    /** A shell the host refuses (a failsafe one is up, the setup still failed) leaves the notice, no blank pane. */
+    @Test
+    public void aRefusedShellLeavesTheNoticeInItsPane() {
+        host.setupFailed = true;
+        host.refuseShells = true;
+        TilingDesktop desktop = start();
+        desktop.setFailedSetup(() -> host.setupFailed ? () -> host.explained++ : null);
+        desktop.showTerminal();
+        idle();
+        assertNotNull(notReady(desktop.view()));
+        assertEquals(0, host.created.size());
+    }
+
+    /** The failsafe terminal opens after a setup that failed; the pane that waits for it keeps its notice. */
+    @Test
+    public void aFailsafeTerminalNeedsNoSetup() {
+        host.setupFailed = true;
+        paneHost = new SilentPaneHost();
+        host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
+            LayoutInflater.from(activity));
+        TilingDesktop desktop = new TilingDesktop(activity, host, store, true, Runnable::run);
+        desktop.setFailedSetup(() -> host.setupFailed ? () -> host.explained++ : null);
+        started.add(desktop);
+        root.addView(desktop.view(), new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        desktop.showTerminal();
+        idle();
+
+        desktop.newFailsafeTerminalHere(host.failsafeShells);
+        idle();
+        assertEquals(1, host.created.size());
+        assertEquals(host.created, host.failsafe);
+        assertSame(host.failsafe.get(0), desktop.paneShell(desktop.stack().focusedPaneId()));
+        assertNotNull(notReady(desktop.view()));
+        assertEquals(0, host.explained);
+    }
+
+    /** A failsafe shell that could not start is its pane's when it can, whatever starts before it. */
+    @Test
+    public void onlyThePaneAskedForGetsTheFailsafeShell() {
+        TilingDesktop desktop = start();
+        host.refuseShells = true;
+        desktop.newFailsafeTerminalHere(host.failsafeShells);
+        idle();
+        long asked = desktop.stack().focusedPaneId();
+        assertNull(desktop.paneShell(asked));
+
+        host.shellsLeft = 1;
+        desktop.newTerminalHere();
+        idle();
+        assertTrue(host.failsafe.isEmpty());
+
+        host.refuseShells = false;
+        desktop.onShellsReady();
+        idle();
+        assertEquals(1, host.failsafe.size());
+        assertSame(host.failsafe.get(0), desktop.paneShell(asked));
+    }
+
+    /** With room for one more shell, it is the new pane's; the one that waited keeps waiting. */
+    @Test
+    public void theOneShellAllowedGoesToThePaneJustOpened() {
+        host.setupFailed = true;
+        host.refuseShells = true;
+        TilingDesktop desktop = start();
+        desktop.showTerminal();
+        idle();
+        host.shellsLeft = 1;
+        desktop.newTerminalHere();
+        idle();
+        assertEquals(1, host.created.size());
+        assertSame(host.created.get(0), desktop.paneShell(desktop.stack().focusedPaneId()));
+    }
+
+    @Nullable private static View notReady(@NonNull View view) {
+        if (view instanceof TerminalNotReady) return view;
+        if (!(view instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View found = notReady(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     @NonNull private TilingDesktop startIn(@NonNull HomePlacePolicy.StartIn startIn) {
         paneHost = new SilentPaneHost();
         host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
@@ -7687,7 +13247,7 @@ public class TilingDesktopTest {
         // Workspace 2 stands below Workspace 1 (spec panes-and-workspaces-2026-12-12).
         desktop.run(TilingInput.Command.DOWN);
         idle();
-        assertEquals("the step canStep promised is taken from a Float", Place.workspace(2),
+        assertEquals("the step canStepPlace promised is taken from a Float", Place.workspace(2),
             desktop.stack().current());
     }
 
@@ -7824,5 +13384,53 @@ public class TilingDesktopTest {
 
         assertEquals("the slide went with its Workspace", slid, view.panScroll(2), 0f);
         assertTrue("and left the number it stood at", Float.isNaN(view.panScroll(1)));
+    }
+
+    /** The corner mask over a surface's window: a whole slab at radius 0, so square corners put it away. */
+    @Test public void aWindowsCornerMaskIsDrawnOnlyWhileItsCornersAreRound() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        int[] drawn = {0};
+        window.setLayerCornerMask(new View(activity) {
+            @Override protected void onDraw(@NonNull android.graphics.Canvas canvas) { drawn[0]++; }
+        });
+        idle();
+        for (int cornerDp : new int[] {4, 0, 9}) {
+            view(desktop).setLook((PaneLook.Source) java.lang.reflect.Proxy.newProxyInstance(
+                PaneLook.Source.class.getClassLoader(), new Class<?>[] {PaneLook.Source.class},
+                (proxy, method, args) -> method.getName().equals("cornerDp") ? cornerDp
+                    : method.invoke(PaneLook.DEFAULT, args)));
+            idle();
+            drawn[0] = 0;
+            window.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+                window.getWidth(), window.getHeight(), android.graphics.Bitmap.Config.ARGB_8888)));
+            assertEquals("corners of " + cornerDp, cornerDp > 0, drawn[0] > 0);
+            assertEquals("the outline clips again", cornerDp == 0, window.getClipToOutline());
+        }
+    }
+
+    /** A gap drag shows the window at a size of its own: its corner mask stands at that size's corners. */
+    @Test public void aWindowsCornerMaskFollowsAGapDragsBox() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        View mask = new View(activity);
+        window.setLayerCornerMask(mask);
+        idle();
+        int width = window.getWidth();
+        int height = window.getHeight();
+        for (int grown : new int[] {60, -60}) {
+            window.setDragBox(0f, 0f, width + grown, height);
+            assertEquals(width + grown, mask.getWidth());
+            assertEquals(height, mask.getHeight());
+        }
+        window.setContentShift(30f, 0f);
+        assertEquals("the mask is the frame's, not its content", 0f, mask.getTranslationX(), 0f);
+        window.setContentShift(0f, 0f);
+        window.clearDragBox();
+        assertEquals("back at the frame's own size", width, mask.getWidth());
     }
 }

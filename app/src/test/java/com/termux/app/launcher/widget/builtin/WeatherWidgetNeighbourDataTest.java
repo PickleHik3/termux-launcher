@@ -63,6 +63,26 @@ public class WeatherWidgetNeighbourDataTest {
         services.destroy();
     }
 
+    /** The card names the place it cannot find: its tap is the one way to pick another. */
+    @Test public void aPlaceThatIsNotFoundOffersThePickerOnATap() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        BuiltinWidgetServices services = new BuiltinWidgetServices(activity, HOST);
+        WeatherWidgetView view = new WeatherWidgetView(activity, services, BuiltinWidgetStyle.resolve(activity,
+            BuiltinWidgetStyle.Numerals.SANS, false, null));
+        view.setCells(2, 2);
+        view.bind(new android.os.Bundle());
+        activity.setContentView(view, new ViewGroup.LayoutParams(900, 900));
+        WeatherController.Weather lost = new WeatherController.Weather();
+        lost.error = "unknown-place";
+        lost.requestedPlace = "Nowhere";
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(view, "onWeather",
+            org.robolectric.util.ReflectionHelpers.ClassParameter.from(WeatherController.Weather.class, lost));
+        view.onTap();
+        org.junit.Assert.assertNotNull("the place picker", org.robolectric.shadows.ShadowDialog.getLatestDialog());
+        services.destroy();
+    }
+
     /** Pong's case: the Home widgets' controller is new (no Weather card lived before), the
      *  status bar's fetch already landed. */
     @Test public void aControllerMadeAfterAForecastLandedStartsFromIt() throws Exception {

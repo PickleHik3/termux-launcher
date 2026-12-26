@@ -13,10 +13,9 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * The wall reaches its pages through {@code Page} and the sibling capabilities ({@code
- * DressedPage}, {@code SurfacePage}), never through a page's concrete class: nothing in {@code
- * wall/} names the Assistant page's view, so a page kind is one implementation, not an edit to
- * the controller.
+ * The wall reaches its pages through {@code Page} and {@code DressedPage}, never through a page's
+ * concrete class: nothing in {@code wall/} names the Assistant page's view, so a page kind is one
+ * implementation, not an edit to the controller.
  */
 public class WallSeamRulesTest {
 

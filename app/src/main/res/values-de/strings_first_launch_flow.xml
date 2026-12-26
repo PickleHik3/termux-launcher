@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flow_progress">%1$d / %2$d</string>
+    <string name="flow_progress_spoken">Schritt %1$d von %2$d: %3$s</string>
+    <string name="flow_terminal_preparing">Terminal wird vorbereitet…</string>
+    <string name="flow_terminal_failed">Terminal nicht bereit</string>
+    <string name="flow_try_again">Erneut versuchen</string>
+    <string name="flow_details">Details</string>
+
+    <string name="flow_welcome_title">Dein Terminal,\n<i>direkt auf Home</i></string>
+    <string name="flow_use_as_title">Verwenden <i>als</i></string>
+    <string name="flow_use_as_home_line_up">Gehst du zu Home, siehst du deine Apps und Widgets. Wische auf dem Dock nach oben, um deine Terminals zu öffnen.</string>
+    <string name="flow_use_as_home_line_down">Gehst du zu Home, siehst du deine Apps und Widgets. Wische auf dem Dock nach unten, um deine Terminals zu öffnen.</string>
+    <string name="flow_use_as_terminal_home_line_up">Gehst du zu Home, siehst du deine Terminals. Wische auf dem Dock nach oben, um deine Apps und Widgets zu sehen.</string>
+    <string name="flow_use_as_terminal_home_line_down">Gehst du zu Home, siehst du deine Terminals. Wische auf dem Dock nach unten, um deine Apps und Widgets zu sehen.</string>
+    <string name="flow_use_as_terminal_line">Behalte deinen bisherigen Launcher. Öffne Trmx wie jede andere App.</string>
+
+    <string name="flow_text_name">Terminaltext</string>
+    <string name="flow_text_title">Terminal<i>text</i></string>
+    <string name="flow_text_value">%1$s, %2$d\u00A0dp</string>
+    <string name="flow_text_download">Trmx lädt diese Schrift (%1$s) nach der Einrichtung. Bis dahin nutzen die Terminals %2$s.</string>
+
+    <string name="flow_ai_name">KI</string>
+    <string name="flow_ai_title">KI-<i>Optionen</i></string>
+    <string name="flow_ai_line">Stelle Fragen, überarbeite diktierten Text und sortiere deine Apps mit KI.</string>
+    <string name="flow_ai_phone">Auf diesem Handy</string>
+    <string name="flow_ai_phone_line">Läuft kostenlos auf deinem Handy. Trmx lädt nach der Einrichtung %1$s.</string>
+    <string name="flow_ai_phone_here">Läuft kostenlos auf deinem Handy. Kein Download nötig.</string>
+    <string name="flow_ai_phone_memory">Dieses Handy hat zu wenig Arbeitsspeicher, um KI selbst auszuführen.</string>
+    <string name="flow_ai_key">API-Schlüssel nutzen</string>
+    <string name="flow_ai_key_line">Wähle Groq, OpenRouter, NVIDIA oder Google. Der Anbieter erhält deine Anfragen, zum Sortieren auch deine App-Liste.</string>
+    <string name="flow_ai_key_paste">API-Schlüssel einfügen</string>
+    <string name="flow_ai_none">Nicht jetzt</string>
+    <string name="flow_ai_none_line">Du kannst KI später in den Einstellungen einrichten.</string>
+    <string name="flow_ai_none_line_download">Überspringe den KI-Download. Du kannst KI später in den Einstellungen einrichten.</string>
+    <string name="flow_ai_foot">„Diktat“ und „Vorlesen“ können auf deinem Handy laufen. Ist ein Download nötig, fragt Trmx vorher.</string>
+    <string name="flow_linux_on">An</string>
+    <string name="flow_linux_off">Aus</string>
+    <string name="flow_linux_installing">Wird installiert</string>
+    <string name="flow_linux_install">Nach der Einrichtung installieren</string>
+
+    <string name="flow_look_own">Dein eigener</string>
+    <string name="flow_wallpaper_photo">Foto</string>
+    <string name="flow_wallpaper_own">Eigenes</string>
+    <string name="flow_wallpaper_phone">Handy</string>
+    <string name="flow_dock_name">Dock</string>
+    <string name="flow_dock_none">Keine angehefteten Apps</string>
+    <string name="flow_dock_home">Karten und ein Terminal</string>
+    <string name="flow_dock_home_line">Das Datum, das Wetter oder eine Uhr und ein schwebendes Terminal auf deiner ersten Home-Seite. Dort kannst du sie verschieben oder entfernen.</string>
+    <string name="flow_dock_pinned">Angeheftete Apps</string>
+    <string name="flow_dock_add">App hinzufügen</string>
+    <string name="flow_dock_earlier">%1$s nach vorn verschieben</string>
+    <string name="flow_dock_later">%1$s nach hinten verschieben</string>
+    <string name="flow_dock_remove">%1$s lösen</string>
+    <string name="flow_dock_foot">Angeheftete Apps bleiben, wo du sie hinlegst. Häufige Apps sind getrennt und ändern sich, während du dein Handy benutzt.</string>
+
+    <string name="flow_extras_name">Extras</string>
+    <string name="flow_extras_line">Nichts davon ist zum Start nötig. In den Einstellungen findest du später alles.</string>
+    <string name="flow_extras_none">Keine</string>
+    <string name="flow_extras_sleep">Doppeltippen zum Ausschalten</string>
+    <string name="flow_extras_sleep_line">Tippe doppelt auf eine leere Stelle von Home, um den Bildschirm auszuschalten.</string>
+    <string name="flow_access_sleep_line">Schalte Trmx unter „Bedienungshilfen“ ein. Das dient nur dazu, den Bildschirm auszuschalten und die Benachrichtigungsleiste zu öffnen.</string>
+
+    <string name="flow_review_title">Einrichtung <i>prüfen</i></string>
+    <string name="flow_review_title_preparing">Dein Terminal <i>wird vorbereitet</i></string>
+    <string name="flow_review_title_failed">Terminal-Einrichtung <i>fehlgeschlagen</i></string>
+    <string name="flow_review_title_unsupported">Terminal <i>nicht verfügbar</i></string>
+    <string name="flow_review_preparing_home">Du kannst Home jetzt öffnen und ein Terminal starten, sobald die Einrichtung fertig ist.</string>
+    <string name="flow_review_preparing">Du kannst weitermachen, sobald die Einrichtung fertig ist.</string>
+    <string name="flow_review_failed_home">Home kannst du trotzdem nutzen. Versuche es jetzt oder später erneut.</string>
+    <string name="flow_review_failed">Prüfe Verbindung und freien Speicher und versuche es erneut.</string>
+    <string name="flow_review_unsupported">Dieses Handy kann das Terminal nicht ausführen. Tippe auf „Details“, um den Grund zu sehen.</string>
+    <string name="flow_review_foot">Du kannst diese Auswahl später in den Einstellungen ändern.</string>
+    <string name="flow_review_access">Zugriff für gewählte Funktionen</string>
+    <string name="flow_review_home_app_line">Wenn du zu Home gehst, öffnet sich ein anderer Launcher.</string>
+    <string name="flow_review_choose">App wählen</string>
+    <string name="flow_review_open_home">Home öffnen</string>
+    <string name="flow_review_open_terminal">Terminal öffnen</string>
+    <string name="flow_review_open_anyway">Trotzdem öffnen</string>
+    <string name="setup_progress_waits_terminal">%1$s wartet auf das Terminal</string>
+
+    <plurals name="flow_dock_count">
+        <item quantity="one">%d angeheftete App</item>
+        <item quantity="other">%d angeheftete Apps</item>
+    </plurals>
+    <plurals name="flow_extras_count">
+        <item quantity="one">%d hinzugefügt</item>
+        <item quantity="other">%d hinzugefügt</item>
+    </plurals>
+</resources>

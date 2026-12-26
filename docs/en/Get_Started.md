@@ -7,26 +7,27 @@ This page takes you from choosing an APK to a working launcher and terminal. Whe
 ## Choose the edition
 <!-- asked: how do I pick the right APK edition | which APK file matches my phone | choose edition APK -->
 
-Trmx Launcher (called Termux Launcher before 2.0) ships in three editions. They run the same launcher; they differ in Android package
+Trmx Launcher (called Termux Launcher before 2.0) ships in four editions. They run the same launcher; they differ in Android package
 name and in the package manager the shell uses. Pick one and keep its add-ons from the same family.
 
 | Edition | Android package | Use it when |
 |---|---|---|
 | Termux (recommended) | `com.termux` | You want the official Termux package repositories. It replaces a standard Termux install (see [Coming from Termux](#coming-from-termux)). |
+| Trmx | `io.trmx.tl` | You want it beside standard Termux with Termux's own packages, on a 64-bit phone. A pre-release edition from 2.0.0-pre.13 on. |
 | Nix | `com.termux.launcher.nix` | You want it beside standard Termux, with packages from Nix. See [Nix: beginner's guide](Nix_Getting_Started.md). |
 | VAJ (demo) | `io.vaj.tl` | You want it beside standard Termux with `pkg`, from a small APT repository that carries few packages. |
 
 Open the [GitHub releases page](https://github.com/PickleHik3/termux-launcher/releases). The Termux
-edition is tagged `vX.Y.Z`. From v1.0.0 the other two are tagged `nix-vX.Y.Z` and `vaj-vX.Y.Z`;
+edition is tagged `vX.Y.Z`. The others put their name in front: `trmx-vX.Y.Z`, `nix-vX.Y.Z` and `vaj-vX.Y.Z`;
 older releases used `vX.Y.Z-nix` and `vX.Y.Z-vaj`. Most phones need the `arm64-v8a` APK. Choose
-`universal` if you do not know your phone's architecture.
+`universal` if you do not know your phone's architecture (the Trmx and VAJ editions have none).
 
 Do not install one edition over another. Android treats them as different apps with separate
 home directories, and an APK signed by a different Termux distribution cannot update the
 installed app in place.
 
 Add-ons (Termux:API, Termux:Styling, Termux:Boot) must be the matching builds from this project's
-forks. The F-Droid add-ons do not pair with any edition.
+forks. The F-Droid add-ons do not pair with any edition, and the Trmx edition has none yet.
 
 ## Install or update
 <!-- asked: how do I install the APK on my phone | my update closed the running terminal | allow unknown app install -->
@@ -74,31 +75,40 @@ not carry over.
 ## First launch
 <!-- asked: how do I finish the first launch setup | do I need termux-setup-storage | first launch setup -->
 
-The first start of a build shows a short guide once, on a fresh install and after an update, when
-the shell files have finished installing. Each step has **Skip**; skipping passes that step and your
-earlier picks still count.
+The first start shows five short pages once, then a short practice. Nothing on the pages has to be
+picked: the button at the bottom goes on, and Back goes to the page before. The terminal installs
+while you read; a line at the top says when it is ready.
 
-1. **Welcome**: a short video of the launcher. **Skip** or **Get started**.
-2. **Layout**: pick **Home screen** (apps, widgets and the terminal), **Terminal Home screen**
-   (starts in the terminal, with your Home pages a step away) or **Terminal only** (no Home page).
-   The launcher above the card changes as you tap. The same choice is **Settings → System → Use
-   Trmx as**.
-3. **First time setup**: pick the terminal engine, then what to download and install: GUI apps,
-   Android integration, Voice Dictate, Read aloud, Coding agents, the Assistant, Shell tools and
-   fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
-4. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
-   is allowed.
-5. **Getting around**: short demos, one row open at a time. You can open them again from
-   **Settings → System → About & help → Getting around**.
-6. **Look**: pick **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**. This step has no
-   **Skip**. If you are updating, it replaces your current look: each surface's Opacity and Blur
-   and Global's corners, tint and grain go back to what ships. Your wallpaper, pages and layouts
-   stay.
+1. **Your terminal, right on Home.** Short films of what the launcher does: tiled and floating
+   terminals, the CRT and TFT screen effects, images in the terminal, Linux apps, voice and app
+   sorting. Swipe through them, or go on.
+2. **Use as.** What the Home button opens. **Home screen** opens your Home page, with your terminals a
+   swipe on the Dock away. **Terminal first** opens your terminals, with your Home page a swipe
+   away. **Terminal only** keeps your old launcher. Later it is **Settings → System → Use as**.
+3. **Terminal text.** The font and its size, on a sample of a terminal.
+4. **AI options.** On this phone, with an API key from a service such as Groq, or not now. Dictation
+   and Read aloud are not part of it: each asks for its own small download the first time you use it.
+5. **Review setup.** What you picked, and what else the launcher can wear or install: the look,
+   the wallpaper, the Dock and Linux apps. Tap a row to change it.
 
-Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md). To see the
-guide again, run setup from Settings; it shows the same steps without Look. The older **Setup
-cards** sheet is still in Settings for now. Hint cards on Home teach a gesture each and leave once
-you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
+**Guided practice** then starts by itself, on the launcher as it is: a few made-up windows, and a
+card that says the next move. **Show me** makes the move for you and **End practice** leaves it. When
+it is over those windows close and your own layout opens; a program you started among them stays. Left
+alone it ends by itself, and then a terminal you typed in stays too. It starts again from
+**Settings → System → About & help → Getting around**.
+
+A new install starts with this:
+
+- **Home**: today's date, the weather (a clock until Trmx may know where you are) and a floating
+  terminal. Drag the terminal by its top edge, or hold a card to move or remove it.
+- **A Workspace**: one row of buttons in the Dock for **New terminal**, **Float pane**, **Overview**,
+  **Navigation**, **Search** and **Keyboard**, with your pinned apps above it while the keyboard is
+  down. The Workspace numbers, CPU, memory and battery stand at the top.
+
+An update keeps the Dock, Home and look you have.
+
+Everything can be changed later, in Settings or in [edit mode](Edit_Mode.md). Hint cards on Home
+teach a gesture each and leave once you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
 
 Then run these in your first terminal:
 
@@ -126,7 +136,7 @@ Dock, panes and the glass settings take 2.0's defaults. If you wrote extra keys 
 ## Make it your home app
 <!-- asked: how do I set Trmx as my home app | I can't pick Trmx in default apps | set default home app -->
 
-- The Permissions step offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
+- The last page of setup offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
   apps → Home app** (the path varies a little by phone).
 - To open the launcher's Settings, hold an empty spot on Home and tap **Settings**. From another
   launcher, long-press the app's icon and choose its **Settings** shortcut.

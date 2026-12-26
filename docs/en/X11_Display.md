@@ -61,7 +61,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 ## Every day
 <!-- asked: how do I copy text from a Linux app to my phone | shortcuts go to the Linux app not the launcher | switch windows -->
 
-- **Get to it** like any window: its mark in the Dock, a swipe across windows, or its card in
+- **Get to it** like any window: its mark in the Dock, a swipe on the Dock, or its card in
   Overview. Opening a Linux app or **Display** again brings it in front. **Go to Display** is an
   action like any other: put it on the in-app keyboard as a `tool:wall.display` key, or bind it in
   your keybinds file (`map ctrl+alt+d wall.display`, the leader then `D`); see
@@ -85,15 +85,11 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 - **The keyboard follows text fields.** Tapping a text field on the
   display brings the keyboard up and tapping elsewhere puts it down; see
   [The keyboard follows text fields](#the-keyboard-follows-text-fields).
-- **The keyboard floats.** In either orientation the keyboard comes up over the display instead
-  of squeezing it, so the picture keeps the size it was given and nothing on it moves as you type,
-  whether the keyboard came up from a text field or by hand. To make room for the keyboard
-  instead, press the keyboard mode button on the touchpad (shown on the pad while the keyboard is
-  docked); it switches the orientation the phone is in, and each orientation keeps its own. If an
-  older version left the display making room in portrait without you choosing it, the update
-  puts it back to floating once; the same button switches it back.
-  Settings → Keyboard & input → Input → Keyboard behavior (Overlay or Resize display) sets both orientations
-  at once.
+- **Room for the keyboard.** A docked keyboard stands under your windows, so the display gets
+  shorter while it is up and its full height back when it goes. A floating keyboard lies over the
+  display: the picture keeps its size and nothing on it moves as you type. **Form**, on the
+  keyboard card's Layout tab, picks between them; see [Keyboard](Keyboard.md). **Keyboard behaviour**
+  (Overlay or Resize display) and the touchpad's keyboard mode button change nothing in 2.0.
 - **The controls.** Hold a corner of the display and a small tab of buttons drops out of it: power
   starts or stops the display, the cog opens its settings, and the others open edit mode and
   Help. A tap in the corner goes to the display, so a maximised window keeps its own controls
@@ -113,10 +109,9 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   the pointer goes where you touch, a touch clicks, a slide drags, two fingers scroll and two
   fingers tapped together right-click. **Trackpad** works as it does on the display, with a
   pointer drawn over the window; a tap then a slide drags.
-- **Mouse mode.** The **Mouse mode** action (a Dock button, the in-app keyboard as a
+- **Touchpad.** The **Trackpad** action (from the command palette, the in-app keyboard as a
   `tool:mouse.toggle` key, or a chord) swaps the keyboard for a touchpad of the same size while
-  the display is showing. Over a split keyboard the parting widens instead and the touchpad
-  stands in it, so both halves keep typing. Its gestures are a laptop's: a finger moves the pointer and a tap
+  the display is in front. Its gestures are a laptop's: a finger moves the pointer and a tap
   clicks; hold, or tap and touch again, then move, to drag. Two fingers scroll, keep going after a
   fast lift, and pinch to zoom; two fingers tapping together click the right button. Three fingers
   tapping click the middle button, swiping left or right switch windows, and swiping down bring
@@ -124,14 +119,11 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   scrolls with one thumb alone, no second finger needed, and coasts on after a flick the same way
   the two-finger scroll does. The keyboard is never far while the touchpad is up: tap a text
   field on the display and it comes to the front, and the touchpad is back the moment the field
-  lets go. The keyboard key brings it forward by hand, and the mouse key sends it away again
-  without leaving mouse mode. In the terminal the same action makes every touch the mouse
-  for programs that take one: a finger is the left button, two fingers are the wheel, and a fast
-  lift keeps it turning. A program that has not asked for the mouse gets nothing typed at it;
-  two fingers scroll the transcript there instead. The **Mouse mode** button lights while the mode
-  is on; tap it again to switch it off.
+  lets go. The keyboard key brings it forward by hand, and the action sends it away again and
+  keeps the touchpad. With the touchpad up, the action closes it. The **Trackpad** button in the
+  Dock is the [pointer over every pane](Touch_Links_And_Clipboard.md#trackpad), the display included.
 - **Back** puts the keyboard down when the display was the one that raised it: for a text field,
-  or in front of mouse mode's touchpad. With no such keyboard up it goes back inside the app on
+  or in front of the touchpad. With no such keyboard up it goes back inside the app on
   the display instead, the way the button does everywhere else on the phone. A keyboard you opened
   yourself stays where it is.
 - **Stop** from the long-press menu on the display, or close the display window from its window
@@ -144,14 +136,18 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   terminal window or on Home; only the picture is put away.
 - **Options.** The **Linux apps** group of **Settings → Workspace** holds them. A running display
   picks a change up at once.
-  - **Set up Linux apps**, **Display server**, **Desktops**, **Each app**, **Graphics
+  - **Set up Linux apps**, **Display server**, **Desktops**, **Per app**, **Graphics
     acceleration**, **Environment**, and the pages below.
+  - **One Linux app at a time** (Wayland): each app opens full size in a window of its own, and new
+    terminals open beside that window rather than in it. Split or float an app yourself when you want
+    two at once. It is on for a new install; if you are updating, your apps keep tiling until you turn
+    it on. What is open stays where it is when you change it.
   - **Settings → Keyboard & input → Input**: **Touch**, **Use Android keyboard**, **Keyboard pops
     up** and **Share the clipboard**.
   - **Resolution and scaling**: **Resolution**, **Scale**, **Fixed size** or **Custom size**,
     **Scaling** (filtering) and **Display density**.
-  - **Startup**: **Start with the launcher**, **Start command**, and **Connect new shells**
-    (`DISPLAY` set in every new shell while a display runs).
+  - **Startup**: **Start with the launcher**, **Start command**, **Connect new shells**
+    (`DISPLAY` set in every new shell while a display runs), **Window manager** and **Start with**.
   - **Fixes**: **Compatibility drawing** and **Swap colour channels**.
 
 - **Preferences from a shell.** `termux-x11-preference list` shows every setting;
@@ -174,9 +170,9 @@ Direct, at the pointer in Trackpad.
 A keyboard you opened yourself is yours: it stays until you close it, and taps on the desktop
 never take it away. Only a keyboard that came up for a text field is put away for one.
 
-With mouse mode on, the keyboard and the touchpad share one frame, so the field brings the keyboard
+With the touchpad open, it and the keyboard share one frame, so the field brings the keyboard
 to the front of it and the touchpad waits behind rather than going away. Tap somewhere that is not
-text, or press the mouse key, and the touchpad is back where it was. A tap on the touchpad counts as
+text, or run **Trackpad** again, and the touchpad is back where it was. A tap on the touchpad counts as
 a tap on whatever the pointer is standing on.
 
 Two signals tell the launcher that a text field is under your finger.
@@ -252,14 +248,17 @@ asking, which pins the keyboard until you put it down again.
 
 The launcher runs one PulseAudio server for everything: terminal sessions, Linux apps from the
 drawer and proot distros. It needs `pulseaudio`, which "Set up Linux apps" installs
-(`pkg install pulseaudio` does too), and two switches under **Settings › General ›
+(`pkg install pulseaudio` does too), and two switches under **Settings › Workspace ›
 Audio** control it, both on by default.
 
-- **Sound.** The server starts with your first terminal or Linux app and keeps running when you
+- **Sound.** The server starts with your first terminal or Linux app, or as soon as `pulseaudio`
+  is installed when one was already open, and keeps running when you
   close them, and when you choose Exit in the notification; it suspends its output when idle, so it costs next to nothing. It plays through
   AAudio, or OpenSL ES on a phone where AAudio will not open. If it stops, it starts again at
   once; after three stops within a minute it stays off and the page says so, until your next
-  terminal or Linux app.
+  terminal or Linux app. On the Termux edition the launcher also installs tlstore's
+  `pulse-aaudio-sink`, a small fix that keeps sound working after a pause. After you remove it
+  (`tlstore remove pulse-aaudio-sink`) the launcher does not add it again by itself.
 - **Media controls.** A Linux player that speaks MPRIS (kew, Firefox, VLC, mpv with its MPRIS
   plugin and most desktop players) shows in Android's media controls: the notification, the lock
   screen, Bluetooth buttons, and the launcher's own media widgets, with its title, artist and
@@ -296,7 +295,7 @@ The display server itself always draws in software: X apps render into their own
 the finished pixels to the server. What can be accelerated is the *client* side (a game, a
 browser, a compositor) through one of the profiles below. Pick the first one that matches your
 phone, install its packages, and export its variables in the shell that starts the app (or in
-the proot's login shell). The launcher never sets these for you.
+the proot's login shell). Apps opened from the app drawer get them from the launcher.
 
 | Profile | Packages | Export before starting the app | Also run | For |
 |---|---|---|---|---|
@@ -306,18 +305,28 @@ the proot's login shell). The launcher never sets these for you.
 | `vulkan-wrapper` | `vulkan-wrapper-android`, `mesa` | `VK_ICD_FILENAMES=$PREFIX/share/vulkan/icd.d/wrapper_icd.aarch64.json MESA_LOADER_DRIVER_OVERRIDE=zink` (Mali: add `MESA_VK_WSI_PRESENT_MODE=mailbox MESA_VK_WSI_DEBUG=blit`) | nothing | non-Adreno phones with a Vulkan driver |
 | `software` | `mesa` | `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MESA_LOADER_DRIVER_OVERRIDE=llvmpipe` | nothing | everything; the floor |
 
-The launcher can pick for you: `launcherctl x11 gpu` says which row fits this phone and what is
-installed, and `launcherctl x11 gpu --env` prints the exports to paste or `eval` (see
-[launcherctl](LauncherCtl.md#x11-gpu)). You choose on **Settings → Workspace → Set up Linux apps → Graphics acceleration**: the page lists every row that fits this phone with whether it
-is installed and its last benchmark score, and you pick one (**Automatic** follows the ranking
-above) or switch single apps to **Draw in software**. Where a chip is known to freeze with virgl
-(a Mali-G52 so far), the page says so and software is ranked first.
+Linux apps draw in **Software** until a faster choice has passed the graphics benchmark on your
+phone: it is slower, and it works everywhere. Run the benchmark on **Settings → Workspace → Set up
+Linux apps → Graphics acceleration**. **Automatic** then uses the best choice that passed: first one
+whose frames keep up with your screen, then the fastest. The page lists every row that fits this
+phone with whether it is installed and its last score; you can pick one yourself, tested or not, or
+switch single apps to **Draw in software**. A phone that already used a graphics driver before this
+version keeps it.
+
+A graphics driver can freeze a phone, and only a forced restart helps then. The launcher notices
+that restart, stops using the driver that was at work and tells you; the page still lets you use it
+again. Where a chip is known to freeze (a Mali-G52 so far), the page says so and the benchmark tries
+only software. **Share result**, on the same page, sends your phone's results as text to an app you choose.
+
+`launcherctl x11 gpu` says which row fits this phone and what is installed, and `launcherctl x11 gpu
+--env` prints the exports apps get now, to paste or `eval` (see
+[launcherctl](LauncherCtl.md#x11-gpu)).
 Firefox opened from the app drawer draws in software on the two **Phone's OpenGL** rows, because it draws a broken picture there; a Graphics choice you make on Firefox's own settings page overrides this.
 
-With **Wayland Display** the benchmark runs on your home screen and keeps the screen on (a window Settings hides would score wrongly); leave the home screen while its test windows are open and that part does not count, you are told, and you can run it again. To let the phone decide by trying, tap **Run benchmark** on that page: it runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
-that fits this phone, runs a short 3D test with each on a private display, keeps the fastest that
+With **Wayland Display** the benchmark runs on your home screen and keeps the screen on (a window Settings hides would score wrongly); leave the home screen while its test windows are open and that part does not count, you are told, and no new choice is used until you have run it again. **Run benchmark** on that page runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
+that fits this phone, runs a short 3D test with each on a private display, keeps the best that
 really uses the GPU and is clearly faster than software, removes the rest again, and leaves every
-row's result for the page. The list of rows comes from the launcher (`launcherctl x11 gpu
+row's result for the page. A test that takes too much memory is stopped. The list of rows comes from the launcher (`launcherctl x11 gpu
 --table`), so the script and the page always agree. It explains each
 step as it goes, asks before installing anything, and writes what it decided to
 `~/.config/termux-launcher/x11-gpu.env`. With a Debian proot installed it repeats the test inside
@@ -346,13 +355,16 @@ longer on a charge.
 | Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone and marked the same way where it works |
 
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
-**X11 Display**, and installs what the one you choose needs. When you tap **Done** on the last step you
-land on the home screen, where a short graphics check runs and, on a phone where a way proves itself,
-sets it as your graphics pick (if it was on **Automatic**) and tells you; **Choose graphics** is still
-there for a manual pick. Running **Set up Linux apps** again later does the same, so it is also the way
-to get this after an update. On Android 11 or older, or with **X11 Display**, there is nothing to prove
-and your pick stays. If you switch **Linux apps open in** and the new display needs more pieces, you are
-offered **Set up Linux apps**, and its row says so until they are installed.
+**X11 Display**, and installs what the one you choose needs. On Android 9 and older only
+**X11 Display** is available. Its last step offers the graphics benchmark, which installs the rest and
+finds out whether this works on your phone; on **Automatic** your apps use it from then on. You can
+also run it later: **Finish setting up**, at the top of Settings, keeps it for you. On Android 11 or
+older, or with **X11 Display**, no row is marked this way. If you switch **Display server** and the new
+display needs more pieces, you are offered **Set up Linux apps**, and its row says so until they are
+installed; switching to **Wayland Display** also offers the benchmark if it has not run yet.
+
+If you installed a desktop or an app yourself with `pkg`, there may be pieces it uses that nothing
+brought in, such as text-field typing. When you open it, a notice offers them once, and a tap installs them.
 
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
 OpenGL** and **Phone's OpenGL, compatible**, while the window rests on

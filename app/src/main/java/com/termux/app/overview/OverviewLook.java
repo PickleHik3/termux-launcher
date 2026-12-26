@@ -39,10 +39,6 @@ public final class OverviewLook {
      */
     public final float cornerRadiusPx;
 
-    public OverviewLook(@NonNull Drawable ground, int onSurface, int onSurfaceVariant, int accent) {
-        this(ground, onSurface, onSurfaceVariant, accent, null);
-    }
-
     public OverviewLook(@NonNull Drawable ground, int onSurface, int onSurfaceVariant, int accent,
                         @Nullable Glass glass) {
         this(ground, onSurface, onSurfaceVariant, accent, glass, -1f);

@@ -33,7 +33,8 @@ We decided:
    rows are rewritten from Ghostty's render state, dirty rows only, once per output turn (later,
    once per frame). History rows are read through grid refs when a reader asks, into a small
    window of reused rows keyed by absolute row number. No Java transcript is kept for a Ghostty
-   pane.
+   pane, nor made when its shell ends: a finished session keeps its core until the app drops it
+   (`TerminalSession.release`).
 3. **One owner per two-phase number.** The snapshot is the only thing readers see: its cursor,
    size, history count and scrolled-row count come from the same render-state update as its
    rows. `TerminalView.mTopRow` stays the only viewport. We never scroll Ghostty's own viewport.

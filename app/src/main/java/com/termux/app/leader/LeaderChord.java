@@ -1,7 +1,11 @@
 package com.termux.app.leader;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.R;
 
 
 import java.util.Locale;
@@ -96,6 +100,7 @@ public final class LeaderChord {
         }
     }
 
+    private static final String NOT_A_KEY = " is not a key a leader can use.";
     static final String NEEDS_TWO = "A leader needs two or more keys, such as Ctrl+Shift or Ctrl+B.";
     static final String NEEDS_CTRL_OR_ALT = "A leader needs Ctrl or Alt, or it would get in the way of typing.";
     static final String SHIFTED_LEADER_WARNING = "With Shift in the leader, a shortcut that adds "
@@ -125,7 +130,7 @@ public final class LeaderChord {
                     meta = true; break;
                 default:
                     String token = keyToken(part);
-                    if (token == null) return Check.refused("\"" + raw.trim() + "\" is not a key a leader can use.");
+                    if (token == null) return Check.refused("\"" + raw.trim() + "\"" + NOT_A_KEY);
                     if (key != null && !key.equals(token)) return Check.refused(ONE_KEY);
                     key = token;
             }
@@ -157,6 +162,25 @@ public final class LeaderChord {
         if (ctrl && "space".equals(key)) return CTRL_SPACE;
         if (alt && shift && !ctrl) return ALT_SHIFT;
         return null;
+    }
+
+    /** A refusal or warning of this class, whose English the command line prints, in the user's language. */
+    @NonNull
+    public static String words(@NonNull Context context, @NonNull String english) {
+        switch (english) {
+            case NEEDS_TWO: return context.getString(R.string.leader_needs_two);
+            case NEEDS_CTRL_OR_ALT: return context.getString(R.string.leader_needs_ctrl_or_alt);
+            case SHIFTED_LEADER_WARNING: return context.getString(R.string.leader_shift_warning);
+            case ONE_KEY: return context.getString(R.string.leader_one_key);
+            case META: return context.getString(R.string.leader_meta);
+            case CTRL_SPACE: return context.getString(R.string.leader_ctrl_space);
+            case ALT_TAB: return context.getString(R.string.leader_alt_tab);
+            case ALT_SHIFT: return context.getString(R.string.leader_alt_shift);
+            case CTRL_SHIFT_WARNING: return context.getString(R.string.leader_ctrl_shift_warning);
+            default:
+                return english.endsWith(NOT_A_KEY) ? context.getString(R.string.leader_not_a_key,
+                    english.substring(1, english.length() - NOT_A_KEY.length() - 1)) : english;
+        }
     }
 
     /** Whether Shift with {@code token} types a character rather than being a shortcut. */

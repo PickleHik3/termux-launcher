@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -20,13 +21,21 @@ public final class SettingsFile {
 
     private SettingsFile() {}
 
-    /** One valid line: the setting and the value to save. */
     /**
      * Ids an older export carries that the launcher no longer has: a file naming one still applies,
-     * that line skipped. {@code text.size}, the launcher's own Text size, removed 2026-12-12.
+     * that line skipped. {@code text.size}, the launcher's own Text size, removed 2026-12-12;
+     * {@code drawer.most_used_page}, the Apps item's page of frequent apps, a Dock item of its own
+     * since 2026-12-22; {@code bar.app_rows}, the Apps item's Rows of apps, which its Icon size
+     * decides since 2026-12-23; {@code motion.live_windows}, which did nothing, removed 2026-12-24,
+     * and {@code bar.reading_kind}, which did nothing either, removed 2026-12-25; the Wall strip's
+     * height, retired with the strip after pre.9.
      */
-    static final List<String> RETIRED = Collections.singletonList("text.size");
+    static final List<String> RETIRED = Collections.unmodifiableList(
+        Arrays.asList("text.size", "drawer.most_used_page", "bar.app_rows", "motion.live_windows",
+            "bar.reading_kind", "layout.sizes.portrait.wall_strip_height",
+            "layout.sizes.landscape.wall_strip_height"));
 
+    /** One valid line: the setting and the value to save. */
     public static final class Assignment {
         @NonNull public final String id;
         @NonNull public final String value;
@@ -110,7 +119,7 @@ public final class SettingsFile {
             }
             String id = line.substring(0, equals).trim();
             String value = line.substring(equals + 1).trim();
-            if (RETIRED.contains(id) && registry.declaration(id) == null) continue;
+            if (RETIRED.contains(id)) continue;
             SettingDeclaration declaration = registry.declaration(id);
             if (declaration == null || !declaration.exported) {
                 errors.add(where + SettingsRegistry.unknown(id).reason);

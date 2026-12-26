@@ -2,6 +2,8 @@ package com.termux.terminal;
 
 import android.graphics.Bitmap;
 
+import java.util.Arrays;
+
 public class TerminalSixel {
 
     public static final String LOG_TAG = "TerminalSixel";
@@ -16,16 +18,17 @@ public class TerminalSixel {
     public static final int SIXEL__MAX_REPEAT = 8192;
 
     protected final TerminalSessionClient mClient;
-    protected Bitmap mBitmap;
     /**
-     * Set for a sixel decoded into plain ints (see {@link #buildHeap}) instead of a {@link Bitmap}:
-     * the Ghostty core hands the pixels on as a kitty image, and the decoder runs on a JVM too.
+     * The picture so far, ARGB, {@link #mPixelsWidth} per row; null once dropped. Plain ints rather
+     * than a {@link Bitmap}: a sixel is drawn a few pixels at a time, and one
+     * {@link Bitmap#setPixel} costs a couple of hundred times what an array store does.
      */
-    private final boolean mHeap;
     private int[] mPixels;
     private int mPixelsWidth;
     private int mPixelsHeight;
     private final long mMaxPixelBytes;
+    /** Where the picture will be cut anyway: nothing right of it is kept. */
+    private final int mMaxWidth;
     protected int mWidth;
     protected int mHeight;
     protected int mCurX;
@@ -33,47 +36,27 @@ public class TerminalSixel {
     protected final int[] mColorMap;
     protected int mColor;
 
-    protected TerminalSixel(TerminalSessionClient client, Bitmap bitmap) {
-        this(client, bitmap, false, 0, 0, TerminalBitmap.MAX_BITMAP_SIZE);
-    }
-
-    private TerminalSixel(TerminalSessionClient client, Bitmap bitmap, boolean heap, int width, int height,
-                          long maxPixelBytes) {
+    private TerminalSixel(TerminalSessionClient client, int width, int height, int maxWidth, long maxPixelBytes) {
         mClient = client;
-        mBitmap = bitmap;
-        mHeap = heap;
+        mMaxWidth = maxWidth;
         mMaxPixelBytes = maxPixelBytes;
-        if (heap) {
-            mPixels = new int[width * height];
-            mPixelsWidth = width;
-            mPixelsHeight = height;
-        }
+        mPixels = new int[width * height];
+        mPixelsWidth = width;
+        mPixelsHeight = height;
         mColorMap = new int[256];
         System.arraycopy(SIXEL__INITIAL_COLOR_MAP, 0, mColorMap, 0, 16);
         mColor = mColorMap[0];
     }
 
-    public static TerminalSixel build(TerminalSessionClient client, int bitmapWidth, int bitmapHeight) {
-        try {
-            Bitmap bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
-            bitmap.eraseColor(0);
-            return new TerminalSixel(client, bitmap);
-        } catch (Throwable t) {
-            if (t instanceof OutOfMemoryError) System.gc();
-            Logger.logError(client, LOG_TAG,
-                "Create sixel bitmap for width " + bitmapWidth + " with height " + bitmapHeight + " failed: " + t.getMessage());
-            return null;
-        }
-    }
-
     /**
-     * A sixel whose pixels are kept as ints (transparent to begin with), growing as the bitmap one
-     * does but never past {@code maxPixelBytes}; null when that does not fit.
+     * A sixel of {@code width} by {@code height} transparent pixels, which grows as it is drawn but
+     * never past {@code maxPixelBytes}; null when that does not fit. What is drawn right of
+     * {@code maxWidth} is left out.
      */
-    public static TerminalSixel buildHeap(TerminalSessionClient client, int width, int height, long maxPixelBytes) {
+    public static TerminalSixel build(TerminalSessionClient client, int width, int height, int maxWidth, long maxPixelBytes) {
         try {
             if ((long) width * height * 4L > maxPixelBytes) return null;
-            return new TerminalSixel(client, null, true, width, height, maxPixelBytes);
+            return new TerminalSixel(client, width, height, maxWidth, maxPixelBytes);
         } catch (Throwable t) {
             if (t instanceof OutOfMemoryError) System.gc();
             Logger.logError(client, LOG_TAG,
@@ -82,43 +65,47 @@ public class TerminalSixel {
         }
     }
 
-    public Bitmap getBitmap() {
-        return mBitmap;
+    /**
+     * The picture as a bitmap of {@code width} by {@code height}, cut there and transparent where it
+     * does not reach; null once dropped, or when that does not fit.
+     */
+    Bitmap toBitmap(int width, int height) {
+        if (mPixels == null) return null;
+        long bytes = (long) width * height * 4L;
+        if (width < 1 || height < 1 || bytes > mMaxPixelBytes) {
+            Logger.logError(mClient, LOG_TAG, "A sixel bitmap with width " + width + " and height " + height
+                + " has size " + bytes + " greater than max bitmap size " + mMaxPixelBytes);
+            return null;
+        }
+        try {
+            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            // Android's own never is; the stand-in of a test run off a device is.
+            if (bitmap == null) return null;
+            bitmap.setPixels(mPixels, 0, mPixelsWidth, 0, 0, Math.min(width, mPixelsWidth), Math.min(height, mPixelsHeight));
+            return bitmap;
+        } catch (OutOfMemoryError e) {
+            Logger.logWarn(mClient, LOG_TAG, "Out of memory for a sixel bitmap");
+            return null;
+        }
     }
 
-    /** The pixels of a {@link #buildHeap} sixel, ARGB, {@link #getRasterWidth()} per row; null once dropped. */
+    /** The pixels, ARGB, {@link #getRasterWidth()} per row; null once dropped. */
     public int[] getPixels() {
         return mPixels;
     }
 
     /** The width of the pixel store, which is at least {@link #getWidth()}. */
     public int getRasterWidth() {
-        return mHeap ? mPixelsWidth : mBitmap == null ? 0 : mBitmap.getWidth();
+        return mPixelsWidth;
     }
 
     /** The height of the pixel store, which is at least {@link #getHeight()}. */
     public int getRasterHeight() {
-        return mHeap ? mPixelsHeight : mBitmap == null ? 0 : mBitmap.getHeight();
-    }
-
-    private boolean hasRaster() {
-        return mHeap ? mPixels != null : mBitmap != null;
-    }
-
-    private void putPixel(int x, int y, int color) {
-        if (mHeap) {
-            mPixels[y * mPixelsWidth + x] = color;
-        } else {
-            mBitmap.setPixel(x, y, color);
-        }
+        return mPixelsHeight;
     }
 
     /** Grow the pixel store to {@code w} by {@code h}, keeping what it holds; false (and gone) if that fails. */
     private boolean growRaster(int w, int h) {
-        if (!mHeap) {
-            mBitmap = TerminalBitmap.resizeBitmap(LOG_TAG, "sixel", mClient, mBitmap, w, h);
-            return mBitmap != null;
-        }
         long bytes = (long) w * (long) h * 4L;
         if (bytes <= 0 || bytes > mMaxPixelBytes) {
             Logger.logError(mClient, LOG_TAG,
@@ -154,8 +141,23 @@ public class TerminalSixel {
         return mHeight;
     }
 
+    /**
+     * How many cells {@code cellWidth} pixels wide the picture takes, no more than {@code room}. One
+     * with nothing drawn takes its pixel store's size, so it still clears the space it asked for.
+     */
+    int cellsWide(int cellWidth, int room) {
+        int width = mWidth > 0 ? mWidth : mPixelsWidth;
+        return Math.min(room, (width - 1) / cellWidth + 1);
+    }
+
+    /** How many cells {@code cellHeight} pixels high the picture takes; see {@link #cellsWide}. */
+    int cellsHigh(int cellHeight) {
+        int height = mHeight > 0 ? mHeight : mPixelsHeight;
+        return (height - 1) / cellHeight + 1;
+    }
+
     public boolean readData(int codePoint, int repeat) {
-        if (!hasRaster()) {
+        if (mPixels == null) {
             return false;
         }
 
@@ -176,6 +178,7 @@ public class TerminalSixel {
             return true;
         }
 
+        repeat = Math.min(repeat, mMaxWidth - mCurX);
         if (getRasterWidth() < mCurX + repeat) {
             int newBitmapWidth = mCurX + repeat + SIXEL__BITMAP_RESIZE_EXTRA_DIMENSION;
             if (newBitmapWidth < 0) {
@@ -216,17 +219,16 @@ public class TerminalSixel {
                 mHeight = mCurY + SIXEL__LINE_LEN;
             }
 
-            while (repeat-- > 0) {
-                for (int i = 0; i < SIXEL__LINE_LEN; i++) {
-                    if ((b & (1 << i)) != 0) {
-                        putPixel(mCurX, mCurY + i, mColor);
-                    }
+            for (int i = 0; i < SIXEL__LINE_LEN; i++) {
+                if ((b & (1 << i)) != 0) {
+                    int from = (mCurY + i) * mPixelsWidth + mCurX;
+                    Arrays.fill(mPixels, from, from + repeat, mColor);
                 }
+            }
 
-                mCurX += 1;
-                if (mCurX > mWidth) {
-                    mWidth = mCurX;
-                }
+            mCurX += repeat;
+            if (mCurX > mWidth) {
+                mWidth = mCurX;
             }
         }
 
@@ -234,11 +236,11 @@ public class TerminalSixel {
     }
 
     public boolean resize(int sixelWidth, int sixelHeight) {
-        if (!hasRaster() || sixelWidth < 1 || sixelHeight < 1) {
+        if (mPixels == null || sixelWidth < 1 || sixelHeight < 1) {
             return false;
         }
 
-        int newBitmapWidth = Math.max(sixelWidth, getRasterWidth());
+        int newBitmapWidth = Math.max(Math.min(sixelWidth, mMaxWidth), getRasterWidth());
         int newBitmapHeight = Math.max(sixelHeight, getRasterHeight());
         if (newBitmapWidth > getRasterWidth() || newBitmapHeight > getRasterHeight()) {
             return growRaster(newBitmapWidth, newBitmapHeight);

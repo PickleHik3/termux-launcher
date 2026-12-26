@@ -51,11 +51,28 @@ final class TopSpot {
     @NonNull private final java.util.function.IntConsumer mInset;
     /** Whether Global's Form is Docked: the spot then runs from the screen's top, square there. */
     private boolean mDocked;
-    /** Whether a bare window's title line is joined under the spot: square at its bottom too. */
-    private boolean mLineBelow;
+    /** Whether a bare window's title line is joined under the spot's left and its right end: square there. */
+    private boolean mLineBelowLeft;
+    private boolean mLineBelowRight;
 
-    void setLineBelow(boolean below) {
-        mLineBelow = below;
+    /** How much of that line shows, px: shorter than the corner, the corner's rim is part the spot's again. */
+    private int mLineBelowPx = Integer.MAX_VALUE;
+
+    void setLineBelow(boolean left, boolean right) {
+        mLineBelowLeft = left;
+        mLineBelowRight = right;
+    }
+
+    void setLineBelowPx(int px) {
+        mLineBelowPx = px;
+        cutToLine();
+    }
+
+    /** The spot's glass goes on past its bottom as far as the line under all of it, or past the corner. */
+    private void cutToLine() {
+        Drawable worn = mView.getBackground();
+        if (!mLineBelowLeft || !mLineBelowRight || !(worn instanceof FlushGlass)) return;
+        ((FlushGlass) worn).cut(0, Math.max(0, Math.round((float) mCornerPx.getAsDouble()) + 1 - mLineBelowPx));
     }
 
     /** Takes the camera's gap across the spot, its own x (equal for none): the view lays its cells round it. */
@@ -92,11 +109,16 @@ final class TopSpot {
     private int mCardGapFromPx;
     private int mCardGapToPx;
 
+    @NonNull private final FadingView mShown;
+    /** Runs at each step of the spot's fade, and when it has gone. */
+    @NonNull private Runnable mFades = () -> { };
+
     TopSpot(@NonNull View view, @NonNull java.util.function.DoubleSupplier cornerPx,
             @NonNull java.util.function.IntConsumer inset) {
         mView = view;
         mCornerPx = cornerPx;
         mInset = inset;
+        mShown = new FadingView(view, this::fadeFar, this::gone);
         mDensity = view.getResources().getDisplayMetrics().density;
     }
 
@@ -144,12 +166,17 @@ final class TopSpot {
                 : new CardGlass(glass, mCardGapToPx, width);
         } else {
             // Docked: the glass is laid past the top, where the outline's square corners clip it;
-            // with a title line joined under it, past the bottom as well.
+            // with a title line joined under all of it, past the bottom as well. A line that ends
+            // beside a rail leaves part of the bottom edge bare: the glass is laid past the joined
+            // side instead, so the edge keeps its rim.
             int extra = Math.round(corner) + 1;
-            worn = glass == null || (!mDocked && !mLineBelow) ? glass
-                : new FlushGlass(glass, 0, mDocked ? extra : 0, 0, mLineBelow ? extra : 0);
+            boolean whole = mLineBelowLeft && mLineBelowRight;
+            worn = glass == null || (!mDocked && !mLineBelowLeft && !mLineBelowRight) ? glass
+                : new FlushGlass(glass, mLineBelowLeft && !whole ? extra : 0, mDocked ? extra : 0,
+                    mLineBelowRight && !whole ? extra : 0, whole ? extra : 0);
         }
         mView.setBackground(worn);
+        cutToLine();
         mWornFromPx = cards ? (mCardBefore ? 0 : mCardGapToPx) : -1;
         mWornToPx = cards ? (mCardBefore ? mCardGapFromPx : width) : -1;
         boolean far = cards && mCardBefore && mCardAfter;
@@ -179,6 +206,7 @@ final class TopSpot {
         }
         fitFar();
         if (far.getVisibility() != View.VISIBLE) far.setVisibility(View.VISIBLE);
+        fadeFar();
         dressFarGlass();
     }
 
@@ -292,21 +320,43 @@ final class TopSpot {
         GlassSource source = mGlassSource;
         if (source != null) source.letGo(mView);
         mGlassWorn = false;
-        if (mView.getBackground() != null) mView.setBackground(null);
+        FadingView.wearNothing(mView);
         hideFar();
     }
 
-    /** Shows or hides the top spot; nothing happens when it already is. */
+    /**
+     * Brings the top spot in, or sends it away, by a fade; nothing happens when it already is. Its
+     * glass goes with the last of it.
+     */
     void show(boolean shown) {
-        int visibility = shown ? View.VISIBLE : View.GONE;
-        if (mView.getVisibility() == visibility) return;
-        mView.setVisibility(visibility);
-        if (shown) {
-            follow();
-            dressGlass();
-        } else {
-            letGlassGo();
-        }
+        if (!mShown.show(shown) || !shown) return;
+        follow();
+        dressGlass();
+    }
+
+    /** Whether the spot stands: on its way out it draws on, but nothing is under or beside it. */
+    boolean stands() {
+        return mShown.stands();
+    }
+
+    /** Whether the spot only draws on, sent away. */
+    boolean leaving() {
+        return mShown.leaving();
+    }
+
+    /** The far card comes and goes with the spot. */
+    private void fadeFar() {
+        if (mFar != null) mFar.setAlpha(mView.getAlpha());
+        mFades.run();
+    }
+
+    private void gone() {
+        letGlassGo();
+        mFades.run();
+    }
+
+    void setFadeListener(@NonNull Runnable fades) {
+        mFades = fades;
     }
 
     void attached() {

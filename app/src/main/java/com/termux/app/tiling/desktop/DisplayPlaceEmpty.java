@@ -94,10 +94,10 @@ final class DisplayPlaceEmpty extends FrameLayout {
     /** Reads the installed Linux apps again; the icons are built anew only when they changed. */
     void refresh() {
         List<LauncherAppEntry> apps = linuxApps();
-        // A renamed app or a new icon pack builds the cells again.
+        // A renamed app, a new icon or a new icon pack builds the cells again.
         List<Object> shown = new ArrayList<>(apps.size() * 2 + 1);
         for (LauncherAppEntry app : apps) {
-            shown.add(app.stableIdLower);
+            shown.add(app.artworkId());
             shown.add(app.label);
         }
         LauncherIconStore store = store();

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_gesture_swipe_up">Свайп вверх</string>
+    <string name="settings_home_gesture_swipe_down">Свайп вниз</string>
+    <string name="settings_home_gesture_double_tap">Двойное касание</string>
+    <string name="settings_home_gesture_two_finger_up">Два пальца вверх</string>
+    <string name="settings_home_gesture_two_finger_down">Два пальца вниз</string>
+    <string name="settings_home_gesture_action_none">Ничего</string>
+    <string name="settings_home_gesture_action_palette">Палитра команд</string>
+    <string name="settings_home_gesture_action_drawer">Меню приложений</string>
+    <string name="settings_home_gesture_action_notifications">Уведомления</string>
+    <string name="settings_home_gesture_action_quick_settings">Быстрые настройки</string>
+    <string name="settings_home_gesture_action_lock">Заблокировать экран</string>
+    <string name="settings_home_gesture_action_terminal">Перейти в Workspace</string>
+    <string name="settings_home_gesture_action_floating_terminal">Открыть плавающий терминал</string>
+    <string name="settings_home_gesture_action_app">Открыть приложение…</string>
+    <string name="settings_home_gesture_opens_app">Открывает %1$s</string>
+    <string name="settings_home_gesture_pick_app">Выбрать приложение</string>
+    <string name="settings_home_gestures_helper_title">Ещё жесты</string>
+    <string name="settings_home_gestures_helper_summary">Включите службу спец. возможностей лаунчера или подключите Shizuku, чтобы жестом блокировать экран, открывать уведомления и быстрые настройки</string>
+    <string name="home_gesture_needs_helper">Для этого жеста включите службу спец. возможностей лаунчера или подключите Shizuku</string>
+    <string name="home_gesture_shade_failed">Shizuku не смог это открыть. Проверьте, что он запущен.</string>
+    <string name="home_gesture_no_app">Выберите приложение для этого жеста: Настройки › Жесты</string>
+    <string name="settings_home_icon_scale_title">Размер значков</string>
+    <string name="settings_home_label_size_title">Размер надписей</string>
+    <string name="settings_home_label_two_lines_title">Надписи в две строки</string>
+    <string name="settings_home_label_shadow_title">Тень надписей</string>
+    <string name="settings_home_page_indicator_title">Полоса страниц</string>
+    <string name="settings_home_layout_locked_title">Закрепить главный экран</string>
+    <string name="settings_home_labels_title">Подписи</string>
+    <string name="settings_home_labels_summary">Показывает названия под значками и папками главного экрана.</string>
+    <string name="settings_home_layout_locked_summary">Защищает значки и виджеты от случайного перемещения. Нажатия по-прежнему открывают их.</string>
+    <string name="home_layout_locked_refusal">Главный экран закреплён. Удерживайте пустое место, чтобы открепить.</string>
+    <string name="home_layout_locked_refusal_editing">Главный экран закреплён. Открепите его в разделе Настройки › Главный экран.</string>
+    <string name="tai_chats_category_title">Чаты</string>
+    <string name="tai_delete_all_chats_title">Удалить все чаты</string>
+    <string name="tai_chats_none">Нет чатов</string>
+    <plurals name="tai_chats_on_phone">
+        <item quantity="one">%d чат на телефоне</item>
+        <item quantity="few">%d чата на телефоне</item>
+        <item quantity="many">%d чатов на телефоне</item>
+        <item quantity="other">%d чата на телефоне</item>
+    </plurals>
+    <string name="tai_delete_all_chats_dialog_title">Удалить все чаты?</string>
+    <plurals name="tai_delete_all_chats_dialog_message">
+        <item quantity="one">С телефона удалится %d чат. Это нельзя отменить.</item>
+        <item quantity="few">С телефона удалятся %d чата. Это нельзя отменить.</item>
+        <item quantity="many">С телефона удалятся %d чатов. Это нельзя отменить.</item>
+        <item quantity="other">С телефона удалятся %d чата. Это нельзя отменить.</item>
+    </plurals>
+    <string name="tai_delete_all_chats_confirm">Удалить все</string>
+    <string name="page_overview_menu_set_home">Сделать главной</string>
+    <string name="page_overview_menu_rename">Переименовать</string>
+    <string name="page_overview_menu_remove">Убрать</string>
+    <string name="page_overview_rename_title">Переименовать страницу</string>
+    <string name="page_overview_rename_confirm">Переименовать</string>
+    <string name="home_pages_editor_remove_pending">На эту страницу ещё добавляется виджет</string>
+    <string name="settings_home_folder_density_title">Плотность папок</string>
+</resources>

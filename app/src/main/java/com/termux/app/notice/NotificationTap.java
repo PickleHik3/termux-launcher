@@ -12,7 +12,7 @@ package com.termux.app.notice;
  * <p>The codes are negative because the crash and plugin notifications draw theirs from a counter
  * that counts up from 0 ({@code TermuxNotificationUtils.getNextNotificationId}). A shell's
  * notification uses its tag's hash ({@code ShellNotifications}), which can be any int: it meets
- * one of these only if a tag hashes to exactly one of the thirteen.</p>
+ * one of these only if a tag hashes to exactly one of these few.</p>
  */
 public enum NotificationTap {
     /** The terminal service's notification: the launcher as it is. */
@@ -40,7 +40,9 @@ public enum NotificationTap {
     /** A model export. */
     MODEL_EXPORT,
     /** The media notification. */
-    MEDIA;
+    MEDIA,
+    /** Category moves ready to review: Home, where the drawer offers them. */
+    CATEGORY_REVIEW;
 
     /** This tap's request code, unlike every other tap's. */
     public int code() {

@@ -26,6 +26,23 @@ public class StackAxisTest {
         assertEquals(-400f, StackAxis.BELOW.offsetYPx(1, 1.5f, 800), 0f);
     }
 
+    /**
+     * Two Workspaces meet in a slide: a pixel row each half covers lets the wallpaper through, a
+     * thin dark line across the screen between two terminals (emulator, 12-23).
+     */
+    @Test
+    public void inASlideBetweenWorkspacesOneEndsOnThePixelTheNextStartsOn() {
+        for (StackAxis axis : StackAxis.values()) {
+            for (int step = 0; step <= 1000; step++) {
+                float position = 1f + step / 1000f;
+                float above = axis.offsetYPx(1, position, 2424);
+                float below = axis.offsetYPx(2, position, 2424);
+                assertEquals(axis + " at " + position, Math.rint(above), above, 0f);
+                assertEquals(axis + " at " + position, above + 2424f, below, 0f);
+            }
+        }
+    }
+
     /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it (spec panes-and-workspaces-2026-12-12). */
     @Test
     public void besideWorkspaceOneIsRightOfHomeAndTheRestBelowIt() {
@@ -41,6 +58,7 @@ public class StackAxisTest {
         assertEquals(0f, StackAxis.BESIDE.offsetXPx(1, 1.5f, 400), 0f);
         assertEquals(-400f, StackAxis.BESIDE.offsetYPx(1, 1.5f, 800), 0f);
         assertEquals(400f, StackAxis.BESIDE.offsetYPx(2, 1.5f, 800), 0f);
+        assertEquals("and in Workspace 1's row", -400f, StackAxis.BESIDE.offsetYPx(0, 1.5f, 800), 0f);
         assertEquals("Home stays left of it", -400f, StackAxis.BESIDE.offsetXPx(0, 1.5f, 400), 0f);
     }
 
@@ -98,11 +116,5 @@ public class StackAxisTest {
         assertEquals(0f, StackAxis.BELOW.homeShiftXPx(1f, 400), 0f);
         assertEquals(-200f, StackAxis.BESIDE.homeShiftXPx(0.5f, 400), 0f);
         assertEquals(0f, StackAxis.BESIDE.homeShiftYPx(0.5f, 800), 0f);
-    }
-
-    @Test
-    public void onlyBelowDriftsTheWallpaperDown() {
-        assertTrue(StackAxis.BELOW.wallpaperDriftsDown());
-        assertFalse(StackAxis.BESIDE.wallpaperDriftsDown());
     }
 }

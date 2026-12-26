@@ -48,37 +48,53 @@ every new pane opens as a full-screen window to the right and you arrange them b
 in the Workspace's menu (hold the Workspace's number in the Dock), or with leader+`T` for the
 Workspace in front.
 
+**Linux apps.** With **One Linux app at a time** on (Settings, Workspace), each Linux app opens as a
+full-screen window and nothing opens beside it unless you split it yourself. With it off, Linux apps
+share a window like terminals do, but one that needs more width than half the window opens below the
+focused pane or in a full-screen window of its own. In a pane you make narrower yourself, the whole
+app is shown smaller.
+
 ## Move between panes
 <!-- asked: how do I move to the next pane | swiping on the terminal does not switch windows | switch panes -->
 
-- Leader+arrow keys focus the pane that way; up and down go on to the Workspace above or below.
-  Leader+`[` and leader+`]` go to the previous and next window, leader+`Home` and leader+`End` to
-  the first and last pane.
-- **Hold a finger still** on a pane's edge, or the gap between two, to step to the neighbouring
-  pane or Workspace. Keep holding to keep stepping. A drag that starts on a gap straight away
-  resizes instead.
-- **Swipe sideways across a terminal's text** to move one window. Linux apps, the Display and
-  floating panes keep their own swipes; use the edge hold there.
-- **Swipe on the Dock**, tap a window mark, or flick the four-arrow button; see
-  [Learn the launcher](Learn_The_Launcher.md#move-around).
+Tap a pane you can see to use it. To reach the others, use the Dock:
+
+- **Swipe on the Dock**: sideways for the next window, up or down for the next Workspace. It works over
+  everything, Linux apps and the Display included. A pane's titlebar takes the same swipes.
+- **Tap a window's mark** in the Dock, or slide along the marks.
+- **Flick the four-arrow button** to go to the next pane that way.
+
+See [Learn the launcher](Learn_The_Launcher.md#move-around) for the whole Dock.
+
+With a keyboard, leader+arrow keys focus the pane that way; up and down go on to the Workspace above
+or below. Leader+`[` and leader+`]` go to the previous and next window, leader+`Home` and leader+`End`
+to the first and last pane.
+
+On a terminal you can also **swipe sideways across its text** to move one window. Linux apps, the
+Display and floating panes keep their own swipes.
 
 ## Size panes
 <!-- asked: how do I make a pane wider | my pane size keeps snapping back | resize pane -->
 
-- **Drag the gap** between two panes to set a column's width freely. A double tap on the gap snaps
-  it to the nearest of full, two thirds, half and a third.
+- **Drag the divider** between two panes to resize them. A double tap on it brings back a pane
+  that was pushed off the screen's edge.
 - Leader+`R` steps the focused pane to the next size (`Shift+R` back); leader+`-` and leader+`=`
   make it narrower or wider (`Shift` for height).
-- Panes pushed aside by a resize stay inside their own window.
+- **Fit panes** is a switch on each Workspace, on by default: what one pane gains the other gives up,
+  so every pane stays in view. Turn it off to make a pane bigger while the one beside it keeps its
+  size and slides off the screen's edge; focus that pane to bring it back. Borders inside a grid of
+  panes always trade space. Find it in the Workspace's menu, or as the **Fit panes** action.
 
 Text size is separate from pane size: pinch inside a terminal to change its text.
 
 ## Move panes
 <!-- asked: how do I move a pane to another workspace | I dragged a pane and it became a tab | move pane -->
 
-- **Carry a pane** by dragging its pill (the short capsule at the right of its titlebar). A frame
-  shows where it will land before you let go: on another pane's edge it goes beside it, on its
-  centre the two become tabs, and in a gap it becomes a column of its own.
+- **Carry a pane**: press its titlebar or its pill (the short capsule at the right) for a moment until
+  you feel a tick, then drag. A frame shows where it will land before you let go: on another pane's
+  edge it goes beside it, on its centre the two become tabs, and in a gap it becomes a column of its own.
+- **To another window or Workspace**: hold the pane at the screen's edge and the view moves on. In an
+  empty one the pane settles by itself, full size; pick it up again to bring it back.
 - Leader+`Shift`+arrow keys move the focused pane that way.
 - Leader+`Shift`+a number sends the focused pane to that Workspace (`0` is Workspace 10).
 - In **Overview**, drag a window's card to another Workspace's row.
@@ -92,7 +108,10 @@ in the focus colour on the focused pane.
 
 - **Tap the pill** for four floating buttons: minimise, maximise, float and close. A Linux app that
   has settings gets a settings button too.
-- **Drag the pill** to carry the pane, a tab group whole.
+- **Press the pill, then drag** to carry the pane, a tab group whole.
+- **Swipe on the titlebar** to move the screen, as on the Dock: down goes back up to Home or the
+  Workspace above, sideways goes to the next window.
+- **Hold the name, then let go** to rename the pane.
 
 ## The pane's card
 <!-- asked: how do I rename a pane | closing a pane asks me first every time | pane card -->
@@ -113,7 +132,7 @@ at a time, their tabs on the left of the titlebar. Leader+`G` puts the focused p
 neighbour's group.
 
 - Tap a tab, or swipe along the titlebar, to switch; leader+Up/Down also switch tabs.
-- Drag a tab along the titlebar to reorder it, or out of the group to take it out.
+- Press a tab, then drag it along the titlebar to reorder it, or out of the group to take it out.
 - Tap the shown tab for its **Close**. A tab group also offers **Move**, **Rename** and **Close**
   under the shown tab.
 
@@ -135,31 +154,43 @@ float button, or leader+`V`.
 <!-- asked: how do I hide the dock for one pane | full screen hid my dock and I cannot find it | full screen pane -->
 
 - **Maximised** (leader+`Shift+F`) fills the window with the pane; the others wait behind it.
-- **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle.
+- **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle. A floating
+  pane in full screen hides the other floating panes until you leave it.
 
-## With the keyboard up
-<!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs when I type | keyboard folds panes -->
+## Fold panes into tabs
+<!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs | show one pane at a time -->
 
-With **Settings → Workspace → Fold windows into tabs** on (the default), raising the keyboard folds
-the Workspace's other panes into tabs in the Dock: the pane you are in takes the room, each other
-pane is one tab, and a tap swaps it in. Putting the keyboard away puts every pane back. Off, every
-pane just gets shorter to end above the keyboard.
+With **Settings → Workspace → Fold panes into tabs** on, a Workspace of two or more panes shows one
+pane at a time, full size, with the keyboard up or down. Every pane has a pill in a row above the
+Dock, the one in front lit; a tap brings that pane in. Off (the default), every pane keeps its
+place, and raising the keyboard makes them shorter to end above it.
+
+The pills float over a terminal that has no frame. It opens with its last line above them. Drag the
+text down and the last lines go behind the pills, where they stay while you type; swipe up to bring
+them out again. From further back in the scrollback, typing returns you to the last line, above the
+pills.
 
 ## Overview
 <!-- asked: how do I see all my workspaces at once | I removed a card in overview by mistake | overview screen -->
 
 **Overview** shows the whole stack: a row for Home and for every Workspace, a card per window. Open
-it by holding the Dock, holding the four-arrow button, or leader+`Tab`.
+it by tapping the Workspace number you are on, by pinching two fingers together on an empty part of
+Home, with the **Overview** button if your Dock has one, or with leader+`Tab`.
 
 - **Tap a card** to go there.
-- **Drag a card** to another row to move that window there; drop it on another card to make tabs.
-- **Hold a card** for its menu: **Save**, **Set as home**, **Rename**, and **Close** or
-  **Remove**. Removing something that holds anything can be undone from the notice.
-- **+** adds a Home page, a Workspace or the AI page.
+- **Drag a window's card** to another row to move that window there; drop it on another card to make
+  tabs.
+- **Drag a Home page or a Workspace** to change their order: hold the page's card or the Workspace's
+  row, then move.
+- **Hold a Home page or a Workspace** for its menu: **Set as home**, **Rename**, and **Remove** for a
+  page or **Close** for a Workspace. Closing a Workspace closes every window in it, and asks first.
+- **+** after Home's last page adds a Home page.
+- **A cup** marks the terminal that ran `termux-wake-lock`, for as long as the phone is kept awake. It
+  stands in the header when that terminal has closed, or when the notification's button was used.
+  `termux-wake-unlock` in any terminal lets the phone sleep again.
 - While the AI page is off or there is no Display, its round sign stands in the header beside
   **Edit**: drag it onto the rows to place it, or tap it to put it where it usually goes. Hide the
   AI page from its card's menu, or remove the Display from its row's menu, and the sign comes back.
-- **Go to** finds a page by typing its name.
 - **Edit** opens [edit mode](Edit_Mode.md).
 
 Home is chosen in Overview too: **Set as home** on any Home page or on Workspace 1 makes it the
@@ -171,8 +202,7 @@ place the Home button goes to.
 Save a Workspace and it comes back later with its panes, layout and working directories. Linux apps
 open again, and each terminal pane starts again what was running in it when you saved.
 
-- **Save**: hold the Workspace in Overview and choose **Save**, or choose **Save Workspace** in
-  the Workspace's menu (hold its number in the Dock).
+- **Save**: choose **Save Workspace** in the Workspace's menu (hold its number in the Dock).
 - **Open**: saved Workspaces are cards in Overview's **Saved** row. Tap one to open it.
 - **Rename**, **Delete** and **Open at start**: hold a saved card.
 
@@ -192,9 +222,9 @@ Saved Workspaces are files under `~/.termux/workspaces/terl/`.
   slides over the whole stack as one picture, and a long press on a pane picks it up to drop in a
   new place, another Workspace included. A tap on a pane focuses it and leaves the mode, as do the
   button and Back.
-- **Trackpad mode** puts one cursor over every pane of the Workspace, moved by a finger anywhere.
-  The pane under it gets clicks, drags and scrolls. The Dock, the keyboard, the edge holds and the
-  gaps stay direct touch. Leave it the way you entered or with Esc.
+- **Trackpad mode** (tap **Trackpad** in the Dock or the command palette) puts one cursor over every pane of the Workspace, moved by a finger anywhere.
+  The pane under it gets clicks, drags and scrolls. The Dock, the keyboard and the gaps between panes
+  stay direct touch. Leave it the way you entered, or press Esc twice.
 
 ## After a restart
 <!-- asked: how do I get my panes back after a restart | my running programs started again after a restart | restart recovery -->

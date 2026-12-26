@@ -11,7 +11,7 @@ Trmx Launcher is based on [termux-app](https://github.com/termux/termux-app), wi
 Important local areas:
 
 - `app/src/main/java/com/termux/launcherctl/LauncherCtlApiServer.java`: local OpenAI/Ollama-compatible inference API server and app-launch route; installs the `tai` and launch-only `launcherctl` shell clients.
-- `app/src/main/java/com/termux/launcherctl/LauncherCtlNotificationListener.java`: notification and media cache source for the in-app status bar UI.
+- `app/src/main/java/com/termux/launcherctl/LauncherCtlNotificationListener.java`: notification and media cache source for the Dock's Now playing item, the widgets and the notification history.
 - `app/src/main/java/com/termux/ai/`: On-device AI settings, model registry, model downloads/imports, and runtime adapters (the `tai` internal code prefix throughout).
 - `resources/bin/tai`: installed `tai` shell helper.
 - `docs/en/examples/`: optional shell and Neovim setup scripts, plus the terminal, font, and keyboard config examples.

@@ -96,10 +96,6 @@ public final class WallpaperPreviewView extends View {
         invalidate();
     }
 
-    public boolean isLock() {
-        return mLock;
-    }
-
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         int w = getWidth();

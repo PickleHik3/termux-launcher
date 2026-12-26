@@ -13,11 +13,11 @@ final class GlyphLineFit {
 
     private GlyphLineFit() {}
 
-    /**
-     * The least a pair shrinks to at font scale 1: its number at the size the pane's row draws its
-     * readings at, the smallest a reading's number stands anywhere.
-     */
-    static final float LEAST_SCALE = com.termux.app.statusbar.PaneRowPolicy.READING_SP / BarType.READING_SP;
+    /** The smallest a reading's number stands anywhere, in sp. */
+    private static final float LEAST_READING_SP = 9f;
+
+    /** The least a pair shrinks to at font scale 1: its number at {@link #LEAST_READING_SP}. */
+    static final float LEAST_SCALE = LEAST_READING_SP / BarType.READING_SP;
 
     /**
      * The least a pair shrinks to at {@code fontScale}: the same least size on screen as at font

@@ -9,17 +9,10 @@
     <string name="msg_select_url_copied_to_clipboard">URL copiato negli appunti</string>
     <string name="error_run_command_service_invalid_execution_command_runner">Comando di esecuzione non valido per RunCommandService: `%1$s`</string>
     <string name="error_run_command_service_mandatory_extra_missing">Parametro obbligatorio mancante per RunCommandService: \"%1$s\"</string>
-    <string name="termux_plugin_error_notifications_enabled_on">Mostra avvisi e notifiche per gli errori del plugin. (Predefinito)</string>
     <string name="error_termux_service_start_failed_general">Impossibile avviare TermuxService. Controlla logcat per il messaggio di eccezione.</string>
     <string name="action_reset_terminal">Resetta</string>
-    <string name="termux_debugging_preferences_title">Debug</string>
-    <string name="termux_crash_report_notifications_enabled_on">Mostra le notifiche per le segnalazioni crash. (Predefinito)</string>
     <string name="title_confirm_kill_process">Vuoi davvero terminare questa sessione\?</string>
     <string name="notification_action_wake_lock">Ottieni wakelock</string>
-    <string name="termux_debugging_preferences_summary">Preferenze per il debug</string>
-    <string name="bootstrap_error_title">Impossibile installare il pacchetto di avvio</string>
-    <string name="bootstrap_error_abort">Annulla</string>
-    <string name="termux_terminal_view_key_logging_enabled_on">I registri di Logcat conterranno voci relative ai tasti della vista del terminale. Questi sono molto dettagliati e dovrebbero essere disabilitati in circostanze normali o causeranno problemi di prestazioni.</string>
     <string name="bootstrap_installer_body">Installazione dei pacchetti di avvio…</string>
     <string name="msg_terminal_reset">Reset del terminale</string>
     <string name="msg_max_terminals_reached">Chiudere quelli esistenti prima di crearne di nuovi.</string>
@@ -28,9 +21,6 @@
     <string name="error_termux_service_execution_command_shell_name_unset">Nome shell non impostato ma modalità di creazione dello shell `%1$s` passata</string>
     <string name="action_file_received_open_directory">Apri directory</string>
     <string name="action_new_session_failsafe">Modalità di emergenza</string>
-    <string name="action_toggle_soft_keyboard">Tastiera</string>
-    <string name="termux_terminal_view_key_logging_enabled_off">I registri non conterranno voci relative ai tasti della vista del terminale. (Predefinito)</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; non è stato in grado di installare i pacchetti di avvio.</string>
     <string name="title_select_url_dialog">Fai clic sull\'URL per copiarlo o tieni premuto per aprirlo</string>
     <string name="donate_preference_title">Fai una donazione</string>
     <string name="notification_action_wake_unlock">Rilascia wakelock</string>
@@ -39,17 +29,11 @@
     <string name="title_share_transcript">Trascrizione del terminale</string>
     <string name="error_termux_service_unsupported_execution_command_shell_create_mode">Modalità di creazione dello shell non supportata per TermuxService: `%1$s`</string>
     <string name="termux_log_level_title">Livello di registro</string>
-    <string name="action_set_background_image">Imposta l\'immagine di sfondo</string>
     <string name="title_share_selected_text_with">Invia il testo selezionato a:</string>
-    <string name="termux_crash_report_notifications_enabled_off">Disabilita le notifiche per le segnalazioni crash.</string>
-    <string name="msg_add_termux_debug_info">Aggiungere le informazioni di debug di &TERMUX_APP_NAME; al rapporto\?</string>
     <string name="permission_run_command_label">Eseguire comandi nell\'ambiente &TERMUX_APP_NAME;</string>
     <string name="action_share_transcript">Condividi la trascrizione</string>
-    <string name="termux_logging_header">Registrazione</string>
     <string name="action_new_session">Nuova sessione</string>
-    <string name="termux_plugin_error_notifications_enabled_off">Disabilita gli avvisi e le notifiche per gli errori del plugin.</string>
     <string name="title_max_terminals_reached">Numero massimo di terminali raggiunto</string>
-    <string name="msg_generating_report">Generazione del rapporto</string>
     <string name="error_termux_service_start_failed_bg">Impossibile avviare TermuxService mentre l\'app è in background a causa delle restrizioni del background di Android.</string>
     <string name="error_termux_service_unsupported_execution_command_runner">Comando di esecuzione non supportato per TermuxService: `%1$s`</string>
     <string name="title_share_transcript_with">Invia la trascrizione a:</string>
@@ -58,11 +42,9 @@
     <string name="bootstrap_error_try_again">Riprova</string>
     <string name="title_select_url_none_found">Nessun URL trovato nel terminale.</string>
     <string name="action_file_received_edit">Modifica</string>
-    <string name="termux_plugin_error_notifications_enabled_title">Notifiche di errore del plugin</string>
     <string name="title_file_received">Salva il file in ~/downloads/</string>
     <string name="permission_run_command_description">Eseguire comandi arbitrari all\'interno dell\'ambiente &TERMUX_APP_NAME; e accedere ai file</string>
     <string name="title_share_selected_text">Testo del terminale</string>
-    <string name="termux_crash_report_notifications_enabled_title">Notifiche di segnalazione crash</string>
     <string name="notification_action_exit">Esci</string>
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; richiede il permesso \"Mostra sopra le altre app\" per avviare sessioni terminali in background su Android &gt;= 10. Concedilo da Impostazioni -&gt; App -&gt; &TERMUX_APP_NAME; -&gt; Avanzate</string>
     <string name="error_run_command_service_invalid_intent_action">Azione dell\'intent non valida per RunCommandService: `%1$s`</string>
@@ -73,8 +55,6 @@
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; può essere eseguito solo come utente principale._x000D_
 \nI binari di avvio compilati per &TERMUX_APP_NAME; hanno il percorso $PREFIX codificato e non possono essere installati in un percorso diverso da:_x000D_
 \n%1$s.</string>
-    <string name="title_rename_session">Imposta il nome della sessione</string>
     <string name="shared_user_label">&TERMUX_APP_NAME; utente</string>
     <string name="action_kill_process">Uccidi il processo (%d)</string>
-    <string name="termux_terminal_view_key_logging_enabled_title">Registrazione dei tasti nella vista del terminale</string>
 </resources>

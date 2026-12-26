@@ -10,8 +10,6 @@ import com.termux.app.terminal.inappkeyboard.FieldEditor;
 import com.termux.app.terminal.inappkeyboard.FieldIntake;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 
-import java.util.List;
-
 import juloo.keyboard2.KeyValue;
 
 /**
@@ -45,14 +43,23 @@ public final class TerminalFindController
     @Nullable private TerminalFindModel model;
     private boolean active;
 
-    public boolean begin(@NonNull List<TerminalFindModel.Line> snapshot, @NonNull Host host) {
+    /** Opens a session over what {@code rows} reads, once a key needs it. */
+    public boolean begin(@NonNull TerminalFindModel.Rows rows, @NonNull Host host) {
         if (active) end(null);
         this.host = host;
-        this.model = new TerminalFindModel(snapshot);
+        this.model = new TerminalFindModel(rows);
         active = true;
         keys.reset();
         host.onFindChanged(model);
         return true;
+    }
+
+    /** The searched terminal took another size: {@code rows} reads where its rows lie now. */
+    public void rowsMoved(@NonNull TerminalFindModel.Rows rows) {
+        TerminalFindModel current = model;
+        if (current == null || host == null) return;
+        current.rowsMoved(rows);
+        host.onFindChanged(current);
     }
 
     /** The query while it is typed; once committed there is no text to edit, only the copy mode. */

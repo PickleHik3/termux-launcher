@@ -20,13 +20,13 @@ import java.util.Set;
  * insert and delete of characters and lines, erase, wrap, margins, resize, alternate screen) to
  * the whole emulator and compares a hash of the screen after every group of tokens with hashes
  * recorded before the parser speed-ups. A speed-up that renders anything differently changes a
- * hash. The recorded file is {@code parser-golden.txt}; to record it again (only after a change
- * that is meant to render differently), run with TERMUX_PARSER_GOLDEN_OUT set to the file to write.
+ * hash. No input may throw: nothing in the app catches it, and the terminal is the home screen.
+ * The recorded file is {@code parser-golden.txt}; to record it again (only after a change that is
+ * meant to render differently), run with TERMUX_PARSER_GOLDEN_OUT set to the file to write.
  */
 public class EmulatorParserGoldenTest extends TestCase {
 
     private static final int CASES = 3000;
-    private static int sThrownCases;
     private static final String GOLDEN_RESOURCE = "/com/termux/terminal/parser-golden.txt";
 
     private static final String[] WORDS = {
@@ -178,28 +178,20 @@ public class EmulatorParserGoldenTest extends TestCase {
                 group.append(text);
             }
             byte[] bytes = group.toString().getBytes(StandardCharsets.UTF_8);
-            try {
-                // Split at arbitrary byte positions, including inside a UTF-8 sequence.
-                for (int offset = 0; offset < bytes.length; ) {
-                    int size = Math.min(bytes.length - offset, 1 + random.nextInt(48));
-                    byte[] piece = new byte[size];
-                    System.arraycopy(bytes, offset, piece, 0, size);
-                    emulator.append(piece, size);
-                    offset += size;
-                }
-                if (resize) {
-                    columns = Math.max(2, columns + random.nextInt(9) - 4);
-                    rows = Math.max(2, rows + random.nextInt(5) - 2);
-                    emulator.resize(columns, rows, 13, 15);
-                }
-                chain = mix(chain, snapshot(emulator, rows));
-            } catch (RuntimeException e) {
-                // Some random input reaches an exception the emulator already had (a block fill
-                // past a margin). It must throw the same one afterwards; the case ends there.
-                for (char c : (e.getClass().getName() + e.getMessage()).toCharArray()) chain = mix(chain, c);
-                sThrownCases++;
-                break;
+            // Split at arbitrary byte positions, including inside a UTF-8 sequence.
+            for (int offset = 0; offset < bytes.length; ) {
+                int size = Math.min(bytes.length - offset, 1 + random.nextInt(48));
+                byte[] piece = new byte[size];
+                System.arraycopy(bytes, offset, piece, 0, size);
+                emulator.append(piece, size);
+                offset += size;
             }
+            if (resize) {
+                columns = Math.max(2, columns + random.nextInt(9) - 4);
+                rows = Math.max(2, rows + random.nextInt(5) - 2);
+                emulator.resize(columns, rows, 13, 15);
+            }
+            chain = mix(chain, snapshot(emulator, rows));
         }
         return chain;
     }
@@ -222,7 +214,6 @@ public class EmulatorParserGoldenTest extends TestCase {
             StringBuilder out = new StringBuilder();
             for (int i = 0; i < CASES; i++) out.append(Long.toHexString(runCase(i))).append('\n');
             Files.write(Paths.get(writeTo), out.toString().getBytes(StandardCharsets.UTF_8));
-            System.out.println("PARSER-GOLDEN cases that ended in an exception: " + sThrownCases);
             return;
         }
         List<Long> golden = readGolden();

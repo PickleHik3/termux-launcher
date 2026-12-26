@@ -1,6 +1,7 @@
 package com.termux.app.launcher.widget;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -8,8 +9,8 @@ import java.util.List;
 
 /**
  * The Remove and Uninstall targets a Home icon or folder can be dropped on while it is dragged:
- * which of them show, where they sit in the band at the top of the screen, and which one a finger
- * is over. Launcher3's {@code DeleteDropTarget} and {@code SecondaryDropTarget}: Remove always,
+ * which of them show, where they sit just above the Dock, in reach of the thumb and where a carried
+ * widget finds the edit bar's bin, and which one a finger is over. Launcher3's {@code DeleteDropTarget} and {@code SecondaryDropTarget}: Remove always,
  * Uninstall only for an app that can be uninstalled. Pure, so all of it is testable without a view;
  * every coordinate is on screen.
  */
@@ -30,8 +31,15 @@ public final class HomeDropTargets {
     static final int PAD_DP = 16;
     static final int GLYPH_GAP_DP = 8;
     static final int GLYPH_DP = 18;
-    /** How far below the system bar the band reaches when there is no status chrome along the top. */
-    static final int FALLBACK_BAND_DP = 56;
+    /** How tall the band the pills are centred in is: a pill and a little air over and under it. */
+    static final int BAND_DP = 48;
+    /**
+     * How far above the Dock the band ends. The Dock's pinned row still takes a finger this far over
+     * it, so one that wanders up while it puts an icon in the row is never over Remove.
+     */
+    static final float CLEAR_DP = com.termux.app.launcher.drawer.DrawerHandOverPolicy.CROSS_DP;
+    /** How far past its pill, to the sides, a target still answers: the page beside it stays the page's. */
+    static final int SLOP_DP = 12;
 
     /** A rectangle on screen; Android's own would need a device to be tested. */
     public static final class Box {
@@ -95,26 +103,37 @@ public final class HomeDropTargets {
     }
 
     /**
-     * The band when there is no status chrome along the top to put the targets in: the system
-     * bar's inset and {@link #FALLBACK_BAND_DP} under it, across the window.
+     * The band the targets stand in, {@link #BAND_DP} tall: {@link #CLEAR_DP} above the Dock, which
+     * stays free to drop on. Beside a Dock that stands on a side (taller than wide), and with none on screen, it is
+     * at the window's foot, clear of the system bar's {@code insetBottomPx}.
+     *
+     * @param window the window on screen
+     * @param dock   what stands at the foot of the page as drawn now, on screen; null for nothing
      */
     @NonNull
-    public static Box fallbackBand(int windowLeft, int windowTop, int windowWidth, int insetTopPx,
-                                   float density) {
-        int bottom = windowTop + Math.max(0, insetTopPx) + Math.round(FALLBACK_BAND_DP * density);
-        return new Box(windowLeft, windowTop, windowLeft + windowWidth, bottom);
+    public static Box band(@NonNull Box window, @Nullable Box dock, int insetBottomPx,
+                           float density) {
+        int left = window.left, right = window.right;
+        int bottom = window.bottom - Math.max(0, insetBottomPx);
+        if (dock != null && dock.height() > dock.width()) {
+            if (dock.left + dock.right > window.left + window.right) right = dock.left;
+            else left = dock.right;
+        } else if (dock != null) {
+            bottom = Math.min(bottom, dock.top - Math.round(CLEAR_DP * density));
+        }
+        return new Box(left, bottom - Math.round(BAND_DP * density), right, bottom);
     }
 
     /**
      * Lays the pills out in {@code band}: each as wide as its content (capped to its share of the
      * band), {@code pillHeightPx} tall or the band's height if that is less, centred in the band
-     * as a row with {@code gapPx} between them. The band is split between the targets at the
-     * middle of each gap, and each target answers for its share from the band's foot all the way
-     * up, so a drag flung to the top of the screen still lands on one.
+     * as a row with {@code gapPx} between them. Each target answers for its pill, the band's
+     * height, half the gap beside a neighbour and {@code slopPx} at the row's ends; the rest of the
+     * band is the page's, whose last row is under it.
      */
     @NonNull
     public static Layout layout(@NonNull Box band, @NonNull int[] contentWidths, int pillHeightPx,
-                                int gapPx) {
+                                int gapPx, int slopPx) {
         int count = contentWidths.length;
         List<Box> pills = new ArrayList<>(count);
         List<Box> hits = new ArrayList<>(count);
@@ -135,10 +154,11 @@ public final class HomeDropTargets {
             left += widths[i] + gap;
         }
         for (int i = 0; i < count; i++) {
-            int hitLeft = i == 0 ? band.left : (pills.get(i - 1).right + pills.get(i).left) / 2;
-            int hitRight = i == count - 1 ? band.right
+            int hitLeft = i == 0 ? Math.max(band.left, pills.get(i).left - slopPx)
+                : (pills.get(i - 1).right + pills.get(i).left) / 2;
+            int hitRight = i == count - 1 ? Math.min(band.right, pills.get(i).right + slopPx)
                 : (pills.get(i).right + pills.get(i + 1).left) / 2;
-            hits.add(new Box(hitLeft, Integer.MIN_VALUE, hitRight, band.bottom));
+            hits.add(new Box(hitLeft, band.top, hitRight, band.bottom));
         }
         return new Layout(pills, hits);
     }
@@ -147,7 +167,7 @@ public final class HomeDropTargets {
     public static int hit(@NonNull Layout layout, float x, float y) {
         for (int i = 0; i < layout.hits.size(); i++) {
             Box box = layout.hits.get(i);
-            if (x >= box.left && x < box.right && y < box.bottom) return i;
+            if (x >= box.left && x < box.right && y >= box.top && y < box.bottom) return i;
         }
         return -1;
     }

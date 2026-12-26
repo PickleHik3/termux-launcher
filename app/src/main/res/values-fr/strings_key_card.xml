@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_card_title">Touche %1$s</string>
+    <string name="key_card_nothing">Rien</string>
+    <string name="key_card_as_shipped">D’origine</string>
+    <string name="key_card_reset">Réinitialiser la touche</string>
+    <string name="key_card_tap">Appui</string>
+    <string name="key_card_swipe_up">Balayer vers le haut</string>
+    <string name="key_card_swipe_down">Balayer vers le bas</string>
+    <string name="key_card_swipe_left">Balayer à gauche</string>
+    <string name="key_card_swipe_right">Balayer à droite</string>
+    <string name="key_card_swipe_up_left">Balayer en haut à gauche</string>
+    <string name="key_card_swipe_up_right">Balayer en haut à droite</string>
+    <string name="key_card_swipe_down_left">Balayer en bas à gauche</string>
+    <string name="key_card_swipe_down_right">Balayer en bas à droite</string>
+</resources>

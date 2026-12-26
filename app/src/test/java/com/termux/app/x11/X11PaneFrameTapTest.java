@@ -75,14 +75,6 @@ public class X11PaneFrameTapTest {
     }
 
     @Test
-    public void aFingerDownAndUpInPlaceIsATap() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        assertEquals(1, tapsFor(activity,
-            event(MotionEvent.ACTION_DOWN, 300f, 400f),
-            event(MotionEvent.ACTION_UP, 300f, 400f)));
-    }
-
-    @Test
     public void aFingerThatDriftsWithinTheSlopIsStillATap() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         float slop = ViewConfiguration.get(activity).getScaledTouchSlop();

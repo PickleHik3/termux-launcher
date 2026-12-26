@@ -122,18 +122,6 @@ public class DictationMarksTest {
     }
 
     @Test
-    public void endGoesToTheSessionThatHeardListen() {
-        DictationMarks<FakeSession> marks = marks();
-        FakeSession listened = new FakeSession(true);
-        FakeSession other = new FakeSession(true);
-        marks.listen(listened);
-        listened.takeWritten();
-        marks.end(true);
-        assertEquals(DictationMarks.endMark(true), listened.takeWritten());
-        assertEquals("", other.takeWritten());
-    }
-
-    @Test
     public void marksTakeAMarkedBracketedPasteWithItsLineBreaks() {
         DictationMarks<FakeSession> marks = marks();
         FakeSession session = new FakeSession(true);

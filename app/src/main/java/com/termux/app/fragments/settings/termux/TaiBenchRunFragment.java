@@ -84,6 +84,8 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
     private long lastDownloadBytes = -1L;
     private long lastDownloadAt;
     private double downloadRate = -1.0;
+    /** Whether the Speed meter's graph holds a download's rate rather than a test's figure. */
+    private boolean speedOfDownload;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -508,6 +510,9 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
                 speedValue = (float) state.live.tps;
             }
         }
+        // One graph, one unit: a download's bytes would flatten the tokens drawn after them.
+        if (downloading != speedOfDownload) shown.speed.clear();
+        speedOfDownload = downloading;
         shown.speed.add(speedValue);
         frame.meters[0].set(speedText, shown.speed, shown.speed.max());
         frame.meters[1].setLevel(TaiBenchViews.heatLabel(context, reading.heat()), reading.heatLevel(), TaiBenchMeters.HEAT_LEVELS);
@@ -619,9 +624,10 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
     /** Leaving the benchmark mid-run: the run pauses after its step, and the notification says so. */
     static void leave(@NonNull Activity activity) {
         TaiBenchSession session = TaiBenchSession.get();
-        if (!session.isActive()) return;
-        session.leave(activity);
         TaiBenchRunState state = session.state();
+        // One already stopping has nothing to come back to.
+        if (!session.isActive() || state.phase == TaiBenchRunState.Phase.STOPPING) return;
+        session.leave(activity);
         TaiBenchRunState.Entry entry = state.current();
         String count = TaiBenchRunScreen.count(activity, state);
         String title = activity.getString(R.string.tai_bench_notice_title, entry == null ? activity.getString(R.string.tai_bench_title)

@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -97,6 +98,118 @@ public class CommandPaletteCardGlassTest {
         android.graphics.RectF seed = ReflectionHelpers.getField(f.palette, "mSeed");
         assertEquals("on the Dock's middle", f.trmx.bar.exactCenterX() - at[0], seed.centerX(), 0.5f);
         assertTrue("on the Dock, above the keys", seed.bottom < f.trmx.bar.bottom - at[1] + 1f);
+    }
+
+    /**
+     * From a Dock in a row the card keeps its own sides, foot and glass and only its top moves; it
+     * fades with that, so nothing of it stands blank over the Dock or blinks off at the end.
+     */
+    @Test
+    public void aCardFromTheDockMovesItsTopAloneAndFadesAwayWhole() {
+        Fixture f = new Fixture();
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        f.trmx.bar.bottom = f.trmx.bar.top + 60;
+        f.palette.toggle();
+        android.graphics.RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
+        android.graphics.RectF first = new android.graphics.RectF(frame);
+        android.graphics.RectF glass =
+            new android.graphics.RectF(ReflectionHelpers.<android.graphics.RectF>getField(f.palette, "mCardGlassBounds"));
+        assertEquals("not there yet", 0f, f.glass.getAlpha(), 0f);
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 90; i++) {
+            f.palette.doFrame(t += 11_000_000L);
+            assertEquals(first.left, frame.left, 0.5f);
+            assertEquals(first.right, frame.right, 0.5f);
+            assertEquals(first.bottom, frame.bottom, 0.5f);
+            assertEquals("its glass stands still", glass, ReflectionHelpers.getField(f.palette, "mCardGlassBounds"));
+        }
+        assertEquals(1f, f.glass.getAlpha(), 0f);
+        assertTrue("it rose", frame.top < first.top - 10f);
+        f.palette.toggle();
+        float alpha = 1f;
+        for (int i = 0; i < 90 && f.glass.getVisibility() == View.VISIBLE; i++) {
+            alpha = f.glass.getAlpha();
+            f.palette.doFrame(t += 11_000_000L);
+            assertTrue("never back up", f.glass.getAlpha() <= alpha + 1e-4f);
+        }
+        assertEquals(View.INVISIBLE, f.glass.getVisibility());
+        assertTrue("faint when it goes: " + alpha, alpha < 0.15f);
+    }
+
+    /** The first card after a start stood further in from the screen's sides than every later one. */
+    @Test
+    public void theFirstCardIsAsWideAsTheNext() {
+        Fixture f = new Fixture();
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        f.trmx.bar.set(0, f.trmx.bar.top, f.host.viewRoot.getWidth(), f.trmx.bar.top + 60);
+        f.palette.toggle();
+        android.graphics.RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
+        float left = frame.left;
+        float right = frame.right;
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 11_000_000L);
+        f.palette.toggle();
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 11_000_000L);
+        f.palette.toggle();
+        assertEquals(frame.left, left, 0.5f);
+        assertEquals(frame.right, right, 0.5f);
+    }
+
+    /**
+     * The Dock comes back under the card as it shuts. Both were see-through at once before, and at
+     * the Faster animation speed the card was gone while the Dock was still faint (12-24).
+     */
+    @Test
+    public void theCardStandsWholeUntilTheDockIsBackUnderItAtEverySpeed() {
+        for (String speed : new String[] {com.termux.app.AnimationSpeed.NORMAL,
+                com.termux.app.AnimationSpeed.SLOWER, com.termux.app.AnimationSpeed.FASTER}) {
+            Fixture f = new Fixture();
+            com.termux.app.AnimationSpeed.set(f.host.context(), speed);
+            f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+            f.trmx.bar.bottom = f.trmx.bar.top + 60;
+            f.palette.toggle();
+            long t = 1_000_000_000L;
+            for (int i = 0; i < 120; i++) f.palette.doFrame(t += 11_000_000L);
+            f.palette.toggle();
+            long shutAt = t;
+            while (f.glass.getAlpha() >= 1f) f.palette.doFrame(t += 11_000_000L);
+            long back = com.termux.app.AnimationSpeed.scale(f.host.context(),
+                com.termux.app.controlbar.ControlBar.PALETTE_BACK_MS);
+            long whole = (t - shutAt) / 1_000_000L;
+            assertTrue(speed + ": the card fades from " + whole + " ms, the Dock is back at " + back, whole >= back);
+        }
+        com.termux.app.AnimationSpeed.set(new Fixture().host.context(), com.termux.app.AnimationSpeed.NORMAL);
+    }
+
+    /**
+     * The Dock rides down with the keyboard under an open card, told as each frame is about to be
+     * drawn: the card's glass is where the card is on that frame, with no layout to wait for.
+     */
+    @Test
+    public void theGlassGoesDownWithTheCardOnTheSameFrame() {
+        Fixture f = new Fixture();
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        View stack = new View(f.host.context());
+        stack.setId(R.id.docked_keyboard_host);
+        ((FrameLayout) f.host.viewRoot).addView(stack, new FrameLayout.LayoutParams(0, 0));
+        f.trmx.bar.offset(0, -200);
+        f.palette.toggle();
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 11_000_000L);
+        // The keyboard has come to its rest: from here the card goes where the Dock goes.
+        f.palette.onBarMoved();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        android.graphics.RectF card = ReflectionHelpers.getField(f.palette, "mFrame");
+        float bottom = card.bottom;
+        int height = f.cardGlass.getHeight();
+        assertEquals("over the Dock", Math.round(card.height()), height);
+        for (int step = 1; step <= 3; step++) {
+            f.trmx.bar.offset(0, 40);
+            f.palette.onBarMoved();
+            assertEquals("the card goes with the Dock", bottom + 40f * step, card.bottom, 0.5f);
+            assertEquals("and its glass with it", card.bottom, f.cardGlass.getY() + height, 1f);
+            assertFalse("without a layout", f.cardGlass.isLayoutRequested());
+        }
     }
 
     /** A host with a bar on screen and a glass to give, recording what it lets go. */

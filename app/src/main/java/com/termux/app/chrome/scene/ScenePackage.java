@@ -119,7 +119,8 @@ public final class ScenePackage {
         /** The settings a saved copy starts with (no photo yet). */
         @NonNull
         public ShaderStore.Meta meta() {
-            return new ShaderStore.Meta(name, quality, rateHz, null, null, keepMovingDefault, knobs);
+            return new ShaderStore.Meta(name, quality, rateHz, null, null, keepMovingDefault, knobs,
+                new ShaderStore.About(tagline, author, licence, credit, source));
         }
     }
 
@@ -251,6 +252,7 @@ public final class ScenePackage {
             JSONObject k = new JSONObject();
             meta.knobs.write(k);
             if (k.length() > 0) o.put("knobs", k);
+            meta.about.write(o);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

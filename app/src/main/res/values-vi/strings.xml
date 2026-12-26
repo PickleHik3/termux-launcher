@@ -6,14 +6,10 @@
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
 <resources>
-    <string name="title_rename_session">Đặt tên phiên</string>
     <string name="action_rename_session_confirm">Đặt</string>
-    <string name="action_toggle_soft_keyboard">Bàn phím</string>
     <string name="action_select_url">Chọn URL</string>
     <string name="title_select_url_none_found">Không tìm thấy URL trong thiết bị đầu cuối.</string>
     <string name="msg_select_url_copied_to_clipboard">Đã sao chép URL vào khay nhớ tạm</string>
-    <string name="bootstrap_error_title">Không thể cài đặt bootstrap</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; không thể cài đặt các gói bootstrap.</string>
     <string name="bootstrap_error_installed_on_portable_sd">Không thể cài đặt &TERMUX_APP_NAME; trên thẻ sd di động/gắn ngoài/tháo rời trên thiết bị của bạn.
 \nCác tệp nhị phân Bootstrap được biên dịch cho &TERMUX_APP_NAME; có đường dẫn $PREFIX được mã hóa cứng và không thể cài đặt theo bất kỳ đường dẫn nào khác ngoài:
 \n%1$s.</string>
@@ -28,7 +24,6 @@
 \nBootstrap nhị phân được biên dịch cho &TERMUX_APP_NAME; có đường dẫn $PREFIX được mã hóa cứng và không thể cài đặt theo bất kỳ đường dẫn nào khác ngoài:
 \n%1$s.</string>
     <string name="title_select_url_dialog">Nhấp vào URL để sao chép hoặc nhấn và giữ để mở</string>
-    <string name="bootstrap_error_abort">Huỷ bỏ</string>
     <string name="bootstrap_error_try_again">Thử lại</string>
     <string name="permission_run_command_description">thực thi các lệnh tùy ý trong môi trường &TERMUX_APP_NAME; và truy cập tệp</string>
     <string name="action_share_transcript">Chia sẻ bản ghi</string>
@@ -40,10 +35,7 @@
     <string name="action_kill_process">Dừng phiên (%d)</string>
     <string name="title_confirm_kill_process">Bạn muốn dừng phiên này?</string>
     <string name="action_style_terminal">Kiểu</string>
-    <string name="action_set_background_image">Đặt hình nền</string>
     <string name="action_open_settings">Cài đặt</string>
-    <string name="msg_generating_report">Tạo báo cáo</string>
-    <string name="msg_add_termux_debug_info">Thêm &TERMUX_APP_NAME; thông tin gỡ lỗi để báo cáo?</string>
     <string name="notification_action_exit">Thoát</string>
     <string name="notification_action_wake_lock">Nhận khóa chế độ thức</string>
     <string name="notification_action_wake_unlock">Giải phóng khóa chế độ thức</string>
@@ -58,23 +50,11 @@
     <string name="error_termux_service_start_failed_general">Không khởi động được TermuxService. Kiểm tra logcat để biết thông báo ngoại lệ.</string>
     <string name="error_termux_service_start_failed_bg">Không thể khởi động TermuxService khi ứng dụng ở chế độ nền do các hạn chế về nền của Android.</string>
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; Cài đặt</string>
-    <string name="termux_debugging_preferences_title">Đang sửa lỗi</string>
-    <string name="termux_debugging_preferences_summary">Tùy chọn gỡ lỗi</string>
-    <string name="termux_logging_header">Ghi nhật ký</string>
     <string name="termux_log_level_title">Mức độ nhật ký</string>
-    <string name="termux_terminal_view_key_logging_enabled_title">Ghi nhật ký khóa của chế độ xem thiết bị đầu cuối</string>
-    <string name="termux_terminal_view_key_logging_enabled_off">Nhật ký sẽ không có mục nhập cho khóa xem thiết bị đầu cuối. (Mặc định)</string>
-    <string name="termux_plugin_error_notifications_enabled_title">Thông báo lỗi plugin</string>
-    <string name="termux_plugin_error_notifications_enabled_off">Tắt đèn flash và thông báo lỗi plugin.</string>
-    <string name="termux_crash_report_notifications_enabled_off">Tắt thông báo cho các báo cáo sự cố.</string>
     <string name="donate_preference_title">Donate</string>
     <string name="title_share_selected_text">Văn bản đầu cuối</string>
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; yêu cầu quyền \"Hiển thị trên các ứng dụng khác\" để bắt đầu các phiên cuối từ nền trên Android &gt;= 10. Cấp quyền này từ Cài đặt -&gt; Ứng dụng -&gt; &TERMUX_APP_NAME; -&gt; Trình độ cao</string>
     <string name="error_run_command_service_invalid_intent_action">Hành động có mục đích không hợp lệ đối với RunCommandService: `%1$s`</string>
     <string name="error_run_command_service_invalid_execution_command_runner">Trình chạy lệnh thực thi không hợp lệ đối với RunCommandService: `%1$s`</string>
-    <string name="termux_terminal_view_key_logging_enabled_on">Nhật ký logcat sẽ có các mục nhập cho các khóa xem thiết bị đầu cuối. Những điều này rất dài dòng và nên bị vô hiệu hóa trong những trường hợp thông thường nếu không sẽ gây ra vấn đề về hiệu suất.</string>
-    <string name="termux_plugin_error_notifications_enabled_on">Hiển thị đèn flash và thông báo lỗi plugin. (Mặc định)</string>
-    <string name="termux_crash_report_notifications_enabled_on">Hiển thị thông báo cho các báo cáo sự cố. (Mặc định)</string>
     <string name="title_file_received">Lưu tệp trong ~/downloads/</string>
-    <string name="termux_crash_report_notifications_enabled_title">Thông báo về báo cáo sự cố</string>
 </resources>

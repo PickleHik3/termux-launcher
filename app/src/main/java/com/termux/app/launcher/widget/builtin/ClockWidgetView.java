@@ -22,8 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Clock (ticket #112, spec #101): one widget on eight clock faces — the station dial, the
- * Libron numerals, and the status bar's six through the shared renderer. It grows by span: the
+ * The Clock (ticket #112, spec #101): one widget on nine clock faces — the station dial, the
+ * Bauhaus dial, the Libron numerals, and the status bar's six through the shared renderer. It grows by span: the
  * time at 1×1, the date from 2×1, the next alarm from 2×2. The face, Minimal's weight, the seconds
  * and 24-hour time are set in its gear; a new Clock starts on the bar's face and 12/24-hour
  * setting ({@link ClockWidgetSettings#initial}), and the two are independent after that. The old
@@ -82,7 +82,7 @@ public class ClockWidgetView extends BuiltinWidgetView {
             faces.add(new ConfigField.Option(face.key, context.getString(face.label)));
         }
         fields.add(ConfigField.choice(ClockWidgetSettings.KEY_FACE,
-            context.getString(R.string.bw_clock_face), face().key, faces,
+            context.getString(R.string.bw_clock_face), ClockWidgetSettings.FALLBACK_FACE.key, faces,
             (tileContext, value) -> previewTile(tileContext, value)));
         List<ConfigField.Option> weights = new ArrayList<>();
         weights.add(new ConfigField.Option(ClockWidgetSettings.WEIGHT_THIN,
@@ -105,7 +105,7 @@ public class ClockWidgetView extends BuiltinWidgetView {
             .withIcon(R.drawable.ic_clock_sheet_alarm)
             .withSummary(context.getString(R.string.bw_clock_show_alarm_summary)));
         fields.add(ConfigField.toggle(ClockWidgetSettings.KEY_24_HOUR,
-            context.getString(R.string.bw_clock_24_hour), is24())
+            context.getString(R.string.bw_clock_24_hour), DateFormat.is24HourFormat(context))
             .withIcon(R.drawable.ic_clock_sheet_hours_24)
             .withSummary(context.getString(R.string.bw_clock_24_hour_summary)));
         fields.add(ConfigField.zones(ClockWidgetSettings.KEY_ZONE1,

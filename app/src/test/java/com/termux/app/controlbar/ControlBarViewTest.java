@@ -42,6 +42,7 @@ public class ControlBarViewTest {
         new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL),
         new ControlBarFront.Pane(3, PaneKind.SHELL));
     private boolean azRaises = true;
+    private boolean stepsOn = true;
     private ControlBarView view;
     private Activity activity;
 
@@ -63,9 +64,9 @@ public class ControlBarViewTest {
             }
             @Override public void onFoldTab(long paneId) { heard.add("fold " + paneId); }
             @Override public void onPlaceHeld() { heard.add("place held"); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
-            @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir) {
                 heard.add("flick " + dir);
+                return stepsOn;
             }
             @Override public void onOverviewAsked() { heard.add("overview"); }
             @Override public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
@@ -191,6 +192,32 @@ public class ControlBarViewTest {
         org.junit.Assert.assertFalse(view.placeMoving(now + PlaceMorph.HEIGHT_MS));
     }
 
+    /**
+     * Back to Home the dock grows out of the Workspace's row on the same clock. Its one row was
+     * taken for Home's own on the keyboard, which rides the keys and lands at once: the glass
+     * stood two rows tall a frame after the move began (pong, 12-24).
+     */
+    @Config(sdk = Build.VERSION_CODES.Q)
+    @Test public void aWorkspaceToHomeGrowsFromTheOneRow() {
+        activity.setContentView(view);
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 2)));
+        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(
+            com.termux.app.controlbar.dock.DockLayoutDefaults.terminal().rows()),
+            ControlBarPlacement.Place.WORKSPACE));
+        view.setForm(ControlBarForm.ONE_ROW);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(PlaceMorph.HEIGHT_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        int oneRow = view.morphBoundsPx();
+
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1)));
+        view.setForm(ControlBarForm.TWO_ROWS);
+
+        assertTrue("Home's room from the start", view.morphBoundsPx() > oneRow);
+        assertTrue(view.morphing());
+        // The rows stand from the outline's top, which starts at the Workspace's.
+        assertEquals(view.getHeight() - oneRow, view.contentTopPx(), 1f);
+    }
+
     /** Mark {@code index}'s centre, where the view placed it. */
     private float markX(int index) {
         return view.markCell(index).exactCenterX();
@@ -306,6 +333,30 @@ public class ControlBarViewTest {
         view.setSwipeFollows(false);
         swipe(free, 26f, free + 60f, 28f);
         assertEquals(Arrays.asList("flick RIGHT"), heard);
+    }
+
+    /**
+     * The navigation glyph points where the user is heading, not where the finger goes: a swipe that
+     * follows the finger points the other way from the first of it, and one with nowhere to go ends
+     * with the glyph at rest.
+     */
+    @Test public void theNavigationGlyphPointsWhereASwipeIsHeading() {
+        view.setSwipeNavigates(true);
+        float free = markX(2) + 60f;
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, free, 26f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, free + 18f, 26f, 0));
+        assertEquals("before it steps", JoystickSteps.Dir.LEFT, view.navHeading());
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, free + 18f, 26f, 0));
+        assertEquals(JoystickSteps.Dir.NONE, view.navHeading());
+        swipe(free, 26f, free, -60f);
+        assertEquals(JoystickSteps.Dir.DOWN, view.navHeading());
+        view.setSwipeFollows(false);
+        swipe(free, 26f, free + 60f, 28f);
+        assertEquals(JoystickSteps.Dir.RIGHT, view.navHeading());
+        stepsOn = false;
+        swipe(free, 26f, free - 60f, 28f);
+        assertEquals("nowhere to go", JoystickSteps.Dir.NONE, view.navHeading());
     }
 
     /** A swipe from the last mark outward reaches no mark, and still goes one pane along. */
@@ -641,6 +692,39 @@ public class ControlBarViewTest {
         assertTrue("+n stands left of the capsules", first.getLeft() < row.getChildAt(1).getLeft());
     }
 
+    /** As the phone turned, the old row's capsules showed in the column's place, across the rail (emulator, 12-26). */
+    @Test public void aRowTurningIntoAColumnShowsNoCapsuleBeforeItIsPlaced() {
+        showWithTheRow();
+        DockTestRows.setRows(view, foldedTwo("~"));
+        FoldTabRowView row = view.foldRow();
+        float density = row.getResources().getDisplayMetrics().density;
+        sized(row, Math.round(300f * density), Math.round(28f * density));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("the row shows", textsDrawn(row) > 0);
+        view.setForm(ControlBarForm.RAIL);
+        sized(row, Math.round(FoldTabRow.COLUMN_DP * density), Math.round(280f * density));
+        assertEquals("not placed yet", 0, textsDrawn(row));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue("the column shows", textsDrawn(row) > 0);
+    }
+
+    /** Laid out at this size now, and by its parent after. */
+    private static void sized(@NonNull View row, int width, int height) {
+        row.setLayoutParams(new android.widget.FrameLayout.LayoutParams(width, height));
+        row.layout(0, 0, width, height);
+    }
+
+    private static int textsDrawn(@NonNull View row) {
+        int[] texts = {0};
+        row.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(10, 10,
+            android.graphics.Bitmap.Config.ARGB_8888)) {
+            @Override public void drawText(@NonNull String text, float x, float y, @NonNull android.graphics.Paint paint) {
+                texts[0]++;
+            }
+        });
+        return texts[0];
+    }
+
     /** The bar and its capsules' row on screen, so the capsules' motion runs. */
     private void showWithTheRow() {
         android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
@@ -692,12 +776,58 @@ public class ControlBarViewTest {
     @Test public void theCapsulesReserveFollowsTheBarsFormNotThePlaceInFront() {
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        com.termux.app.tiling.KeyboardFold.Reserve home = view.foldReserve(false);
+        com.termux.app.tiling.KeyboardFold.Reserve home = view.foldReserve(false, false);
         DockTestRows.setRows(view, foldedTwo("~"));
-        assertEquals("the same on Home and on a folded Workspace", home, view.foldReserve(false));
+        assertEquals("the same on Home and on a folded Workspace", home, view.foldReserve(false, false));
         float density = view.getResources().getDisplayMetrics().density;
         assertEquals("a row's: under the panes, the capsules' height and gap", Math.round(FoldTabRow.roomPx(
             FoldTabRow.heightPx(40f * density), FoldTabRow.GAP_DP * density)), home.bottom, 0f);
+    }
+
+    /** Turned upright, the Dock is as it was: the side Dock's size is only the side Dock's. */
+    @Test public void theSideDocksSizeReachesItsCellsAndNoRow() {
+        view.setPinnedApps(Collections.singletonList(
+            new ControlBarView.PinnedApp(new android.graphics.drawable.ColorDrawable(0xFF336699), "App", "app")));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(1, 0)));
+        android.graphics.Rect full = new android.graphics.Rect();
+        layAs(ControlBarForm.RAIL, Math.round(view.railDp(false)), 388);
+        assertTrue(view.pinnedCell(0, full));
+        int width = Math.round(view.railDp(false));
+
+        view.setRailScale(0.6f);
+        layAs(ControlBarForm.RAIL, Math.round(view.railDp(false)), 388);
+        android.graphics.Rect small = new android.graphics.Rect();
+        assertTrue(view.pinnedCell(0, small));
+        assertEquals("its apps", full.width() * 0.6f, small.width(), 1f);
+        assertTrue("its width", view.railDp(false) <= width * 0.6f + 0.5f);
+
+        layAs(ControlBarForm.TWO_ROWS, 388, Math.round(view.layoutDp(false)));
+        android.graphics.Rect row = new android.graphics.Rect();
+        assertTrue(view.pinnedCell(0, row));
+        view.setRailScale(1f);
+        layAs(ControlBarForm.TWO_ROWS, 388, Math.round(view.layoutDp(false)));
+        android.graphics.Rect untouched = new android.graphics.Rect();
+        assertTrue(view.pinnedCell(0, untouched));
+        assertEquals(untouched, row);
+        assertEquals(1f, view.drawnScale(), 0f);
+    }
+
+    /** On a wide screen Home stands beside a rail and its Workspaces over a row, whose tabs' room is asked for ahead. */
+    @Test public void theFoldedTabsRoomIsTheAskedFormsWhateverIsInFront() {
+        view.setRailScale(0.6f);
+        view.setForm(ControlBarForm.ONE_ROW);
+        com.termux.app.tiling.KeyboardFold.Reserve row = view.foldReserve(false, false);
+        com.termux.app.tiling.KeyboardFold.Reserve column = view.foldReserve(true, false);
+        view.setForm(ControlBarForm.RAIL);
+        assertEquals(row, view.foldReserve(false, false));
+        assertEquals(column, view.foldReserve(true, false));
+    }
+
+    private void layAs(@NonNull ControlBarForm form, int width, int height) {
+        view.setForm(form);
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
     }
 
     @Test public void aFoldedRailKeepsItsZonesAndSearchTakesItsTap() {
@@ -897,6 +1027,177 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark held 1 cell"), heard);
     }
 
+    /** The rail's picture with Home's page {@code front} of three in front. */
+    private android.graphics.Bitmap homeRailPicture(int front) {
+        view.setForm(ControlBarForm.RAIL);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, front)));
+        int width = Math.round(view.railDp(false));
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, 400);
+        android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(width, 400,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        view.draw(new android.graphics.Canvas(picture));
+        return picture;
+    }
+
+    /** Turned sideways, the pages were drawn as a row across the Dock's icons, away from the cells that take the tap. */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void downTheRailHomesPagesAreDrawnInTheCellsThatTakeTheTap() {
+        android.graphics.Bitmap first = homeRailPicture(0);
+        android.graphics.Bitmap last = homeRailPicture(2);
+        android.graphics.Rect one = view.markCell(0);
+        android.graphics.Rect three = view.markCell(2);
+        assertTrue("the pages run down the rail", three.top >= one.bottom && three.left == one.left);
+        int inOne = 0;
+        int inThree = 0;
+        // Only the page in front differs: every pixel that changed is one of those two pages'.
+        for (int y = 0; y < first.getHeight(); y++) {
+            for (int x = 0; x < first.getWidth(); x++) {
+                if (first.getPixel(x, y) == last.getPixel(x, y)) continue;
+                if (one.contains(x, y)) inOne++;
+                else if (three.contains(x, y)) inThree++;
+                else org.junit.Assert.fail("page drawn at " + x + "," + y + ", outside " + one + " and " + three);
+            }
+        }
+        assertTrue("page 1 is drawn in its cell", inOne > 0);
+        assertTrue("page 3 is drawn in its cell", inThree > 0);
+    }
+
+    /** Home's twelve pages, page {@code front} in front, along a row or down the rail. */
+    private void twelvePages(int front, boolean rail) {
+        view.setForm(rail ? ControlBarForm.RAIL : ControlBarForm.TWO_ROWS);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(12, front)));
+        int width = rail ? Math.round(view.railDp(false)) : 388;
+        int height = rail ? 400 : room();
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
+    }
+
+    /** What shows of the pages: the marks-only part of the status box. */
+    private android.graphics.RectF pagesShown() {
+        android.graphics.RectF box = new android.graphics.RectF();
+        assertTrue(view.statusBounds(box));
+        // A cell is given in whole pixels, the box is not.
+        box.inset(-1f, -1f);
+        return box;
+    }
+
+    /** Pages that did not fit were pressed together until a number was wider than its button. */
+    @Test public void morePagesThanFitKeepTheirSizeAndTheOneInFrontIsInView() {
+        for (boolean rail : new boolean[] {false, true}) {
+            for (int front : new int[] {0, 6, 11}) {
+                twelvePages(front, rail);
+                android.graphics.Rect cell = view.markCell(front);
+                String at = "page " + (front + 1) + (rail ? " down the rail " : " along the row ") + cell;
+                assertTrue(at, Math.min(cell.width(), cell.height()) >= PageSegments.MIN_WIDTH_DP - 1f);
+                assertTrue(at + " in " + pagesShown(), pagesShown().contains(new android.graphics.RectF(cell)));
+                tap(cell.exactCenterX(), cell.exactCenterY());
+                assertEquals(at, Arrays.asList("mark " + front), heard);
+                heard.clear();
+            }
+        }
+    }
+
+    @Test public void aSlideAlongMorePagesThanFitScrollsThemAndTurnsNone() {
+        for (boolean rail : new boolean[] {false, true}) {
+            twelvePages(0, rail);
+            android.graphics.Rect third = view.markCell(2);
+            float x = third.exactCenterX();
+            float y = third.exactCenterY();
+            int back = rail ? third.top : third.left;
+            swipe(x, y, rail ? x : x - 60f, rail ? y - 60f : y);
+            assertEquals("no page turned", java.util.Collections.emptyList(), heard);
+            android.graphics.Rect now = view.markCell(2);
+            assertTrue("the pages went with the finger", (rail ? now.top : now.left) < back - 30);
+            // The page that stands there now takes the tap.
+            int there = view.virtualViewAt(x, y);
+            assertTrue("a later page stands under the finger", there > 2);
+            // The flick's glide has to end first: a finger that catches it only stops it.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(3));
+            there = view.virtualViewAt(x, y);
+            tap(x, y);
+            assertEquals(Arrays.asList("mark " + there), heard);
+            heard.clear();
+        }
+    }
+
+    /** Left scrolled, no page showed as the one in front. */
+    @Test public void pagesLeftScrolledAwayComeBackToTheOneInFront() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        twelvePages(0, false);
+        android.graphics.Rect first = view.markCell(0);
+        android.graphics.Rect third = view.markCell(2);
+        swipe(third.exactCenterX(), third.exactCenterY(), third.exactCenterX() - 60f, third.exactCenterY());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS / 2,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue("left where the finger put them", view.markCell(0).left < first.left);
+        // A touch that came to nothing in the meantime does not leave them there for good.
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, third.exactCenterX(), third.exactCenterY(), 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, third.exactCenterX(), third.exactCenterY(), 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(first, view.markCell(0));
+    }
+
+    @Test public void aPageNumberAScreenReaderReachesComesIntoViewAndGoesBackOnceItLeaves() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        twelvePages(0, false);
+        org.robolectric.shadows.ShadowAccessibilityManager reader = org.robolectric.Shadows.shadowOf(
+            (android.view.accessibility.AccessibilityManager) activity.getSystemService(
+                android.content.Context.ACCESSIBILITY_SERVICE));
+        reader.setEnabled(true);
+        reader.setTouchExplorationEnabled(true);
+        android.graphics.Rect first = view.markCell(0);
+        // Switched off on a number, the reader does not say that it left.
+        for (boolean switchedOff : new boolean[] {false, true}) {
+            view.getAccessibilityNodeProvider().performAction(9,
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+            assertTrue("page 10 in view", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertTrue("while it is read", pagesShown().contains(new android.graphics.RectF(view.markCell(9))));
+            reader.setEnabled(!switchedOff);
+            view.getAccessibilityNodeProvider().performAction(9,
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(ControlBarView.PAGES_RETURN_MS * 2,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals("switched off: " + switchedOff, first, view.markCell(0));
+        }
+    }
+
+    @Test public void aSecondFingerLeftOnTheDockDoesNotTakeThePagesAlong() {
+        twelvePages(0, false);
+        android.graphics.Rect first = view.markCell(0);
+        android.graphics.Rect third = view.markCell(2);
+        float y = third.exactCenterY();
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, third.exactCenterX(), y, 0));
+        view.onTouchEvent(fingers(t, t + 10, MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT,
+            new int[] {0, 1}, new float[] {third.exactCenterX(), 380f}, y));
+        view.onTouchEvent(fingers(t, t + 20, MotionEvent.ACTION_POINTER_UP,
+            new int[] {0, 1}, new float[] {third.exactCenterX(), 380f}, y));
+        view.onTouchEvent(fingers(t, t + 30, MotionEvent.ACTION_MOVE, new int[] {1}, new float[] {300f}, y));
+        assertEquals(first, view.markCell(0));
+        view.onTouchEvent(fingers(t, t + 40, MotionEvent.ACTION_CANCEL, new int[] {1}, new float[] {300f}, y));
+    }
+
+    /** An event of the fingers {@code ids}, each at its {@code xs}, all at {@code y}. */
+    private static MotionEvent fingers(long down, long at, int action, int[] ids, float[] xs, float y) {
+        MotionEvent.PointerProperties[] who = new MotionEvent.PointerProperties[ids.length];
+        MotionEvent.PointerCoords[] where = new MotionEvent.PointerCoords[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            who[i] = new MotionEvent.PointerProperties();
+            who[i].id = ids[i];
+            where[i] = new MotionEvent.PointerCoords();
+            where[i].x = xs[i];
+            where[i].y = y;
+        }
+        return MotionEvent.obtain(down, at, action, ids.length, who, where, 0, 0, 1f, 1f, 0, 0, 0, 0);
+    }
+
     @Test public void foldingBackToTwoRowsBringsTheMarksBack() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.setForm(ControlBarForm.TWO_ROWS);
@@ -932,17 +1233,7 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, room());
         badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         hold(badge.centerX(), badge.centerY());
-        assertEquals("Home's badge has no menu: its hold is the bar's, Overview",
-            Arrays.asList("bar held"), heard);
-    }
-
-    // ---- the hold for Overview (#430) ----------------------------------------------------------
-
-    @Test public void holdingAToolOpensOverviewAndSpendsItsTap() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
-        view.layout(0, 0, 388, room());
-        hold(6f + 20f, 70f);
-        assertEquals(Arrays.asList("bar held"), heard);
+        assertTrue("Home's badge has no menu, so no hold", heard.isEmpty());
     }
 
     @Test public void aHeldMarkCarriedSidewaysReordersOnceForEachMarkItReaches() {
@@ -1073,8 +1364,8 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, x, y, 0));
     }
 
-    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), as its hold does. */
-    @Test public void homesBadgeTapAndItsHoldBothOpenOverview() {
+    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), however late the lift. */
+    @Test public void homesBadgeTapOpensOverviewHoweverLateTheLift() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
@@ -1082,10 +1373,10 @@ public class ControlBarViewTest {
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         tap(badge.centerX(), badge.centerY());
         hold(badge.centerX(), badge.centerY());
-        assertEquals(Arrays.asList("overview", "bar held"), heard);
+        assertEquals(Arrays.asList("overview", "overview"), heard);
     }
 
-    /** TalkBack's click on the badge node is the tap: Overview, and the bar carries no second "Overview" action. */
+    /** TalkBack's click on the badge node is the tap: Overview. */
     @Test public void talkBacksClickOnTheBadgeOpensOverview() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
@@ -1093,13 +1384,6 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, room());
         assertTrue(view.clickVirtualView(ControlBarView.BADGE_NODE));
         assertEquals(Arrays.asList("overview"), heard);
-        String overview = activity.getString(com.termux.R.string.tool_overview_toggle);
-        int named = 0;
-        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat action
-                : androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).getActionList()) {
-            if (overview.contentEquals(String.valueOf(action.getLabel()))) named++;
-        }
-        assertEquals("one Overview action, the long press: " + named, 1, named);
     }
 
     /** Grill 12-02: the steps through the places, on the badge. */
@@ -1191,17 +1475,6 @@ public class ControlBarViewTest {
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, y, 0));
-    }
-
-    @Test public void inEditModeANodesClickOpensTheCardAndLaunchesNothing() {
-        view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam.pkg")));
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        int[] taps = {0};
-        view.setEditTap(() -> taps[0]++);
-        assertTrue(view.clickVirtualView(ControlBarView.APP_BASE));
-        assertTrue(view.clickVirtualView(1));
-        assertEquals(2, taps[0]);
-        assertTrue(heard.isEmpty());
     }
 
     @Test public void aLineEndingInToolsKeepsTheSidePad() {

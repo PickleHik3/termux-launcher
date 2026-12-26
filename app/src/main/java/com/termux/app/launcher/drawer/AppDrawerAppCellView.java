@@ -17,7 +17,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.x11.DistroGlyph;
@@ -25,7 +25,7 @@ import com.termux.app.x11.DistroGlyph;
 /**
  * The single icon-and-label implementation shared by both drawer presentations.
  *
- * <p>The icon binds through {@link SuggestionBarView#bindRenderedIcon}: a held icon is set at once,
+ * <p>The icon binds through {@link AppShelf#bindRenderedIcon}: a held icon is set at once,
  * and a missing one shows a quiet tile until the worker has rendered it, then fades in. Binding
  * never renders on the main thread, so a cold scroll costs a tile per cell, not three bitmaps and
  * a blur.</p>
@@ -58,7 +58,7 @@ public class AppDrawerAppCellView extends LinearLayout
     private final int[] mBeadBox = new int[4];
 
     /** The dock whose dots this cell draws; it repaints the cell when they change. */
-    @Nullable private SuggestionBarView mDotDock;
+    @Nullable private AppShelf mDotShelf;
     @Nullable private Paint mDotFill;
     @Nullable private Paint mDotRim;
     private final float[] mDotCentre = new float[2];
@@ -72,24 +72,24 @@ public class AppDrawerAppCellView extends LinearLayout
     }
 
     /** A folder cell: the dot shows while any app inside has a notification. */
-    protected final void setDotPackages(@Nullable SuggestionBarView dock,
+    protected final void setDotPackages(@Nullable AppShelf shelf,
                                         @NonNull java.util.Set<String> packages) {
         mDotPackages = packages;
-        if (mDotDock != dock) {
-            if (mDotDock != null && isAttachedToWindow()) mDotDock.unregisterNotificationDotView(this);
-            mDotDock = dock;
-            if (dock != null && isAttachedToWindow()) dock.registerNotificationDotView(this);
+        if (mDotShelf != shelf) {
+            if (mDotShelf != null && isAttachedToWindow()) mDotShelf.unregisterNotificationDotView(this);
+            mDotShelf = shelf;
+            if (shelf != null && isAttachedToWindow()) shelf.registerNotificationDotView(this);
         }
         invalidate();
     }
 
     /** The notification dot on the icon's corner, when the app has one and dots are on. */
     private void drawNotificationDot(@NonNull Canvas canvas) {
-        SuggestionBarView dock = mDotDock;
+        AppShelf shelf = mDotShelf;
         View anchor = dotAnchor();
-        if (dock == null || anchor.getWidth() <= 0) return;
-        if (mDotPackages != null ? !dock.showsAnyNotificationDot(mDotPackages)
-            : !dock.showsNotificationDot(launchPackage)) return;
+        if (shelf == null || anchor.getWidth() <= 0) return;
+        if (mDotPackages != null ? !shelf.showsAnyNotificationDot(mDotPackages)
+            : !shelf.showsNotificationDot(launchPackage)) return;
         if (mDotFill == null) {
             mDotFill = new Paint(Paint.ANTI_ALIAS_FLAG);
             mDotRim = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -99,7 +99,7 @@ public class AppDrawerAppCellView extends LinearLayout
             anchor.getLeft(), anchor.getTop(), anchor.getRight(), anchor.getBottom(), mDotCentre);
         com.termux.app.launcher.notifications.NotificationDots.draw(canvas, mDotCentre[0], mDotCentre[1],
             com.termux.app.launcher.notifications.NotificationDots.radiusPx(anchor.getWidth(), density),
-            1.6f * density, dock.notificationDotFill(), dock.notificationDotRim(), mDotFill, mDotRim);
+            1.6f * density, shelf.notificationDotFill(), shelf.notificationDotRim(), mDotFill, mDotRim);
     }
 
     /** The package this cell shows, for the home handoff; null while unbound. */
@@ -140,99 +140,68 @@ public class AppDrawerAppCellView extends LinearLayout
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    public void bind(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
-                     @Nullable AppDrawerGridMetrics metrics, @NonNull ClickGate clickGate) {
-        bind(dock, entry, metrics, clickGate, null);
-    }
-
-    public void bind(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
+    public void bind(@Nullable AppShelf shelf, @NonNull LauncherAppEntry entry,
                      @Nullable AppDrawerGridMetrics metrics, @NonNull ClickGate clickGate,
                      @Nullable AppDrawerPickupDelegate pickupDelegate) {
-        bindInternal(dock, entry, metrics == null ? 0f : metrics.iconPx,
+        bindInternal(shelf, entry, metrics == null ? 0f : metrics.iconPx,
             metrics == null ? 0f : metrics.rowHeightPx, clickGate, pickupDelegate);
     }
 
-    public void bind(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
-                     @Nullable AppDrawerHorizontalGridMetrics metrics,
-                     @NonNull ClickGate clickGate) {
-        bindInternal(dock, entry, metrics == null ? 0f : metrics.iconPx,
-            metrics == null ? 0f : metrics.rowHeightPx, clickGate);
-    }
-
-    void bind(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
-              int iconPx, int rowHeightPx, @NonNull ClickGate clickGate) {
-        bindInternal(dock, entry, iconPx, rowHeightPx, clickGate, null, null);
-    }
-
-    void bind(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
+    void bind(@Nullable AppShelf shelf, @NonNull LauncherAppEntry entry,
               int iconPx, int rowHeightPx, @NonNull ClickGate clickGate,
               @Nullable AppDrawerPickupDelegate pickupDelegate) {
-        bindInternal(dock, entry, iconPx, rowHeightPx, clickGate, pickupDelegate, null);
-    }
-
-    /** Used by the category detail grid: swaps the popup's Pin row for a Category row instead. */
-    void bind(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
-              int iconPx, int rowHeightPx, @NonNull ClickGate clickGate,
-              @Nullable AppDrawerCategoryChoiceListener categoryChoiceListener) {
-        bindInternal(dock, entry, iconPx, rowHeightPx, clickGate, null, categoryChoiceListener);
+        bindInternal(shelf, entry, iconPx, rowHeightPx, clickGate, pickupDelegate, null);
     }
 
     /** Category detail grid: the popup's category row plus the drawer's pickup, as in grid and list. */
-    void bind(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
+    void bind(@Nullable AppShelf shelf, @NonNull LauncherAppEntry entry,
               int iconPx, int rowHeightPx, @NonNull ClickGate clickGate,
               @Nullable AppDrawerPickupDelegate pickupDelegate,
               @Nullable AppDrawerCategoryChoiceListener categoryChoiceListener) {
-        bindInternal(dock, entry, iconPx, rowHeightPx, clickGate, pickupDelegate,
+        bindInternal(shelf, entry, iconPx, rowHeightPx, clickGate, pickupDelegate,
             categoryChoiceListener);
     }
 
-    private void bindInternal(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
-                              float iconSize, float rowHeight,
-                              @NonNull ClickGate clickGate) {
-        bindInternal(dock, entry, iconSize, rowHeight, clickGate, null, null);
-    }
-
-    private void bindInternal(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
+    private void bindInternal(@Nullable AppShelf shelf, @NonNull LauncherAppEntry entry,
                               float iconSize, float rowHeight, @NonNull ClickGate clickGate,
                               @Nullable AppDrawerPickupDelegate pickupDelegate) {
-        bindInternal(dock, entry, iconSize, rowHeight, clickGate, pickupDelegate, null);
+        bindInternal(shelf, entry, iconSize, rowHeight, clickGate, pickupDelegate, null);
     }
 
-    private void bindInternal(@Nullable SuggestionBarView dock, @NonNull LauncherAppEntry entry,
+    private void bindInternal(@Nullable AppShelf shelf, @NonNull LauncherAppEntry entry,
                               float iconSize, float rowHeight, @NonNull ClickGate clickGate,
                               @Nullable AppDrawerPickupDelegate pickupDelegate,
                               @Nullable AppDrawerCategoryChoiceListener categoryChoiceListener) {
         launchPackage = entry.appRef.packageName;
-        if (mDotDock != dock) {
-            if (mDotDock != null && isAttachedToWindow()) mDotDock.unregisterNotificationDotView(this);
-            mDotDock = dock;
-            if (dock != null && isAttachedToWindow()) dock.registerNotificationDotView(this);
+        if (mDotShelf != shelf) {
+            if (mDotShelf != null && isAttachedToWindow()) mDotShelf.unregisterNotificationDotView(this);
+            mDotShelf = shelf;
+            if (shelf != null && isAttachedToWindow()) shelf.registerNotificationDotView(this);
         }
         int iconPx = iconSize > 0f ? Math.max(1, Math.round(iconSize)) : 0;
         applyGeometry(rowHeight, iconPx);
-        if (dock != null && iconPx > 0) {
-            dock.bindRenderedIcon(icon, entry, iconPx);
+        if (shelf != null && iconPx > 0) {
+            shelf.bindRenderedIcon(icon, entry, iconPx);
         } else {
             AsyncIconBinder.cancel(icon);
             icon.setImageDrawable(entry.icon);
         }
-        if (dock != null) dock.applyIconColorFilter(icon);
         CharSequence described = describe(entry);
         icon.setContentDescription(described);
 
         label.setText(entry.label);
-        label.setTextColor(dock != null ? dock.getLauncherTextColor() : Color.WHITE);
+        label.setTextColor(shelf != null ? shelf.getLauncherTextColor() : Color.WHITE);
         setContentDescription(described);
         setOnClickListener(view -> {
             // Editing: an app does not launch on a tap (it is picked up instead).
-            if (!clickGate.suppressCellClick() && dock != null
+            if (!clickGate.suppressCellClick() && shelf != null
                 && !AppDrawerContentView.isEditingAround(this))
-                dock.launchEntryFromDrawer(icon, entry);
+                shelf.launchEntryFromDrawer(icon, entry);
         });
-        if (dock != null) {
+        if (shelf != null) {
             Runnable categoryAction = categoryChoiceListener == null ? null
                 : () -> categoryChoiceListener.onCategoryChoiceRequested(entry, this);
-            dock.bindDrawerAppContextLongPress(this, entry, pickupDelegate, categoryAction);
+            shelf.bindDrawerAppContextLongPress(this, entry, pickupDelegate, categoryAction);
         }
     }
 
@@ -323,12 +292,12 @@ public class AppDrawerAppCellView extends LinearLayout
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         setEditOutline(AppDrawerContentView.isEditingAround(this));
-        if (mDotDock != null) mDotDock.registerNotificationDotView(this);
+        if (mDotShelf != null) mDotShelf.registerNotificationDotView(this);
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        if (mDotDock != null) mDotDock.unregisterNotificationDotView(this);
+        if (mDotShelf != null) mDotShelf.unregisterNotificationDotView(this);
         super.onDetachedFromWindow();
     }
 

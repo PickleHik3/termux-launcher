@@ -18,9 +18,6 @@ import java.util.Map;
  */
 public final class ItemSnapshot {
 
-    public static final ItemSnapshot EMPTY =
-        new ItemSnapshot(Collections.<LauncherItem>emptyList(), Collections.<Integer>emptyList());
-
     private final LinkedHashMap<Integer, LauncherItem> byId = new LinkedHashMap<>();
     private final Map<Container, List<LauncherItem>> children = new HashMap<>();
     @NonNull private final List<Integer> pageOrder;

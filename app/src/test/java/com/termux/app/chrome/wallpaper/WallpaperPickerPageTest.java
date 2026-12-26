@@ -77,8 +77,6 @@ public class WallpaperPickerPageTest {
                                                   @NonNull WallpaperPickerPage.ReturnState back) { }
                 @Override public void onApplied(@NonNull WallpaperSlots.Slot slot,
                                                 @NonNull WallpaperSlots.Choice choice) { }
-                @Override public void onOpenLook() { }
-                @Override public void onOpenIcons() { }
             }, () -> { }, restore, new WallpaperThumbs());
         page.forCard();
         env.drain();
@@ -96,8 +94,6 @@ public class WallpaperPickerPageTest {
                                                   @NonNull WallpaperPickerPage.ReturnState back) { }
                 @Override public void onApplied(@NonNull WallpaperSlots.Slot slot,
                                                 @NonNull WallpaperSlots.Choice choice) { }
-                @Override public void onOpenLook() { }
-                @Override public void onOpenIcons() { }
             }, () -> { }, null, new WallpaperThumbs());
         fresh.forCard();
         env.drain();
@@ -137,8 +133,6 @@ public class WallpaperPickerPageTest {
                                                   @NonNull WallpaperPickerPage.ReturnState back) { }
                 @Override public void onApplied(@NonNull WallpaperSlots.Slot slot,
                                                 @NonNull WallpaperSlots.Choice choice) { }
-                @Override public void onOpenLook() { }
-                @Override public void onOpenIcons() { }
             }, () -> { }, null, new WallpaperThumbs());
         page.forCard();
         File framed = tmp.newFile("framed.png");

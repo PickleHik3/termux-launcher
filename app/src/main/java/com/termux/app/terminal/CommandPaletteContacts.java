@@ -125,11 +125,6 @@ public final class CommandPaletteContacts {
     private CommandPaletteContacts() {
     }
 
-    /** Runs {@code work} on the contacts worker, behind any load already queued. */
-    static void runInBackground(@NonNull Runnable work) {
-        LOADER.execute(work);
-    }
-
     /** Loads the warm cache on a worker; {@code callback} runs on the main thread. */
     public static void load(@NonNull Context context, @NonNull Callback callback) {
         LOADER.execute(() -> {

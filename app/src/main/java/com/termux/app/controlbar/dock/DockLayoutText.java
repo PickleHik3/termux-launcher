@@ -127,6 +127,8 @@ public final class DockLayoutText {
     /** {@code off}: the Pinned apps' reflections or outline are switched off ({@link PinnedLook}); written only then. */
     private static final String REFLECTION = ".reflection";
     private static final String OUTLINE = ".outline";
+    /** {@code all} or {@code linux}: the apps the Frequent apps item shows ({@link FrequentShow}); written only when chosen. */
+    private static final String FREQUENT = ".frequent";
     private static final String OFF = "off";
     private static final String ON = "on";
     private static final String STEADY = "steady";
@@ -239,6 +241,7 @@ public final class DockLayoutText {
                 && layout.rows().get(0).isEmpty() && !layout.rows().get(0).hasTrim());
             if (!layout.look().reflection()) out.put(prefix + REFLECTION, OFF);
             if (!layout.look().outline()) out.put(prefix + OUTLINE, OFF);
+            if (layout.frequent() != null) out.put(prefix + FREQUENT, layout.frequent().id());
             if (layout.steady()) out.put(prefix + KEYBOARD, STEADY);
             else if (bare) out.put(prefix + KEYBOARD, FOLLOWS);
             int number = FIRST_ROW_NUMBER;
@@ -704,8 +707,19 @@ public final class DockLayoutText {
                 problem(prefix + KEYBOARD, "Expected \"steady\", \"follows\" or no line.");
             }
             PinnedLook look = PinnedLook.of(readSwitch(prefix + REFLECTION), readSwitch(prefix + OUTLINE));
-            DockLayout read = new DockLayout(rows, steady, look);
+            DockLayout read = new DockLayout(rows, steady, look, readFrequent(prefix + FREQUENT));
             return old ? DockCellLayouts.toUnits(read, cells) : read;
+        }
+
+        /** The Frequent apps line; null with no line. */
+        @Nullable
+        private FrequentShow readFrequent(@NonNull String key) {
+            String line = mLines.get(key);
+            if (line == null) return null;
+            mUsed.add(key);
+            FrequentShow show = FrequentShow.ofId(line.trim().toLowerCase(java.util.Locale.ROOT));
+            if (show == null) problem(key, "Expected \"all\" or \"linux\".");
+            return show;
         }
 
         /** A switch line: {@code off} is off; {@code on} or no line is on. */

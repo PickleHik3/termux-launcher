@@ -6,6 +6,7 @@
     <string name="home_hold_menu_description">Home menu</string>
     <string name="home_hold_menu_edit">Edit</string>
     <string name="home_hold_menu_add_widget">Widgets</string>
+    <string name="home_hold_menu_unlock">Unlock Home</string>
     <string name="home_hold_menu_float_terminal">Float terminal</string>
     <string name="home_hold_menu_wallpaper">Wallpaper</string>
     <string name="home_hold_menu_settings">Settings</string>
@@ -53,10 +54,6 @@
         <item quantity="other">Done, save %1$d changes</item>
     </plurals>
     <string name="edit_mode_done_label_none">Done, no changes</string>
-    <plurals name="edit_mode_kept_elsewhere">
-        <item quantity="one">%1$d kept as set elsewhere</item>
-        <item quantity="other">%1$d kept as set elsewhere</item>
-    </plurals>
     <string name="edit_mode_card_global">Global</string>
     <string name="edit_mode_look">Look</string>
     <string name="edit_mode_corners">Corner radius</string>
@@ -102,7 +99,6 @@
     <!-- A Blur row's value: its stop of the eight, as "4 of 8" (#498). -->
     <string name="edit_mode_stop_of">%1$d of %2$d</string>
     <string name="edit_mode_card_home">Home</string>
-    <string name="edit_mode_home_chip">Home</string>
     <string name="edit_mode_home_off">Home is off</string>
     <string name="edit_mode_home_change">Change</string>
     <string name="edit_mode_columns">Columns</string>
@@ -118,9 +114,6 @@
     <string name="edit_mode_icon_size_l">L</string>
     <string name="edit_mode_icon_size_xl">XL</string>
     <string name="edit_mode_monochrome">Monochrome icons</string>
-    <string name="edit_mode_numerals">Widget numerals</string>
-    <string name="edit_mode_numerals_sans">Sans</string>
-    <string name="edit_mode_numerals_mono">Mono</string>
     <string name="edit_mode_az">A–Z letters</string>
     <string name="edit_mode_az_off">Off</string>
     <string name="edit_mode_az_left">Left</string>
@@ -129,45 +122,20 @@
     <string name="edit_mode_bar_opacity">Dock opacity</string>
     <string name="edit_mode_bar_blur">Dock blur</string>
     <string name="edit_mode_card_control_bar">Dock</string>
-    <string name="edit_mode_bar_chip">Dock</string>
     <string name="edit_mode_margin">Margin</string>
     <string name="edit_mode_full_screen">Full screen</string>
-    <string name="edit_mode_status">Status</string>
     <string name="edit_mode_card_status">Status bar</string>
-    <string name="edit_mode_status_top">Top</string>
-    <string name="edit_mode_readings">Shows</string>
-    <string name="edit_mode_indicators">Status items look</string>
     <string name="edit_mode_apps_per_page">Apps per page</string>
-    <string name="edit_mode_frequent_apps">Frequent apps in dock</string>
     <string name="edit_mode_apps_per_page_fewer">Fewer apps per page</string>
     <string name="edit_mode_apps_per_page_more">More apps per page</string>
-    <string name="edit_mode_dock_icons_smaller">Smaller icons</string>
-    <string name="edit_mode_dock_icons_bigger">Bigger icons</string>
     <string name="edit_mode_dock_icon_spacing">Spacing</string>
     <string name="edit_mode_dock_icon_spacing_less">Less space between icons</string>
     <string name="edit_mode_dock_icon_spacing_more">More space between icons</string>
     <string name="edit_mode_dock_icon_spacing_auto">Auto</string>
-    <!-- Off, an Apps item more than one line tall shows one row of bigger icons. -->
-    <string name="edit_mode_dock_app_rows">Rows of apps</string>
-    <!-- Under Rows of apps while the Apps item is one row tall, where the switch is greyed out. -->
-    <string name="edit_mode_dock_app_rows_hint">Needs Apps 2 or more rows tall</string>
     <string name="edit_mode_rail_side">Dock side in landscape</string>
+    <string name="edit_mode_rail_size">Dock size in landscape</string>
     <string name="edit_mode_rail_left">Left</string>
     <string name="edit_mode_rail_right">Right</string>
-    <string name="edit_mode_tools_home">Buttons on Home</string>
-    <string name="edit_mode_tools_terminal">Buttons in a terminal</string>
-    <string name="edit_mode_tools_linux">Buttons in a Linux app</string>
-    <string name="edit_mode_tool_drawer">Drawer</string>
-    <string name="edit_mode_tool_pinned_apps">Pinned apps</string>
-    <string name="edit_mode_tool_keyboard">Keyboard</string>
-    <string name="edit_mode_tool_split">Split</string>
-    <string name="edit_mode_tool_new_terminal">New terminal</string>
-    <string name="edit_mode_tool_window_menu">Window menu</string>
-    <string name="edit_mode_tool_mouse_mode">Mouse</string>
-    <string name="edit_mode_tool_on">%1$s, on</string>
-    <string name="edit_mode_tool_off">%1$s, off</string>
-    <string name="edit_mode_tool_earlier">Move earlier</string>
-    <string name="edit_mode_tool_later">Move later</string>
     <string name="edit_mode_card_windows">Workspace</string>
     <string name="edit_mode_custom_opacity">Custom opacity</string>
     <string name="edit_mode_custom_blur">Custom blur</string>
@@ -194,19 +162,20 @@
     <string name="edit_mode_rim_field_error">Type a colour code, like #3366FF</string>
     <string name="edit_mode_rim_apply">Apply</string>
     <string name="edit_mode_font_default">Default</string>
-    <string name="edit_mode_gap">Padding</string>
+    <string name="edit_mode_gap">Gap between panes</string>
     <string name="edit_mode_title_bar">Title bar position</string>
     <string name="edit_mode_title_bar_top">Top</string>
     <string name="edit_mode_title_bar_bottom">Bottom</string>
     <string name="edit_mode_title_bar_off">Off</string>
-    <string name="edit_mode_frame_single_pane">Frame a single pane</string>
+    <string name="edit_mode_frame_single_terminal">Frame a single terminal</string>
+    <string name="edit_mode_frame_single_display">Frame a single Display</string>
     <!-- Under the Workspace card's rows a window of one pane wears none of (rim, tint, dim, corners, padding). -->
-    <string name="edit_mode_split_windows_only">Shows on split windows.</string>
+    <string name="edit_mode_framed_windows_only">Shows on panes with a frame.</string>
     <string name="edit_mode_workspaces_place">Workspaces</string>
     <string name="edit_mode_fold_tabs">Fold panes into tabs</string>
     <string name="edit_mode_workspaces_below">Below Home</string>
     <string name="edit_mode_workspaces_beside">Beside Home</string>
-    <string name="edit_mode_unfocused_dim">Dim other windows</string>
+    <string name="edit_mode_unfocused_dim">Dim other panes</string>
     <string name="edit_mode_font">Font</string>
     <string name="edit_mode_contrast">Contrast</string>
     <string name="edit_mode_cursor_trail">Cursor trail</string>
@@ -220,6 +189,8 @@
     <string name="edit_mode_cursor_bar">Bar</string>
     <string name="edit_mode_cursor_underline">Underline</string>
     <string name="edit_mode_cursor_blink">Blinking cursor</string>
+    <string name="edit_mode_effect_strength">Effect strength</string>
+    <string name="edit_mode_effect_curve">Screen curve</string>
     <string name="edit_mode_effects">Effects</string>
     <string name="edit_mode_effects_show">Show effects</string>
     <string name="edit_mode_effects_hide">Hide effects</string>
@@ -235,31 +206,16 @@
     <string name="edit_mode_key_spacing">Key spacing</string>
     <string name="edit_mode_key_corners">Key corners</string>
     <string name="edit_mode_keyboard_form">Form</string>
-    <string name="edit_mode_keyboard_size">Size</string>
-    <string name="edit_mode_extra_keys">Extra keys</string>
-    <string name="edit_mode_edit_keys">Edit keys</string>
     <string name="edit_mode_keyboard_style">Keyboard style</string>
-    <string-array name="edit_mode_rim_colour_entries">
-        <item>Accent</item>
-        <item>White</item>
-        <item>Red</item>
-        <item>Orange</item>
-        <item>Green</item>
-        <item>Blue</item>
-    </string-array>
-    <string-array name="edit_mode_rim_colour_values" translatable="false">
-        <item>accent</item>
-        <item>white</item>
-        <item>red</item>
-        <item>orange</item>
-        <item>green</item>
-        <item>blue</item>
-    </string-array>
 
     <!-- The miniature screen: the strip's names, the preview buttons, Back and the sheet's handle. -->
     <string name="edit_mode_strip_global">Global</string>
     <string name="edit_mode_preview_home">Show Home</string>
     <string name="edit_mode_preview_workspace">Show a Workspace</string>
+    <string name="edit_mode_preview_next_home">Show the next Home page</string>
+    <string name="edit_mode_preview_next_workspace">Show the next Workspace</string>
+    <!-- Which of Home's pages, or of the Workspaces, is showing: said by a screen reader. -->
+    <string name="edit_mode_preview_step">%1$d of %2$d</string>
     <string name="edit_mode_preview_keyboard">Show the keyboard</string>
     <string name="edit_mode_preview_palette">Show the command palette</string>
     <string name="edit_mode_back">Back</string>

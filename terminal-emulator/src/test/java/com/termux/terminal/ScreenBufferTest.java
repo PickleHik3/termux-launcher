@@ -24,6 +24,48 @@ public class ScreenBufferTest extends TerminalTestCase {
         assertEquals("XX\nXYY\n YY", screen.getTranscriptText());
     }
 
+    /** Moving rows as objects leaves what copying their cells would, prompt marks and pictures included. */
+    public void testShiftedRowsAreAsIfTheirCellsWereCopied() {
+        java.util.Random random = new java.util.Random(11);
+        for (int round = 0; round < 500; round++) {
+            TerminalBuffer shifted = new TerminalBuffer(4, 12, 6), copied = new TerminalBuffer(4, 12, 6);
+            for (int row = 0; row < 6; row++) {
+                boolean wrap = random.nextBoolean(), mark = random.nextBoolean(), picture = random.nextBoolean();
+                for (TerminalBuffer screen : new TerminalBuffer[]{shifted, copied}) {
+                    screen.setChar(1, row, 'a' + row, row);
+                    if (wrap) screen.setLineWrap(row);
+                    if (mark) screen.setShellIntegrationMark(row, TerminalRow.MARK_PROMPT_START);
+                    if (picture) lineAt(screen, row).addKittyPlacement(new KittyPlacement(1, row));
+                }
+            }
+            int top = random.nextInt(6), bottom = top + 1 + random.nextInt(6 - top);
+            int by = 1 + random.nextInt(bottom - top), kept = bottom - top - by;
+            boolean down = random.nextBoolean();
+            shifted.shiftRows(top, bottom, down ? by : -by, 9);
+            copied.blockCopy(0, down ? top : top + by, 4, kept, 0, down ? top + by : top);
+            copied.blockSet(0, down ? top : top + kept, 4, by, ' ', 9);
+            assertEquals("rows " + top + " to " + bottom + (down ? " down " : " up ") + by, describe(copied), describe(shifted));
+        }
+    }
+
+    private static TerminalRow lineAt(TerminalBuffer screen, int row) {
+        return screen.mLines[screen.externalToInternalRow(row)];
+    }
+
+    private static String describe(TerminalBuffer screen) {
+        StringBuilder text = new StringBuilder();
+        for (int row = 0; row < 6; row++) {
+            TerminalRow line = lineAt(screen, row);
+            text.append(line.mText, 0, line.getSpaceUsed()).append(" style ").append(line.getStyle(1))
+                .append(" wrap ").append(line.mLineWrap).append(" mark ").append(line.mShellIntegrationMark).append(" pictures");
+            if (line.mKittyPlacements != null)
+                for (KittyPlacement picture : line.mKittyPlacements)
+                    text.append(' ').append(picture.placementId).append(picture.anchor == line ? "" : " adrift");
+            text.append('\n');
+        }
+        return text.toString();
+    }
+
     /** With no transcript to pull down, an anchored growth adds its rows below, not above. */
     public void testBottomAnchoredExpansionWithoutHistoryAddsBlankRowsBelow() {
         TerminalBuffer screen = new TerminalBuffer(5, 10, 3);

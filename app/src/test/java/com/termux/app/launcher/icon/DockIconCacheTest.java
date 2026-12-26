@@ -80,13 +80,6 @@ public class DockIconCacheTest {
         assertEquals(8 * 1024 * 1024, DockIconCache.resolveBudgetBytes(-64));
     }
 
-    @Test
-    public void theLiveBudget_comesFromTheMemoryClassHandedIn() {
-        assertEquals(8 * 1024 * 1024, cacheWithMemoryClass(0).budgetBytes());
-        assertEquals(12 * 1024 * 1024, cacheWithMemoryClass(96).budgetBytes());
-        assertEquals(32 * 1024 * 1024, cacheWithMemoryClass(4096).budgetBytes());
-    }
-
     /** An unusable ActivityManager is not a reason to render nothing: the floor applies. */
     @Test
     public void memoryClass_fallsBackToZeroWithoutAContext() {
@@ -212,6 +205,23 @@ public class DockIconCacheTest {
         assertEquals(96, rendered.cleanArtwork.getWidth());
         assertEquals(96, rendered.cleanArtwork.getHeight());
         assertNotSame(rendered.getBitmap(), rendered.cleanArtwork);
+    }
+
+    /** The mark drawn on a work profile's grey icon is grey with it. */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void theCloneBadgeOfAGreyIconHasNoColour() {
+        DockIconCache cache = new DockIconCache(resources, 0, () -> defaultIcon, new DockIconCache.ArtworkSource() {
+            @Override public Drawable artwork(LauncherAppEntry entry) { return null; }
+            @Override public boolean monochrome() { return true; }
+        });
+        Bitmap icon = ((BitmapDrawable) cache.normalize(new ColorDrawable(0xFF808080), 96, false, true)).getBitmap();
+        for (int y = 0; y < 96; y++) {
+            for (int x = 0; x < 96; x++) {
+                int pixel = icon.getPixel(x, y);
+                assertEquals((pixel >> 16) & 0xFF, pixel & 0xFF, 1);
+            }
+        }
     }
 
     /** Rendering must not leave the caller's drawable resized: it is the live catalogue icon. */
@@ -402,17 +412,4 @@ public class DockIconCacheTest {
         assertNull(holder[0].peek(app, 48));
     }
 
-    @Test
-    public void aRenderOverlappingAnIconPackSwitch_isNotStored() {
-        DockIconCache[] holder = new DockIconCache[1];
-        holder[0] = new DockIconCache(resources, 0, () -> defaultIcon, e -> {
-            holder[0].setIconPackIdentity("com.pack.b:1");
-            return new ColorDrawable(0xFF00FF00);
-        });
-        LauncherAppEntry app = new LauncherAppEntry(new AppRef("com.example.a", "Main"), "a", null);
-
-        holder[0].icon(app, 48);
-
-        assertEquals(0, holder[0].sizeBytes());
-    }
 }

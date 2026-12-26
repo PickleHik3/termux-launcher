@@ -8,7 +8,6 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.surfaces.EditorMotion;
 
 /**
  * Swaps two sibling pages of the Live picker (the scene grid and a scene's page) with a short
@@ -22,13 +21,7 @@ final class LivePageSwap {
 
     /** How long the cross-fade runs; 0 means the pages flip. */
     static long durationMs(boolean reducedMotion) {
-        return reducedMotion ? 0L : EditorMotion.Use.PICKER_PAGE_FADE.durationMs(false);
-    }
-
-    /** Makes {@code in} the page and {@code out} not, with no fade. */
-    void show(@NonNull View in, @NonNull View out) {
-        cancel();
-        settle(in, out);
+        return reducedMotion ? 0L : PickerMotion.PAGE_FADE.durationMs();
     }
 
     /** Cross-fades from {@code out} to {@code in}; a flip under reduced motion. */
@@ -43,7 +36,7 @@ final class LivePageSwap {
         in.setVisibility(View.VISIBLE);
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(duration);
-        animator.setInterpolator(EditorMotion.Use.PICKER_PAGE_FADE.curve(false));
+        animator.setInterpolator(PickerMotion.PAGE_FADE.curve());
         animator.addUpdateListener(a -> {
             float t = (Float) a.getAnimatedValue();
             in.setAlpha(t);

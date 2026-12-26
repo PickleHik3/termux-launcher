@@ -10,9 +10,6 @@ import com.termux.app.look.StoredTrmxLookStore;
 
 import org.junit.Test;
 
-import java.util.Collections;
-import java.util.List;
-
 /** The Dock card's rows added by the overhaul (#493, #501, #492): each is one step of the edit-mode draft. */
 public class EditSessionDockCardTest {
 
@@ -23,7 +20,6 @@ public class EditSessionDockCardTest {
         @Override public void setReading(boolean on) {}
         @NonNull @Override public String railSide() { return RAIL_RIGHT; }
         @Override public void setRailSide(@NonNull String side) {}
-        @NonNull @Override public List<String> toolOptions(@NonNull String place) { return Collections.emptyList(); }
         @NonNull @Override public String tools(@NonNull String place) { return "-"; }
         @Override public void setTools(@NonNull String place, @NonNull String tools) {}
         @NonNull @Override public String readingDetail() { return detail; }
@@ -60,35 +56,6 @@ public class EditSessionDockCardTest {
         assertEquals(5, fake.apps);
         session.revert();
         assertEquals(0, fake.apps);
-    }
-
-    /** The Dock card's Frequent apps in dock: a Keyed switch for the stored preference. */
-    @Test
-    public void frequentAppsInDockIsOneUndoStepAndTheControlFindsItOnTheDockCard() {
-        java.util.Map<String, Object> held = new java.util.HashMap<>();
-        held.put(EditSession.Keyed.MOST_USED_PAGE, EditSession.OFF);
-        EditSession session = EditSession.begin(new StoredTrmxLookStore(new MemoryLookStore()),
-            null, null, null, fake, new EditSession.Keyed() {
-                @androidx.annotation.Nullable @Override public Object get(@NonNull String key) {
-                    return held.get(key);
-                }
-                @Override public void set(@NonNull String key, @NonNull Object value) {
-                    held.put(key, value);
-                }
-            });
-        session.setKeyedChoice(EditSession.Keyed.MOST_USED_PAGE, EditSession.ON);
-        assertEquals(EditSession.ON, held.get(EditSession.Keyed.MOST_USED_PAGE));
-        assertEquals(1, session.changeCount());
-        session.undo();
-        assertEquals(EditSession.OFF, held.get(EditSession.Keyed.MOST_USED_PAGE));
-        assertEquals(0, session.changeCount());
-
-        EditModeControls.Control control = EditModeControls.of(
-            EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE));
-        org.junit.Assert.assertNotNull(control);
-        assertEquals("drawer.most_used_page", control.id);
-        assertEquals(EditModeController.Card.BAR, control.card);
-        assertEquals(EditModeController.Card.BAR, EditModeControls.cardOf("drawer.most_used_page"));
     }
 
     final Fake fake = new Fake();

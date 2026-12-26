@@ -16,7 +16,7 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.place.StackScene;
+import com.termux.app.place.KeyboardScene;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
@@ -48,6 +48,8 @@ public class ControlBarRideViewTest {
     private static final int H = 800;
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
+    /** What the stack keeps under the keyboard, whatever the bar's Margin. */
+    private static final int KEYBOARD_GAP = 6;
     /** The keyboard's peek card under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
     private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
 
@@ -64,9 +66,15 @@ public class ControlBarRideViewTest {
     private boolean keyboardUp;
     /** Home in front: its bar is two rows with the keyboard down. */
     private boolean homeFront;
+    private int searchGrowth;
+    private boolean searchCameOrWent;
+    /** Global's Corners, px. */
+    private float corner;
+    /** The room Android's navigation keeps at the screen's bottom. */
+    private int kept;
     /** Android's mandatory bottom gesture inset. */
     private int gesture;
-    /** Room the stack keeps above what it draws (v1's lanes, standing down under the bar). */
+    /** Room the stack keeps above what it draws. */
     private int emptyTop;
     /** The keyboard's glass top inside the stack, or -1 where none is drawn. */
     private int glassTop = -1;
@@ -101,8 +109,17 @@ public class ControlBarRideViewTest {
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         DockTestRows.installShipped(bar);
         bar.view().setId(View.generateViewId());
-        layout = new ControlBarLayout(bar, host, accessory, null, new ControlBarLayout.Host() {
-            @Override public int keptBottomPx() { return 0; }
+        layout = layoutOver(null);
+        host.addView(bar.view(), host.indexOfChild(accessory), layout.firstParams());
+        host.addView(bar.keyboardPeekView(), host.indexOfChild(accessory) + 1, layout.keyboardPeekParams());
+        bar.pairKeyboardGrip(grip);
+        bar.onFrontChanged();
+        settle();
+    }
+
+    private ControlBarLayout layoutOver(View workspaces) {
+        return new ControlBarLayout(bar, host, accessory, workspaces, new ControlBarLayout.Host() {
+            @Override public int keptBottomPx() { return kept; }
             @Override public int gestureBottomPx() { return gesture; }
             // The in-app keyboard stays laid out while it is down.
             @Override public int keyboardDownLaidOutPx() { return KEYBOARD; }
@@ -119,15 +136,11 @@ public class ControlBarRideViewTest {
                 return new ControlBarLayout.Stack() {
                     @Override public int emptyTopPx() { return emptyTop; }
                     @Override public int keyboardTopPx() { return glassTop; }
+                    @Override public int keyboardGapPx() { return KEYBOARD_GAP; }
                 };
             }
             @Override public void barMoved() { barMoves++; }
         });
-        host.addView(bar.view(), host.indexOfChild(accessory), layout.firstParams());
-        host.addView(bar.keyboardPeekView(), host.indexOfChild(accessory) + 1, layout.keyboardPeekParams());
-        bar.pairKeyboardGrip(grip);
-        bar.onFrontChanged();
-        settle();
     }
 
     private void settle() {
@@ -144,7 +157,7 @@ public class ControlBarRideViewTest {
      * posted runs after the frame and the next layout pass follows, with no ride of its own.
      */
     private float drawStack(float reveal) {
-        float ty = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+        float ty = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
         accessory.setTranslationY(ty);
         layout.ride(ty);
         runPosted();
@@ -156,12 +169,268 @@ public class ControlBarRideViewTest {
         while (!posted.isEmpty()) posted.remove(0).run();
     }
 
+    /**
+     * Office emulator, 12-25: the window is laid out for all of Android's keyboard before the first of
+     * it shows, and the Dock jumped to its place over it and waited there while the keyboard slid up.
+     */
+    @Test public void androidsKeyboardCarriesTheDockUpFromWhereItStood() {
+        accessory.setVisibility(View.GONE);
+        // The host now ends on the keyboard's top, 300 px up; without it the Dock stood on the pill's band.
+        int keyboard = 300;
+        int pill = 24;
+        settle();
+        layout.ride(0f, 0f, keyboard - pill);
+        float up = drawnBottom();
+        for (int shown : new int[] {0, 10, pill, 100, 200, keyboard}) {
+            float coming = keyboard - shown;
+            layout.ride(coming, -coming, keyboard - pill);
+            float below = drawnBottom() - up;
+            assertEquals("on the keyboard, or the band while that is higher, at " + shown,
+                keyboard - Math.max(shown, pill), below, 0.5f);
+            assertTrue("a page laid out for the ride reaches the Dock at " + shown,
+                layout.rideFloorAbovePx() <= layout.drawnTopAbovePx());
+            settle();
+            assertEquals("a layout on the way moves nothing", below, drawnBottom() - up, 0.5f);
+        }
+    }
+
+    /** A full-screen window's handle was at its raised place before that keyboard showed, and fell on its edge as it went. */
+    @Test public void androidsKeyboardCarriesTheFullScreenHandle() {
+        accessory.setVisibility(View.GONE);
+        // Nothing of the launcher's keyboard peeks here: the handle stands clear of the gesture alone.
+        handleApplies = false;
+        int pill = 24;
+        gesture = 60;
+        View handle = bar.handleView();
+        host.addView(handle, layout.handleParams());
+        handle.setVisibility(View.VISIBLE);
+        int keyboard = 300;
+        settle();
+        layout.ride(0f, 0f, keyboard - pill);
+        float up = handle.getBottom() + handle.getTranslationY();
+        for (int shown : new int[] {0, 100, keyboard}) {
+            float coming = keyboard - shown;
+            layout.ride(coming, -coming, keyboard - pill);
+            assertEquals("coming, with the keyboard at " + shown,
+                coming, handle.getBottom() + handle.getTranslationY() - up, 1f);
+        }
+        // Going, the host reaches the screen's bottom from the first frame.
+        layout.ride(0f, 0f, 0);
+        float down = handle.getBottom() + handle.getTranslationY();
+        for (int shown : new int[] {keyboard, 100, 0}) {
+            layout.ride(0f, shown, 0);
+            assertEquals("going, with the keyboard at " + shown,
+                -shown, handle.getBottom() + handle.getTranslationY() - down, 1f);
+        }
+    }
+
+    /** The same emulator: as that keyboard went, the Dock was at its rest at once, behind it. */
+    @Test public void androidsKeyboardCarriesTheDockDown() {
+        accessory.setVisibility(View.GONE);
+        // The host is laid out to the screen's bottom from the first frame; the Dock rests BAND above it.
+        settle();
+        layout.ride(0f, 0f, 0);
+        float screen = drawnBottom() + BAND;
+        for (int shown : new int[] {300, 200, 100, 10, 0}) {
+            layout.ride(0f, shown, 0);
+            float stands = Math.max(shown, BAND);
+            assertEquals("on the keyboard at " + shown, stands, screen - drawnBottom(), 0.5f);
+            settle();
+            assertEquals("a layout on the way moves nothing", stands, screen - drawnBottom(), 0.5f);
+        }
+    }
+
+    private float drawnBottom() {
+        return bar.view().getBottom() + bar.view().getTranslationY();
+    }
+
+    /**
+     * Emulator, 12-22: the panes ended on the Dock's top line while it sank, so its round corners
+     * showed bare wallpaper until the slide landed. What slides beneath reaches past the corners.
+     */
+    @Test public void whatSlidesUnderTheDockReachesPastItsRoundCorners() {
+        View workspaces = new View(host.getContext());
+        host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 400));
+        ControlBarLayout over = layoutOver(workspaces);
+        ((ControlBarView) bar.view()).setCornerRadiusPx(20f);
+        settle();
+        float[] cover = {Float.NaN};
+        over.setDockCoverListener(px -> cover[0] = px);
+        for (float reveal : new float[] {1f, 0.5f, 0f}) {
+            over.ride(KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD));
+            float top = H - over.drawnOutlineTopAbovePx();
+            assertTrue("the Dock is round", bar.outlineCornerPx() > 0f);
+            assertEquals("at " + reveal, top + bar.outlineCornerPx(), cover[0], 0.5f);
+        }
+    }
+
+    /** Scrollback search's strip stands in the Dock's place, and the panes grow down to it. */
+    @Test public void theSearchStripTakesTheDocksPlaceAndGivesItBack() {
+        View workspaces = new View(host.getContext());
+        host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        layout = layoutOver(workspaces);
+        layout.setSearchGrowthListener((px, comesOrGoes) -> {
+            searchGrowth = px;
+            searchCameOrWent = comesOrGoes;
+        });
+        bar.view().setLayoutParams(layout.firstParams());
+        View strip = new View(host.getContext());
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0);
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(strip, params);
+        keyboardUp = true;
+        drawStack(1f);
+        int before = workspaces.getBottom();
+
+        bar.setSearchShown(true, null);
+        layout.setSearch(strip, 40, 10);
+        for (float reveal : new float[] {1f, 0f, 1f}) {
+            keyboardUp = reveal == 1f;
+            drawStack(reveal);
+            float keysTop = keyboardUp ? H - KEYBOARD : H - BAND;
+            assertEquals("at " + reveal, keysTop - 10, strip.getBottom() + strip.getTranslationY(), 0.5f);
+            assertEquals(40, strip.getHeight());
+            assertEquals(10, strip.getLeft());
+            assertEquals(W - 10, strip.getRight());
+            assertEquals("the panes end on it", strip.getTop(), workspaces.getBottom());
+        }
+        assertTrue("room gained", workspaces.getBottom() > before);
+        assertEquals("and the desktop knows how much of it passes", workspaces.getBottom() - before, searchGrowth);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("the Dock takes no touch over the panes", View.INVISIBLE, bar.view().getVisibility());
+
+        // Over a full-screen pane the Dock is away: its bounds stay where they were last laid out.
+        bar.view().setVisibility(View.GONE);
+        for (float reveal : new float[] {0f, 1f, 0f}) {
+            keyboardUp = reveal == 1f;
+            drawStack(reveal);
+            assertEquals("no Dock to go by, at " + reveal, (keyboardUp ? H - KEYBOARD : H - BAND) - 10,
+                strip.getBottom() + strip.getTranslationY(), 0.5f);
+        }
+        bar.view().setVisibility(View.INVISIBLE);
+        keyboardUp = true;
+        drawStack(1f);
+
+        bar.setSearchShown(false, null);
+        layout.setSearch(null, 0, 0);
+        settle();
+        assertEquals(before, workspaces.getBottom());
+        assertEquals(View.VISIBLE, bar.view().getVisibility());
+
+        // Home came in front first, and holds the panes as they were left.
+        bar.setSearchShown(true, null);
+        layout.setSearch(strip, 40, 10);
+        settle();
+        assertTrue(workspaces.getBottom() > before);
+        homeFront = true;
+        bar.onFrontChanged();
+        layout.sync();
+        bar.setSearchShown(false, null);
+        layout.setSearch(null, 0, 0);
+        settle();
+        assertEquals("the panes come back as they stood", before, workspaces.getBottom());
+        assertEquals(0, searchGrowth);
+
+        // The same out of a full-screen pane, which going Home leaves before the search ends.
+        homeFront = false;
+        bar.onFrontChanged();
+        layout.setFullScreen(true);
+        layout.sync();
+        settle();
+        int full = workspaces.getBottom();
+        layout.setSearch(strip, 40, 10);
+        settle();
+        assertEquals(full - 60, workspaces.getBottom());
+        assertEquals(-60, searchGrowth);
+        assertTrue(searchCameOrWent);
+        layout.setFullScreen(false);
+        assertTrue("told ahead of the pass that brings the tiled room", searchGrowth > 0);
+        assertFalse("which changes by more than the search's share", searchCameOrWent);
+        layout.setFullScreen(true);
+        settle();
+        homeFront = true;
+        bar.onFrontChanged();
+        layout.setFullScreen(false);
+        layout.sync();
+        layout.setSearch(null, 0, 0);
+        settle();
+        assertEquals(full, workspaces.getBottom());
+    }
+
+    /** With no Dock the panes leave behind the keyboard, and end where the navigation cuts it. */
+    @Test public void withNoDockWhatSlidesAwayReachesPastTheKeyboardsCorners() {
+        kept = 24;
+        corner = 20f;
+        View workspaces = new View(host.getContext());
+        host.addView(workspaces, 0, new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 400));
+        ControlBarLayout over = layoutOver(workspaces);
+        settle();
+        bar.view().layout(0, H, W, H);
+        float[] cover = {Float.NaN};
+        over.setDockCoverListener(px -> cover[0] = px);
+        for (float reveal : new float[] {1f, 0.5f}) {
+            float down = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
+            over.ride(down);
+            assertEquals("at " + reveal, H - KEYBOARD + down + bar.cornerRadiusPx(), cover[0], 0.5f);
+        }
+        over.ride(KEYBOARD - kept - 1);
+        assertEquals("never below where the keyboard is cut", H - kept - KEYBOARD_GAP, cover[0], 0.5f);
+    }
+
     private float barDrawnBottom() {
         return bar.view().getBottom() + bar.view().getTranslationY();
     }
 
     private float keyboardDrawnTop() {
         return accessory.getTop() + accessory.getTranslationY();
+    }
+
+    /**
+     * Between Home and a Workspace the keyboard's peek card came, or went, with its whole height
+     * under the bar in one frame (pong, 12-24). The bar glides over it, both ways, and the card
+     * fades with it, standing on until the bar is down.
+     */
+    @Config(sdk = Build.VERSION_CODES.Q)
+    @Test public void theBarGlidesOverThePeekCardBetweenHomeAndAWorkspace() {
+        goTo(true);
+        idle();
+        float home = barBottom();
+        View card = bar.keyboardPeekView();
+
+        goTo(false);
+        assertEquals("from where it stood", home, barBottom(), 1f);
+        assertEquals(0f, card.getAlpha(), 0.05f);
+        idle();
+        assertEquals("its margin over the card", home - BAND, barBottom(), 0.5f);
+        assertEquals(1f, card.getAlpha(), 0f);
+        assertEquals(0f, card.getTranslationY(), 0f);
+
+        goTo(true);
+        assertEquals("and back from there", home - BAND, barBottom(), 1f);
+        assertEquals("the card goes with it", View.VISIBLE, card.getVisibility());
+        idle();
+        assertEquals(home, barBottom(), 0.5f);
+        assertEquals(View.INVISIBLE, card.getVisibility());
+    }
+
+    private void goTo(boolean home) {
+        homeFront = home;
+        bar.onFrontChanged();
+        runPosted();
+        layout.sync();
+        settle();
+        layout.ride(KEYBOARD);
+    }
+
+    private float barBottom() {
+        return bar.view().getBottom() + bar.view().getTranslationY();
+    }
+
+    private static void idle() {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2 * PlaceMorph.HEIGHT_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -284,7 +553,7 @@ public class ControlBarRideViewTest {
         // No handle here at all: the entry goes with it.
         handleApplies = false;
         drawStack(0f);
-        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
         assertEquals(2, glassLetGo);
         assertEquals("no cut outlives the handle", 0, glassCut());
     }
@@ -461,7 +730,7 @@ public class ControlBarRideViewTest {
 
         handleApplies = false;
         layout.keyboardHandleAppliesChanged();
-        assertEquals("the card goes at once", View.GONE, bar.keyboardPeekView().getVisibility());
+        assertEquals("the card goes at once", View.INVISIBLE, bar.keyboardPeekView().getVisibility());
         runPosted();
         settle();
         assertEquals("the floor drops its band", H - MARGIN, barDrawnBottom(), 0.5f);
@@ -538,8 +807,8 @@ public class ControlBarRideViewTest {
 
     /**
      * Pong 11-28: with the keyboard up on a Workspace the bar stood a bar's height above the
-     * keyboard. The stack was laid out taller than what it drew (room for v1's rows, standing down
-     * under the bar), and the bar stood on the stack's top. It stands on what is drawn.
+     * keyboard. The stack was laid out taller than what it drew, and the bar stood on the stack's
+     * top. It stands on what is drawn.
      */
     @Test public void theBarStandsOnTheKeyboardNotOnRoomTheStackKeepsAboveIt() {
         int room = 104;
@@ -567,14 +836,6 @@ public class ControlBarRideViewTest {
             barDrawnBottom(), 0.5f);
     }
 
-    @Test public void theRoomAboveIsTheHighestShownContentsTop() {
-        assertEquals(0, ControlBarPlacement.emptyTopPx(400, -1, -1));
-        assertEquals(104, ControlBarPlacement.emptyTopPx(400, -1, 104));
-        assertEquals(60, ControlBarPlacement.emptyTopPx(400, 60, 104));
-        assertEquals(60, ControlBarPlacement.emptyTopPx(400, 104, 60));
-        assertEquals("held inside the stack", 400, ControlBarPlacement.emptyTopPx(400, -1, 900));
-    }
-
     @Test public void onEveryFrameOfTheRevealTheBarRidesTheKeyboardsTop() {
         keyboardUp = true;
         layout.sync();
@@ -595,7 +856,7 @@ public class ControlBarRideViewTest {
         drawStack(0f);
         keyboardUp = true;
         for (float reveal = 0.25f; reveal <= 1f; reveal += 0.25f) {
-            float ty = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+            float ty = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
             accessory.setTranslationY(ty);
             layout.ride(ty);
         }
@@ -616,7 +877,7 @@ public class ControlBarRideViewTest {
         drawStack(1f);
         keyboardUp = false;
         for (float reveal = 0.75f; reveal >= 0f; reveal -= 0.25f) {
-            float ty = StackScene.keyboardTranslationPx(reveal, KEYBOARD);
+            float ty = KeyboardScene.keyboardTranslationPx(reveal, KEYBOARD);
             accessory.setTranslationY(ty);
             layout.ride(ty);
         }
@@ -684,7 +945,7 @@ public class ControlBarRideViewTest {
         @Override public void openDrawer() { calls.add("drawer"); }
         @Override public boolean drawerToolShown() { return false; }
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
-        @Override public float cornerRadiusPx() { return 0f; }
+        @Override public float cornerRadiusPx() { return corner; }
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { calls.add("overview"); }

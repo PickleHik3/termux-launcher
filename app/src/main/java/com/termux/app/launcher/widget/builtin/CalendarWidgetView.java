@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -21,50 +22,39 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 /**
- * The Calendar (ticket #114, spec #101): one widget for the old Agenda and Calendar month, events
- * first at every span. The weekday, the date and a dot per event of today at 1×1; the next event
- * at 2×1; "Today" with three events in time chips at 2×2, or the month grid when its gear says
- * so; the next event over the fortnight at 4×1; the month beside "Next up" at 4×2. With nothing
- * left today it says "Nothing else today" and shows tomorrow's first event. Without calendar
- * access the card asks for it, and a tap anywhere on it asks. The old {@code agenda} and
- * {@code calendar.month} open as it, on the events and on the month ({@link BuiltinWidgetAliases}).
+ * The Calendar (ticket #114, spec #101): one widget in several designs ({@link CalendarDesign}).
+ * The weekday, the date and a dot per event of today at 1×1; the next event at 2×1; the week as
+ * pills at 4×1; at 2×2 today's events, the month, the month as dots or the date alone; at 4×2
+ * five weeks, an almanac's page or the day beside its events. The settings pick the 2×2's and the
+ * 4×2's. Without calendar access a tap on the card asks for it, unless the design shows no events.
+ * The old {@code agenda} and {@code calendar.month} open as it, on the events and on the month
+ * ({@link BuiltinWidgetAliases}).
  *
- * <p>The layout is {@link CalendarLayoutPlanner}'s plan: its text is drawn by the plan view, the
- * dots, disc, chips and grids are views laid out under it in their FACE boxes, and its TOUCH boxes
- * get transparent targets over it. The minute tick redraws only when a label the user can see
- * would change; the source redraws on new events and on a new day.</p>
+ * <p>The layout is {@link CalendarLayoutPlanner}'s plan: its text is drawn by the plan view, what
+ * the widget draws itself is views laid out under it in their FACE boxes, and its TOUCH boxes get
+ * transparent targets over it. Their colours are {@link CalendarInk}'s, for the ground the widget
+ * stands on now, and move with it in place. The minute tick redraws only when something the user
+ * can see would change; the source redraws on new events and on a new day.</p>
  */
 public class CalendarWidgetView extends BuiltinWidgetView {
     @Nullable private CalendarEventsSource.Snapshot shown;
     @NonNull private String shownSignature = "";
-    /** The month the grid was stepped to, or null to follow today's. */
-    @Nullable private YearMonth anchor;
-    /** The month the grid was last drawn for (null: no grid), and its read (null: the window's). */
-    @Nullable private YearMonth drawnMonth;
-    @Nullable private CalendarEventsSource.MonthEvents drawnMonthEvents;
     /** Whether the last drawing had calendar access, for the tap. */
     private boolean permitted = true;
     @Nullable private CalendarCard card;
 
-    private final CalendarEventsSource.Listener sourceListener = new CalendarEventsSource.Listener() {
-        @Override public void onCalendarEvents(@NonNull CalendarEventsSource.Snapshot snapshot) {
-            if (isStarted()) populate();
-        }
-
-        @Override public void onCalendarMonth(@NonNull YearMonth month) {
-            // The grid draws from the kept read from now on, so this repopulates once per read.
-            if (isStarted() && month.equals(drawnMonth)) populate();
-        }
+    private final CalendarEventsSource.Listener sourceListener = snapshot -> {
+        if (isStarted()) populate();
     };
     private final BuiltinWidgetServices.TickListener tick = () -> {
-        if (!isStarted()) return;
-        if (!signature(CalendarWidgetSupport.dayFor(this, services)).equals(shownSignature)) {
-            populate();
-        }
+        if (isStarted()) refresh(now());
     };
 
     public CalendarWidgetView(@NonNull Context context, @NonNull BuiltinWidgetServices services,
@@ -74,22 +64,71 @@ public class CalendarWidgetView extends BuiltinWidgetView {
 
     // ----- settings -------------------------------------------------------------------------
 
-    /** The gear: what the 2×2 shows, today's events or the month. */
+    /**
+     * What the 2×2 shows and what the 4×2 shows, the size the widget has now first; each choice
+     * drawn as itself where there is room.
+     */
     @NonNull @Override public List<ConfigField> configFields() {
         Context context = getContext();
-        List<ConfigField.Option> views = new ArrayList<>();
-        views.add(new ConfigField.Option(CalendarWidgetSupport.VIEW_EVENTS,
+        List<ConfigField.Option> square = new ArrayList<>();
+        square.add(new ConfigField.Option(CalendarDesign.SQUARE_EVENTS,
             context.getString(R.string.bw_calendar_view_events)));
-        views.add(new ConfigField.Option(CalendarWidgetSupport.VIEW_MONTH,
+        square.add(new ConfigField.Option(CalendarDesign.SQUARE_MONTH,
             context.getString(R.string.bw_calendar_view_month)));
-        return Collections.singletonList(ConfigField.choice(CalendarWidgetSupport.KEY_VIEW,
-            context.getString(R.string.bw_calendar_view), monthView()
-                ? CalendarWidgetSupport.VIEW_MONTH : CalendarWidgetSupport.VIEW_EVENTS,
-            views, null));
+        square.add(new ConfigField.Option(CalendarDesign.SQUARE_DOTS,
+            context.getString(R.string.bw_calendar_view_dots)));
+        square.add(new ConfigField.Option(CalendarDesign.SQUARE_DATE,
+            context.getString(R.string.bw_calendar_view_date)));
+        List<ConfigField.Option> wide = new ArrayList<>();
+        wide.add(new ConfigField.Option(CalendarDesign.WIDE_WEEKS,
+            context.getString(R.string.bw_calendar_wide_weeks)));
+        wide.add(new ConfigField.Option(CalendarDesign.WIDE_ALMANAC,
+            context.getString(R.string.bw_calendar_wide_almanac)));
+        wide.add(new ConfigField.Option(CalendarDesign.WIDE_DAY,
+            context.getString(R.string.bw_calendar_wide_day)));
+        List<ConfigField> fields = new ArrayList<>();
+        fields.add(ConfigField.choice(CalendarDesign.KEY_SQUARE,
+            context.getString(R.string.bw_calendar_view), CalendarDesign.SQUARE_EVENTS, square,
+            (tile, value) -> picture(tile, BuiltinWidgetSpan.TWO_BY_TWO, CalendarDesign.KEY_SQUARE,
+                value)));
+        fields.add(ConfigField.choice(CalendarDesign.KEY_WIDE,
+            context.getString(R.string.bw_calendar_wide), CalendarDesign.WIDE_WEEKS, wide,
+            (tile, value) -> picture(tile, BuiltinWidgetSpan.FOUR_BY_TWO, CalendarDesign.KEY_WIDE,
+                value)));
+        if (span() == BuiltinWidgetSpan.FOUR_BY_TWO) Collections.reverse(fields);
+        return fields;
     }
 
-    /** Whether the 2×2 shows the month. */
-    boolean monthView() { return CalendarWidgetSupport.monthView(config()); }
+    /** The sample day in the design {@code value} names, as a picture for the settings sheet. */
+    @NonNull private View picture(@NonNull Context context, @NonNull BuiltinWidgetSpan span,
+                                  @NonNull String key, @NonNull String value) {
+        // As wide as its tile makes it, so that no picture pushes another choice out of sight.
+        android.widget.ImageView picture = new android.widget.ImageView(context) {
+            @Override protected void onMeasure(int width, int height) {
+                setMeasuredDimension(getDefaultSize(0, width), getDefaultSize(0, height));
+            }
+        };
+        picture.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        // On the sheet's own theme and surface, not in the inks measured where the widget stands.
+        CalendarWidgetView sample = new CalendarWidgetView(context, services,
+            BuiltinWidgetStyle.resolve(context, style().numeralsChoice, false,
+                services.host().monoTypeface()));
+        Bundle config = new Bundle();
+        config.putString(key, value);
+        picture.setImageDrawable(BuiltinWidgetHost.picture(sample, span, config,
+            Math.round(PICTURE_DP * style().density)));
+        return picture;
+    }
+
+    /** The longest side of a design's picture in the settings sheet. */
+    private static final int PICTURE_DP = 104;
+
+    /** What the widget is set to draw at its size now. */
+    @VisibleForTesting @NonNull CalendarDesign design() {
+        Bundle config = config();
+        return CalendarDesign.of(span(), config.getString(CalendarDesign.KEY_SQUARE),
+            config.getString(CalendarDesign.KEY_WIDE));
+    }
 
     // ----- lifecycle ------------------------------------------------------------------------
 
@@ -105,61 +144,55 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         CalendarEventsSource source = CalendarEventsSource.of(services);
         source.subscribe(services, sourceListener);
         services.addTickListener(tick);
-        if (source.snapshot() != shown || monthStale(source)) populate();
+        // The day may have turned, or an event ended, while the widget was away.
+        if (source.snapshot() != shown) populate();
+        else refresh(now());
     }
 
     @Override protected void onStop() {
         CalendarEventsSource.of(services).unsubscribe(sourceListener);
         services.removeTickListener(tick);
-        // Back on today's month next time; the grid is redrawn when the widget starts again.
-        anchor = null;
     }
 
-    /**
-     * Whether the grid shows another month than it should (stepped off, or the month turned
-     * while stopped), or drew without a month read that is there now. Asks for the read.
-     */
-    private boolean monthStale(@NonNull CalendarEventsSource source) {
-        YearMonth drawn = drawnMonth;
-        if (drawn == null) return false;
-        YearMonth due = CalendarWidgetFormats.shownMonth(anchor, LocalDate.now(ZoneId.systemDefault()));
-        return !drawn.equals(due) || source.month(drawn) != drawnMonthEvents;
+    /** The ground moved under the card: the glass, its opacity, or the wallpaper behind it. */
+    @Override protected void onCardChanged() {
+        if (card != null) card.dress();
     }
 
     /** A tap on the card asks for calendar access while it is off, else opens the calendar. */
     @Override protected void onTap() {
         if (isPreview()) return;
-        if (!permitted || !CalendarEventsSource.hasPermission(getContext())) {
+        if (design().showsEvents()
+            && (!permitted || !CalendarEventsSource.hasPermission(getContext()))) {
             services.host().requestCalendarPermission();
             return;
         }
-        CalendarWidgetSupport.openCalendarAt(getContext(), openAtMillis());
-    }
-
-    /** Now, or the month being shown once the grid has been stepped off today's. */
-    private long openAtMillis() {
-        YearMonth month = anchor;
-        if (month == null) return System.currentTimeMillis();
-        ZoneId zone = ZoneId.systemDefault();
-        return CalendarWidgetFormats.startOfDay(month.atDay(15), zone) + 12 * 60 * 60_000L;
-    }
-
-    private void stepMonth(int step) {
-        anchor = CalendarWidgetFormats.stepMonth(anchor, LocalDate.now(ZoneId.systemDefault()), step);
-        populate();
+        CalendarWidgetSupport.openCalendarAt(getContext(), System.currentTimeMillis());
     }
 
     // ----- drawing --------------------------------------------------------------------------
 
     /** Plans the current span again with the events as they are now. */
-    private void populate() {
+    private void populate() { draw(CalendarWidgetSupport.dayFor(this, services, now())); }
+
+    /** Draws again if what the card shows, or says to a screen reader, is another thing at {@code now}. */
+    @VisibleForTesting void refresh(long now) {
+        CalendarWidgetSupport.Day day = CalendarWidgetSupport.dayFor(this, services, now);
+        if (!signature(day).equals(shownSignature)) draw(day);
+    }
+
+    private long now() {
+        return isPreview() ? CalendarWidgetSupport.previewNow(ZoneId.systemDefault())
+            : System.currentTimeMillis();
+    }
+
+    /** Draws {@code day}. */
+    private void draw(@NonNull CalendarWidgetSupport.Day day) {
+        shown = isPreview() ? null : CalendarEventsSource.of(services).snapshot();
         FrameLayout frame = content();
-        CalendarWidgetSupport.Day day = CalendarWidgetSupport.dayFor(this, services);
         BuiltinWidgetSpan span = span();
         permitted = day.permitted;
-        drawnMonth = null;
-        drawnMonthEvents = null;
-        Drawing drawing = drawing(day, span);
+        Drawing drawing = drawing(day);
         frame.removeAllViews();
         float fontScale = WidgetTokens.typeScale(getResources());
         CalendarLayoutPlanner.Words words = words();
@@ -169,35 +202,26 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         card = next;
         frame.addView(next, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT));
-        shown = isPreview() ? null : CalendarEventsSource.of(services).snapshot();
         shownSignature = signature(day);
         setContentDescription(describe(day, drawing));
     }
 
-    /** What one drawing holds: the planner's content and the events and marks behind it. */
+    /** What one drawing holds: the planner's content, and the events and days behind it. */
     private static final class Drawing {
         @NonNull final CalendarWidgetSupport.Day day;
         @NonNull final CalendarLayoutPlanner.Content content;
         @NonNull final List<CalendarEvent> today;
         @Nullable final CalendarEvent tomorrow;
-        @NonNull final YearMonth month;
-        @NonNull final DayOfWeek first;
-        @NonNull final Map<LocalDate, Integer> monthMarks;
-        @NonNull final LocalDate stripStart;
-        @NonNull final Map<LocalDate, Integer> stripMarks;
-        @NonNull final String[] names;
-        @NonNull final String[] letters;
+        /** The days the design draws, from the first day of a week; null for a blank cell. */
+        @NonNull final List<CalendarDays.Day> days;
+        @NonNull final LocalDate weekStart;
 
         Drawing(@NonNull CalendarWidgetSupport.Day day,
                 @NonNull CalendarLayoutPlanner.Content content, @NonNull List<CalendarEvent> today,
-                @Nullable CalendarEvent tomorrow, @NonNull YearMonth month, @NonNull DayOfWeek first,
-                @NonNull Map<LocalDate, Integer> monthMarks, @NonNull LocalDate stripStart,
-                @NonNull Map<LocalDate, Integer> stripMarks, @NonNull String[] names,
-                @NonNull String[] letters) {
+                @Nullable CalendarEvent tomorrow, @NonNull List<CalendarDays.Day> days,
+                @NonNull LocalDate weekStart) {
             this.day = day; this.content = content; this.today = today; this.tomorrow = tomorrow;
-            this.month = month; this.first = first;
-            this.monthMarks = monthMarks; this.stripStart = stripStart;
-            this.stripMarks = stripMarks; this.names = names; this.letters = letters;
+            this.days = days; this.weekStart = weekStart;
         }
 
         @Nullable CalendarEvent lead() {
@@ -205,26 +229,29 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         }
     }
 
-    @NonNull private Drawing drawing(@NonNull CalendarWidgetSupport.Day day,
-                                     @NonNull BuiltinWidgetSpan span) {
+    @NonNull private Drawing drawing(@NonNull CalendarWidgetSupport.Day day) {
         Context context = getContext();
+        CalendarDesign design = design();
         List<CalendarEvent> remaining = day.remaining;
         List<CalendarLayoutPlanner.Event> today = new ArrayList<>();
         for (CalendarEvent event : remaining) {
             today.add(new CalendarLayoutPlanner.Event(day.slot(event),
-                CalendarWidgetSupport.title(context, event), day.relative(event)));
+                CalendarWidgetSupport.title(context, event), day.relative(event),
+                day.range(event)));
         }
         CalendarEvent next = CalendarWidgetFormats.next(remaining, day.now, day.zone);
         int lead = next == null ? -1 : remaining.indexOf(next);
         CalendarEvent tomorrowFirst = remaining.isEmpty() ? day.tomorrowFirst : null;
         CalendarLayoutPlanner.Event tomorrow = tomorrowFirst == null ? null
             : new CalendarLayoutPlanner.Event(day.clock(tomorrowFirst),
-                CalendarWidgetSupport.title(context, tomorrowFirst), "");
-        List<CalendarEvent> dots = day.todays;
-        int leadDot = next == null ? -1 : dots.indexOf(next);
+                CalendarWidgetSupport.title(context, tomorrowFirst), "", day.clock(tomorrowFirst));
+        int leadDot = next == null ? -1 : day.todays.indexOf(next);
 
-        DayOfWeek first = firstDayOfWeek();
-        YearMonth month = CalendarWidgetFormats.shownMonth(anchor, day.today);
+        DayOfWeek first = CalendarWidgetFormats.firstDayOfWeek(
+            java.util.Calendar.getInstance().getFirstDayOfWeek());
+        LocalDate weekStart = CalendarWidgetFormats.weekStart(day.today, first);
+        YearMonth month = YearMonth.from(day.today);
+        List<CalendarDays.Day> days = days(day, design, weekStart, month, first);
         String[] names = new String[7];
         String[] letters = new String[7];
         for (int i = 0; i < 7; i++) {
@@ -232,54 +259,46 @@ public class CalendarWidgetView extends BuiltinWidgetView {
                 .replace(".", "");
             letters[i] = CalendarWidgetFormats.weekdayLetter(first.plus(i), day.locale);
         }
-        int blanks = CalendarWidgetFormats.leadingBlanks(month, first);
-        int todayCell = YearMonth.from(day.today).equals(month)
-            ? blanks + day.today.getDayOfMonth() - 1 : -1;
         CalendarLayoutPlanner.MonthShape shape = new CalendarLayoutPlanner.MonthShape(
-            CalendarWidgetSupport.date(month.atDay(1), "yMMMM", day.locale, day.zone),
-            CalendarWidgetSupport.date(month.atDay(1), "yMMM", day.locale, day.zone),
-            blanks, month.lengthOfMonth(), CalendarWidgetFormats.monthRows(month, first),
-            todayCell, anchor != null, names, letters);
+            CalendarWidgetFormats.monthRows(month, first),
+            CalendarWidgetFormats.leadingBlanks(month, first) + day.today.getDayOfMonth() - 1,
+            names, letters);
+        String weekday = CalendarWidgetFormats.heading(
+            CalendarWidgetFormats.weekdayLong(day.today.getDayOfWeek(), day.locale), day.locale);
+        CalendarLayoutPlanner.DateNames date = new CalendarLayoutPlanner.DateNames(
+            CalendarWidgetFormats.weekdayShort(day.today.getDayOfWeek(), day.locale), weekday,
+            Integer.toString(day.today.getDayOfMonth()),
+            CalendarWidgetFormats.heading(CalendarWidgetFormats.monthName(month.getMonth(),
+                day.locale), day.locale),
+            context.getString(R.string.bw_calendar_week, weekday,
+                CalendarWidgetFormats.isoWeek(weekStart)));
+        CalendarLayoutPlanner.Content content = new CalendarLayoutPlanner.Content(design,
+            day.permitted, day.loaded, date, today, lead, day.todays.size(), leadDot, tomorrow,
+            shape, !style().bare);
+        return new Drawing(day, content, remaining, tomorrowFirst, days, weekStart);
+    }
 
-        LocalDate stripStart = CalendarWidgetFormats.weekStart(day.today, first);
-        String[] stripLetters = new String[14];
-        for (int i = 0; i < 14; i++) {
-            stripLetters[i] = CalendarWidgetFormats.weekdayLetter(
-                stripStart.plusDays(i).getDayOfWeek(), day.locale);
+    /** The days {@code design} draws, with their marks; none for one that draws no days. */
+    @NonNull private List<CalendarDays.Day> days(@NonNull CalendarWidgetSupport.Day day,
+                                                 @NonNull CalendarDesign design,
+                                                 @NonNull LocalDate weekStart,
+                                                 @NonNull YearMonth month, @NonNull DayOfWeek first) {
+        boolean whole = design != CalendarDesign.WEEK && design != CalendarDesign.WEEKS;
+        if (whole && design != CalendarDesign.MONTH && !design.marksDays()) {
+            return Collections.emptyList();
         }
-        boolean monthView = monthView();
-        boolean drawsMonth = span == BuiltinWidgetSpan.FOUR_BY_TWO
-            || (span == BuiltinWidgetSpan.TWO_BY_TWO && monthView);
-        Map<LocalDate, Integer> monthMarks = Collections.emptyMap();
-        Map<LocalDate, Integer> stripMarks = Collections.emptyMap();
-        int accent = style().primary;
-        if (drawsMonth) {
-            // The whole month's read once it lands; until then the rolling window, so today's
-            // month never draws bare while it is read.
-            CalendarEventsSource.MonthEvents read = isPreview() || !day.permitted ? null
-                : CalendarEventsSource.of(services).month(month);
-            drawnMonth = month;
-            drawnMonthEvents = read;
-            List<CalendarEvent> events = read != null ? read.events : day.events;
-            monthMarks = CalendarWidgetFormats.dayColors(events, month.atDay(1),
-                month.atEndOfMonth().plusDays(1), day.zone, accent);
-        }
-        if (span == BuiltinWidgetSpan.FOUR_BY_ONE) {
-            stripMarks = CalendarWidgetFormats.dayColors(day.events, stripStart,
-                stripStart.plusDays(14), day.zone, accent);
-        }
-        CalendarLayoutPlanner.Content content = new CalendarLayoutPlanner.Content(day.permitted,
-            day.loaded, CalendarWidgetFormats.weekdayShort(day.today.getDayOfWeek(), day.locale),
-            Integer.toString(day.today.getDayOfMonth()), today, lead, dots.size(), leadDot,
-            tomorrow, monthView, shape, stripLetters);
-        return new Drawing(day, content, remaining, tomorrowFirst, month, first, monthMarks,
-            stripStart, stripMarks, names, letters);
+        int weeks = design == CalendarDesign.WEEK ? 1 : CalendarDays.WEEKS;
+        LocalDate from = whole ? month.atDay(1) : weekStart;
+        LocalDate until = whole ? month.atEndOfMonth().plusDays(1) : weekStart.plusDays(weeks * 7L);
+        Map<LocalDate, int[]> marks = design.marksDays()
+            ? CalendarWidgetFormats.dayMarks(day.events, from, until, day.zone, style().primary,
+                CalendarDays.MARKS_MAX) : Collections.<LocalDate, int[]>emptyMap();
+        return whole ? CalendarDays.month(month, first, day.today, marks)
+            : CalendarDays.weeks(weekStart, weeks, day.today, marks);
     }
 
     /** Everything on the card that moves with the clock; a tick that leaves it alone draws nothing. */
     @NonNull private String signature(@NonNull CalendarWidgetSupport.Day day) {
-        boolean relative = span() == BuiltinWidgetSpan.TWO_BY_ONE
-            || span() == BuiltinWidgetSpan.FOUR_BY_ONE || span() == BuiltinWidgetSpan.FOUR_BY_TWO;
         StringBuilder out = new StringBuilder();
         out.append(day.today).append('|').append(day.permitted).append(day.loaded)
             .append('|').append(day.todays.size());
@@ -287,12 +306,11 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         for (CalendarEvent event : day.remaining) {
             if (count++ == CalendarLayoutPlanner.ROWS_MAX) break;
             out.append('|').append(event.id).append('@').append(event.startMs)
-                .append(day.slot(event));
-            if (relative) out.append(day.relative(event));
+                .append(day.slot(event)).append(day.relative(event));
         }
         if (day.remaining.isEmpty() && day.tomorrowFirst != null) {
             out.append("|t").append(day.tomorrowFirst.id).append('@')
-                .append(day.tomorrowFirst.startMs);
+                .append(day.tomorrowFirst.startMs).append(day.relative(day.tomorrowFirst));
         }
         return out.toString();
     }
@@ -302,6 +320,7 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         Context context = getContext();
         String date = day.date("EEEEdMMMM");
         if (!day.permitted) {
+            if (!drawing.content.design.showsEvents()) return date;
             return context.getString(R.string.bw_calendar_cd_agenda, date,
                 context.getString(R.string.bw_calendar_cd_access));
         }
@@ -322,18 +341,11 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         return context.getString(R.string.bw_calendar_cd_agenda, date, state);
     }
 
-    @NonNull private static DayOfWeek firstDayOfWeek() {
-        return CalendarWidgetFormats.firstDayOfWeek(java.util.Calendar.getInstance().getFirstDayOfWeek());
-    }
-
     @NonNull private CalendarLayoutPlanner.Words words() {
         Context context = getContext();
         return new CalendarLayoutPlanner.Words() {
             @NonNull @Override public String today() {
                 return context.getString(R.string.bw_calendar_today);
-            }
-            @NonNull @Override public String nextUp() {
-                return context.getString(R.string.bw_calendar_next_up);
             }
             @NonNull @Override public String nothingElseToday() {
                 return context.getString(R.string.bw_calendar_nothing_else_today);
@@ -355,49 +367,124 @@ public class CalendarWidgetView extends BuiltinWidgetView {
 
     // ----- the plan's views -----------------------------------------------------------------
 
+    /** A view the widget draws into a FACE part's box, and how it takes the colours of its ground. */
+    private static final class Face {
+        @NonNull final View view;
+        @NonNull final Consumer<CalendarInk> dress;
+        /** Whether it is laid out over the whole card, its box in its own hands. */
+        boolean wholeCard;
+
+        Face(@NonNull View view, @NonNull Consumer<CalendarInk> dress) {
+            this.view = view; this.dress = dress;
+        }
+    }
+
     /** The view drawn under the text in a FACE part's box, or null for none. */
-    @Nullable private View face(@NonNull Part part, @NonNull Drawing drawing,
-                                @NonNull CalendarLayoutPlanner.Result result) {
+    @Nullable private Face face(@NonNull Part part, @NonNull Drawing drawing,
+                                @NonNull CalendarLayoutPlanner.Result result,
+                                @NonNull CalendarInk ink) {
         BuiltinWidgetStyle style = style();
+        Context context = getContext();
         String id = part.id;
+        float round = Math.min(part.box.width, part.box.height) * style.density / 2f;
         if (id.startsWith(CalendarLayoutPlanner.DOT)) {
-            int index = index(id, 1);
-            boolean lead = index >= 0 && index == drawing.content.leadDot;
-            return shape(GradientDrawable.OVAL, lead ? style.primary : style.outline, 0f);
+            boolean lead = index(id, 1) == drawing.content.leadDot;
+            return shape(round, colours -> lead ? style.primary : style.outline);
         }
-        if (id.equals(CalendarLayoutPlanner.NEXT_DISC)) {
-            return shape(GradientDrawable.OVAL, style.primaryContainer, 0f);
+        if (id.equals(CalendarLayoutPlanner.NEXT_DISC) || id.endsWith(".chip")) {
+            return shape(round, colours -> style.primaryContainer);
         }
-        if (id.endsWith(".chip")) {
-            return shape(GradientDrawable.RECTANGLE, style.primaryContainer,
-                part.box.height * style.density / 2f);
+        if (id.equals(CalendarLayoutPlanner.LINE) || id.equals(CalendarLayoutPlanner.DIVIDER)) {
+            return shape(round, colours -> colours.line);
         }
-        if (id.equals(CalendarLayoutPlanner.MONTH) && result.month != null) {
-            CalendarMonthGridView grid = new CalendarMonthGridView(getContext(), style);
-            grid.set(result.month, drawing.month, drawing.day.today, drawing.first,
-                drawing.monthMarks, drawing.names, drawing.letters);
-            return grid;
+        if (id.endsWith(".bar")) {
+            CalendarEvent event = drawing.today.get(index(id, 1));
+            return shape(round, colours ->
+                colours.mark(CalendarWidgetSupport.colorOf(event, style.primary)));
         }
-        if (id.equals(CalendarLayoutPlanner.STRIP) && result.strip != null) {
-            CalendarWeekStripView strip = ui().followCorner(
-                new CalendarWeekStripView(getContext(), style, corner()));
-            strip.set(result.strip, drawing.stripStart, drawing.day.today,
-                drawing.content.permitted ? drawing.stripMarks : null,
-                drawing.content.stripLetters);
-            return strip;
+        if (id.equals(CalendarLayoutPlanner.MONTH) && result.grid != null) {
+            return grid(result.grid, result.design, drawing, ink);
+        }
+        if (id.equals(CalendarLayoutPlanner.DOTS) && result.dots != null) {
+            CalendarDotsView dots = new CalendarDotsView(context, style, ink, result.dots,
+                drawing.days);
+            return new Face(dots, dots::dress);
+        }
+        if (id.equals(CalendarLayoutPlanner.WEEK) && result.week != null) {
+            CalendarLayoutPlanner.MonthShape names = drawing.content.month;
+            CalendarWeekView week = ui().followCorner(new CalendarWeekView(context, style, ink,
+                corner(), result.week, drawing.days,
+                result.week.shortNames ? names.names : names.letters, result.plan.fontScale));
+            return new Face(week, week::dress);
+        }
+        if (id.equals(CalendarLayoutPlanner.NAME)) {
+            String name = drawing.content.names.month;
+            CalendarNumberView month = new CalendarNumberView(context, name,
+                CalendarTypefaces.serifFor(context, name), false, false, null);
+            return new Face(month, colours -> month.dress(colours.strong));
+        }
+        if (id.equals(CalendarLayoutPlanner.NUMBER) && result.number != null) {
+            return number(result, drawing.content.names.date);
         }
         return null;
     }
 
-    @NonNull private View shape(int shape, int color, float radiusPx) {
+    @NonNull private Face grid(@NonNull CalendarLayoutPlanner.Grid plan,
+                               @NonNull CalendarDesign design, @NonNull Drawing drawing,
+                               @NonNull CalendarInk ink) {
+        CalendarGridView grid = ui().followCorner(new CalendarGridView(getContext(), style(), ink,
+            corner()));
+        CalendarLayoutPlanner.MonthShape month = drawing.content.month;
+        String[] names = plan.shortNames ? month.names : month.letters;
+        if (design == CalendarDesign.WEEKS) {
+            // The almanac's room may only be enough for the five weeks, from days it did not read.
+            List<CalendarDays.Day> days = drawing.content.design == design ? drawing.days
+                : days(drawing.day, design, drawing.weekStart, YearMonth.from(drawing.day.today),
+                    drawing.weekStart.getDayOfWeek());
+            grid.set(plan, days, CalendarGridView.TodayShape.CELL, false, names);
+            grid.setWeeks((int) java.time.temporal.ChronoUnit.DAYS.between(drawing.weekStart,
+                drawing.day.today), turns(days, drawing.day));
+        } else {
+            boolean almanac = design == CalendarDesign.ALMANAC;
+            grid.set(plan, drawing.days, almanac ? CalendarGridView.TodayShape.DISC
+                : CalendarGridView.TodayShape.FLOWER, almanac, names);
+        }
+        return new Face(grid, grid::dress);
+    }
+
+    /** Per cell of {@code days} that opens a month, what it is called there: "Jan 1". */
+    @NonNull private static Map<Integer, String> turns(@NonNull List<CalendarDays.Day> days,
+                                                       @NonNull CalendarWidgetSupport.Day day) {
+        Map<Integer, String> turns = new HashMap<>();
+        for (int cell : CalendarDays.turns(days)) {
+            turns.put(cell, CalendarWidgetSupport.date(days.get(cell).date, "MMMd", day.locale,
+                day.zone));
+        }
+        return turns;
+    }
+
+    /** Today's date, large: off the card's corner alone, or whole beside the month or the day. */
+    @NonNull private Face number(@NonNull CalendarLayoutPlanner.Result result, @NonNull String date) {
+        Context context = getContext();
+        boolean alone = result.design == CalendarDesign.DATE;
+        boolean day = result.design == CalendarDesign.DAY;
+        android.graphics.Typeface face = day && style().monoNumerals() ? style().monoMedium
+            : CalendarTypefaces.of(context, alone ? CalendarTypefaces.Face.CONDENSED
+                : day ? CalendarTypefaces.Face.ROUNDED : CalendarTypefaces.Face.SERIF);
+        CalendarNumberView number = new CalendarNumberView(context, date, face, true, alone,
+            alone ? result.number : null);
+        Face made = new Face(number, colours -> number.dress(day ? colours.strong : colours.accent));
+        made.wholeCard = alone;
+        return made;
+    }
+
+    @NonNull private Face shape(float radiusPx, @NonNull ToIntFunction<CalendarInk> colour) {
         GradientDrawable fill = new GradientDrawable();
-        fill.setShape(shape);
-        fill.setColor(color);
-        if (radiusPx > 0f) fill.setCornerRadius(radiusPx);
+        fill.setCornerRadius(radiusPx);
         View view = new View(getContext());
         view.setBackground(fill);
         view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return view;
+        return new Face(view, colours -> fill.setColor(colour.applyAsInt(colours)));
     }
 
     /** The transparent, rippling, accessible target over a TOUCH part, or null for none. */
@@ -411,18 +498,6 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         if (id.equals(CalendarLayoutPlanner.ALLOW_TOUCH)) {
             action = () -> services.host().requestCalendarPermission();
             description = context.getString(R.string.bw_calendar_allow_access);
-        } else if (id.equals(CalendarLayoutPlanner.STEP_PREV + ".touch")) {
-            action = () -> stepMonth(-1);
-            description = context.getString(R.string.bw_calendar_previous_month);
-        } else if (id.equals(CalendarLayoutPlanner.STEP_NEXT + ".touch")) {
-            action = () -> stepMonth(1);
-            description = context.getString(R.string.bw_calendar_next_month);
-        } else if (id.equals(CalendarLayoutPlanner.MONTH_TITLE_TOUCH)) {
-            action = () -> {
-                anchor = null;
-                populate();
-            };
-            description = context.getString(R.string.bw_calendar_this_month);
         } else if (id.equals(CalendarLayoutPlanner.NEXT_TOUCH)) {
             event = drawing.lead() != null ? drawing.lead() : drawing.tomorrow;
         } else if (id.equals(CalendarLayoutPlanner.TOMORROW + "touch")) {
@@ -482,11 +557,16 @@ public class CalendarWidgetView extends BuiltinWidgetView {
         @Nullable private CalendarLayoutPlanner.Result synced;
         private final List<View> placed = new ArrayList<>();
         private final List<Part> placedParts = new ArrayList<>();
+        private final List<Face> faces = new ArrayList<>();
+        /** The ground the faces were last dressed for. */
+        private int ground;
 
         CalendarCard(@NonNull Context context, @NonNull Drawing drawing,
                      @NonNull ResultPlanner planner) {
             super(context);
             this.drawing = drawing;
+            // Today's shape at the edge of a grid reaches past it, into the card's inset.
+            setClipChildren(false);
             planView = new WidgetPlanView(context, style(), (w, h, measure) -> {
                 CalendarLayoutPlanner.Result result = planner.plan(w, h, measure);
                 latest = result;
@@ -507,12 +587,19 @@ public class CalendarWidgetView extends BuiltinWidgetView {
                 for (View view : placed) removeViewInLayout(view);
                 placed.clear();
                 placedParts.clear();
+                faces.clear();
+                ground = groundSurface();
+                CalendarInk ink = CalendarInk.of(style(), ground);
                 int under = 0;
                 for (Part part : result.plan.parts) {
                     View view;
                     int at;
                     if (part.type == WidgetLayoutPlan.Type.FACE) {
-                        view = face(part, drawing, result);
+                        Face face = face(part, drawing, result, ink);
+                        if (face == null) continue;
+                        face.dress.accept(ink);
+                        faces.add(face);
+                        view = face.view;
                         at = under;
                     } else if (part.type == WidgetLayoutPlan.Type.TOUCH) {
                         view = target(part, drawing);
@@ -530,7 +617,8 @@ public class CalendarWidgetView extends BuiltinWidgetView {
             float density = getResources().getDisplayMetrics().density;
             boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
             for (int i = 0; i < placed.size(); i++) {
-                WidgetLayoutPlan.Box box = placedParts.get(i).box;
+                WidgetLayoutPlan.Box box = wholeCard(placed.get(i)) ? result.plan.card
+                    : placedParts.get(i).box;
                 int l = clamp(Math.round(box.left * density), width);
                 int r = clamp(Math.round(box.right() * density), width);
                 int t = clamp(Math.round(box.top * density), height);
@@ -545,6 +633,19 @@ public class CalendarWidgetView extends BuiltinWidgetView {
                     MeasureSpec.makeMeasureSpec(b - t, MeasureSpec.EXACTLY));
                 view.layout(l, t, r, b);
             }
+        }
+
+        private boolean wholeCard(@NonNull View view) {
+            for (Face face : faces) if (face.view == view) return face.wholeCard;
+            return false;
+        }
+
+        /** The faces in the colours of the ground as it is now, where it moved. */
+        void dress() {
+            if (groundSurface() == ground) return;
+            ground = groundSurface();
+            CalendarInk ink = CalendarInk.of(style(), ground);
+            for (Face face : faces) face.dress.accept(ink);
         }
 
         private int clamp(int value, int max) { return Math.max(0, Math.min(max, value)); }

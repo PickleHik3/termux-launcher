@@ -127,12 +127,6 @@ public final class AgentStatus {
         return folded;
     }
 
-    @NonNull
-    public AgentStatus withState(@NonNull State state, @NonNull Source source, long atUptimeMs) {
-        return state == this.state && source == this.source ? this
-            : new AgentStatus(agent, state, source, atUptimeMs);
-    }
-
     @Override
     public boolean equals(@Nullable Object other) {
         if (this == other) return true;

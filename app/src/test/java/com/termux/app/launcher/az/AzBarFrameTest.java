@@ -158,64 +158,6 @@ public class AzBarFrameTest {
     }
 
     @Test
-    public void theStripLandsBesideTheBarOnEveryEdge() {
-        // The strip is laid out in the canonical frame from the bar's rectangle; where it ends up
-        // on screen is the transform's business. 40px of icons, 12px clear of the letters.
-        Bounds[] screenBars = {
-            new Bounds(0f, H - 80f, W, H),
-            new Bounds(0f, 0f, W, 80f),
-            new Bounds(0f, 0f, 80f, H),
-            new Bounds(W - 80f, 0f, W, H),
-        };
-        Edge[] edges = {Edge.BOTTOM, Edge.TOP, Edge.LEFT, Edge.RIGHT};
-        for (int i = 0; i < edges.length; i++) {
-            AzBarFrame frame = frame(edges[i]);
-            Bounds bar = frame.toCanonical(screenBars[i]);
-            Bounds strip = frame.toScreen(new Bounds(200f, bar.top - 12f - 40f, 600f, bar.top - 12f));
-            switch (edges[i]) {
-                case BOTTOM:
-                    assertEquals(H - 80f - 12f, strip.bottom, EPS);
-                    break;
-                case TOP:
-                    assertEquals(80f + 12f, strip.top, EPS);
-                    break;
-                case LEFT:
-                    assertEquals(80f + 12f, strip.left, EPS);
-                    break;
-                case RIGHT:
-                default:
-                    assertEquals(W - 80f - 12f, strip.right, EPS);
-                    break;
-            }
-        }
-    }
-
-    @Test
-    public void pagingLeftAndRightBecomesUpAndDownOnASideBar() {
-        // AzFloatingStripPolicy.edgeAt reads canonical x, so the "left" end of a strip is the end
-        // a thumb reaches by sliding up a side bar's column and the "right" end by sliding down.
-        Bounds canonicalStrip = new Bounds(400f, 1000f, 900f, 1110f);
-        AzBarFrame left = frame(Edge.LEFT);
-        Bounds onScreen = left.toScreen(canonicalStrip);
-        // Canonical x is screen y for a column, so the low-x (paging-left) end is the top one.
-        assertEquals(400f, onScreen.top, EPS);
-        assertEquals(900f, onScreen.bottom, EPS);
-        assertEquals(400f, left.canonicalX(onScreen.left, onScreen.top), EPS);
-        assertEquals(900f, left.canonicalX(onScreen.left, onScreen.bottom), EPS);
-
-        AzBarFrame right = frame(Edge.RIGHT);
-        Bounds onRight = right.toScreen(canonicalStrip);
-        assertEquals(400f, onRight.top, EPS);
-        assertEquals(900f, onRight.bottom, EPS);
-
-        // A horizontal bar keeps left and right where they are.
-        AzBarFrame top = frame(Edge.TOP);
-        Bounds onTop = top.toScreen(canonicalStrip);
-        assertEquals(400f, onTop.left, EPS);
-        assertEquals(900f, onTop.right, EPS);
-    }
-
-    @Test
     public void aFrameBuiltOnAViewsOwnBoxMapsLocalTouchesToo() {
         // The row view maps its own touch points with a frame built on its own width and height:
         // "along" is the letters' axis and "away" is measured from the face the strip is on.

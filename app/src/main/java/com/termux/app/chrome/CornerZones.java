@@ -3,9 +3,6 @@ package com.termux.app.chrome;
 import android.graphics.RectF;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
-import java.util.List;
 
 /**
  * The four squares a frame keeps for itself. Every frame on the wall — the Widgets page, the
@@ -125,51 +122,4 @@ public final class CornerZones {
         return left ? BOTTOM_LEFT : BOTTOM_RIGHT;
     }
 
-    /** Which frame's corner a touch landed in, when several frames are laid out side by side. */
-    public static final class Hit {
-        /** The frame's index in the list it was picked from. */
-        public final int index;
-        /** Its corner, one of the constants above. */
-        public final int corner;
-
-        Hit(int index, int corner) {
-            this.index = index;
-            this.corner = corner;
-        }
-    }
-
-    /**
-     * The frame whose corner a touch landed in, or null when it landed on none of them.
-     *
-     * <p>A frame that actually contains the point wins over one that only reaches it across the
-     * slop; among equals the {@code preferredIndex} frame wins, and otherwise the nearest corner
-     * does. That order is what keeps the first pane of a split as reachable as every pane created
-     * after it: the empty pixels in a shared divider would otherwise always resolve to the
-     * newcomer.
-     */
-    @Nullable
-    public static Hit pick(@NonNull List<RectF> frames, int preferredIndex, float x, float y,
-                           float sizePx, float slopPx) {
-        Hit contained = null;
-        Hit preferred = null;
-        Hit nearest = null;
-        float nearestDistance = Float.MAX_VALUE;
-        for (int i = 0; i < frames.size(); i++) {
-            RectF rect = frames.get(i);
-            if (rect == null) continue;
-            int corner = cornerAt(x, y, rect, sizePx, slopPx);
-            if (corner == NONE) continue;
-            if (contained == null && rect.contains(x, y)) contained = new Hit(i, corner);
-            if (preferred == null && i == preferredIndex) preferred = new Hit(i, corner);
-            float dx = x - (isLeft(corner) ? rect.left : rect.right);
-            float dy = y - (isTop(corner) ? rect.top : rect.bottom);
-            float distance = dx * dx + dy * dy;
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearest = new Hit(i, corner);
-            }
-        }
-        if (contained != null) return contained;
-        return preferred != null ? preferred : nearest;
-    }
 }

@@ -62,7 +62,7 @@ public class PageKeyboardRideTest {
     @Test
     public void aPageEndingAboveTheBarIsNotCutAndNoLayoutIsNotCut() {
         assertEquals(0, PageKeyboardRide.cutPx(UP_TOP, DOWN_TOP));
-        assertEquals(0, PageKeyboardRide.cutPx(-1, UP_TOP));
+        assertEquals(0, PageKeyboardRide.cutPx(PageKeyboardRide.NOT_LAID_OUT, UP_TOP));
         assertEquals(0, PageKeyboardRide.cutPx(FLOOR, Float.NaN));
     }
 }

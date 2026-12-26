@@ -1,12 +1,8 @@
 package com.termux.app.launcher.items;
 
-import com.termux.app.controlbar.DeckPins;
-import com.termux.app.launcher.data.LauncherFolderMutator;
-import com.termux.app.launcher.folder.FolderDragOrder;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
-import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.launcher.widget.HomeFolderPolicy;
 import com.termux.app.launcher.widget.LauncherWidgetRecord.FolderApp;
 
@@ -199,13 +195,6 @@ public class ItemRulesTest {
         // Home
         assertTrue(HomeFolderPolicy.merge(new FolderApp(a, "A"), new FolderApp(b, "B"), "F") != null);
         assertNull(HomeFolderPolicy.merge(new FolderApp(a, "A"), new FolderApp(a, "A"), "F"));
-        // the dock
-        assertTrue(DeckPins.canMerge(new PinnedAppItem(b), new PinnedAppItem(a)));
-        assertFalse(DeckPins.canMerge(new PinnedAppItem(a), new PinnedAppItem(a)));
-        PinnedFolderItem holding = new PinnedFolderItem("f", "F");
-        holding.apps.add(new PinnedAppItem(a));
-        assertFalse(DeckPins.canMerge(holding, new PinnedAppItem(a)));
-        assertTrue(DeckPins.canMerge(holding, new PinnedAppItem(b)));
         // the model: the same answers
         ItemSnapshot s = snapshot();
         assertMerge(ItemRules.MergeKind.CREATE_FOLDER, ItemRules.canMerge(s, HOME_APP, DOCK_APP, CAPS));
@@ -214,11 +203,10 @@ public class ItemRulesTest {
 
     /**
      * The developer's decision (2026-12-02): a new folder's order is the target first, the app
-     * dropped onto it second, on Home ({@code HomeFolderPolicy.merge}), on the dock
-     * ({@code DeckPins.merge}) and in the model ({@code ItemRules.mergedOrder}).
+     * dropped onto it second, on Home ({@code HomeFolderPolicy.merge}) and in the model ({@code ItemRules.mergedOrder}).
      */
     @Test
-    public void mergeOrderIsTargetFirstOnHomeTheDockAndTheModel() {
+    public void mergeOrderIsTargetFirstOnHomeAndTheModel() {
         AppRef dropped = ref("dropped");
         AppRef target = ref("target");
 
@@ -226,13 +214,6 @@ public class ItemRulesTest {
             new FolderApp(target, "T"), "F").apps;
         assertEquals(target.stableId(), home.get(0).stableId());
         assertEquals(dropped.stableId(), home.get(1).stableId());
-
-        List<PinnedItem> stored = new ArrayList<>();
-        stored.add(new PinnedAppItem(target));
-        assertEquals(LauncherFolderMutator.AppendResult.APPLIED,
-            DeckPins.merge(stored, target.stableId(), new PinnedAppItem(dropped), "new", "F"));
-        PinnedFolderItem dock = (PinnedFolderItem) stored.get(0);
-        assertEquals(target.stableId(), dock.apps.get(0).appRef.stableId());
 
         assertEquals(Arrays.asList("target", "dropped"), ItemRules.mergedOrder("dropped", "target"));
     }
@@ -251,28 +232,6 @@ public class ItemRulesTest {
         assertEquals(HomeFolderPolicy.MAX_APPS, ItemRules.folderCapacity(home(0, 0, 1, 1), CAPS));
         assertEquals(PinnedFolderItem.MAX_APPS, ItemRules.folderCapacity(new Place.Dock(0), CAPS));
         assertEquals(PinnedFolderItem.MAX_APPS, ItemRules.folderCapacity(Place.DrawerOnly.INSTANCE, CAPS));
-    }
-
-    /** Member order: Home's move and the dock's drag order give the same list for every pair. */
-    @Test
-    public void oldRulesAgreeOnMemberOrder() {
-        List<String> start = Arrays.asList("a", "b", "c", "d", "e");
-        for (int from = -1; from <= start.size(); from++) {
-            for (int to = -1; to <= start.size(); to++) {
-                List<FolderApp> home = new ArrayList<>();
-                for (String name : start) home.add(new FolderApp(ref(name), name));
-                List<FolderApp> homeMoved = HomeFolderPolicy.move(home, from, to);
-                List<String> dock = new ArrayList<>(start);
-                FolderDragOrder.move(dock, from, to);
-                List<String> model = new ArrayList<>(start);
-                ItemRules.reorder(model, from, to);
-
-                List<String> homeNames = new ArrayList<>();
-                for (FolderApp app : homeMoved) homeNames.add(app.label);
-                assertEquals("from " + from + " to " + to, dock, homeNames);
-                assertEquals("from " + from + " to " + to, dock, model);
-            }
-        }
     }
 
     // ---- helpers -----------------------------------------------------------------------------------

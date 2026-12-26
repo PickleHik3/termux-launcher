@@ -81,7 +81,15 @@ public final class DockIconCache {
         default LauncherIconStore.Artwork artworkDetailed(@NonNull LauncherAppEntry entry) {
             return LauncherIconStore.Artwork.kept(artwork(entry));
         }
+
+        /** Whether the artwork is grey, so a mark drawn onto it is too. By default not. */
+        default boolean monochrome() {
+            return false;
+        }
     }
+
+    /** The front tile of the clone badge. */
+    private static final int CLONE_TILE = 0xFF5B6CFF;
 
     @NonNull private final Resources resources;
     @NonNull private final DefaultIconSource defaultIconSource;
@@ -183,7 +191,8 @@ public final class DockIconCache {
     /**
      * The cache key for one render. Pure, so the identity rules can be tested without a cache:
      * the pipeline version, the badge and the pack treatment all change what the pixels look
-     * like, and {@code iconPackIdentity} says which pack produced them.
+     * like, {@code iconPackIdentity} says which pack produced them, and the entry's
+     * {@link LauncherAppEntry#artworkId} which version of the app.
      *
      * <p>{@code entry.iconPackArtwork} stays in the key beside the identity rather than being
      * replaced by it: it is not "which pack" but "was this app's artwork treated at all", and it
@@ -210,7 +219,7 @@ public final class DockIconCache {
                 : "")
             + (entry.iconPackArtwork ? "p" : "")
             + "[" + (iconPackIdentity == null ? "" : iconPackIdentity) + "]"
-            + entry.appRef.stableId() + "@" + sizePx;
+            + entry.artworkId() + "@" + sizePx;
     }
 
     /**
@@ -436,7 +445,8 @@ public final class DockIconCache {
         float corner = tile * 0.22f;
         canvas.drawRoundRect(cx - tile * 0.58f, cy - tile * 0.58f,
             cx + tile * 0.22f, cy + tile * 0.22f, corner, corner, paint);
-        paint.setColor(0xFF5B6CFF);
+        boolean grey = artworkSource != null && artworkSource.monochrome();
+        paint.setColor(grey ? GreyArtwork.of(CLONE_TILE) : CLONE_TILE);
         canvas.drawRoundRect(cx - tile * 0.20f, cy - tile * 0.20f,
             cx + tile * 0.60f, cy + tile * 0.60f, corner, corner, paint);
     }

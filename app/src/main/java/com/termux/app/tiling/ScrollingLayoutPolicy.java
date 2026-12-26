@@ -15,9 +15,6 @@ import java.util.List;
  */
 public final class ScrollingLayoutPolicy {
 
-    /** The focused pane of a Workspace with no panes. */
-    public static final long NO_PANE = -1;
-
     private ScrollingLayoutPolicy() {}
 
     /** The room the panes stand in: its size, the gap between panes, and the screen's orientation. */
@@ -72,6 +69,13 @@ public final class ScrollingLayoutPolicy {
         Layout(List<Placement> placements, float stripWidth) {
             this.placements = Collections.unmodifiableList(placements);
             this.stripWidth = stripWidth;
+        }
+
+        /** This one and pane {@code paneId} at a place of its own, in no window of the row. */
+        public Layout with(long paneId, float left, float top, float right, float bottom) {
+            List<Placement> all = new ArrayList<>(placements);
+            all.add(new Placement(paneId, -1, 0, left, top, right, bottom));
+            return new Layout(all, stripWidth);
         }
 
         /**

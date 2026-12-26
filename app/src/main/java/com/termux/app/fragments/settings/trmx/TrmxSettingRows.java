@@ -111,22 +111,14 @@ final class TrmxSettingRows {
         row.setPersistent(false);
         row.setTitle(item.titleRes);
         if (item.summaryRes != 0) row.setSummary(item.summaryRes);
-        if (item.page.endsWith("KeyboardLayoutEditorFragment")) {
-            // The editor on the launcher layout (it opens only with the layout named); saving it
-            // makes it the one in use, nothing before.
+        if (TrmxSettingsTree.isLayoutEditor(item.page)) {
             row.setOnPreferenceClickListener(clicked -> {
                 Context host = context;
                 while (host instanceof android.content.ContextWrapper
                     && !(host instanceof com.termux.app.activities.SettingsActivity))
                     host = ((android.content.ContextWrapper) host).getBaseContext();
-                if (host instanceof com.termux.app.activities.SettingsActivity) {
-                    android.os.Bundle args = new android.os.Bundle();
-                    args.putString(com.termux.app.fragments.settings.termux
-                        .KeyboardLayoutEditorFragment.ARG_LAYOUT_ID, "main");
-                    ((com.termux.app.activities.SettingsActivity) host).openScreen(
-                        com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.class,
-                        item.titleRes, args);
-                }
+                if (host instanceof com.termux.app.activities.SettingsActivity)
+                    TrmxSettingsNavigator.openLayoutEditor((com.termux.app.activities.SettingsActivity) host, item.titleRes);
                 return true;
             });
         } else {
@@ -143,8 +135,8 @@ final class TrmxSettingRows {
         row.setPersistent(false);
         row.setTitle(item.titleRes);
         if (item.summaryRes != 0) row.setSummary(item.summaryRes);
-        // The pencil marks a row that leaves Settings for edit mode (#508).
-        row.setIcon(R.drawable.ic_ms_edit);
+        // The pencil at the row's end marks a row that leaves Settings for edit mode (#508);
+        // SettingsLayoutUtils puts it there by the card key.
         String card = item.page;
         row.setOnPreferenceClickListener(clicked -> {
             if (card != null) context.startActivity(com.termux.app.fragments.settings.termux
@@ -166,6 +158,11 @@ final class TrmxSettingRows {
             row.setOnPreferenceClickListener(clicked -> {
                 context.startActivity(com.termux.app.fragments.settings.termux
                     .SettingsEditorDoors.dockEditorIntent(context));
+                return true;
+            });
+        } else if (TrmxSettingsTree.ACTION_HOME_APP.equals(item.page)) {
+            row.setOnPreferenceClickListener(clicked -> {
+                com.termux.app.HomeAppChooser.open(context);
                 return true;
             });
         } else if (TrmxSettingsTree.ACTION_RESET_USAGE_RANKING.equals(item.page)) {
@@ -202,7 +199,7 @@ final class TrmxSettingRows {
             Preference leader = new Preference(context);
             leader.setKey(declaration.id);
             leader.setPersistent(false);
-            leader.setTitle(declaration.title);
+            leader.setTitle(TrmxSettingWords.name(context, declaration));
             LeaderRow.bind(context, leader);
             return leader;
         }
@@ -210,13 +207,7 @@ final class TrmxSettingRows {
         switch (declaration.kind) {
             case BOOLEAN: {
                 SwitchPreferenceCompat toggle = new SwitchPreferenceCompat(context);
-                TrmxSwitchSummaries.Pair says = TrmxSwitchSummaries.of(declaration.id);
-                if (says != null) {
-                    toggle.setSummaryOn(says.on);
-                    toggle.setSummaryOff(says.off);
-                } else {
-                    toggle.setSummary(declaration.summary);
-                }
+                toggle.setSummary(TrmxSettingWords.line(context, declaration));
                 row = toggle;
                 break;
             }
@@ -231,7 +222,7 @@ final class TrmxSettingRows {
                     ListPreference list = new ListPreference(context);
                     list.setEntries(labels);
                     list.setEntryValues(values);
-                    list.setDialogTitle(declaration.title);
+                    list.setDialogTitle(TrmxSettingWords.name(context, declaration));
                     list.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
                     row = list;
                 }
@@ -242,14 +233,14 @@ final class TrmxSettingRows {
                 slider.setMin(declaration.min);
                 slider.setMax(declaration.max);
                 slider.setShowValue(true);
-                slider.setSummary(declaration.summary);
+                slider.setSummary(TrmxSettingWords.line(context, declaration));
                 row = slider;
                 break;
             }
             case TEXT: {
                 EditTextPreference text = new EditTextPreference(context);
-                text.setSummary(declaration.summary);
-                text.setDialogTitle(declaration.title);
+                text.setSummary(TrmxSettingWords.line(context, declaration));
+                text.setDialogTitle(TrmxSettingWords.name(context, declaration));
                 // The setting may keep something other than what was typed (a blank entry is
                 // stored as the default): once the entry is saved, the row reads it back.
                 text.setOnPreferenceChangeListener((preference, value) -> {
@@ -270,7 +261,7 @@ final class TrmxSettingRows {
                 return null;
         }
         row.setKey(declaration.id);
-        row.setTitle(declaration.title);
+        row.setTitle(TrmxSettingWords.name(context, declaration));
         row.setDefaultValue(declaration.kind == SettingDeclaration.Kind.INTEGER
             ? (Object) declaration.defaultInt
             : declaration.kind == SettingDeclaration.Kind.BOOLEAN

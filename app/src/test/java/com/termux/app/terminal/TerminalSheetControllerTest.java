@@ -14,7 +14,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -133,23 +132,6 @@ public class TerminalSheetControllerTest {
         assertEquals(1, sheet.depth());
         assertSame(under, sheet.topCard());
         assertEquals(1, dismissed[0]);
-    }
-
-    /**
-     * The route back actually travels on a device: KEYCODE_BACK is claimed in the key channel and
-     * {@code onBackPressed()} never runs. Both routes have to pop exactly one card.
-     */
-    @Test
-    public void aBackKeystrokeAlsoClosesTheTopSheetOnly() {
-        TermuxActivity activity = laidOutActivity();
-        TerminalSheetController sheet = activity.getTerminalSheetController();
-        sheet.show("Load workspace", new TextView(activity));
-        sheet.show("Delete “work”?", new TextView(activity));
-
-        assertTrue(activity.handleTerminalSheetKey(KeyEvent.KEYCODE_BACK,
-            new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)));
-
-        assertEquals(1, sheet.depth());
     }
 
     /** The palette keeps the slot above the plane, so the sheet can never swallow its escape. */
@@ -303,6 +285,63 @@ public class TerminalSheetControllerTest {
         assertEquals(Gravity.BOTTOM | Gravity.LEFT, card.gravity);
     }
 
+    /** Android's keyboard carries the Dock past it: the panel standing on the Dock goes along, a card does not. */
+    @Test
+    public void aFootPanelRidesWithTheDock() {
+        FakeSheetHost host = new FakeSheetHost();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        ViewGroup stack = host.findView(R.id.terminal_sheet_stack);
+
+        sheet.show("", new TextView(host.context()), false, null, null, false,
+            TerminalSheetController.Placement.terminalFoot());
+        host.layout();
+        sheet.rideFoot(120f);
+        assertEquals(-120f, stack.getTranslationY(), 0f);
+        sheet.rideFoot(0f);
+        assertEquals(0f, stack.getTranslationY(), 0f);
+
+        host = new FakeSheetHost();
+        sheet = new TerminalSheetController(host);
+        sheet.show("Name", new TextView(host.context()));
+        sheet.rideFoot(120f);
+        assertEquals("a card keeps its place", 0f,
+            host.findView(R.id.terminal_sheet_stack).getTranslationY(), 0f);
+    }
+
+    /** As Android's keyboard went, the search strip was drawn over the Dock's buttons for a frame. */
+    @Test
+    public void aFootPanelIsDrawnAtTheTerminalsNewFootBeforeItIsLaidOutThere() {
+        FakeSheetHost host = new FakeSheetHost().inWindow();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        ViewGroup stack = host.findView(R.id.terminal_sheet_stack);
+        sheet.show("", new TextView(host.context()), false, null, null, false,
+            TerminalSheetController.Placement.terminalFoot());
+        host.layout();
+
+        host.terminalRect.bottom -= 63;
+        host.plane.getViewTreeObserver().dispatchOnGlobalLayout();
+        assertEquals("before the pass", host.terminalRect.bottom, stack.getBottom() + stack.getTranslationY(), 0f);
+        host.layout();
+        assertEquals("after it", host.terminalRect.bottom, stack.getBottom() + stack.getTranslationY(), 0f);
+        assertEquals(0f, stack.getTranslationY(), 0f);
+    }
+
+    /** A Dock on the side with a column for one state of the keyboard: the open search strip kept its width, across it. */
+    @Test
+    public void anOpenFootPanelTakesTheTerminalsNewWidth() {
+        FakeSheetHost host = new FakeSheetHost().inWindow();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        sheet.show("", new TextView(host.context()), false, null, null, false,
+            TerminalSheetController.Placement.terminalFoot());
+        host.layout();
+
+        host.terminalRect.set(90, 50, 330, 560);
+        host.plane.getViewTreeObserver().dispatchOnGlobalLayout();
+        host.layout();
+        assertEquals(90, sheet.topCard().getLeft());
+        assertEquals(330, sheet.topCard().getRight());
+    }
+
     /** A list panel has no height of its own to wrap, so it takes the terminal's. */
     @Test
     public void aFillHeightFootPanelTakesTheWholeTerminal() {
@@ -372,7 +411,7 @@ public class TerminalSheetControllerTest {
     @Test
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void aDrawerScrimFollowsTheTerminalCorners() {
-        FakeSheetHost host = new FakeSheetHost();
+        FakeSheetHost host = new FakeSheetHost().inWindow();
         host.terminalCornerRadiusPx = 30f;
         TerminalSheetController sheet = new TerminalSheetController(host);
 
@@ -515,6 +554,17 @@ public class TerminalSheetControllerTest {
             plane.addView(blur);
             plane.addView(stack);
             root.addView(plane);
+            layout();
+        }
+
+        /** Puts the sheet in a window, whose layouts it follows. */
+        FakeSheetHost inWindow() {
+            Robolectric.buildActivity(android.app.Activity.class).setup().get().setContentView(root);
+            layout();
+            return this;
+        }
+
+        void layout() {
             root.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
             root.layout(0, 0, 400, 800);

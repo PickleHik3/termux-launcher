@@ -4,7 +4,6 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class StatusBarStatSmootherTest {
@@ -21,7 +20,6 @@ public class StatusBarStatSmootherTest {
 
         assertTrue(cpu.offer(44, 0L));
         assertEquals(44, cpu.publishedPercent());
-        assertEquals("44%", cpu.text());
     }
 
     @Test
@@ -103,13 +101,11 @@ public class StatusBarStatSmootherTest {
     public void unchangedReading_reportsNoChangeAndHandsBackTheSameCachedText() {
         StatusBarStatSmoother cpu = StatusBarStatSmoother.forCpuPercent();
         assertTrue(cpu.offer(20, 0L));
-        String published = cpu.text();
 
         for (int i = 1; i <= 6; i++) {
             assertFalse("a steady metric must not report a change", cpu.offer(20, BAR_TICK_MS * i));
             // Identity, not equality: the caller skips all view work, and the publish path itself
             // allocates no new string either.
-            assertSame(published, cpu.text());
         }
         assertEquals(20, cpu.publishedPercent());
     }
@@ -170,7 +166,6 @@ public class StatusBarStatSmootherTest {
         memory.reset();
 
         assertEquals(StatusBarStatSmoother.UNKNOWN, memory.publishedPercent());
-        assertEquals(StatusBarStatSmoother.UNKNOWN_TEXT, memory.text());
         assertTrue(memory.offer(80, BAR_TICK_MS));
         assertEquals(80, memory.publishedPercent());
     }
@@ -180,7 +175,6 @@ public class StatusBarStatSmootherTest {
         StatusBarStatSmoother cpu = StatusBarStatSmoother.forCpuPercent();
         // /proc/stat needs two samples before a delta exists, so the very first reading is unknown.
         assertTrue(cpu.offer(StatusBarStatSmoother.UNKNOWN, 0L));
-        assertEquals(StatusBarStatSmoother.UNKNOWN_TEXT, cpu.text());
         assertFalse("a second unknown is not a change", cpu.offer(-1, BAR_TICK_MS));
 
         // The first real reading lands exactly, not half way up from a dash treated as a zero.
@@ -189,7 +183,6 @@ public class StatusBarStatSmootherTest {
 
         // Losing the reading again shows the dash at once rather than decaying towards zero.
         assertTrue(cpu.offer(-1, BAR_TICK_MS * 3));
-        assertEquals(StatusBarStatSmoother.UNKNOWN_TEXT, cpu.text());
         assertEquals(StatusBarStatSmoother.UNKNOWN, cpu.publishedPercent());
     }
 

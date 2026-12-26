@@ -356,13 +356,6 @@ public final class TaiModelProfile {
     }
 
     @NonNull
-    private static TaiModelProfile edgeGalleryThinkingProfile(List<String> accelerators, int maxTokens, double temperature,
-            int minMemoryGb, int maxContextTokens) {
-        return new TaiModelProfile(accelerators, maxTokens, 64, 0.95d, temperature, minMemoryGb,
-            SOURCE_EDGE_GALLERY_1_0_15, THINKING_TOGGLEABLE, null, null, maxContextTokens);
-    }
-
-    @NonNull
     static TaiModelProfile qwen3Thinking2507Profile() {
         return new TaiModelProfile(Arrays.asList("gpu", "cpu"), 2048, 64, 0.95d, 1.0d,
             3, SOURCE_LITERT_COMMUNITY, THINKING_ALWAYS, "<think>", "</think>");

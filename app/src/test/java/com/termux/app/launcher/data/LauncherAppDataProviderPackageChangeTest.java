@@ -1,5 +1,6 @@
 package com.termux.app.launcher.data;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -16,6 +17,7 @@ import android.os.Build;
 
 import com.termux.app.launcher.model.LauncherAppEntry;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -47,6 +49,10 @@ public class LauncherAppDataProviderPackageChangeTest {
         LauncherAppDataProvider.resetForTest();
     }
 
+    @After public void tearDown() {
+        LauncherCategoryListStore.resetForTests();
+    }
+
     @Test public void anAppInstalledAfterTheLoadIsListedOnceThePackageChangeIsRefreshed() {
         String held = "com.example.held";
         String sideloaded = "com.example.sideloaded";
@@ -59,7 +65,7 @@ public class LauncherAppDataProviderPackageChangeTest {
         assertNull("sanity: the held snapshot predates the install",
             onlyEntryFor(sideloaded, provider.getAllApps()));
 
-        provider.refreshAfterPackageChange(Collections.singleton(sideloaded));
+        provider.refreshAfterPackageChange(Collections.singleton(sideloaded), null);
         // One worker, FIFO: this returns after the refresh above has landed.
         provider.loadBlockingForTest();
 
@@ -68,6 +74,86 @@ public class LauncherAppDataProviderPackageChangeTest {
             onlyEntryFor(sideloaded, apps));
         assertSame("an untouched package keeps its entry",
             heldEntry, onlyEntryFor(held, apps));
+    }
+
+    /** What draws apps by itself, the Dock's pins among them, hears of an app that left the list too. */
+    @Test public void anAppThatLeavesTheCatalogueIsNewsToWhatDrawsIt() {
+        String gone = "com.example.gone";
+        installLauncherApp(gone, gone + ".Main");
+        installLauncherApp("com.example.held", "com.example.held.Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        provider.getAllAppsBlocking();
+        int[] told = {0};
+        LauncherAppDataProvider.IconArtworkListener listener = new LauncherAppDataProvider.IconArtworkListener() {
+            @Override public void onIconArtworkInvalidated() { }
+            @Override public void onAppIconsUpdated() { told[0]++; }
+        };
+        provider.addIconArtworkListener(listener);
+
+        Intent launcher = new Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER);
+        packages.removeResolveInfosForIntent(launcher, gone);
+        provider.refreshAsync(Collections.emptySet(), null);
+        provider.loadBlockingForTest();
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        assertNull("sanity: it left the list", onlyEntryFor(gone, provider.getAllApps()));
+        assertEquals(1, told[0]);
+    }
+
+    /** Pins read the list as it is: one emptied by a category change drew a Dock without them. */
+    @Test public void aCategoryChangeKeepsTheListForThePins() throws Exception {
+        String held = "com.example.held";
+        installLauncherApp(held, held + ".Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        LauncherAppEntry pinned = onlyEntryFor(held, provider.getAllAppsBlocking());
+
+        new LauncherCategoryEdits(context, new LauncherCategoryListStore(context),
+            new LauncherCategoryOrderStore(context), new LauncherCategoryOverrideStore(context))
+            .delete("games", provider.getAllApps());
+
+        assertNotNull(provider.findByRef(pinned.appRef));
+    }
+
+    /** Artwork picked for the old Display size has too few pixels, though the store's cap did not rise. */
+    @Test public void aNewDisplaySizeLoadsTheIconsAgain() {
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        com.termux.app.launcher.model.AppRef ref =
+            new com.termux.app.launcher.model.AppRef("com.example.held", "Main");
+        LauncherAppEntry entry = new LauncherAppEntry(ref, "Held", null);
+        provider.icons().prime(ref, new android.graphics.drawable.BitmapDrawable(context.getResources(),
+            android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888)));
+        assertNotNull("sanity: held", provider.icons().peek(entry));
+
+        provider.onDisplayScaleChanged();
+
+        assertNull(provider.icons().peek(entry));
+    }
+
+    /** The Dock redraws its pins from the list as the icons reload, and leaves out what it lacks. */
+    @Test public void aNewDisplaySizeKeepsTheAppListWhileTheIconsLoad() {
+        String held = "com.example.held";
+        installLauncherApp(held, held + ".Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        LauncherAppEntry entry = onlyEntryFor(held, provider.getAllAppsBlocking());
+
+        provider.onDisplayScaleChanged();
+
+        assertNotNull(provider.findByRef(entry.appRef));
+        provider.loadBlockingForTest();
+        assertNotNull(provider.findByRef(entry.appRef));
+    }
+
+    /** Picking an icon pack in Edit redraws the pins at once, from the same list. */
+    @Test public void aNewIconPackKeepsTheAppListWhileTheIconsLoad() {
+        String held = "com.example.held";
+        installLauncherApp(held, held + ".Main");
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        LauncherAppEntry entry = onlyEntryFor(held, provider.getAllAppsBlocking());
+
+        IconPackChoices.applyLive(context, com.termux.shared.termux.settings.preferences
+            .TermuxAppSharedPreferences.build(context, false), IconPackChoices.KEY_GLOBAL, "pack.beta");
+
+        assertNotNull(provider.findByRef(entry.appRef));
     }
 
     private void installLauncherApp(String pkg, String activity) {

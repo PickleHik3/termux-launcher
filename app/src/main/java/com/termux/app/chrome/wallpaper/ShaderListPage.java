@@ -18,6 +18,7 @@ import com.termux.R;
 import com.termux.app.chrome.scene.SceneThumbView;
 import com.termux.app.chrome.scene.ShaderExamples;
 import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.scene.ShippedShaders;
 import com.termux.app.chrome.scene.WallpaperMotion;
 
 import java.io.File;
@@ -29,7 +30,7 @@ import java.util.concurrent.Executors;
 
 /**
  * The Shader half of the wallpaper picker: the saved shaders in one sideways-scrolling row, each a
- * phone-proportioned {@link SceneThumbView} with its name under it and a border on the one in
+ * {@link SceneThumbView} (phone-proportioned, or a Photo tile's shape in edit mode's card) with its name under it and a border on the one in
  * use, then New shader beside From a photo, and Back to photo while a video or a shader is in use. Tapping a shader
  * applies it ({@link Listener#onPick}); its pencil opens the editor ({@link Listener#onOpen}). The shaders are read off the main thread.
  */
@@ -108,12 +109,14 @@ public final class ShaderListPage {
     /** Never shorter than this thumbnail, whatever the font scale leaves. */
     private static final int TILE_MIN_H_DP = 56;
     private static final int TILE_GAP_DP = 8;
+    /** The card's names, sp: full size, and the least they shrink to. */
+    private static final int NAME_MAX_SP = 12;
+    private static final int NAME_MIN_SP = 8;
     /**
      * The pencil's touch target: 48dp where the thumbnail is large enough, else at most half the
      * thumbnail each way, in its corner, so the picture's centre always applies the shader.
      */
     private static final int EDIT_DP = 48;
-    private static final int LABEL_GAP_DP = 8;
     /** The page's height before it is laid out: the picker's room under the kind row. */
     private static final int FALLBACK_ROOM_DP = 228;
 
@@ -124,7 +127,10 @@ public final class ShaderListPage {
     private final LinearLayout mGrid;
     private final HorizontalScrollView mRowScroll;
     private final MaterialButton mBack;
-    private final float mRatio;
+    private float mRatio;
+    /** In edit mode's card, which scrolls: a tile is as large as the Photo page's. */
+    private boolean mCard;
+    @Nullable private Runnable mContentChanged;
     private final List<View> mTiles = new ArrayList<>();
     /** The gallery's heading, tiles or offline line, at the row's end. */
     private final List<View> mGalleryViews = new ArrayList<>();
@@ -145,7 +151,7 @@ public final class ShaderListPage {
     private boolean mBusy;
     /** The row's offset from its leading edge, waiting for the tiles and their layout; -1 none. */
     private int mWantX = -1;
-    /** The page height the tiles were last sized for. */
+    /** The page height (in the card, its width) the tiles were last sized for. */
     private int mFitRoom = -1;
 
     public ShaderListPage(@NonNull Context context, @NonNull Listener listener) {
@@ -161,10 +167,68 @@ public final class ShaderListPage {
         mRoot.findViewById(R.id.shader_new).setOnClickListener(v -> mListener.onNew());
         mRoot.findViewById(R.id.shader_from_photo).setOnClickListener(v -> mListener.onFromPhoto());
         mBack.setOnClickListener(v -> mListener.onBackToPhoto());
+        inset(context.getResources().getDimensionPixelSize(R.dimen.settings_gutter));
         // A height that arrives or changes later resizes the tiles (posted: no layout from layout).
         mRoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b - t != mFitRoom && !mTiles.isEmpty()) v.post(this::fitTiles);
+            if ((mCard ? r - l : b - t) != mFitRoom && !mTiles.isEmpty()) v.post(this::fitTiles);
         });
+    }
+
+    /** How far the buttons and the row's first and last tiles stay from the page's sides. */
+    private void inset(int side) {
+        ViewGroup.MarginLayoutParams buttons = (ViewGroup.MarginLayoutParams)
+            mRoot.findViewById(R.id.shader_list_buttons).getLayoutParams();
+        buttons.setMarginStart(side);
+        buttons.setMarginEnd(side);
+        // A tile ends in its own gap.
+        int gap = Math.round(TILE_GAP_DP * mContext.getResources().getDisplayMetrics().density);
+        mGrid.setPaddingRelative(side, 0, Math.max(0, side - gap), 0);
+    }
+
+    /** The page as edit mode's Wallpaper card holds it, on the card's own inset: its tiles match the Photo page's. */
+    void forCard() {
+        mCard = true;
+        inset(0);
+        mRatio = WallpaperPickerPage.GRID_TILE_RATIO;
+        for (View tile : mTiles) shapeTile(tile);
+        fitTiles();
+        com.termux.app.surfaces.EditSurfaceLook.cardButton(mRoot.findViewById(R.id.shader_new));
+        com.termux.app.surfaces.EditSurfaceLook.cardButton(mRoot.findViewById(R.id.shader_from_photo));
+    }
+
+    /** Runs when {@link #contentHeightPx} may have changed; null stops it. */
+    void setContentChangedListener(@Nullable Runnable listener) {
+        mContentChanged = listener;
+    }
+
+    /** The page's whole height at {@code widthPx}, measured from what it shows now; -1 before its tiles are in. */
+    int contentHeightPx(int widthPx) {
+        if (mTiles.isEmpty()) return -1;
+        return blockHeight(mRoot.findViewById(R.id.shader_list_content), widthPx);
+    }
+
+    private void contentChanged() {
+        Runnable changed = mContentChanged;
+        if (changed != null) changed.run();
+    }
+
+    /** A tile's proportions and, in the card, the Photo tiles' corner and a name on up to two small lines. */
+    private void shapeTile(@NonNull View tile) {
+        LiveAspectFrame frame = tile.findViewById(R.id.live_scene_frame);
+        frame.setRatio(mRatio);
+        if (!mCard) return;
+        frame.setCorner(corner());
+        TextView name = tile.findViewById(R.id.live_scene_name);
+        name.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelMedium);
+        name.setTextColor(com.google.android.material.color.MaterialColors.getColor(mContext,
+            com.google.android.material.R.attr.colorOnSurface, 0));
+        name.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        name.setMaxLines(2);
+    }
+
+    private float corner() {
+        return (mCard ? WallpaperPickerPage.GRID_TILE_CORNER_DP : 16)
+            * mContext.getResources().getDisplayMetrics().density;
     }
 
     @NonNull
@@ -270,14 +334,13 @@ public final class ShaderListPage {
         });
     }
 
-    /** Back to photo shows while a video or a shader is in use; the heading gives its room to the row then. */
+    /** Back to photo shows while a video or a shader is in use. */
     private void applyBackState(@NonNull WallpaperMotion stored) {
         boolean back = LiveSceneLogic.showsBackToPhoto(stored);
         int backVis = back ? View.VISIBLE : View.GONE;
-        if (mBack.getVisibility() != backVis) mBack.setVisibility(backVis);
-        View heading = mRoot.findViewById(R.id.shader_list_heading);
-        int headingVis = back ? View.GONE : View.VISIBLE;
-        if (heading.getVisibility() != headingVis) heading.setVisibility(headingVis);
+        if (mBack.getVisibility() == backVis) return;
+        mBack.setVisibility(backVis);
+        contentChanged();
     }
 
     /** Shows the saved shaders with the one in {@code stored} marked, and Back to photo while one moves. */
@@ -287,24 +350,39 @@ public final class ShaderListPage {
         final Context app = mContext.getApplicationContext();
         IO.execute(() -> {
             final List<Loaded> loaded = new ArrayList<>();
+            final List<ShaderExamples.Example> bundled = ShaderExamples.load(app);
+            String playing = null;
             for (ShaderStore.Entry e : ShaderStore.list(app)) {
                 String source = ShaderStore.readText(ShaderStore.sourceFile(app, e.id));
+                // Cleared away since it was listed (ShippedShaders.sweep, on the host's worker).
+                if (source == null && !ShaderStore.sourceFile(app, e.id).isFile()) continue;
                 ShaderStore.Meta meta = ShaderStore.readMeta(app, e.id);
+                boolean inUse = LiveSceneLogic.inUse(stored, e.id);
+                // An untouched copy of a bundled shader is that shader: its own tile stands for it.
+                ShippedShaders.Kind kind = ShippedShaders.kindOf(bundled, source, meta);
+                if (kind == ShippedShaders.Kind.BUNDLED) {
+                    for (ShaderExamples.Example b : bundled) {
+                        if (inUse && ShippedShaders.isCopyOf(b, source, meta)) playing = b.slug;
+                    }
+                    continue;
+                }
+                if (kind == ShippedShaders.Kind.RETIRED && !inUse) continue;
                 loaded.add(new Loaded(e, source, ShaderStore.textureFile(app, e.id, meta),
                     ShaderStore.depthFile(app, e.id, meta), meta.knobs));
             }
             final List<Loaded> examples = new ArrayList<>();
             File home = null;
-            for (ShaderExamples.Example e : ShaderExamples.load(app)) {
+            for (ShaderExamples.Example e : bundled) {
                 // A scene drawn over the photo shows the Home photo it would take.
                 if (e.overPhoto() && home == null) home = WallpaperSlots.homePhoto(app);
                 examples.add(new Loaded(new ShaderStore.Entry(e.slug, e.name), e.source,
                     e.overPhoto() ? home : null, null));
             }
+            final String playingSlug = playing;
             mRoot.post(() -> {
                 if (mReleased || generation != mGeneration) return;
                 mShownGeneration = generation;
-                show(loaded, examples, stored);
+                show(loaded, examples, stored, playingSlug);
             });
         });
         loadGallery(generation, app);
@@ -394,8 +472,8 @@ public final class ShaderListPage {
         TextView heading = rowText(R.string.shader_gallery_heading,
             com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
             com.google.android.material.R.attr.colorOnSurface);
-        heading.setAccessibilityHeading(true);
-        // As the Examples heading: the tile before it already ends in the gap.
+        androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
+        // The tile before it already ends in the gap.
         heading.setPaddingRelative(0, 0, gap, 0);
         addGalleryView(heading);
         if (mGalleryFailed || scenes == null) {
@@ -411,7 +489,7 @@ public final class ShaderListPage {
             shown.add(e.slug);
             View tile = inflater.inflate(R.layout.live_scene_tile, null, false);
             LiveAspectFrame frame = tile.findViewById(R.id.live_scene_frame);
-            frame.setRatio(mRatio);
+            shapeTile(tile);
             frame.findViewById(R.id.live_scene_thumb).setVisibility(View.GONE);
             android.widget.ImageView poster = new android.widget.ImageView(mContext);
             poster.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
@@ -521,8 +599,9 @@ public final class ShaderListPage {
         return out;
     }
 
+    /** @param playingSlug the bundled shader whose copy is in use, or null */
     private void show(@NonNull List<Loaded> loaded, @NonNull List<Loaded> examples,
-                      @NonNull WallpaperMotion stored) {
+                      @NonNull WallpaperMotion stored, @Nullable String playingSlug) {
         LayoutInflater inflater = LayoutInflater.from(mContext);
         // A rebuild keeps where the row stood; a first fill opens on the leading end, whichever way
         // the page runs (an empty row has no position to keep).
@@ -532,33 +611,24 @@ public final class ShaderListPage {
         // Fixed-width tiles in one row: the row scrolls sideways, so the picker keeps its height.
         // A thumbnail draws only while its tile is attached; each is small and owned by its view.
         final DisplayMetrics dm = mContext.getResources().getDisplayMetrics();
-        final float radius = 16f * dm.density;
+        final float radius = corner();
         final int accent = com.google.android.material.color.MaterialColors.getColor(mContext,
             androidx.appcompat.R.attr.colorPrimary, 0);
-        for (ShaderEditorLogic.Slot slot : ShaderEditorLogic.listOrder(loaded.size(), examples.size())) {
-            if (slot.kind == ShaderEditorLogic.Slot.EXAMPLES_HEADING) {
-                TextView heading = new TextView(mContext);
-                heading.setText(R.string.shader_examples_heading);
-                heading.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
-                heading.setTextColor(com.google.android.material.color.MaterialColors.getColor(mContext,
-                    com.google.android.material.R.attr.colorOnSurface, 0));
-                heading.setSingleLine(true);
-                heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                heading.setAccessibilityHeading(true);
-                heading.setPaddingRelative(0, 0, Math.round(TILE_GAP_DP * dm.density), 0);
-                mGrid.addView(heading, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                continue;
-            }
-            final boolean example = slot.kind == ShaderEditorLogic.Slot.EXAMPLE;
+        int ownInUse = -1;
+        for (int i = 0; i < loaded.size(); i++) if (LiveSceneLogic.inUse(stored, loaded.get(i).entry.id)) ownInUse = i;
+        int bundledInUse = -1;
+        for (int i = 0; i < examples.size(); i++) if (examples.get(i).entry.id.equals(playingSlug)) bundledInUse = i;
+        for (ShaderEditorLogic.Slot slot
+            : ShaderEditorLogic.listOrder(loaded.size(), examples.size(), ownInUse, bundledInUse)) {
+            final boolean example = slot.bundled;
             final Loaded l = example ? examples.get(slot.index) : loaded.get(slot.index);
             final String id = l.entry.id;
             View tile = inflater.inflate(R.layout.live_scene_tile, null, false);
-            ((LiveAspectFrame) tile.findViewById(R.id.live_scene_frame)).setRatio(mRatio);
+            shapeTile(tile);
             ((SceneThumbView) tile.findViewById(R.id.live_scene_thumb)).setShader(l.source, l.texture, l.depth, l.knobs);
             TextView name = tile.findViewById(R.id.live_scene_name);
             name.setText(l.entry.name);
-            boolean inUse = !example && LiveSceneLogic.inUse(stored, id);
+            boolean inUse = slot.index == (example ? bundledInUse : ownInUse);
             // In use: a border round the thumbnail (the chip is too wide for a third of the page).
             tile.findViewById(R.id.live_scene_in_use).setVisibility(View.GONE);
             LiveAspectFrame frame = tile.findViewById(R.id.live_scene_frame);
@@ -606,22 +676,21 @@ public final class ShaderListPage {
     }
 
     /**
-     * Sizes every tile from the height the page has: that room less the heading, the two buttons
+     * Sizes every tile from the height the page has: that room less the two buttons
      * and one name line (at this font scale) is the thumbnail's height, and its width follows the
-     * phone's aspect. Sets a tile's size only when it differs.
+     * phone's aspect. In the card, which scrolls, a tile is a Photo tile's width instead. Sets a
+     * tile's size only when it differs.
      */
     private void fitTiles() {
         if (mReleased || mTiles.isEmpty()) return;
         float density = mContext.getResources().getDisplayMetrics().density;
         int room = mRoot.getHeight() > 0 ? mRoot.getHeight() : Math.round(FALLBACK_ROOM_DP * density);
-        mFitRoom = mRoot.getHeight();
+        mFitRoom = mCard ? mRoot.getWidth() : mRoot.getHeight();
         int width = mRoot.getWidth() > 0 ? mRoot.getWidth()
             : mContext.getResources().getDisplayMetrics().widthPixels;
         View content = mRoot.findViewById(R.id.shader_list_content);
         int fixed = content.getPaddingTop() + content.getPaddingBottom()
             + blockHeight(mRoot.findViewById(R.id.shader_list_buttons), width);
-        View heading = mRoot.findViewById(R.id.shader_list_heading);
-        if (heading.getVisibility() != View.GONE) fixed += blockHeight(heading, width);
         if (mBack.getVisibility() != View.GONE) fixed += blockHeight(mBack, width);
         // The name's block is what a tile is taller than its thumbnail by, at this font scale.
         View probe = mTiles.get(0);
@@ -629,11 +698,13 @@ public final class ShaderListPage {
             View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int label = probe.getMeasuredHeight() - probe.findViewById(R.id.live_scene_frame).getMeasuredHeight();
         int frameH = Math.max(Math.round(TILE_MIN_H_DP * density), room - fixed - label);
-        int frameW = Math.max(1, Math.min(Math.round(TILE_MAX_W_DP * density), (int) ((frameH - 1) / mRatio)));
+        int frameW = mCard ? WallpaperPickerPage.gridTileWidth(width, density)
+            : Math.max(1, Math.min(Math.round(TILE_MAX_W_DP * density), (int) ((frameH - 1) / mRatio)));
         int tileW = frameW + Math.round(TILE_GAP_DP * density);
         int editMax = Math.round(EDIT_DP * density);
         int edit = Math.min(editMax, frameW / 2);
         int editH = Math.min(editMax, (int) (frameW * mRatio) / 2);
+        if (mCard) fitNames(frameW);
         for (View tile : mTiles) {
             ViewGroup.LayoutParams lp = tile.getLayoutParams();
             if (lp.width != tileW) {
@@ -648,6 +719,27 @@ public final class ShaderListPage {
                 editView.setLayoutParams(elp);
             }
         }
+        contentChanged();
+    }
+
+    /** The card's names share one size: the largest at which every word fits its tile, so none breaks inside. */
+    private void fitNames(int frameW) {
+        int sp = NAME_MAX_SP;
+        for (View tile : mTiles) {
+            TextView name = tile.findViewById(R.id.live_scene_name);
+            android.text.TextPaint paint = new android.text.TextPaint(name.getPaint());
+            for (String word : name.getText().toString().split("\\s+")) {
+                for (; sp > NAME_MIN_SP; sp--) {
+                    paint.setTextSize(android.util.TypedValue.applyDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_SP, sp, mContext.getResources().getDisplayMetrics()));
+                    if (paint.measureText(word) <= frameW) break;
+                }
+            }
+        }
+        for (View tile : mTiles) {
+            ((TextView) tile.findViewById(R.id.live_scene_name))
+                .setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
+        }
     }
 
     /** Fills the row with these saved names, for tests (no read off the main thread). */
@@ -655,7 +747,7 @@ public final class ShaderListPage {
         applyBackState(stored);
         List<Loaded> loaded = new ArrayList<>();
         for (String n : names) loaded.add(new Loaded(new ShaderStore.Entry(n, n), null, null, null));
-        show(loaded, new ArrayList<>(), stored);
+        show(loaded, new ArrayList<>(), stored, null);
     }
 
     /** The gallery as read: {@code scenes}, or null with {@code failed} when it could not be; for tests. */

@@ -38,18 +38,14 @@ public class StatusPopoverPageTest {
         return s;
     }
 
-    @Test public void theTappedGlyphsTabOpensElseTheShownReadingsElseTheFirst() {
-        assertEquals(ReadingKind.RAM, StatusPopoverPage.openingTab(ReadingKind.RAM, ReadingKind.BATTERY, false));
-        assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(null, ReadingKind.BATTERY, false));
-        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(null, ReadingKind.MEDIA, false));
-        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.MEDIA, false));
+    @Test public void theTappedGlyphsTabOpensElseTheBatterys() {
+        assertEquals(ReadingKind.RAM, StatusPopoverPage.openingTab(ReadingKind.RAM, true));
+        assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(null, true));
     }
 
     @Test public void whatIsPlayingOpensItsOwnTabOnlyWhileItPlays() {
-        assertEquals(ReadingKind.MEDIA, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.BATTERY, true));
-        assertEquals(ReadingKind.MEDIA, StatusPopoverPage.openingTab(null, ReadingKind.MEDIA, true));
-        assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.BATTERY, false));
-        assertEquals(ReadingKind.RAM, StatusPopoverPage.openingTab(ReadingKind.RAM, ReadingKind.MEDIA, true));
+        assertEquals(ReadingKind.MEDIA, StatusPopoverPage.openingTab(ReadingKind.MEDIA, true));
+        assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(ReadingKind.MEDIA, false));
     }
 
     @Test public void theMediaTabStandsLastAndOnlyWhileSomethingPlays() {

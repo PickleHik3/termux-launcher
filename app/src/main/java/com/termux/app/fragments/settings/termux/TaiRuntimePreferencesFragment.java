@@ -147,12 +147,11 @@ public class TaiRuntimePreferencesFragment extends MaterialPreferenceFragment {
 
     private static void toastRuntimeResult(Context context, JSONObject result, int successResId) {
         if (result.optBoolean("loadCancellationRequested", false)) {
-            AppNotice.show(context,
-                result.optString("message", context.getString(R.string.termux_ai_runtime_cancel_requested)), true);
+            AppNotice.show(context, R.string.termux_ai_runtime_cancel_requested, true);
         } else if (result.optBoolean("ok", false)) {
             AppNotice.show(context, successResId, false);
         } else {
-            AppNotice.show(context, result.optString("message", context.getString(R.string.termux_ai_runtime_action_failed)), true);
+            AppNotice.show(context, com.termux.ai.TaiFailureText.of(context, result, R.string.termux_ai_runtime_action_failed), true);
         }
     }
 

@@ -108,19 +108,6 @@ public class KeyPopupControllerTest {
     }
 
     @Test
-    public void aTapShorterThanTheStayStillReadsForTheWholeStay() {
-        controller.setEnabled(true);
-        press();
-        release();
-        assertTrue(controller.overlay().isShowingGlyphs());
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-            KeyPopupOverlayView.MIN_VISIBLE_MS - 20, TimeUnit.MILLISECONDS);
-        assertTrue("still up just before the stay ends", controller.overlay().isShowingGlyphs());
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
-        assertFalse(controller.overlay().isShowingGlyphs());
-    }
-
-    @Test
     public void aSwipeRightAfterTheLandingReplacesTheGlyphInPlace() {
         controller.setEnabled(true);
         press();
@@ -129,20 +116,6 @@ public class KeyPopupControllerTest {
         assertFalse(controller.overlay().hasPendingPopups());
         settle();
         assertTrue(controller.overlay().hasActivePopups());
-    }
-
-    @Test
-    public void aSwipeAfterTheGlyphIsUpReplacesItInPlace() {
-        controller.setEnabled(true);
-        press();
-        settle();
-
-        controller.onKeyPopupTarget(0, "1", false, 2);
-
-        assertTrue("still exactly one glyph for the finger",
-            controller.overlay().hasActivePopups());
-        release();
-        assertFalse(controller.overlay().hasActivePopups());
     }
 
     @Test

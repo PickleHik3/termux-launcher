@@ -3,9 +3,6 @@ package com.termux.app.controlbar.dock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -160,40 +157,49 @@ public final class DockGrid {
     }
 
     /**
-     * A rail column's grid, its cells as long as they need: {@code minPx[cell]} is the least a cell
-     * takes (a glyph's room; 0 for a cell that gives, an empty one or an app deck's). Even cells when
-     * every one is long enough already. Else each cell gets its least and the cells that give share
-     * what is left; when the least alone does not fit, every cell is that least in proportion and
-     * the cells that give get none.
+     * A rail column's grid, its cells as long as they need: {@code minPx[cell]} is what a cell asks
+     * (a glyph's room and its air; 0 for a cell that gives, an empty one or an app deck's), and
+     * {@code leastPx[cell]} what it may be pressed to. Even cells when every one is long enough
+     * already. Else each cell gets what it asks and the cells that give share what is left; when that
+     * does not fit, the cells close up together toward their least and the cells that give get none.
+     * Shorter than their least they are that in proportion: a rail scrolls before it comes to that.
      */
     @NonNull
-    public static DockGrid squeezed(float start, float end, float gap, @NonNull float[] minPx) {
+    public static DockGrid squeezed(float start, float end, float gap, @NonNull float[] minPx,
+                                    @NonNull float[] leastPx) {
         int cells = minPx.length;
         DockGrid even = new DockGrid(start, end, gap, cells);
         float most = 0f;
+        float asked = 0f;
         float least = 0f;
         int giving = 0;
-        for (float min : minPx) {
-            float m = Math.max(0f, min);
-            most = Math.max(most, m);
-            least += m;
-            if (m == 0f) giving++;
+        for (int cell = 0; cell < cells; cell++) {
+            float min = Math.max(0f, minPx[cell]);
+            most = Math.max(most, min);
+            asked += min;
+            least += Math.max(0f, Math.min(min, leastPx[cell]));
+            if (min == 0f) giving++;
         }
-        if (cells < 2 || even.mCellSize >= most || least <= 0f) return even;
+        if (cells < 2 || even.mCellSize >= most || asked <= 0f) return even;
         float room = Math.max(0f, end - start) - even.mGap * (cells - 1);
-        // What the cells that give share, or how much each least is scaled to fit.
-        float share = least <= room && giving > 0 ? (room - least) / giving : 0f;
-        float scale = least <= room ? (giving > 0 ? 1f : room / least) : room / least;
+        boolean fits = asked <= room;
+        float share = fits && giving > 0 ? (room - asked) / giving : 0f;
+        // How far from its least toward what it asks each cell stands, and what the result is scaled by.
+        float open = fits ? 1f : room > least && asked > least ? (room - least) / (asked - least) : 0f;
+        float scale = fits ? (giving > 0 ? 1f : room / asked) : open > 0f || least <= 0f ? 1f : room / least;
         float[] from = new float[cells];
         float[] size = new float[cells];
         float at = start;
+        float longest = 0f;
         for (int cell = 0; cell < cells; cell++) {
-            float m = Math.max(0f, minPx[cell]);
+            float min = Math.max(0f, minPx[cell]);
+            float low = Math.max(0f, Math.min(min, leastPx[cell]));
             from[cell] = at;
-            size[cell] = m == 0f ? share : m * scale;
+            size[cell] = min == 0f ? share : (low + (min - low) * open) * scale;
+            longest = Math.max(longest, min == 0f ? 0f : size[cell]);
             at += size[cell] + even.mGap;
         }
-        return new DockGrid(start, even.mGap, most * scale, from, size);
+        return new DockGrid(start, even.mGap, longest, from, size);
     }
 
     /** The size of one cell along the axis, px; a squeezed grid's cells that do not give. */

@@ -17,7 +17,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
  * store behind the two switches, the status line's text and the change listener that hides it.
  * See project-docs/active/launcher-sound-2026-10-25.md.
  */
-final class LauncherSoundRows {
+public final class LauncherSoundRows {
 
     private static final String KEY_SOUND = TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_SOUND;
     private static final String KEY_MEDIA_CONTROLS =
@@ -37,7 +37,6 @@ final class LauncherSoundRows {
         if (KEY_SOUND.equals(key)) launcher.setLauncherSoundEnabled(value);
         else if (KEY_MEDIA_CONTROLS.equals(key)) launcher.setLauncherMediaControlsEnabled(value);
         else return;
-        LauncherSound.get(context).onSettingsChanged();
     }
 
     static boolean getBoolean(@NonNull Context context, @NonNull String key, boolean defValue) {
@@ -63,10 +62,29 @@ final class LauncherSoundRows {
     }
 
     /**
+     * The same two rows on a page built in code, under the ids it gives them: Media controls waits
+     * for Sound, and the line under them comes when there is something to say.
+     */
+    public static void bind(@NonNull PreferenceFragmentCompat page, @NonNull String soundKey,
+                            @NonNull String mediaKey) {
+        Preference sound = page.findPreference(soundKey);
+        Preference media = page.findPreference(mediaKey);
+        if (sound == null || media == null || media.getParent() == null) return;
+        media.setDependency(soundKey);
+        Preference line = new Preference(media.getContext());
+        line.setKey(KEY_STATUS);
+        line.setPersistent(false);
+        line.setSelectable(false);
+        line.setVisible(false);
+        media.getParent().addPreference(line);
+        updateStatus(page);
+    }
+
+    /**
      * The line under the sound switches: the user's own setup in use (decision 7), or the server
      * left down after it kept stopping (decision 3). Hidden when there is nothing to say.
      */
-    static void updateStatus(@NonNull PreferenceFragmentCompat page) {
+    public static void updateStatus(@NonNull PreferenceFragmentCompat page) {
         Preference row = page.findPreference(KEY_STATUS);
         Context context = page.getContext();
         if (row == null || context == null) return;

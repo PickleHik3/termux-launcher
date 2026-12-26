@@ -16,11 +16,13 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
 - `gradle-slot assembleDebug` / `:app:assembleDebug`: unshrunk debug APKs, for fast local iteration.
 - `gradle-slot :app:testDebugUnitTest --tests '<pattern>'`: the unit tests for what you changed,
   while you work. One Robolectric class takes about 10 s; a wide package or the whole suite takes
-  minutes and holds a build slot, so claude-setup's gradle hook refuses a unit-test task with no
-  `--tests`. The whole suite across modules, matching CI, runs through `scripts/full-suite.sh`
-  (or `FULL_SUITE=1 gradle-slot testDebugUnitTest`), at merge time, in the background.
+  minutes and holds a build slot, so `gradle-slot` refuses a unit-test task with no `--tests`. The whole suite across modules, matching CI, runs through `scripts/full-suite.sh`
+  in the background, on the reviewed head that will be merged; it refuses an earlier one (`EARLY=1` for a
+  large removal or refactor).
 - `gradle-slot :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
-- `gradle-slot lintDebug`: Android lint.
+- `gradle-slot :app:lintDebug`: Android lint, errors only (about 3 minutes; CI runs it nightly after the
+  unit tests). `:app:updateLintBaselineDebug` records what is there: only for a finding that is wrong
+  or by design.
 - `gradle-slot :app:verifyReleaseHardening`: release build safety settings.
 - `-Pghostty=true` on any of these builds the Fast terminal engine (libghostty-vt, pinned tarball,
   arm64-v8a and x86_64 only) and its tests' host library; it needs Zig 0.17 and the NDK. Without it
@@ -57,6 +59,23 @@ named commits are in HEAD, builds, fails on a build error, installs through `ad`
 confirms the phone's update time changed and restarts the phone's sshd. Use it instead of a
 hand-written chain. `BUILD_TYPE=debug` builds and installs the debug APK instead of staging.
 
+### An older version
+
+`gradle-slot` keeps each debug or staging APK it builds from a clean commit in `apk-store` (claude-setup),
+and `scripts/merge-gated.sh` builds every merge, so the "before" of a comparison is normally on disk already:
+
+```
+scripts/app-driver.sh both "$(apk-store get v2-redesign)" smoke     # emulator: the same pictures on it and on yours, and what differs
+scripts/app-driver.sh update "$(apk-store get v2-redesign^1)"       # emulator: swap it in, data kept
+ad -s pong install "$(apk-store get abc1234 --abi arm64-v8a)"       # phone; --type staging for that tier
+apk-store ls                                                        # what is there
+```
+
+`get` takes any commit git knows. When it has no such build it names the nearest one before it; build the
+commit in a worktree of its own only if that will not do, and that build is stored too. A patched build or a
+signed release goes in by hand with `apk-store put FILE NAME`, so the next session can `get NAME`. An older
+build over a newer one keeps the app's data: a setting a newer version migrated stays migrated.
+
 `adb -s <serial> shell run-as <pkg> …` reads and edits the app's files on a debug or staging build.
 
 ## What runs on pong
@@ -91,9 +110,11 @@ launcher is in front and the developer is not using the phone.
    Only that exercises the real signing key, the ABI splits and the bootstrap download.
 
 Staging is enough for development because it differs from release only in `debuggable` and the
-signing key. The user bugs that never showed on pong came from fresh installs, upgrades across
-migrations, other densities and font scales and other editions; those are checked on the emulator
-per drop (`releasing.md`).
+signing key. `debuggable` also means Android never compiles it: a staging build stalls on the first
+use of a screen and stays slower than what users run, so judge speed on a release build
+([performance](performance.md), rule 10). The user bugs that never showed on pong came from fresh
+installs, upgrades across migrations, other densities and font scales and other editions; those are
+checked on the emulator per drop (`releasing.md`).
 
 ## CI
 

@@ -9,13 +9,13 @@ import org.junit.Test;
 public class EmptyWorkspaceEnterTest {
 
     private static EmptyWorkspaceEnter.Step down(EmptyWorkspaceEnter e, int key, int repeat,
-                                                 int meta, boolean trmx, boolean empty,
+                                                 int meta, boolean empty,
                                                  boolean layer, boolean text) {
-        return e.onKey(0, KeyEvent.ACTION_DOWN, key, repeat, meta, trmx, empty, layer, text);
+        return e.onKey(0, KeyEvent.ACTION_DOWN, key, repeat, meta, empty, layer, text);
     }
 
     private static EmptyWorkspaceEnter.Step plain(EmptyWorkspaceEnter e) {
-        return down(e, KeyEvent.KEYCODE_ENTER, 0, 0, true, true, false, false);
+        return down(e, KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false);
     }
 
     @Test public void opensOnEmptyWorkspace() {
@@ -24,32 +24,27 @@ public class EmptyWorkspaceEnterTest {
 
     @Test public void numpadEnterOpens() {
         assertEquals(EmptyWorkspaceEnter.Step.OPEN, down(new EmptyWorkspaceEnter(),
-            KeyEvent.KEYCODE_NUMPAD_ENTER, 0, 0, true, true, false, false));
+            KeyEvent.KEYCODE_NUMPAD_ENTER, 0, 0, true, false, false));
     }
 
     @Test public void otherKeyPasses() {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
-            KeyEvent.KEYCODE_A, 0, 0, true, true, false, false));
-    }
-
-    @Test public void trmxOffPasses() {
-        assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
-            KeyEvent.KEYCODE_ENTER, 0, 0, false, true, false, false));
+            KeyEvent.KEYCODE_A, 0, 0, true, false, false));
     }
 
     @Test public void notEmptyWorkspacePasses() {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, false, false, false));
     }
 
     @Test public void layerOpenPasses() {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, true, true, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, true, true, false));
     }
 
     @Test public void textFocusPasses() {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, true, false, true));
+            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, true));
     }
 
     @Test public void modifiersPass() {
@@ -57,28 +52,28 @@ public class EmptyWorkspaceEnterTest {
             KeyEvent.META_SHIFT_ON};
         for (int meta : metas)
             assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
-                KeyEvent.KEYCODE_ENTER, 0, meta, true, true, false, false));
+                KeyEvent.KEYCODE_ENTER, 0, meta, true, false, false));
     }
 
     @Test public void repeatedPressWithoutTakenPasses() {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
-            KeyEvent.KEYCODE_ENTER, 1, 0, true, true, false, false));
+            KeyEvent.KEYCODE_ENTER, 1, 0, true, false, false));
     }
 
     @Test public void repeatsAndReleaseOfTakenPressAreSwallowedOnce() {
         EmptyWorkspaceEnter e = new EmptyWorkspaceEnter();
         assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
         assertEquals(EmptyWorkspaceEnter.Step.SWALLOW, down(e, KeyEvent.KEYCODE_ENTER, 1, 0,
-            true, false, false, false));
+            false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.SWALLOW, e.onKey(0, KeyEvent.ACTION_UP,
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(0, KeyEvent.ACTION_UP,
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, false, false, false));
     }
 
     @Test public void releaseOfUntakenPressPasses() {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, new EmptyWorkspaceEnter().onKey(
-            0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0, 0, true, true, false, false));
+            0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false));
     }
 
     @Test public void overlappingEnterKeysKeepSeparateOwnership() {
@@ -86,22 +81,22 @@ public class EmptyWorkspaceEnterTest {
         assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
         // The numpad Enter did not open the terminal: its repeats and release are not ours.
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(e, KeyEvent.KEYCODE_NUMPAD_ENTER, 1, 0,
-            true, false, false, false));
+            false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(0, KeyEvent.ACTION_UP,
-            KeyEvent.KEYCODE_NUMPAD_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_NUMPAD_ENTER, 0, 0, false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.SWALLOW, e.onKey(0, KeyEvent.ACTION_UP,
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, false, false, false));
     }
 
     @Test public void sameKeyOnAnotherDeviceDoesNotClearClaim() {
         EmptyWorkspaceEnter e = new EmptyWorkspaceEnter();
         assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
         assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(7, KeyEvent.ACTION_DOWN,
-            KeyEvent.KEYCODE_ENTER, 1, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 1, 0, false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(7, KeyEvent.ACTION_UP,
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.SWALLOW, e.onKey(0, KeyEvent.ACTION_UP,
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, false, false, false));
     }
 
     @Test public void ownsRepeatsAndReleaseOfTheClaimedPressOnly() {
@@ -120,8 +115,8 @@ public class EmptyWorkspaceEnterTest {
         assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
         // The release never came; a fresh press on a workspace that holds panes now passes.
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(e, KeyEvent.KEYCODE_ENTER, 0, 0,
-            true, false, false, false));
+            false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(0, KeyEvent.ACTION_UP,
-            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+            KeyEvent.KEYCODE_ENTER, 0, 0, false, false, false));
     }
 }

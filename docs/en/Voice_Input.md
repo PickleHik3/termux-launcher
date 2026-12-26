@@ -1,25 +1,28 @@
-# Voice input
+# Dictation
 <!-- asked: how do i make my speech turn into text | i spoke but nothing got typed | switch speech engine -->
 
-Voice input turns speech into text on the phone. What you say collects in a small card, at the top
+Dictation turns speech into text on the phone. What you say collects in a small card, at the top
 right until you move it; nothing is typed while you speak. When you stop, you decide what happens to
 the text: type it once at the cursor, copy it, or throw it away.
 
-There are two engines, chosen in **Settings → Keyboard & input → Voice input → Speech engine**.
+There are two engines, chosen in **Settings → Keyboard & input → Dictation → Speech engine**.
 **On-device** runs a speech model you download (Whisper or Parakeet) in the launcher's own AI
 runtime, and the audio never leaves the phone. **Android system** hands the microphone to the
-phone's own recognizer, which types its result straight away. Until you choose, the launcher uses
-**Android system** and switches to **On-device** by itself once a speech model is installed.
+phone's own recognizer, which types its result straight away. The first time you dictate, the
+launcher asks which one you want.
 
 ## Quick start
 <!-- asked: how do i start speaking to type | i swiped enter but the mic never turned on | install speech model -->
 
-1. Open **Settings → AI features → On-device AI → Model centre → Get models → Speech** (or the **Voice typing**
-   row on the **Functions** segment) and install a speech model. See [Speech models](#speech-models).
-2. Swipe up on the built-in keyboard's Enter key and speak. Allow the microphone the first time.
-3. Tap **Pause** on the card, or just stop talking; after **Stop after silence** (5 s by default)
+1. Swipe up on the built-in keyboard's Enter key.
+2. The first time, the launcher asks **Dictate on this phone?** **Download** gets the speech model that
+   fits your phone (97 MB, or 273 MB for the more accurate one) and says when dictation is ready.
+   **Use Google's** (or **Use the phone's**) dictates with the phone's own recognizer from then on.
+   Other models are in the Model centre; see [Speech models](#speech-models).
+3. Swipe up on Enter again and speak. Allow the microphone the first time.
+4. Tap **Pause** on the card, or just stop talking; after **Stop after silence** (5 s by default)
    the dictation stops by itself.
-4. Tap **Insert** to type the text at the cursor, or **Copy**.
+5. Tap **Insert** to type the text at the cursor, or **Copy**.
 
 ## Starting a dictation
 <!-- asked: how do i add a dictate button to the dock | the dictate key does nothing on my home screen | swipe up on enter -->
@@ -28,13 +31,13 @@ phone's own recognizer, which types its result straight away. Until you choose, 
   starts a dictation; a second swipe pauses it. Swiping up and holding opens Android's **Choose
   speech recognizer** list instead. A dictation started here belongs to the keyboard: hiding the
   keyboard stops it.
-- **The Dictate key**, `tool:voice.dictate` (**Dictate**), starts or stops a dictation on Home,
+- **The Dictation key**, `tool:voice.dictate` (**Dictation**), starts or stops a dictation on Home,
   Terminal and Display, with the keyboard up, down, or not the launcher's at all. It is not on the
-  row out of the box; add a **Dictate** button to the Dock in edit mode.
+  row out of the box; add a **Dictation** button to the Dock in edit mode.
 - **The Android recognizer.** With **Speech engine** set to **Android system**, both keys open the
   phone's recognizer and its result is typed directly, without the card. The on-device engine also
-  falls back to it, with a one-line notice, when it cannot start: no speech model, the microphone
-  refused, or the runtime refusing the model.
+  falls back to it, with a one-line notice, when it cannot start: the microphone refused, or the
+  runtime refusing the model.
 
 Leaving the app stops listening. The text heard so far stays in the card.
 
@@ -67,7 +70,7 @@ the card listens pauses it, and an edit made before the cleanup lands keeps your
 **The control bar** is there from the start:
 
 - **Pause**, carrying your voice's waveform, closes the microphone. Phrases still transcribing
-  arrive, then the cleanup runs. The voice key and the Dictate key do the same;
+  arrive, then the cleanup runs. The voice key and the Dictation key do the same;
 - **Resume** listens again and carries on the same text;
 - **Undo** takes back a cleanup or command formatting and turns into **Redo**;
 - **Copy** puts the text on the clipboard;
@@ -110,7 +113,7 @@ six" becomes "at six"). It keeps your points and adds nothing you did not say. C
 words show in the accent colour and removed words struck through; **Insert** and **Copy** use the
 plain cleaned text.
 
-The settings are in the **Dictation cleanup** group of **Settings → Keyboard & input → Voice input**:
+The settings are in the **Dictation cleanup** group of **Settings → Keyboard & input → Dictation**:
 
 | Setting | Choices | Default |
 | --- | --- | --- |
@@ -177,7 +180,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   quietest moment and carries on as the next.
 - Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
   is. The first speech model to finish becomes the one in use. With several installed, choose with
-  **Use for…** in the Model centre, or **Settings → Keyboard & input → Voice input → Speech model**, which
+  **Use for…** in the Model centre, or **Settings → Keyboard & input → Dictation → Speech model**, which
   also offers **Change window** and **Unload after idle** (2 minutes by default).
 - **Voice language** (Speech group) applies to the multilingual Whisper models only.
   **Auto-detect** listens to your first phrase and keeps that language for the rest of the
@@ -188,7 +191,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
 ## Listening settings
 <!-- asked: how do i make it stop listening after silence | it hears the tv when i am talking | mic sensitivity setting -->
 
-In the **Listening** group of **Settings → Keyboard & input → Voice input**:
+In the **Listening** group of **Settings → Keyboard & input → Dictation**:
 
 | Setting | Choices | Default |
 | --- | --- | --- |
@@ -205,7 +208,7 @@ alone for 3 minutes.
 ## From the terminal: `tai transcribe`
 <!-- asked: how do i transcribe an audio file from terminal | tai transcribe says no speech model configured | tai transcribe command -->
 
-`tai transcribe` runs the speech model voice input uses on a file. It prints the text as heard, with
+`tai transcribe` runs the speech model dictation uses on a file. It prints the text as heard, with
 no cleanup and no command formatting:
 
 ```sh
@@ -233,6 +236,6 @@ curl -sS -H "Authorization: Bearer $(cat ~/.launcherctl/token)" \
 Without a speech model installed it answers `stt_model_not_configured`.
 
 When something goes wrong, see
-[Voice input problems](Launcher_Troubleshooting.md#voice-input-does-not-hear-or-type). To hear text
+[Dictation problems](Launcher_Troubleshooting.md#dictation-does-not-hear-or-type). To hear text
 read aloud, see [Text to speech](Text_To_Speech.md); for the models, see
 [On-device AI models](On_Device_AI_Models.md).

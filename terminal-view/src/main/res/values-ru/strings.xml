@@ -2,12 +2,14 @@
 <resources>
     <string name="paste_text">Вставить</string>
     <string name="copy_text">Копировать</string>
-    <string name="text_selection_more">Более…</string>
-    <string name="a11y_column_text">Колонка</string>
-    <string name="copied_to_clipboard_text">Экран копируется в буфер обмена</string>
-    <string name="a11y_termux_menu_text">Подробнее…</string>
-    <string name="a11y_copy_screen_text">Экран копирования</string>
-    <string name="a11y_speak_cursor_position_text">Положение курсора речи</string>
-    <string name="a11y_speak_cursor_line_text">Произнести курсорную линию</string>
-    <string name="a11y_line_text">Линия</string>
+    <string name="text_selection_more">Ещё…</string>
+    <string name="text_selection_read_aloud">Чтение вслух</string>
+    <string name="text_selection_stop_reading">Остановить чтение</string>
+    <string name="copied_to_clipboard_text">Экран скопирован в буфер обмена</string>
+    <string name="a11y_termux_menu_text">Ещё…</string>
+    <string name="a11y_copy_screen_text">Скопировать экран</string>
+    <string name="a11y_speak_cursor_position_text">Озвучить положение курсора</string>
+    <string name="a11y_speak_cursor_line_text">Озвучить строку с курсором</string>
+    <string name="a11y_line_text">Строка</string>
+    <string name="a11y_column_text">Столбец</string>
 </resources>

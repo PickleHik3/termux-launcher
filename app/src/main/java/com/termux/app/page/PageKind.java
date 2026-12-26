@@ -57,9 +57,4 @@ public enum PageKind {
         return rooms;
     }
 
-    /** Home's side for a Home page, the Terminal's for every window. */
-    @NonNull
-    public Side side() {
-        return this == HOME ? Side.HOME : Side.TERMINAL;
-    }
 }

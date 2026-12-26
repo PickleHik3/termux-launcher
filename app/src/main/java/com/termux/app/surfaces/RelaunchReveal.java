@@ -6,10 +6,10 @@ import com.termux.app.window.FramePipeline;
 import com.termux.app.window.Hold;
 
 /**
- * The first frame of an activity a relaunch built while the Appearance editor was open (the
- * Material You recolour after a wallpaper is applied): it is held back until the editor stands
- * on screen as it was carried, so the first frame drawn is the editor, never the plain home with
- * the editor cut in a few frames later.
+ * The first frame of an activity a relaunch built while the first launch's wallpaper picker was
+ * up (the Material You recolour after a wallpaper is applied): it is held back until the picker
+ * stands on screen as it was carried, so the first frame drawn is the picker, never the plain home
+ * with the picker cut in a few frames later.
  *
  * <p>This is the window's one draw-holding exception (ADR 0028 section 4): a {@link Hold} on the
  * frame pipeline's first frame, with a time backstop and a count of frames declined; the reopen
@@ -19,8 +19,8 @@ import com.termux.app.window.Hold;
 public final class RelaunchReveal {
 
     /**
-     * The longest the first frame waits for the reopened editor, ms: the editor's wallpaper and
-     * the picker load in about this long on pong; past it the home draws and the editor follows.
+     * The longest the first frame waits for the reopened picker, ms: it loads in about this long on
+     * pong; past it the home draws and the picker follows.
      */
     static final long BACKSTOP_MS = 300L;
     /** The most frames declined while waiting, at any refresh rate. */
@@ -28,7 +28,7 @@ public final class RelaunchReveal {
 
     private RelaunchReveal() {}
 
-    /** Whether the first frame is held at all: only with a carried surface to reopen. */
+    /** Whether the first frame is held at all: only with a carried picker to reopen. */
     static boolean holds(boolean handoverPending) {
         return handoverPending;
     }

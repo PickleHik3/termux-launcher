@@ -27,6 +27,7 @@ public class TitleLineTest {
         assertEquals(40f, p.cornerPx, EPS);
     }
 
+    /** Below Android 13, as here, no view is cut to a part of a corner; from there on it is the row's own. */
     @Test
     public void aLargeRowCornerIsHeldToTheLinesHeight() {
         TitleLine.Place p = TitleLine.underRow(0, 1080, 200, LINE, 200f);
@@ -68,6 +69,36 @@ public class TitleLineTest {
         assertEquals(1080 - 24, p.right);
         assertFalse(p.squareTop);
         assertEquals(LINE / 2f, p.cornerPx, EPS);
+    }
+
+    @Test
+    public void inFullScreenALoneLineRisesBesideTheCamera() {
+        int[] box = {480, 0, 625, 136};
+        int gap = StatusPlacement.topBarTopPx(0, 0, DENSITY);
+        assertEquals("Floating, where a row with no cutout stands", 0,
+            TitleLine.cutoutOverPx(box, false, 1080, 24, LINE, 136, 0f, DENSITY));
+        assertEquals("Docked, the row's gap over its name", gap,
+            TitleLine.cutoutOverPx(box, true, 1080, 24, LINE, 136, 0f, DENSITY));
+        assertTrue("lower on a screen with round corners",
+            TitleLine.cutoutOverPx(box, false, 1080, 24, LINE, 136, 60f * DENSITY, DENSITY) > 0);
+        assertEquals("out of Full screen", 136,
+            TitleLine.cutoutOverPx(null, false, 1080, 24, LINE, 136, 0f, DENSITY));
+    }
+
+    /** Turned on its side, the Dock beside the windows starts under the top row: the line's glass lay over its first icons. */
+    @Test
+    public void besideTheDockItEndsWhereTheWindowsDo() {
+        TitleLine.Place row = TitleLine.underRow(0, 2400, 137, LINE, 40f);
+        TitleLine.Place right = TitleLine.besideDock(row, 0, 378, 2400);
+        assertEquals(0, right.left);
+        assertEquals(2400 - 378, right.right);
+        assertEquals(row.top, right.top);
+        assertEquals(row.bottom, right.bottom);
+        assertTrue(right.joined);
+        assertEquals(378, TitleLine.besideDock(row, 378, 0, 2400).left);
+        TitleLine.Place floating = TitleLine.underRow(20, 1980, 137, LINE, 40f);
+        assertEquals("a row that ends beside the Dock already keeps its line", floating,
+            TitleLine.besideDock(floating, 0, 378, 2400));
     }
 
     @Test

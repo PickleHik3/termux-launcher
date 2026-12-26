@@ -131,17 +131,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void theCompositorFallsBackToWallpaper() {
-        registry.register(new GlassEntry("keyboard", view(), GlassKind.COMPOSITOR,
-            GlassEntry.PRIORITY_DOCK));
-        assertEquals(GlassKind.WALLPAPER, registry.granted("keyboard"));
-        registry.setCompositorOn(true);
-        assertEquals(GlassKind.COMPOSITOR, registry.granted("keyboard"));
-        // A Compositor surface takes no Live slot.
-        assertEquals(0, registry.liveCount());
-    }
-
-    @Test
     public void aSettingThatDidNotMoveIsNoEvent() {
         registry.register(live("dock", GlassEntry.PRIORITY_DOCK));
         registry.setLiveOn(true);
@@ -277,16 +266,6 @@ public class GlassRegistryTest {
     }
 
     @Test
-    public void aWindowIsGrantedLiveAtTheTilesPriority() {
-        registry.register(live("terl-window-1", GlassEntry.PRIORITY_TILE));
-        assertEquals(GlassKind.LIVE, registry.granted("terl-window-1"));
-        assertEquals(GlassEntry.PRIORITY_TILE, registry.entry("terl-window-1").priority);
-        // Floats outrank tiles, tiles outrank widgets.
-        assertTrue(GlassEntry.PRIORITY_FLOAT < GlassEntry.PRIORITY_TILE);
-        assertTrue(GlassEntry.PRIORITY_TILE < GlassEntry.PRIORITY_WIDGET);
-    }
-
-    @Test
     public void parityTilesAreLiveWithoutTakingASlot() {
         java.util.Map<String, GlassRegistry.Routing> routes = new java.util.HashMap<>();
         for (int i = 0; i < 12; i++) routes.put("tile" + i, parity());
@@ -337,6 +316,25 @@ public class GlassRegistryTest {
         registry.setEffectAreaBudget(1700L);
         assertEquals(GlassKind.LIVE, registry.granted("float1"));
         assertEquals(GlassKind.LIVE, registry.granted("scene-tile"));
+    }
+
+    /** A Float going full screen lost its Live picture to the Float behind it, and never had it back. */
+    @Test
+    public void aSurfaceHandedToAnotherViewInOneFrameKeepsItsPlaceInTheBudget() {
+        registry.setRoutes(routes("float0", effect(400L, true), "float1", effect(400L, true)));
+        registry.setEffectAreaBudget(500L);
+        registry.register(live("float0", GlassEntry.PRIORITY_FLOAT));
+        registry.register(live("float1", GlassEntry.PRIORITY_FLOAT));
+        registry.unregister("float0");
+        registry.register(live("float0", GlassEntry.PRIORITY_FLOAT));
+        assertEquals(GlassKind.LIVE, registry.granted("float0"));
+        assertEquals(GlassKind.WALLPAPER, registry.granted("float1"));
+        // Gone for a frame, it is a newcomer.
+        registry.unregister("float0");
+        registry.settled();
+        registry.register(live("float0", GlassEntry.PRIORITY_FLOAT));
+        assertEquals(GlassKind.WALLPAPER, registry.granted("float0"));
+        assertEquals(GlassKind.LIVE, registry.granted("float1"));
     }
 
     private static GlassRegistry.Routing warm(long areaPx, int group) {

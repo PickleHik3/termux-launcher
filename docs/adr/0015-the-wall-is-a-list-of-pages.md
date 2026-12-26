@@ -11,6 +11,9 @@ Amended by 0016 (2026-10-30): the wall slot and its window of neighbours are rep
 page; the adjacency rule W4 is lifted (two Display pages may be neighbours); W8 and the empty-Terminal
 over-swipe (`emptyStop`, `seamIntoEmpty`) are retired. The empty Terminal page is always a stop.
 
+Amended 2026-12-24: **Edit pages** below no longer exists. Its jobs are **Overview**'s, the only one
+(`overview/StackOverview`, opened by a pinch on Home among other doors).
+
 ADR 0008 split the wall into two halves, Home and the Workspace, and later decisions took the halves
 for granted. Home pages always came first, the Workspace's row followed, the display was a window in
 that row, and Start in was a setting beside the default Home page. Users expect to arrange pages, add

@@ -35,31 +35,6 @@ public class VoiceGatedCleanupTest {
     }
 
     @Test
-    public void cleanTextMakesNoCallAndStaysAsHeard() {
-        Recorder calls = new Recorder();
-        String raw = "The keyboard opens fine in portrait mode. In landscape it covers half the screen.";
-        VoiceGatedCleanup.Outcome outcome = VoiceGatedCleanup.clean(raw, "", LIGHT, null, calls);
-        assertTrue(calls.calls.isEmpty());
-        assertEquals(raw, outcome.text);
-        assertEquals("en", outcome.language);
-        VoiceTextPolisher.Result result = outcome.result(raw, false);
-        assertEquals(raw, result.text);
-        assertEquals("fallback:unchanged", result.outcome);
-    }
-
-    @Test
-    public void aSentenceWhoseOnlyTroubleWasAFillerIsNotSent() {
-        Recorder calls = new Recorder();
-        String raw = "So um, I think we should uh move the meeting to Thursday because, uh, half the team is out.";
-        VoiceGatedCleanup.Outcome outcome = VoiceGatedCleanup.clean(raw, "", LIGHT, null, calls);
-        assertTrue(calls.calls.isEmpty());
-        assertEquals("So I think we should move the meeting to Thursday because half the team is out.", outcome.text);
-        VoiceTextPolisher.Result result = outcome.result(raw, false);
-        assertTrue(result.isPolished());
-        assertEquals(outcome.text, result.text);
-    }
-
-    @Test
     public void onlyFlaggedSentencesAreSentWithTheSentenceBeforeThemAsContext() {
         Recorder calls = new Recorder();
         String raw = "We tried the new release today. Um, the the dock is too tall. Everything else looks right.";

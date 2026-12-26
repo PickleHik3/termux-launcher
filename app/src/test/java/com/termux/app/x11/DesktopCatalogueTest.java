@@ -33,17 +33,6 @@ public class DesktopCatalogueTest {
     }
 
     @Test
-    public void xfceEntryCarriesItsTable() {
-        assertEquals("XFCE", XFCE.name);
-        assertEquals(DesktopCatalogue.Kind.X11, XFCE.kind);
-        assertEquals("startxfce4", XFCE.startCommand);
-        assertNull(XFCE.starterConfig);
-        assertArrayEquals(new String[]{".config/xfce4"}, XFCE.settingsPaths());
-        assertEquals("xfce4", XFCE.packages()[0]);
-        assertEquals(13, XFCE.packages().length);
-    }
-
-    @Test
     public void installOrderOfXfcePackagesIsUnchanged() {
         assertEquals("xfce4 xfdesktop xfce4-pulseaudio-plugin pavucontrol xfce4-whiskermenu-plugin "
                 + "tumbler thunar-archive-plugin xarchiver xfce4-screenshooter xfce4-clipman-plugin "

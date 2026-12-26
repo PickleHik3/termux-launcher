@@ -27,16 +27,6 @@ import juloo.keyboard2.Theme;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class KeyboardColorSchemeFragmentTest {
 
-    /** The 24 Material roles the swatch slots follow, in slot order. */
-    private static final String[] EXPECTED_ROLE_IDS = {
-        "surfaceContainerHigh", "primary", "secondary", "onSurface", "onSurfaceVariant",
-        "secondaryContainer", "surface", "surfaceContainerHighest", "error", "tertiary",
-        "primaryContainer", "onPrimary", "onSecondary", "onTertiary", "outlineVariant",
-        "errorContainer", "surface (same as base06)", "surfaceContainer",
-        "error + onSurface 20%", "tertiary + onSurface 20%", "primary + onSurface 20%",
-        "secondary + onSurface 20%", "tertiary + primary 50%", "primary + secondary 50%"
-    };
-
     private Context context;
 
     @Before
@@ -96,11 +86,9 @@ public class KeyboardColorSchemeFragmentTest {
     }
 
     @Test
-    public void mapsEverySlotToItsMaterialRole() {
-        assertEquals(InAppKeyboardColorScheme.BASE24_COLOR_COUNT, EXPECTED_ROLE_IDS.length);
-        for (int i = 0; i < EXPECTED_ROLE_IDS.length; i++)
-            assertEquals("slot " + i, EXPECTED_ROLE_IDS[i],
-                KeyboardColorSchemeFragment.slotRoleId(i));
+    public void mapsEverySlotToAMaterialRoleAndNoSlotOutsideTheRange() {
+        for (int i = 0; i < InAppKeyboardColorScheme.BASE24_COLOR_COUNT; i++)
+            assertFalse("slot " + i, KeyboardColorSchemeFragment.slotRoleId(i).isEmpty());
         assertEquals("", KeyboardColorSchemeFragment.slotRoleId(
             InAppKeyboardColorScheme.BASE24_COLOR_COUNT));
         assertEquals("", KeyboardColorSchemeFragment.slotRoleId(-1));

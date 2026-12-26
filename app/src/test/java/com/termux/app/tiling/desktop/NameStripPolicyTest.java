@@ -23,11 +23,6 @@ public class NameStripPolicyTest {
             Collections.<ScrollingColumns.TabStrip>emptyList()));
     }
 
-    @Test public void noLivePanesNoStrips() {
-        List<Long> none = NameStripPolicy.named(Collections.<Long>emptyList(), Collections.<ScrollingColumns.TabStrip>emptyList());
-        assertEquals(0, none.size());
-    }
-
     @Test public void aTerminalKeepsItsRowsClearOfTheStrip() {
         int strip = NameStripPolicy.insetPx(16f, 3f, true);
         assertEquals(48, strip);

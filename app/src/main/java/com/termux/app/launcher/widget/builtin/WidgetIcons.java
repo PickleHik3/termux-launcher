@@ -43,8 +43,6 @@ public final class WidgetIcons {
     public static final String CHEVRON_RIGHT = glyph(2);
     public static final String ALARM = glyph(3);
     public static final String CLOCK = glyph(4);
-    public static final String SUN = glyph(5);
-    public static final String MOON = glyph(6);
     public static final String BATTERY_LOW = glyph(7);
     public static final String PLAY = glyph(8);
     public static final String PAUSE = glyph(9);
@@ -57,16 +55,13 @@ public final class WidgetIcons {
     public static final String REPLY = glyph(15);
     public static final String CLOSE = glyph(16);
     public static final String MESSAGE = glyph(17);
-    public static final String CPU = glyph(18);
     public static final String MEMORY = glyph(19);
     public static final String TEMPERATURE = glyph(20);
-    public static final String BATTERY = glyph(21);
     public static final String DISK = glyph(22);
     public static final String POWER = glyph(23);
     public static final String ADD = glyph(24);
     public static final String CHECKBOX_EMPTY = glyph(25);
     public static final String CHECKBOX_CHECKED = glyph(26);
-    public static final String SETTINGS = glyph(27);
     public static final String CHEVRON_UP = glyph(28);
     public static final String CHEVRON_DOWN = glyph(29);
 

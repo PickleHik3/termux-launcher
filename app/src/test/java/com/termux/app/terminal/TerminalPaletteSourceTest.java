@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -13,7 +12,15 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Which properties are allowed to reach the terminal palette.
@@ -27,6 +34,50 @@ import java.util.Properties;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class TerminalPaletteSourceTest {
+
+    /**
+     * Wallpaper colours off with no {@code colors.properties}: the terminal goes to Termux's black,
+     * and the exported files have to say so or the welcome prints its near-black logo on it.
+     */
+    @Test
+    public void withoutASchemeTheExportDescribesTheDefaultColours() {
+        Properties exported =
+            TermuxTerminalSessionActivityClient.schemeExport(null, new Properties());
+
+        assertEquals("#000000", exported.getProperty("terminal_background"));
+        assertEquals("#FFFFFF", exported.getProperty("terminal_foreground"));
+        assertTrue(com.termux.app.theme.SchemeTone.isDark(
+            android.graphics.Color.parseColor(exported.getProperty("surface"))));
+    }
+
+    /** One key missing skips the whole template, and that tool keeps the wallpaper's colours. */
+    @Test
+    public void aSchemeExportCarriesEveryColourTheBundledTemplatesUse() throws Exception {
+        Properties scheme = new Properties();
+        scheme.setProperty("background", "#FDF6E3");
+        Properties exported = TermuxTerminalSessionActivityClient.schemeExport(null, scheme);
+        assertEquals("light", exported.getProperty("mode"));
+        assertEquals("#000000", exported.getProperty("terminal_cursor"));
+
+        Path root = Path.of("src/main/assets/theme-templates");
+        if (!Files.exists(root)) root = Path.of("app").resolve(root);
+        Pattern colour = Pattern.compile("\\bcolors\\.([a-z0-9_]+)\\.(?:default|dark|light)\\b");
+        Set<String> missing = new TreeSet<>();
+        int used = 0;
+        try (Stream<Path> files = Files.walk(root)) {
+            for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+                Matcher names = colour.matcher(
+                    new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+                while (names.find()) {
+                    used++;
+                    if (exported.getProperty(names.group(1)) == null)
+                        missing.add(root.relativize(file) + ": " + names.group(1));
+                }
+            }
+        }
+        assertTrue(used > 0);
+        assertEquals(new TreeSet<String>(), missing);
+    }
 
     /**
      * The background day/night push (D2) starts from an exported role palette, not from a terminal
@@ -110,9 +161,14 @@ public class TerminalPaletteSourceTest {
         props.setProperty("foreground", "#FFFFFF");
         props.setProperty("contrast_level", "harder");
         props.setProperty("not a colour at all", "nonsense");
+        props.setProperty("color4", "89b4fa");
+        props.setProperty("color5", "#89b4fa # blue");
+        props.setProperty("color300", "#89b4fa");
+        props.setProperty("color6", "#89b4fa ");
 
-        new com.termux.terminal.TerminalColorScheme()
-            .updateWith(TermuxTerminalSessionActivityClient.colorKeysOnly(props));
+        com.termux.terminal.TerminalColorScheme scheme = new com.termux.terminal.TerminalColorScheme();
+        scheme.updateWith(TermuxTerminalSessionActivityClient.colorKeysOnly(props));
+        assertEquals(0xff89b4fa, scheme.mDefaultColors[6]);
     }
 
     /** Double-digit indices are real: color10 through color15 are the bright half of the palette. */
@@ -122,12 +178,5 @@ public class TerminalPaletteSourceTest {
         for (int i = 0; i < 16; i++) props.setProperty("color" + i, "#010101");
 
         assertEquals(16, TermuxTerminalSessionActivityClient.colorKeysOnly(props).size());
-    }
-
-    @Test
-    public void anEmptyPaletteFiltersToAnEmptyPalette() {
-        assertTrue(TermuxTerminalSessionActivityClient.colorKeysOnly(new Properties()).isEmpty());
-        assertFalse(TermuxTerminalSessionActivityClient.colorKeysOnly(new Properties())
-            .stringPropertyNames().iterator().hasNext());
     }
 }

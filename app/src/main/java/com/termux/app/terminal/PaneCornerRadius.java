@@ -5,7 +5,7 @@ package com.termux.app.terminal;
  *
  * <p>A pane used to pick its shape three ways — the glass slab's radius with glass on, a hardcoded
  * 6dp for a float, a split or a maximised pane without it, and a straight edge for a lone docked
- * pane — so the number the user turns in the Appearance editor reached some panes and not others,
+ * pane — so the number the user turns in edit mode reached some panes and not others,
  * and the same window changed shape when it was split. There is one answer now: the terminal's own
  * corner radius, whatever the pane is doing.
  *

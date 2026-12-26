@@ -43,11 +43,11 @@ public final class WallReworkMigration {
     /** Bumped when a new set of old keys has to be folded into the current ones. */
     @VisibleForTesting static final int VERSION = 1;
 
-    /** {@code PlaceLayoutStore.KEY_MIGRATED}, and the version that folded the place-scoped keys. */
+    /** {@code PlaceLayoutUpgrade.KEY_MIGRATED}, and the version that folded the place-scoped keys. */
     @VisibleForTesting static final String KEY_PLACE_MIGRATED = "place.migrated";
     private static final int PLACE_SHARED_LAYOUT_VERSION = 6;
 
-    /** {@code PlaceLayoutStore.placeKey} of each wall page, under its {@code place.} prefix. */
+    /** {@code LayoutKeys.placeKey} of each wall page, under its {@code place.} prefix. */
     private static final List<String> PLACE_PREFIXES = Collections.unmodifiableList(
         Arrays.asList("place.home.", "place.terminal.", "place.display."));
 

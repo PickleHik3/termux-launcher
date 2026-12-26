@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overview_stack_home">Início</string>
+    <string name="overview_stack_home_page">Página %1$d</string>
+    <string name="overview_stack_remove_page">Remover %1$s?</string>
+    <string name="overview_stack_remove_page_message">Os apps, widgets e janelas flutuantes dela também são removidos.</string>
+    <plurals name="overview_saved_windows">
+        <item quantity="one">%d janela</item>
+        <item quantity="many">%d janelas</item>
+        <item quantity="other">%d janelas</item>
+    </plurals>
+    <string name="overview_stack_workspace">Workspace %1$d</string>
+    <string name="overview_stack_workspace_named">Workspace %1$d · %2$s</string>
+    <string name="overview_stack_new_workspace">Novo Workspace</string>
+    <string name="overview_stack_drop_here">Arraste uma janela até aqui</string>
+    <string name="overview_stack_saved_empty">Nenhum Workspace salvo</string>
+    <string name="overview_stack_go_to">Ir para %1$s</string>
+    <string name="overview_stack_card">%1$s em %2$s</string>
+    <string name="overview_stack_close">Fechar</string>
+    <string name="overview_stack_close_workspace">Fechar %1$s?</string>
+    <string name="overview_stack_close_workspace_message">As janelas dele fecham e o que roda nelas termina.</string>
+    <string name="overview_stack_awake">Mantém o telefone acordado</string>
+    <string name="overview_stack_trash_description">Solte aqui para fechar</string>
+    <string name="overview_stack_move_to">Mover para %1$s</string>
+    <string name="display_place_name">Display</string>
+    <string name="display_place_empty">Abrir um app Linux</string>
+    <string name="overview_place_ai_page">Adicionar a página de IA</string>
+    <string name="overview_place_display">Adicionar o Display</string>
+    <string name="overview_ai_page_hide">Ocultar</string>
+</resources>

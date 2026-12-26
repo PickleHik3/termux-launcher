@@ -173,8 +173,14 @@ android {
         // than any translation carries and Android falls back to the default resource. Baselining
         // this one would put the build back in the red on the next string anybody adds.
         disable 'MissingTranslation'
-        // Everything else that was already here is recorded in the baseline rather than silenced,
-        // so a new finding of any kind still fails the build.
+        // Material's own colour maths and shapes are used on purpose.
+        disable 'RestrictedApi'
+        // A text or picture nothing names is kept in six languages for nobody.
+        error 'UnusedResources'
+        // Errors alone count: hundreds of warnings hid them. What was already here is recorded in the
+        // baseline (gradle-slot updateLintBaselineDebug), so a new error fails lintDebug, which CI
+        // runs every night (.github/workflows/unit_tests.yml).
+        ignoreWarnings = true
         baseline = file('lint-baseline.xml')
     }
 
@@ -314,13 +320,6 @@ dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.2"
 }
 
-android.sourceSets.test.java {
-    // Pre-existing broken tests: com.sun.net.httpserver is hidden by the android.jar
-    // bootclasspath, and SuggestionBarView.setSearchTolerance no longer exists.
-    exclude 'com/termux/ai/TaiModelDownloaderStateTest.java'
-    exclude 'com/termux/app/SuggestionBarFuzzySearchTest.java'
-}
-
 tasks.withType(JavaCompile) {
     options.compilerArgs << "-Xlint:deprecation"
 }
@@ -354,6 +353,50 @@ androidComponents {
                 .find { it.group == "com.google.ai.edge.litert" && it.name == "litert" }
             new com.android.build.api.variant.BuildConfigField("String", "\"${litert ? litert.version : 'unknown'}\"", "LiteRT as resolved")
         })
+    }
+}
+
+// An installed APK runs uncompiled until the phone next optimises its apps, overnight on the
+// charger, and a launcher that is updated often never gets that far: the first use of everything
+// stalled for 60 to 140 ms after each update (pong, 2026-12-24). Android 14 and later compile at
+// install what a profile inside the APK names, but look for it where the Android Gradle plugin does
+// not put it, in the format of its .dm files. So the plugin's own profile (src/main/baseline-prof.txt
+// and the libraries') is copied there. Only a build R8 shrinks has one.
+abstract class EmbedArtProfile extends DefaultTask {
+    @org.gradle.api.tasks.InputFiles
+    @org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    abstract org.gradle.api.file.ConfigurableFileCollection getDexMetadata()
+
+    @org.gradle.api.tasks.OutputDirectory
+    abstract DirectoryProperty getAssets()
+
+    @TaskAction
+    void embed() {
+        def dms = dexMetadata.asFileTree.files.findAll { it.name.endsWith(".dm") }
+        byte[] profile = null
+        dms.each { dm ->
+            new java.util.zip.ZipFile(dm).withCloseable { zip ->
+                byte[] bytes = zip.getInputStream(zip.getEntry("primary.prof")).bytes
+                // "pro", 0, then the version: 015 is Android 12's and every later one's.
+                if (new String(bytes, 0, 7, "US-ASCII") == "pro\u0000015") profile = bytes
+            }
+        }
+        if (profile == null) throw new GradleException("No Android 12+ profile among ${dms}")
+        def out = assets.get().file("art-profile/baseline.prof").asFile
+        out.parentFile.mkdirs()
+        out.bytes = profile
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        def name = variant.name.capitalize()
+        def embed = tasks.register("embed${name}ArtProfile", EmbedArtProfile) {
+            dexMetadata.from(layout.buildDirectory.dir(
+                "intermediates/dex_metadata_directory/${variant.name}/compile${name}ArtProfile"))
+            dependsOn("compile${name}ArtProfile")
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(embed) { it.assets }
     }
 }
 
@@ -588,7 +631,7 @@ def sha256Hex(File file) {
     hex.toString()
 }
 
-// Settings > General > About > What's new shows this build's release notes. They ship as two small
+// Settings > System > About & help > What's new shows this build's release notes. They ship as two small
 // text files: the newest few releases from project-docs/release-notes.md, and the pre-release
 // channel's rolling list with its HTML comments dropped. WhatsNewNotes picks the right part at run
 // time from the build's versionName.
@@ -797,6 +840,19 @@ tasks.withType(Test).configureEach {
     // The test JVM runs in this module's directory, so a relative default would land in app/app/.
     if (System.getProperty('voice.replay.out') == null && project.findProperty('voice.replay.out') == null) {
         systemProperty 'voice.replay.out', new File(buildDir, 'voice-replay').absolutePath
+    }
+}
+
+// Gradle packs a build cache entry under one lock for the whole machine, and a build that waits 60 s for that lock
+// fails. These four made 86% of the packing, and 2 to 9% of their entries were ever read again. So a checkout uses the
+// cache for them once, to start from the merge gate's build, and then keeps its own output. The gate (SHARE_BUILD=1)
+// always shares.
+def bigOutputs = [compileDebugJavaWithJavac: 'javac/debug', compileDebugUnitTestJavaWithJavac: 'javac/debugUnitTest',
+                  dexBuilderDebug: 'project_dex_archive/debug', mergeProjectDexDebug: 'dex/debug/mergeProjectDexDebug']
+if (System.getenv('SHARE_BUILD') != '1') {
+    tasks.matching { bigOutputs.containsKey(it.name) }.configureEach { task ->
+        if (new File(buildDir, "intermediates/${bigOutputs[task.name]}").exists())
+            task.outputs.doNotCacheIf('this checkout has its own output already') { true }
     }
 }
 

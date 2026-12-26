@@ -68,8 +68,6 @@ public class WidgetPaneFrameTapTest {
         @Override public void showHelpOverlay() { log.add("help"); }
         @Override public void openSurfaceEditor() { log.add("appearance"); }
         boolean minimal;
-        @Override public boolean isMinimalMode() { return minimal; }
-        @Override public void toggleMinimalMode() { minimal = !minimal; log.add("minimal"); }
         @Override public int widgetGridColumns() { return columns; }
         @Override public int widgetGridRows() { return rows; }
         @Override public void setWidgetGrid(int newColumns, int newRows) {
@@ -378,6 +376,7 @@ public class WidgetPaneFrameTapTest {
         tap(page, wallpaperX(activity), tabCentreY(activity));
 
         assertEquals(Arrays.asList("edit", "appearance"), calls.log);
+        assertFalse(page.isControlsTabShown());
     }
 
     @Test
@@ -572,23 +571,6 @@ public class WidgetPaneFrameTapTest {
         holdCorner(page);
         tapHelp(page, activity);
         assertEquals(Collections.singletonList("help"), calls.log);
-        assertFalse(page.isControlsTabShown());
-    }
-    /**
-     * The page's one editor door, "Wallpaper & style": it opens the wallpaper picker, which leads
-     * on to the Look and Layout editors, and puts the tab away behind it.
-     */
-    @Test
-    public void theWallpaperAndStyleButtonOpensThePicker() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetPaneFrame page = page(activity);
-        Calls calls = new Calls();
-        page.setHost(calls);
-        holdCorner(page);
-        RectF bounds = new RectF();
-        page.controlsTab().tabBounds(bounds);
-        tap(page, wallpaperX(activity), bounds.centerY());
-        assertEquals(Collections.singletonList("appearance"), calls.log);
         assertFalse(page.isControlsTabShown());
     }
 

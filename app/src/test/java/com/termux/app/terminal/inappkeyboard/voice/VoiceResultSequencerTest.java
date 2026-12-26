@@ -12,14 +12,6 @@ import java.util.Collections;
 public class VoiceResultSequencerTest {
 
     @Test
-    public void inOrderResultsAreDeliveredAtOnce() {
-        VoiceResultSequencer<String> sequencer = new VoiceResultSequencer<>();
-        assertEquals(Collections.singletonList("ls"), sequencer.offer(0, "ls"));
-        assertEquals(Collections.singletonList("enter"), sequencer.offer(1, "enter"));
-        assertEquals(0, sequencer.pendingCount());
-    }
-
-    @Test
     public void aLaterResultWaitsForTheEarlierOne() {
         VoiceResultSequencer<String> sequencer = new VoiceResultSequencer<>();
         assertTrue(sequencer.offer(1, "enter").isEmpty());

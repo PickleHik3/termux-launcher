@@ -105,6 +105,5 @@ public final class AppDrawerCategoryExpansionModel {
     @NonNull public State state() { return state; }
     @Nullable public String selectedId() { return selectedId; }
     public float progress() { return progress; }
-    public boolean overviewReleased() { return overviewReleased; }
     public boolean detailBound() { return detailBound; }
 }

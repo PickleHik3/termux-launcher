@@ -23,7 +23,7 @@ import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
  * summoned the system IME — so naming a window cost an IME swap in and out for two words of typing,
  * with the in-app keyboard collapsing and the terminal resizing twice on the way. The chip is a
  * plain drawn view inside the activity: focus never moves, no {@code InputConnection} changes hands,
- * and the accessory stack is untouched, so nothing resizes.
+ * and the keyboard's container is untouched, so nothing resizes.
  *
  * <p>The dialog remains as the fallback for the one case the chip cannot serve: no in-app keyboard
  * to type into, and hence nothing on screen to aim the three input channels at.
@@ -119,11 +119,6 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
 
     public boolean isActive() {
         return controller.isActive();
-    }
-
-    @Nullable
-    public TerminalRenameTarget activeTarget() {
-        return controller.isActive() ? target : null;
     }
 
     /**
@@ -296,12 +291,6 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         if (followed != null && followed.isAlive()) followed.removeOnGlobalLayoutListener(follower);
         followed = null;
         lastAnchor = null;
-    }
-
-    private void redraw() {
-        TerminalRenameChipView view = chip;
-        if (view != null) view.refresh();
-        reposition();
     }
 
     @NonNull

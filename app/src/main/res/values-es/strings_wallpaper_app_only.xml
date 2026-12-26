@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_launcher">Trmx Launcher</string>
+    <string name="wallpaper_picker_also_set_phone">Poner también como fondo del teléfono</string>
+    <string name="wallpaper_picker_also_set_phone_line">Pone el fondo de la pantalla de bloqueo y de la de inicio.</string>
+    <string name="wallpaper_picker_also_set_phone_hint">Tus pantallas de inicio y de bloqueo conservan su propio fondo si no marcas esto.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_reset_nudge_title">Opções do vidro</string>
+    <string name="glass_reset_nudge_line">É recomendável redefinir as opções do vidro para migrar com segurança para a nova versão. Escolha uma opção abaixo.</string>
+    <string name="glass_reset_nudge_decline">Recusar</string>
+    <string name="glass_reset_nudge_accept">Aceitar</string>
+</resources>

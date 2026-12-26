@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_model_engine_whisper">Whisper</string>
+    <string name="speech_model_engine_parakeet_ram_warning">Este teléfono tiene %1$s de RAM: puede que Parakeet no se cargue o que deje sin memoria a otras apps.</string>
+</resources>

@@ -39,8 +39,7 @@ import java.util.List;
 
 /**
  * Edit mode's touch owner with a view under it (the wallpaper's crop): a two-finger gesture
- * begun on a thing goes to that view, which moves the picture, and no pinch opens the pages
- * view meanwhile; without such a view a pinch on a thing still opens it.
+ * begun on a thing goes to that view, which moves the picture.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
@@ -75,7 +74,6 @@ public class EditModeControllerTest {
 
     private EditModeController controller;
     private FrameLayout layer;
-    private int pagesOpened;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -98,7 +96,6 @@ public class EditModeControllerTest {
             @Override public void warmIconPack(@NonNull String pack) { }
             @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
             @Nullable @Override public EditSession.Home home() { return null; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
             @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
             @Override public void onLeft() { }
         });
@@ -110,7 +107,6 @@ public class EditModeControllerTest {
             }
             @Override public void things(@NonNull List<Thing> out) { out.add(clock); }
         });
-        controller.setPagesView(() -> pagesOpened++);
         controller.open(null);
         ShadowLooper.idleMainLooper();
     }
@@ -151,27 +147,22 @@ public class EditModeControllerTest {
         return MotionEvent.obtain(down, at, action, 2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
     }
 
-    @Test public void cropPinchOverThingDoesNotOpenPages() {
+    @Test public void theCropGetsTwoFingersThatSetOffOnAThing() {
         View touch = controller.touchView();
         assertNotNull(touch);
-        // Without a crop, a pinch in on a thing is the pages view's door.
-        pinchOnTheThing(touch, true);
-        assertEquals(1, pagesOpened);
-
         TwoFingerView crop = new TwoFingerView(layer.getContext());
         controller.setUnderTouch(crop);
         assertNotNull("the crop stands in edit mode's overlay", crop.getParent());
         pinchOnTheThing(touch, true);
-        assertEquals("no pages view while the crop is on", 1, pagesOpened);
         assertEquals("the crop got the gesture from its first finger", 1, crop.downs);
         assertEquals(1, crop.seconds);
         assertNotEquals("and the fingers' travel moved the frame", 0f, crop.lastSpan, 0f);
         assertEquals(60f, crop.lastSpan, 0.5f);
 
-        // The crop goes: the door is back.
+        // The crop goes, and gets nothing more.
         controller.setUnderTouch(null);
         pinchOnTheThing(touch, true);
-        assertEquals(2, pagesOpened);
+        assertEquals(1, crop.downs);
         assertFalse("the crop left the overlay", crop.getParent() != null);
     }
 

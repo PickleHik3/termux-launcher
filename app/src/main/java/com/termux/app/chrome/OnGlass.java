@@ -11,8 +11,7 @@ import com.termux.app.theme.SchemeTone;
 /**
  * Legibility arithmetic for chrome that draws on glass rather than on a card.
  *
- * <p>The launcher's chrome bands — the status strip, the window bar, the A&ndash;Z scrub rail, the
- * dock — are translucent panes over the wallpaper. Their foreground colours come from the Material
+ * <p>The launcher's chrome bands — the A&ndash;Z letters, the Dock, the keyboard — are translucent panes over the wallpaper. Their foreground colours come from the Material
  * role palette, which is authored against an opaque surface: {@code termux_primary} is
  * {@code #345CA8} in {@code values/colors.xml} and {@code #B8C7FF} in {@code values-night}. Those
  * are on-white and on-black inks respectively, and a role colour is only ever checked against the
@@ -42,8 +41,7 @@ public final class OnGlass {
 
     /**
      * Contrast a label, a value or any run of body-sized text has to clear: WCAG AA for normal
-     * text. The status widgets' CPU/RAM labels, the session chip's label and the window chip's
-     * title are all this tier.
+     * text. The Dock's readings and its window titles are this tier.
      *
      * <p>These three are the tiers at the Default legibility level. {@link LegibilityLevel} scales
      * every one of them by the user's one legibility control before a band is resolved; nothing
@@ -323,65 +321,6 @@ public final class OnGlass {
     }
 
     /**
-     * A second ink for a band whose veil is already settled: legible on {@code band}'s surface at
-     * {@code target}, without asking for any more veil.
-     *
-     * <p>One band usually carries several tiers at once — the status strip has body labels, icons
-     * and 6&nbsp;px separator dots — and each tier resolved on its own would want a different veil,
-     * which is impossible: a band has one veil. So a caller resolves the band once at its
-     * <em>strictest</em> target (normally {@link #TARGET_BODY_TEXT}), draws that one veil, and asks
-     * this for every other ink on the same surface. The looser tiers then come out closer to the
-     * mode's own colour instead of dragging the whole band's veil up.</p>
-     */
-    @ColorInt
-    public static int inkOnBand(@NonNull Resolution band, @ColorInt int preferredInk,
-                                @ColorInt int alternateInk, double target) {
-        return inkOnBand(band, preferredInk, alternateInk, target, null);
-    }
-
-    /**
-     * {@link #inkOnBand(Resolution, int, int, double)} on a named ground, with the side a moved ink
-     * must stay on.
-     *
-     * <p>The ground is normally {@code band.surface}, but not always: anything that draws a wash of
-     * its own — a chip, a pill, a card on the band — puts its content on the wash and not on the
-     * band, and a ratio measured against the band is then a ratio nobody sees. Such a caller
-     * composes its own ground and passes it here.</p>
-     */
-    @ColorInt
-    public static int inkOnBand(@NonNull Resolution band, @ColorInt int ground,
-                                @ColorInt int preferredInk, @ColorInt int alternateInk,
-                                double target, @Nullable Boolean paleSide) {
-        return inkOnGround(opaque(ground), preferredInk, alternateInk, target, paleSide);
-    }
-
-    /** {@link #inkOnBand(Resolution, int, int, int, double, Boolean)} on the band's own surface. */
-    @ColorInt
-    public static int inkOnBand(@NonNull Resolution band, @ColorInt int preferredInk,
-                                @ColorInt int alternateInk, double target,
-                                @Nullable Boolean paleSide) {
-        return inkOnGround(band.surface, preferredInk, alternateInk, target, paleSide);
-    }
-
-    @ColorInt
-    static int inkOnGround(@ColorInt int ground, @ColorInt int preferredInk,
-                                   @ColorInt int alternateInk, double target,
-                                   @Nullable Boolean paleSide) {
-        boolean preferredOnSide = paleSide == null
-            || onSide(SchemeTone.tone(ground), SchemeTone.tone(preferredInk), paleSide);
-        if (preferredOnSide && ratio(preferredInk, ground) >= target) return preferredInk;
-        boolean alternateOnSide = paleSide == null
-            || onSide(SchemeTone.tone(ground), SchemeTone.tone(alternateInk), paleSide);
-        if (alternateOnSide && ratio(alternateInk, ground) >= target) return alternateInk;
-        int toned = toneOf(ground, preferredInk, target, paleSide);
-        if (ratio(toned, ground) >= target) return toned;
-        int tonedAlternate = toneOf(ground, alternateInk, target, paleSide);
-        if (ratio(tonedAlternate, ground) >= target) return tonedAlternate;
-        if (paleSide != null) return paleSide ? Color.WHITE : Color.BLACK;
-        return mostLegibleInk(ground, Color.WHITE, Color.BLACK);
-    }
-
-    /**
      * The tone walk a ladder's "the ink has to move" rung takes: directed when the caller said so.
      * A dark ink the walk carries across to the pale side of {@code surface} goes to the pale pole,
      * as dark theme's ink stands there, not to the first grey that clears the floor (the developer,
@@ -401,7 +340,7 @@ public final class OnGlass {
      * {@code seed} at the palest tone, from {@link #PALE_POLE_TONE} down to {@link #HUED_POLE_TONE}
      * and never under {@code floorTone} (where it clears the contrast floor), at which it keeps
      * {@link #POLE_CHROMA} (or its own, if less): at tone 95 a hue has almost no colour left, and
-     * the status row's three tiers read as one white (pong 2026-12-12). A neutral ink stays at 95.
+     * three tiers of ink read as one white (pong 2026-12-12). A neutral ink stays at 95.
      */
     @ColorInt
     static int paleTint(@ColorInt int seed, double floorTone) {
@@ -441,23 +380,6 @@ public final class OnGlass {
     private static final double MIDDLE_TONE = 50d;
 
     // ---------------------------------------------------------------- veil
-
-    /**
-     * The smallest 8-bit alpha of {@code veilColor} that, laid over {@code backdrop}, lets
-     * {@code ink} clear {@code target} — or {@link #MAX_VEIL_ALPHA_255} when the cap is reached
-     * first, or 0 when no veil is needed.
-     *
-     * <p>Searched one alpha step at a time rather than bisected: contrast against a composited
-     * surface is not guaranteed monotonic in alpha for an arbitrary veil colour (a veil that passes
-     * the ink's own luminance on the way makes the ratio dip and rise again), and the first
-     * qualifying step is then the true minimum. At most {@link #MAX_VEIL_ALPHA_255} evaluations, and it runs when the
-     * wallpaper, palette or mode changes, not per frame — {@link GlassBackdropCache} memoises the
-     * result.</p>
-     */
-    public static int veilAlphaFor(@ColorInt int backdrop, @ColorInt int ink,
-                                   @ColorInt int veilColor, double target) {
-        return veilAlphaFor(backdrop, ink, veilColor, target, MAX_VEIL_ALPHA_255);
-    }
 
     /** {@link #veilAlphaFor(int, int, int, double)} with the search held to {@code maxVeilAlpha255}. */
     public static int veilAlphaFor(@ColorInt int backdrop, @ColorInt int ink,
@@ -594,8 +516,7 @@ public final class OnGlass {
      * onto the backdrop and the ink then walks {@link #resolveBare}'s ladder on what is left.
      *
      * <p>{@link #resolve} buys the smallest veil one question needs, which is the right answer for
-     * a pane with one question on it. A pane two bands stand on has one veil and two questions —
-     * the launcher's top pane carries the status strip's content and the window chips — so what
+     * a pane with one question on it. A pane two bands stand on has one veil and two questions, so what
      * gets drawn is the stronger of the two demands, and the other band's ink has to be toned
      * against <em>that</em> surface rather than against the veil it would have bought alone. This
      * is how the band whose demand lost is answered: the veil comes back in the

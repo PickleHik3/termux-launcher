@@ -50,8 +50,7 @@ and personal configuration stay in tlstore.
   (Settings → Display → Linux apps → Set up Linux apps → Graphics, merge d55271a54 on `pre`)
   reaches a stable. Until then it stays as the old name for `termux-x11-gpu-setup`. Removing it
   means: drop `cmd_display` in PickleHik3/tlstore (`engine/tlstore`, dispatch and help), cut a
-  tlstore release, bump `app/tlstore.lock`, and remove the mentions in `docs/en/Tlstore.md` and
-  `app/src/main/assets/motd.sh`.
+  tlstore release, bump `app/tlstore.lock`, and remove the mentions in `docs/en/Tlstore.md`.
 
 There is no other unblocked implementation slice left from the feasibility study. The remaining
 projects below are gated on measurements, concrete client demand, security/UX design, or an

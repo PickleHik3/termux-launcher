@@ -2,7 +2,7 @@
 //!
 //! Presentation is a CPU copy of each toplevel's view, paced by one frame tick (`paced.rs` has the
 //! rules): a commit only holds the buffer and adds its damage, the tick copies each shown dirty
-//! toplevel once (only the damaged rect where it can) and then releases replaced buffers and
+//! toplevel once (only what changed where it can, `region.rs`) and then releases replaced buffers and
 //! answers frame callbacks. The copy goes where the toplevel's `Presenter` points: its view's
 //! ANativeWindow, or at rest its own layer of host-owned buffers (`own_layer.rs`, ADR 0058).
 //! Hidden toplevels (not visible, or no Surface) copy nothing and are let go only on a slow
@@ -103,6 +103,7 @@ use smithay::input::keyboard::{FilterResult, Keycode};
 
 use crate::compose::{self, HitLayer};
 use crate::edge_rows;
+use crate::small_picture;
 use crate::geometry::{
     self, clamp_to_limit, DamageRect, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
@@ -110,7 +111,7 @@ use crate::keymap::android_to_evdev;
 use crate::lent;
 use crate::opaque::{self, Cover, Topmost};
 use crate::in_flight::InFlight;
-use crate::paced::{tick_late_us, Paced};
+use crate::paced::{tick_late_us, Paced, SETTLE_WINDOW};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
@@ -119,7 +120,9 @@ use crate::window_class::{
     WindowClass, WindowHints, WindowKind, PARENT_WAIT,
 };
 use crate::protocol::*;
+use crate::region::Region;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
+use crate::tree_damage::{Drawn, TreeDamage};
 
 use super::focus::KeyboardFocus;
 use super::clipboard::ClipSource;
@@ -136,6 +139,8 @@ const VSYNC_NICE: libc::c_int = -4;
 const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
 const LOG_INTERVAL: Duration = Duration::from_secs(1);
+/// The damage of a commit that changed no pixel; None is a commit that changed any of them.
+const NO_DAMAGE: Region = Region::EMPTY;
 /// Titles and app ids longer than this are cut before they cross to Java.
 const MAX_NAME_CHARS: usize = 256;
 
@@ -169,6 +174,9 @@ pub enum Command {
     SetLayer { id: i64, parent: Option<NativeWindow>, token: i32 },
     /// The window's frames go to its view again; its layer keeps its last frame until let go.
     UseView { id: i64 },
+    /// Tell the launcher a small picture of window `id` (0: of none), and again as it changes
+    /// while `live` (`small_picture`).
+    FollowPicture { id: i64, live: bool },
     Configure { id: i64, width: i32, height: i32, scale: f64 },
     /// The size, in px, and scale a new full-page window gets: its first configure uses it
     /// while it has no view yet.
@@ -518,7 +526,7 @@ pub struct Toplevel {
     /// The side of the corner squares the last post leaves see-through, launcher pixels (0: none).
     posted_corner: u32,
     /// The solid colours of the last post's first and last row (`edge_rows`, 0 for not solid); a
-    /// composed tree has none. Told to the launcher when they change, like the opacity.
+    /// tree with parts of its own has none, menus over the window leave them. Told to the launcher when they change, like the opacity.
     posted_edges: (u32, u32),
     /// Presentation feedback of the frames committed and not yet posted, with the surface each
     /// belongs to: answered when the toplevel next posts, discarded when that never comes.
@@ -560,6 +568,8 @@ pub struct Toplevel {
     shown: Rect,
     /// The size last reported to Java.
     reported_size: (i32, i32),
+    /// The least size last reported to Java (`tell_least_size`).
+    told_least: (i32, i32),
     /// The size limit was hit; logged once per toplevel.
     clamp_logged: bool,
     /// The buffer kinds the log has named for this window.
@@ -578,6 +588,8 @@ pub struct Toplevel {
     parts: Vec<Part>,
     /// The surfaces the last composed view had, so a change is logged once.
     layer_count: usize,
+    /// What the last composed frame drew and what changed since.
+    tree: TreeDamage<WlSurface, WlBuffer>,
     /// A tap outside a grabbing popup dismissed it: the rest of that touch sequence, or that
     /// button's release, goes nowhere.
     swallow_touch: bool,
@@ -599,6 +611,11 @@ impl Toplevel {
     /// The class the window was announced with; the X11 resize path reads it.
     pub fn class(&self) -> WindowClass {
         self.class
+    }
+
+    /// `own` cut to `view` as far as the client can draw itself (`geometry::kept_size`), in its own units.
+    pub fn kept_size(&self, own: (i32, i32), view: (i32, i32)) -> (i32, i32) {
+        crate::geometry::kept_size(own, view, self.shell.size_limits().0)
     }
 
     /// The size the client last gave itself (xdg window geometry, logical; X11 geometry, px),
@@ -626,8 +643,9 @@ impl Toplevel {
         self.parts.iter().find(|p| p.surface == *surface).map(|p| (p.buffer.clone(), p.draw))
     }
 
+    /// Whether `buffer` must not go back to its client yet.
     fn holds(&self, buffer: &WlBuffer) -> bool {
-        self.paced.current() == Some(buffer)
+        (self.paced.current() == Some(buffer) && !self.paced.given_back())
             || self.parts.iter().any(|p| p.buffer == *buffer)
             || self.in_flight.holds(buffer)
             || self.part_flight.iter().any(|(_, q)| q.holds(buffer))
@@ -778,6 +796,9 @@ pub struct State {
     /// The one frame timer and its deadline, while armed. With vsync it carries only the hidden
     /// windows' keep-alive.
     timer: Option<(RegistrationToken, Instant)>,
+    /// The window the launcher's keyboard takes its colours from, and the timer of its next read.
+    follow: small_picture::Follow,
+    follow_timer: Option<RegistrationToken>,
     /// The display's vsync and its backstop timer; None paces shown windows from the frame timer.
     vsync: Option<super::vsync::Vsync>,
     /// When to ask for a vsync and when the backstop ticks instead; the measured refresh period.
@@ -1043,6 +1064,8 @@ fn setup(
         frame_period: config.frame_period,
         refresh_follow: crate::presentation::RefreshFollow::default(),
         timer: None,
+        follow: Default::default(),
+        follow_timer: None,
         vsync,
         pacer: crate::vsync::Pacer::new(config.frame_period),
         last_tick: now,
@@ -1236,6 +1259,50 @@ impl State {
         }
     }
 
+    /// Reads the followed window's small picture when it is due and tells the launcher when it
+    /// changed; due later, a timer reads it then.
+    fn read_followed(&mut self) {
+        let now = Instant::now();
+        let Some(due) = self.follow.due(now) else { return };
+        if due > now {
+            if self.follow_timer.is_none() {
+                let timer = self.loop_handle.insert_source(Timer::from_deadline(due), |_, _, state| {
+                    state.follow_timer = None;
+                    state.read_followed();
+                    TimeoutAction::Drop
+                });
+                self.follow_timer = timer.map_err(|e| lwarn!("picture timer: {e}")).ok();
+            }
+            return;
+        }
+        let picture = self.toplevel_index(self.follow.id()).and_then(|i| self.small_picture(i));
+        if self.follow.read(now, picture) {
+            self.tell_picture();
+        }
+    }
+
+    fn tell_picture(&mut self) {
+        if let Some((size, pixels)) = self.follow.told() {
+            self.events.window_picture(self.follow.id(), size, pixels);
+        }
+    }
+
+    /// What toplevel `i` shows, without the menus over it, drawn at `small_picture::size`: an empty
+    /// picture when its buffers cannot be read, None while it shows nothing yet.
+    fn small_picture(&mut self, i: usize) -> Option<((i32, i32), Vec<i32>)> {
+        let _span = TraceSection::begin(b"Wl.smallPicture\0");
+        self.build_scene(i, false);
+        let (canvas, origin, k, _) = self.canvas(i)?;
+        let (w, h) = small_picture::size(canvas)?;
+        let k = (k.0 * w as f64 / canvas.0 as f64, k.1 * h as f64 / canvas.1 as f64);
+        let mut rgba = vec![0u8; w as usize * h as usize * 4];
+        let scene = std::mem::take(&mut self.scene);
+        let own = scene.iter().take_while(|l| !l.overlay).count();
+        let read = compose_into(&scene[..own], &mut self.maps, &mut rgba, w as usize * 4, &(0, 0, w, h).into(), origin, k);
+        self.scene = scene;
+        Some(if read { ((w, h), small_picture::argb(&rgba)) } else { small_picture::unreadable() })
+    }
+
     /// `dump` for a view of many surfaces: the composed canvas, exactly as a copy draws it.
     fn dump_tree(&mut self, i: usize, id: i64, path: &str) {
         self.build_scene(i, false);
@@ -1246,7 +1313,7 @@ impl State {
         let (w, h) = (canvas.0 as usize, canvas.1 as usize);
         let mut rgba = vec![0u8; w * h * 4];
         let scene = std::mem::take(&mut self.scene);
-        compose_into(&scene, &mut self.maps, &mut rgba, w * 4, canvas, origin, k);
+        compose_into(&scene, &mut self.maps, &mut rgba, w * 4, &(0, 0, canvas.0, canvas.1).into(), origin, k);
         let (layers, over) = (scene.len(), scene.iter().filter(|l| l.overlay).count());
         self.scene = scene;
         match png::encode_rgba(w as u32, h as u32, &rgba) {
@@ -1278,6 +1345,12 @@ impl State {
             Command::SetWindow { id, window, token } => self.set_window(id, window, token),
             Command::SetLayer { id, parent, token } => self.set_layer(id, parent, token),
             Command::UseView { id } => self.use_view(id),
+            Command::FollowPicture { id, live } => {
+                if self.follow.set(id, live) {
+                    self.tell_picture();
+                }
+                self.read_followed();
+            }
             Command::Configure { id, width, height, scale } => self.configure(id, width, height, scale),
             Command::PageSize { width, height, scale } => {
                 self.page = (width > 0 && height > 0).then_some(((width, height), scale));
@@ -1473,8 +1546,8 @@ impl State {
         t.scale = scale;
         let activated = self.focused == Some(t.id);
         let size = if t.shell.is_x11() { (width, height) } else { logical_size((width, height), scale) };
-        // Only a Main window is told the pane; the others keep their own size, cut to the pane.
-        let own = if t.class == WindowClass::Main { Some(size) } else { t.own_size().map(|o| (o.0.min(size.0), o.1.min(size.1))) };
+        // Only a Main window is told the pane; the others keep their own size, cut to the pane as far as they can be.
+        let own = if t.class == WindowClass::Main { Some(size) } else { t.own_size().map(|o| t.kept_size(o, size)) };
         t.shell.configure(own, size, activated);
         if scale_changed {
             self.apply_scale(i);
@@ -1949,8 +2022,14 @@ impl State {
                 // posted, the window keeps the previous frame and the settle posts the change.
                 // Its release and the frame callbacks below still go out on this tick.
                 if self.toplevels[i].paced.first_read(hash) {
-                    self.copy(i, &buffer, true);
+                    let taken = self.copy(i, &buffer, true);
                     copied = true;
+                    // A shm buffer goes back now, before the frame callbacks (`Paced::give_back`).
+                    // Under a popup or subsurface it stays: each of their frames reads it again.
+                    let t = &mut self.toplevels[i];
+                    if taken && t.parts.is_empty() && !source::may_settle(&buffer) && t.paced.give_back() {
+                        releases.push(buffer);
+                    }
                 }
             } else if let Some(buffer) = self.toplevels[i].paced.settle_due(shown, now) {
                 // The dmabuf copy may have run before the client's GPU finished (no fence on
@@ -2062,8 +2141,10 @@ impl State {
                     }
                     continue;
                 }
+                // Its damage was not kept while it waited: all of it, and final.
+                self.toplevels[i].tree.commit(&surface, None);
                 self.place_part(i, &surface, ready.buffer, ready.state);
-                self.toplevels[i].paced.repaint();
+                self.toplevels[i].paced.part_changed();
             }
         }
     }
@@ -2083,41 +2164,51 @@ impl State {
 
     /// Copies `buffer` into toplevel `i`'s window and reports a new shown size. A window whose
     /// post fails (its consumer is gone) is dropped, as if detached, so nothing is drawn into it
-    /// again until the launcher hands a new Surface.
-    fn copy(&mut self, i: usize, buffer: &WlBuffer, fresh: bool) {
-        if !buffer.is_alive() {
-            return;
+    /// again until the launcher hands a new Surface. True when the window shows the buffer's
+    /// pixels now.
+    fn copy(&mut self, i: usize, buffer: &WlBuffer, fresh: bool) -> bool {
+        // One destroyed after it went back is still the window's picture.
+        if !buffer.is_alive() && !self.toplevels[i].paced.given_back() {
+            return false;
         }
         let frames_before = self.toplevels[i].stats.frames;
         // A settle re-copy re-reads a buffer whose pixels changed without a commit: all of it.
         let damage = if fresh { self.toplevels[i].paced.take_damage() } else { None };
-        let posted = if self.toplevels[i].parts.is_empty() {
+        let alone = self.toplevels[i].parts.is_empty();
+        // The first frame after one composed with others over it is of all its pixels: its own
+        // damage does not say those went. A retry of this frame has to know that too.
+        let damage = if alone && self.toplevels[i].tree.leave() { None } else { damage };
+        let posted = if alone {
             // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
             let output = self.output_size;
             let lent = self.host_buffers.of(buffer).map(|l| (l.buffer, l.id(), l.size, l.bytes(), l.stride));
             post_buffer(&mut self.toplevels[i], buffer, output, &mut self.maps, damage, lent)
         } else {
-            self.post_tree(i)
+            self.post_tree(i, damage)
         };
         if matches!(posted, Ok(Posted::Busy)) {
             // Every layer buffer is still the display's: the same frame goes on the next tick,
             // its feedback waiting with it.
             self.toplevels[i].paced.retry(damage);
             self.schedule();
-            return;
+            return false;
         }
-        if matches!(posted, Ok(Posted::Nowhere)) && fresh {
+        let taken = matches!(posted, Ok(Posted::Shown(_) | Posted::Unchanged));
+        if matches!(posted, Ok(Posted::Nowhere)) && (fresh || damage.is_none()) {
             // Its damage was shown nowhere: the next frame copies the whole buffer.
             self.toplevels[i].paced.damage_lost();
         }
         // The frames waiting for feedback were posted just now, or never will be.
         if posted.is_ok() {
             let t = &mut self.toplevels[i];
-            t.posts += 1;
-            trace_counter("Wl.posts", Some(t.id), t.posts as i64);
+            let unchanged = matches!(posted, Ok(Posted::Unchanged));
+            if !unchanged {
+                t.posts += 1;
+                trace_counter("Wl.posts", Some(t.id), t.posts as i64);
+            }
             // A settle re-copy has no commit of its own to measure from.
-            if fresh {
+            if fresh && !unchanged {
                 if let Some(age) = t.paced.commit_age(Instant::now()) {
                     trace_counter("Wl.commitToPostUs", Some(t.id), age.as_micros() as i64);
                 }
@@ -2126,6 +2217,8 @@ impl State {
             // Only a frame that reached the Surface counts (no window or an unreadable buffer posts none).
             if self.toplevels[i].stats.frames != frames_before {
                 self.tell_handover(i);
+                self.follow.posted(self.toplevels[i].id, Instant::now());
+                self.read_followed();
             }
         } else {
             self.discard_feedback(i);
@@ -2144,11 +2237,14 @@ impl State {
             }
             Ok(_) => self.tell_layer_bytes(i),
         }
+        if self.toplevels[i].announced {
+            self.tell_least_size(i);
+        }
         let t = &mut self.toplevels[i];
         // A frame of an older configure is not reported: the launcher would lay the view out for
         // a size the client is about to leave.
         if !t.caught_up() {
-            return;
+            return taken;
         }
         let scale = if t.shell.is_x11() { 1.0 } else { t.scale };
         let size = reported_size(t.content, scale, t.view_size);
@@ -2157,6 +2253,19 @@ impl State {
             let (title, app_id) = t.shell.names();
             let id = t.id;
             self.events.window_changed(id, &title, &app_id, size.0, size.1);
+        }
+        taken
+    }
+
+    /// Tells the launcher the least size window `i`'s app says it can draw itself at, when that changed.
+    fn tell_least_size(&mut self, i: usize) {
+        let t = &mut self.toplevels[i];
+        let (w, h) = t.shell.size_limits().0;
+        let least = (w.max(0), h.max(0));
+        if least != t.told_least {
+            t.told_least = least;
+            let id = t.id;
+            self.events.window_least_size(id, least.0, least.1);
         }
     }
 
@@ -2235,7 +2344,7 @@ impl State {
         fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
-        damage: Option<Rect>,
+        damage: Option<Region>,
         frames: &mut Vec<WlCallback>,
     ) {
         // Window geometry, scale and viewport are double-buffered with the buffer; a fenced
@@ -2312,7 +2421,10 @@ impl State {
                 let t = &mut self.toplevels[i];
                 if !t.parts.is_empty() {
                     // Subsurface positions and order apply with this commit.
-                    t.paced.repaint();
+                    t.paced.part_changed();
+                    if let Some(root) = t.shell.wl_surface().filter(|_| damage != Some(NO_DAMAGE)) {
+                        t.tree.commit(&root, damage);
+                    }
                 }
                 let xdg = matches!(t.shell, Shell::Xdg(_));
                 if !t.announced && t.shell.is_initial_configure_sent() && announces(xdg, false) {
@@ -2335,6 +2447,7 @@ impl State {
         fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
+        damage: Option<Region>,
         frames: &mut Vec<WlCallback>,
     ) {
         let t = &mut self.toplevels[i];
@@ -2382,6 +2495,10 @@ impl State {
         match assignment {
             Some(BufferAssignment::NewBuffer(buffer)) => {
                 let draw = DrawState::of(&buffer, scale, viewport);
+                t.tree.commit(surface, damage);
+                if source::may_settle(&buffer) {
+                    t.tree.settle(surface, Instant::now() + SETTLE_WINDOW);
+                }
                 self.place_part(i, surface, buffer, draw);
             }
             Some(BufferAssignment::Removed) => {
@@ -2394,12 +2511,16 @@ impl State {
                 if let Some(k) = at {
                     let p = &mut t.parts[k];
                     p.draw = DrawState::of(&p.buffer, scale, viewport);
+                    // A client may draw into the buffer it has here and only say where.
+                    if damage != Some(NO_DAMAGE) {
+                        t.tree.commit(surface, damage);
+                    }
                 }
             }
         }
         let t = &mut self.toplevels[i];
         if shows {
-            t.paced.repaint();
+            t.paced.part_changed();
         }
         t.paced.add_frames(frames);
     }
@@ -2510,7 +2631,7 @@ impl State {
             }
         }
         if any {
-            self.toplevels[i].paced.repaint();
+            self.toplevels[i].paced.part_changed();
             self.refocus();
             self.schedule();
         }
@@ -2666,9 +2787,10 @@ impl State {
         Some(((shown.2, shown.3), (content.0, content.1), k, full))
     }
 
-    /// Composes toplevel `i`'s view of many surfaces into its window. Err with the platform's
-    /// code when the post failed.
-    fn post_tree(&mut self, i: usize) -> Result<Posted, Failed> {
+    /// Composes toplevel `i`'s view of many surfaces into its window, drawing only what changed
+    /// since its last frame (`TreeDamage`); `damage` is the root buffer's (None: draw it all). Err
+    /// with the platform's code when the post failed.
+    fn post_tree(&mut self, i: usize, damage: Option<Region>) -> Result<Posted, Failed> {
         self.prune_parts(i);
         self.build_scene(i, false);
         let Some((canvas, origin, k, full)) = self.canvas(i) else { return Ok(Posted::Nowhere) };
@@ -2678,6 +2800,7 @@ impl State {
         let t = &mut self.toplevels[i];
         let id = t.id;
         let scale = if t.shell.is_x11() { 1.0 } else { t.scale };
+        t.tree.enter();
         if scene.len() != t.layer_count {
             t.layer_count = scene.len();
             linfo!("toplevel {id}: view of {} surfaces, {} over the window", scene.len(), scene.iter().filter(|l| l.overlay).count());
@@ -2706,6 +2829,7 @@ impl State {
                 })
                 .collect()
         };
+        let own = scene.iter().filter(|l| !l.overlay).count();
         let canvas_logical = (0.0, 0.0, content.2, content.3);
         let tree_corner = opaque::clear_corner(&covers_of(0..scene.len()), canvas_logical);
         // One lent surface that fills the canvas, with nothing over it, is shown as it is.
@@ -2734,8 +2858,9 @@ impl State {
                     Some((lent, crop, Some(corner), desc.fourcc))
                 });
                 if let Some((lent, crop, corner, fourcc)) = shown_as_is {
-                    let frame = LentFrame { crop, shown, content, corner, damage: None, tree: true, fourcc };
+                    let frame = LentFrame { crop, shown, content, corner, damage: None, own, fourcc };
                     if let Some(result) = show_lent(t, &lent, frame) {
+                        t.tree.forget();
                         self.scene = scene;
                         return result;
                     }
@@ -2743,16 +2868,52 @@ impl State {
             }
         }
         let corner = tree_corner;
-        // Nor does a tree's first row belong to one surface: a part may cover it.
-        t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
+        let before = (t.posted_edges, t.posted_opaque, t.posted_corner, t.content, t.shown);
+        t.posted_edges = edge_rows::of_tree(own, t.posted_edges);
         t.posted_opaque = corner.is_some();
         t.posted_corner = corner.map_or(0, |c| opaque::corner_px(c, scale));
         t.content = content;
         t.shown = shown;
-        // A composed tree is drawn whole: its parts' damage is not tracked.
-        let result = t.presenter.present(canvas, corner == Some(0.0), None, |dst, dst_stride, (w, h), _| {
-            compose_into(&scene, maps, dst, dst_stride, (w as i32, h as i32), origin, k)
+        let now = Instant::now();
+        let root = t.shell.wl_surface();
+        match (damage, &root) {
+            // The root's own damage, unless it committed nothing since.
+            (Some(d), Some(root)) => {
+                if !d.is_empty() {
+                    t.tree.commit(root, damage);
+                }
+            }
+            _ => t.tree.forget(),
+        }
+        // Its buffer may have been committed just before the others came over it.
+        let settles = t.paced.current().filter(|b| source::may_settle(b)).and_then(|_| t.paced.settles_at());
+        if let (Some(root), Some(until)) = (&root, settles.filter(|&until| now < until)) {
+            t.tree.settle(root, until);
+        }
+        let drawn = scene.iter().map(|l| {
+            let (src, dst) = source::buffer_size(&l.buffer).map_or(((0, 0, 0, 0), (0, 0, 0, 0)), |size| layer_rects(l, size, origin, k));
+            Drawn { surface: l.surface.clone(), buffer: l.buffer.clone(), src, dst }
         });
+        let changed = t.tree.next(canvas, drawn.collect(), now);
+        let told = before == (t.posted_edges, t.posted_opaque, t.posted_corner, t.content, t.shown);
+        if told && changed.is_some_and(|c| c.is_empty()) {
+            // Nothing differs from the frame on show (the window only asked for its next frame):
+            // posting it again would have the launcher draw its whole screen for nothing.
+            self.scene = scene;
+            return Ok(Posted::Unchanged);
+        }
+        let mut complete = true;
+        let result = t.presenter.present(canvas, corner == Some(0.0), changed, |dst, dst_stride, _, areas| {
+            complete = compose_into(&scene, maps, dst, dst_stride, areas, origin, k);
+        });
+        if matches!(result, Ok(Posted::Busy)) {
+            t.tree.owe(changed);
+            // The frame on show is still the one before: what this one is told of it stays untold.
+            (t.posted_edges, t.posted_opaque, t.posted_corner, t.content, t.shown) = before;
+        } else if !complete {
+            // A buffer that could not be read left a hole: the next frame tries all of it again.
+            t.tree.forget();
+        }
         if let Ok(Posted::Shown(timing)) = &result {
             let s = &mut t.stats;
             s.frames += 1;
@@ -2781,11 +2942,11 @@ impl State {
         result
     }
 
-    /// Marks the view of window `id` for a new copy (an override-redirect X window moved, came
+    /// Marks the view of window `id` to be drawn again (an override-redirect X window moved, came
     /// or went).
     pub fn repaint_id(&mut self, id: i64) {
         if let Some(i) = self.toplevel_index(id) {
-            self.toplevels[i].paced.repaint();
+            self.toplevels[i].paced.part_changed();
             self.schedule();
         }
     }
@@ -2930,6 +3091,9 @@ impl State {
             self.output.enter(&surface);
         }
         self.apply_scale(i);
+        // First, so the launcher finds the window a place it fits in.
+        self.toplevels[i].told_least = (0, 0);
+        self.tell_least_size(i);
         self.events.window_created(id, &title, &app_id, pid, flags, parent);
         if layer {
             self.report_layer(i);
@@ -3155,6 +3319,7 @@ impl State {
             buffer_size: (0, 0),
             shown: (0, 0, 0, 0),
             reported_size: (0, 0),
+            told_least: (0, 0),
             clamp_logged: false,
             kinds_named: Default::default(),
             paced: Paced::new(),
@@ -3164,6 +3329,7 @@ impl State {
             root_draw: DrawState::default(),
             parts: Vec::new(),
             layer_count: 1,
+            tree: TreeDamage::default(),
             swallow_touch: false,
             touch_pointer: TouchPointer::new(),
             swallow_button: false,
@@ -3379,34 +3545,59 @@ fn push_tree(
     );
 }
 
-/// Draws `scene` onto an RGBA canvas, back to front: the first surface replaces, the others
-/// blend. A surface whose buffer cannot be read is left out.
+/// The part of `l`'s buffer (`size` pixels) that shows, in buffer pixels, and where it lands on a
+/// canvas whose content starts at `origin` with `k` pixels per logical unit.
+fn layer_rects(l: &Layer, size: (i32, i32), origin: (f64, f64), k: (f64, f64)) -> (Rect, Rect) {
+    let d = l.draw;
+    let map = surface_map(size.0, size.1, d.buffer_scale, d.viewport_src, d.viewport_dst);
+    let src = map.to_buffer((0.0, 0.0, map.width, map.height), size.0, size.1);
+    (src, compose::place(l.origin, (map.width, map.height), origin, k))
+}
+
+/// Draws the `areas` of `scene`'s RGBA canvas, back to front: the first surface replaces, the
+/// others blend. A surface whose buffer cannot be read is left out, and the answer is false. Each
+/// surface is opened once, and only when it reaches one of the areas: opening a buffer the GPU
+/// drew can cost more than copying what changed in it.
 fn compose_into(
     scene: &[Layer],
     maps: &mut DmabufMaps,
     dst: &mut [u8],
     dst_stride: usize,
-    canvas: (i32, i32),
+    areas: &Region,
     origin: (f64, f64),
     k: (f64, f64),
-) {
-    if !compose::clear(dst, dst_stride, canvas) {
-        return;
+) -> bool {
+    // A pixel in two areas would be blended twice.
+    let areas = areas.apart();
+    for &area in areas.rects() {
+        if compose::part_of(dst, dst_stride, area).is_some_and(|dst| !compose::clear(dst, dst_stride, (area.2, area.3))) {
+            return false;
+        }
     }
+    let mut complete = true;
     for (n, l) in scene.iter().enumerate() {
         let mode = if n == 0 { compose::Mode::Copy } else { compose::Mode::Over };
-        let _ = source::with_pixels(&l.buffer, maps, |ptr, len, desc| {
+        let place = source::buffer_size(&l.buffer).map(|size| layer_rects(l, size, origin, k).1);
+        if place.is_some_and(|place| !areas.meets(place)) {
+            continue;
+        }
+        let read = source::with_pixels(&l.buffer, maps, |ptr, len, desc| {
             let offset = usize::try_from(desc.offset).ok()?;
             let stride = usize::try_from(desc.stride).ok()?;
-            let d = l.draw;
-            let map = surface_map(desc.width, desc.height, d.buffer_scale, d.viewport_src, d.viewport_dst);
-            let src_rect = map.to_buffer((0.0, 0.0, map.width, map.height), desc.width, desc.height);
-            let dst_rect = compose::place(l.origin, (map.width, map.height), origin, k);
+            let (src_rect, dst_rect) = layer_rects(l, (desc.width, desc.height), origin, k);
             // SAFETY: the pool or dmabuf mapping is `len` readable bytes for this closure.
             let src = unsafe { std::slice::from_raw_parts(ptr, len) };
-            Some(compose::draw(src, offset, stride, src_rect, desc.format, dst, dst_stride, canvas, dst_rect, mode))
+            for &area in areas.rects() {
+                if let Some(dst) = compose::part_of(dst, dst_stride, area) {
+                    let place = compose::in_part(dst_rect, area);
+                    compose::draw(src, offset, stride, src_rect, desc.format, dst, dst_stride, (area.2, area.3), place, mode);
+                }
+            }
+            Some(())
         });
+        complete &= matches!(read, Ok(Some(_)));
     }
+    complete
 }
 
 /// The view a toplevel's post limit is taken from: an X window is drawn in the view's pixels;
@@ -3548,9 +3739,9 @@ struct LentFrame {
     content: RectF,
     /// Opaque but for corner squares of this side, logical; None when not opaque.
     corner: Option<f64>,
-    damage: Option<Rect>,
-    /// The tree's frame has no first row of one surface (`posted_edges` reset), a root's keeps its own.
-    tree: bool,
+    damage: Option<Region>,
+    /// How many surfaces of its own the window shows, for its edge rows (`edge_rows::of_tree`).
+    own: usize,
     fourcc: u32,
 }
 
@@ -3574,9 +3765,7 @@ fn show_lent(t: &mut Toplevel, lent: &LentBuffer, frame: LentFrame) -> Option<Re
         t.buffer_size = size;
         t.posted_opaque = frame.corner.is_some();
         t.posted_corner = corner_px;
-        if frame.tree {
-            t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
-        }
+        t.posted_edges = edge_rows::of_tree(frame.own, t.posted_edges);
         t.shown = frame.shown;
         t.content = frame.content;
     }
@@ -3587,7 +3776,7 @@ fn show_lent(t: &mut Toplevel, lent: &LentBuffer, frame: LentFrame) -> Option<Re
 /// client's shadow margins are cropped away by the layer). None when it has to be read like any
 /// other (the window is not on its layer, the client declared a row length or offset other than
 /// the one it was lent with, or the shown part was cut to the size limit).
-fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, lent: LentBuffer) -> Option<Result<Posted, Failed>> {
+fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Region>, lent: LentBuffer) -> Option<Result<Posted, Failed>> {
     if !t.presenter.on_layer() {
         return None;
     }
@@ -3598,7 +3787,7 @@ fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option
     }
     let map = surface_map(desc.width, desc.height, layout.buffer_scale, layout.viewport_src, layout.viewport_dst);
     let corner = surface_clear_corner(t.shell.wl_surface().as_ref(), desc.format.opaque, (map.width, map.height), logical);
-    let frame = LentFrame { crop: shown, shown, content: logical, corner, damage, tree: false, fourcc: desc.fourcc };
+    let frame = LentFrame { crop: shown, shown, content: logical, corner, damage, own: 1, fourcc: desc.fourcc };
     show_lent(t, &lent, frame)
 }
 
@@ -3611,7 +3800,7 @@ fn post_buffer(
     buffer: &WlBuffer,
     output: (i32, i32),
     maps: &mut DmabufMaps,
-    damage: Option<Rect>,
+    damage: Option<Region>,
     lent: Option<LentBuffer>,
 ) -> Result<Posted, Failed> {
     let id = t.id;
@@ -3640,7 +3829,7 @@ fn post_buffer(
         let damage = if shown == before { geometry::damage_in_shown(damage, shown) } else { None };
         let (stride, format) = (desc.stride as usize, desc.format);
         let posted = presenter.present((shown.2, shown.3), corner == Some(0.0), damage, |dst, dst_stride, _, copy| {
-            pixels::convert_rect(src, stride, dst, dst_stride, copy, format)
+            copy.rects().iter().for_each(|&r| pixels::convert_rect(src, stride, dst, dst_stride, r, format))
         });
         if let Ok(Posted::Shown(timing)) = &posted {
             stats.frames += 1;
@@ -3763,6 +3952,7 @@ impl CompositorHandler for State {
                 let attrs = guard.current();
                 frames.append(&mut attrs.frame_callbacks);
                 // Damage piles up from commit to commit until taken: taken with every commit.
+                let none_named = attrs.damage.is_empty();
                 let transformed = attrs.buffer_transform != smithay::reexports::wayland_server::protocol::wl_output::Transform::Normal;
                 let rects = attrs.damage.drain(..).map(|d| match d {
                     Damage::Surface(r) => DamageRect::Surface((r.loc.x, r.loc.y, r.size.w, r.size.h)),
@@ -3770,6 +3960,9 @@ impl CompositorHandler for State {
                 });
                 let has_viewport = viewport.0.is_some() || viewport.1.is_some();
                 let damage = geometry::buffer_damage(rects, attrs.buffer_scale, has_viewport, transformed);
+                // With no new buffer, a commit that names no damage changed no pixel.
+                let new_buffer = matches!(attrs.buffer, Some(BufferAssignment::NewBuffer(_)));
+                let damage = if none_named && !new_buffer { Some(NO_DAMAGE) } else { damage };
                 (attrs.buffer.take(), attrs.buffer_scale, damage)
             };
             let mut guard = states.cached_state.get::<super::acquire_fence::AcquireFence>();
@@ -3788,7 +3981,7 @@ impl CompositorHandler for State {
             self.commit_root(i, assignment, fence, scale, viewport, damage, &mut frames);
             Some(i)
         } else if let Some(i) = self.owner_of(surface) {
-            self.commit_part(i, surface, assignment, fence, scale, viewport, &mut frames);
+            self.commit_part(i, surface, assignment, fence, scale, viewport, damage, &mut frames);
             Some(i)
         } else {
             // Cursors, drag icons and surfaces of no window: acknowledged on the tick.
@@ -3816,7 +4009,7 @@ impl CompositorHandler for State {
             if let Some(k) = t.parts.iter().position(|p| p.surface == *surface) {
                 let p = t.parts.swap_remove(k);
                 t.paced.release_later(p.buffer);
-                t.paced.repaint();
+                t.paced.part_changed();
             }
             if let Some(k) = t.part_flight.iter().position(|(s, _)| s == surface) {
                 let (_, mut q) = t.part_flight.swap_remove(k);
@@ -3843,9 +4036,8 @@ impl BufferHandler for State {
             let parts = t.parts.len();
             t.parts.retain(|p| p.buffer != *buffer);
             if t.parts.len() != parts {
-                // A part's pixels are gone from the tree: copy all of it again (as `destroyed` does),
-                // not the root's damage alone, or the part would stay on screen.
-                t.paced.repaint();
+                // A part's pixels are gone from the tree: draw it again without them.
+                t.paced.part_changed();
             }
         }
         self.loose_releases.retain(|b| b != buffer);
@@ -3929,7 +4121,7 @@ impl XdgShellHandler for State {
             }
         }
         if let Some(i) = owner {
-            self.toplevels[i].paced.repaint();
+            self.toplevels[i].paced.part_changed();
         }
         self.refocus();
         self.schedule();

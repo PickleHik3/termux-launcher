@@ -20,14 +20,10 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.view.ViewCompat;
 import com.termux.app.haptics.Haptics;
 
 /** Hard visual and hit boundary around one provider-owned host view. */
 public final class WidgetCellView extends FrameLayout {
-    public enum DownRegion { LAUNCHER_GUTTER, NON_INTERACTIVE_PROVIDER,
-        INTERACTIVE_PROVIDER, SCROLLING_PROVIDER }
-
     /**
      * Launcher-owned long-press handler. When the long press fires the provider's stream is
      * cancelled and the remainder of the gesture is delivered here as an edit drag, matching
@@ -149,10 +145,6 @@ public final class WidgetCellView extends FrameLayout {
         invalidate();
     }
 
-    /** The corner this cell clips at now, before {@link WidgetCornerPolicy} caps it; for tests. */
-    @androidx.annotation.VisibleForTesting
-    float cornerRadiusPx() { return cornerRadius; }
-
     @Override protected void onDetachedFromWindow() {
         getViewTreeObserver().removeOnGlobalFocusChangeListener(globalFocusWatch);
         if (focusedEditor != null) {
@@ -197,25 +189,6 @@ public final class WidgetCellView extends FrameLayout {
             height -= content.getPaddingTop() + content.getPaddingBottom();
         }
         return Math.max(1, height);
-    }
-
-    @NonNull public DownRegion classifyDown(float x, float y) {
-        if (x < gutter || y < gutter || x >= getWidth() - gutter || y >= getHeight() - gutter) {
-            return DownRegion.LAUNCHER_GUTTER;
-        }
-        View hit = findDeepest(this, x, y);
-        if (hit == null || hit == this) return DownRegion.NON_INTERACTIVE_PROVIDER;
-        View current = hit;
-        boolean interactive = false;
-        while (current != null && current != this) {
-            if (ViewCompat.isNestedScrollingEnabled(current)) {
-                return DownRegion.SCROLLING_PROVIDER;
-            }
-            interactive |= current.isClickable() || current.isLongClickable() || current.isFocusable();
-            ViewParent parent = current.getParent();
-            current = parent instanceof View ? (View) parent : null;
-        }
-        return interactive ? DownRegion.INTERACTIVE_PROVIDER : DownRegion.NON_INTERACTIVE_PROVIDER;
     }
 
     /**
@@ -391,20 +364,5 @@ public final class WidgetCellView extends FrameLayout {
         cancel.recycle();
         Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
         longPressListener.onWidgetLongPress(lastRawX, lastRawY);
-    }
-
-    private static View findDeepest(View view, float x, float y) {
-        if (!(view instanceof ViewGroup)) return view;
-        ViewGroup group = (ViewGroup) view;
-        for (int i = group.getChildCount() - 1; i >= 0; i--) {
-            View child = group.getChildAt(i);
-            float cx = x - child.getLeft() + child.getScrollX();
-            float cy = y - child.getTop() + child.getScrollY();
-            if (child.getVisibility() == VISIBLE && cx >= 0 && cy >= 0
-                && cx < child.getWidth() && cy < child.getHeight()) {
-                return findDeepest(child, cx, cy);
-            }
-        }
-        return view;
     }
 }

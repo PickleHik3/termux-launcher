@@ -20,30 +20,6 @@ public final class TrmxWall {
     private TrmxWall() {}
 
     /**
-     * Settings › Home › Page indicator as the Home grid wears it: under Trmx always off,
-     * never v1's choice.
-     */
-    @androidx.annotation.NonNull
-    public static com.termux.app.launcher.home.HomePageIndicator indicator(
-            @androidx.annotation.NonNull com.termux.app.launcher.home.HomePageIndicator chosen,
-            boolean trmx) {
-        return trmx ? com.termux.app.launcher.home.HomePageIndicator.OFF : chosen;
-    }
-
-    /** Whether the wall lays out a page of {@code kind}: under Trmx only Home's (the AI page off). */
-    public static boolean laysOut(@Nullable PageKind kind, boolean trmx) {
-        return laysOut(kind, trmx, false);
-    }
-
-    /**
-     * Whether the wall lays out a page of {@code kind}: under Trmx Home's, and the Assistant page
-     * while the AI page ({@code aiPage}) is on.
-     */
-    public static boolean laysOut(@Nullable PageKind kind, boolean trmx, boolean aiPage) {
-        return !trmx || kind == PageKind.HOME || (aiPage && kind == PageKind.ASSISTANT);
-    }
-
-    /**
      * The id the AI page's cell goes by: the wall's own Assistant page when it has one (its chats
      * are the Assistant's either way, ADR 0022), else a kind id of the wall's. Nothing is written
      * into the wall's pages for it: v1's order stays the user's (ADR 0043 §6).
@@ -51,23 +27,6 @@ public final class TrmxWall {
     public static int aiPageId(@Nullable WallPages pages) {
         WallPages.Page assistant = pages == null ? null : pages.assistant();
         return assistant != null ? assistant.id : PaneWallLayout.kindPageId(PageKind.ASSISTANT);
-    }
-
-    /**
-     * The ids the wall lays out, in order: Home's pages, with the AI page first while
-     * {@code aiPage} is on. The order is the
-     * layout's alone; the pages are never changed.
-     */
-    @NonNull
-    public static java.util.List<Integer> laidOutIds(@NonNull WallPages pages,
-                                                      boolean aiPage) {
-        java.util.List<Integer> ids = new java.util.ArrayList<>();
-        if (aiPage) ids.add(aiPageId(pages));
-        for (WallPages.Page page : pages.pages()) {
-            if (page.kind != PageKind.HOME) continue;
-            ids.add(page.id);
-        }
-        return ids;
     }
 
     /**

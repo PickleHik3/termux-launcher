@@ -62,8 +62,6 @@ final class AppDrawerGlassBeadDrawable extends Drawable {
     int innerTop() { return mTop; }
     int innerRight() { return mRight; }
     int innerBottom() { return mBottom; }
-    float radiusPx() { return mRadiusPx; }
-
     @Override
     public void draw(@NonNull Canvas canvas) {
         if (mRight <= mLeft || mBottom <= mTop) return;

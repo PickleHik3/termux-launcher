@@ -25,7 +25,7 @@ import com.termux.app.tiling.PaneKind;
  * both build their cards here. A face of the ink, then the pane's picture when the store has one
  * ({@link CardView#setPicture}), else the schematic card: its icon and name, with its place in the
  * layout marked in the corner. A compact card (the Switcher's) shows only the icon or the picture.
- * Its border is the face's rim: the accent when lit (the focused pane, or the one under the
+ * Its border runs all round, over the picture: the accent when lit (the focused pane, or the one under the
  * finger), otherwise a hairline.
  */
 public final class WindowCard extends FrameLayout {
@@ -36,6 +36,8 @@ public final class WindowCard extends FrameLayout {
     private static final int TITLE_BAR_ALPHA = 0x1F;
 
     @NonNull private final GradientDrawable mFace = new GradientDrawable();
+    /** The border, drawn over the picture and the title bar: under them only its top edge showed. */
+    @NonNull private final GradientDrawable mBorder = new GradientDrawable();
     @NonNull private final CardView mPicture;
     @Nullable private final CardView mMark;
     @Nullable private final LinearLayout mBody;
@@ -51,6 +53,8 @@ public final class WindowCard extends FrameLayout {
     @Nullable private WindowShapeView mShape;
     /** A window's title bar along the card's top (Overview's windows); null for a card without one. */
     @Nullable private TextView mTitleBar;
+    /** The sign of the pane that holds the wake lock, on a card with no title bar; null until one shows. */
+    @Nullable private ImageView mAwake;
     /** The title bar's height, in px: {@link #TITLE_BAR_DP}, or its text's line where a large font needs more. */
     private int mTitleHeight;
 
@@ -64,6 +68,7 @@ public final class WindowCard extends FrameLayout {
         mTitleHeight = Math.round(TITLE_BAR_DP * r.getDisplayMetrics().density);
         mFace.setCornerRadius(r.getDimension(compact ? R.dimen.overview_pane_corner : R.dimen.overview_card_corner));
         mFace.setColor(OverviewLook.cardFace(ink));
+        mBorder.setCornerRadius(mFace.getCornerRadius());
         setBackground(mFace);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
@@ -87,6 +92,8 @@ public final class WindowCard extends FrameLayout {
         // The tile: the pane's icon and its name, its place in the layout marked in the corner.
         mMark = new CardView(context, ink, accent);
         mMark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // Its outlines stand half outside their boxes.
+        mMark.setPad(r.getDimension(R.dimen.overview_pane_stroke) / 2f);
         LayoutParams markParams = new LayoutParams(
             r.getDimensionPixelSize(R.dimen.overview_stack_mark_width),
             r.getDimensionPixelSize(R.dimen.overview_stack_mark_height), Gravity.TOP | Gravity.END);
@@ -126,7 +133,8 @@ public final class WindowCard extends FrameLayout {
         if (ownIcon != null) mIcon.setImageDrawable(ownIcon);
         else mIcon.setImageResource(kindIcon(kind));
         if (mLabel != null) mLabel.setText(name);
-        if (mMark != null) mMark.setFacts(facts);
+        // Alone in its layout it has no place to tell.
+        if (mMark != null) mMark.setFacts(facts != null && facts.paneCount() > 1 ? facts : null);
         // A terminal's picture shows its top, where its text starts (#515: a new one's centre is
         // empty, so its card read as a blank tile).
         mPicture.setPictureFromTop(kind == PaneKind.SHELL);
@@ -138,7 +146,15 @@ public final class WindowCard extends FrameLayout {
         float radius = Math.max(0f, radiusPx);
         if (mFace.getCornerRadius() == radius) return;
         mFace.setCornerRadius(radius);
+        mBorder.setCornerRadius(radius);
         mPicture.setCornerRadius(radius);
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        mBorder.setBounds(0, 0, getWidth(), getHeight());
+        mBorder.draw(canvas);
     }
 
     /** The title bar's height: thin, like a pane's titlebar. */
@@ -160,6 +176,7 @@ public final class WindowCard extends FrameLayout {
             bar.setMinWidth(0);
             int side = r.getDimensionPixelSize(R.dimen.overview_caption_gap) * 2;
             bar.setPadding(side, 0, side, 0);
+            bar.setCompoundDrawablePadding(side / 4);
             float corner = mFace.getCornerRadius();
             GradientDrawable strip = new GradientDrawable();
             strip.setCornerRadii(new float[] {corner, corner, corner, corner, 0f, 0f, 0f, 0f});
@@ -214,6 +231,49 @@ public final class WindowCard extends FrameLayout {
         return shape.paneAt(rawX - at[0], rawY - at[1]);
     }
 
+    /**
+     * Marks pane {@code pane} of the card as the one holding the wake lock: in its own place where
+     * the card draws a split, else in the title bar, else in the corner. NO_PANE takes the mark away.
+     */
+    void setAwake(long pane) {
+        boolean on = pane != com.termux.app.tiling.TilingStack.NO_PANE;
+        if (mShape != null && mShape.setAwake(pane)) on = false;
+        if (mTitleBar != null) {
+            Drawable cup = null;
+            if (on) {
+                int size = Math.round(mTitleBar.getTextSize() * 1.2f);
+                cup = androidx.core.content.ContextCompat.getDrawable(getContext(), R.drawable.ic_ms_local_cafe).mutate();
+                cup.setBounds(0, 0, size, size);
+                cup.setTint(mLit ? mAccent : mInk);
+            }
+            mTitleBar.setCompoundDrawablesRelative(null, null, cup, null);
+            return;
+        }
+        if (on && mAwake == null) {
+            Resources r = getResources();
+            mAwake = new ImageView(getContext());
+            mAwake.setImageResource(R.drawable.ic_ms_local_cafe);
+            mAwake.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            // On a ground of its own: a pane's picture under it may be of any colour, its ink's too.
+            GradientDrawable ground = new GradientDrawable();
+            ground.setShape(GradientDrawable.OVAL);
+            ground.setColor(androidx.core.graphics.ColorUtils.calculateLuminance(mInk) > 0.4 ? 0xE6000000 : 0xE6FFFFFF);
+            mAwake.setBackground(ground);
+            // As tall as the layout mark in the other corner, and as far in.
+            int size = r.getDimensionPixelSize(R.dimen.overview_stack_mark_height);
+            int inset = size / 6;
+            mAwake.setPadding(inset, inset, inset, inset);
+            LayoutParams params = new LayoutParams(size, size, Gravity.TOP | Gravity.START);
+            int gap = r.getDimensionPixelSize(R.dimen.overview_caption_gap);
+            params.topMargin = gap;
+            params.setMarginStart(gap);
+            addView(mAwake, params);
+        }
+        if (mAwake == null) return;
+        mAwake.setColorFilter(mLit ? mAccent : mInk);
+        mAwake.setVisibility(on ? VISIBLE : GONE);
+    }
+
     /** The title bar ({@link #setTitleBar}); null for a card without one. */
     @Nullable
     View titleBar() {
@@ -244,16 +304,18 @@ public final class WindowCard extends FrameLayout {
     /** Lights the border in the accent ({@code lit}), else leaves the hairline. */
     public void setLit(boolean lit) {
         mLit = lit;
-        if (lit) mFace.setStroke(mRing, mAccent);
-        else mFace.setStroke(mHairline, (mInk & 0x00FFFFFF) | (HAIRLINE_ALPHA << 24));
+        if (lit) mBorder.setStroke(mRing, mAccent);
+        else mBorder.setStroke(mHairline, (mInk & 0x00FFFFFF) | (HAIRLINE_ALPHA << 24));
+        invalidate();
         int tint = lit ? mAccent : mInk;
         mIcon.setColorFilter(tint);
         if (mLabel != null) mLabel.setTextColor(tint);
-        if (mTitleBar != null) mTitleBar.setTextColor(tint);
-    }
-
-    public boolean isLit() {
-        return mLit;
+        if (mTitleBar != null) {
+            mTitleBar.setTextColor(tint);
+            Drawable cup = mTitleBar.getCompoundDrawablesRelative()[2];
+            if (cup != null) cup.setTint(tint);
+        }
+        if (mAwake != null) mAwake.setColorFilter(tint);
     }
 
     /** A pane kind's glyph. */

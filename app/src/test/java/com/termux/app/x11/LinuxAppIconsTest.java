@@ -64,15 +64,6 @@ public class LinuxAppIconsTest {
 
     // --- find() -----------------------------------------------------------------------------
 
-    @Test public void anSvgIsFoundByNameUnderScalable() throws IOException {
-        File prefix = temp.newFolder("prefix");
-        File dir = new File(prefix, "share/icons/hicolor/scalable/apps");
-        assertTrue(dir.mkdirs());
-        File svg = writeText(dir, "typora.svg", VALID_SVG);
-
-        assertEquals(svg, LinuxAppIcons.find("typora", prefix));
-    }
-
     @Test public void aRealRasterSizeWinsOverAScalableSvgOfTheSameName() throws IOException {
         File prefix = temp.newFolder("prefix");
         File scalableDir = new File(prefix, "share/icons/hicolor/scalable/apps");

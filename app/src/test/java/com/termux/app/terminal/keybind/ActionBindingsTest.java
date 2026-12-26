@@ -33,20 +33,20 @@ public class ActionBindingsTest {
 
     @Test
     public void aBindingReadsUnderTheTrmxKey() {
-        assertEquals("Trmx key + P", ActionBindings.display(Leader.TRMX_KEY, "ctrl+alt+p"));
-        assertEquals("Trmx key + Shift+P", ActionBindings.display(Leader.TRMX_KEY, "ctrl+alt+shift+p"));
+        assertEquals("Trmx key + P", ActionBindings.display(Leader.TRMX_KEY, "ctrl+alt+p", "Trmx key"));
+        assertEquals("Trmx key + Shift+P", ActionBindings.display(Leader.TRMX_KEY, "ctrl+alt+shift+p", "Trmx key"));
     }
 
     @Test
     public void aBindingReadsUnderCtrlAltAndCustom() {
-        assertEquals("Ctrl+Alt + V", ActionBindings.display(Leader.CTRL_ALT, "ctrl+alt+v"));
-        assertEquals("Ctrl+B + V", ActionBindings.display(custom("ctrl+b"), "ctrl+alt+v"));
-        assertEquals("Ctrl+Shift + Left", ActionBindings.display(custom("ctrl+shift"), "ctrl+alt+left"));
+        assertEquals("Ctrl+Alt + V", ActionBindings.display(Leader.CTRL_ALT, "ctrl+alt+v", "Trmx key"));
+        assertEquals("Ctrl+B + V", ActionBindings.display(custom("ctrl+b"), "ctrl+alt+v", "Trmx key"));
+        assertEquals("Ctrl+Shift + Left", ActionBindings.display(custom("ctrl+shift"), "ctrl+alt+left", "Trmx key"));
     }
 
     @Test
     public void aStrokeOutsideTheLeaderReadsAsItself() {
-        assertEquals("Ctrl+Z", ActionBindings.display(Leader.TRMX_KEY, "ctrl+z"));
+        assertEquals("Ctrl+Z", ActionBindings.display(Leader.TRMX_KEY, "ctrl+z", "Trmx key"));
     }
 
     @Test
@@ -57,12 +57,6 @@ public class ActionBindingsTest {
         assertNull(ActionBindings.storedFor("alt+p"));
         assertNull(ActionBindings.storedFor(""));
         assertNull(ActionBindings.storedFor(null));
-    }
-
-    @Test
-    public void aFreeKeyIsFree() {
-        assertEquals(ActionBindings.Decision.Kind.FREE,
-            ActionBindings.decide(Leader.TRMX_KEY, "ctrl+alt+p", "a.tool", NONE, NONE).kind);
     }
 
     @Test

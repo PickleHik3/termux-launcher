@@ -2,7 +2,10 @@ package com.termux.app.terminal;
 
 import androidx.annotation.NonNull;
 
+import com.termux.terminal.TerminalContent;
+
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -15,6 +18,8 @@ import java.util.regex.Pattern;
 final class TerminalHintsModel {
 
     static final int MAX_HINTS = 36;
+    /** How many rows are read at a time, from the bottom of the screen up: a few screens. */
+    static final int BLOCK_ROWS = 256;
     private static final String LABELS = "asdfghjklqwertyuiopzxcvbnm1234567890";
 
     enum Type { URL, LINE, PATH, HASH }
@@ -23,13 +28,11 @@ final class TerminalHintsModel {
         final char label;
         final Type type;
         final String value;
-        final int offset;
 
-        Hint(char label, Type type, String value, int offset) {
+        Hint(char label, Type type, String value) {
             this.label = label;
             this.type = type;
             this.value = value;
-            this.offset = offset;
         }
     }
 
@@ -49,43 +52,64 @@ final class TerminalHintsModel {
 
     private TerminalHintsModel() {}
 
+    /**
+     * The hints nearest the end of what a terminal holds: each value once, labelled from its last
+     * appearance backwards. It is read a block of whole lines at a time from the bottom up, and only
+     * until the labels run out, so what a long history costs is the few screens that fill them.
+     */
     @NonNull
-    static List<Hint> extract(@NonNull String transcript) {
-        List<Candidate> candidates = new ArrayList<>();
-        collect(transcript, LINE, Type.LINE, candidates);
-        collect(transcript, URL, Type.URL, candidates);
-        collect(transcript, PATH, Type.PATH, candidates);
-        collect(transcript, HASH, Type.HASH, candidates);
-
-        // Higher-priority candidates were inserted first. Remove nested matches
-        // (for example /example inside https://example) and duplicate values,
-        // then label the most recent occurrences first.
-        List<Candidate> accepted = new ArrayList<>();
-        Set<String> seenValues = new HashSet<>();
-        for (Candidate candidate : candidates) {
-            if (overlapsAny(candidate, accepted)) continue;
-            String identity = candidate.type + "\u0000" + candidate.value;
-            if (!seenValues.add(identity)) continue;
-            accepted.add(candidate);
+    static List<Hint> extract(@NonNull TerminalContent content) {
+        List<Hint> hints = new ArrayList<>();
+        Set<String> values = new HashSet<>();
+        int oldest = -content.historyRows();
+        int end = content.screenRows();
+        while (end > oldest && hints.size() < MAX_HINTS) {
+            int top = Math.max(oldest, end - BLOCK_ROWS);
+            while (top > oldest && continues(content, top)) top--;
+            addHints(content.text(0, top, content.columns(), end - 1, true, true), hints, values);
+            end = top;
         }
-        Collections.sort(accepted, Comparator.comparingInt((Candidate c) -> c.start).reversed());
-
-        List<Hint> result = new ArrayList<>(Math.min(MAX_HINTS, accepted.size()));
-        for (int i = 0; i < accepted.size() && i < MAX_HINTS; i++) {
-            Candidate candidate = accepted.get(i);
-            result.add(new Hint(LABELS.charAt(i), candidate.type, candidate.value, candidate.start));
-        }
-        return result;
+        return hints;
     }
 
-    private static void collect(String text, Pattern pattern, Type type, List<Candidate> output) {
+    /** Whether {@code row} goes on with the line of the row above it. */
+    private static boolean continues(TerminalContent content, int row) {
+        return content.text(0, row - 1, content.columns(), row, true, true).indexOf('\n') < 0;
+    }
+
+    /** Adds the hints of {@code text}, which lies above the text of those already there. */
+    private static void addHints(String text, List<Hint> hints, Set<String> values) {
+        List<Candidate> candidates = new ArrayList<>();
+        // The types in order of priority: a match that touches an earlier type's is a part of it
+        // (/example inside https://example) and is left out.
+        BitSet taken = new BitSet(text.length());
+        collect(text, LINE, Type.LINE, taken, candidates);
+        collect(text, URL, Type.URL, taken, candidates);
+        collect(text, PATH, Type.PATH, taken, candidates);
+        collect(text, HASH, Type.HASH, taken, candidates);
+        Collections.sort(candidates, Comparator.comparingInt((Candidate c) -> c.start).reversed());
+        for (Candidate candidate : candidates) {
+            if (hints.size() == MAX_HINTS) return;
+            if (!values.add(candidate.type + "\u0000" + candidate.value)) continue;
+            hints.add(new Hint(LABELS.charAt(hints.size()), candidate.type, candidate.value));
+        }
+    }
+
+    private static void collect(String text, Pattern pattern, Type type, BitSet taken,
+                                List<Candidate> output) {
         Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {
             String value = trimTrailingPunctuation(matcher.group());
-            if (!value.isEmpty()) {
-                output.add(new Candidate(type, value, matcher.start(), matcher.start() + value.length()));
-            }
+            int start = matcher.start(), end = start + value.length();
+            if (value.isEmpty() || anyTaken(taken, start, end)) continue;
+            taken.set(start, end);
+            output.add(new Candidate(type, value, start));
         }
+    }
+
+    private static boolean anyTaken(BitSet taken, int start, int end) {
+        for (int i = start; i < end; i++) if (taken.get(i)) return true;
+        return false;
     }
 
     private static String trimTrailingPunctuation(String value) {
@@ -98,24 +122,15 @@ final class TerminalHintsModel {
         return value;
     }
 
-    private static boolean overlapsAny(Candidate candidate, List<Candidate> accepted) {
-        for (Candidate other : accepted) {
-            if (candidate.start < other.end && other.start < candidate.end) return true;
-        }
-        return false;
-    }
-
     private static final class Candidate {
         final Type type;
         final String value;
         final int start;
-        final int end;
 
-        Candidate(Type type, String value, int start, int end) {
+        Candidate(Type type, String value, int start) {
             this.type = type;
             this.value = value;
             this.start = start;
-            this.end = end;
         }
     }
 }

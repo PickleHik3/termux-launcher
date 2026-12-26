@@ -60,34 +60,45 @@ public class TrmxEditModeSearchTest {
         List<TrmxSettingsSearch.Entry> hits = TrmxSettingsSearch.grouped(TrmxSettingsIndex.build(context).search("corners", 60));
         assertEquals(TrmxSettingsSearch.Kind.EDIT_MODE, hits.get(0).kind);
         assertEquals("Corner radius", hits.get(0).title);
-        assertEquals("GLOBAL", hits.get(0).card);
-        assertEquals("KEYBOARD", editModeHit("corners", "Key corners").card);
+        assertEquals(EditModeController.Card.GLOBAL, EditModeDoor.cardOf(hits.get(0).card));
+        assertEquals(EditModeController.Card.KEYBOARD, EditModeDoor.cardOf(editModeHit("corners", "Key corners").card));
+    }
+
+    /** Settings has the terminal's font size itself, so the search key opens that and not edit mode. */
+    @Test
+    public void searchingFontSizeOpensItsRowInSettings() {
+        for (String query : new String[] {"font size", "terminal font size"}) {
+            TrmxSettingsSearch.Entry first = TrmxSettingsSearch.grouped(
+                TrmxSettingsIndex.build(context).search(query, 60)).get(0);
+            assertEquals(query, "fonts_size", first.key);
+        }
     }
 
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
-        assertEquals("GLOBAL", editModeHit("margin", "Margin").card);
-        // Form shapes both bars: it stands on Global (spec one-bar-geometry-2026-12-13).
-        boolean globalForm = false;
+        assertEquals(EditModeController.Card.GLOBAL, EditModeDoor.cardOf(editModeHit("margin", "Margin").card));
+        // The Dock's Form stands on the Dock's card (2026-12-23), beside the keyboard's own.
+        boolean dockForm = false;
         for (TrmxSettingsSearch.Entry hit : TrmxSettingsIndex.build(context).search("form", 60)) {
-            globalForm |= hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE && hit.title.equals("Form")
-                && "GLOBAL".equals(hit.card);
+            dockForm |= hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE && hit.title.equals("Form")
+                && EditModeDoor.cardOf(hit.card) == EditModeController.Card.BAR;
         }
-        assertTrue("Global's Form is found", globalForm);
+        assertTrue("the Dock's Form is found", dockForm);
         // Wallpaper tint is on two cards, Home's own and the Workspace's: both are found, and each
         // hit's path names its card so the two can be told apart.
-        java.util.Map<String, String> tints = new java.util.HashMap<>();
+        java.util.Map<EditModeController.Card, String> tints = new java.util.HashMap<>();
         for (TrmxSettingsSearch.Entry hit : TrmxSettingsIndex.build(context).search("wallpaper tint", 60)) {
             if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE && hit.title.equals("Wallpaper tint")) {
-                tints.put(hit.card, hit.breadcrumb);
+                tints.put(EditModeDoor.cardOf(hit.card), hit.breadcrumb);
             }
         }
-        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("HOME", "WINDOWS")), tints.keySet());
-        assertTrue(tints.get("HOME"), tints.get("HOME").contains("Home"));
-        assertTrue(tints.get("WINDOWS"), tints.get("WINDOWS").contains("Workspace"));
-        assertEquals("HOME", editModeHit("columns", "Columns").card);
-        assertEquals("GLOBAL", editModeHit("custom", "Custom opacity").card);
-        assertEquals("GLOBAL", editModeHit("custom", "Custom blur").card);
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList(
+            EditModeController.Card.HOME, EditModeController.Card.WINDOWS)), tints.keySet());
+        assertTrue(tints.get(EditModeController.Card.HOME), tints.get(EditModeController.Card.HOME).contains("Home"));
+        assertTrue(tints.get(EditModeController.Card.WINDOWS), tints.get(EditModeController.Card.WINDOWS).contains("Workspace"));
+        assertEquals(EditModeController.Card.HOME, EditModeDoor.cardOf(editModeHit("columns", "Columns").card));
+        assertEquals(EditModeController.Card.GLOBAL, EditModeDoor.cardOf(editModeHit("custom", "Custom opacity").card));
+        assertEquals(EditModeController.Card.GLOBAL, EditModeDoor.cardOf(editModeHit("custom", "Custom blur").card));
     }
 
     @Test
@@ -102,10 +113,10 @@ public class TrmxEditModeSearchTest {
     public void underTerminalAHiddenHomeCardControlIsFoundWithItsNote() {
         TrmxSettings.registry(context).set(com.termux.app.settings.UseAsAdapter.ID, TERMUX_APP.USE_AS_TERMINAL);
         TrmxSettingsSearch.Entry columns = editModeHit("columns", "Columns");
-        assertEquals("HOME", columns.card);
+        assertEquals(EditModeController.Card.HOME, EditModeDoor.cardOf(columns.card));
         assertTrue(columns.breadcrumb, columns.breadcrumb.endsWith("Home is off"));
         // The other cards carry no note.
-        assertTrue(editModeHit("padding", "Padding").breadcrumb, !editModeHit("padding", "Padding").breadcrumb.contains("Home is off"));
+        assertTrue(editModeHit("gap between", "Gap between panes").breadcrumb, !editModeHit("gap between", "Gap between panes").breadcrumb.contains("Home is off"));
     }
 
     @Test
@@ -115,9 +126,23 @@ public class TrmxEditModeSearchTest {
         TrmxSettingsNavigator.open(activity, hit);
         Intent started = shadowOf(activity).getNextStartedActivity();
         assertNotNull(started);
-        assertEquals("WINDOWS", started.getStringExtra(EditModeDoor.EXTRA_CARD));
         assertEquals(EditModeController.Card.WINDOWS,
             EditModeDoor.cardOf(started.getStringExtra(EditModeDoor.EXTRA_CARD)));
+    }
+
+    @Test
+    public void aHitOnEditLayoutOpensTheEditorOnTheLauncherLayout() {
+        com.termux.app.activities.SettingsActivity activity = Robolectric.buildActivity(
+            com.termux.app.activities.SettingsActivity.class).setup().get();
+        TrmxSettingsNavigator.openPage(activity,
+            com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.class.getName(), null);
+        activity.getSupportFragmentManager().executePendingTransactions();
+        androidx.fragment.app.Fragment shown = activity.getSupportFragmentManager()
+            .findFragmentById(com.termux.R.id.settings);
+        assertTrue(String.valueOf(shown),
+            shown instanceof com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment);
+        assertEquals("main", shown.requireArguments().getString(
+            com.termux.app.fragments.settings.termux.KeyboardLayoutEditorFragment.ARG_LAYOUT_ID));
     }
 
     @Test
@@ -133,25 +158,6 @@ public class TrmxEditModeSearchTest {
         shadowOf(menu).getOnMenuItemClickListener().onMenuItemClick(menu.getMenu().getItem(0));
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         assertEquals("look.keyboard.opacity = 35", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
-    }
-
-    @Test
-    public void transparentFindsOpacityOnDockWorkspaceKeyboardAndTheGlobalLook() {
-        java.util.Map<String, String> cards = new java.util.HashMap<>();
-        for (TrmxSettingsSearch.Entry hit : TrmxSettingsIndex.build(context).search("transparent", 60)) {
-            if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE) cards.put(hit.id, hit.card);
-        }
-        assertEquals("BAR", cards.get("look.control-bar.opacity"));
-        assertEquals("WINDOWS", cards.get("look.windows.opacity"));
-        assertEquals("KEYBOARD", cards.get("look.keyboard.opacity"));
-        assertEquals("GLOBAL", cards.get("look.custom.opacity"));
-    }
-
-    @Test
-    public void everydayWordsForGlassAndSeeThroughFindOpacity() {
-        for (String query : new String[] {"see-through", "glass", "opacity"}) {
-            assertEquals(query, "KEYBOARD", editModeHit(query, "Keyboard opacity").card);
-        }
     }
 
     @Test

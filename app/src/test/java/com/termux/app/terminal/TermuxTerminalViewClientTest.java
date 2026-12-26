@@ -127,17 +127,6 @@ public class TermuxTerminalViewClientTest {
     }
 
     @Test
-    public void copyModeRaisesTheSelectionLegendAndTakesItDownAgain() throws IOException {
-        FakeTerminalHost host = host();
-        TermuxTerminalViewClient client = client(host);
-
-        client.copyModeChanged(true);
-        assertEquals(com.termux.app.terminal.TerminalModeHintCard.Mode.SELECTION, host.modeHint);
-        client.copyModeChanged(false);
-        assertNull(host.modeHint);
-    }
-
-    @Test
     public void terminalIsSelectedWhenThereIsNoToolbarPagerToSelectIn() throws IOException {
         FakeTerminalHost host = host();
         host.hasToolbar = false;
@@ -151,7 +140,6 @@ public class TermuxTerminalViewClientTest {
         client(host).applyGlobalFontSize();
 
         assertTrue(host.called("refreshPaneFontSizes"));
-        assertEquals(1, host.flushDockRequests);
     }
 
     @Test
@@ -174,7 +162,6 @@ public class TermuxTerminalViewClientTest {
 
         assertEquals(1.0f, client.onScale(1.4f), 0.0001f);
         assertEquals(expected, host.paneFontSize);
-        assertTrue(host.flushDockRequests > 0);
     }
 
     @Test

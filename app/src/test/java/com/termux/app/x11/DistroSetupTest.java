@@ -173,12 +173,4 @@ public class DistroSetupTest {
         user(rootfs);
         assertEquals("debian|fonts", DistroSetup.read(containers).signature());
     }
-
-    @Test public void installingAContainerChangesTheSignatureFromHavingNone() throws IOException {
-        File containers = temp.newFolder("containers");
-        assertEquals("|distro,user,fonts", DistroSetup.read(containers).signature());
-
-        apt(rootfs(containers, "debian"));
-        assertEquals("debian|user,fonts", DistroSetup.read(containers).signature());
-    }
 }

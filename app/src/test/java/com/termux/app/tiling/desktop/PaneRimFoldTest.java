@@ -53,12 +53,6 @@ public class PaneRimFoldTest {
         assertEquals("#42A5F5FF", colour());
     }
 
-    @Test public void theAccentBecomesThePrimaryRole() {
-        prefs.edit().putString(TERMUX_APP.KEY_TRMX_WINDOWS_RIM_COLOUR, "accent").commit();
-        PaneRimFold.run(prefs, false);
-        assertEquals("primary", colour());
-    }
-
     @Test public void aDefaultInstallIsLeftAsItIs() {
         PaneRimFold.run(prefs, false);
         assertNull("nothing stored, the default reads", colour());

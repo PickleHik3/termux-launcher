@@ -2,53 +2,32 @@
 <!-- The Dock editor (ADR 0051): arranging the Dock in its place at the foot of the screen. -->
 <resources>
     <!-- The strip's chip that opens the Add button sheet. -->
-    <string name="dock_editor_add_chip">Button</string>
-    <string name="dock_editor_add_label">Add a button</string>
-    <string name="dock_editor_help_label">Dock editor help</string>
 
     <!-- The context row with nothing selected: which Dock layout is arranged. -->
     <string name="dock_editor_home">Home</string>
     <string name="dock_editor_terminal">Terminal</string>
     <string name="dock_editor_linux_apps">Display</string>
-    <string name="dock_editor_linked">Linked</string>
-    <string name="dock_editor_link">Link</string>
-    <string name="dock_editor_linked_label">Display follows Terminal. Tap to give it its own buttons.</string>
-    <string name="dock_editor_unlinked_label">Make Display follow Terminal again</string>
-    <string name="dock_editor_show_typing">Show the Dock while typing</string>
-    <string name="dock_editor_show_down">Show the Dock with the keyboard down</string>
 
     <!-- The context row with something selected. -->
     <!-- An item's width as a share of the Dock's width, beside the label Width: "30%". -->
-    <string name="dock_editor_width_share">%d%%</string>
     <plurals name="dock_editor_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
-    <string name="dock_editor_row">Row</string>
     <string name="dock_editor_group">Group</string>
-    <string name="dock_editor_group_edit">Edit the items one by one</string>
-    <string name="dock_editor_group_delete">Remove the group, keep its items</string>
-    <string name="dock_editor_settings">Settings</string>
     <string name="dock_editor_remove">Remove</string>
 
     <!-- The context row while the phone is on its side and the Dock stands at a side. -->
-    <string name="dock_editor_rail">Turn the phone upright to arrange the Dock.</string>
 
     <!-- The page line under the rows. -->
     <string name="dock_editor_page">Page %1$d of %2$d</string>
     <string name="dock_editor_add_page">Add page</string>
-    <string name="dock_editor_go_to_page">Go to page %1$d</string>
 
     <!-- Carrying an item over the Dock, its size and the notice after a removal. -->
     <string name="dock_editor_bin">Remove from the Dock</string>
-    <string name="dock_editor_corner_handle">Resize</string>
     <!-- The picked item's card: Close lets the item go, and the groups of its rows. -->
     <string name="dock_board_close">Close</string>
-    <string name="dock_card_group_size">Size</string>
-    <string name="dock_card_group_apps">Apps</string>
-    <string name="dock_card_group_look">Look</string>
     <!-- An item's size: its share of the Dock's width, in percent, × its height in rows. -->
-    <string name="dock_editor_size_tag">%1$d%% × %2$d</string>
     <string name="dock_editor_removed">%1$s removed</string>
     <string name="dock_editor_removed_many">%1$d items removed</string>
     <string name="dock_editor_removed_row">Row removed</string>
@@ -68,7 +47,6 @@
     <string name="dock_editor_act_keys">Keys</string>
     <string name="dock_editor_act_modifier">Modifier</string>
     <string name="dock_editor_act_text">Text</string>
-    <string name="dock_editor_kind_combo">Combo</string>
     <string name="dock_editor_act_action">Action</string>
     <string name="dock_editor_act_app">App</string>
     <string name="dock_editor_act_field">Text field</string>
@@ -87,15 +65,14 @@
     <!-- The layout's own actions. -->
     <string name="dock_editor_less">Less</string>
     <string name="dock_editor_more">More</string>
-    <string name="dock_editor_reset">Reset this layout</string>
-    <string name="dock_editor_copy">Copy as terl.conf</string>
+    <string name="dock_editor_reset">Reset this Dock</string>
+    <string name="dock_editor_was_reset">The Dock was reset</string>
+    <string name="dock_edit_page">Edit Dock</string>
 
     <!-- The Add button sheet. -->
-    <string name="dock_editor_close">Close</string>
-    <string name="dock_editor_search">Search keys, actions and apps</string>
-    <string name="dock_editor_nothing_matches">Nothing matches.</string>
     <string name="dock_editor_scroll">Scroll</string>
     <string name="dock_editor_block_apps">Apps</string>
+    <string name="dock_editor_block_frequent">Frequent apps</string>
     <string name="dock_editor_block_az">A–Z</string>
     <string name="dock_editor_block_place">Home and Workspaces</string>
     <string name="dock_editor_block_marks">Open windows</string>
@@ -127,19 +104,8 @@
 
     <!-- Help and the two questions. -->
     <string name="dock_editor_card_help">Arranging the Dock</string>
-    <string name="dock_editor_help_select">Tap an item to select it. Tap it again for its settings.</string>
-    <string name="dock_editor_help_group">Group: tap it, then drag across the items that go together.</string>
-    <string name="dock_editor_help_divider">Divider: tap it, then tap between two items.</string>
-    <string name="dock_editor_reset_ask">Reset this layout?</string>
-    <string name="dock_editor_reset_text">It goes back to how the Dock came.</string>
-    <string name="dock_editor_reset_do">Reset</string>
-    <string name="dock_editor_link_ask">Link Display to Terminal?</string>
-    <string name="dock_editor_link_text">Display drops its own buttons and shows Terminal\'s.</string>
-    <string name="dock_editor_link_do">Link</string>
-    <string name="dock_editor_cancel">Cancel</string>
 
     <!-- The editor's notices. -->
-    <string name="dock_editor_copied">Copied as terl.conf lines.</string>
     <string name="dock_editor_no_empty_row">Empty a row to remove it.</string>
     <string name="dock_editor_button_gone">That button is gone.</string>
     <string name="dock_editor_not_allowed">That change is not allowed.</string>
@@ -180,7 +146,7 @@
     <string name="dock_refusal_no_item">There is nothing in that place.</string>
     <string name="dock_refusal_first_page">Blocks go on the first page.</string>
     <string name="dock_refusal_no_room">No room in this row. Make room or use another page.</string>
-    <string name="dock_refusal_no_room_there">No room there. Drop it on free room, or on something as wide to swap.</string>
+    <string name="dock_refusal_no_room_there">No room there. Make something in that row narrower first.</string>
     <string name="dock_refusal_too_tall_there">Too tall to stand there. Drop it higher, or make it shorter first.</string>
     <string name="dock_editor_step_unavailable">Not available</string>
     <string name="dock_refusal_rows_show_apart">It can grow only into a row with the same Show and page settings.</string>
@@ -189,6 +155,9 @@
     <string name="dock_refusal_one_row_least">It must be at least one row tall.</string>
     <string name="dock_refusal_one_row_tall">This stays one row tall.</string>
     <string name="dock_clock_face">Face</string>
+    <string name="dock_navigation_look">Look</string>
+    <string name="dock_navigation_arrows">Arrows</string>
+    <string name="dock_navigation_line">Line</string>
     <string name="dock_clock_next_alarm">Alarm %1$s</string>
     <string name="dock_item_gpu_needs_backend">GPU needs Shizuku or root on this phone</string>
     <string name="dock_refusal_most_rows_tall">This stands at most %1$d rows tall.</string>
@@ -203,8 +172,6 @@
     <string name="dock_refusal_not_grouped">That is not in a group.</string>
     <string name="dock_refusal_divider">A divider goes between two items.</string>
     <string name="dock_refusal_group_shape">A group is a rectangle of cells that holds each thing whole.</string>
-    <string name="dock_board_group">Group</string>
-    <string name="dock_board_divider">Divider</string>
     <string name="dock_refusal_block_tap">A block has no tap to change.</string>
     <string name="dock_refusal_one_page">A row keeps at least one page.</string>
     <string name="dock_refusal_already_linked">Display already follows Terminal.</string>
@@ -229,17 +196,8 @@
     <string name="dock_refusal_top_one_page">The top row shows one page.</string>
     <string name="dock_refusal_too_big_for_top">Only a row one line tall on one page fits on top.</string>
     <string name="dock_refusal_button_twice">That button already stands in the Dock.</string>
-    <string name="dock_editor_card_top_row">Top row</string>
 
     <!-- The Dock edited in edit mode, like widgets. -->
-    <string name="dock_things_replace">Replace</string>
-    <string name="dock_things_width">Width</string>
-    <string name="dock_things_height">Height</string>
-    <string name="dock_things_add">Add to the Dock</string>
-    <plurals name="dock_editor_rows_tall">
-        <item quantity="one">%d row</item>
-        <item quantity="other">%d rows</item>
-    </plurals>
     <string name="dock_things_row">Row %1$d</string>
     <string name="dock_things_layout">%1$s layout</string>
     <string name="dock_things_form">Form</string>
@@ -247,8 +205,15 @@
     <string name="dock_quick_drawer">App drawer</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
     <string name="dock_apps_az">A–Z row</string>
+    <string name="dock_frequent_show">Show</string>
+    <string name="dock_frequent_show_all">All apps</string>
+    <string name="dock_frequent_show_linux">Linux apps</string>
+    <string name="dock_frequent_hidden">Hidden apps</string>
+    <string name="dock_frequent_show_again">Show %s again</string>
+    <string name="dock_frequent_menu">App menu</string>
+    <string name="dock_frequent_hidden_notice">%s hidden from frequent apps</string>
     <string name="dock_apps_reflection">Reflection</string>
-    <string name="dock_apps_outline">Outline</string>
+    <string name="dock_apps_background">Background</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
     <string name="dock_editor_wider">Make wider</string>
     <string name="dock_editor_narrower">Make narrower</string>
@@ -258,24 +223,42 @@
     <string name="dock_editor_add_row">Add a row</string>
     <string name="dock_editor_remove_row">Remove the empty row</string>
     <!-- Arrange: the Dock's board in edit mode. -->
-    <string name="dock_board_drop_bin">Drop here to remove</string>
+    <string name="dock_board_drop_bin">Let go here to remove</string>
+    <!-- A place between the Dock's rows, tapped with nothing picked; then its two ways in for TalkBack. -->
+    <string name="dock_editor_pick_first">Tap something on the Dock, then tap here to move it to a new row.</string>
+    <string name="dock_editor_new_row_above">Move to a new row above</string>
+    <string name="dock_editor_new_row_below">Move to a new row below</string>
     <!-- The sheet's head: the layout being arranged. -->
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
-    <string name="dock_board_top">Top</string>
-    <string name="dock_board_link">Display uses Terminal\'s layout</string>
-    <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
+    <string name="dock_board_top">Top bar</string>
+    <string name="dock_card_group_with">Group with</string>
+    <string name="dock_card_divider">Divider</string>
+    <string name="dock_card_left">Left</string>
+    <string name="dock_card_right">Right</string>
+    <string name="dock_card_ungroup">Ungroup</string>
+    <string name="dock_card_this_row">This row</string>
+    <plurals name="dock_card_group_of">
+        <item quantity="one">Group of %d</item>
+        <item quantity="other">Group of %d</item>
+    </plurals>
+    <string name="dock_board_link">Same as Terminal</string>
+    <string name="dock_board_linked">Linux apps use your Terminal Dock. Turn this off to give them their own.</string>
+    <string name="dock_board_railed">Turn your phone upright to edit the Dock.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>
-    <string name="dock_table_items">Status and widgets</string>
+    <string name="dock_table_items">Widgets</string>
+    <string name="dock_table_widgets_apps">Apps and media</string>
+    <string name="dock_table_widgets_system">System and information</string>
     <string name="dock_table_multiplexer">Windows and panes</string>
     <string name="dock_table_launcher">Launcher</string>
     <string name="dock_table_terminal">Terminal and keyboard</string>
     <string name="dock_table_extra_keys">Extra keys</string>
     <string name="dock_table_macro">Macros and custom</string>
     <!-- The table's section chips: one short word each, six share a row. -->
-    <string name="dock_chip_items">Status</string>
+    <string name="dock_chip_suggested">Suggested</string>
+    <string name="dock_chip_items">Widgets</string>
     <string name="dock_chip_multiplexer">Windows</string>
     <string name="dock_chip_terminal">Terminal</string>
     <string name="dock_chip_extra_keys">Keys</string>
@@ -288,4 +271,8 @@
     <string name="dock_editor_value_layout">Layout</string>
     <string name="dock_no_display_open">No display open</string>
     <string name="dock_shelf_stands">%1$s is on the Dock</string>
+    <string name="dock_button_moved">Button moved</string>
+    <!-- Now playing in the widget list, while nothing plays. -->
+    <string name="dock_sample_song">Song title</string>
+    <string name="dock_sample_artist">Artist</string>
 </resources>

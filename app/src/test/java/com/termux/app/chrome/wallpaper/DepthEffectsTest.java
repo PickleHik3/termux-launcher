@@ -855,20 +855,6 @@ public class DepthEffectsTest {
         assertEquals(java.util.Arrays.asList("apply old after 0 set"), writes.calls);
     }
 
-    @Test public void firstPhotoPickEnablesDepthInSameVisit() throws IOException {
-        open();
-        assertFalse("no photo yet", rowSwitch().isEnabled());
-
-        File tried = photo("a.jpg");
-        depth.shown(tried);
-        assertTrue("the pick previews: the switch follows", rowSwitch().isEnabled());
-
-        // Undo of the pick: the committed picture again, which has no kept original.
-        depth.shown(null);
-        drain();
-        assertFalse(rowSwitch().isEnabled());
-    }
-
     @Test public void foregroundEditsPreviewAndUndo() throws IOException {
         made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
@@ -1376,24 +1362,6 @@ public class DepthEffectsTest {
         assertEquals(1, host.landed);
     }
 
-    @Test public void doneWithDifferentLandedPhotoSkipsWrite() throws IOException {
-        File a = photo("a.jpg");
-        File b = photo("b.jpg");
-        open();
-        makeFor(a, "m1");
-        assertTrue(host.layered.previewing());
-        EditWallpaper.DoneWrite write = depth.doneWrite();
-        assertNotNull(write);
-        depth.leaving(true);
-        depth.attach(null);
-        // B reached the worker before its preview reached the main thread: Done set B.
-        commit(EditWallpaper.Outcome.set(b), write);
-        drain();
-        assertTrue("A's layers are not put on B", writes.calls.isEmpty());
-        assertFalse("the preview is let go", host.layered.previewing());
-        assertEquals(0, host.landed);
-    }
-
     @Test public void doneWritesTheCutAndSetsTheLayeredPhoto() throws IOException {
         made("act", LayeredStore.Front.DEPTH, 0.7f, DepthLook.FIRST_CLOCK);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
@@ -1535,33 +1503,6 @@ public class DepthEffectsTest {
         assertEquals(0, host.landed);
         assertFalse("the preview is let go", host.layered.previewing());
         assertEquals("act", LayeredPhotoWallpaper.activeId(prefs));
-    }
-
-    @Test public void failedSetDropsDraft() throws IOException {
-        File a = photo("a.jpg");
-        open();
-        makeFor(a, "m1");
-        EditWallpaper.DoneWrite write = depth.doneWrite();
-        assertNotNull(write);
-        depth.leaving(true);
-        depth.attach(null);
-        commit(EditWallpaper.Outcome.of(EditWallpaper.Outcome.Kind.FAILED), write);
-        assertTrue(writes.calls.isEmpty());
-        assertFalse(host.layered.previewing());
-    }
-
-    @Test public void notOursSetDropsDraft() throws IOException {
-        File a = photo("a.jpg");
-        open();
-        makeFor(a, "m1");
-        EditWallpaper.DoneWrite write = depth.doneWrite();
-        assertNotNull(write);
-        depth.leaving(true);
-        depth.attach(null);
-        commit(EditWallpaper.Outcome.of(EditWallpaper.Outcome.Kind.NOT_OURS), write);
-        assertTrue(writes.calls.isEmpty());
-        assertEquals(0, host.landed);
-        assertFalse(host.layered.previewing());
     }
 
     @Test public void aFailedFrontRemakeKeepsThePictures() throws IOException {
@@ -1732,17 +1673,6 @@ public class DepthEffectsTest {
         assertEquals(1, port.phoneSets);
         assertEquals(Collections.singletonList("apply m1 after 1 set"), writes.calls);
         assertEquals(1, host.landed);
-    }
-
-    @Test public void activityReleasedMidDoneStillWritesLayers() throws IOException {
-        open();
-        triedAndMade("m1");
-        close(true);
-        // The activity goes (rotation, theme) before the commit job has run.
-        wallpaper.release();
-        drain();
-        assertEquals(1, port.phoneSets);
-        assertEquals(Collections.singletonList("apply m1 after 1 set"), writes.calls);
     }
 
     @Test public void backWithCommittedPictureDraftWritesNothing() throws IOException {

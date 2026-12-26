@@ -111,8 +111,6 @@ public class GlassGroundTest {
     @Test
     public void onlyTheBarsAndTheDockDrawTheGround() {
         assertEquals(GlassGround.ON, GlassGround.drawsGround(GlassBackdropCache.Band.DOCK));
-        assertEquals(GlassGround.ON, GlassGround.drawsGround(GlassBackdropCache.Band.STATUS_BAR));
-        assertEquals(GlassGround.ON, GlassGround.drawsGround(GlassBackdropCache.Band.WINDOW_BAR));
         assertFalse(GlassGround.drawsGround(GlassBackdropCache.Band.AZ_STRIP));
     }
 

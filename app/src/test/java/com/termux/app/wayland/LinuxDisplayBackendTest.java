@@ -22,12 +22,6 @@ public class LinuxDisplayBackendTest {
         assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.resolve(null, false));
     }
 
-    @Test
-    public void storedValuesMatchTheSharedDefault() {
-        assertEquals(LinuxDisplayBackend.VALUE_X11, com.termux.shared.termux.settings.preferences
-            .TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LINUX_DISPLAY_BACKEND);
-    }
-
     private static final LinuxDisplayBackend X = LinuxDisplayBackend.X11;
     private static final LinuxDisplayBackend W = LinuxDisplayBackend.WAYLAND;
     private static final LinuxDisplayBackend.Choice DEF = LinuxDisplayBackend.Choice.DEFAULT;
@@ -75,14 +69,6 @@ public class LinuxDisplayBackendTest {
             }
         }
         assertEquals(96, cases);
-    }
-
-    @Test
-    public void anAppInAContainerOpensAsAWindowButItsDesktopStaysOnX11() {
-        assertEquals(W, LinuxDisplayBackend.forApp(true, W, DEF, false, false, true));
-        assertEquals(X, LinuxDisplayBackend.forApp(true, W, DEF, true, false, true));
-        assertEquals(X, LinuxDisplayBackend.forApp(true, X, LinuxDisplayBackend.Choice.WAYLAND,
-            true, false, true));
     }
 
     @Test

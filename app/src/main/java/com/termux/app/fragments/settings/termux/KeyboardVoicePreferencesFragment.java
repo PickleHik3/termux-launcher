@@ -2,7 +2,7 @@ package com.termux.app.fragments.settings.termux;
 
 import androidx.annotation.Keep;
 
-/** Voice input. Reuses {@link KeyboardPreferencesFragment}'s controller; only the XML and title differ. */
+/** Dictation. Reuses {@link KeyboardPreferencesFragment}'s controller; only the XML and title differ. */
 @Keep
 public class KeyboardVoicePreferencesFragment extends KeyboardPreferencesFragment {
     @Override

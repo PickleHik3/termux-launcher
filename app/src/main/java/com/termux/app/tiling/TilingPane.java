@@ -78,11 +78,6 @@ public final class TilingPane {
         return appId;
     }
 
-    /** The area the layout last reported for it, in any unit the layout keeps consistent. */
-    public long area() {
-        return area;
-    }
-
     public boolean isFloat() {
         return floating;
     }

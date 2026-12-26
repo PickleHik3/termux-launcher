@@ -15,6 +15,10 @@ import java.util.List;
  * Feeds the system keyboard's animation into a {@link SystemImeRide} (Android 11 and later; below
  * it the compat library would emulate the callback with a listener that replaces the content's
  * own, so nothing is registered). Per frame it writes one number through {@link Host#writeRide}.
+ *
+ * <p>Android names an animation, lays the window out for its end, and reports its start from a
+ * pre-draw of that frame, which the frame's own writers may have run before. So the first frame's
+ * number is written as the layout answers ({@link #laidOut}).</p>
  */
 public final class SystemImeAnimation {
 
@@ -29,20 +33,67 @@ public final class SystemImeAnimation {
         boolean suppressed();
     }
 
-    private SystemImeAnimation() { }
+    @NonNull private final View mContent;
+    @NonNull private final SystemImeRide mRide;
+    @NonNull private final Host mHost;
+    /** The IME inset the layout answered before this animation: where it starts. */
+    private int mStartImePx;
+    /** Between Android naming an IME animation and reporting its start. */
+    private boolean mPrepared;
 
-    public static void install(@NonNull View content, @NonNull SystemImeRide ride,
-                               @NonNull Host host) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
-        ViewCompat.setWindowInsetsAnimationCallback(content,
+    private SystemImeAnimation(@NonNull View content, @NonNull SystemImeRide ride, @NonNull Host host) {
+        mContent = content;
+        mRide = ride;
+        mHost = host;
+    }
+
+    @NonNull
+    public static SystemImeAnimation install(@NonNull View content, @NonNull SystemImeRide ride,
+                                             @NonNull Host host) {
+        SystemImeAnimation animation = new SystemImeAnimation(content, ride, host);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) animation.listen();
+        return animation;
+    }
+
+    /**
+     * The layout answers for another keyboard height ({@link Host#laidForImePx}): with an animation
+     * about to begin, the stack is held where the keyboard starts from this frame on.
+     *
+     * @return whether it is held
+     */
+    public boolean laidOut() {
+        if (!mPrepared) return false;
+        hold();
+        // An animation given up before its start reports no end: nothing may hold the stack then.
+        mContent.post(() -> {
+            if (!mPrepared) return;
+            mPrepared = false;
+            mRide.onAnimationEnd();
+            mHost.writeRide(0);
+        });
+        return true;
+    }
+
+    /** Holds the stack where the IME starts, not where the layout stands for its end. */
+    private void hold() {
+        mRide.onAnimationStart(mHost.laidForImePx());
+        mRide.onAnimationProgress(mStartImePx);
+        write();
+    }
+
+    private void write() {
+        mHost.writeRide(mRide.owns() && !mHost.suppressed() ? mRide.offsetPx() : 0);
+    }
+
+    private void listen() {
+        ViewCompat.setWindowInsetsAnimationCallback(mContent,
             new WindowInsetsAnimationCompat.Callback(
                 WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
-                /** The IME inset the layout answered before this animation: where it starts. */
-                private int mStartImePx;
-
                 @Override
                 public void onPrepare(@NonNull WindowInsetsAnimationCompat animation) {
-                    if (isIme(animation)) mStartImePx = host.laidForImePx();
+                    if (!isIme(animation)) return;
+                    mStartImePx = mHost.laidForImePx();
+                    mPrepared = true;
                 }
 
                 @NonNull
@@ -52,13 +103,10 @@ public final class SystemImeAnimation {
                         @NonNull WindowInsetsAnimationCompat.BoundsCompat bounds) {
                     if (isIme(animation)) {
                         // The end state's insets were dispatched before this, so the layout has
-                        // answered for it already.
-                        ride.onAnimationStart();
-                        ride.onAnimationStart(host.laidForImePx());
-                        // The first frame laid out for the end state draws before any progress:
-                        // hold the stack where the IME starts, not where it ends.
-                        ride.onAnimationProgress(mStartImePx);
-                        host.writeRide(ride.owns() && !host.suppressed() ? ride.offsetPx() : 0);
+                        // answered for it already; its frame draws before any progress.
+                        mPrepared = false;
+                        mRide.onAnimationStart();
+                        hold();
                     }
                     return bounds;
                 }
@@ -69,16 +117,17 @@ public final class SystemImeAnimation {
                         @NonNull List<WindowInsetsAnimationCompat> running) {
                     if (!anyIme(running)) return insets;
                     Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-                    ride.onAnimationProgress(ime.bottom);
-                    host.writeRide(ride.owns() && !host.suppressed() ? ride.offsetPx() : 0);
+                    mRide.onAnimationProgress(ime.bottom);
+                    write();
                     return insets;
                 }
 
                 @Override
                 public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
                     if (!isIme(animation)) return;
-                    ride.onAnimationEnd();
-                    host.writeRide(0);
+                    mPrepared = false;
+                    mRide.onAnimationEnd();
+                    mHost.writeRide(0);
                 }
             });
     }

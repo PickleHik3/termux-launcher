@@ -55,8 +55,11 @@ pub const LAYER_KEYBOARD_ON_DEMAND: i32 = 2;
 /// Touch pointers one call carries; more are dropped.
 pub const MAX_TOUCH_POINTERS: i32 = 10;
 
+/// The longest side of a frame posted into a window's Surface (`geometry::post_limit`).
+pub const MAX_FRAME_SIDE: i32 = 4096;
+
 /// `(name, value)` of every constant above, for the drift test.
-pub const TABLE: [(&str, i32); 32] = [
+pub const TABLE: [(&str, i32); 33] = [
     ("TOUCH_DOWN", TOUCH_DOWN),
     ("TOUCH_UP", TOUCH_UP),
     ("TOUCH_MOVE", TOUCH_MOVE),
@@ -89,6 +92,7 @@ pub const TABLE: [(&str, i32); 32] = [
     ("LAYER_KEYBOARD_EXCLUSIVE", LAYER_KEYBOARD_EXCLUSIVE),
     ("LAYER_KEYBOARD_ON_DEMAND", LAYER_KEYBOARD_ON_DEMAND),
     ("MAX_TOUCH_POINTERS", MAX_TOUCH_POINTERS),
+    ("MAX_FRAME_SIDE", MAX_FRAME_SIDE),
 ];
 
 /// Prefixes of the AIDL constants the host must mirror; the rest (states, version) are Java's.

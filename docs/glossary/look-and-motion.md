@@ -44,6 +44,12 @@ Wallpaper tint, as the windows are; Docked, the joined frame is the margin and k
 (`WorkspaceGround.chromeAlpha`).
 _Avoid_: bars layer, lower chrome
 
+**Case**:
+The solid plastic the Dock, bars, keyboard and pane frames are made of on a Workspace while a CRT
+effect is on, so the panes read as the screens of a television set (`RetroCase`, painted by
+`RetroCaseSkin`). Its pieces are the slab, the well, the key, the display and the cabinet. _ADR 0074._
+_Avoid_: deck look, bezel, skin (the painter, not the look)
+
 **Content layer**:
 The tier of glass the chrome stands on or beside: tiled panes, the bare window, Display and Linux
 windows, Home widgets, the AI page's cards. It wears the Look, or the Windows' own values, as they
@@ -62,6 +68,12 @@ the other Looks 0. It replaced the Off/Glint/Prism pill (2026-10-17).
 _Avoid_: Prism for this control (the retired third step; since 2026-12-09 Prism is one of Trmx's **Looks**), edge light (the gathered light itself, which is fixed)
 
 Shade, a dimmer layer under the tint, was retired on 2026-10-17; a stored value is dropped.
+
+**Effects preset**:
+Low memory, Balanced or Full: a name for where the effects' own switches stand (Reduce idle activity,
+Glass refraction, Live blur, parallax, cursor trail, terminal effect). Picking one moves the switches;
+flipping a switch moves the name, to none for the user's own mix (ADR 0071, `EffectsPreset`).
+_Avoid_: performance mode, low-memory mode, quality level
 
 **Element on glass**:
 A flat fill that stands on another glass and carries text: the rename chip, the scrollback find
@@ -109,16 +121,16 @@ _Avoid_: Glass (the old label; every control on that page is about the glass), m
 family macro)
 
 **Gate**:
-A **Hold** that keeps a window from drawing until the first frame is right: the keyboard reveal
-gate, the first-draw gate. A gate's **Backstop** is short, because a gate that stays shut is a
+A **Hold** that keeps a window from drawing until the first frame is right: the relaunch
+reveal, the first-draw gate. A gate's **Backstop** is short, because a gate that stays shut is a
 black home screen.
 _Avoid_: block, freeze
 The window's first frame after a relaunch is a gate on the frame pipeline: the relaunch reveal holds it for the surface it carried, with frame-count and time backstops. The first-draw gate waits through the **First-layout helper**. _ADR 0028: the keyboard reveal gate and close correction are gone (37811b0142); the keyboard shows on the frame it is asked for, and the relaunch hold is the only draw the pipeline cancels._
 
 **Glass service**:
-The one registry every glass surface joins. An entry names its element (the look cells it reads), the view it draws in, the kind it wants and a budget priority (dock, then floats, then widgets); the service owns the granted kind, the layers, refresh, commit order and release. There are four kinds: **Wallpaper** (the stored pre-blurred frame), **Snapshot**, **Live**, and **Compositor** (the keyboard's frost over the X11 screen on the display window; refused, it leaves the keyboard see-through over the Display, never wallpaper frost). A surface keeps one picture for its life, and its kind changes only on a policy event (the Live blur switch, battery saver, a memory trim, a slot freeing).
+The one registry every glass surface joins. An entry names its element (the look cells it reads), the view it draws in, the kind it wants and a budget priority (dock, then floats, then widgets); the service owns the granted kind, the layers, refresh, commit order and release. There are three kinds: **Wallpaper** (the stored pre-blurred frame), **Snapshot** and **Live**. A surface keeps one picture for its life, and its kind changes only on a policy event (the Live blur switch, battery saver, a memory trim, a slot freeing).
 _Avoid_: backdrop service (the 0021 name), blur manager
-_ADR 0029 (accepted, partly built): the registry, its four kinds, the Live core and the commit as the frame table's last step are built (`com.termux.app.glass`), and the commit walks the entries back to front by window layer. The dock, floats, widgets, pane slabs and the tab, the panels (drawer, palette, sheet, menus) and the keyboard's Compositor frost have joined: panels pay from the same eight Live slots, a slab is aimed in the commit and nobody pushes it, and a refused Compositor leaves the keyboard see-through. The bars have joined too (`BarGlassView`); the foot has not._
+_ADR 0029 (built, `com.termux.app.glass`): the commit is the frame table's last step and walks the entries back to front by window layer. Panels (drawer, palette, sheet, menus) pay from the same eight Live slots as the rest, and a slab is aimed in the commit and nobody pushes it. The record's fourth kind, Compositor (the keyboard's frost over the old Display page), went with that page on 2026-12-24._
 
 **Global**:
 The look every glass surface wears until it holds an **own value**: one value for each look
@@ -149,7 +161,7 @@ _Avoid_: battery saver (Android's own), low-power mode
 What a band's legends have to stand on at a page's rest: the opaque face under each row of the dock or the keyboard, and the legend tone chosen on the keyboard's bare face. The glass service keeps one per **page** and band (dock, keyboard, strip, panes) in its legibility store, which is what the tint sampler became: measured when the page rests and measured again only when the wallpaper, the palette, light or dark, the band's rest rectangle or its look changes. Keying on the page covers parallax. A crossing reads the two ends' stored corrections and blends the ink between pale and dark on the glass's own curve; it measures nothing, and a page never visited is measured once, at rest, before its first crossing.
 _Avoid_: tint sample, even-out (that is the stage that narrows the wallpaper's range, not the stored value).
 
-_ADR 0029 section 9 (built for the dock and the keyboard): the dock's legends (extra keys, tiles, prompt line) and the keyboard's palette drift between the two pages' kept inks on a look-only crossing. The strip and panes bands have no crossing consumer: the A–Z letters belong to Home's rail and the panes travel with their page._
+_ADR 0029 section 9 (built for the dock and the keyboard): the Dock's legends and the keyboard's palette drift between the two places' kept inks on the way from one to the other. The strip and panes bands have no consumer: Home's letters and the panes travel with their page._
 
 **Look**:
 The glass every surface wears, set on the Global card. It is chosen from a filmstrip of named Looks
@@ -177,7 +189,7 @@ _Avoid_: layer (on its own), overlay, promoted surface (in copy)
 A look value a surface holds for itself in place of **Global**'s: the Opacity or the Blur of the
 Dock, the keyboard or a window. A surface without one **follows** Global. Nothing set on Global
 clears it. Only the Dock, the keyboard and windows may hold one; the sheets and the Home widgets
-always wear the Look. It is cleared by Follow Global on its **own-value dot**, by picking any Look
+always wear the Look. It is cleared by Follow Global on its **own-value link**, by picking any Look
 after the launcher asks, or by `follow` in **terl.conf**.
 _Avoid_: cell (the look grid's earlier word), override, detached value
 _ADR 0031: a value is read for the element, then **Global**, then the shipped default (`LookGrid.resolve`). Keys may still carry `@kind:`, parsed only so the appearance reset can delete them._
@@ -198,9 +210,8 @@ _Avoid_: solid glass, opaque glass, card glass
 
 **Plank**:
 A glass surface treated as a plank on a centre pivot: it tips toward the finger and springs back.
-The dock's press reaction (`DockPlankController`) and the pages tipping under the border drag
-(`PlankTilt`) are both planks. The off-dock apps sheet is also called a plank in the Fancier Glass
-spec.
+A pane's press (`PanePlank`) and Home's pages tipping under the border drag (`PlankTilt`) are both
+planks.
 _Avoid_: card (a card is what departs or arrives during a pane change)
 
 **Promote** / **Demote**:
@@ -216,6 +227,12 @@ menus, popups and cards (`TrmxGlass.Stand.OVER`). It always wears at least the T
 floor. It shows a Workspace's Wallpaper tint whole. Edit mode's own glass is floored always.
 _Avoid_: elevated (v1's rule), floating (that is a dock Style)
 
+**Screen veil**:
+The one layer that lays a screen effect's lines and tint over the whole Workspace, Dock and keyboard
+included, and behind its clear parts (`RetroVeilView`). It fades out on the way Home. The bend and the
+glow are each pane's own. Under a CRT it lays nothing: the chrome wears a **Case**. _ADR 0070._
+_Avoid_: overlay, scanline layer
+
 **Shared frame**:
 The one wallpaper picture, blurred once per radius into a frame wider than the screen (1.5 times),
 that every glass surface samples at its live screen position on every draw. It is why nothing
@@ -228,13 +245,6 @@ The rounded sheet of glass a pane or a Home page is drawn on: its outline
 (`PaneGlass.slabOutline`) sets the radius the glass and its rim are cut to. Anything that copies a
 pane while it moves, such as the departure card, copies the slab and nothing around it.
 _Avoid_: tile, card, panel (the Panel is the dictation text)
-
-**Stand-in**:
-A still copy of a Linux app's or the X11 display's picture that stands in for its `SurfaceView`
-while the stack moves (`wall/SurfaceStandIn`). A surface is composited outside the view hierarchy, so it cannot
-tilt or take a layer; the stand-in is a plain view that can. The picture freezes for the few hundred
-milliseconds of the motion.
-_Avoid_: screenshot, freeze frame
 
 **Display scaling**:
 The Display's own scale (edit mode's Workspace card › Display tab, the scale rail on its window,

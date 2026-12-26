@@ -102,7 +102,7 @@ public class TerminalSheetPromptsTest {
         TermuxActivity activity = laidOutActivity();
         TerminalSheetController sheet = activity.getTerminalSheetController();
 
-        TerminalHintsOverlay.show(activity, "edit ./src/main.java please");
+        TerminalHintsOverlay.show(activity, TerminalHintsModelTest.terminal("edit ./src/main.java please"));
 
         assertTrue(sheet.isOpen());
         assertTrue(activity.handleTerminalSheetCodePoint('a', false));
@@ -121,7 +121,7 @@ public class TerminalSheetPromptsTest {
         TermuxActivity activity = laidOutActivity();
         TerminalSheetController sheet = activity.getTerminalSheetController();
 
-        TerminalHintsOverlay.show(activity, "see https://example.com/x now");
+        TerminalHintsOverlay.show(activity, TerminalHintsModelTest.terminal("see https://example.com/x now"));
         assertTrue(activity.handleTerminalSheetCodePoint('A', false));
 
         assertEquals("https://example.com/x", clipboard(activity));
@@ -134,7 +134,7 @@ public class TerminalSheetPromptsTest {
         TermuxActivity activity = laidOutActivity();
         TerminalSheetController sheet = activity.getTerminalSheetController();
 
-        TerminalHintsOverlay.show(activity, "edit ./src/main.java please");
+        TerminalHintsOverlay.show(activity, TerminalHintsModelTest.terminal("edit ./src/main.java please"));
         assertTrue(activity.handleTerminalSheetCodePoint('z', false));
 
         assertTrue(sheet.isOpen());
@@ -146,7 +146,7 @@ public class TerminalSheetPromptsTest {
     public void backPopsOnePromptCard() {
         TermuxActivity activity = laidOutActivity();
         TerminalSheetController sheet = activity.getTerminalSheetController();
-        TerminalHintsOverlay.show(activity, "edit ./src/main.java please");
+        TerminalHintsOverlay.show(activity, TerminalHintsModelTest.terminal("edit ./src/main.java please"));
         TerminalScrollbackSearchOverlay.show(activity, transcript(), row -> {});
         assertEquals(2, sheet.depth());
 

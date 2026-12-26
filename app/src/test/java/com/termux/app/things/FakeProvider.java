@@ -18,6 +18,7 @@ class FakeProvider implements ThingProvider {
     boolean swipesSideways;
     /** Carries a thing only after a hold (the Dock). */
     boolean carriesOnHold;
+    boolean carriesOnTravel;
     /** The things a hold fired on. */
     final List<String> holds = new ArrayList<>();
 
@@ -57,6 +58,10 @@ class FakeProvider implements ThingProvider {
 
     @Override public void selectionChanged(@NonNull Selection selection) {
         calls.add("selection " + selection.ids());
+    }
+
+    @Override public boolean carriesOnTravel(@NonNull Thing thing) {
+        return carriesOnTravel;
     }
 
     @Override public boolean carriesOnHold(@NonNull Thing thing) {

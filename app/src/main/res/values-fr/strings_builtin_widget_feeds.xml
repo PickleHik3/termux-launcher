@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_feeds_weather_empty">Pas encore de météo</string>
+    <string name="bw_feeds_weather_no_location">La météo a besoin de votre position</string>
+    <string name="bw_feeds_weather_place_not_found">%1$s est introuvable</string>
+    <string name="bw_feeds_weather_tap_refresh">Appuyez pour actualiser</string>
+    <string name="bw_feeds_weather_set_place">Définir un lieu</string>
+    <string name="bw_feeds_weather_updated_ago">Mis à jour il y a %1$d min</string>
+    <string name="bw_feeds_weather_place_unknown">Position actuelle</string>
+    <string name="bw_feeds_weather_high_low">Max. %1$s · min. %2$s</string>
+    <string name="bw_feeds_weather_rain">%1$d%% de pluie</string>
+    <string name="bw_feeds_weather_sunrise">Lever %1$s</string>
+    <string name="bw_feeds_weather_sunset">Coucher %1$s</string>
+    <plurals name="bw_feeds_weather_next_days">
+        <item quantity="one">%d jour à venir</item>
+        <item quantity="many">%d jours à venir</item>
+        <item quantity="other">%d jours à venir</item>
+    </plurals>
+    <string name="bw_feeds_weather_cd_place">Météo à %1$s : %2$s degrés</string>
+    <string name="bw_feeds_weather_cd">Météo : %1$s degrés</string>
+    <string name="bw_feeds_weather_cd_range">max. %1$s min. %2$s</string>
+    <string name="bw_feeds_weather_cd_empty">Météo : %1$s. Appuyez pour actualiser</string>
+    <string name="bw_feeds_media_nothing_playing">Aucune lecture</string>
+    <string name="bw_feeds_media_resume">Reprendre %1$s</string>
+    <string name="bw_feeds_media_allow_access">Autoriser l’accès aux notifications</string>
+    <string name="bw_feeds_media_allow_access_hint">Appuyez pour voir la lecture en cours</string>
+    <string name="bw_feeds_media_play">Lecture</string>
+    <string name="bw_feeds_media_pause">Pause</string>
+    <string name="bw_feeds_media_previous">Précédent</string>
+    <string name="bw_feeds_media_next">Suivant</string>
+    <string name="bw_feeds_media_cd_playing">Lecture de %1$s par %2$s</string>
+    <string name="bw_feeds_media_cd_playing_title">Lecture de %1$s</string>
+    <string name="bw_feeds_media_cd_paused">En pause : %1$s par %2$s</string>
+    <string name="bw_feeds_media_cd_paused_title">En pause : %1$s</string>
+    <string name="bw_feeds_media_cd_nothing">Média : aucune lecture</string>
+    <string name="bw_feeds_media_cd_access">Média : autorisez l’accès aux notifications pour voir la lecture en cours</string>
+</resources>

@@ -218,16 +218,8 @@ public final class CursorTrailBlurShape {
         return mHeadX;
     }
 
-    public float headY() {
-        return mHeadY;
-    }
-
     public float tailX() {
         return mTailX;
-    }
-
-    public float tailY() {
-        return mTailY;
     }
 
     /** How strongly the smear shows, 0..1, as of the latest layout. */

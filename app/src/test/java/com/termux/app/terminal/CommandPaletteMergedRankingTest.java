@@ -387,16 +387,6 @@ public class CommandPaletteMergedRankingTest {
             Collections.singletonList(action("pane.split", "Split")), query.text).isEmpty());
     }
 
-    @Test
-    public void actionsOnlyPrefix_matchesTheTextAfterIt() {
-        CommandPaletteRanking.Query query = CommandPaletteRanking.Query.parse(">split");
-        List<CommandPaletteRanking.Candidate> candidates = CommandPaletteRanking.actionCandidates(
-            Arrays.asList(action("pane.split", "Split"), action("session.new", "New session")),
-            query.text);
-        assertEquals(1, candidates.size());
-        assertEquals(CommandPaletteFilter.SCORE_EXACT_TITLE, candidates.get(0).score);
-    }
-
     private static List<String> tools(List<CommandPaletteFilter.Entry> entries) {
         List<String> out = new ArrayList<>();
         for (CommandPaletteFilter.Entry entry : entries) out.add(entry.toolName);

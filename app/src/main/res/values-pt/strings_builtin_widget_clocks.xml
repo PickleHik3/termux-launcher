@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_clocks_zone1_label">Segundo relógio</string>
+    <string name="bw_clocks_zone2_label">Terceiro relógio</string>
+    <string name="bw_clocks_today">Hoje</string>
+    <string name="bw_clocks_offset_tomorrow">%1$s amanhã</string>
+    <string name="bw_clocks_offset_yesterday">%1$s ontem</string>
+    <string name="bw_clocks_description">Relógio, %1$s, %2$s</string>
+    <string name="bw_clocks_description_time">Relógio, %1$s</string>
+    <string name="bw_clock_face">Mostrador do relógio</string>
+    <string name="bw_clock_face_analog">Analógico</string>
+    <string name="bw_clock_face_bauhaus">Bauhaus</string>
+    <string name="bw_clock_face_numerals">Números</string>
+    <string name="bw_clock_weight">Peso</string>
+    <string name="bw_clock_weight_thin">Fino</string>
+    <string name="bw_clock_weight_medium">Médio</string>
+    <string name="bw_clock_seconds">Mostrar segundos</string>
+    <string name="bw_clock_show_date">Mostrar data</string>
+    <string name="bw_clock_show_alarm">Mostrar próximo alarme</string>
+    <string name="bw_clock_24_hour">Formato de 24 horas</string>
+    <string name="bw_clock_zones">Fusos horários</string>
+    <string name="bw_clock_zones_none">Nenhum</string>
+    <string name="bw_clock_zone_hint">Cidade ou fuso horário</string>
+    <string name="bw_clock_zones_summary">Adicione mais relógios ao widget</string>
+    <string name="bw_clock_seconds_summary">Mostra os segundos no relógio</string>
+    <string name="bw_clock_show_date_summary">Mostra a data abaixo da hora</string>
+    <string name="bw_clock_show_alarm_summary">Mostra o próximo alarme abaixo da data</string>
+    <string name="bw_clock_24_hour_summary">Usa horas de 0 a 23 em vez de AM/PM</string>
+    <string name="bw_clock_settings_subtitle">Personalize a aparência e o comportamento do relógio na tela inicial</string>
+    <string name="bw_clock_zone_clear">Limpar</string>
+    <string name="bw_clock_alarm">Alarme %1$s</string>
+</resources>

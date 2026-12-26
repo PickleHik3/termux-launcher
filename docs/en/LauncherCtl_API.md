@@ -2,13 +2,13 @@
 
 ## Overview
 <!-- asked: how do i start the launcherctl api server | the local ai endpoint is not responding | launcherctl endpoint -->
-LauncherCtl is a localhost HTTP server that exposes an OpenAI- and Ollama-compatible inference endpoint, model management for the On-device AI runtime (`tai` internal code prefix), one app-launch route, the pane routes that let a process in a shell open and drive a terminal pane of its own, the signal routes (a notification, the progress ring, the clipboard) for a process that has no terminal to write the matching escape sequence into, and the opt-in notification history routes. It is not a general device-control or agent bridge.
+LauncherCtl is a localhost HTTP server that exposes an OpenAI- and Ollama-compatible inference endpoint, model management for the On-device AI runtime (`tai` internal code prefix), one app-launch route, the pane routes that let a process in a shell open and drive a terminal pane of its own, the signal routes (a notification, progress, the clipboard) for a process that has no terminal to write the matching escape sequence into, and the opt-in notification history routes. It is not a general device-control or agent bridge.
 
 - Server: in app process, isolated from native model work which runs in `:tai_runtime`.
 - Bind mode: `localhost` (default, `127.0.0.1`) or opt-in `lan` (`0.0.0.0`).
 - Auth: bearer token from `~/.launcherctl/token`, or `X-Api-Key: <token>` header. The token can be made optional for localhost (see [Auth](#auth)).
 - Endpoint URL: `~/.launcherctl/endpoint`.
-- CLIs: `$PREFIX/bin/tai` for local AI and `$PREFIX/bin/launcherctl` for `launcherctl launch <app name, package, or activity>`, `launcherctl pane …`, `window open`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11 gpu`, and the device commands `vibrate`, `torch`, `battery`, `volume`, `toast` and `wallpaper`. The launcher app installs both when `TermuxActivity` starts. The shell commands one by one: [launcherctl](LauncherCtl.md).
+- CLIs: `$PREFIX/bin/tai` for local AI and `$PREFIX/bin/launcherctl` for `launcherctl launch <app name, package, or activity>`, `launcherctl action …`, `launcherctl pane …`, `window open`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11 gpu`, and the device commands `vibrate`, `torch`, `battery`, `volume`, `toast` and `wallpaper`. The launcher app installs both when `TermuxActivity` starts. The shell commands one by one: [launcherctl](LauncherCtl.md).
 - Removed helpers: `launcherctl-mcp` and `launcher-restart` are no longer installed and are deleted on upgrade.
 
 `tai` uses this authenticated server for the local On-device AI endpoint; native AI runtime work is isolated in `:tai_runtime`.
@@ -83,7 +83,7 @@ remote page points its own hostname at `127.0.0.1` so the browser treats the API
 ## Endpoint Reference
 <!-- asked: how do i see all available api routes | i cannot find a route to restart the launcher | api route list -->
 
-The complete route surface is below. Besides the On-device AI routes there are app launch, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
+The complete route surface is below. Besides the On-device AI routes there are app launch, the command palette's actions, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
 
 ### Health and discovery
 <!-- asked: how do i test that the server is reachable | the health check endpoint returns an error | server health check -->
@@ -132,7 +132,7 @@ A query that matches a Linux (X11) desktop app runs it on the embedded display i
 an Android component; the display starts first if it was off. This route never goes through the
 terminal action dispatcher, so it does not need the launcher in the foreground either, and the X
 server and any apps already running on it keep going whether or not the terminal is on screen — the
-display's rendering surface simply detaches while the Display page is not the one showing and
+display's rendering surface simply detaches while the display's window is not on screen and
 reattaches on its own once it is again.
 
 The route allows 30 requests per minute. The installed shell client reads the endpoint and bearer
@@ -143,7 +143,7 @@ launcherctl launch maps
 launcherctl launch com.example.maps
 ```
 
-`launcherctl`'s other commands are `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11` and the device commands, below; [launcherctl](LauncherCtl.md) lists them as the shell sees them. Use `tai` for model and inference commands.
+`launcherctl`'s other commands are `action`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11` and the device commands, below; [launcherctl](LauncherCtl.md) lists them as the shell sees them. Use `tai` for model and inference commands.
 
 ### Panes
 <!-- asked: how do i open a new terminal pane from a script | i get activity not running when trying to use panes | terminal pane api -->
@@ -245,7 +245,7 @@ answers HTTP 409 `no_split` and a floating one HTTP 409 `pane_not_tiled`.
 pane (a web browser) says when one took or lost focus, and the launcher's keyboard follows, as it
 does for a text field in a Linux app. It works on any pane, owned or not, because it only moves the
 keyboard, and only for the pane that is focused and on screen: a pane on another Workspace or page,
-or one hidden behind Overview or a Linux window, answers `none`. `focused: true` raises the
+or one hidden behind a Linux window, answers `none`. `focused: true` raises the
 keyboard (`raised`) when "Auto keyboard" is on and the keyboard is not already up. `focused: false`
 lowers it (`lowered`) one main-thread turn later, only if a field raised it and nobody raised or
 lowered it by hand since, so a blur followed at once by a focus does not flicker. Focus moving to
@@ -374,6 +374,21 @@ launcherctl window focus "$id"
 launcherctl window close "$id"
 ```
 
+### Command palette actions
+<!-- asked: how do i go to a workspace over the api | actions run answers needs_user | list launcher actions -->
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/actions` | The actions a script may run, one per line: id, name and arguments, tab-separated. `?format=json` adds each one's description and argument schema |
+| POST | `/v1/actions/run` | Run one: `{"id": "workspace.go.2", "arguments": {}}` |
+
+Running an action does what picking it in the command palette does. 403 `needs_user` means the
+action is not open to scripts: closing, pasting, copying, sharing, dictation, a restart, and new panes
+and windows, which the pane and window routes open; 404
+`no_action` means there is no such id, which includes the pane routes' own tools. An action that moves
+the screen answers 409 `activity_not_running` while the launcher is not on screen. Rate limits: 60 a
+minute for the list, 240 for running.
+
 ### The on-screen keyboard
 <!-- asked: how do i show the on screen keyboard from a script | the keyboard will not appear even though i called show | show keyboard -->
 
@@ -404,13 +419,13 @@ launcherctl keyboard show          # source=manual
 launcherctl keyboard hide --hold   # keep it down until this session shows it again or ends
 ```
 
-### Notifications, the progress ring and the clipboard
+### Notifications, progress and the clipboard
 <!-- asked: how do i send a notification without a terminal window | my clipboard write did not show up on the phone | notification progress clipboard -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/v1/notify` | A message in the phone's notification shade — what `OSC 99` sends |
-| POST | `/v1/progress` | The progress ring on a window's title — what `OSC 9;4` sets |
+| POST | `/v1/progress` | How far a pane's command has got — what `OSC 9;4` sets. An error marks the pane as needing you; no ring is drawn in 2.0 |
 | POST | `/v1/clipboard` | Put text on the Android clipboard — what an `OSC 52` write does |
 | GET | `/v1/clipboard` | Read the Android clipboard — what an `OSC 52` query answers |
 
@@ -460,14 +475,16 @@ Rate limit: 60 a minute.
 
 - `state` — `clear`, `normal`, `error`, `indeterminate` or `paused` (`0`–`4` in `OSC 9;4` terms).
   May be omitted when `percent` is given, which means `normal`.
-- `percent` — 0–100. Optional for `normal`, `error` and `paused`, in which case the ring keeps its
+- `percent` — 0–100. Optional for `normal`, `error` and `paused`, in which case the pane keeps its
   last value, as the escape does.
 
 Answers `{"ok": true, "pane": "…", "state": "normal", "percent": 42}`. A pane whose terminal has not
 started yet is 409 `pane_not_ready`. Rate limit: 600 a minute, the same as agent status reports,
 since a build prints a percentage often.
 
-`POST /v1/clipboard` takes `{"text": "…"}` and answers `{"ok": true, "length": 12}`.
+`POST /v1/clipboard` takes `{"text": "…"}` and answers `{"ok": true, "length": 12}`. The clipboard
+holds 102,400 characters: of a longer text it gets the start, `length` says how much, and the answer
+has `"truncated": true`.
 `GET /v1/clipboard` answers `{"ok": true, "text": "…"}` (`""` when the clipboard holds no text).
 
 The clipboard is the one place a signal can *take* something from the user or replace what they
@@ -721,7 +738,7 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/completions` | Legacy text completions, SSE streaming |
 | POST | `/v1/embeddings` | Embeddings for models advertising `text_embeddings` |
 | POST | `/v1/tokenize` | `{model, input}` in, `{tokens: n}` out, using the model's own tokenizer |
-| POST | `/v1/audio/transcriptions` | Speech to text with the voice input speech model: multipart `file` (WAV or raw 16 kHz PCM16), `model`, `language`, `prompt`, `response_format` `json`\|`text`\|`verbose_json`; see [Voice input](Voice_Input.md) |
+| POST | `/v1/audio/transcriptions` | Speech to text with the dictation speech model: multipart `file` (WAV or raw 16 kHz PCM16), `model`, `language`, `prompt`, `response_format` `json`\|`text`\|`verbose_json`; see [Dictation](Voice_Input.md) |
 | POST | `/v1/audio/speech` | Speech output with the voice model (KittenTTS): `wav` whole, `pcm` streamed per sentence; see [Text to speech](Text_To_Speech.md) |
 | POST | `/v1/ai/speak` | `tai speak`: plays the text on the phone (JSON or plain-text body; `?voice=&speed=`; `?format=wav` returns audio instead) |
 | POST | `/v1/ai/speak/stop` | Stops whatever the phone is reading aloud |
@@ -1181,8 +1198,8 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
   own — but the same token now reaches a pane for longer.
 - The signal routes give the token what any program in a shell already has through escape
   sequences, no more: the clipboard read keeps the on-screen requirement and the read setting
-  that gate `OSC 52` (a write works off screen, as Termux:API's always has), and a notification or a progress ring is something the user sees, not
-  something the caller learns.
+  that gate `OSC 52` (a write works off screen, as Termux:API's always has), and a notification or a pane marked as needing you is something
+  the user sees, not something the caller learns.
 
 ## Troubleshooting
 

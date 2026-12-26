@@ -192,8 +192,6 @@ public final class GlassResidency {
     static final int TRIM_RUNNING_MODERATE = 5;
     static final int TRIM_RUNNING_LOW = 10;
     static final int TRIM_RUNNING_CRITICAL = 15;
-    static final int TRIM_UI_HIDDEN = 20;
-
     private static final Trim NOTHING = new Trim(false, false, false, false);
 
     /**

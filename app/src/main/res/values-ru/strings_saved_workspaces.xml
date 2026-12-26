@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_menu_save">Сохранить Workspace</string>
+    <string name="saved_workspace_save_title">Сохранить Workspace</string>
+    <string name="saved_workspace_name_hint">Название</string>
+    <string name="saved_workspace_save">Сохранить</string>
+    <string name="saved_workspace_saved">Сохранено как %1$s</string>
+    <string name="saved_workspace_replace_title">Заменить %1$s?</string>
+    <string name="saved_workspace_replace_message">Сохранённый Workspace с таким именем уже есть.</string>
+    <string name="saved_workspace_replace">Заменить</string>
+    <string name="saved_workspace_name_invalid">Имя начинается с буквы или цифры; можно использовать пробелы, _ - и .</string>
+    <string name="saved_workspace_name_taken">Сохранённый Workspace с именем %1$s уже есть</string>
+    <string name="saved_workspace_not_saved">Не удалось сохранить Workspace</string>
+    <string name="saved_workspace_not_opened">Не удалось открыть %1$s</string>
+    <string name="saved_workspace_app_not_found">%1$s: не найдено, открыть снова нельзя</string>
+    <string name="saved_workspace_not_changed">Не удалось изменить %1$s</string>
+    <string name="saved_workspace_rename">Переименовать</string>
+    <string name="saved_workspace_rename_title">Переименовать: %1$s</string>
+    <string name="saved_workspace_delete">Удалить</string>
+    <string name="saved_workspace_delete_title">Удалить «%1$s»?</string>
+    <string name="saved_workspace_delete_message">Его окна останутся открытыми.</string>
+    <string name="saved_workspace_open_at_start">Открывать при запуске</string>
+    <string name="saved_workspace_resume_line">%1$s начнёт новый разговор, когда вы это откроете</string>
+    <string name="saved_workspace_resume_set_up">Настроить продолжение</string>
+    <string name="saved_workspace_resume_failed">Не удалось настроить продолжение</string>
+    <string name="saved_workspace_resume_codex">Откройте Codex и один раз выполните /hooks, чтобы разрешить новый хук.</string>
+    <string name="workspace_restore_program_missing">%1$s не запущен: не установлен.</string>
+    <string name="workspace_restore_agent_fresh">%1$s начал новый разговор.</string>
+    <string name="workspace_restore_folder_missing">Папки %1$s больше нет, открыто в папке по умолчанию.</string>
+    <string name="workspace_restore_folder_missing_program">%1$s не запущен: папки %2$s больше нет.</string>
+</resources>

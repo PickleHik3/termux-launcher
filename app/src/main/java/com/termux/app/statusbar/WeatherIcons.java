@@ -310,10 +310,6 @@ public final class WeatherIcons {
     public static final Icon UNAVAILABLE_NIGHT = icon("unavailable_night",
         NEUTRAL, R.drawable.ic_wx_unavailable_night_neutral, R.drawable.ic_wxf_unavailable_night_neutral);
 
-    // The stat icons of the weather card: one neutral layer each, tinted by the card.
-    public static final Icon DROP = icon("drop", NEUTRAL, R.drawable.ic_rl_wx_drop_base, R.drawable.ic_rl_wx_drop_base);
-    public static final Icon HUMIDITY = icon("humidity", NEUTRAL, R.drawable.ic_rl_wx_humidity_base, R.drawable.ic_rl_wx_humidity_base);
-    public static final Icon UV = icon("uv", NEUTRAL, R.drawable.ic_rl_wx_uv_base, R.drawable.ic_rl_wx_uv_base);
     public static final Icon WIND = icon("wind", NEUTRAL, R.drawable.ic_rl_wx_wind_base, R.drawable.ic_rl_wx_wind_base);
 
     /** The picture for a missing sky, where no is-day flag is at hand: the day's unavailable. */

@@ -8,4 +8,7 @@
     <!-- The Dock's grip on its top edge, for TalkBack: a row more or the empty bottom row away. -->
     <item name="dock_editor_action_add_row" type="id" />
     <item name="dock_editor_action_remove_row" type="id" />
+    <!-- The places between the rows, for TalkBack: what is picked goes into a row of its own. -->
+    <item name="dock_editor_action_new_row_above" type="id" />
+    <item name="dock_editor_action_new_row_below" type="id" />
 </resources>

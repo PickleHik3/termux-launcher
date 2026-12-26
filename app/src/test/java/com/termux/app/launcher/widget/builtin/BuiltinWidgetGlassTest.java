@@ -2,6 +2,7 @@ package com.termux.app.launcher.widget.builtin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -81,6 +82,11 @@ public class BuiltinWidgetGlassTest {
         }
 
         int groundAlpha() { return cardAlpha(); }
+
+        /** The ground its content was last dressed for. */
+        int dressedFor;
+
+        @Override protected void onCardChanged() { dressedFor = groundSurface(); }
     }
 
     /** A page that hands out the Look and keeps who is live on it. */
@@ -145,18 +151,6 @@ public class BuiltinWidgetGlassTest {
 
     @NonNull private static View cardOf(@NonNull BuiltinWidgetView view) {
         return view.findViewById(android.R.id.background);
-    }
-
-    /** A widget never given its own choice, on an install that never touched the switch, is glass. */
-    @Test
-    public void widgetsOnGlassIsOnUntilTheSwitchIsTurnedOff() {
-        assertTrue(TERMUX_APP.DEFAULT_VALUE_WIDGETS_ON_GLASS);
-        assertTrue(BuiltinWidgetGlass.resolve(null, TERMUX_APP.DEFAULT_VALUE_WIDGETS_ON_GLASS));
-        assertTrue(BuiltinWidgetGlass.resolve("", TERMUX_APP.DEFAULT_VALUE_WIDGETS_ON_GLASS));
-        assertFalse(BuiltinWidgetGlass.resolve(BuiltinWidgetGlass.OFF,
-            TERMUX_APP.DEFAULT_VALUE_WIDGETS_ON_GLASS));
-        assertFalse(BuiltinWidgetGlass.resolve(BuiltinWidgetGlass.BARE,
-            TERMUX_APP.DEFAULT_VALUE_WIDGETS_ON_GLASS));
     }
 
     @Test
@@ -469,6 +463,34 @@ public class BuiltinWidgetGlassTest {
         assertEquals("the same answer builds nothing", builds + 1, view.builds);
     }
 
+    /**
+     * A wallpaper that needs no more veil than the last one leaves the card's own colours alone,
+     * and what stands on it was not told that the ground had moved.
+     */
+    @Test
+    public void aGroundThatMovesUnderTheSameCardDressesTheContentAgain() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Page page = new Page(activity);
+        InkLook look = new InkLook(glass(true, Bitmap.createBitmap(10, 20,
+            Bitmap.Config.ARGB_8888)));
+        look.wallpaper = 0xFFFFFFFF;
+        page.glass = look;
+        Plain view = new Plain(activity, services, dayStyle());
+        view.bind(glassOn());
+        page.addView(view, new FrameLayout.LayoutParams(200, 100));
+        activity.setContentView(page);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        int card = view.groundAlpha();
+        int ground = view.groundSurface();
+        assertEquals(ground, view.dressedFor);
+
+        look.wallpaper = 0xFFE4E8EC;
+        view.onGlassStyle(look);
+        assertEquals("no more veil than before", card, view.groundAlpha());
+        assertNotEquals("the ground moved", ground, view.groundSurface());
+        assertEquals("and the content is dressed for it", view.groundSurface(), view.dressedFor);
+    }
+
     @Test
     public void aGlassWidgetWearsTheLooksSlabAsItsCardAndPutsItDownWhenOff() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -557,42 +579,4 @@ public class BuiltinWidgetGlassTest {
         assertEquals(2, view.corner().trackedCount());
     }
 
-    // ---------------------------------------------------------- the Home card's switch for all
-
-    @Test
-    public void theSwitchPutsEveryWidgetsOwnOnOrOffBackOnThePage() {
-        java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records =
-            java.util.Arrays.asList(record(-1, BuiltinWidgetGlass.ON),
-                record(-2, BuiltinWidgetGlass.OFF), record(-3, BuiltinWidgetGlass.BARE),
-                record(-4, null), record(-5, ""));
-        java.util.Map<Integer, String> cleared = new java.util.HashMap<>();
-
-        java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> changed =
-            BuiltinWidgetGlass.followPage(records, cleared);
-
-        assertEquals(2, changed.size());
-        for (com.termux.app.launcher.widget.LauncherWidgetRecord record : changed) {
-            String stored = record.sizeOptions().getString(BuiltinWidgetGlass.CONFIG_KEY);
-            assertNull("follows the page", stored);
-            assertTrue(BuiltinWidgetGlass.resolve(stored, true));
-            assertFalse(BuiltinWidgetGlass.resolve(stored, false));
-            assertEquals("the widget's own settings stay", "kept",
-                record.sizeOptions().getString("other"));
-        }
-        assertEquals(BuiltinWidgetGlass.ON, cleared.get(-1));
-        assertEquals(BuiltinWidgetGlass.OFF, cleared.get(-2));
-        assertFalse("Bare is a look of its own and stays", cleared.containsKey(-3));
-        assertEquals(2, cleared.size());
-    }
-
-    @NonNull
-    private static com.termux.app.launcher.widget.LauncherWidgetRecord record(int id,
-                                                                            @Nullable String glass) {
-        Bundle config = new Bundle();
-        config.putString("other", "kept");
-        if (glass != null) config.putString(BuiltinWidgetGlass.CONFIG_KEY, glass);
-        return com.termux.app.launcher.widget.LauncherWidgetRecord.builtin(id,
-            BuiltinWidgetKind.CLOCK.id,
-            new com.termux.app.launcher.widget.WidgetCellRect(0, 0, 2, 2), 0, config);
-    }
 }

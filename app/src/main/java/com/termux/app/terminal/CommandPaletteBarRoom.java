@@ -116,7 +116,7 @@ final class CommandPaletteBarRoom {
     }
 
     /**
-     * The glass's side gap: under Trmx ({@code marginPx} not NaN) the drawer's and the palette's
+     * The glass's side gap: with {@code marginPx} read (not NaN) the drawer's and the palette's
      * one {@link com.termux.app.launcher.drawer.SheetSideGap} (Margin, never less than the Dock's
      * air beside the bar at {@code barLeft}..{@code barRight}); else {@code fallbackPx}.
      */
@@ -138,6 +138,35 @@ final class CommandPaletteBarRoom {
     static float settledTopPx(float drawnTopPx, float keyboardTravelPx, boolean keyboardUp) {
         if (Float.isNaN(drawnTopPx)) return drawnTopPx;
         return keyboardUp ? drawnTopPx - Math.max(0f, keyboardTravelPx) : drawnTopPx;
+    }
+
+    /**
+     * Whether the card stands where the keyboard under it will settle, or on the keyboard as it is
+     * drawn. The keyboard the palette raises is still coming as the card opens, and the card opens
+     * for where it ends. From then on it goes where the keyboard goes: read as settled, it stood in
+     * the air while the keyboard left and dropped to the bottom in one frame (pong, 12-24).
+     */
+    static final class KeysUnder {
+        private boolean mComing;
+
+        /** The card opens. */
+        void opening() {
+            mComing = true;
+        }
+
+        /**
+         * How much of the keyboard's remaining {@code travelPx} the card is ahead of it:
+         * {@link #settledTopPx}'s. {@code cardStands} once the card is open.
+         */
+        float aheadPx(float travelPx, boolean keyboardUp, boolean cardStands) {
+            if (keyboardUp ? travelPx <= 0.5f : cardStands) mComing = false;
+            return mComing ? travelPx : 0f;
+        }
+
+        /** Whether the card goes with the keyboard, frame for frame. */
+        boolean followed() {
+            return !mComing;
+        }
     }
 
     /**

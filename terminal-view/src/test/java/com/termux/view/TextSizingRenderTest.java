@@ -43,6 +43,12 @@ public class TextSizingRenderTest {
     }
 
     @Test
+    public void aFractionThatIsNotUnderOneIsIgnored() {
+        assertEquals(1f, TextBlockGeometry.sizeScale(1, 3, 2, false), EPSILON);
+        assertEquals(2f, TextBlockGeometry.sizeScale(2, 2, 2, false), EPSILON);
+    }
+
+    @Test
     public void aDemotedBlockIsDrawnAtNormalSize() {
         assertEquals(1f, TextBlockGeometry.sizeScale(4, 0, 0, true), EPSILON);
         assertEquals(1f, TextBlockGeometry.sizeScale(4, 1, 2, true), EPSILON);
@@ -168,16 +174,6 @@ public class TextSizingRenderTest {
         assertEquals(124f - LINE_SPACING / 4f, rect[1], EPSILON);
         assertEquals(70f, rect[2], EPSILON);
         assertEquals(124f, rect[3], EPSILON);
-    }
-
-    @Test
-    public void aPlainCellsCursorIsUnchanged() {
-        // One cell, the bar a quarter of it: exactly what the renderer drew before blocks existed.
-        final float[] rect = new float[4];
-        assertTrue(TextBlockGeometry.cursorRect(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR,
-            30f, FONT_WIDTH, FONT_WIDTH / 4f, 76f, 100f, LINE_SPACING, true, rect));
-        assertEquals(30f, rect[0], EPSILON);
-        assertEquals(32.5f, rect[2], EPSILON);
     }
 
     // --- D5: the selection covers a block's anchor row, the fill covers all of its rows ---

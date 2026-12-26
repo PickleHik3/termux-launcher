@@ -3,19 +3,27 @@ package com.termux.app.launcher.data;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.drawer.AppDrawerCategory;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
  * How an app sort on the remote model spends its requests. Free plans cap requests per minute and
  * per day (OpenRouter's is 50 a day), so one request per app cannot sort a 150-app drawer; the
  * whole pending list goes in blocks of up to {@link #MAX_APPS_PER_REQUEST}, each answered in the
- * clipboard prompt's block format. Apps a reply leaves out get one follow-up block; apps still
- * missing then are asked one at a time, as the on-device sort asks every app. A request that fails
+ * clipboard prompt's block format. Apps a reply leaves out or files under Other are asked once more,
+ * at most {@link #MAX_APPS_PER_FOLLOW_UP} at a time and one answer line per app: a small model (a
+ * server of one's own) loses its place in a long block, or heaps it all under Other, and does
+ * neither in a short list. Apps still missing then
+ * are asked one at a time, as the on-device sort asks every app. A request that fails
  * outright (rate limited, refused key, unreachable) stops the run: every later request would fail
  * the same way, and on a daily cap each would only spend the cap further.
  *
@@ -24,6 +32,8 @@ import java.util.function.Supplier;
 public final class LauncherCategoryRemoteSort {
     /** The most apps one request carries. */
     static final int MAX_APPS_PER_REQUEST = 100;
+    /** The most apps one follow-up request carries. */
+    static final int MAX_APPS_PER_FOLLOW_UP = 20;
     /** A package name and its newline, generously; a section header shares the headroom. */
     static final int TOKENS_PER_APP = 40;
     static final int TOKEN_HEADROOM = 256;
@@ -62,6 +72,9 @@ public final class LauncherCategoryRemoteSort {
         /** One request for these apps in the block format. */
         @NonNull Answer batch(@NonNull List<String> packages);
 
+        /** One request for these apps, a line each: the on-device sort's batch prompt. */
+        @NonNull Answer lines(@NonNull List<String> packages);
+
         /** One request for one app, the on-device sort's prompt. */
         @NonNull Answer single(@NonNull String packageName);
 
@@ -92,10 +105,15 @@ public final class LauncherCategoryRemoteSort {
      */
     @NonNull
     static List<List<String>> chunks(@NonNull List<String> packages) {
+        return chunks(packages, MAX_APPS_PER_REQUEST);
+    }
+
+    @NonNull
+    private static List<List<String>> chunks(@NonNull List<String> packages, int most) {
         List<List<String>> chunks = new ArrayList<>();
         int total = packages.size();
         if (total == 0) return chunks;
-        int count = (total + MAX_APPS_PER_REQUEST - 1) / MAX_APPS_PER_REQUEST;
+        int count = (total + most - 1) / most;
         int start = 0;
         for (int i = 0; i < count; i++) {
             // The first (total % count) blocks take one app more.
@@ -119,13 +137,13 @@ public final class LauncherCategoryRemoteSort {
         return missing;
     }
 
-    /** Sorts {@code pending}: the blocks, one follow-up block round, then one app at a time. */
+    /** Sorts {@code pending}: the blocks, one follow-up round, then one app at a time. */
     @NonNull
     public static Result run(@NonNull List<String> pending, @NonNull Requests requests) {
         Run run = new Run(requests);
-        List<String> missing = run.blocks(pending);
+        List<String> missing = run.round(chunks(pending), requests::batch, true);
         if (run.stopped()) return run.result();
-        List<String> stillMissing = run.blocks(missing);
+        List<String> stillMissing = run.round(chunks(missing, MAX_APPS_PER_FOLLOW_UP), requests::lines, false);
         if (run.stopped()) return run.result();
         for (String packageName : stillMissing) {
             if (requests.cancelled()) break;
@@ -141,6 +159,8 @@ public final class LauncherCategoryRemoteSort {
 
     private static final class Run {
         private final Requests requests;
+        /** Apps the blocks filed under Other, until the follow-up round has had its say. */
+        private final Set<String> heldInOther = new LinkedHashSet<>();
         private int assigned;
         private int sent;
         @Nullable private String error;
@@ -161,20 +181,29 @@ public final class LauncherCategoryRemoteSort {
             return answer;
         }
 
-        /** One round of blocks over {@code packages}; returns the apps no reply named. */
+        /**
+         * One round of requests, one per chunk; returns the apps no reply named.
+         *
+         * @param askOtherAgain an answer of Other is held rather than taken, and its app returned too
+         */
         @NonNull
-        List<String> blocks(@NonNull List<String> packages) {
+        List<String> round(@NonNull List<List<String>> chunks, @NonNull Function<List<String>, Answer> request,
+                           boolean askOtherAgain) {
             List<String> missing = new ArrayList<>();
-            for (List<String> chunk : chunks(packages)) {
+            for (List<String> chunk : chunks) {
                 if (stopped()) break;
-                Answer answer = ask(() -> requests.batch(chunk));
+                Answer answer = ask(() -> request.apply(chunk));
                 if (answer.error != null) break;
                 // Only what was asked counts, whatever else the reply named.
                 Map<String, String> assigned = new LinkedHashMap<>();
                 for (String packageName : chunk) {
                     String slug = answer.slugByPackage.get(packageName);
-                    if (slug != null) assigned.put(packageName, slug);
+                    if (askOtherAgain && AppDrawerCategory.OTHER.slug.equals(slug)) heldInOther.add(packageName);
+                    else if (slug != null) assigned.put(packageName, slug);
+                    else if (!askOtherAgain && heldInOther.contains(packageName))
+                        assigned.put(packageName, AppDrawerCategory.OTHER.slug);
                 }
+                heldInOther.removeAll(assigned.keySet());
                 missing.addAll(missing(chunk, assigned));
                 settle(assigned, assigned.size());
             }
@@ -186,8 +215,15 @@ public final class LauncherCategoryRemoteSort {
             requests.settled(slugs, settled);
         }
 
+        /** The run's end; an app still held in Other because the run stopped was answered, so it counts. */
         @NonNull
         Result result() {
+            if (!heldInOther.isEmpty()) {
+                Map<String, String> other = new LinkedHashMap<>();
+                for (String packageName : heldInOther) other.put(packageName, AppDrawerCategory.OTHER.slug);
+                heldInOther.clear();
+                settle(other, other.size());
+            }
             return new Result(assigned, sent, error);
         }
     }

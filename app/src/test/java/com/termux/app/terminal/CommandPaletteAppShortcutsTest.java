@@ -6,8 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 
 public class CommandPaletteAppShortcutsTest {
 
@@ -91,12 +89,5 @@ public class CommandPaletteAppShortcutsTest {
         assertEquals("", CommandPaletteAppShortcuts.packageOf("/leading"));
         // A stable id with no activity part falls back to the full id rather than an empty query.
         assertEquals("bare", CommandPaletteAppShortcuts.bindingArgumentFor("bare", "bare"));
-    }
-
-    @Test
-    public void lookupContract_returnsNullForAnUnknownQuery() {
-        assertNull(LOOKUP.stableIdFor("com.unknown"));
-        assertFalse(CommandPaletteAppShortcuts.index(
-            new LinkedHashMap<>(), LOOKUP).containsKey(FIREFOX));
     }
 }

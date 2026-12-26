@@ -137,6 +137,8 @@ final class AssistantChatView extends LinearLayout {
         // The band is 0 high until the first measure; the face may overdraw it while it steps between sizes.
         band = new FrameLayout(context);
         band.setClipChildren(false);
+        // Neither does the chat: while the keyboard rides, the face is still larger than its new band.
+        setClipChildren(false);
         bot = new BotView(context);
         bot.setContentDescription(context.getString(R.string.assistant_face_ready));
         bot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -272,6 +274,11 @@ final class AssistantChatView extends LinearLayout {
     private final int[] stripBottomMarginsPx = new int[3];
     private final int[] stripPx = new int[3];
     private final boolean[] stripShown = new boolean[3];
+    /** The chat's room and what always stands in it at the last measure, px. */
+    private int roomPx;
+    private int fixedPx;
+    /** How far short of its room a strip is gone while a keyboard rides, dp. */
+    private static final int STRIP_FADE_DP = 48;
 
     /**
      * The composer keeps its full height in any room (landscape with the keyboard up, emulator
@@ -293,7 +300,9 @@ final class AssistantChatView extends LinearLayout {
                 + desiredPx(band, width, -1) + desiredPx(composer, width, -1);
             for (int i = 0; i < strips.length; i++)
                 stripPx[i] = desiredPx(strips[i], width, stripBottomMarginsPx[i]);
-            AssistantFootFit.fit(MeasureSpec.getSize(heightMeasureSpec), fixed, stripPx, stripShown);
+            roomPx = MeasureSpec.getSize(heightMeasureSpec);
+            fixedPx = fixed;
+            AssistantFootFit.fit(roomPx, fixed, stripPx, stripShown);
         } else {
             java.util.Arrays.fill(stripShown, true);
         }
@@ -318,7 +327,9 @@ final class AssistantChatView extends LinearLayout {
     private boolean rideSeen;
     private int rideSpanPx;
     private final Runnable settleStep = () -> {
-        if (!rideSeen) setBotScale(1f);
+        // A ride that came ends the step itself, however long it takes.
+        if (rideSeen) return;
+        setBotScale(1f);
         stepFrom = 1f;
     };
 
@@ -357,10 +368,18 @@ final class AssistantChatView extends LinearLayout {
         LayoutParams lp = (LayoutParams) band.getLayoutParams();
         lp.height = Math.round(bandWanted.bandDp * density);
         bot.setCellDp(bandWanted.cellDp);
+        float shrunk = from > 0f && bandWanted.cellDp > 0f ? from / bandWanted.cellDp : 0f;
+        if (!flipped && shrunk > 0f && stepFrom != 1f) {
+            // One layout measures the page more than once, in rooms a little apart: the step goes on
+            // from the size the face is drawn at.
+            stepFrom *= shrunk;
+            setBotScale(bot.getScaleX() * shrunk);
+            return;
+        }
         removeCallbacks(settleStep);
-        if (flipped && from > 0f && bandWanted.cellDp > 0f) {
+        if (flipped && shrunk > 0f && android.animation.ValueAnimator.areAnimatorsEnabled()) {
             // The face is at its new pitch from this layout; the ride's cut draws it there.
-            stepFrom = from / bandWanted.cellDp;
+            stepFrom = shrunk;
             rideSeen = false;
             setBotScale(stepFrom);
             postDelayed(settleStep, STEP_SETTLE_MS);
@@ -374,11 +393,13 @@ final class AssistantChatView extends LinearLayout {
      * The keyboard ride's cut, px (0 at rest and on landing): runs the size step the last layout
      * left from the old pitch to the new, by the face's scale on its RenderNode, so the face
      * shrinks and grows with the keyboard and no frame lays out. The cut is read as a fraction of
-     * the longest ride seen; the first ride up has no span yet and lands at once.
+     * the longest ride seen; the first ride up has no span yet and lands at once. A cut of 0 before
+     * the keyboard moves is no landing: Android's keyboard comes and goes some frames after the page
+     * hears of it.
      */
     void setRideCutPx(int cutPx) {
         if (cutPx <= 0) {
-            if (rideSeen || stepFrom != 1f) {
+            if (rideSeen) {
                 rideSeen = false;
                 removeCallbacks(settleStep);
                 stepFrom = 1f;
@@ -433,11 +454,13 @@ final class AssistantChatView extends LinearLayout {
 
     /** How far the foot (offers, notice, answer line, composer) is lifted over the thread, px. */
     private int footLiftPx;
+    private final android.graphics.Rect threadShown = new android.graphics.Rect();
 
     /**
      * Lifts the foot {@code px} above where it is laid out, over the thread's bottom, so it stays
      * on the pane's drawn bottom while the keyboard and the bar ride under it
-     * ({@code PageKeyboardRide}); 0 puts it back. A translation only: nothing is laid out.
+     * ({@code PageKeyboardRide}); 0 puts it back. The thread ends where the foot starts, so none of
+     * it shows between the strips or under them. A translation and a cut: nothing is laid out.
      */
     void setFootLiftPx(int px) {
         int lift = Math.max(0, px);
@@ -447,6 +470,35 @@ final class AssistantChatView extends LinearLayout {
         for (int i = indexOfChild(threadFrame) + 1; i < getChildCount(); i++) {
             getChildAt(i).setTranslationY(-lift);
         }
+        cutThread();
+        fadeStrips();
+    }
+
+    /** Each strip as far as it has room above the lifted foot; whole at rest, where the measure decides. */
+    private void fadeStrips() {
+        if (strips == null) return;
+        for (int i = 0; i < strips.length; i++) {
+            strips[i].setAlpha(footLiftPx == 0 ? 1f
+                : AssistantFootFit.shown(roomPx - footLiftPx, fixedPx, stripPx, i, STRIP_FADE_DP * density));
+        }
+    }
+
+    /** The thread as far as the lifted foot; a layout under the lift moves its bottom. */
+    private void cutThread() {
+        if (footLiftPx == 0) {
+            threadFrame.setClipBounds(null);
+            return;
+        }
+        threadShown.set(0, 0, threadFrame.getWidth(), Math.max(0, threadFrame.getHeight() - footLiftPx));
+        threadFrame.setClipBounds(threadShown);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (footLiftPx == 0) return;
+        cutThread();
+        fadeStrips();
     }
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }

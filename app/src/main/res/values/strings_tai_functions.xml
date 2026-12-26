@@ -8,7 +8,7 @@
 
     <!-- Function names. -->
     <string name="tai_fn_name_assistant">Default model</string>
-    <string name="tai_fn_name_voice_typing">Voice typing</string>
+    <string name="tai_fn_name_voice_typing">Dictation</string>
     <string name="tai_fn_name_tidy_dictation">Tidy dictation</string>
     <string name="tai_fn_name_read_aloud">Read aloud</string>
     <string name="tai_fn_name_app_categories">App categories</string>
@@ -49,7 +49,7 @@
     <!-- Get models groups. -->
     <string name="tai_fn_group_assistants">Assistants</string>
     <string name="tai_fn_group_speech">Speech</string>
-    <string name="tai_fn_group_voice">Voice output</string>
+    <string name="tai_fn_group_voice">Read aloud</string>
     <string name="tai_fn_group_search">Search</string>
     <string name="tai_fn_get_empty">Every model in the catalogue is installed or on its way. Paste a link above to add any other.</string>
     <string name="tai_fn_pill_suggested">Suggested</string>
@@ -84,6 +84,7 @@
     <string name="tai_fn_voice_title">Voice</string>
     <string name="tai_fn_speed_title">Speed</string>
     <string name="tai_fn_speed_value">%1$s×</string>
-    <string name="tai_fn_window_title">Voice typing window</string>
+    <string name="tai_fn_window_title">Dictation window</string>
     <string name="tai_fn_window_value">%1$d seconds · Change</string>
+    <string name="tai_fn_device_tier">Tier %1$d</string>
 </resources>

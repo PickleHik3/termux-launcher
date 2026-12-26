@@ -231,10 +231,6 @@ public class ProotDistroTest {
         assertNull(ProotDistro.recordedUser("Amal\n", PASSWD));
     }
 
-    @Test public void aRecordThatIsJustGarbageFallsBack() {
-        assertNull(ProotDistro.recordedUser("!!not-a-name!!\n", PASSWD));
-    }
-
     @Test public void theContainerListingPrefersTheRecordedAccountToDiscovery() throws IOException {
         File containers = temp.newFolder("containers");
         File rootfs = rootfs(containers, "debian");

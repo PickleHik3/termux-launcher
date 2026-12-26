@@ -174,10 +174,9 @@ public final class LayeredGlassFrame {
      * @param hasComposed true while a composed frame is held for the radius
      * @param heldKey     the key that held frame was cut for; ignored without one
      * @param flatReady   true while the photo's own frame for the radius is resident
-     * @param bakesHeld   true while a Glass drag holds the bakes: nothing is cut
      */
     public static int decide(long wantedKey, boolean moving, boolean hasComposed, long heldKey,
-                             boolean flatReady, boolean bakesHeld) {
+                             boolean flatReady) {
         if (wantedKey == FLAT) {
             if (!hasComposed) return 0;
             // Back where the layers register: the photo's frame, once it is in hand. Until then,
@@ -187,7 +186,7 @@ public final class LayeredGlassFrame {
         }
         if (hasComposed && !isStale(heldKey, wantedKey)) return SERVE_COMPOSED;
         int answer = hasComposed ? SERVE_COMPOSED : 0;
-        if (!moving && !bakesHeld && flatReady) answer |= RECUT;
+        if (!moving && flatReady) answer |= RECUT;
         return answer;
     }
 

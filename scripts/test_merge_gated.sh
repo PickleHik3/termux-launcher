@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Cases for scripts/merge-gated.sh, in throwaway repos with a stub for the checks: no Gradle, no
+# network. Each case has its own repo, so they run side by side.
+#   scripts/test_merge_gated.sh
+set -u
+SCRIPTS=$(cd "$(dirname "$0")" && pwd)
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+
+setup() { # a repo on `main` with an origin and the branches a, b, bad (own files) and c1, c2 (one file)
+    R=$T/$1/repo; C=$T/$1/wt-merge-check; mkdir -p "$R/scripts"; git init -q -b main "$R"; git init -q --bare "$R.git"; cd "$R" || exit 1
+    cp "$SCRIPTS/merge-gated.sh" scripts/
+    # The stub fails when the tree holds a file "bad", and when the tree changes while it runs.
+    cat > scripts/contract-tests.sh <<'S'
+#!/usr/bin/env bash
+cd "$(dirname "$0")/.." || exit 1
+mkdir -p build; head=$(git rev-parse HEAD); echo "check $head share=${SHARE_BUILD:-0}" | tee -a build/contract-tests.log
+sleep "${STUB_SLEEP:-0}"
+[ "$(git rev-parse HEAD)" = "$head" ] || { echo "the tree moved under the build"; exit 1; }
+[ ! -e bad ]
+S
+    printf '#!/bin/sh\necho none\n' > scripts/unit-tests-status.sh
+    chmod +x scripts/*.sh; echo build > .gitignore; echo 0 > shared; git add -A; git commit -qm base
+    local b; for b in a b bad; do git checkout -q -b "$b" main; echo "$b" > "$b"; git add -A; git commit -qm "$b"; done
+    for b in c1 c2; do git checkout -q -b "$b" main; echo "$b" > shared; git commit -qam "$b"; done
+    git checkout -q main; git remote add origin "$R.git"; git push -q origin main; git fetch -q
+}
+bad=0
+is() { if [ "$2" = "$3" ]; then echo "ok   $CASE: $1"; else echo "FAIL $CASE: $1: wanted '$3', got '$2'"; bad=1; fi; }
+has() { case "$2" in *"$3"*) echo "ok   $CASE: $1" ;; *) echo "FAIL $CASE: $1: no '$3' in: $2"; bad=1 ;; esac; }
+at() { git rev-parse "$1"; }
+subjects() { git log --first-parent --format=%s "$1" | paste -sd, -; }
+mg() { scripts/merge-gated.sh "$@" 2>&1; }
+until_checking() {
+    local i
+    for i in $(seq 100); do grep -q check "$C/build/contract-tests.log" 2> /dev/null && return; sleep 0.05; done
+    echo "FAIL $CASE: the check never started ($i tries)"; bad=1
+}
+
+case_push() {
+    out=$(mg a); is "exit" $? 0; is "origin has it" "$(subjects origin/main)" "Merge a,base"
+    is "so has the checkout" "$(at main) $(cat a)" "$(at origin/main) a"
+    has "its build is shared through the cache" "$(cat "$C/build/contract-tests.log")" "share=1"
+    out=$(mg a); is "again: exit" $? 0; has "again: nothing to do" "$out" "already in main"
+}
+case_two_at_once() {
+    export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; mg b > out-b; is "second exit" $? 0
+    wait $p; is "first exit" $? 0; has "the second says whom it waits for" "$(cat out-b)" "waits for the merge of a"
+    is "both pushed" "$(subjects origin/main)" "Merge b,Merge a,base"
+}
+case_unchecked_stays_out() {
+    export STUB_SLEEP=1; before=$(at main); mg bad > out-bad & local p=$!; until_checking
+    is "main while it is checked" "$(at main)" "$before"
+    touch .git/index.lock; wait $p; is "exit" $? 1; rm .git/index.lock
+    is "main after it failed" "$(at main)" "$before"; is "origin after it failed" "$(at origin/main)" "$before"
+    is "log kept" "$(ls "$C/build/merge-failed-bad.log")" "$C/build/merge-failed-bad.log"
+    out=$(mg bad); is "it fails again" $? 1; out=$(mg a); is "the next goes without it" "$(subjects origin/main)" "Merge a,base"
+}
+case_conflict() {
+    git config rerere.enabled true; git config rerere.autoupdate true
+    mg c1 > /dev/null; before=$(at main); out=$(mg c2); is "exit" $? 2; has "names the file" "$out" "  shared"
+    is "nothing merged" "$(at main)" "$before"; is "checkout clean" "$(git status --porcelain -uno)" ""
+    git checkout -q c2; git merge -q main > /dev/null 2>&1; echo both > shared; git commit -qam resolved; git checkout -q main
+    out=$(mg c2); is "resolved in the branch" $? 0
+    out=$(mg a); is "the next is clean" $? 0
+}
+case_hold() {
+    out=$(mg --no-push a); is "flag before the branch: exit" $? 0; is "kept here" "$(subjects main)" "Merge a,base"
+    out=$(mg b); is "a later merge: exit" $? 0; has "is held with it" "$out" "asked to hold a"; is "origin untouched" "$(subjects origin/main)" base
+    git push -q origin main; out=$(mg c1); is "after a push by hand" "$(subjects origin/main)" "Merge c1,Merge b,Merge a,base"
+}
+case_carries_earlier() {
+    git merge -q --no-ff a -m "Merge a"; out=$(mg b); has "names what else went" "$out" "Merge a"
+    is "both pushed" "$(subjects origin/main)" "Merge b,Merge a,base"
+}
+case_killed() {
+    local s
+    for s in TERM KILL; do
+        before=$(at main); rm -f "$C/build/contract-tests.log"
+        STUB_SLEEP=1 scripts/merge-gated.sh bad > out 2>&1 & local p=$!; until_checking; kill -$s $p; wait $p 2> /dev/null; sleep 1.2
+        is "$s: nothing merged" "$(at main)" "$before"
+    done
+    touch "$(git -C "$C" rev-parse --absolute-git-dir)/index.lock"; echo x >> "$C/shared"
+    out=$(mg b); is "the next one goes through" "$(subjects origin/main)" "Merge b,base"
+}
+case_moved_while_waiting() {
+    export STUB_SLEEP=2; mg a > /dev/null & until_checking; mg b > out-b & local p=$!; sleep 0.7
+    git update-ref refs/heads/b "$(git commit-tree -p b -m late 'b^{tree}')"; wait $p; is "exit" $? 4; is "not merged" "$(subjects main)" "Merge a,base"
+}
+case_origin_ahead() {
+    git push -q origin a:main; out=$(mg b); is "exit" $? 0; is "starts from origin" "$(subjects origin/main)" "Merge b,a,base"; is "checkout level" "$(at main)" "$(at origin/main)"
+}
+case_diverged() {
+    git push -q origin a:main; git commit -q --allow-empty -m mine; before=$(at main); out=$(mg b); is "exit" $? 1
+    has "says so" "$out" "have diverged"; is "nothing merged" "$(at main)" "$before"
+}
+case_commit_here_during_checks() {
+    export STUB_SLEEP=1; mg a > out-a & local p=$!; until_checking; git commit -q --allow-empty -m mine; wait $p; is "exit" $? 1
+    is "the commit stays" "$(subjects main)" "mine,base"; is "origin untouched" "$(subjects origin/main)" base
+}
+case_push_refused() {
+    printf '#!/bin/sh\nexit 1\n' > "$R.git/hooks/pre-receive"; chmod +x "$R.git/hooks/pre-receive"
+    before=$(at main); out=$(mg a); is "exit" $? 1; has "says so" "$out" "push FAILED"; is "nothing merged" "$(at main)" "$before"
+}
+case_edits_in_the_checkout() {
+    echo mine >> shared; out=$(mg a); is "elsewhere: exit" $? 0; is "elsewhere: edit kept" "$(tail -1 shared)" mine; is "elsewhere: merged" "$(subjects main)" "Merge a,base"
+    out=$(mg c1); is "in the way: exit" $? 0; has "in the way: says so" "$out" "could not follow"; is "in the way: edit kept" "$(tail -1 shared)" mine
+    is "in the way: origin has it" "$(subjects origin/main)" "Merge c1,Merge a,base"
+    git checkout -q shared; out=$(mg b); is "cleared: level again" "$(subjects main)" "Merge b,Merge c1,Merge a,base"
+}
+case_drop_being_cut() {
+    git tag -a v1.2.3-pre.1 -m drop -m "base: main $(at main)"; before=$(at main)
+    out=$(cd scripts && ./merge-gated.sh a 2>&1); is "exit" $? 3; has "says what to do" "$out" "CUT_OK=1"; is "nothing merged" "$(at main)" "$before"
+    out=$(CUT_OK=1 mg a); is "with the developer's yes" $? 0
+    git push -q origin v1.2.3-pre.1; out=$(mg b); is "once published" $? 0
+}
+case_drop_cut_during_checks() {
+    export STUB_SLEEP=1; before=$(at main); mg a > out-a & local p=$!; until_checking
+    git tag -a v1.2.3-pre.1 -m drop -m "base: main $(at main)"; wait $p; is "exit" $? 3
+    is "nothing merged" "$(at main)" "$before"; is "origin untouched" "$(at origin/main)" "$before"
+}
+case_hold_outlives_another_branch() {
+    git branch dev; git push -q origin dev; git worktree add -q ../dev dev
+    mg --no-push a > /dev/null; out=$(../dev/scripts/merge-gated.sh b 2>&1); is "dev: exit" $? 0; is "dev: pushed" "$(subjects origin/dev)" "Merge b,base"
+    out=$(mg c1); has "main still holds a" "$out" "asked to hold a"; is "origin's main untouched" "$(subjects origin/main)" base
+}
+case_no_python() {
+    mkdir ../bin; local t; for t in bash git sed basename dirname timeout; do ln -s "$(command -v $t)" ../bin/; done
+    out=$(PATH=$PWD/../bin timeout 5 scripts/merge-gated.sh a 2>&1); is "exit" $? 64; has "says what is missing" "$out" "python3 is missing"
+}
+case_into_itself() {
+    git worktree add -q ../wa a; before=$(at main); out=$(../wa/scripts/merge-gated.sh a 2>&1); is "exit" $? 64
+    has "says where to run it" "$out" "Run the script of the checkout it goes into"; is "nothing merged" "$(at main)" "$before"
+}
+case_review_stamp() {
+    git config claude.mainBranch main; git config --add claude.noReviewBranch b
+    export CX_STATE=$T/$CASE/cx; mkdir -p "$CX_STATE/stamps"; before=$(at main)
+    out=$(mg a); is "none: exit" $? 5; is "none: nothing merged" "$(at main)" "$before"
+    echo '{"kind": "review", "verdict": "fix-first"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "fix-first: exit" $? 5
+    echo '{"kind": "review", "verdict": "merge"}' > "$CX_STATE/stamps/$(at a)"; out=$(mg a); is "merge: exit" $? 0
+    out=$(mg b); is "a branch that needs none" $? 0
+}
+case_detached() { git checkout -q --detach; out=$(mg a); is "exit" $? 64; is "no branch called HEAD" "$(git ls-remote origin refs/heads/HEAD)" ""; }
+
+cases=$(declare -F | sed -n 's/^declare -f case_//p')
+pids=
+for c in $cases; do (CASE=$c; setup "$c"; "case_$c"; exit $bad) > "$T/$c.log" 2>&1 & pids="$pids $!"; done
+fail=0; for p in $pids; do wait "$p" || fail=1; done
+for c in $cases; do cat "$T/$c.log"; done
+[ $fail = 0 ] && echo "all passed" || echo "FAILED"
+exit $fail

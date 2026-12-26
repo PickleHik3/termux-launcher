@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_permissions_line">Лаунчер и терминал работают и без этого. Разрешить можно позже в настройках.</string>
+    <string name="first_launch_perm_notifications">Уведомления</string>
+    <string name="first_launch_perm_notifications_line">Показывает загрузки, установки и работающие терминалы</string>
+    <string name="first_launch_perm_notification_access">Точки уведомлений</string>
+    <string name="first_launch_perm_notification_access_line">Точки на значках, быстрые ответы и управление медиа. Читает ваши уведомления</string>
+    <string name="first_launch_perm_location">Местная погода</string>
+    <string name="first_launch_perm_location_line">Использует примерное местоположение. Вместо этого можно выбрать место в настройках</string>
+    <string name="first_launch_perm_home_app">Главный экран по умолчанию</string>
+    <string name="first_launch_perm_home_app_line">По жесту или кнопке «Домой» открывается Trmx.</string>
+</resources>

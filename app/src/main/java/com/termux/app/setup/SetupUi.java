@@ -57,6 +57,38 @@ final class SetupUi {
         return view;
     }
 
+    /**
+     * A page's headline: a serif, with the part the words set in italics in the accent colour.
+     */
+    @NonNull
+    static TextView headline(@NonNull LinearLayout page, @androidx.annotation.StringRes int words, float sp) {
+        Context context = page.getContext();
+        TextView view = text(context, sp, false, onSurface(page));
+        view.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        android.text.SpannableStringBuilder styled =
+            new android.text.SpannableStringBuilder(context.getText(words));
+        for (android.text.style.StyleSpan span : styled.getSpans(0, styled.length(),
+                android.text.style.StyleSpan.class))
+            if (span.getStyle() == Typeface.ITALIC)
+                styled.setSpan(new android.text.style.ForegroundColorSpan(accent(page)),
+                    styled.getSpanStart(span), styled.getSpanEnd(span), 0);
+        view.setText(styled);
+        view.setLineSpacing(0f, 0.98f);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(view, true);
+        page.addView(view, matchWrap(0));
+        return view;
+    }
+
+    /** The one sentence under a headline. */
+    @NonNull
+    static TextView lead(@NonNull LinearLayout page, @NonNull CharSequence words) {
+        Context context = page.getContext();
+        TextView view = text(context, 16f, false, onSurface(page));
+        view.setText(words);
+        page.addView(view, matchWrap(dp(context, 8)));
+        return view;
+    }
+
     @NonNull
     static LinearLayout.LayoutParams matchWrap(int topMarginPx) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -71,11 +103,27 @@ final class SetupUi {
         int accent = accent(card);
         GradientDrawable shape = new GradientDrawable();
         shape.setCornerRadius(dp(context, 16));
-        shape.setColor(chosen ? ColorUtils.setAlphaComponent(accent, 36) : Color.TRANSPARENT);
+        // Nearly the surface, so the words read over a wallpaper too.
+        shape.setColor(ColorUtils.setAlphaComponent(
+            ColorUtils.blendARGB(surface(card), accent, chosen ? 0.16f : 0f), 205));
         shape.setStroke(dp(context, chosen ? 2 : 1), chosen ? accent
             : ColorUtils.setAlphaComponent(onSurface(card), 60));
         card.setBackground(shape);
         card.setSelected(chosen);
+    }
+
+    /** A choice of one among several, as a screen reader names it. */
+    static void asRadio(@NonNull View choice, boolean chosen) {
+        androidx.core.view.ViewCompat.setAccessibilityDelegate(choice,
+            new androidx.core.view.AccessibilityDelegateCompat() {
+                @Override public void onInitializeAccessibilityNodeInfo(@NonNull View host,
+                        @NonNull androidx.core.view.accessibility.AccessibilityNodeInfoCompat info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName(android.widget.RadioButton.class.getName());
+                    info.setCheckable(true);
+                    info.setChecked(chosen);
+                }
+            });
     }
 
     /** A section's heading and its one-line description. */
@@ -120,16 +168,5 @@ final class SetupUi {
         row.setOnClickListener(view -> toggle.toggle());
         page.addView(row, matchWrap(dp(context, topMarginDp)));
         return toggle;
-    }
-
-    /** A title with a quiet explanation under it, nothing to tap. */
-    static void infoRow(@NonNull LinearLayout page, int titleRes, int detailRes, int topMarginDp) {
-        Context context = page.getContext();
-        TextView title = text(context, 15f, true, onSurface(page));
-        title.setText(titleRes);
-        page.addView(title, matchWrap(dp(context, topMarginDp)));
-        TextView detail = text(context, 13.5f, false, onSurfaceVariant(page));
-        detail.setText(detailRes);
-        page.addView(detail, matchWrap(dp(context, 1)));
     }
 }

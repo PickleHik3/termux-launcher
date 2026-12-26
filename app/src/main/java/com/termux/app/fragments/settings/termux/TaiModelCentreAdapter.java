@@ -1,7 +1,6 @@
 package com.termux.app.fragments.settings.termux;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.SpannableStringBuilder;
@@ -395,20 +394,6 @@ final class TaiModelCentreAdapter extends RecyclerView.Adapter<RecyclerView.View
             pill.setBackgroundTintList(AppCompatResources.getColorStateList(context, background));
             pill.setTextColor(AppCompatResources.getColorStateList(context, text));
         }
-    }
-
-    /** The loud action style (Install, Add, Retry, the banner's follow-up); a stock button carries it itself. */
-    static void goPill(@NonNull TextView pill) {
-        if (pill instanceof MaterialButton) return;
-        pill.setBackgroundTintList(ColorStateList.valueOf(role(pill.getContext(), androidx.appcompat.R.attr.colorPrimary)));
-        pill.setTextColor(role(pill.getContext(), com.google.android.material.R.attr.colorOnPrimary));
-    }
-
-    /** The quiet action style (File, Start now, Change window); a stock button carries it itself. */
-    static void ghostPill(@NonNull TextView pill) {
-        if (pill instanceof MaterialButton) return;
-        pill.setBackgroundTintList(ColorStateList.valueOf(role(pill.getContext(), com.google.android.material.R.attr.colorSurfaceContainerHighest)));
-        pill.setTextColor(role(pill.getContext(), com.google.android.material.R.attr.colorOnSurface));
     }
 
     /** The quietest chip of all: a model's backend name. */

@@ -25,7 +25,6 @@ import com.termux.app.chrome.wallpaper.WallpaperSlots;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.TerminalActionDispatcher;
-import com.termux.app.wall.pageswitch.PageBarGlassStyle;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.RootSystemCommands;
 import com.termux.shared.termux.TermuxConstants;
@@ -92,7 +91,6 @@ final class DeviceControlRoutes {
                 return "POST".equals(method);
             case "/v1/volume":
             case "/v1/wallpaper":
-            case "/v1/pagebar-glass":
                 return "GET".equals(method) || "POST".equals(method);
             default:
                 return false;
@@ -140,8 +138,6 @@ final class DeviceControlRoutes {
                 return toast(context, arguments);
             case "/v1/wallpaper":
                 return "GET".equals(method) ? wallpaperGet(context) : wallpaperSet(context, arguments);
-            case "/v1/pagebar-glass":
-                return pageBarGlass(context, "POST".equals(method) ? arguments : null);
             case "/v1/root/lock":
             case "/v1/root/reboot":
             case "/v1/root/wifi":
@@ -323,30 +319,6 @@ final class DeviceControlRoutes {
             .put("invariants", MotionLog.invariantCount()).put("lines", new org.json.JSONArray(lines));
     }
 
-    // ---------------------------------------------------------------------------- pagebar-glass
-
-    /**
-     * {@code launcherctl pagebar-glass [concave|well]}, a developer switch on no settings page:
-     * GET (or a POST with no {@code style}) answers {@code {"ok":true,"style":s}}; a POST with
-     * {@code {"style":"concave"|"well"}} stores it and Home's bar dresses again at once
-     * ({@link PageBarGlassStyle#set}). An unknown style is a 400 and changes nothing.
-     */
-    @NonNull
-    @VisibleForTesting
-    static JSONObject pageBarGlass(@NonNull Context context, @Nullable JSONObject arguments)
-            throws JSONException {
-        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        if (arguments != null && arguments.has("style")) {
-            PageBarGlassStyle style = PageBarGlassStyle.parse(arguments.optString("style", ""));
-            if (style == null) {
-                return error(400, "bad_style", "The style must be concave or well");
-            }
-            PageBarGlassStyle.set(app, style);
-            return ok().put("style", style.id);
-        }
-        return ok().put("style", PageBarGlassStyle.current(app).id);
-    }
-
     // ------------------------------------------------------------------------------------- look
 
     /** The registry's adapters, redressing the live chrome after a save. */
@@ -359,7 +331,7 @@ final class DeviceControlRoutes {
 
     /**
      * {@code launcherctl look}: the look grid, answered by {@link LookCommand}. A change re-dresses
-     * the live chrome on the main thread the way the Appearance editor's Done does; with no
+     * the live chrome on the main thread the way edit mode's Done does; with no
      * launcher running the grid is written all the same and the next start reads it.
      */
     @NonNull

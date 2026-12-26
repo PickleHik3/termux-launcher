@@ -59,13 +59,6 @@ public final class WallpaperTilt implements SensorEventListener {
         mPower = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
     }
 
-    /** Whether the phone has the sensor tilt reads; the switch is not shown without it. */
-    public static boolean isAvailable(@NonNull Context context) {
-        SensorManager manager = (SensorManager) context.getApplicationContext()
-            .getSystemService(Context.SENSOR_SERVICE);
-        return manager != null && manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null;
-    }
-
     public boolean present() {
         return mSensor != null;
     }
@@ -76,10 +69,6 @@ public final class WallpaperTilt implements SensorEventListener {
 
     public boolean screenOn() {
         return mPower == null || mPower.isInteractive();
-    }
-
-    public boolean registered() {
-        return mRegistered;
     }
 
     /** Registers the listener; nothing when it is. The filter starts from where the phone is held. */

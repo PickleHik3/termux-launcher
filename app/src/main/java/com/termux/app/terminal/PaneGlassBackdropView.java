@@ -66,21 +66,8 @@ import com.termux.app.chrome.scene.LiveSceneFrame;
  * frame.</p>
  */
 public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface,
-    StarfieldEffect.StarlessGlass, com.termux.app.chrome.FrameGlide.Surface {
+    com.termux.app.chrome.FrameGlide.Surface {
 
-    /**
-     * Whether the Starfield's one sky is drawn over this slab ({@link #setStarlessSky}): the
-     * wallpaper's own starlight is then taken off the frame where it is sampled, under the rim.
-     */
-    private boolean mStarless;
-    /** The plain draw's starless frame, built on first use; see {@link StarlessFrame}. */
-    @Nullable private StarlessFrame mStarlessFrame;
-    /**
-     * {@link #showsLivePicture} as the Starfield's binder last read it, so a draw that finds the
-     * answer changed since (the live picture's first recording, its release) asks for one more
-     * frame, in which the binder reads it again.
-     */
-    private boolean mSkyReadLive;
 
     /**
      * What this draw reads ({@link GlassSource}): the live picture, the scene's live frame or the
@@ -177,6 +164,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private float mCornerMaskRadiusPx;
     /** Painted in the arcs over the frame, or alone when there is none: a corner is never left open. */
     private int mCornerMaskFallbackColor = android.graphics.Color.TRANSPARENT;
+    /** {@link #setCornerMaskOnGround}: the ground round the page, drawn into the arcs; null for none. */
+    @Nullable private com.termux.app.chrome.GroundUnderGlass mCornerMaskGround;
     @Nullable private android.graphics.Path mCornerMaskPath;
     private int mCornerMaskWidth;
     private int mCornerMaskHeight;
@@ -363,12 +352,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return mCornerMaskRadiusPx <= 0f && showsLive();
     }
 
-    @Override
-    public boolean showsLivePicture() {
-        mSkyReadLive = showsLiveHere();
-        return mSkyReadLive;
-    }
-
     /**
      * Empties the live node, and gives back its effect's layer, once the slab has no live picture
      * to show; called from a hardware draw that did not draw the node, so nothing still recorded
@@ -451,6 +434,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             return drawLiveTiles((android.graphics.RecordingCanvas) canvas, width, height, margin,
                 look, density);
         }
+        builder.setCurve(mCurveBend, mCurveRect);
         android.graphics.RenderEffect effect = builder.effect(width, height, margin,
             slabRadiusPx(mRadiusPx, mCapRadius, width, height),
             look, mPose);
@@ -719,11 +703,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
-    /** The veil this slab is drawn with right now, for tests and the departure card. */
-    public int veilColor() {
-        return mVeilColor;
-    }
-
     /**
      * Re-asks the veil for where this slab is laid out now. The rect is the laid-out one, which
      * ignores every transform — the root's editor scale among them — and the wall page's slide
@@ -797,9 +776,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * Where this slab rests on screen: the laid-out position, without the wall page's slide and
-     * without any motion an owner published ({@link GlassAnchor#setMotion}: a window sliding in,
-     * a FLIP move). The veil and the even-out matrix belong to the resting rect, so a slide asks
+     * Where this slab rests on screen: the laid-out position, without the wall page's slide
+     * and without any carrier's ({@link GlassAnchor#markCarrier}). The veil and the even-out matrix belong to the resting rect, so a slide asks
      * once and draws with that answer on every frame, rather than treating each position as a new
      * pane and sampling the wallpaper for it.
      */
@@ -938,7 +916,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * does ({@link GlassPrograms#setFrostsWhileLive}): a widget's card, which takes either route.
      */
     public void setFrostsWhileLive(boolean frost) {
-        mPrograms.setFrostsWhileLive(frost);
+        // Asked at every wear: only a change of the flag or of Live blur redraws.
+        if (!mPrograms.setFrostsWhileLive(frost)) return;
         syncClarity();
         invalidate();
     }
@@ -955,11 +934,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private boolean movesWithPose() {
         GlassRefraction.Look look = mLook;
         return look == null || !look.concave;
-    }
-
-    /** True while the frame is drawn through the refraction program rather than plain. */
-    public boolean refracts() {
-        return mPrograms.drawn();
     }
 
     /** The refraction look this slab bends with now, or null for none; for tests. */
@@ -1017,6 +991,23 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         boolean plain = mCornerMaskRadiusPx > 0f || mTiles != null;
         if (mPrograms.dress(plain ? null : mLook, getResources().getDisplayMetrics().density,
                 mFrameShader, mPreviousFrameShader)) syncClarity();
+        mPrograms.curve(mCurveBend, mCurveRect);
+    }
+
+    private float mCurveBend;
+    @NonNull private final float[] mCurveRect = new float[4];
+
+    /**
+     * Curves the picture behind this slab by {@code bend} over {@code rect}, in its own px, as a
+     * screen effect curves the text on it ({@link com.termux.app.chrome.ScreenCurve}); 0 is flat.
+     * A slab cut into tiles stays flat.
+     */
+    public void setScreenCurve(float bend, @NonNull float[] rect) {
+        if (bend == mCurveBend && (bend == 0f || java.util.Arrays.equals(rect, mCurveRect))) return;
+        mCurveBend = bend;
+        System.arraycopy(rect, 0, mCurveRect, 0, 4);
+        mPrograms.curve(bend, mCurveRect);
+        invalidate();
     }
 
     /**
@@ -1095,6 +1086,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mSlabAim.attach();
+        if (mCornerMaskGround != null) mCornerMaskGround.attach();
         if (mVeilSource == null) return;
         mVeilSource.paneGlassPark(this, false);
         // Asked again only when its rect or the generation moved; else the kept answer stands.
@@ -1105,6 +1097,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mSlabAim.detach();
+        if (mCornerMaskGround != null) mCornerMaskGround.detach();
         // The pane stops counting but keeps its answer for its return (onAttachedToWindow).
         if (mVeilSource != null) mVeilSource.paneGlassPark(this, true);
         // A slab that comes back starts from rest, never from the pose it left with.
@@ -1121,30 +1114,14 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * The Starfield's one sky over this slab: on, the wallpaper's blurred stars are taken off the
-     * stored frame this slab samples ({@link StarfieldSky#starlight}), in the refraction program
-     * or the plain draw alike, before the rim, tint, veil and grain go over it. Never on while the
-     * slab shows the live picture ({@link #showsLivePicture}).
+     * The arcs stand on a Workspace, round one of its windows: they wear the ground as the
+     * wallpaper beside them does, the Workspace's tint included and moving with a slide, in place
+     * of the flat colour, which still stands where there is no such ground.
      */
-    @Override
-    public void setStarlessSky(boolean on) {
-        if (mStarless == on) return;
-        mStarless = on;
-        mAimStale = true;
+    public void setCornerMaskOnGround() {
+        if (mCornerMaskGround != null) return;
+        mCornerMaskGround = new com.termux.app.chrome.GroundUnderGlass(this, "window-corners");
         invalidate();
-    }
-
-    /** The starlight ring in {@code frame}'s px, which covers {@code rect} of the screen; 0 when off. */
-    private float starRingIn(@NonNull Bitmap frame, @Nullable Rect rect) {
-        if (!mStarless) return 0f;
-        return StarfieldSky.ringInFrame(getRootView().getHeight(), frame.getHeight(),
-            rect == null || rect.height() <= 0 ? frame.getHeight() : rect.height());
-    }
-
-    /** {@link StarfieldSky#GLASS_SMOOTH_PX} in {@code frame}'s px, as {@link #starRingIn}. */
-    private static float starSmoothIn(@NonNull Bitmap frame, @Nullable Rect rect) {
-        return StarfieldSky.smoothInFrame(frame.getHeight(),
-            rect == null || rect.height() <= 0 ? frame.getHeight() : rect.height());
     }
 
     /**
@@ -1180,7 +1157,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         invalidate();
     }
 
-    /** The frame this pane is drawing, so the blur cache never recycles it under a draw. */
+    /** The frame this pane is drawing. */
+    @androidx.annotation.VisibleForTesting
     @Nullable
     public Bitmap heldFrame() {
         return mFrame;
@@ -1319,42 +1297,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         canvas.drawRect(0f, 0f, width, height, mSoftPaint);
     }
 
-    // DIAG(slab-route): the route each slab draws, logged once per change; reverted before merge.
-    private int mDiagRoute = -1;
-
-    private void diagRoute(boolean live, @NonNull Canvas canvas) {
-        LivePicture picture = mLivePicture;
-        int pageLayer = -1;
-        android.view.View current = this;
-        while (current.getParent() instanceof android.view.View) {
-            android.view.View parent = (android.view.View) current.getParent();
-            if (parent instanceof com.termux.app.wall.PaneWallLayout) {
-                pageLayer = current.getLayerType();
-                break;
-            }
-            current = parent;
-        }
-        int route = (live ? 1 : 0) | (drawsLive() ? 2 : 0) | (picture != null ? 4 : 0)
-            | (picture != null && picture.released() ? 8 : 0)
-            | (picture != null && picture.ready() ? 16 : 0)
-            | (mFrame != null && !mFrame.isRecycled() ? 32 : 0)
-            | (canvas.isHardwareAccelerated() ? 64 : 0)
-            | (canvas instanceof android.graphics.RecordingCanvas ? 128 : 0)
-            | ((pageLayer + 1) << 8)
-            | (LiveSceneFrame.current() != null ? 1 << 12 : 0)
-            | (mLook != null ? 1 << 13 : 0);
-        if (route == mDiagRoute) return;
-        mDiagRoute = route;
-        com.termux.app.chrome.MotionLog.log("slab-route", "id=" + Integer.toHexString(
-            System.identityHashCode(this)) + " w=" + getWidth() + " live=" + live
-            + " drawsLive=" + drawsLive() + " pic=" + (picture != null) + " released="
-            + (picture != null && picture.released()) + " ready="
-            + (picture != null && picture.ready()) + " frame=" + (mFrame != null)
-            + " hw=" + canvas.isHardwareAccelerated() + " recording="
-            + (canvas instanceof android.graphics.RecordingCanvas) + " pageLayer=" + pageLayer
-            + " scene=" + (LiveSceneFrame.current() != null) + " look=" + (mLook != null));
-    }
-
     /**
      * Whether the frame is left out of this draw: the live scene frame is a hardware bitmap,
      * which a software canvas (the departure card's) refuses. Pure.
@@ -1379,7 +1321,10 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // tint nor the grain: those belong to a pane's own slab, and the page has none. It takes
         // the wall's own colour over the frame - the dim the root wears - or alone.
         if (mCornerMaskRadiusPx > 0f) {
-            if (android.graphics.Color.alpha(mCornerMaskFallbackColor) > 0) {
+            if (mCornerMaskGround != null && mCornerMaskGround.inSight()) {
+                mCornerMaskGround.setBounds(0, 0, width, height);
+                mCornerMaskGround.draw(canvas);
+            } else if (android.graphics.Color.alpha(mCornerMaskFallbackColor) > 0) {
                 mTintPaint.setColor(mCornerMaskFallbackColor);
                 canvas.drawRect(0f, 0f, width, height, mTintPaint);
             }
@@ -1458,13 +1403,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             com.termux.app.chrome.FrameGlide.noteDrawn(this);
             stepGlide();
         }
-        // Under the Starfield (starless, or already read as live) the binder's one-sky answer
-        // must follow the picture shown: a change since its last read costs one more frame.
-        if ((mStarless || mSkyReadLive) && liveHere != mSkyReadLive
-                && canvas.isHardwareAccelerated()) {
-            mSkyReadLive = liveHere;
-            postInvalidateOnAnimation();
-        }
         int kind = source.select(liveShown, liveFrame, mFrame, mFrameShader, mFrameRect,
             storedParallax, storedParallaxY);
         // The live frame is a hardware bitmap, which a software canvas refuses outright.
@@ -1493,7 +1431,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             kind = source.select(false, liveFrame, mFrame, mFrameShader, mFrameRect, storedParallax,
                 storedParallaxY);
         }
-        if (com.termux.app.chrome.MotionLog.enabled) diagRoute(live, canvas); // DIAG(slab-route)
         if (!live) retireLiveNode(canvas);
         // Any frame the paint may sample held in GPU memory keeps a software canvas off the paint.
         boolean hardwareFrame = isHardware(mFrame) || isHardware(mPreviousFrame)
@@ -1566,7 +1503,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     // picture it crossfades from stands on the same slab.
                     mPrograms.aim(aim, aimFrame.getWidth(), aimFrame.getHeight(), mAim.local);
                     mPrograms.rect(0f, 0f, width, height, rectRadius);
-                    mPrograms.starless(starRingIn(aimFrame, aimRect), starSmoothIn(aimFrame, aimRect));
                     if (!mPrograms.crossfading() && mPreviousFrameShader != null) {
                         // No program for the retiring frame: it fades out drawn plain.
                         mAim.shaderMatrix(mFrameMatrix);
@@ -1593,9 +1529,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     mPreviousFramePaint.setShader(mPreviousFrameShader);
                 }
                 mPreviousFramePaint.setAlpha(255);
-                canvas.drawRect(0f, 0f, width, height, mPreviousFramePaint);
+                mPrograms.drawPrevious(canvas, 0, 0, width, height);
                 mFramePaint.setAlpha(Math.round(255f * progress));
-                canvas.drawRect(0f, 0f, width, height, mFramePaint);
+                mPrograms.draw(canvas, 0, 0, width, height);
                 PANEGLASS_CROSSFADE.tick();
                 // A glide is drawn again as the slide moves (FrameGlide.moved), a fade by the clock.
                 if (!gliding) postInvalidateOnAnimation();
@@ -1607,17 +1543,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     mPrograms.endCrossfade();
                 }
                 mFramePaint.setAlpha(255);
-                Paint framePaint = mFramePaint;
-                if (!drawn && mStarless) {
-                    // Drawn plain: the frame goes through the starless program, aimed as it is.
-                    StarlessFrame starless = mStarlessFrame;
-                    if (starless == null) mStarlessFrame = starless = new StarlessFrame();
-                    Paint starlessPaint = starless.paint(aimShader, aimFrame.getWidth(),
-                        aimFrame.getHeight(), mFrameMatrix,
-                        starRingIn(aimFrame, aimRect), starSmoothIn(aimFrame, aimRect), mFramePaint);
-                    if (starlessPaint != null) framePaint = starlessPaint;
-                }
-                canvas.drawRect(0f, 0f, width, height, framePaint);
+                mPrograms.draw(canvas, 0, 0, width, height);
             }
         }
         drawDressing(canvas, width, height, live);

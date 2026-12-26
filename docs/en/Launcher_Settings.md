@@ -12,6 +12,8 @@ and **System**, each one page, nothing deeper than two levels.
 Open Settings by holding an empty spot on Home and tapping **Settings**, from the command palette,
 or from the **Settings** shortcut on the app icon in another launcher. Settings opens on its search
 field, which finds any setting and every edit-mode control, and shows whether a switch is on or off.
+**Finish setting up** stands above the groups only while something needs you: a setup that stopped, or
+pieces your Linux apps are missing. Tap it to finish, or to stop being told.
 **Changed settings** (under System) lists every setting moved from its default, each with its
 reset.
 
@@ -21,7 +23,8 @@ reset.
 "Home pages, icons, drawer, notifications and AI page".
 
 - **Home pages**: **AI page**, the Assistant as a page left of Home's first page. See
-  [On-device AI](On_Device_AI.md).
+  [On-device AI](On_Device_AI.md). **Lock Home layout** keeps icons and widgets from being moved by
+  accident. See [Lock Home](Home_Screen_And_Apps.md#lock-home).
 - **Icons and labels**: **Labels**, **Label size**, **Two-line labels**, **Label shadow**,
   **Folders**, **Monochrome icons**, and **Icon pack**, which opens edit mode. See
   [Home screen and apps](Home_Screen_And_Apps.md).
@@ -32,7 +35,7 @@ reset.
   [Notifications](Notifications.md).
 - **Wallpaper**: **Wallpaper parallax**. See [Wallpaper](Wallpaper.md#parallax).
 
-While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line says Home is off.
+While **Use as** is **Terminal only**, Home's settings are hidden and one line says Home is off.
 
 ## Gestures
 <!-- asked: how do i set swipe up | gestures do nothing on home | dock swipe direction -->
@@ -52,17 +55,20 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
 
 "Windows, terminals and Linux apps".
 
-- **Windows**: **Workspaces** (**Below Home** or **Beside Home**) and **Fold windows into tabs**.
+- **Windows**: **Workspaces** (**Below Home** or **Beside Home**) and **Fold panes into tabs**.
   See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
 - **Terminals**: **Scrollback**, **Bell**, **Terminal fonts** ([Terminal fonts](Terminal_Fonts.md)),
   **TUI app themes** ([Tools that follow the terminal colours](Look_And_Themes.md#tools-that-follow-the-terminal-colours)),
   **Clipboard** (what programs may read, and the keyboard resize workaround) and **Terminal core**
   (Standard or Fast, for builds that have it; see
   [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md)).
-- **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **Desktops**,
-  **Each app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
+- **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **One Linux app
+  at a time**, **Desktops**,
+  **Per app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
   and **Fixes**. See [The Linux display](X11_Display.md), [Desktops](Desktops.md) and
   [The environment Linux apps get](Linux_Environment.md).
+- **Audio**: **Sound** for the terminal and Linux apps, and **Media controls** in notifications. See
+  [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 - **Search**: **Search apps from the terminal**, **App search prefix**, **Open the only match** and **Glance in search**. See
   [Command palette and actions](Command_Palette_And_Actions.md).
 - **Camera cutout**: **Camera cutout** (**Automatic** or **Custom**) and **Room around the camera**.
@@ -78,25 +84,34 @@ assistant**. See [On-device AI](On_Device_AI.md).
 
 - **Keyboard**: **Trmx's**, **Your phone's** or **None**.
 - **Shortcuts**: **Leader** and **Shortcut keys**. See [Keyboard shortcuts](Keyboard_Shortcuts.md).
-- **Launcher keyboard**: **Keyboard layout**, **Your layout**, **Keyboard layouts**, **Height and
+- **Launcher keyboard**: **Keyboard layout**, **Edit layout**, **Layouts and keys**, **Height and
   key spacing** (opens edit mode), **Keyboard style**, **Key sound**, **Key preview** and **Vibrate
   on keypress**. See [Keyboard](Keyboard.md).
-- **Dock**: **Dock layout** opens edit mode on the Dock's Layout tab. See [The Dock](Dock.md).
-- **Voice**: **Voice input**. See [Voice input](Voice_Input.md).
+- **Dock**: **Dock layout** opens Edit Dock. See [The Dock](Dock.md).
+- **Voice**: **Dictation**. See [Dictation](Voice_Input.md).
 - **Hardware keyboard** and, in builds with the display, **Input** for Linux apps.
 
 ## System
 <!-- asked: how do i set trmx as home | launcher feels slow | animation speed -->
 
-- **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal**. See
+- **Use as**: **Home screen**, **Terminal first** or **Terminal only**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
-- **Battery & performance**: **Reduce idle activity** and **Low memory preset**; under **Glass**,
-  **Glass refraction** and **Live blur**; under **Motion**, **Live windows while swiping** and
-  **Animation speed**. Each glass and motion switch says what you get when it is on and what you
-  give up when it is off. See [Look and themes](Look_And_Themes.md#glass).
+- **Default home app** opens Android's own choice, to make Trmx your home screen or stop using it.
+- **Show in Recents when not the default launcher** keeps Trmx in the Recents screen while another
+  app is your home screen.
+- **Vibration**: **Allow vibration** covers the launcher and its keyboard; **Launcher vibration** is
+  the tick as you slide over the Dock and the app index.
+- **Battery & performance**: **Reduce idle activity** and **Effects** (**Low memory**, **Balanced**
+  or **Full**); under **Glass**, **Glass refraction** and **Live blur**; under **Motion**,
+  **Animation speed**. Each glass switch says what you get when it is on and what you give up when it
+  is off. See [Look and themes](Look_And_Themes.md#effects).
 - **This app**: **Backup & restore**, **Permissions & services**, **Diagnostics**, **About & help**
   and **Changed settings**.
-- **Tips** brings back the hint cards on Home.
+- **Setup progress** shows what is still being set up, and **Run setup again** asks the first
+  launch's questions over.
+- **Tips** brings back the hint cards on Home and the pictures on the Dock's buttons.
+- **Restart launcher**, under **Diagnostics**, reloads the launcher's screens; terminal sessions keep
+  running.
 
 ### Backup & restore
 <!-- asked: how do i backup settings | import settings wont work | export settings -->

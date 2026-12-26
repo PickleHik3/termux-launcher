@@ -61,6 +61,12 @@ public final class ExtraKeyModifiers {
         set(i, mStates[i] == State.OFF ? State.LOCKED : State.OFF);
     }
 
+    /** Keeps the modifier on from whatever state it stands in, where {@link #hold} takes one that is on off. */
+    public void lock(SpecialButton button) {
+        int i = indexOf(button);
+        if (i >= 0) set(i, State.LOCKED);
+    }
+
     /** True when the modifier is armed or locked; consuming turns an armed one off. */
     public boolean read(SpecialButton button, boolean consume) {
         int i = indexOf(button);
@@ -74,13 +80,6 @@ public final class ExtraKeyModifiers {
     /** Every modifier off; each listener hears about the ones that changed, none when all were off. */
     public void clear() {
         for (int i = 0; i < mStates.length; i++) set(i, State.OFF);
-    }
-
-    /** Turns off every modifier that is not in {@code present}; the ones that are keep their state. */
-    public void clearAbsent(java.util.Set<SpecialButton> present) {
-        for (int i = 0; i < mStates.length; i++) {
-            if (!present.contains(BUTTONS[i])) set(i, State.OFF);
-        }
     }
 
     private void set(int i, State next) {

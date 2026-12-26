@@ -29,13 +29,12 @@ public final class TerminalBodySwipe {
      * Whether a press on a terminal gives a sideways swipe to the place it stands in. Not where the
      * press is on the terminal's own chrome ({@code onChrome}: a Home float's titlebar, which moves
      * it, or its resize corner); not while a selection is under way ({@code selecting}), which the
-     * drag extends; not while a program tracks the mouse ({@code mouseTracking}) or asked for touch
-     * reports ({@code touchReports}), since the drag is the program's; and not in mouse mode
-     * ({@code touchMouseMode}), where a finger drives the pointer.
+     * drag extends; and not while a program tracks the mouse ({@code mouseTracking}) or asked for
+     * touch reports ({@code touchReports}), since the drag is the program's.
      */
     public static boolean yieldsSideways(boolean onChrome, boolean selecting, boolean mouseTracking,
-                                         boolean touchReports, boolean touchMouseMode) {
-        return !onChrome && !selecting && !mouseTracking && !touchReports && !touchMouseMode;
+                                         boolean touchReports) {
+        return !onChrome && !selecting && !mouseTracking && !touchReports;
     }
 
     /**

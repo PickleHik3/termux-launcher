@@ -16,7 +16,7 @@ import com.termux.app.place.PlaceOrientation;
  * asks for a docked one.
  *
  * <p>The same keyboard is used either way. Docked, its container is a bottom-aligned child of the
- * accessory stack, and its height is what the stack reserves. Floating, the very same container is
+ * docked host, and its height is what that reserves. Floating, the very same container is
  * moved — children, suggestion strip and height controls intact, on a solid panel instead of glass — into a
  * {@link FloatingKeyboardFrame} in the full-content {@code floating_keyboard_host}, where it is
  * measured against the frame's width and drawn over the place instead of beside it. Nothing is
@@ -93,7 +93,7 @@ public final class FloatingKeyboardController {
         mHost = host;
     }
 
-    /** True while the keyboard is hosted in the frame rather than in the accessory stack. */
+    /** True while the keyboard is hosted in the frame rather than in the keyboard's container. */
     public boolean isFloating() {
         return mFloating;
     }

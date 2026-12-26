@@ -181,8 +181,4 @@ public class HelpFingerTraceTest {
         assertEquals(0f, HelpFingerTrace.holdPress(2f), 0.01f);
     }
 
-    @Test
-    public void aTapsRingDoesNotLingerTheWayAHoldsPressDoes() {
-        assertTrue(HelpFingerTrace.tapPulse(0.5f) < HelpFingerTrace.holdPress(0.5f));
-    }
 }

@@ -175,15 +175,6 @@ public class WallPagesTest {
     }
 
     @Test
-    public void terminalWithWindowsNeedsConfirmation() {
-        Result r = three().remove(3, 2, false);
-        assertEquals(Error.NEEDS_CONFIRM, r.error);
-        assertTrue(ok(three().remove(3, 2, true)).isPending(3));
-        assertTrue(ok(three().remove(3, 0, false)).isPending(3));
-        assertTrue(ok(three().remove(3)).isPending(3));
-    }
-
-    @Test
     public void aPendingTerminalStillBlocksASecondOne() {
         WallPages p = ok(three().remove(3));
         assertEquals(Error.SECOND_TERMINAL, p.add(PageKind.TERMINAL, WallPages.END, null).error);
@@ -192,39 +183,20 @@ public class WallPagesTest {
     }
 
     @Test
-    public void renameAndBind() {
+    public void renameTrimsAndANullOrBlankNameGoesBackToTheDefault() {
         WallPages p = ok(three().rename(1, "  Work "));
         assertEquals("Work", p.page(1).name);
         assertNull(ok(p.rename(1, "  ")).page(1).name);
         assertNull(ok(p.rename(1, null)).page(1).name);
-        WallPages d = ok(three().add(PageKind.DISPLAY, WallPages.END, null));
-        int id = d.pages().get(3).id;
-        assertEquals("gimp", ok(d.bind(id, "gimp")).page(id).binding);
-        assertNull(ok(ok(d.bind(id, "gimp")).bind(id, null)).page(id).binding);
-        assertEquals(Error.BINDING_NOT_DISPLAY, d.bind(1, "gimp").error);
-        assertEquals(Error.UNKNOWN_PAGE, d.bind(99, "gimp").error);
-    }
-
-    @Test
-    public void displayNames() {
-        WallPages p = ok(three().add(PageKind.DISPLAY, WallPages.END, "gimp"));
-        assertEquals("Home 1", p.displayName(p.page(1), null));
-        assertEquals("Home 2", p.displayName(p.page(2), null));
-        assertEquals("Terminal", p.displayName(p.page(3), null));
-        assertEquals("GIMP", p.displayName(p.page(4), "GIMP"));
-        assertEquals("Display", p.displayName(p.page(4), null));
-        WallPages unbound = ok(three().add(PageKind.DISPLAY, WallPages.END, null));
-        assertEquals("Display", unbound.displayName(unbound.page(4), "GIMP"));
-        assertEquals("Mine", ok(p.rename(2, "Mine")).displayName(ok(p.rename(2, "Mine")).page(2), null));
     }
 
     @Test
     public void homeNumbersFollowPositionAmongHomePagesOnTheWall() {
         WallPages p = ok(three().move(2, 0));
-        assertEquals("Home 1", p.displayName(p.page(2), null));
-        assertEquals("Home 2", p.displayName(p.page(1), null));
+        assertEquals(1, p.homeNumber(p.page(2)));
+        assertEquals(2, p.homeNumber(p.page(1)));
         WallPages gone = ok(three().remove(1));
-        assertEquals("Home 1", gone.displayName(gone.page(2), null));
+        assertEquals(1, gone.homeNumber(gone.page(2)));
     }
 
     @Test
@@ -255,86 +227,6 @@ public class WallPagesTest {
         assertEquals(Stop.window(3, 0), stops.get(0));
         assertEquals(Stop.window(3, 1), stops.get(1));
         assertEquals(Stop.of(1), stops.get(2));
-    }
-
-    @Test
-    public void indexOfAndNeighboursAtBothEnds() {
-        WallPages p = three();
-        assertEquals(0, p.indexOf(Stop.of(1), 2));
-        assertEquals(3, p.indexOf(Stop.window(3, 1), 2));
-        assertEquals(-1, p.indexOf(Stop.window(3, 5), 2));
-        WallPages.Neighbours first = p.neighbours(Stop.of(1), 2);
-        assertNull(first.previous);
-        assertEquals(Stop.of(2), first.next);
-        WallPages.Neighbours mid = p.neighbours(Stop.window(3, 0), 2);
-        assertEquals(Stop.of(2), mid.previous);
-        assertEquals(Stop.window(3, 1), mid.next);
-        WallPages.Neighbours last = p.neighbours(Stop.window(3, 1), 2);
-        assertEquals(Stop.window(3, 0), last.previous);
-        assertNull(last.next);
-        WallPages.Neighbours stranger = p.neighbours(Stop.of(9), 2);
-        assertNull(stranger.previous);
-        assertNull(stranger.next);
-    }
-
-    @Test
-    public void aShellStartStopMatchesItsWindowZero() {
-        WallPages p = three();
-        assertEquals(2, p.indexOf(Stop.window(3, 0), 0));
-        assertEquals(Stop.of(2), p.neighbours(new Stop(3, 0, true), 0).previous);
-    }
-
-    @Test
-    public void aRefusalLeavesTheValueAsItWas() {
-        WallPages p = three();
-        assertSame(p, p.setHome(9).pages);
-        assertNull(p.setHome(9).page);
-        assertFalse(p.setHome(9).ok());
-    }
-
-    @Test
-    public void routeLinuxAppPrefersTheBoundPageThenTheFirstUnboundThenAddsAfterCurrent() {
-        // three(): Home 1, Home 2, Terminal 3; no Display page yet.
-        WallPages p = three();
-        assertEquals("add after 2", p.routeLinuxApp("gimp", 2).toString());
-        assertEquals(2, p.routeLinuxApp("gimp", 2).addAfterId);
-        assertEquals(WallPages.END, p.routeLinuxApp("gimp", 99).addAfterId);
-        Result added = p.routeLinuxApp("gimp", 3).addTo(p);
-        assertEquals(PageKind.DISPLAY, added.page.kind);
-        assertNull(added.page.binding);
-        assertEquals(3, ids(added.pages).get(2).intValue());
-        assertEquals(4, ids(added.pages).get(3).intValue());
-
-        WallPages withUnbound = added.pages;
-        WallPages.Route unbound = withUnbound.routeLinuxApp("gimp", 1);
-        assertEquals(4, unbound.pageId);
-        assertFalse(unbound.needsNewPage());
-        assertNull(unbound.addTo(withUnbound));
-
-        WallPages two = ok(withUnbound.add(PageKind.DISPLAY, 4, "gimp"));
-        assertEquals(5, two.routeLinuxApp("gimp", 1).pageId);
-        assertEquals(4, two.routeLinuxApp("blender", 1).pageId);
-        assertEquals(4, two.routeLinuxApp(null, 1).pageId);
-
-        // Every Display page bound: a new one, after the current page.
-        WallPages bound = ok(two.bind(4, "krita"));
-        assertEquals("add after 5", bound.routeLinuxApp("blender", 5).toString());
-        // A pending page does not count.
-        WallPages gone = ok(two.remove(5));
-        assertEquals(4, gone.routeLinuxApp("gimp", 1).pageId);
-    }
-
-    @Test
-    public void aLaunchThatGivesUpTakesOnlyItsOwnAddedPageBack() {
-        // #192: the page a launch added is removed and committed; an existing Display page stays.
-        WallPages p = three();
-        WallPages withExisting = ok(p.add(PageKind.DISPLAY, 3, "gimp"));
-        Result added = withExisting.routeLinuxApp("krita", 3).addTo(withExisting);
-        int addedId = added.page.id;
-        WallPages gone = ok(added.pages.remove(addedId));
-        WallPages committed = ok(gone.commitRemoval(addedId));
-        assertEquals(ids(withExisting), ids(committed));
-        assertTrue(ids(committed).contains(withExisting.routeLinuxApp("gimp", 1).pageId));
     }
 
     @Test
@@ -369,21 +261,6 @@ public class WallPagesTest {
     }
 
     @Test
-    public void homePageEditsByHomeIndexFollowTheRepository() {
-        WallPages p = ok(three().addHomePage(-1));
-        assertEquals(java.util.Arrays.asList(1, 2, 4, 3), ids(p));
-        p = ok(p.addHomePage(0));
-        assertEquals(java.util.Arrays.asList(1, 5, 2, 4, 3), ids(p));
-        p = ok(p.moveHomePage(3, 0));
-        assertEquals(java.util.Arrays.asList(4, 1, 5, 2, 3), ids(p));
-        Result r = p.removeHomePage(1);
-        assertEquals(1, r.page.id);
-        assertEquals(java.util.Arrays.asList(4, 5, 2, 3), ids(r.pages));
-        assertEquals(Error.BAD_INDEX, p.moveHomePage(0, 4).error);
-        assertEquals(Error.BAD_INDEX, p.removeHomePage(4).error);
-    }
-
-    @Test
     public void detachHomesMovesHomePagesAndHomeGoesToTheTerminal() {
         WallPages p = ok(three().detachHomes());
         assertEquals(java.util.Arrays.asList(3), ids(p));
@@ -412,19 +289,6 @@ public class WallPagesTest {
         // Pages added meanwhile stay after the Homes' return point, before the Terminal.
         WallPages more = ok(detached.add(PageKind.DISPLAY, 3, null));
         assertEquals(java.util.Arrays.asList(1, 2, 3, 4), ids(ok(more.attachDetached())));
-    }
-
-    @Test
-    public void detachThenAttachKeepsEveryId() {
-        WallPages p = ok(ok(three().addHomePage(-1)).detachHomes());
-        assertEquals(java.util.Arrays.asList(1, 2, 4), idsOf(p.detached()));
-        assertEquals(java.util.Arrays.asList(1, 2, 4, 3), ids(ok(p.attachDetached())));
-    }
-
-    private static List<Integer> idsOf(List<WallPages.Page> pages) {
-        List<Integer> out = new ArrayList<>();
-        for (WallPages.Page page : pages) out.add(page.id);
-        return out;
     }
 
     @Test
@@ -512,20 +376,6 @@ public class WallPagesTest {
     }
 
     @Test
-    public void parallaxRowReadsTheStopsInAnyOrder() {
-        WallPages p = three();
-        for (int w = 0; w < 3; w++) {
-            assertEquals(WallParallax.rowIndex(PageKind.TERMINAL, w, 2, 3),
-                WallParallax.rowIndex(p, Stop.window(3, w), 3));
-        }
-        assertEquals(WallParallax.rowCount(2, 3), WallParallax.rowCount(p, 3));
-        assertEquals(1, WallParallax.rowIndex(p, Stop.of(2), 3));
-        WallPages mid = ok(p.move(3, 1));
-        assertEquals(2, WallParallax.rowIndex(mid, Stop.window(3, 1), 3));
-        assertEquals(4, WallParallax.rowIndex(mid, Stop.of(2), 3));
-    }
-
-    @Test
     public void aMoveMayStandTwoDisplayPagesSideBySide() {
         WallPages d = ok(three().add(PageKind.DISPLAY, WallPages.END, null));
         List<WallPages.Page> v = d.pages();
@@ -538,8 +388,6 @@ public class WallPagesTest {
         assertTrue(moved.ok());
         assertEquals(WallPages.ChangeType.MOVED, moved.change);
         assertTrue(adjacentDisplays(moved.pages));
-        int other = w.get(w.size() - 1).id;
-        assertEquals(PageKind.DISPLAY, moved.pages.leftOf(other).kind);
     }
 
     /** Whether two Display pages stand side by side among the pages on the wall. */
@@ -560,23 +408,6 @@ public class WallPagesTest {
     }
 
     @Test
-    public void aDisplayPageAddedBesideADisplayPageStaysWhereItWasAsked() {
-        // [H1][D2][H3][T4]: the drawer on D2 adds right after D2.
-        WallPages p = wall(PageKind.HOME, PageKind.DISPLAY, PageKind.HOME, PageKind.TERMINAL);
-        WallPages bound = ok(p.bind(2, "gimp"));
-        WallPages.Route route = bound.routeLinuxApp("krita", 2);
-        assertEquals(2, route.addAfterId);
-        Result added = route.addTo(bound);
-        assertTrue(added.ok());
-        assertEquals(java.util.Arrays.asList(1, 2, 5, 3, 4), ids(added.pages));
-        assertEquals(2, added.toIndex);
-        assertTrue(adjacentDisplays(added.pages));
-        // At the end beside a last Display page: still last.
-        WallPages end = wall(PageKind.HOME, PageKind.TERMINAL, PageKind.DISPLAY);
-        assertEquals(java.util.Arrays.asList(1, 2, 3, 4), ids(ok(end.add(PageKind.DISPLAY, WallPages.END, null))));
-    }
-
-    @Test
     public void aRemovalThatJoinsTwoDisplayPagesLeavesThemSideBySide() {
         // [H1][D2][T3][D4][H5]: removing T3 stands D2 by D4, and undo puts T3 back between.
         WallPages p = wall(PageKind.HOME, PageKind.DISPLAY, PageKind.TERMINAL, PageKind.DISPLAY,
@@ -586,71 +417,6 @@ public class WallPagesTest {
         assertTrue(adjacentDisplays(gone));
         WallPages back = ok(gone.undo(3));
         assertEquals(java.util.Arrays.asList(1, 2, 3, 4, 5), ids(back));
-    }
-
-    @Test
-    public void cellIndexAndNeighboursFollowThePageOrder() {
-        WallPages p = wall(PageKind.HOME, PageKind.TERMINAL, PageKind.DISPLAY);
-        assertEquals(0, p.cellIndexOf(1));
-        assertEquals(2, p.cellIndexOf(3));
-        assertEquals(-1, p.cellIndexOf(9));
-        assertNull(p.leftOf(1));
-        assertEquals(2, p.rightOf(1).id);
-        assertEquals(1, p.leftOf(2).id);
-        assertEquals(3, p.rightOf(2).id);
-        assertEquals(2, p.leftOf(3).id);
-        assertNull(p.rightOf(3));
-        assertNull(p.leftOf(9));
-        assertNull(p.rightOf(9));
-        assertNull(WallPages.EMPTY.rightOf(1));
-    }
-
-    @Test
-    public void homeTargetIsTheHomePageOrTheNearestHomePage() {
-        // One page of the kind.
-        WallPages one = wall(PageKind.HOME, PageKind.TERMINAL);
-        assertEquals(1, one.homeTarget(2).id);
-        // Home runs on both sides of the Terminal page: the home page itself.
-        WallPages runs = wall(PageKind.HOME, PageKind.TERMINAL, PageKind.HOME);
-        assertEquals(1, runs.homeTarget(3).id);
-        // The home page is the Display page: nearest Home from the right-hand Home, tie left.
-        WallPages d = wall(PageKind.HOME, PageKind.DISPLAY, PageKind.HOME, PageKind.TERMINAL,
-            PageKind.HOME);
-        WallPages dHome = ok(d.setHome(2));
-        assertEquals(3, dHome.homeTarget(4).id);
-        assertEquals(5, dHome.homeTarget(5).id);
-        assertEquals(1, dHome.homeTarget(2).id);
-        // The home page is the Terminal page: nearest Home page.
-        WallPages t = ok(wall(PageKind.HOME, PageKind.TERMINAL, PageKind.DISPLAY, PageKind.HOME)
-            .setHome(2));
-        assertEquals(1, t.homeTarget(2).id);
-        assertEquals(4, t.homeTarget(4).id);
-        // No Home page.
-        assertNull(wall(PageKind.TERMINAL, PageKind.DISPLAY).homeTarget(1));
-    }
-
-    @Test
-    public void displayTargetIsTheBoundPageElseTheNearestDisplayPage() {
-        // [D1][D2][T3][D4] with two Display pages side by side.
-        WallPages p = wall(PageKind.DISPLAY, PageKind.DISPLAY, PageKind.TERMINAL, PageKind.DISPLAY);
-        assertEquals(1, p.displayTarget(4, 1).id);
-        assertEquals(2, p.displayTarget(1, 2).id);
-        // Bound page gone: nearest by cell distance, tie to the left.
-        assertEquals(2, p.displayTarget(3, 9).id);
-        assertEquals(4, p.displayTarget(4, 0).id);
-        assertEquals(1, p.displayTarget(1, 0).id);
-        // A bound id that is not a Display page does not count.
-        assertEquals(2, p.displayTarget(3, 3).id);
-        assertNull(wall(PageKind.HOME, PageKind.TERMINAL).displayTarget(1, 0));
-        // A pending removal is not a target.
-        WallPages gone = ok(p.remove(1));
-        assertEquals(2, gone.displayTarget(2, 1).id);
-    }
-
-    @Test
-    public void terminalTargetIsTheTerminalPageOrNull() {
-        assertEquals(2, wall(PageKind.HOME, PageKind.TERMINAL).terminalTarget().id);
-        assertNull(wall(PageKind.HOME, PageKind.DISPLAY).terminalTarget());
     }
 
     // ---- the Assistant page (ADR 0022) ---------------------------------------------------------
@@ -672,8 +438,6 @@ public class WallPagesTest {
         assertNull(WallPagesMigration.seed("workspace", 0, "home", 2).assistant());
         assertEquals(Error.BINDING_NOT_DISPLAY,
             three().add(PageKind.ASSISTANT, 1, "gimp").error);
-        WallPages p = ok(three().add(PageKind.ASSISTANT, 1, null));
-        assertEquals(Error.BINDING_NOT_DISPLAY, p.bind(p.assistant().id, "gimp").error);
     }
 
     @Test
@@ -690,9 +454,8 @@ public class WallPagesTest {
     }
 
     @Test
-    public void theAssistantPageIsNamedHasOneStopAndCanBeHome() {
+    public void theAssistantPageHasOneStopAndCanBeHome() {
         WallPages p = ok(three().add(PageKind.ASSISTANT, 1, null));
-        assertEquals("Assistant", p.displayName(p.assistant(), null));
         List<Stop> stops = p.stops(2);
         int count = 0;
         for (Stop stop : stops) if (stop.pageId == p.assistant().id) count++;
@@ -702,9 +465,9 @@ public class WallPagesTest {
     }
 
     @Test
-    public void removingTheAssistantPageNeedsNoConfirmAndAllowsAnotherAfter() {
+    public void removingTheAssistantPageAllowsAnotherAfter() {
         WallPages p = ok(three().add(PageKind.ASSISTANT, 1, null));
-        WallPages gone = ok(p.remove(p.assistant().id, 0, false));
+        WallPages gone = ok(p.remove(p.assistant().id));
         assertNull(ok(gone.commitRemoval(p.assistant().id)).assistant());
         assertTrue(ok(gone.commitRemoval(p.assistant().id)).add(PageKind.ASSISTANT, 1, null).ok());
     }

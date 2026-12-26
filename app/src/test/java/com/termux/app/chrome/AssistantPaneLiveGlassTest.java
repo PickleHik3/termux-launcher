@@ -18,7 +18,6 @@ import androidx.annotation.NonNull;
 import com.termux.app.assistant.AssistantPageView;
 import com.termux.app.glass.GlassService;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
-import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
 import com.termux.app.page.Pages;
 import com.termux.app.terminal.PaneSurfaceStyle;
@@ -48,7 +47,7 @@ public class AssistantPaneLiveGlassTest {
         Pages pages = new Pages(PageHost.NONE, () -> { });
         pages.setGlass(glass);
         PageHost host = new PageHost() {
-            @Override public void fieldFocusChanged(@NonNull Page page, boolean focused) { }
+            @Override public void fieldFocusChanged(boolean focused) { }
             @Override public DeclaredSlabs glassSlabs() {
                 return new DeclaredSlabs(glass, pages::declareGlass);
             }
@@ -79,7 +78,7 @@ public class AssistantPaneLiveGlassTest {
         Pages pages = new Pages(PageHost.NONE, () -> { });
         pages.setGlass(glass);
         PageHost host = new PageHost() {
-            @Override public void fieldFocusChanged(@NonNull Page page, boolean focused) { }
+            @Override public void fieldFocusChanged(boolean focused) { }
             @Override public DeclaredSlabs glassSlabs() {
                 return new DeclaredSlabs(glass, pages::declareGlass);
             }

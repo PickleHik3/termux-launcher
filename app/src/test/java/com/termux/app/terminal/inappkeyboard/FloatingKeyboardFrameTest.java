@@ -15,7 +15,6 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.chrome.GrabHandle;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
@@ -246,15 +245,6 @@ public class FloatingKeyboardFrameTest {
             @Override public void onHandleLongPress(@NonNull View owner) { handlePopups++; }
         });
         return frame;
-    }
-
-    @Test
-    public void thePillNeverThinsBelowTwoPixels() {
-        assertEquals(10, GrabHandle.pillHeightPx(3f));
-        assertEquals(3, GrabHandle.pillHeightPx(1f));
-        // Under a density of 0.625 the rounded pill would be a hairline, so the floor takes over.
-        assertEquals(2, GrabHandle.pillHeightPx(0.625f));
-        assertEquals(2, GrabHandle.pillHeightPx(0.1f));
     }
 
     /** A frame with a keyboard inside it, measured and laid out once. */
@@ -702,23 +692,6 @@ public class FloatingKeyboardFrameTest {
         assertEquals(100, frame.positionXPx());
         assertEquals(Collections.singletonList(grip), frame.getSystemGestureExclusionRects());
         assertEquals(grip, frame.gripRect());
-    }
-
-    @Test
-    public void draggingThePillMovesTheCardAndResizesNothing() {
-        floatAndLayout();
-        FloatingKeyboardFrame frame = controller.frame();
-
-        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 6);
-        dispatch(frame, MotionEvent.ACTION_MOVE, 200, -191);
-        dispatch(frame, MotionEvent.ACTION_UP, 200, -191);
-
-        assertEquals("the handle drag is untouched", 100, frame.positionXPx());
-        assertEquals(0, fakeHost.resizePreviews);
-        assertEquals(0, fakeHost.resizeCommits);
-        assertEquals(0.6f, fakeHost.widthScale, 1e-6f);
-        assertEquals(1f, fakeHost.heightScale, 1e-6f);
-        assertEquals(600, frame.getWidth());
     }
 
     // ------------------------------------------------------------------- fixtures

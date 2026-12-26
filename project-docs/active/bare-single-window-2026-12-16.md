@@ -133,7 +133,8 @@ behind the status bar the wallpaper is not blurred" above.
   (a second `TitleLineView`, behind the Dock in its parent), the Dock's top corners square while it
   does (`ControlBarView.setLineAbove`), keyboard up or down, Docked or Floating. The pane keeps the
   line's room along its bottom and fills it with its body's ground, so the line's round corners
-  show the pane. With no Dock standing (hidden, palette open, Home) the pane wears its own bar.
+  show the pane. With no Dock standing (hidden, palette open, Home), a side Dock,
+  or the folded tabs on the Dock's top edge, the pane wears its own bar.
 - Slice 4, first split (2026-12-16): a window turning bare or split on the page in front moves as
   a drop's landing does (`LandingSlide`, split mode): frames keep their layout and slide by their
   box, the opened pane opens out of the edge it shares, and each frame keeps its bare or framed

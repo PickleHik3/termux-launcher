@@ -219,7 +219,7 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * The owner's Home pages changed (an Edit pages add, move or removal, an undo): lines the
+     * The owner's Home pages changed (one added, moved or removed in Overview, an undo): lines the
      * index view up with the new list by id. What stood on a page that is no longer listed is
      * kept aside, unseen, until {@link #pageRemoved} says it is gone for good or the page comes
      * back. Nothing is written; the next commit carries the new order.
@@ -330,100 +330,19 @@ public final class LauncherWidgetRepository {
     public synchronized int indexOfPage(int id) { return ids.indexOf(id); }
 
     @NonNull public synchronized List<LauncherWidgetRecord> records() {
-        if (glassDraft == null) return Collections.unmodifiableList(new ArrayList<>(records.values()));
-        ArrayList<LauncherWidgetRecord> out = new ArrayList<>(records.size());
-        for (LauncherWidgetRecord record : records.values()) out.add(shown(record));
-        return Collections.unmodifiableList(out);
+        return Collections.unmodifiableList(new ArrayList<>(records.values()));
     }
     @Nullable public synchronized LauncherWidgetRecord get(int appWidgetId) {
-        LauncherWidgetRecord record = records.get(appWidgetId);
-        return record == null ? null : shown(record);
+        return records.get(appWidgetId);
     }
 
-    // ------------------------------------------------- the Appearance editor's glass draft
-
-    /**
-     * The Appearance editor's "Glass widgets" switch, drafted: the built-in widgets it set back to
-     * following the page, by id. Every read shows them so until {@link #commitGlassDraft} writes
-     * it or {@link #discardGlassDraft} drops it; null while the editor holds none.
-     */
-    @Nullable private LinkedHashSet<Integer> glassDraft;
-
-    /**
-     * The switch moved: every built-in widget's own On or Off is shown following the page, in the
-     * draft. Bare stays, a look of its own.
-     *
-     * @return whether any widget shows differently now
-     */
-    public synchronized boolean draftGlassFollowsPage() {
-        if (glassDraft == null) glassDraft = new LinkedHashSet<>();
-        boolean added = false;
-        for (LauncherWidgetRecord record : followingPage(records.values()))
-            added |= glassDraft.add(record.appWidgetId);
-        return added;
-    }
-
-    /** Whether the draft shows a widget's glass other than the store holds it: the unsaved dot. */
-    public synchronized boolean isGlassDraftDirty() {
-        return glassDraft != null && !followingPage(drafted(glassDraft)).isEmpty();
-    }
-
-    /**
-     * Done: the drafted widgets follow the page in the store too, in one write; a widget whose
-     * stored choice was set from outside meanwhile follows the page as it was shown.
-     *
-     * @return whether anything was written
-     */
-    public synchronized boolean commitGlassDraft() {
-        LinkedHashSet<Integer> draft = glassDraft;
-        glassDraft = null;
-        if (draft == null) return false;
-        List<LauncherWidgetRecord> changed = followingPage(drafted(draft));
-        return !changed.isEmpty() && putRecords(changed);
-    }
-
-    /**
-     * Discard or Undo: the draft goes, and the widgets show their stored choices again.
-     *
-     * @return whether the draft held any widget, so the page has to draw again
-     */
-    public synchronized boolean discardGlassDraft() {
-        boolean held = glassDraft != null && !glassDraft.isEmpty();
-        glassDraft = null;
-        return held;
-    }
-
-    @NonNull
-    private List<LauncherWidgetRecord> drafted(@NonNull Collection<Integer> ids) {
-        ArrayList<LauncherWidgetRecord> out = new ArrayList<>(ids.size());
-        for (int id : ids) {
-            LauncherWidgetRecord record = records.get(id);
-            if (record != null) out.add(record);
-        }
-        return out;
-    }
-
-    @NonNull
-    private static List<LauncherWidgetRecord> followingPage(
-            @NonNull Collection<LauncherWidgetRecord> values) {
-        return com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.followPage(values,
-            new java.util.HashMap<>());
-    }
-
-    /** {@code record} as the reads show it: following the page while the glass draft holds it. */
-    @NonNull
-    private LauncherWidgetRecord shown(@NonNull LauncherWidgetRecord record) {
-        if (glassDraft == null || !glassDraft.contains(record.appWidgetId)) return record;
-        List<LauncherWidgetRecord> changed = followingPage(Collections.singletonList(record));
-        return changed.isEmpty() ? record : changed.get(0);
-    }
     /**
      * The next free key for a built-in widget: negative, below every built-in the wall holds on
-     * any page or in any shelved orientation, so a key is never reused while a layout still
-     * names it.
+     * any page or in any shelved orientation, and below every one it held since it was read, so a
+     * key is never reused while a layout still names it, Undo's own included.
      */
     public synchronized int allocateBuiltinId() {
-        int lowest = 0;
+        int lowest = lowestKey;
         for (int id : records.keySet()) lowest = Math.min(lowest, id);
         for (int id : orphans.keySet()) lowest = Math.min(lowest, id);
         for (OrientationLayout layout : layouts.values()) {
@@ -506,19 +425,6 @@ public final class LauncherWidgetRepository {
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
         return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
-    }
-
-    /**
-     * Puts a folder named {@code name} holding {@code apps} on Home at {@code cell} of
-     * {@code page}, as {@link #addAppAt} puts an app (a dock folder moved to Home). One commit.
-     * Returns the folder as stored, or null when the page is not there, the cell is taken or off
-     * the grid, or the write failed, with nothing changed.
-     */
-    @Nullable
-    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
-                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
-                                                         int page, @NonNull WidgetCellRect cell) {
-        return addFolderAt(name, apps, page, cell, null);
     }
 
     /**
@@ -606,86 +512,6 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * Takes the app {@code stableId} out of the folder {@code folderId} and puts it on Home as an
-     * icon: the page in front when it has room, else the first page that has, else a new page.
-     * What is left of the folder follows {@link HomeFolderPolicy#remove}: still a folder, the last
-     * app's own icon in the folder's cell under the folder's key, or nothing. One commit. Returns the
-     * icon as placed, or null when the app was not there or the write failed, with nothing
-     * changed.
-     */
-    @Nullable
-    public synchronized LauncherWidgetRecord removeFromFolder(int folderId,
-                                                              @NonNull String stableId,
-                                                              int preferredPage) {
-        LauncherWidgetRecord folder = records.get(folderId);
-        if (folder == null || !folder.isFolder()) return null;
-        HomeFolderPolicy.Removal removal = HomeFolderPolicy.remove(folder.folderApps(), stableId);
-        if (removal.taken == null) return null;
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
-        switch (removal.outcome) {
-            case FOLDER:
-                next.put(folderId, folder.withFolder(folder.folderName(), removal.remaining));
-                break;
-            case ICON:
-                next.put(folderId, appRecord(folderId, removal.lastApp, folder.cell, folder.page));
-                break;
-            case GONE:
-            default:
-                next.remove(folderId);
-                break;
-        }
-        int key = allocateBuiltinId();
-        final Map<Integer, LauncherWidgetRecord> settled = next;
-        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount,
-            preferredPage, page -> occupancyOnPage(settled, page), 1, 1);
-        if (choice == null) return null;
-        LauncherWidgetRecord placed = appRecord(key, removal.taken, choice.cell, choice.page);
-        next.put(placed.appWidgetId, placed);
-        int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
-        return commitValidated(next, pending, grid, nextPages, revision + 1) ? placed : null;
-    }
-
-    /**
-     * Undoes {@link #removeFromFolder} for an app whose carry landed nowhere: the icon
-     * {@code placedId} goes and the folder {@code before} is back under its key, the app in its
-     * old place, in one commit. Only when nothing has touched the folder since
-     * ({@link HomeFolderPolicy#canPutBack}); false otherwise, or when the write failed, with
-     * nothing changed.
-     */
-    public synchronized boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
-                                              @NonNull String stableId) {
-        LauncherWidgetRecord placed = records.get(placedId);
-        if (placed == null || !placed.isApp() || placed.appRef() == null
-            || !placed.appRef().stableId().equals(stableId)) return false;
-        if (!HomeFolderPolicy.canPutBack(before, records.get(before.appWidgetId), stableId)) {
-            return false;
-        }
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
-        next.remove(placedId);
-        next.put(before.appWidgetId, before);
-        int pages = Math.max(pageCount, before.page + 1);
-        return commitValidated(next, pending, grid, pages, revision + 1);
-    }
-
-    /**
-     * Moves the app {@code stableId} of the folder {@code folderId} to {@code toIndex} in its order
-     * ({@link HomeFolderPolicy#move}). True when the folder holds that order afterwards (also when
-     * nothing had to move); false when there is no such folder or app, or the write failed.
-     */
-    public synchronized boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
-        LauncherWidgetRecord folder = records.get(folderId);
-        if (folder == null || !folder.isFolder()) return false;
-        List<LauncherWidgetRecord.FolderApp> apps = folder.folderApps();
-        int from = HomeFolderPolicy.indexOf(apps, stableId);
-        if (from < 0 || toIndex < 0 || toIndex >= apps.size()) return false;
-        if (from == toIndex) return true;
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
-        next.put(folderId, folder.withFolder(folder.folderName(),
-            HomeFolderPolicy.move(apps, from, toIndex)));
-        return commitValidated(next, pending, grid, pageCount, revision + 1);
-    }
-
-    /**
      * Renames the folder {@code folderId}: {@code name} trimmed and capped
      * ({@link HomeFolderPolicy#name}), {@code fallbackName} when blank. False when there is no
      * such folder or the write failed.
@@ -744,12 +570,8 @@ public final class LauncherWidgetRepository {
     @NonNull public synchronized List<LauncherWidgetRecord> recordsOnPage(int page) {
         ArrayList<LauncherWidgetRecord> out = new ArrayList<>();
         for (LauncherWidgetRecord record : records.values())
-            if (record.page == page) out.add(shown(record));
+            if (record.page == page) out.add(record);
         return Collections.unmodifiableList(out);
-    }
-
-    public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell) {
-        return canReserve(expectedRevision, cell, 0);
     }
 
     public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
@@ -1195,6 +1017,9 @@ public final class LauncherWidgetRepository {
         return !trimFailed;
     }
 
+    /** The lowest key an item here has had: one that has gone may still be in a layout Undo holds. */
+    private int lowestKey;
+
     /** Whether the last trim had pages to take away and could not write it. */
     private boolean trimFailed;
 
@@ -1292,7 +1117,7 @@ public final class LauncherWidgetRepository {
     }
 
     /**
-     * Moves page {@code from} to {@code to} (Edit pages), carrying everything on it, and renumbers
+     * Moves page {@code from} to {@code to}, carrying everything on it, and renumbers
      * the pages between ({@link com.termux.app.launcher.home.HomePageEdits#moveMapping}). One
      * commit; refused for a page that is not there or a move that goes nowhere.
      */
@@ -1325,6 +1150,12 @@ public final class LauncherWidgetRepository {
             throw new IllegalArgumentException("app-widget ID already belongs to another provider");
         }
         next.put(record.appWidgetId, record);
+        if (releasing.contains(record.appWidgetId)) {
+            // A widget still waiting to give its ID back that returns to Home keeps the ID.
+            LinkedHashSet<Integer> waiting = new LinkedHashSet<>(releasing);
+            waiting.remove(record.appWidgetId);
+            stagedReleasing = waiting;
+        }
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
@@ -1395,16 +1226,35 @@ public final class LauncherWidgetRepository {
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
+    /** The lowest key an item has had, for a repository read anew under the same Undo history. */
+    public synchronized int lowestKey() {
+        return allocateBuiltinId() + 1;
+    }
+
+    /** Hands out no key from {@code lowest} up: a history from before this repository names them. */
+    public synchronized void keepKeysFrom(int lowest) {
+        lowestKey = Math.min(lowestKey, lowest);
+    }
+
     /**
      * Puts an earlier layout back in one save: {@code remove} go (a platform widget's host ID joins
-     * {@link #releasing} in the same save, for the caller to give back once this returns true),
-     * {@code put} are stored under their keys, and Home has {@code nextPageCount} pages with
-     * {@code fresh} the user's own empty ones. All or nothing.
+     * {@link #releasing} in the same save, for the caller to give back once this returns true) and
+     * {@code put} are stored under their keys, each on the page its number names in {@code pages}.
+     * Those are the ids of Home's pages in their new order: every page there is, and in its place
+     * any that has gone, which is made again under a new id. What is on a page goes along with it.
+     * {@code fresh} are the user's own empty ones, by number. All or nothing.
      */
     public synchronized boolean restoreLayout(@NonNull Collection<Integer> remove,
                                               @NonNull Collection<LauncherWidgetRecord> put,
-                                              int nextPageCount, @NonNull Collection<Integer> fresh) {
-        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+                                              @NonNull List<Integer> pages,
+                                              @NonNull Collection<Integer> fresh) {
+        if (!pages.containsAll(ids)) return false;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>();
+        for (LauncherWidgetRecord record : records.values()) {
+            boolean onPage = record.page >= 0 && record.page < pageCount;
+            next.put(record.appWidgetId,
+                onPage ? record.withPage(pages.indexOf(ids.get(record.page))) : record);
+        }
         List<LauncherWidgetRecord> released = new ArrayList<>();
         for (Integer id : remove) {
             LauncherWidgetRecord gone = next.remove(id);
@@ -1417,7 +1267,41 @@ public final class LauncherWidgetRepository {
             next.put(record.appWidgetId, record);
         }
         if (!released.isEmpty()) stageRelease(released);
-        return commitValidated(next, pending, grid, Math.max(1, nextPageCount), fresh, revision + 1);
+        // A widget still waiting to give its ID back that returns to the layout keeps the ID.
+        LinkedHashSet<Integer> waiting = new LinkedHashSet<>(stagedReleasing != null ? stagedReleasing : releasing);
+        boolean returned = false;
+        for (LauncherWidgetRecord record : put) returned |= waiting.remove(record.appWidgetId);
+        if (returned) stagedReleasing = waiting;
+        WidgetAddTransaction nextPending = pending != null && pending.page >= 0 && pending.page < pageCount
+            ? pending.withPage(pages.indexOf(ids.get(pending.page))) : pending;
+        List<Integer> plan = new ArrayList<>(pages);
+        List<Integer> gone = new ArrayList<>(pages);
+        gone.removeAll(ids);
+        if (!gone.isEmpty()) {
+            List<Integer> made = ownerAdd(gone.size());
+            if (made.size() != gone.size()) {
+                ownerRemove(made);
+                stagedReleasing = null;
+                return false;
+            }
+            for (int i = 0; i < made.size(); i++) plan.set(plan.indexOf(gone.get(i)), made.get(i));
+            preGrown = new ArrayList<>(made);
+        }
+        plannedIds = plan;
+        return commitValidated(next, nextPending, grid, plan.size(), fresh, revision + 1);
+    }
+
+    /**
+     * Takes a platform widget off Home with its host ID on {@link #releasing}, in one save: the
+     * caller gives the ID back, or puts the record back with {@link #putRecord}, which keeps it.
+     */
+    public synchronized boolean removeReleasing(int appWidgetId) {
+        LauncherWidgetRecord gone = records.get(appWidgetId);
+        if (gone == null) return true;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.remove(appWidgetId);
+        stageRelease(java.util.Collections.singletonList(gone));
+        return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
     public synchronized boolean removeRecord(int appWidgetId) {
@@ -1500,12 +1384,6 @@ public final class LauncherWidgetRepository {
         if (!WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(transaction.page),
             transaction.cell, transaction.replacesId)) return false;
         return commitValidated(records, transaction, grid, pageCount, revision + 1);
-    }
-
-    public synchronized boolean clearPending(@NonNull String token) {
-        if (pending == null) return true;
-        if (!pending.token.equals(token)) return false;
-        return commitValidated(records, null, grid, pageCount, revision + 1);
     }
 
     /** Atomically makes the configured widget active in its exact reservation. */
@@ -1736,6 +1614,8 @@ public final class LauncherWidgetRepository {
             if (!back.isEmpty()) ownerRemove(back);
             return false;
         }
+        for (int id : records.keySet()) lowestKey = Math.min(lowestKey, id);
+        for (int id : next.keySet()) lowestKey = Math.min(lowestKey, id);
         records = new LinkedHashMap<>(next);
         pending = nextPending;
         grid = nextGrid;

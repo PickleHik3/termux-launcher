@@ -85,7 +85,11 @@ public class AppDrawerControllerRopeTest {
         engage(false, 0f);
         ReflectionHelpers.setField(controller, "mDragging", false);
 
+        // The last picture first, and the drawer taken down in the frame after it: that work held
+        // the picture back by several frames (pong, 12-24).
         controller.doFrame(FRAME_NANOS);
+        assertTrue(controller.isEngaged());
+        controller.doFrame(2 * FRAME_NANOS);
 
         // The control for the case above: the guard must not have turned the teardown off, only
         // deferred it until there is no gesture to tear down under.

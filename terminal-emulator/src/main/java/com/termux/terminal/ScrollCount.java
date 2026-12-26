@@ -9,12 +9,20 @@ final class ScrollCount {
     /** Rows scrolled since the view last took them ({@link TerminalContent#takeScrolledRows()}). */
     int pending;
 
-    /** Rows ever scrolled, never reset; the absolute index of screen row 0. */
+    /** Rows ever scrolled on either screen, never reset. */
     long total;
+
+    /** How many of {@link #total} the alternate screen scrolled: those moved no row of the main one. */
+    long alternate;
 
     void add(int rows) {
         pending += rows;
         total += rows;
+    }
+
+    void addAlternate(int rows) {
+        add(rows);
+        alternate += rows;
     }
 
     int take() {

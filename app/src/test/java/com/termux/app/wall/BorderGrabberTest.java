@@ -103,25 +103,6 @@ public class BorderGrabberTest {
     }
 
     @Test
-    public void overAWindowTheStatusPillHangsFromTheBarsBorder() {
-        RectF pill = new RectF();
-        BorderGrabber.borderBounds(pill, 540f, 300f, 0f, 0f, 1f, DENSITY);
-        assertEquals(540f, pill.centerX(), EPS);
-        assertEquals("its top edge on the border, so it sits in the air under the bar",
-            300f, pill.top, EPS);
-        assertEquals(BorderGrabber.THICKNESS_DP * DENSITY, pill.height(), EPS);
-        assertEquals(BorderGrabber.WIDTH_DP * DENSITY, pill.width(), EPS);
-        // The 4dp air between the bar and a window holds it whole.
-        assertTrue(pill.height()
-            <= com.termux.app.chrome.LiveChromeShape.TERMINAL_VERTICAL_GAP_DP * DENSITY);
-        // Drawn along the swipe and wider under a finger, as the other pills are.
-        RectF pressed = new RectF();
-        BorderGrabber.borderBounds(pressed, 540f, 300f, 1f, 12f, 1f, DENSITY);
-        assertEquals(312f, pressed.top, EPS);
-        assertTrue(pressed.width() > pill.width());
-    }
-
-    @Test
     public void onTheTopBorderItFollowsTheSwipeAndShrinksWithASunkPage() {
         RectF rest = new RectF();
         RectF pulled = new RectF();

@@ -11,7 +11,7 @@ import androidx.annotation.NonNull;
  *
  * <p>It is the stack's rest height for the page (the shared rows and the page's own lane, the
  * terminal's dock padding, the keyboard when that rest has it up), with the margin and foot
- * under it, less what an overlaying keyboard hands back, as {@link StackLayout} builds them;
+ * under it, less what an overlaying keyboard hands back, as {@link KeyboardRoom} builds them;
  * Home's chrome floats over its grid and leaves it none.
  */
 public final class PageRoom {
@@ -19,8 +19,8 @@ public final class PageRoom {
     private PageRoom() {}
 
     /** {@code rest}'s page's bottom inset at that rest. */
-    public static int bottomInsetPx(@NonNull StackLayout.RestInput rest) {
-        return StackLayout.restReservationPx(rest);
+    public static int bottomInsetPx(@NonNull KeyboardRoom.RestInput rest) {
+        return KeyboardRoom.restReservationPx(rest);
     }
 
     /**

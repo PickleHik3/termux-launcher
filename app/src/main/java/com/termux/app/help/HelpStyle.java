@@ -13,7 +13,7 @@ import android.widget.TextView;
 import androidx.core.graphics.ColorUtils;
 import com.termux.app.notice.TerminalDress;
 import com.termux.app.page.PageKind;
-import com.termux.app.statusbar.StatusBarLensView;
+import com.termux.app.page.PageAccent;
 
 /**
  * How the help centre is dressed, and the handful of view shapes it is built from: the launcher's
@@ -39,7 +39,7 @@ final class HelpStyle {
     private HelpStyle(Context context, PageKind place) {
         this.context = context;
         this.dress = TerminalDress.stored(context);
-        this.accent = StatusBarLensView.accentFor(context,
+        this.accent = PageAccent.of(context,
             place == null ? PageKind.TERMINAL : place);
         this.density = context.getResources().getDisplayMetrics().density;
     }
@@ -285,9 +285,5 @@ final class HelpStyle {
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         params.setMarginStart(startMargin);
         return params;
-    }
-
-    LinearLayout.LayoutParams filling() {
-        return new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
     }
 }

@@ -2,10 +2,6 @@ package com.termux.app.controlbar.dock.editor;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -30,13 +26,6 @@ final class DockEditorLook {
 
     /** Edit mode's touch height and strip pill, dp (EditModeController.TOUCH_DP, STRIP_PILL_DP). */
     static final int TOUCH_DP = 40;
-    static final int STRIP_PILL_DP = 32;
-    static final int STRIP_CHIP_GAP_DP = 3;
-    static final int STRIP_CHIP_PAD_DP = 10;
-    /** A card's corners, dp (EditModeController.CARD_RADIUS_DP). */
-    static final int CARD_RADIUS_DP = 24;
-    /** The context row's height, dp. */
-    static final int CONTEXT_ROW_DP = 44;
     /** The smallest a segment's words shrink to rather than cut, sp. */
     static final int SEGMENT_MIN_SP = 7;
     /** The side air a segment chip's words want at full size, dp (EditModeController.SEGMENT_CHIP_SIDE_DP). */
@@ -54,65 +43,8 @@ final class DockEditorLook {
         return MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
     }
 
-    static int accent(@NonNull Context context) {
-        return MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
-    }
-
-    static int onAccent(@NonNull Context context) {
-        return MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
-    }
-
     static int withAlpha(int colour, int alpha) {
         return (colour & 0x00FFFFFF) | (alpha << 24);
-    }
-
-    /** A strip chip: a glyph (or none) and a word in a pill of the ink's faint fill, single line. */
-    @NonNull
-    static TextView stripChip(@NonNull Context context, @DrawableRes int glyph) {
-        TextView chip = new TextView(context);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        chip.setGravity(Gravity.CENTER);
-        chip.setSingleLine(true);
-        chip.setEllipsize(TextUtils.TruncateAt.END);
-        chip.setMinWidth(0);
-        chip.setMinHeight(dp(context, TOUCH_DP));
-        setGlyph(chip, glyph, ink(context));
-        dressStripChip(chip, false);
-        return chip;
-    }
-
-    static void setGlyph(@NonNull TextView chip, @DrawableRes int glyph, int tint) {
-        if (glyph == 0) return;
-        Drawable icon = chip.getContext().getDrawable(glyph);
-        if (icon == null) return;
-        icon = icon.mutate();
-        icon.setTint(tint);
-        int size = dp(chip.getContext(), 16);
-        icon.setBounds(0, 0, size, size);
-        chip.setCompoundDrawablesRelative(icon, null, null, null);
-        chip.setCompoundDrawablePadding(dp(chip.getContext(), 6));
-    }
-
-    /**
-     * Dresses a strip chip plain, or chosen: the accent ring edit mode's segment chips wear for the
-     * one in force. Only when that changed.
-     */
-    static void dressStripChip(@NonNull TextView chip, boolean chosen) {
-        Object shown = chip.getTag();
-        if (shown instanceof Boolean && (Boolean) shown == chosen) return;
-        chip.setTag(chosen);
-        Context context = chip.getContext();
-        int ink = ink(context);
-        Drawable pill = chosen
-            ? com.termux.app.surfaces.EditSurfaceLook.ring(context, true, dp(context, STRIP_PILL_DP) / 2f)
-            : com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(context, STRIP_PILL_DP) / 2f);
-        int vertical = Math.max(0, (dp(context, TOUCH_DP) - dp(context, STRIP_PILL_DP)) / 2);
-        int gap = dp(context, STRIP_CHIP_GAP_DP);
-        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
-            withAlpha(ink, 0x33), gap, vertical));
-        int pad = gap + dp(context, STRIP_CHIP_PAD_DP);
-        chip.setPadding(pad, 0, pad, 0);
-        chip.setTextColor(ink);
     }
 
     /** A round glyph button in the touch height, tinted the ink. */
@@ -256,12 +188,12 @@ final class DockEditorLook {
         LinearLayout.LayoutParams params = segment
             ? new LinearLayout.LayoutParams(0, dp(context, TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, TOUCH_DP));
-        params.rightMargin = dp(context, 4);
         // A word shrinks to its room, at any font scale; segment chips may shrink further.
         com.termux.app.editmode.ChipFit.apply(chip, segment ? SEGMENT_MIN_SP : CHIP_MIN_SP, 14);
         // Chips line up by their boxes: a shrunk word's baseline would push its chip down, cut by the row.
         controls.setBaselineAligned(false);
-        controls.addView(chip, params);
+        com.termux.app.editmode.ChipFit.even(controls, false);
+        com.termux.app.editmode.ChipFit.add(controls, chip, params, dp(context, 4));
         return chip;
     }
 

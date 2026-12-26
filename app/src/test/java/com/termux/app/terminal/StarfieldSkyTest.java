@@ -2,9 +2,7 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -26,16 +24,6 @@ public class StarfieldSkyTest {
         StarfieldSky.layerPoint(layer, place.oneSky > 0.5f, q[0], q[1], anchor[0], anchor[1],
             place.panX, place.panY, place.rootWidth / place.rootHeight, out);
         return out;
-    }
-
-    @Test
-    public void theRideFactorsAreTheSpecs() {
-        assertEquals(0.2f, StarfieldSky.FAR.ride, 0f);
-        assertEquals(0.5f, StarfieldSky.MID.ride, 0f);
-        assertEquals(1.0f, StarfieldSky.NEAR.ride, 0f);
-        assertTrue(StarfieldSky.FAR.inWallpaperSky);
-        assertTrue(StarfieldSky.MID.inWallpaperSky);
-        assertFalse(StarfieldSky.NEAR.inWallpaperSky);
     }
 
     @Test

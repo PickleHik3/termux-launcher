@@ -48,9 +48,15 @@ public class ControlBarDeckTest {
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("held " + index);
             }
-            @Override public void onBarHeld() { heard.add("bar held"); }
-            @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir) {
                 heard.add("flick " + dir);
+                return true;
+            }
+            @Override public com.termux.app.tiling.ScreenDrag screenDrag() { return screen; }
+            @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) { return true; }
+            @Override public boolean onQuickReplyOpen(java.util.Set<String> dotted, String start) {
+                heard.add("reply");
+                return true;
             }
         });
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
@@ -99,6 +105,60 @@ public class ControlBarDeckTest {
         assertEquals(0, view.appPage());
     }
 
+    /** The page line is lit under the finger and for a moment after, then dims; it fades both ways. */
+    @Test public void thePageLineIsLitWhileThePagesTurnAndDimsAfter() {
+        attach();
+        assertEquals("dim before anything turned", PageLineLight.REST, view.pageLineLevel(), 0f);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(3), y, 0);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y, 20L);
+        assertTrue("no jump", view.pageLineLevel() < 1f);
+        idle(PageLineLight.HOLD_MS + PageLineLight.FALL_MS + 200L);
+        assertEquals("lit as long as the finger is there", 1f, view.pageLineLevel(), 0f);
+
+        touch(MotionEvent.ACTION_UP, iconX(1), y, 40L);
+        idle(PageLineLight.HOLD_MS - 100L);
+        assertEquals("and for a moment after", 1f, view.pageLineLevel(), 0f);
+        int between = 0;
+        for (long ms = 0; ms < PageLineLight.FALL_MS + 300L; ms += 16L) {
+            idle(0L);
+            float level = view.pageLineLevel();
+            if (level < 1f && level > PageLineLight.REST) between++;
+        }
+        assertTrue("dims by steps, not at once: " + between, between > 1);
+        assertEquals(PageLineLight.REST, view.pageLineLevel(), 0f);
+    }
+
+    /** A swipe the system takes back leaves no line lit. */
+    @Test public void aCancelledSwipeDimsThePageLineToo() {
+        attach();
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(3), y, 0);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y, 20L);
+        touch(MotionEvent.ACTION_CANCEL, iconX(1), y, 40L);
+        idle(PageLineLight.HOLD_MS + PageLineLight.FALL_MS + 200L);
+        assertEquals(PageLineLight.REST, view.pageLineLevel(), 0f);
+    }
+
+    /** Into a window, where what the view posts runs. */
+    private void attach() {
+        // Animations run frame by frame, not straight to their end.
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        ((Activity) view.getContext()).setContentView(view);
+        idle(0L);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+    }
+
+    private static void idle(long ms) {
+        // A frame at a time, as a phone draws them.
+        for (long at = 0; at <= ms; at += 16L) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(16L, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+    }
+
     /**
      * Developer, 12-11: with "Swipe on the Dock to move" on, the empty room after the last pin
      * moves between places, but on a deck of pages a sideways flick there, however fast, is still
@@ -129,6 +189,118 @@ public class ControlBarDeckTest {
         touch(MotionEvent.ACTION_UP, room, y - 160f, 32L);
         // A swipe up follows the finger: the place below comes.
         assertEquals(Arrays.asList("flick DOWN"), heard);
+    }
+
+    /** The screen under the finger, as the Dock drives it; null steps instead. */
+    private com.termux.app.tiling.ScreenDrag screen;
+
+    /** Notes what the Dock asks of the screen. */
+    private final class Screen implements com.termux.app.tiling.ScreenDrag {
+        @Override public boolean begin(boolean sideways, int step) {
+            heard.add("begin " + (sideways ? "sideways " : "upright ") + step);
+            return true;
+        }
+        @Override public boolean canStep(int step) { return true; }
+        @Override public float commitPx() { return 100f; }
+        @Override public void follow(float travelPx, float commitPx) { travel = travelPx; }
+        @Override public int end(float travelPx, float velocityPx, float commitPx) {
+            heard.add("end");
+            return 0;
+        }
+        @Override public void cancel() { heard.add("cancel"); }
+    }
+
+    private float travel;
+
+    /** Developer, 12-23: a swipe up moves the screen with the finger, on an app icon as anywhere on the Dock. */
+    @Test public void aSwipeUpOnAnAppMovesTheScreenWithTheFinger() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touch(MotionEvent.ACTION_MOVE, x + 1f, y - 20f, 16L);
+        assertEquals(Arrays.asList("begin upright 1"), heard);
+        touch(MotionEvent.ACTION_MOVE, x + 3f, y - 64f, 32L);
+        assertEquals("one to one", -64f, travel, 0.01f);
+        touch(MotionEvent.ACTION_MOVE, x + 60f, y - 40f, 48L);
+        assertEquals("back again, on its own line", -40f, travel, 0.01f);
+        touch(MotionEvent.ACTION_UP, x, y - 40f, 64L);
+        assertEquals("no app opens", Arrays.asList("begin upright 1", "end"), heard);
+    }
+
+    /** Sideways the apps' own pages turn; up, an app with a dot keeps its reply. */
+    @Test public void theAppsKeepTheirPagesAndADotItsReply() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float y = deck().iconCentreY;
+        swipe(iconX(3), iconX(0), y);
+        assertEquals(1, view.appPage());
+        swipe(iconX(0), iconX(3), y);
+        assertEquals("nothing moved", java.util.Collections.emptyList(), heard);
+
+        view.setQuickReplyEnabled(true);
+        view.setDotPackages(java.util.Collections.singleton("app1"));
+        touch(MotionEvent.ACTION_DOWN, iconX(1), y, 0);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y - 20f, 16L);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y - 90f, 32L);
+        touch(MotionEvent.ACTION_UP, iconX(1), y - 90f, 48L);
+        assertEquals(Arrays.asList("reply"), heard);
+    }
+
+    /** A second finger puts the screen back, and neither finger does anything more. */
+    @Test public void aSecondFingerPutsTheScreenBack() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touch(MotionEvent.ACTION_MOVE, x, y - 40f, 16L);
+        touch(MotionEvent.ACTION_POINTER_DOWN, x, y - 40f, 32L);
+        touch(MotionEvent.ACTION_MOVE, x, y - 120f, 48L);
+        touch(MotionEvent.ACTION_UP, x, y - 120f, 64L);
+        assertEquals(Arrays.asList("begin upright 1", "cancel"), heard);
+    }
+
+    /** Two fingers down before either moves: whose travel it is cannot be told, so the screen stays. */
+    @Test public void twoFingersFromTheStartMoveNothing() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touchTwo(MotionEvent.ACTION_POINTER_DOWN | 1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT, x, y, y, 16L);
+        touchTwo(MotionEvent.ACTION_MOVE, x, y - 60f, y, 32L);
+        touchTwo(MotionEvent.ACTION_POINTER_UP, x, y - 60f, y, 48L);
+        touch(MotionEvent.ACTION_MOVE, x + 300f, y, 64L);
+        touch(MotionEvent.ACTION_UP, x + 300f, y, 80L);
+        assertEquals(java.util.Collections.emptyList(), heard);
+    }
+
+    private void touchTwo(int action, float x, float y, float otherY, long at) {
+        MotionEvent.PointerProperties[] who = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] where = new MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            who[i] = new MotionEvent.PointerProperties();
+            who[i].id = i;
+            where[i] = new MotionEvent.PointerCoords();
+            where[i].x = i == 0 ? x : x + 300f;
+            where[i].y = i == 0 ? y : otherY;
+        }
+        view.onTouchEvent(MotionEvent.obtain(t, t + at, action, 2, who, where, 0, 0, 1f, 1f, 0, 0, 0, 0));
+    }
+
+    /** A finger that slid off an app slantwise and lifted meant neither the app nor a way to go. */
+    @Test public void aSlantedSlideOffAnAppOpensNothing() {
+        screen = new Screen();
+        view.setSwipeNavigates(true);
+        float x = iconX(1);
+        float y = deck().iconCentreY;
+        float off = android.view.ViewConfiguration.get(view.getContext()).getScaledTouchSlop() * 0.9f;
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touch(MotionEvent.ACTION_MOVE, x + off, y - off, 16L);
+        touch(MotionEvent.ACTION_UP, x + off, y - off, 32L);
+        assertEquals(java.util.Collections.emptyList(), heard);
     }
 
     @Test public void aSwipeOffTheDeckLeavesTheAppPage() {
@@ -214,52 +386,6 @@ public class ControlBarDeckTest {
         assertEquals(0, view.appPage());
         tap(iconX(0), deck().iconCentreY);
         assertEquals(Arrays.asList("app 0"), heard);
-    }
-
-    /** The Most-used page moves while a swipe to it settles: the drawing, taps and TalkBack all land on it. */
-    @Test public void mostUsedCapacityChangeDuringSettle() {
-        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
-        for (int i = 0; i < 7; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
-        for (int i = 0; i < 3; i++) apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
-        view.setPinnedApps(apps);
-        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, WIDTH, HEIGHT);
-        int mostUsed = view.appPageCount() - 1;
-        assertEquals("six a page: two pages of pins, then the Most-used page", 2, mostUsed);
-        view.setAppPage(mostUsed, true);
-        assertTrue("the page settles over time", view.pageSettling());
-        // Mid-settle the deck holds fewer a page: the pins take four pages, the Most-used page is the fifth.
-        view.setAppsPerPage(2);
-        assertEquals(4, view.appPage());
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
-        assertFalse(view.pageSettling());
-        assertEquals("the drawing settles on the page in front", 4f, view.drawnAppPage(), 1e-3f);
-        assertEquals("App page 5 of 5", view.labelOf(ControlBarView.DECK_NODE).toString());
-        assertTrue(view.labelOf(ControlBarView.APP_BASE).toString().startsWith("Used 0"));
-        tap(iconX(0), deck().iconCentreY);
-        assertEquals("a tap opens the first Most-used app", Arrays.asList("app 7"), heard);
-    }
-
-    @Test public void followedPageIsAnnouncedAfterLayoutNotInIt() {
-        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
-        for (int i = 0; i < 7; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
-        for (int i = 0; i < 3; i++) apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
-        view.setPinnedApps(apps);
-        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, WIDTH, HEIGHT);
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        view.setAppPage(view.appPageCount() - 1, false);
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertFalse(view.followAnnouncePending());
-        view.setAppsPerPage(2);
-        assertTrue("the page followed: the announcement waits for after the pass", view.followAnnouncePending());
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertFalse(view.followAnnouncePending());
-        // Placed again with nothing moved: nothing to announce.
-        view.layout(0, 0, WIDTH, HEIGHT);
-        assertFalse(view.followAnnouncePending());
     }
 
 }

@@ -12,6 +12,9 @@ public interface WallLanding {
     /** The wall committed to {@code page}, before the slide finishes. */
     default void committed(@NonNull PageKind page) { }
 
+    /** The pages stand {@code offsetPx} from their rest: every frame of a slide, and 0 as it ends. */
+    default void moved(float offsetPx) { }
+
     /** {@code page} came to rest on screen. */
     default void landed(@NonNull PageKind page) { }
 

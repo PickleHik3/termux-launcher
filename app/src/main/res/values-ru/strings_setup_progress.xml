@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_progress_title">Ход настройки</string>
+    <string name="setup_progress_none">Сейчас ничего не настраивается.</string>
+    <string name="setup_progress_installing">Настраивается: %1$s</string>
+    <string name="setup_progress_failed">Не завершено: %1$s</string>
+    <string name="setup_progress_font">Устанавливается шрифт терминала</string>
+    <string name="setup_progress_font_failed">Шрифт терминала не загрузился</string>
+    <string name="setup_progress_models">Загружаются модели ИИ</string>
+    <string name="setup_progress_models_waiting">Загрузка модели ИИ ожидает</string>
+    <string name="setup_progress_models_failed">Модель ИИ не загрузилась</string>
+    <string name="setup_progress_graphics_waiting">Настройка графики ожидает</string>
+    <string name="setup_progress_short_working">Настройка</string>
+    <string name="setup_progress_short_waiting">Ожидание</string>
+    <string name="setup_progress_short_attention">Не завершено</string>
+    <string name="setup_progress_dismiss">Скрыть ход настройки</string>
+</resources>

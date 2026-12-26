@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_a11y_pane">Paleta de comandos</string>
+    <string name="palette_a11y_search">Buscar</string>
+    <string name="palette_a11y_argument">Valor</string>
+    <string name="palette_a11y_call">Ligar</string>
+    <string name="app_menu_a11y_pane">Menu do app</string>
+    <string name="layer_popup_a11y_pane">Pop-up</string>
+</resources>
