@@ -98,7 +98,7 @@ install() { # install <apk or ""> [--fresh]
     local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleDebug"
     a install "$f" ${2:-} | tail -1 | grep -q Success || die "install of $f"
     # An APK of another edition goes in beside the app, and an install that never arrived says nothing.
-    [ "$(a shell "md5sum \$(pm path $PKG | cut -d: -f2 | head -n 1)" | cut -c1-32)" = "$(md5sum <"$f" | cut -c1-32)" ] ||
+    [ "$(a shell "md5sum \$(pm path $PKG | cut -d: -f2 | head -n 1) </dev/null" | cut -c1-32)" = "$(md5sum <"$f" | cut -c1-32)" ] ||
         die "$PKG on $SLOT is not $f: is that another edition's build (then uninstall it there), or did the install not arrive?"
     ready
 }
@@ -271,7 +271,7 @@ state() {
     ?*.?*=*)
         # From the settings file, which says "follow" for a surface on Global; "config get" gives Global's number.
         old=$(tshell 'launcherctl config export' | awk -v k="${s%%=*} = " 'index($0, k) == 1 { print substr($0, length(k) + 1) }')
-        [ -n "$old" ] || die "no setting ${s%%=*} in launcherctl config export"
+        [ -n "$old" ] || die "${s%%=*} has no value in launcherctl config export to go back to"
         undo setting "${s%%=*}" "$old"; setting "${s%%=*}" "${s#*=}" || die "$s was not taken" ;;
     *) echo "no such state: $s" >&2; as_it_was; usage ;;
     esac
