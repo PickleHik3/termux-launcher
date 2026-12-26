@@ -1069,7 +1069,7 @@
     <string name="control_bar_tool_window_menu">Menu de la fenêtre</string>
     <string name="control_bar_tool_mouse_mode">Pavé tactile</string>
     <string name="control_bar_tool_navigation">Navigation</string>
-    <string name="control_bar_tool_search">Recherche</string>
+    <string name="control_bar_tool_search">Chercher</string>
     <string name="control_bar_tool_drawer">Tiroir</string>
     <string name="control_bar_reading_cpu">CPU</string>
     <string name="control_bar_reading_ram">Mémoire</string>
