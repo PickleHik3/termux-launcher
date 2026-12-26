@@ -1812,11 +1812,24 @@ public final class CommandPaletteView extends View {
             }
         }
 
+        /** Whether {@code id} is a row or call chip that the list lost since the reader last saw it. */
+        private boolean isGone(int id) {
+            if (id >= A11Y_CHIP_BASE) {
+                int row = id - A11Y_CHIP_BASE;
+                return row >= mRows.size() || !hasChip(row);
+            }
+            return id >= A11Y_ROW_BASE && id - A11Y_ROW_BASE >= mRows.size();
+        }
+
         @Override
         protected void onPopulateNodeForVirtualView(int id,
                                                     @NonNull AccessibilityNodeInfoCompat node) {
             Rect bounds = new Rect();
-            if (id == A11Y_GLANCE) {
+            if (isGone(id)) {
+                // The helper throws on a node with no text or no bounds.
+                node.setContentDescription("");
+                bounds.set(0, 0, 1, 1);
+            } else if (id == A11Y_GLANCE) {
                 GlanceReading.Line line = mGlance;
                 mTemp.set(glanceBand());
                 roundOut(mTemp, bounds);
