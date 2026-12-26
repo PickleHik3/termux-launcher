@@ -24139,6 +24139,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             String handle = mTermuxService == null ? null : mTermuxService.wakeLockPane();
             return handle == null ? com.termux.app.tiling.TilingStack.NO_PANE : mDesktop.paneOfHandle(handle);
         }
+        @Override public void handKeysBack() {
+            if (mDisplayKeys.holdDisplayKeyboardFocus() || returnFocusToDisplayWindow()) return;
+            if (mPaneController == null
+                || (mInAppKeyboard != null && mInAppKeyboard.isExternalTextInputActive())) return;
+            // None in front (Home, a Linux window): nobody gets them. getTerminalView() would name
+            // the last terminal used, which would run them out of sight.
+            com.termux.app.terminal.PaneKeys.handTo(mPaneController.getActivePaneView(), true);
+        }
         @Override public void openEditMode() {
             TermuxActivity.this.openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
         }

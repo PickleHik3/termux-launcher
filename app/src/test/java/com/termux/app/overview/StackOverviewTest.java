@@ -112,6 +112,7 @@ public class StackOverviewTest {
             @Nullable @Override public com.termux.app.chrome.GlassMotion motion() { return mMotion; }
             @Override public long wakeLockPane() { return mAwakePane; }
             @Override public void openEditMode() { mAsked.add("edit"); }
+            @Override public void handKeysBack() { mDesktop.requestFocus(); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
             @Override public boolean offersHome(@NonNull Place place) {
                 return place.isHome() ? place.homePage() != mHomePage : false;
@@ -880,6 +881,28 @@ public class StackOverviewTest {
         android.view.KeyEvent down = new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0);
         assertTrue("the sheet spends " + keyCode, screen.onKeyDown(keyCode, down));
         idle();
+    }
+
+    /** Left with nobody, the next typed key goes to whatever view Android finds first. */
+    @Test public void theKeysGoBackToThePlaceInFrontAsOverviewCloses() {
+        View frame = new View(mPages.getContext());
+        frame.setFocusableInTouchMode(true);
+        mPages.addView(frame, 0, new FrameLayout.LayoutParams(400, 800));
+        mDesktop.setFocusableInTouchMode(true);
+        mDesktop.requestFocus();
+        mController.open();
+        assertFalse("Overview takes the keys", mDesktop.isFocused());
+        assertTrue(mController.onBack());
+        assertTrue("and gives them back", mDesktop.isFocused());
+    }
+
+    @Test public void closingLeavesTheKeysWithAViewThatTookThemMeanwhile() {
+        mDesktop.setFocusableInTouchMode(true);
+        mBar.setFocusableInTouchMode(true);
+        mController.open();
+        mBar.requestFocus();
+        mController.close();
+        assertTrue(mBar.isFocused());
     }
 
     @Test public void escapeClosesOverviewAndHandsTheKeyboardClaimBack() {
