@@ -84,13 +84,13 @@
     </string-array>
     <string-array name="trmx_settings_label_size_labels">
         <item>Мелкие</item>
-        <item>По умолчанию</item>
+        <item>Обычные</item>
         <item>Крупные</item>
     </string-array>
     <string-array name="trmx_settings_folders_labels">
-        <item>Компактно</item>
-        <item>По умолчанию</item>
-        <item>Свободно</item>
+        <item>Компактные</item>
+        <item>Обычные</item>
+        <item>Свободные</item>
     </string-array>
     <string-array name="trmx_settings_bell_labels">
         <item>Вибрация</item>

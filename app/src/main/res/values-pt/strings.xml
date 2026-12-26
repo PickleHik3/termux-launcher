@@ -715,7 +715,7 @@
     <string name="settings_drawer_icon_size_title">Tamanho dos ícones</string>
     <string name="settings_drawer_columns_title">Colunas</string>
     <string name="settings_drawer_rows_title">Linhas</string>
-    <string name="settings_drawer_grid_auto">Automático</string>
+    <string name="settings_drawer_grid_auto">Auto</string>
     <string name="settings_drawer_icon_size_small">Pequeno</string>
     <string name="settings_drawer_icon_size_medium">Médio</string>
     <string name="settings_drawer_icon_size_large">Grande</string>

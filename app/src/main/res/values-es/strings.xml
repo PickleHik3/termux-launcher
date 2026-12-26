@@ -699,7 +699,7 @@
     <string name="settings_quick_reply_swipe_title">Deslizar hacia arriba en un icono para responder</string>
     <string name="settings_quick_reply_swipe_summary">Desliza hacia arriba en un icono con punto de notificación para responder desde el Dock</string>
     <string name="settings_app_drawer_view_type_title">Diseño del cajón</string>
-    <string name="settings_app_drawer_view_type_default">Predeterminado</string>
+    <string name="settings_app_drawer_view_type_default">Normal</string>
     <string name="settings_app_drawer_view_type_vertical">Vertical</string>
     <string name="settings_app_drawer_view_type_horizontal">Páginas</string>
     <string name="settings_app_drawer_view_type_categories">Categorías</string>

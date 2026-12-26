@@ -937,7 +937,7 @@
         <item quantity="many">%1$d ПРИЛОЖЕНИЙ</item>
         <item quantity="other">%1$d ПРИЛОЖЕНИЯ</item>
     </plurals>
-    <string name="app_drawer_search_hint">Поиск приложений</string>
+    <string name="app_drawer_search_hint">Поиск</string>
     <string name="app_drawer_search_folded_hint">Поиск</string>
     <string name="app_drawer_section_switch_selected">%1$s, выбрано</string>
     <plurals name="app_drawer_search_result_count">
