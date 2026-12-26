@@ -9,7 +9,7 @@ wallpaper, the Dock's rows and keys) is changed where it is, in [edit mode](Edit
 is grouped by place: **Home**, **Gestures**, **Workspace**, **AI features**, **Keyboard & input**
 and **System**, each one page, nothing deeper than two levels.
 
-Open Settings by holding an empty spot on Home and tapping **Settings**, from the command palette,
+Open Settings by touching and holding an empty area of Home and tapping **Settings**, from the command palette,
 or from the **Settings** shortcut on the app icon in another launcher. Settings opens on its search
 field, which finds any setting and every edit-mode control, and shows whether a switch is on or off.
 **Finish setting up** stands above the groups only while something needs you: a setup that stopped, or

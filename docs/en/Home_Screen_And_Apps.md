@@ -13,7 +13,7 @@ pages, each holding app icons, folders and widgets on one grid. Swipe sideways a
 turn pages; the page numbers sit in the Dock beside the house, where a tap or a slide also turns
 them.
 
-**Hold an empty spot** on a Home page for its menu:
+**Touch and hold an empty area** of a Home page for its menu:
 
 - **Edit**: [edit mode](Edit_Mode.md), opened on this page.
 - **Widgets**: the widget picker, straight over Home. While Home is locked, **Unlock Home** stands
@@ -35,7 +35,7 @@ hidden.
 **Settings → Home → Lock Home layout** keeps icons, folders, widgets and pages where they are, so a
 stray touch cannot move them. Taps still open them. Trying to change something says "Home is locked".
 
-To change Home again, **hold an empty spot** and tap **Unlock Home**, or turn **Lock Home layout**
+To change Home again, **touch and hold an empty area** and tap **Unlock Home**, or turn **Lock Home layout**
 off.
 
 ## App icons and folders
@@ -59,7 +59,7 @@ The icon pack and icon size are on edit mode's Home card.
 ## App drawer
 <!-- asked: how do I open the app drawer | the app drawer won't swipe up | open app drawer -->
 
-Swipe up on an empty spot of Home for the drawer, or tap a Drawer item if you placed one in the
+Swipe up on an empty area of Home for the drawer, or tap a Drawer item if you placed one in the
 Dock. It is a sheet. By default the search field and an **Apps** and **Categories** switch share one
 capsule at its bottom, in thumb reach; the capsule folds to a small pill as you scroll, and the
 best match of a search sits nearest it. Turn **Bottom search bar** off and the switch and the

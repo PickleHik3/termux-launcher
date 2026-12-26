@@ -174,7 +174,7 @@ pills.
 <!-- asked: how do I see all my workspaces at once | I removed a card in overview by mistake | overview screen -->
 
 **Overview** shows the whole stack: a row for Home and for every Workspace, a card per window. Open
-it by tapping the Workspace number you are on, by pinching two fingers together on an empty part of
+it by tapping the Workspace number you are on, by pinching two fingers together on an empty area of
 Home, with the **Overview** button if your Dock has one, or with leader+`Tab`.
 
 - **Tap a card** to go there.
