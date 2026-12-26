@@ -359,7 +359,7 @@ longer on a charge.
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
 **X11 Display**, and installs what the one you choose needs. On Android 9 and older only
 **X11 Display** is available. Linux apps you install without it open on **Wayland Display** too on a
-new install with Android 13 or later (not on the Nix edition); an install from before 2.0.0-pre.14 keeps
+new install with Android 13 or later (not on the Nix and VAJ editions); an install from before 2.0.0-pre.14 keeps
 the display it had. Its last step offers the graphics benchmark, which installs the rest and
 finds out whether this works on your phone; on **Automatic** your apps use it from then on. You can
 also run it later: **Finish setting up**, at the top of Settings, keeps it for you. On Android 11 or
@@ -383,8 +383,9 @@ slowdown.
 <!-- asked: how do I find my installed Linux apps in the app drawer | my Linux app opened in a terminal instead of the display | Linux apps drawer -->
 
 The Linux apps installed in your prefix appear in the app drawer under **Linux apps**, beside your
-Android apps, with their own icons. Tapping one starts the display if it is not running, opens the
-app on it full size, and opens or brings up the display window. Nothing to type. **Display**, in
+Android apps, with their own icons. Tapping one on **Wayland Display** opens it in a window of its own.
+On **X11 Display** it starts the display if it is not running, opens the app on it full size, and opens
+or brings up the display window. Nothing to type. **Display**, in
 the same list, opens the bare display. They can be pinned and searched like any other app. `pkg install firefox`, and Firefox is in the
 drawer the next time you return to the launcher.
 

@@ -138,11 +138,9 @@ public class TermuxApplication extends Application {
             surfacePreferences.foldBarAppRows();
             // An upgrade's Linux apps keep opening as they did.
             surfacePreferences.pinLinuxAppsAlone(freshInstall);
-            // They keep their display too, and so does a new install where Wayland Display is not the default: an
-            // older Android, updated later, or an edition with no set-up to add what X11 apps need there.
-            surfacePreferences.pinLinuxDisplayBackend(!freshInstall
-                || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                || com.termux.app.x11.GuiAppsSetup.routesFor(AppEdition.of(getPackageName())).isEmpty());
+            // They keep their display too.
+            surfacePreferences.pinLinuxDisplayBackend(com.termux.app.wayland.LinuxDisplayBackend.keepsX11(
+                freshInstall, Build.VERSION.SDK_INT, AppEdition.of(getPackageName())));
             // An upgrade starts the Drawer's Bottom search bar from its default, once.
             surfacePreferences.forgetDrawerSearchBottom(freshInstall);
             // An upgrade keeps the drawer categories it had; a newer default is offered, not added.

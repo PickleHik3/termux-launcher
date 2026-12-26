@@ -1,10 +1,12 @@
 package com.termux.app.wayland;
 
 import android.content.Context;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.AppEdition;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -31,6 +33,15 @@ public enum LinuxDisplayBackend {
     public static LinuxDisplayBackend resolve(@Nullable String stored, boolean waylandBuilt) {
         if (!waylandBuilt || stored == null) return X11;
         return VALUE_WAYLAND.equals(stored.trim()) ? WAYLAND : X11;
+    }
+
+    /**
+     * Whether an install stays on X11 Display when it first starts: one from before Wayland Display was the default,
+     * an Android below 13 (updated later or not), and the Nix and VAJ editions, whose packages are not known to
+     * include the Xwayland that X11 apps need there.
+     */
+    public static boolean keepsX11(boolean freshInstall, int sdk, @NonNull AppEdition edition) {
+        return !freshInstall || sdk < Build.VERSION_CODES.TIRAMISU || edition != AppEdition.TERMUX;
     }
 
     /** The backend the user chose, in this build. */

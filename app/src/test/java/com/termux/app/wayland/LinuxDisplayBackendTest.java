@@ -1,6 +1,10 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.AppEdition;
 
 import org.junit.Test;
 
@@ -20,6 +24,16 @@ public class LinuxDisplayBackendTest {
         assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.resolve("", true));
         assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.resolve("Wayland2", true));
         assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.resolve(null, false));
+    }
+
+    @Test
+    public void onlyANewInstallOnAndroid13OfAnEditionWithXwaylandLeavesX11() {
+        assertFalse(LinuxDisplayBackend.keepsX11(true, 33, AppEdition.of("com.termux")));
+        assertFalse(LinuxDisplayBackend.keepsX11(true, 36, AppEdition.of("io.trmx.tl")));
+        assertTrue("an update", LinuxDisplayBackend.keepsX11(false, 36, AppEdition.of("com.termux")));
+        assertTrue("Android 12", LinuxDisplayBackend.keepsX11(true, 32, AppEdition.of("com.termux")));
+        assertTrue("Nix", LinuxDisplayBackend.keepsX11(true, 36, AppEdition.NIX));
+        assertTrue("VAJ", LinuxDisplayBackend.keepsX11(true, 36, AppEdition.VAJ));
     }
 
     private static final LinuxDisplayBackend X = LinuxDisplayBackend.X11;
