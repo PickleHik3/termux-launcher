@@ -52,7 +52,8 @@ for f in "${!tests[@]}"; do
     # and an abstract base stands for the classes that extend it.
     if grep -qE '^(public )?abstract class' "$f"; then
         mapfile -t runs < <(grep -rlE --include='*.java' "extends $(basename "$f" .java)\\b" -- */src/test/java || true)
-    elif [[ "$f" == *Test.java ]] || grep -q '@Test' "$f"; then  # its tests may all stand in its base
+    elif grep -qE '@(org\.junit\.)?Test\b' "$f" || { [[ "$f" == *Test.java ]] && grep -q ' extends ' "$f"; }; then
+        # The second kind has its tests in its base, or is JUnit 3 as the terminal's are.
         runs=("$f")
     else
         continue
