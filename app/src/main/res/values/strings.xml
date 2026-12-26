@@ -2389,13 +2389,11 @@
     <string name="tool_wall_display">Go to Display</string>
     <string name="tool_wall_assistant">Go to Assistant</string>
     <string name="tool_wall_go">Go to place</string>
-    <string name="tool_mouse_toggle">Mouse mode</string>
+    <string name="tool_mouse_toggle">Trackpad</string>
     <!-- The size in cells a pane drag will give its panes (ADR 0019): a divider's two panes, top/left first; a floating pane. -->
-    <string name="extra_key_readout_mouse_mode_on">Mouse mode on</string>
-    <string name="extra_key_readout_mouse_mode_off">Mouse mode off</string>
     <!-- The display touchpad's two buttons, read by a screen reader. The mode button's state is
          the keyboard mode (GLOSSARY: Keyboard mode), the same value the Layout editor shows. -->
-    <string name="display_touchpad_exit_description">Leave mouse mode</string>
+    <string name="display_touchpad_exit_description">Close the touchpad</string>
     <string name="display_touchpad_keyboard_mode_description">Keyboard mode</string>
     <string name="display_touchpad_keyboard_mode_overlay">Overlay</string>
     <string name="display_touchpad_keyboard_mode_resize">Resize</string>
@@ -2586,7 +2584,7 @@
     <string name="tool_desc_wall_display">Show the Linux display.</string>
     <string name="tool_desc_wall_assistant">Show the Assistant page, adding it when the wall has none.</string>
     <string name="tool_desc_wall_go">Show a chosen place, or the one to the left or right.</string>
-    <string name="tool_desc_mouse_toggle">Touches become mouse clicks in the terminal, and a touchpad takes the keyboard\'s place on the display.</string>
+    <string name="tool_desc_mouse_toggle">Moves a mouse pointer over your panes with one finger. On the display, a touchpad takes the keyboard\'s place.</string>
     <string name="tool_desc_window_new">Open a new window with a fresh shell.</string>
     <string name="tool_desc_window_next">Go to the next window, or the next app on the display.</string>
     <string name="tool_desc_window_previous">Go to the previous window, or the previous app on the display.</string>
@@ -2957,7 +2955,7 @@
     <string name="help_topic_scale_reveal">Start the display to see the rail.</string>
     <string name="help_topic_touchpad_purpose">The touchpad moves the pointer on the display.</string>
     <string name="help_topic_touchpad_action">One finger moves and taps, two fingers scroll, three fingers switch windows.</string>
-    <string name="help_topic_touchpad_reveal">Turn Mouse mode on to see the touchpad.</string>
+    <string name="help_topic_touchpad_reveal">Run Trackpad from the command palette to see the touchpad.</string>
     <string name="help_topic_widget_purpose">A widget shows information from an app right on Home.</string>
     <string name="help_topic_widget_action">Hold it to move or resize it.</string>
     <string name="help_topic_widget_reveal">Hold an empty spot on Home, then tap Widgets.</string>
@@ -3032,13 +3030,13 @@
     <string name="help_topic_copy_step2">Long-press an empty spot and tap Paste to put it back. A copied picture pastes as the path to a saved copy.</string>
     <string name="help_topic_copy_step3">Swipe up with one finger to scroll back through older output.</string>
     <string name="help_topic_copy_aliases">copy, paste, clipboard, select, selection, scroll, scrollback, picture, image, screenshot</string>
-    <string name="help_topic_mouse_title">Touch and mouse mode</string>
-    <string name="help_topic_mouse_summary">Touch scrolls the terminal; mouse mode sends your taps to the program instead.</string>
-    <string name="help_topic_mouse_step1">In a full-screen program such as htop or nvim, hold on the text and your finger is the mouse: lift to click, drag to drag.</string>
-    <string name="help_topic_mouse_step2">Drag a border inside the program, such as one between two panes, to resize it.</string>
-    <string name="help_topic_mouse_action">Run Mouse mode from the command palette, or tap its button if your Dock has one.</string>
-    <string name="help_topic_mouse_back">Do the same again to go back to scrolling.</string>
-    <string name="help_topic_mouse_aliases">mouse, mouse mode, touch, pointer, click, tap, dock button</string>
+    <string name="help_topic_mouse_title">Touch and Trackpad</string>
+    <string name="help_topic_mouse_summary">Touch scrolls the terminal; Trackpad gives you a mouse pointer instead.</string>
+    <string name="help_topic_mouse_step1">Without it, hold on the text in a full-screen program such as htop or nvim and your finger is the mouse: lift to click, drag to drag.</string>
+    <string name="help_topic_mouse_step2">Hold a border inside the program, such as one between two panes, then drag it to resize.</string>
+    <string name="help_topic_mouse_action">Run Trackpad from the command palette, or tap its button if your Dock has one.</string>
+    <string name="help_topic_mouse_back">Run Trackpad again, or press Esc twice, to go back to touch.</string>
+    <string name="help_topic_mouse_aliases">mouse, mouse mode, trackpad, touch, pointer, click, tap, dock button</string>
     <string name="help_topic_size_title">Text size</string>
     <string name="help_topic_size_summary">Each pane can show larger or smaller terminal text.</string>
     <string name="help_topic_size_action">Pinch inside a pane, or press Ctrl with + or −, to change that pane\'s text size.</string>
@@ -3262,8 +3260,8 @@
     <string name="help_term_keys_definition">Keys you add to the Dock as buttons.</string>
     <string name="help_term_palette_title">Command palette</string>
     <string name="help_term_palette_definition">One search for your apps, actions, contacts and open windows.</string>
-    <string name="help_term_mouse_title">Mouse mode</string>
-    <string name="help_term_mouse_definition">Sends your touches to the program as mouse input. In the display window it opens the touchpad.</string>
+    <string name="help_term_mouse_title">Trackpad</string>
+    <string name="help_term_mouse_definition">Moves a mouse pointer over your panes with one finger. In the display window, the command opens a touchpad instead.</string>
     <string name="help_term_editors_title">Edit mode</string>
     <string name="help_term_editors_definition">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>

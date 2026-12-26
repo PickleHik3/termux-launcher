@@ -91,6 +91,13 @@ public class DockCueTest {
         view.draw(new Canvas(Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888)));
     }
 
+    @Test public void aButtonHoldingTheTrackpadActionShowsTheMode() {
+        DockAct act = DockAct.action("mouse.toggle");
+        assertEquals(Boolean.FALSE, view.cues().on(act));
+        view.setModes(modes(HERE, true, true, true));
+        assertEquals(Boolean.TRUE, view.cues().on(act));
+    }
+
     @Test public void eachWayOfAModePlaysOnceEver() {
         view.setModes(modes(HERE, false, true, false));
         assertEquals(Mode.FIT_PANES, view.cues().playing());

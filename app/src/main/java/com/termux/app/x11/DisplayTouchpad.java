@@ -29,7 +29,6 @@ public final class DisplayTouchpad {
         @Nullable <T extends View> T findView(int id);
         /** A new pad over the pointer sink, dressed in the overlay's colours. */
         @NonNull DisplayTouchpadView newTouchpad(@NonNull DisplayTouchpadView.PointerSink sink);
-        void setTouchMouseMode(boolean mouseMode);
         void setMouseMode(boolean enabled);
         void claimDrawerRaisedKeyboard();
         void hideClipboardPanel();
@@ -52,6 +51,8 @@ public final class DisplayTouchpad {
     private boolean mKeysForTyping;
     /** The pad comes back after that typing, unless a field of the display's took the focus since. */
     private boolean mPadAfterTyping;
+    /** Whether the pad's frame was down when a layer asked for keys to type on. */
+    private boolean mFrameDownBeforeTyping;
     /** Set while the frame the touchpad stands in is being raised or lowered for the pad's sake. */
     private boolean mRaisingDisplayFrameKeyboard;
 
@@ -72,11 +73,30 @@ public final class DisplayTouchpad {
     /**
      * True while mouse mode's touchpad owns the keyboard frame: the frame then holds the pad or a
      * keyboard parked in front of it, and every request for the keyboard swaps the two instead of
-     * putting the frame away. Off the Display place, and with no display running, mouse mode is
-     * the terminal's alone and the keyboard is nobody's but the user's.
+     * putting the frame away. Off the Display place, and with no display running, the keyboard is
+     * nobody's but the user's.
      */
     public boolean isDisplayTouchpadFrame() {
-        return mHost.frameContent().isMouseMode() && mHost.isDisplayWindowInFront() && mDisplayServer.isRunning()
+        return mHost.frameContent().isMouseMode() && canStand();
+    }
+
+    /**
+     * The Trackpad action: the pad comes or goes, or comes back from behind a keyboard that took
+     * the frame for a text field (there it is not mouse mode the user is turning off). False where
+     * no pad can stand, and the action is the Workspace's.
+     */
+    public boolean onMouseKey() {
+        if (!canStand()) return false;
+        // On but pulled down by its handle: it comes back up, rather than going off unseen.
+        if (mHost.frameContent().content() == DisplayFrameContentPolicy.Content.PAD
+            && !mHost.inAppKeyboard().isHeadingUp()) syncDisplayTouchpad();
+        else applyDisplayFrameDecision(mHost.frameContent().onMouseKey());
+        return true;
+    }
+
+    /** Whether the pad has a running display in front to point in and a keyboard frame to stand in. */
+    private boolean canStand() {
+        return mHost.isDisplayWindowInFront() && mDisplayServer.isRunning()
             && mHost.inAppKeyboard() != null && mHost.findView(R.id.inapp_keyboard_view_host) != null;
     }
 
@@ -127,6 +147,7 @@ public final class DisplayTouchpad {
                 || mHost.inAppKeyboard().yieldsToHardwareKeyboard()) return false;
         mKeysForTyping = true;
         mPadAfterTyping = true;
+        mFrameDownBeforeTyping = !mHost.inAppKeyboard().isHeadingUp();
         applyDisplayFrameDecision(mHost.frameContent().onTextFocus(true));
         return true;
     }
@@ -142,11 +163,13 @@ public final class DisplayTouchpad {
         mKeysForTyping = false;
         if (mPadAfterTyping && isDisplayTouchpadFrame())
             applyDisplayFrameDecision(mHost.frameContent().onTextFocus(false));
+        // A pad you had pulled down is put away again with the keys the layer raised in its frame.
+        if (mFrameDownBeforeTyping) lowerDisplayFrameKeyboard();
     }
 
     /**
-     * Apply one of the content policy's decisions: the panes hear about mouse mode, the frame is
-     * re-synced to what it now holds, and only then is the text-focus policy told what the user
+     * Apply one of the content policy's decisions: the frame is re-synced to what
+     * it now holds, and only then is the text-focus policy told what the user
      * meant — the sync itself raises and lowers keyboards, and none of that is the user's doing.
      */
     public void applyDisplayFrameDecision(
@@ -154,7 +177,6 @@ public final class DisplayTouchpad {
         if (!decision.taken) return;
         // Asked for by you, one way or the other: no longer the layer's to put back.
         if (decision.intent != DisplayFrameContentPolicy.Intent.NONE) mKeysForTyping = false;
-        mHost.setTouchMouseMode(decision.mouseMode());
         syncDisplayTouchpad();
         // Mouse mode ending is its raiser's end, whatever the frame held (the keys in front for a
         // text field included): what it raised goes down, a keyboard you had or claimed stays.
@@ -218,8 +240,9 @@ public final class DisplayTouchpad {
         // panel away first, so the two never stack.
         if (wanted) mHost.hideClipboardPanel();
         // The keyboard is the frame both contents stand in: it has to be up for either to have a
-        // size, and it stays up across a swap so the X screen is never resized to make room.
-        if (ours && !mHost.inAppKeyboard().isVisible()) {
+        // size, and it stays up across a swap so the X screen is never resized to make room. One
+        // sliding away (the palette's, as the action runs) is turned round.
+        if (ours && (!mHost.inAppKeyboard().isVisible() || mHost.inAppKeyboard().isGoingDown())) {
             raiseDisplayFrameKeyboard();
             mHost.frameContent().onFrameRaisedForPad();
         }

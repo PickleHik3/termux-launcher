@@ -3526,7 +3526,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Whether tile {@code paneId} of the Workspace in front is a terminal that gives a sideways
      * drag away ({@link com.termux.app.terminal.TerminalBodySwipe#yieldsSideways}): no selection, no
-     * program tracking the mouse or asking for touch reports, not in mouse mode. A Linux app's
+     * program tracking the mouse or asking for touch reports. A Linux app's
      * pane, the Display and the Assistant keep their own swipes.
      */
     @Override
@@ -3540,7 +3540,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         com.termux.terminal.TerminalEmulator emulator = view.mEmulator;
         return com.termux.app.terminal.TerminalBodySwipe.yieldsSideways(false, view.isSelectingText(),
             emulator != null && emulator.isMouseTrackingActive(),
-            emulator != null && emulator.isTouchReportsMode(), view.isTouchMouseMode());
+            emulator != null && emulator.isTouchReportsMode());
     }
 
     @Override

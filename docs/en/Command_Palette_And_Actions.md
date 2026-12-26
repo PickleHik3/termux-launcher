@@ -60,7 +60,8 @@ Besides the actions, the palette has three sections of its own:
 <!-- asked: how do I add a widget from home | my open windows are missing from the list | add widget -->
 
 On Home the palette adds a **Home** section with **Add widget**. Actions that work on a terminal
-pane (its text, splits, clipboard and mouse mode) show only while a terminal is in front.
+pane (its text, splits and clipboard) show only while a terminal is in front, and **Trackpad** in any
+Workspace.
 
 **Windows** lists every open window by name, each with its Workspace. Pick one to go to it.
 
@@ -181,7 +182,7 @@ and the session actions are gone; a key naming one does nothing.
 ### Keyboard
 <!-- asked: how do I show the on screen keyboard | the keyboard will not hide when I tap away | show keyboard -->
 
-Most of these need the built-in keyboard; **Keyboard on/off**, **Dictation** and **Mouse mode** do
+Most of these need the built-in keyboard; **Keyboard on/off**, **Dictation** and **Trackpad** do
 not.
 
 | Id | Title | Arguments | Default shortcut |
@@ -195,7 +196,7 @@ not.
 | `keyboard.cycle_layout` | Cycle keyboard layout | `direction`: `forward` (default), `backward` |  |
 | `keyboard.select_layout` | Switch keyboard layout | `layout`: a layout id such as `latn_dvorak`, or `main` for your `layout.xml` (required) |  |
 | `voice.dictate` | Dictation |  |  |
-| `mouse.toggle` | Mouse mode |  |  |
+| `mouse.toggle` | Trackpad |  |  |
 
 ### Wall
 <!-- asked: how do I go to the display page | I cannot open the assistant from search | go to terminal -->

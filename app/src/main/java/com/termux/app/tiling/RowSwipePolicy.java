@@ -14,8 +14,8 @@ import com.termux.app.terminal.TerminalBodySwipe;
  * is asked as the claimed finger lifts: which way the row steps, or not at all. The terminal keeps
  * everything else: a tap, a vertical scroll (the angle), the long press and the selection it
  * starts (a still finger past the long-press time), a pinch (a second finger), and every drag while
- * the program tracks the mouse or asks for touch reports, or the pane is in mouse mode (the
- * caller asks {@link TerminalBodySwipe#yieldsSideways} as the finger lands and again at the claim).
+ * the program tracks the mouse or asks for touch reports (the caller asks
+ * {@link TerminalBodySwipe#yieldsSideways} as the finger lands and again at the claim).
  * A drag on a gap resizes and never reaches here, and Android's back gesture takes its own edge
  * before the pane sees it.
  */

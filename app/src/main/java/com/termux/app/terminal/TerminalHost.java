@@ -555,9 +555,8 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     void showExtraKeysRowEditor();
 
-    /** Flip mouse mode; returns the new state. */
-
-    boolean toggleMouseMode();
+    /** The Trackpad action, on or off; whether it is on now, null where there is nothing to turn on (Home). */
+    @Nullable Boolean toggleMouseMode();
 
     /**
      * The keyboard key while mouse mode's touchpad holds the keyboard frame on the Display place:

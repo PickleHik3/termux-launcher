@@ -18,7 +18,7 @@ This page moved. Its content is now on these pages:
 - [Command palette and actions](Command_Palette_And_Actions.md): the command palette, on Home and
   in the Terminal.
 - [The Linux display](X11_Display.md): Linux apps and desktops in a display window.
-- [Touch, links and clipboard](Touch_Links_And_Clipboard.md): touch as a mouse, mouse mode and
+- [Touch, links and clipboard](Touch_Links_And_Clipboard.md): touch as a mouse, Trackpad and
   clipboard history.
 - [Config files](Config_Files.md): the files under `~/.termux` and how programs detect the
   terminal.
