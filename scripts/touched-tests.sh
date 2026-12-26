@@ -44,9 +44,14 @@ fi
 
 classes=()
 for f in "${!tests[@]}"; do
-    # Helpers without tests would make Gradle fail the filter: keep files that hold a @Test.
+    # A class that runs no test itself matches no filter, which fails the run: a helper is left out,
+    # and an abstract base stands for the classes that extend it.
     grep -q '@Test' "$f" || continue
-    c="${f#*/src/test/java/}"; c="${c%.java}"; classes+=("${c//\//.}")
+    runs=("$f")
+    if grep -qE '^(public )?abstract class' "$f"; then
+        mapfile -t runs < <(grep -rlE --include='*.java' "extends $(basename "$f" .java)\\b" -- */src/test/java || true)
+    fi
+    for r in "${runs[@]}"; do c="${r#*/src/test/java/}"; c="${c%.java}"; classes+=("${c//\//.}"); done
 done
 [ "${#classes[@]}" -gt 0 ] || nothing
 # A package with more than PACK picked classes is named whole, unless it is shallow (a filter

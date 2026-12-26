@@ -2,7 +2,8 @@
 # The contract tests: the source scans, generated docs and registry invariants that a change in any
 # package can break (an import cycle, a new overlay, a declaration without phrases or an upgrade
 # fate, a stale settings corpus). Run them before every handoff and every merge; a scoped test run
-# alone misses them. scripts/check-translations.py runs with them.
+# alone misses them. scripts/check-translations.py runs with them, and after a changed text its list of
+# translations that stayed and places that still say the old words: read it, it fails nothing.
 #
 #   scripts/contract-tests.sh [--regenerate] [--build] [PATTERN...]
 #
@@ -113,12 +114,16 @@ print('\n'.join(unused), end='\n' if unused else '')
 if any(n.endswith(('SettingsCorpusTest', 'SettingsReferenceTest')) for n in bad):
     print('hint: scripts/contract-tests.sh --regenerate, then commit the corpus and reference')
 PY
-grep -a -m3 -E 'error:|What went wrong' "$LOG" || true
+grep -a -m3 -E 'error:|What went wrong|^gradle-slot: FAILED' "$LOG" || true
 python3 -I scripts/check-translations.py || [ "$code" != 0 ] || code=1
 # A head that no longer merges is reviewed twice: before main is merged into it and after.
 if [ "$build" = 0 ] && main=$(git config claude.mainBranch); then
     clash=$(git merge-tree --write-tree --name-only --no-messages HEAD "$main" 2> /dev/null) ||
         sed "1d; s/^/conflicts with $main, merge it in before a review: /" <<< "$clash"
+fi
+# For the branch's author to read; it fails nothing. The merge gate's own run (SHARE_BUILD) leaves it out.
+if [ -z "${SHARE_BUILD:-}" ] && main=$(git config claude.mainBranch); then
+    python3 -I scripts/check-translations.py --since "$main"
 fi
 echo "contract tests exit=$code (log $LOG)"
 exit $code

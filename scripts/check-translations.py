@@ -5,11 +5,16 @@ A text the app uses must be in every language, with the same placeholders, the p
 language needs, and as many items in an array. A translation of a text that is gone is reported
 too. Texts nothing refers to are skipped, as are ones without a word in them ("%1$d%%").
 
-    scripts/check-translations.py        prints each problem, exits 1 if there is any
+    scripts/check-translations.py               prints each problem, exits 1 if there is any
+    scripts/check-translations.py --since REF   lists what the changes since REF may have left behind
 
-It cannot see that an English text changed and its translation did not: change them together.
+The list is for reading, not a pass or a fail: English texts whose words changed while a translation
+stayed as it was, and places in the code, the guide and the agents' docs that still say a text's old
+words. Old words of three words or fewer turn up everywhere, so those are looked for only where they are
+marked as a label (**Skip**, "Skip", `Skip`, Settings › Skip); an unmarked one is yours to find.
 """
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -25,6 +30,9 @@ LANGUAGES = {
     "de": {"one", "other"},
 }
 KINDS = ("string", "plurals", "string-array")
+# Where the app's own words are quoted. Not project-docs, docs/adr and docs/research: records keep the words of their day.
+QUOTING = ("docs/en", "docs/agents", "scripts", "*.md", "app/src/main/assets", ":(glob)*/src/main/java/**",
+           ":!project-docs", ":!docs/adr", ":!docs/research")
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-.\d]*[a-zA-Z]|%%")
 REFERENCE = re.compile(r"@(?:\w+:)?string/[\w.]+")
 USE = re.compile(r"(?:R\.(?:string|plurals|array)\.|@(?:\w+:)?(?:string|plurals|array)/)([\w.]+)")
@@ -105,7 +113,86 @@ def problems_in(kind, english, translated, forms):
             yield "a straight quote or apostrophe needs a backslash"
 
 
+def git(*args):
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True).stdout
+
+
+def texts_at(ref, paths):
+    """{(kind, name): its words} of the texts in these files, at a commit or (None) as they are now."""
+    out = {}
+    for path in paths:
+        try:
+            xml = git("show", f"{ref}:{path}") if ref else (ROOT / path).read_text()
+            root = ET.fromstring(xml)
+        except (ET.ParseError, OSError):  # not there on this side
+            continue
+        for e in root:
+            if e.tag in KINDS and e.get("translatable") != "false":
+                words = [text(i) for i in e] if len(e) and e.tag != "string" else [text(e)]
+                out[(e.tag, e.get("name"))] = [re.sub(r"\\(['\"@?])", r"\1", w).strip() for w in words]
+    return out
+
+
+def bare(words):
+    """What was said, without case, hyphens and punctuation: a change of those needs no new translation."""
+    return [re.sub(r"[^\w%]+", " ", w).strip().lower() for w in words]
+
+
+def old_words_pattern(old):
+    """Finds these words where they stand for the text, or None for a text too short to look for."""
+    words = re.escape(old)
+    if len(old.split()) > 3:
+        return re.compile(rf"\b{words}(?!\w)", re.I)
+    if not re.search(r"[A-Za-z]{3}", old):
+        return None
+    return re.compile(rf"\*\*{words}\*\*|[\"“`]{words}[\"”`]|[›>] {words}(?!\w)|(?<!\w){words} [›>]")
+
+
+def left_behind(ref):
+    base = git("merge-base", ref, "HEAD").strip()
+    if not base:
+        print(f"wording: no commit in common with {ref}")
+        return
+    changed, said_now, kept = {}, set(), []
+    for module in MODULES:
+        folder = f"{module}/src/main/res/values"
+        paths = git("diff", "--name-only", base, "--", folder).split()
+        if not paths:
+            continue
+        before, after = texts_at(base, paths), texts_at(None, paths)
+        differ = {key: words for key, words in before.items() if after.get(key) != words}
+        changed.update(differ)
+        everywhere = [p.relative_to(ROOT).as_posix() for p in (ROOT / folder).glob("*.xml")]
+        said_now.update(w for words in texts_at(None, everywhere).values() for w in words)
+        reworded = {key for key in differ if key in after and bare(differ[key]) != bare(after[key])}
+        languages = {key: [] for key in reworded}
+        for language in LANGUAGES:
+            files = [p.replace("/values/", f"/values-{language}/") for p in paths]
+            was, stayed = texts_at(base, files), texts_at(None, files)
+            for key in reworded & was.keys():
+                if was[key] == stayed.get(key):
+                    languages[key].append(language)
+        kept += [f"  {key[1]} ({' '.join(ls)}): {differ[key][0][:70]!r} is now {after[key][0][:70]!r}"
+                 for key, ls in sorted(languages.items()) if ls]
+    if kept:
+        print("wording: the English changed and these translations did not; still right?", *kept, sep="\n")
+
+    old = {w.rstrip(".…"): key[1] for key, words in changed.items() for w in words if w not in said_now}
+    find = {w: p for w in old if (p := old_words_pattern(w))}
+    stand = []
+    if find:
+        wanted = "|".join(re.escape(w) for w in find)  # one pattern: git takes seconds for many
+        lines = git("grep", "-nIiP", "--untracked", wanted, "--", *QUOTING).split("\n")
+        for path, n, said in (line.split(":", 2) for line in lines if line):
+            stand += [f"  {path}:{n}: {m[0]!r} ({old[w]})" for w, p in find.items() if (m := p.search(said))]
+    if stand:
+        print("wording: these places still say a text's old words", *stand, sep="\n")
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--since":
+        left_behind(sys.argv[2])
+        return 0
     used = used_names()
     count = 0
     for module in MODULES:
