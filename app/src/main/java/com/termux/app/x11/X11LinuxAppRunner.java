@@ -833,7 +833,7 @@ public final class X11LinuxAppRunner {
                 // A desktop without Xwayland cannot open at all and says so on every tap
                 // (launchDesktopOnWayland); an app may still open as a Wayland client.
                 if (!app.session && xDisplay == null && WaylandAppRunner.xwaylandBinary() == null) {
-                    noticeXwaylandOnce();
+                    noticeXwaylandOnce(app);
                 }
                 if (app.session) launchDesktopOnWayland(app, waylandDisplay, xDisplay);
                 else launchOnWayland(app, waylandDisplay, xDisplay);
@@ -1201,14 +1201,23 @@ public final class X11LinuxAppRunner {
     private static final java.util.concurrent.atomic.AtomicBoolean XWAYLAND_NOTICED =
         new java.util.concurrent.atomic.AtomicBoolean();
 
+    /** The app whose opening has just shown {@link #offerXwayland}, until it stays open or fails. Main thread. */
+    @Nullable private String xwaylandToldFor;
+
     /**
-     * One notice per launcher process when an app or desktop opens under Wayland Display with no
-     * Xwayland: its tap runs Install what's missing, which brings it.
+     * One notice per launcher process when an app opens under Wayland Display with no Xwayland, whether
+     * it needs one or not. An app that then fails is told on every open ({@link Watch#resolve}).
      */
-    private void noticeXwaylandOnce() {
+    private void noticeXwaylandOnce(@NonNull LinuxAppCatalog.LinuxApp app) {
         if (!XWAYLAND_NOTICED.compareAndSet(false, true)) return;
+        xwaylandToldFor = app.id;
+        offerXwayland();
+    }
+
+    /** X11 apps need Xwayland under Wayland Display: a notice whose tap runs Install what's missing. */
+    private void offerXwayland() {
         offerMissing(com.termux.R.string.linux_xwayland_missing_title,
-            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_xwayland_missing_tap_sub,
+            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_desktop_xwayland_missing_tap_sub,
             com.termux.R.string.linux_missing_nothing);
     }
 
@@ -1622,14 +1631,17 @@ public final class X11LinuxAppRunner {
          *       {@code env} — nothing about the app or the device changed in the last few seconds,
          *       so there is nothing left to probe again.</li>
          *   <li>quick failure, flagged: the flag is not helping (or never did for a remembered app),
-         *       so forget it and tell the user, the same way a display that never came up does.</li>
+         *       so forget it and tell the user, the same way a display that never came up does. An
+         *       app that had no X display, with Xwayland not installed, is told that instead.</li>
          * </ul>
          */
         private void resolve(boolean quickFailure) {
             if (decided) return;
             decided = true;
             handler.removeCallbacks(timeout);
+            boolean told = app.id.equals(xwaylandToldFor);
             if (!quickFailure) {
+                if (told) xwaylandToldFor = null;
                 if (noSandbox) sandboxStore.remember(app.id);
                 return;
             }
@@ -1643,7 +1655,11 @@ public final class X11LinuxAppRunner {
             }
             if (noSandbox) {
                 sandboxStore.forget(app.id);
-                notice(context.getString(com.termux.R.string.termux_x11_app_launch_failed));
+                if (told) xwaylandToldFor = null;
+                // Under Wayland Display with no Xwayland there was no X display to give the app.
+                if (!display.isEmpty() || WaylandAppRunner.xwaylandBinary() != null)
+                    notice(context.getString(com.termux.R.string.termux_x11_app_launch_failed));
+                else if (!told) offerXwayland();
                 return;
             }
             Logger.logInfo(LOG_TAG, "Retrying " + app.id + " on the display with --no-sandbox");

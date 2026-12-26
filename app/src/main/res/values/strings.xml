@@ -428,7 +428,6 @@
     <string name="sound_add_on_downloading">Downloading a sound fix for Linux apps</string>
     <string name="linux_xwayland_missing_title">X11 apps need one more part</string>
     <string name="linux_xwayland_missing_sub">Run Linux apps set-up to open this app under Wayland Display.</string>
-    <string name="linux_xwayland_missing_tap_sub">Tap to install it so this app opens under Wayland Display.</string>
     <string name="linux_missing_nothing">Nothing is missing now.</string>
     <!-- After Linux apps open in changes, when that display lacks pieces set-up did not install. -->
     <string name="linux_display_switch_missing_wayland_title">Wayland Display needs a few more pieces</string>

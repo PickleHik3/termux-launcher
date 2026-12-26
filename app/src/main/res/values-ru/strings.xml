@@ -385,7 +385,6 @@
     <string name="sound_add_on_downloading">Загружается исправление звука для Linux</string>
     <string name="linux_xwayland_missing_title">Приложениям X11 нужен ещё один компонент</string>
     <string name="linux_xwayland_missing_sub">Запустите настройку приложений Linux, чтобы открыть это приложение в Wayland Display.</string>
-    <string name="linux_xwayland_missing_tap_sub">Нажмите, чтобы установить его и открыть это приложение в Wayland Display.</string>
     <string name="linux_missing_nothing">Теперь всё на месте.</string>
     <string name="linux_display_switch_missing_wayland_title">Для Wayland Display не хватает нескольких компонентов</string>
     <string name="linux_display_switch_missing_x11_title">Для X11 Display не хватает нескольких компонентов</string>

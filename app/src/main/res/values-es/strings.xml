@@ -383,7 +383,6 @@
     <string name="sound_add_on_downloading">Descargando una mejora de sonido para Linux</string>
     <string name="linux_xwayland_missing_title">Las apps X11 necesitan una parte más</string>
     <string name="linux_xwayland_missing_sub">Vuelve a configurar las apps de Linux para abrir esta app con Wayland Display.</string>
-    <string name="linux_xwayland_missing_tap_sub">Toca para instalarla y abrir esta app con Wayland Display.</string>
     <string name="linux_missing_nothing">Ya no falta nada.</string>
     <string name="linux_display_switch_missing_wayland_title">Wayland Display necesita algunas piezas más</string>
     <string name="linux_display_switch_missing_x11_title">X11 Display necesita algunas piezas más</string>
