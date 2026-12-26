@@ -73,10 +73,10 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         void addWindow(long id, boolean goTo, @Nullable String appId, @Nullable String name);
         /**
          * Window {@code id}, whose app the user opened before they went elsewhere: it takes the tile
-         * {@link #addWindow} would give it, and the place in front stays. True when that tile is out
-         * of sight.
+         * {@link #addWindow} would give it, and the place in front stays. {@code outOfSight} runs when
+         * that tile is not in it.
          */
-        boolean addWindowAside(long id, @Nullable String appId, @Nullable String name);
+        void addWindowAside(long id, @Nullable String appId, @Nullable String name, @NonNull Runnable outOfSight);
         /** How many times the place in front has changed. */
         int moves();
         /** Window {@code id} is gone, and its tile with it. */
@@ -185,8 +185,6 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         int height;
         /** When it opened while the launcher was up (uptime ms); 0 for one that was open before. */
         long openedAt;
-        /** {@link Host#moves} as it opened with the user there; -1 when it opened out of their sight. */
-        int openedMoves = -1;
         /** A window of its own that no tile shows now: just opened, or its tile is out of sight. */
         boolean inRow;
         /** A tile shows it, in {@link #paneFrame}. */
@@ -908,14 +906,16 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
     }
 
     /**
-     * An app asked for its window. Some ask several times as they start (Firefox): the window was
-     * shown as it opened, and a user who has left it since, or was not there, is not taken back.
+     * An app asked for its window. Some ask several times as they start (Firefox), for a window that
+     * was shown as it opened, or opened aside: such a request says nothing new, and would take back
+     * a user who has left it since.
      */
     private void activationAsked(long id) {
         Win w = windows.get(id);
-        if (w != null && w.openedAt > 0L && w.openedMoves != host.moves()
-            && LinuxOpenings.isOpening(w.openedAt, SystemClock.uptimeMillis())) {
-            Log.i(LOG_TAG, "Linux window " + id + " asks to come in front as it starts; the user went elsewhere");
+        Win parent = w == null || w.parentId == 0 ? null : windows.get(w.parentId);
+        if (parent != null) w = parent;
+        if (w != null && w.openedAt > 0L && LinuxOpenings.isOpening(w.openedAt, SystemClock.uptimeMillis())) {
+            Log.i(LOG_TAG, "Linux window " + id + " asks to come in front as it starts: left where it is");
             return;
         }
         showWindow(id);
@@ -1103,6 +1103,7 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
         // A window that was open before this launcher registered gets its place back without the
         // desktop moving to it; one that opens now is gone to, however soon after the host started.
         boolean replayed = LinuxWindowRow.replayed(flags);
+        if (!replayed) w.openedAt = SystemClock.uptimeMillis();
         w.inRow = true;
         windowsChanged();
         Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens" + (replayed ? ", replayed" : ""));
@@ -1128,23 +1129,20 @@ public final class LinuxWindowsController implements WallLinux, WaylandAppRunner
             });
             return;
         }
-        w.openedAt = SystemClock.uptimeMillis();
-        if (openings.wentOn(app, host.moves(), w.openedAt)) {
-            App named = appOf(w.id);
-            if (host.addWindowAside(w.id, named == null ? null : named.appId, named == null ? null : named.label)) {
-                attention.set((int) w.id, PaneAttention.Cause.URGENT, true);
-                String name = openings.nameOf(app);
-                AppNotice.undoable(context,
-                    context.getString(R.string.linux_window_opened_title, name == null ? labelOf(w) : name),
-                    context.getString(R.string.linux_window_opened_hint), () -> showWindow(w.id),
-                    AppNoticeHostView.HOLD_LONG_MS, R.drawable.ic_ms_open_in_new);
-                return;
-            }
-        } else {
+        int before = host.moves();
+        if (!openings.wentOn(app, before, SystemClock.uptimeMillis())) {
             addWindow(w.id, true);
+            openings.movedBy(before, host.moves());
+            return;
         }
-        w.openedMoves = host.moves();
-        openings.tookThere(app, w.openedMoves);
+        String tapped = openings.nameOf(app);
+        String name = tapped == null ? labelOf(w) : tapped;
+        host.addWindowAside(w.id, w.appId, labelOf(w), () -> {
+            attention.set((int) w.id, PaneAttention.Cause.URGENT, true);
+            AppNotice.undoable(context, context.getString(R.string.linux_window_opened_title, name),
+                context.getString(R.string.linux_window_opened_hint), () -> showWindow(w.id),
+                AppNoticeHostView.HOLD_LONG_MS, R.drawable.ic_ms_open_in_new);
+        });
     }
 
     /**

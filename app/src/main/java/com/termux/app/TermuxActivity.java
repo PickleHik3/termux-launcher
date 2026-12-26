@@ -23357,8 +23357,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void addWindow(long id, boolean goTo, @Nullable String appId, @Nullable String name) {
                     if (mTilingDesktop != null) mTilingDesktop.linuxWindowOpened(id, appId, name, !goTo);
                 }
-                @Override public boolean addWindowAside(long id, @Nullable String appId, @Nullable String name) {
-                    return mTilingDesktop != null && mTilingDesktop.linuxWindowOpenedAside(id, appId, name);
+                @Override public void addWindowAside(long id, @Nullable String appId, @Nullable String name, @NonNull Runnable outOfSight) {
+                    if (mTilingDesktop != null) mTilingDesktop.linuxWindowOpenedAside(id, appId, name, outOfSight);
                 }
                 @Override public int moves() { return mTilingDesktop == null ? 0 : mTilingDesktop.moves(); }
                 @Override public void removeWindow(long id) {

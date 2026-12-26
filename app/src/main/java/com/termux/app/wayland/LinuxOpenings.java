@@ -58,10 +58,11 @@ final class LinuxOpenings {
         return false;
     }
 
-    /** {@code app}'s window took the user to its place: the next window of its start may too. */
-    void tookThere(@Nullable String app, int moves) {
-        Opening opening = app == null ? null : openings.get(app);
-        if (opening != null) opening.moves = moves;
+    /** The launcher took the user to a window that opened: they have not left the other apps they wait for. */
+    void movedBy(int before, int now) {
+        for (Opening opening : openings.values()) {
+            if (opening.moves == before) opening.moves = now;
+        }
     }
 
     /** What the entry the user tapped is called; null when it was not opened from here. */

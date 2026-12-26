@@ -45,6 +45,8 @@ public class LinuxWindowsControllerOpeningTest {
     /** What the desktop was asked, in order. */
     private final List<String> asked = new ArrayList<>();
     private int moves;
+    /** The window fills a tile out of sight, as a saved Workspace's does, and nobody moves. */
+    private boolean fillsATileElsewhere;
 
     private static Object zero(Class<?> type) {
         return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
@@ -69,8 +71,8 @@ public class LinuxWindowsControllerOpeningTest {
                     case "iconLookup": return LinuxWindowIcons.Lookup.NONE;
                     case "pageHost": return com.termux.app.page.PageHost.NONE;
                     case "moves": return moves;
-                    case "addWindow": asked.add("open " + args[0]); moves++; return null;
-                    case "addWindowAside": asked.add("aside " + args[0]); return true;
+                    case "addWindow": asked.add("open " + args[0]); if (!fillsATileElsewhere) moves++; return null;
+                    case "addWindowAside": asked.add("aside " + args[0]); ((Runnable) args[3]).run(); return null;
                     case "goToWindow": asked.add("go to " + args[0]); moves++; return null;
                     default: return zero(method.getReturnType());
                 }
@@ -86,7 +88,11 @@ public class LinuxWindowsControllerOpeningTest {
     }
 
     private void windowOpens() throws Exception {
-        callback.onWindowCreated(ID, "New Tab", "firefox-default", PID, 0, 0L);
+        windowOpens(ID, PID);
+    }
+
+    private void windowOpens(long id, int pid) throws Exception {
+        callback.onWindowCreated(id, "New Tab", "firefox-default", pid, 0, 0L);
         idle();
     }
 
@@ -118,6 +124,23 @@ public class LinuxWindowsControllerOpeningTest {
         moves++;
         appAsksForItsWindow();
         assertEquals(Arrays.asList("open 1"), asked);
+    }
+
+    /** A saved Workspace opening at start, the user on Home: Firefox's own request pulled them to it. */
+    @Test public void aWindowThatFilledATileElsewhereTakesNobodyThere() throws Exception {
+        fillsATileElsewhere = true;
+        windowOpens();
+        appAsksForItsWindow();
+        assertEquals(Arrays.asList("open 1"), asked);
+    }
+
+    /** Both tapped, and waited for: going to the first is the launcher's doing. */
+    @Test public void aSecondAppTappedIsGoneToAfterTheFirst() throws Exception {
+        WaylandAppRunner.shared(app).processStarted("gimp", PID + 1);
+        controller.appOpening("gimp", "GIMP");
+        windowOpens();
+        windowOpens(2L, PID + 1);
+        assertEquals(Arrays.asList("open 1", "open 2"), asked);
     }
 
     /** It never came up from that tap; a shell starts it now, and its user waits for it. */

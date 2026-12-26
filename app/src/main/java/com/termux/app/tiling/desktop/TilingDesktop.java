@@ -2346,11 +2346,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * pane. A pane already shown here stays where it is.
      */
     public void linuxWindowOpened(long linuxId, @Nullable String appId, @Nullable String name, boolean replayed) {
-        linuxWindowOpened(linuxId, appId, name, replayed, false);
+        linuxWindowOpened(linuxId, appId, name, replayed, false, null);
     }
 
+    /** {@code aside}: what to run once it opened out of sight, the user having gone elsewhere; null to go to it. */
     private void linuxWindowOpened(long linuxId, @Nullable String appId, @Nullable String name, boolean replayed,
-                                   boolean deferred) {
+                                   boolean deferred, @Nullable Runnable aside) {
         if (mDestroyed || paneOfLinux(linuxId) != TilingStack.NO_PANE) return;
         if (replayed && !mLinuxSettled) {
             mReplayed.add(new LinuxWindowReturn.Running(linuxId, appId));
@@ -2363,7 +2364,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             String key = apps == null ? null : apps.claimRelaunched(linuxId);
             if (key == null && apps != null && !deferred) {
                 // The runner may hear of the pane just after this does: ask again after it.
-                mHandler.post(() -> linuxWindowOpened(linuxId, appId, name, replayed, true));
+                mHandler.post(() -> linuxWindowOpened(linuxId, appId, name, replayed, true, aside));
                 return;
             }
             if (key != null && slotRelaunched(mRelaunch.claim(appId, key), linuxId, name)) return;
@@ -2375,6 +2376,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             focusChanged();
             return;
         }
+        if (aside != null) {
+            long id = mStack.openAsWindowAside(spec);
+            mLinux.put(id, linuxId);
+            focusChanged();
+            if (!mStack.current().equals(mStack.placeOf(id))) aside.run();
+            return;
+        }
         // ADR 0055 §3: an empty Display place takes the app the user opens, full size; the next
         // ones are ordinary panes.
         if (openInDisplayPlace(spec, linuxId)) return;
@@ -2383,19 +2391,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * As {@link #linuxWindowOpened}, for a user who went elsewhere after they opened the app: its
-     * pane goes where it would have gone, and the place in front stays. True when it is out of sight.
+     * pane goes where it would have gone, and the place in front stays. {@code outOfSight} runs when
+     * the pane is not in it; an app of a saved Workspace fills its saved tile unannounced.
      */
-    public boolean linuxWindowOpenedAside(long linuxId, @Nullable String appId, @Nullable String name) {
-        if (mDestroyed || paneOfLinux(linuxId) != TilingStack.NO_PANE) return false;
-        if (!mRelaunch.isEmpty()) {
-            // A saved Workspace's app goes into its saved tile, wherever the user is.
-            linuxWindowOpened(linuxId, appId, name, false);
-            return false;
-        }
-        long id = mStack.openAsWindowAside(PaneSpec.linuxApp(appId == null ? "" : appId, name));
-        mLinux.put(id, linuxId);
-        focusChanged();
-        return !mStack.current().equals(mStack.placeOf(id));
+    public void linuxWindowOpenedAside(long linuxId, @Nullable String appId, @Nullable String name,
+                                       @NonNull Runnable outOfSight) {
+        linuxWindowOpened(linuxId, appId, name, false, false, outOfSight);
     }
 
     /** How many times the place in front has changed ({@link TilingStack#moves}). */
