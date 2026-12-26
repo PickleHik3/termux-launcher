@@ -50,8 +50,6 @@ public final class HelpPanelView extends FrameLayout {
         void onScroll(int y);
     }
 
-    /** Where the deeper pages live — the base the display guide's own link already uses. */
-    public static final String DOCS_BASE = "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/";
     @VisibleForTesting
     static final String DOCS_INDEX = TermuxConstants.TERMUX_LAUNCHER_DOCS_URL;
     /** Questions go to the Discord server, where the help bot answers first. */
@@ -401,12 +399,6 @@ public final class HelpPanelView extends FrameLayout {
                     style.link(string(R.string.help_topic_open_glossary),
                         () -> { if (listener != null) listener.onGlossary(); })));
             }
-        }
-        if (entry.docPath != null) {
-            final String url = DOCS_BASE + entry.docPath;
-            body.addView(add(string(R.string.help_docs_link),
-                style.link(string(R.string.help_docs_link),
-                    () -> { if (listener != null) listener.onLink(url); })));
         }
     }
 

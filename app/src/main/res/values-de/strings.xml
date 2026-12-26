@@ -176,12 +176,11 @@
     <string name="termux_x11_start_failed_help">Start und Hilfe</string>
     <string name="termux_x11_needs_keyboard_data">Dem Display fehlen noch ein paar Teile, bevor es starten kann.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Füge xkeyboard-config zu home.nix hinzu, führe switch aus und komm zurück.</string>
-    <string name="termux_x11_read_guide">Anleitung lesen</string>
     <string name="termux_x11_install_keyboard_data">Fehlendes installieren</string>
     <string name="termux_x11_start_display">Display starten</string>
     <string name="termux_x11_display_off">Das Linux-Display ist ausgeschaltet.</string>
     <string name="termux_x11_turn_on">Einschalten</string>
-    <string name="termux_x11_command_taken">Der Display-Befehl einer anderen App ist installiert, deshalb hat der Launcher seinen eigenen weggelassen. Die Anleitung zum Linux-Display zeigt, wie du wechselst.</string>
+    <string name="termux_x11_command_taken">Der Display-Befehl einer anderen App ist installiert. Um den des Launchers zu nutzen, deinstalliere termux-x11-nightly und öffne den Launcher erneut.</string>
     <string name="distro_setup_offer">GUI-Apps holen</string>
     <string name="settings_gui_apps_title">Linux-Apps einrichten</string>
     <string name="settings_gui_apps_row_summary">Noch nicht eingerichtet</string>
@@ -324,7 +323,6 @@
     <string name="settings_gui_apps_skip">Überspringen</string>
     <string name="settings_gui_apps_nix_headline">Linux-Apps mit nix</string>
     <string name="settings_gui_apps_nix_card">Füge eine App wie xfce.mousepad und xkeyboard-config zu home.nix hinzu, führe nix-on-droid switch aus, und sie erscheint im App-Drawer.</string>
-    <string name="settings_gui_apps_nix_docs">Dokumentation lesen</string>
     <string name="permission_x11_display_label">Ein Linux-Display ausführen</string>
     <string name="settings_x11_touch_mode_title">Touch-Modus</string>
     <string name="settings_x11_touch_mode_trackpad">Ziehen bewegt den Zeiger, Tippen klickt.</string>
@@ -2902,8 +2900,7 @@
     <string name="help_fix_process_limit_summary">Android beendet die Hintergrundprogramme einer App, sobald es zu viele sind.</string>
     <string name="help_fix_process_limit_action">Hebe das Android-Limit auf und starte dann deine Shells und Linux-Apps neu.</string>
     <string name="help_fix_process_limit_step1">Öffne ab Android 14 die Entwickleroptionen und schalte „Einschränkungen für untergeordnete Prozesse deaktivieren“ ein.</string>
-    <string name="help_fix_process_limit_step2">Führe unter Android 12 oder 13 die Befehle aus der vollständigen Dokumentation von einem Computer aus.</string>
-    <string name="help_fix_process_limit_step3">Oder richte Shizuku in den Einstellungen ein und tippe dann auf dem Hinweis auf „Beheben“.</string>
+    <string name="help_fix_process_limit_step2">Richte unter Android 12 oder 13 Shizuku in den Einstellungen ein und tippe dann auf dem Hinweis auf „Beheben“.</string>
     <string name="help_fix_process_limit_aliases">gestoppt, beendet, schließt von selbst, signal 9, desktop beendet sich, xfce schließt, prozesslimit, phantomprozesse, untergeordnete prozesse</string>
     <string name="help_fix_running_title">Wozu die Benachrichtigung</string>
     <string name="help_fix_running_summary">Android beendet Programme, die im Hintergrund arbeiten, wenn ihre App keine Benachrichtigung zeigt.</string>
@@ -3084,8 +3081,7 @@
     <string name="setup_cards_step_pending">Nicht erledigt: %s</string>
     <string name="setup_card_shizuku_name">Shizuku oder Root</string>
     <string name="setup_card_shizuku_description">Verbinde Shizuku oder Root, um die CPU-Auslastung im Dock zu sehen und den Bildschirm per Doppeltippen zu sperren.</string>
-    <string name="setup_card_shizuku_step">Shizuku starten und Zugriff erteilen oder Root erlauben</string>
-    <string name="setup_card_shizuku_guide">Anleitung zur Einrichtung von Shizuku</string>
+    <string name="setup_card_shizuku_step">Shizuku installieren, starten und Zugriff erteilen oder Root erlauben</string>
     <string name="setup_card_accessibility_name">Bedienungshilfe</string>
     <string name="setup_card_accessibility_description">Optional: ein anderer Weg, den Bildschirm per Doppeltippen auf die A–Z-Reihe zu sperren.</string>
     <string name="setup_card_accessibility_step">Dienst zum Sperren des Bildschirms einschalten</string>

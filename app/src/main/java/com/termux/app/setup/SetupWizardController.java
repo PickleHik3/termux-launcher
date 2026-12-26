@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -138,8 +137,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         void practise();
     }
 
-    private static final String SHIZUKU_GUIDE_URL =
-        "https://picklehik3.github.io/termux-launcher-site/docs/#wiki/permissions";
     private static final float CARDS_FRACTION = 0.78f;
     /** The last page lifts by then, whether or not the host said the launcher has landed. */
     private static final long LIFT_BY_MS = 2000L;
@@ -1262,16 +1259,6 @@ public final class SetupWizardController implements SetupFlowView.Callbacks, Set
         SetupCardSheet sheet = mCards;
         if (mOpen && sheet != null)
             sheet.bindList(SetupCardSystem.cards(mHost.context()), false);
-    }
-
-    @Override
-    public void onShizukuGuide() {
-        startSafely(new Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_GUIDE_URL)));
-    }
-
-    @Override
-    public boolean isShizukuInstalled() {
-        return SetupCardSystem.isShizukuInstalled(mHost.context());
     }
 
     @Override

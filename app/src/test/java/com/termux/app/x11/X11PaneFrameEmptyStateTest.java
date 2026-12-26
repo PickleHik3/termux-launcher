@@ -41,7 +41,6 @@ public class X11PaneFrameEmptyStateTest {
         X11PaneFrame page = new X11PaneFrame(activity);
         page.addView(textView(activity, R.id.x11_pane_empty_message));
         page.addView(textView(activity, R.id.x11_pane_start));
-        page.addView(textView(activity, R.id.x11_pane_guide));
         page.addView(textView(activity, R.id.x11_pane_install));
         page.onFinishInflate();
         return page;
@@ -94,7 +93,6 @@ public class X11PaneFrameEmptyStateTest {
         View install = page.findViewById(R.id.x11_pane_install);
         assertEquals(View.VISIBLE, install.getVisibility());
         assertEquals(View.GONE, page.findViewById(R.id.x11_pane_start).getVisibility());
-        assertEquals(View.GONE, page.findViewById(R.id.x11_pane_guide).getVisibility());
 
         install.performClick();
 

@@ -30,7 +30,6 @@ import java.util.Set;
  */
 public final class SetupCardSystem {
 
-    private static final String SHIZUKU_PACKAGE = "moe.shizuku.privileged.api";
 
     private SetupCardSystem() {}
 
@@ -104,15 +103,6 @@ public final class SetupCardSystem {
                 && SetupCards.isCompletable(card.id, aiSelected))
                 count++;
         return count;
-    }
-
-    static boolean isShizukuInstalled(@NonNull Context context) {
-        try {
-            context.getPackageManager().getPackageInfo(SHIZUKU_PACKAGE, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException absent) {
-            return false;
-        }
     }
 
     /** This launcher holds the home role (Q and up), or is what the HOME intent resolves to. */
