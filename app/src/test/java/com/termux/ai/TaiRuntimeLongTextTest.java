@@ -49,6 +49,7 @@ public class TaiRuntimeLongTextTest {
     private HandlerThread runtimeThread;
     private FakeRuntime runtime;
     private TaiRuntimeServiceClient client;
+    private ServiceConnection connection;
 
     @Before
     public void connectToAFakeRuntimeOnItsOwnThread() throws Exception {
@@ -58,8 +59,8 @@ public class TaiRuntimeLongTextTest {
         client = new TaiRuntimeServiceClient(context);
         Field field = TaiRuntimeServiceClient.class.getDeclaredField("connection");
         field.setAccessible(true);
-        ((ServiceConnection) field.get(client)).onServiceConnected(
-            new ComponentName(context, TaiRuntimeService.class), new Messenger(runtime).getBinder());
+        connection = (ServiceConnection) field.get(client);
+        connection.onServiceConnected(runtimeName(), new Messenger(runtime).getBinder());
     }
 
     @After
@@ -82,10 +83,34 @@ public class TaiRuntimeLongTextTest {
     public void aLongRequestReachesTheRuntime() throws Exception {
         runtime.answer = new JSONObject().put("ok", true);
 
-        JSONObject result = client.request(TaiRuntimeIpc.OP_OPENAI_CHAT,
-            new JSONObject().put("prompt", repeat('a', 300_000)).toString(), PROMPT_MS);
+        String body = longBody();
+
+        JSONObject result = client.request(TaiRuntimeIpc.OP_OPENAI_CHAT, body, PROMPT_MS);
 
         assertTrue(result.toString(), result.optBoolean("ok"));
+        assertEquals(body, runtime.body);
+        assertEquals("nothing left behind in the cache", 0, filesInTransit());
+    }
+
+    /** Android kills the runtime for memory while it holds a long prompt it has not read. */
+    @Test
+    public void aRuntimeThatDiesLeavesNoPromptInTheCache() throws Exception {
+        runtime.dies = () -> connection.onServiceDisconnected(runtimeName());
+
+        JSONObject result = client.request(TaiRuntimeIpc.OP_OPENAI_CHAT, longBody(), PROMPT_MS);
+
+        assertTrue(result.toString(), result.toString().contains("tai_runtime_crashed"));
+        runtimeThread.quitSafely();
+        runtimeThread.join(PROMPT_MS);
+        assertEquals("nothing left behind in the cache", 0, filesInTransit());
+    }
+
+    private ComponentName runtimeName() {
+        return new ComponentName(context, TaiRuntimeService.class);
+    }
+
+    private static String longBody() throws Exception {
+        return new JSONObject().put("prompt", repeat('a', 300_000)).toString();
     }
 
     private int filesInTransit() {
@@ -123,6 +148,10 @@ public class TaiRuntimeLongTextTest {
     private static final class FakeRuntime extends Handler {
         private final File cacheDir;
         volatile JSONObject answer;
+        /** What the last request asked, read as the runtime reads it. */
+        volatile String body;
+        /** Set for a runtime that dies on the request, with nothing read or answered. */
+        volatile Runnable dies;
 
         FakeRuntime(Looper looper, File cacheDir) {
             super(looper);
@@ -132,8 +161,14 @@ public class TaiRuntimeLongTextTest {
         @Override
         public void handleMessage(Message message) {
             if (message.what != TaiRuntimeIpc.MSG_REQUEST || !androidWouldCarry(message.getData())) return;
+            if (dies != null) {
+                dies.run();
+                return;
+            }
             String requestId = message.getData().getString(TaiRuntimeIpc.KEY_REQUEST_ID, "");
+            String bodyFile = message.getData().getString(TaiRuntimeIpc.KEY_BODY_FILE, null);
             try {
+                body = bodyFile == null ? message.getData().getString(TaiRuntimeIpc.KEY_BODY, "") : TaiIpcText.take(bodyFile);
                 Bundle data = TaiRuntimeService.responseData(cacheDir, requestId, answer);
                 if (!androidWouldCarry(data)) return;
                 Message reply = Message.obtain(null, TaiRuntimeIpc.MSG_RESPONSE);

@@ -302,6 +302,7 @@ public final class TaiRuntimeServiceClient {
             pendingRequest.finish(runtimeUnavailable("tai_runtime_transport_failed", e.getMessage()));
             return pendingRequest;
         }
+        pendingRequest.bodyFile = data.getString(TaiRuntimeIpc.KEY_BODY_FILE, null);
 
         Message message = Message.obtain(null, TaiRuntimeIpc.MSG_REQUEST);
         message.replyTo = incoming;
@@ -319,14 +320,14 @@ public final class TaiRuntimeServiceClient {
                         service.send(message);
                     } catch (RemoteException e) {
                         pending.remove(requestId);
-                        TaiIpcText.delete(data.getString(TaiRuntimeIpc.KEY_BODY_FILE, null));
+                        TaiIpcText.delete(pendingRequest.bodyFile);
                         pendingRequest.finish(runtimeCrashed("tai_runtime_send_failed", "On-device AI runtime service disconnected while starting the request."));
                     }
                     return pendingRequest;
                 }
             }
             if (rebound || ensureConnected() == null) {
-                TaiIpcText.delete(data.getString(TaiRuntimeIpc.KEY_BODY_FILE, null));
+                TaiIpcText.delete(pendingRequest.bodyFile);
                 pendingRequest.finish(runtimeUnavailable("tai_runtime_unavailable", "On-device AI runtime service is not connected."));
                 return pendingRequest;
             }
@@ -447,6 +448,8 @@ public final class TaiRuntimeServiceClient {
             // the background thread emits the error after it observes the end sentinel. A reply
             // that finished the request first, on the reply thread, keeps its result.
             request.finish(runtimeDied(request.operation));
+            // The process that would have read and deleted it is gone.
+            TaiIpcText.delete(request.bodyFile);
         }
         pending.clear();
     }
@@ -651,6 +654,8 @@ public final class TaiRuntimeServiceClient {
          *  consumed (written to the socket) on the background caller thread. */
         @Nullable final BlockingQueue<Object> events;
         final CountDownLatch done = new CountDownLatch(1);
+        /** The file a long body travels in, null for a short one; set before the request is sent. */
+        @Nullable String bodyFile;
         /** Set before {@link #done} counts down or the end sentinel is queued, so both publish it. */
         @Nullable volatile JSONObject result;
         private final AtomicBoolean finished = new AtomicBoolean();
