@@ -176,18 +176,24 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
         return environment;
     }
 
+    /** The {@code PATH} that finds the user's own programs before Termux's of the same name. */
+    @NonNull
+    public static String withUserPrograms(@Nullable String path) {
+        return path == null || path.isEmpty() ? USER_BIN_DIR_PATH : USER_BIN_DIR_PATH + ":" + path;
+    }
+
     /**
-     * As {@link #getEnvironment}, and what the user runs (a terminal, a task, a Linux app, a theme's
-     * hook: {@link ExecutionCommand#setShellCommandShellEnvironment}) finds the programs in
-     * {@link #USER_BIN_DIR_PATH} first. The launcher's own jobs keep to Termux's, and so does
-     * failsafe, which has to start when something in the home folder is broken.
+     * As {@link #getEnvironment}, and terminals, tasks and Linux apps
+     * ({@link ExecutionCommand#setShellCommandShellEnvironment}) find {@link #withUserPrograms the
+     * user's programs}. Installs and the sound server, which are not run as tasks, keep to Termux's,
+     * and so does failsafe, which has to start when something in the home folder is broken.
      */
     @NonNull
     @Override
     public HashMap<String, String> setupShellCommandEnvironment(@NonNull Context currentPackageContext, @NonNull ExecutionCommand executionCommand) {
         HashMap<String, String> environment = super.setupShellCommandEnvironment(currentPackageContext, executionCommand);
         if (executionCommand.setShellCommandShellEnvironment && !executionCommand.isFailsafe)
-            environment.put(ENV_PATH, USER_BIN_DIR_PATH + ":" + environment.get(ENV_PATH));
+            environment.put(ENV_PATH, withUserPrograms(environment.get(ENV_PATH)));
         return environment;
     }
 

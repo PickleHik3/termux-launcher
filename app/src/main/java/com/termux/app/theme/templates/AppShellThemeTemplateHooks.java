@@ -43,17 +43,15 @@ public final class AppShellThemeTemplateHooks implements ThemeTemplateApplier.Ho
             Logger.logWarn(LOG_TAG, "Theme template \"" + template.id + "\" has no hook at " + script);
             return false;
         }
-        HashMap<String, String> environment = new HashMap<>();
-        environment.put("TERMUX_THEME_ID", template.id);
-        environment.put("TERMUX_THEME_DIR", directory.getAbsolutePath());
-        environment.put("TERMUX_THEME_OUTPUT", template.output);
-        environment.put("TERMUX_THEME_MODE", mode);
-        ExecutionCommand command = command(script, directory);
+        ExecutionCommand command = new ExecutionCommand(-1,
+            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash",
+            new String[]{script.getAbsolutePath()}, null, directory.getAbsolutePath(),
+            ExecutionCommand.Runner.APP_SHELL.getName(), false);
         command.commandLabel = "Theme template " + template.id + " " + hook;
         command.backgroundCustomLogLevel = Logger.LOG_LEVEL_OFF;
         CountDownLatch finished = new CountDownLatch(1);
         AppShell shell = AppShell.execute(mContext, command, appShell -> finished.countDown(),
-            new TermuxShellEnvironment(), environment, false);
+            new TermuxShellEnvironment(), environment(mContext, template, directory, mode), false);
         if (shell == null) {
             Logger.logWarn(LOG_TAG, "Theme template \"" + template.id + "\" could not start " + hook);
             return false;
@@ -79,14 +77,18 @@ public final class AppShellThemeTemplateHooks implements ThemeTemplateApplier.Ho
         return true;
     }
 
-    /** The hook's command, which finds the user's own programs as their terminals do. */
+    /** What a hook gets beside Termux's environment; it finds the user's programs as a terminal does. */
     @VisibleForTesting
-    static ExecutionCommand command(File script, File directory) {
-        ExecutionCommand command = new ExecutionCommand(-1,
-            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash",
-            new String[]{script.getAbsolutePath()}, null, directory.getAbsolutePath(),
-            ExecutionCommand.Runner.APP_SHELL.getName(), false);
-        command.setShellCommandShellEnvironment = true;
-        return command;
+    static HashMap<String, String> environment(Context context, ThemeTemplate template, File directory, String mode) {
+        HashMap<String, String> environment = new HashMap<>();
+        // Not by setShellCommandShellEnvironment: that saves the preferences once per hook, and the
+        // terminals wait for the hooks to get their new colours.
+        environment.put("PATH", TermuxShellEnvironment.withUserPrograms(
+            new TermuxShellEnvironment().getEnvironment(context, false).get("PATH")));
+        environment.put("TERMUX_THEME_ID", template.id);
+        environment.put("TERMUX_THEME_DIR", directory.getAbsolutePath());
+        environment.put("TERMUX_THEME_OUTPUT", template.output);
+        environment.put("TERMUX_THEME_MODE", mode);
+        return environment;
     }
 }
