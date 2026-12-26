@@ -49,9 +49,9 @@ line. `versionCode` stays **1020**; never change it.
   release type for speed comparisons (`X.Y.Z+rel.<shortsha>`):
   `gh workflow run debug_build.yml --ref <branch> -f build_type=release`. Pushes to `dev` prune
   artifacts to the newest two runs per live branch (`prune_artifacts.yml`).
-- **APK names**: `termux-app_v<versionName>_<edition>_<variant>_<abi>.apk`, edition one of `termux`,
-  `nix`, `vaj`, `trmx`, e.g. `termux-app_v1.0.0_termux_apt-android-7_arm64-v8a.apk`. Local builds keep
-  `termux-app_apt-android-7-debug_<abi>.apk`.
+- **APK names**: `termux-app_v<versionName>_<edition>_<abi>.apk`, edition one of `termux`, `nix`, `vaj`,
+  `trmx`, e.g. `termux-app_v2.0.0_termux_arm64-v8a.apk` (Obtainium links pick by `_<edition>_`; up to
+  2.0.0-pre.13 `apt-android-7` stood before the ABI). Local builds are `termux-app_apt-android-7-debug_<abi>.apk`.
 - Legacy tags (`v0.2.x-nix`, `v0.2.x-vaj`, `v0.2.37+hotfix1`, `v0.2.35-a`) stay as they are.
 
 **Each release branch owns its `versionName`; `dev`'s is not authoritative.** The last shipped version

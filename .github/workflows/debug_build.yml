@@ -135,8 +135,8 @@ jobs:
           esac
 
           APK_DIR_PATH="./app/build/outputs/apk/$BUILD_TYPE"
-          # termux-app_v<versionName>_<edition>_<variant>_<abi>.apk, versionName verbatim (with the +)
-          APK_VERSION_TAG="v${NIGHTLY_VERSION_NAME}_${EDITION}_${{ env.PACKAGE_VARIANT }}"
+          # termux-app_v<versionName>_<edition>_<abi>.apk, versionName verbatim (with the +)
+          APK_VERSION_TAG="v${NIGHTLY_VERSION_NAME}_${EDITION}"
           APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
 
           # Used by attachment steps later
