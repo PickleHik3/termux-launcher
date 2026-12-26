@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trmx_free_assistant_title">Assistente grátis</string>
+    <string name="trmx_free_assistant_summary">Obtenha uma chave grátis e o Assistente responde pela nuvem</string>
+    <string name="trmx_free_assistant_none">Nenhum serviço para oferecer agora</string>
+    <string name="trmx_free_assistant_service">Serviço</string>
+    <string name="trmx_free_assistant_heading_key">Sua chave</string>
+    <string name="trmx_free_assistant_get_key">Obter uma chave grátis</string>
+    <string name="trmx_free_assistant_get_key_summary">Cadastre-se em %1$s no navegador e copie a chave que ele der</string>
+    <string name="trmx_free_assistant_paste">Colar sua chave</string>
+    <string name="trmx_free_assistant_paste_title">Sua chave do %1$s</string>
+    <string name="trmx_free_assistant_paste_hint">Cole a chave aqui</string>
+    <string name="trmx_free_assistant_save">Salvar</string>
+    <string name="trmx_free_assistant_key_none">Ainda sem chave</string>
+    <string name="trmx_free_assistant_key_saved">Salva neste celular</string>
+    <string name="trmx_free_assistant_saved">Chave salva</string>
+    <string name="trmx_free_assistant_save_failed">Não foi possível salvar a chave. Tente de novo.</string>
+    <string name="trmx_free_assistant_test">Testar</string>
+    <string name="trmx_free_assistant_test_summary">Faz uma pergunta curta ao serviço</string>
+    <string name="trmx_free_assistant_test_needs_key">Cole uma chave antes</string>
+    <string name="trmx_free_assistant_testing">Perguntando…</string>
+    <string name="trmx_free_assistant_test_ok">Funciona. Respondeu em %1$d ms</string>
+    <string name="trmx_free_assistant_test_failed">Sem resposta. Tente de novo daqui a pouco.</string>
+    <string name="trmx_free_assistant_test_bad_key">%1$s não aceitou esta chave. Copie de novo e cole aqui.</string>
+    <string name="trmx_free_assistant_test_limit">O limite do plano gratuito do %1$s foi atingido por enquanto. Tente mais tarde.</string>
+    <string name="trmx_free_assistant_test_offline">Não foi possível acessar %1$s. Verifique a conexão.</string>
+    <string name="trmx_free_assistant_replace_title">Trocar o serviço do Assistente?</string>
+    <string name="trmx_free_assistant_replace_message">O Assistente usa %1$s agora. Salvar troca para %2$s e remove a chave antiga.</string>
+    <string name="trmx_free_assistant_replace">Trocar</string>
+    <string name="trmx_free_assistant_privacy">O que você pergunta é enviado a %1$s. Sua chave fica neste celular.</string>
+    <string name="trmx_ai_page_offer_title">Ligar a página de IA?</string>
+    <string name="trmx_ai_page_offer_message">O Assistente ganha uma página própria, à esquerda da primeira página do Início.</string>
+    <string name="trmx_ai_page_offer_turn_on">Ligar</string>
+    <string name="switcher_ai_page">IA</string>
+</resources>

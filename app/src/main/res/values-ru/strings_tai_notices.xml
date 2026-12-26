@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_failure_memory">Не хватает свободной памяти для этой модели. Закройте часть приложений и повторите.</string>
+    <string name="tai_failure_file">Файл модели отсутствует или не читается. Скачайте её ещё раз.</string>
+    <string name="tai_failure_busy">ИИ занят другой задачей. Повторите, когда он закончит.</string>
+    <string name="tai_failure_load_stopped">Загрузка модели остановлена.</string>
+    <string name="tai_failure_no_answer">ИИ на устройстве не ответил. Попробуйте ещё раз.</string>
+    <string name="tai_download_insecure">ссылка должна начинаться с https://</string>
+    <string name="tai_download_failed">загрузка прервалась</string>
+    <string name="tai_download_channel">Загрузка моделей ИИ</string>
+    <string name="tai_download_channel_description">Ход загрузки моделей</string>
+    <string name="tai_runtime_notice_title">ИИ на устройстве</string>
+    <string name="tai_runtime_channel_description">Видно, пока используется модель ИИ</string>
+    <string name="tai_runtime_notice_preparing">Подготовка</string>
+    <string name="tai_runtime_notice_loading">Модель загружается</string>
+    <string name="tai_runtime_notice_ready">Модель готова</string>
+    <string name="tai_runtime_notice_generating">Пишет ответ</string>
+    <string name="tai_runtime_notice_speaking">Читает вслух</string>
+    <string name="tai_runtime_notice_image">Создаёт изображение</string>
+    <string name="tai_runtime_notice_depth">Создаёт карту глубины</string>
+    <string name="tai_runtime_notice_bench">Идёт тест</string>
+    <string name="tai_override_auto">авто</string>
+    <string name="tai_override_profile">профиль</string>
+    <string name="tai_override_on">вкл.</string>
+    <string name="tai_override_off">выкл.</string>
+    <string name="tai_override_minutes">%1$s мин</string>
+</resources>

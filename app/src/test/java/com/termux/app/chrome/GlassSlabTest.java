@@ -347,12 +347,12 @@ public class GlassSlabTest {
         float t = SLAB.thicknessPx(depth, 2f * bx, PONG);
         float inside = 0.25f * w;
         float expected = SLAB.shiftPx(inside, w, t);
-        GlassRefraction.restBendOffset(out, 0f, -by + inside, bx, by, cr, depth, 0f, 0f, PONG);
+        GlassRefraction.restBendOffset(out, 0f, -by + inside, bx, by, cr, depth, PONG);
         assertEquals("top: inward, down", expected, out[1], 1e-3f);
         assertEquals(0f, out[0], 1e-6f);
-        GlassRefraction.restBendOffset(out, -bx + inside, 0f, bx, by, cr, depth, 0f, 0f, PONG);
+        GlassRefraction.restBendOffset(out, -bx + inside, 0f, bx, by, cr, depth, PONG);
         assertEquals("left: inward, right", expected, out[0], 1e-3f);
-        GlassRefraction.restBendOffset(out, 0f, 0f, bx, by, cr, depth, 0f, 0f, PONG);
+        GlassRefraction.restBendOffset(out, 0f, 0f, bx, by, cr, depth, PONG);
         assertEquals("face", 0f, out[0], 0f);
         assertEquals("face", 0f, out[1], 0f);
     }

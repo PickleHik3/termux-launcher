@@ -1,7 +1,7 @@
 package com.termux.app.controlbar;
 
-import com.termux.app.dock.DockDropPolicy;
-import com.termux.app.dock.DockReorderPolicy;
+import com.termux.app.launcher.items.carry.DockDropPolicy;
+import com.termux.app.launcher.items.carry.DockReorderPolicy;
 
 /**
  * An app icon carried over Home's App deck under Trmx: one carried in from Home or the app drawer,
@@ -97,10 +97,6 @@ public final class DeckDropModel {
     /** How many pages the deck shows during this carry. */
     public int pageCount() {
         return AppDeckLayout.pageCount(total, perPage);
-    }
-
-    public int page() {
-        return page;
     }
 
     /**

@@ -85,11 +85,6 @@ public class LauncherCategorySortChoiceTest {
     }
 
     @Test
-    public void roomyPhone_isRunnableWithoutAdvice() {
-        assertTrue(LauncherCategorySortChoice.onDeviceRunnable(true, false, false));
-    }
-
-    @Test
     public void acceleratorFollowsTheStoredPickElseAutomatic() {
         assertEquals("cpu", LauncherCategorySortChoice.accelerator("cpu", "gpu"));
         assertEquals("gpu", LauncherCategorySortChoice.accelerator("", "gpu"));

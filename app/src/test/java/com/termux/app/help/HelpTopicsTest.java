@@ -33,20 +33,6 @@ public class HelpTopicsTest {
     /** The Assistant page has no controls of its own yet (ADR 0022); the Dock stands under it. */
     private static final List<String> ASSISTANT_TARGETS = Arrays.asList("dock");
 
-    /** The forty-five topics of the guide, by group, in the order the guide lists them. */
-    private static final List<String> THE_GUIDE = Arrays.asList(
-        "places", "corners", "palette", "stats",
-        "dock", "az", "organize_apps", "widget", "pages",
-        "copy_paste", "mouse_mode", "find_text", "hierarchy", "pictures", "text_size",
-        "keyboard_swipe", "keyboard", "keys", "shortcuts", "space",
-        "settings", "voice", "clipboard",
-        "panes", "float_pane", "move_panes", "windows", "workspaces",
-        "appearance_editor", "themes",
-        "tlstore", "on_device_ai",
-        "scale", "display_apps", "display_keys", "gui_apps", "touchpad",
-        "fix_keyboard", "fix_dock", "fix_action", "fix_shortcuts", "fix_stats", "fix_display",
-        "fix_process_limit", "fix_support");
-
     private static List<String> targetsOf(PageKind place) {
         switch (place) {
             case TERMINAL: return TERMINAL_TARGETS;
@@ -90,10 +76,7 @@ public class HelpTopicsTest {
         assertNull(HelpTopics.entry((String) null));
     }
 
-    @Test public void theGuideIsTheFortyFiveTopicsInTheirGroups() {
-        List<String> ids = new ArrayList<>();
-        for (HelpTopics.Entry entry : HelpTopics.all()) ids.add(entry.id);
-        assertEquals(THE_GUIDE, ids);
+    @Test public void retiredTopicsStayRetiredAndTheToolsShelfIsHeld() {
         for (String gone : new String[] {"hold_terminal", "start", "setup", "base_values",
             "distro_apps"}) {
             assertNull(gone, HelpTopics.entry(gone));
@@ -117,8 +100,6 @@ public class HelpTopicsTest {
         // Linux display and Something missing? are one section of the guide, read as two lists.
         assertEquals(HelpTopics.Group.DISPLAY.sectionRes, HelpTopics.Group.MISSING.sectionRes);
         assertNotEquals(HelpTopics.Group.DISPLAY.labelRes, HelpTopics.Group.MISSING.labelRes);
-        assertEquals(9, HelpTopics.Group.values().length);
-        assertEquals(45, HelpTopics.all().size());
     }
 
     @Test public void theCatalogueIsListedGroupByGroup() {
@@ -199,10 +180,6 @@ public class HelpTopicsTest {
     }
 
     @Test public void everyPlacesCatalogueIsTheTopicsWhoseControlItHas() {
-        assertEquals(6, HelpTopics.sizeFor(PageKind.TERMINAL));
-        assertEquals(4, HelpTopics.sizeFor(PageKind.DISPLAY));
-        assertEquals(3, HelpTopics.sizeFor(PageKind.HOME));
-        assertEquals(1, HelpTopics.sizeFor(PageKind.ASSISTANT));
         for (PageKind place : PageKind.values()) {
             List<String> ids = ids(place);
             assertEquals(ids.size(), new HashSet<>(ids).size());

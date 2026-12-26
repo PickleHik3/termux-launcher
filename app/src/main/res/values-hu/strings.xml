@@ -14,9 +14,6 @@
         környezettel és hozzáférés a fájlokhoz</string>
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Bootstrap csomagok telepítése…</string>
-    <string name="bootstrap_error_title">Nem lehet telepíteni bootstrapet</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; nem tudta telepíteni a bootstrap csomagokat.</string>
-    <string name="bootstrap_error_abort">Megszakítás</string>
     <string name="bootstrap_error_try_again">Próbáld újra</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; csak elsődleges felhasználóként futtatható.
 \nBootstrap binárisok, amelyeket a következőhöz állítottak össze: &TERMUX_APP_NAME; kódolt $PREFIX elérési úttal rendelkeznek, és nem telepíthetők bármely más útvonalon, kivéve:
@@ -29,9 +26,7 @@
     <string name="action_new_session_failsafe">Failsafe</string>
     <string name="title_max_terminals_reached">Elérte a terminálok maximális számát</string>
     <string name="msg_max_terminals_reached">Zárja be a meglévőket, mielőtt újat hozna létre.</string>
-    <string name="title_rename_session">Munkamenet nevének beállítása</string>
     <string name="action_rename_session_confirm">Beállítás</string>
-    <string name="action_toggle_soft_keyboard">Billentyűzet</string>
     <!-- Terminal Popup -->
     <string name="action_select_url">URL kiválasztása</string>
     <string name="title_select_url_dialog">Koppintson az URL-re a másoláshoz, vagy nyomja hosszan a megnyitásához</string>
@@ -48,8 +43,6 @@
     <string name="title_confirm_kill_process">Tényleg leállítja ezt a munkamenetet\?</string>
     <string name="action_style_terminal">Stílus</string>
     <string name="action_open_settings">Beállítások</string>
-    <string name="msg_generating_report">Jelentés Generálása</string>
-    <string name="msg_add_termux_debug_info">Hozzá ad &TERMUX_APP_NAME; hibakeresési információkat a jelentéshez\?</string>
     <!-- Termux Notifications -->
     <string name="notification_action_exit">Kilépés</string>
     <string name="notification_action_wake_lock">Wakelock megszerzése</string>
@@ -75,25 +68,8 @@
     <!-- Termux Settings -->
     <string name="title_activity_termux_settings">&TERMUX_APP_NAME; Beállítások</string>
     <!-- Termux App Preferences -->
-    <!-- Debugging Preferences -->
-    <string name="termux_debugging_preferences_title">Debugolás</string>
-    <string name="termux_debugging_preferences_summary">Debugolási beállítások</string>
-    <!-- Logging Category -->
-    <string name="termux_logging_header">Logolás</string>
     <!-- Log Level -->
     <string name="termux_log_level_title">Log Szint</string>
-    <!-- Terminal View Key Logging -->
-    <string name="termux_terminal_view_key_logging_enabled_title">Terminálnézeti Kulcs Naplózása</string>
-    <string name="termux_terminal_view_key_logging_enabled_off">A naplók nem tartalmaznak bejegyzéseket a terminálnézet kulcsokhoz. (Alapértelmezett)</string>
-    <string name="termux_terminal_view_key_logging_enabled_on">A Logcat-naplók bejegyzéseket tartalmaznak a terminálnézeti kulcsokhoz. Ezek nagyon részletesek, és normál körülmények között le kell tiltani őket, különben teljesítményproblémákat okoznak.</string>
-    <!-- Plugin Error Notifications -->
-    <string name="termux_plugin_error_notifications_enabled_title">Bővitmény hiba értesítések</string>
-    <string name="termux_plugin_error_notifications_enabled_off">A villogások és értesítések le vannak tiltva a bővítményhibákról.</string>
-    <string name="termux_plugin_error_notifications_enabled_on">A villogások és értesítések meg vannak jelenítve a bővítményhibákról. (Alapértelmezett)</string>
-    <!-- Crash Report Notifications -->
-    <string name="termux_crash_report_notifications_enabled_title">Összeomlási Jelentési Értesítések</string>
-    <string name="termux_crash_report_notifications_enabled_off">Az összeomlási jelentésekről szóló értesítések le vannak tiltva.</string>
-    <string name="termux_crash_report_notifications_enabled_on">Az összeomlási jelentésekről szóló értesítések meg vannak jelenítve. (Alapértelmezett)</string>
     <!-- Terminal IO Preferences -->
     <!-- Keyboard Category -->
     <!-- Soft Keyboard -->
@@ -108,5 +84,4 @@
     <!-- About Preference -->
     <!-- Donate Preference -->
     <string name="donate_preference_title">Adományozás</string>
-    <string name="action_set_background_image">Háttérkép beállítása</string>
 </resources>

@@ -1,8 +1,5 @@
 package com.termux.app.terminal;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -22,16 +19,11 @@ import androidx.annotation.Nullable;
 
 import com.termux.view.KittyCursorTrail;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * The pane layer's transient motion, drawn above every pane and float: a contracting ghost where a
- * pane just closed, and the one cursor trail every pane's own view used to draw for itself.
+ * The one cursor trail, drawn above every pane and float.
  *
- * <p>Neither belongs to a pane. A closing pane cannot animate itself — by the time layout knows it
- * is gone its view is detached — and the trail can target any pane, including one that is not the
- * view it is drawn over while focus is settling, so it cannot live inside any one of them either.
+ * <p>It belongs to no pane: it can target any of them, including one that is not the view it is
+ * drawn over while focus is settling, so it cannot live inside any one of them.
  *
  * <p>The trail is a single line-for-line port of kitty's own ({@link KittyCursorTrail}): a quad
  * whose four corners chase the cursor's shape rect at different rates, so the leading edge arrives
@@ -41,32 +33,16 @@ import java.util.List;
  * {@link TerminalPaneController#focusSession}. The engine carries no velocity and therefore cannot
  * overshoot when a frame is dropped; it runs until every corner has caught up rather than for a
  * fixed duration, which is why the whole layer is driven from a {@link Choreographer} callback
- * instead of a {@link ValueAnimator}.
+ * instead of a {@link android.animation.ValueAnimator}.
  */
 public final class PaneMotionOverlayView extends View {
 
-    /** Hyprland/niri-ish close: fast off the mark, settling out, and a legible contraction. */
-    private static final long GHOST_DURATION_MS = 230L;
-    private static final float GHOST_END_SCALE = 0.82f;
-    /** More ghosts than this on screen at once is a burst nobody can read; drop the oldest. */
-    private static final int MAX_GHOSTS = 4;
-
-    /**
-     * Two curves for the whole layer, built once (PathInterpolator bakes a lookup table, and these
-     * used to be constructed per ghost and per flight).
-     *
-     * <p>A disappearance eases <em>out</em>: quick off the mark, settling as it goes. The first cut
-     * used an ease-in here, which made the ghost hang and then snap away — the opposite reading of
-     * a window leaving. niri closes on EaseOutQuad for the same reason.
-     */
-    private static final Interpolator EXIT = interpolator(0.2f, 0.9f, 0.3f, 1f, 1.6f);
     private static final Interpolator STANDARD = interpolator(0.2f, 0.8f, 0.2f, 1f, 1.8f);
 
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path mSmearPath = new Path();
     private final RectF mScratch = new RectF();
     private final Rect mDirty = new Rect();
-    private final List<Ghost> mGhosts = new ArrayList<>();
 
     /** kitty's own cursor-trail law; see the class doc. */
     private final KittyCursorTrail mCursorTrail = new KittyCursorTrail();
@@ -157,22 +133,6 @@ public final class PaneMotionOverlayView extends View {
         public float clipLeft, clipTop, clipRight, clipBottom;
     }
 
-    private static final class Ghost {
-        final RectF bounds = new RectF();
-        final float radiusPx;
-        final int fillColor;
-        final int rimColor;
-        float progress;
-        @Nullable ValueAnimator animator;
-
-        Ghost(RectF bounds, float radiusPx, int fillColor, int rimColor) {
-            this.bounds.set(bounds);
-            this.radiusPx = radiusPx;
-            this.fillColor = fillColor;
-            this.rimColor = rimColor;
-        }
-    }
-
     public PaneMotionOverlayView(@NonNull Context context) {
         super(context);
         setWillNotDraw(false);
@@ -180,40 +140,6 @@ public final class PaneMotionOverlayView extends View {
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-    }
-
-    /**
-     * A pane that has just been removed, contracting out of the space it held.
-     *
-     * @param bounds in this overlay's coordinates
-     * @param fillColor the pane's surface tint, or 0 for an outline-only ghost
-     */
-    public void ghostPane(@NonNull RectF bounds, float radiusPx, int fillColor, int rimColor) {
-        if (bounds.width() <= 0f || bounds.height() <= 0f) return;
-        while (mGhosts.size() >= MAX_GHOSTS) {
-            Ghost oldest = mGhosts.remove(0);
-            if (oldest.animator != null) oldest.animator.cancel();
-        }
-        Ghost ghost = new Ghost(bounds, radiusPx, fillColor, rimColor);
-        mGhosts.add(ghost);
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(GHOST_DURATION_MS);
-        animator.setInterpolator(EXIT);
-        animator.addUpdateListener(a -> {
-            FRAMES.tick();
-            ghost.progress = (float) a.getAnimatedValue();
-            invalidateRect(ghost.bounds);
-        });
-        // A listener, not withEndAction: this has to run on cancel too, or a cancelled ghost is
-        // painted forever.
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator a) {
-                mGhosts.remove(ghost);
-                invalidateRect(ghost.bounds);
-            }
-        });
-        ghost.animator = animator;
-        animator.start();
     }
 
     /** Sets the tunables read from {@code kitty.conf}, or the app defaults when it names none. */
@@ -286,6 +212,14 @@ public final class PaneMotionOverlayView extends View {
     public void snapCursorTrailOnNextFrame() {
         mCursorTrail.requestSnapOnNextUpdate();
         requestCursorTrailFrame();
+    }
+
+    /**
+     * Stops on the frame showing now and keeps it: a still picture of a trail in flight, for a
+     * sample of one. The next {@link #requestCursorTrailFrame} goes on from it.
+     */
+    public void holdCursorTrailFrame() {
+        stopCursorTrailFrames();
     }
 
     private void stopCursorTrailFrames() {
@@ -433,10 +367,6 @@ public final class PaneMotionOverlayView extends View {
         mTrailCrossesPanes = false;
         mTrailHasClip = false;
         mSourceHasClip = false;
-        for (Ghost ghost : new ArrayList<>(mGhosts)) {
-            if (ghost.animator != null) ghost.animator.cancel();
-        }
-        mGhosts.clear();
         invalidate();
     }
 
@@ -449,7 +379,6 @@ public final class PaneMotionOverlayView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        for (int i = 0; i < mGhosts.size(); i++) drawGhost(canvas, mGhosts.get(i));
         if (!mCursorTrailEnabled) return;
         android.os.Trace.beginSection("Effect.cursorTrail.draw");
         try {
@@ -457,29 +386,6 @@ public final class PaneMotionOverlayView extends View {
         } finally {
             android.os.Trace.endSection();
         }
-    }
-
-    private void drawGhost(@NonNull Canvas canvas, @NonNull Ghost ghost) {
-        float eased = ghost.progress;
-        float scale = 1f - (1f - GHOST_END_SCALE) * eased;
-        float alpha = 1f - eased;
-        float cx = ghost.bounds.centerX();
-        float cy = ghost.bounds.centerY();
-        mScratch.set(
-            cx - ghost.bounds.width() * scale / 2f, cy - ghost.bounds.height() * scale / 2f,
-            cx + ghost.bounds.width() * scale / 2f, cy + ghost.bounds.height() * scale / 2f);
-        if (Color.alpha(ghost.fillColor) > 0) {
-            mPaint.setStyle(Paint.Style.FILL);
-            mPaint.setColor(ghost.fillColor);
-            mPaint.setAlpha(Math.round(Color.alpha(ghost.fillColor) * alpha));
-            canvas.drawRoundRect(mScratch, ghost.radiusPx, ghost.radiusPx, mPaint);
-        }
-        mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setStrokeWidth(Math.max(1f, getResources().getDisplayMetrics().density));
-        mPaint.setColor(ghost.rimColor);
-        mPaint.setAlpha(Math.round(Color.alpha(ghost.rimColor) * alpha));
-        canvas.drawRoundRect(mScratch, ghost.radiusPx, ghost.radiusPx, mPaint);
-        mPaint.setStyle(Paint.Style.FILL);
     }
 
     /**

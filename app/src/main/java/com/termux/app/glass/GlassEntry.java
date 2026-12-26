@@ -26,9 +26,8 @@ public final class GlassEntry {
 
     /**
      * A surface that needs a word with the service on every frame that draws (a stored frame
-     * re-aimed where its page went, the compositor's layer following its host). Called in the
-     * glass commit, the frame table's last step, so the frame's layout is settled; nothing here
-     * may request a layout.
+     * re-aimed where its page went). Called in the glass commit, the frame table's last step, so
+     * the frame's layout is settled; nothing here may request a layout.
      */
     public interface Frame {
         void onFrame();

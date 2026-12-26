@@ -84,6 +84,8 @@ public final class DockButtonLook {
     enum State {
         REST,
         PRESSED,
+        /** A mode the button turned on (Fit panes, Auto tile), as a lit tool is. */
+        ON,
         /** A modifier armed for the next key. */
         ARMED,
         /** A modifier locked on. */
@@ -95,6 +97,8 @@ public final class DockButtonLook {
         NONE,
         /** The Dock's ink at {@link #PRESSED_PLATE}. */
         INK_FAINT,
+        /** The accent at {@link #ARMED_PLATE}, a lit tool's. */
+        ACCENT_WASH,
         /** The accent at {@link #ARMED_PLATE}, with its outline. */
         ACCENT_FAINT,
         /** The accent, whole. */
@@ -304,6 +308,7 @@ public final class DockButtonLook {
     static Plate plate(@NonNull State state) {
         switch (state) {
             case PRESSED: return Plate.INK_FAINT;
+            case ON: return Plate.ACCENT_WASH;
             case ARMED: return Plate.ACCENT_FAINT;
             case LOCKED: return Plate.ACCENT;
             default: return Plate.NONE;
@@ -312,11 +317,13 @@ public final class DockButtonLook {
 
     /**
      * The legend's ink in {@code state}: a dimmed button (nothing to act on) is the dim ink at rest;
-     * an armed modifier the accent's light tone; a locked one dark on its accent plate.
+     * a mode that is on and an armed modifier the accent's light tone; a locked one dark on its accent
+     * plate.
      */
     @NonNull
     static Ink ink(@NonNull State state, boolean dimmed) {
         switch (state) {
+            case ON:
             case ARMED: return Ink.ACCENT;
             case LOCKED: return Ink.ON_ACCENT;
             default: return dimmed ? Ink.DIM : Ink.INK;

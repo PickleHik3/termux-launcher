@@ -2,7 +2,6 @@ package com.termux.app.wall;
 
 import com.termux.app.look.WallPagesMigration;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -29,13 +28,11 @@ public class WallHomeSeamTest {
         int press = 1;
         int shown = -1;
         int turned = -1;
-        int runFirst = -9, runLast = -9;
 
         @Override public int count() { return pages; }
         @Override public int index() { return page; }
         @Override public void show(int index) { shown = index; page = index; }
         @Override public void turn(int index) { turned = index; page = index; }
-        @Override public void bindRun(int first, int last) { runFirst = first; runLast = last; }
         @Override public int pressPage() { return press; }
         @Override public float shiftFraction() { return 0f; }
     }
@@ -60,7 +57,6 @@ public class WallHomeSeamTest {
         PaneWallController controller = new PaneWallController(layout,
             new WallFacts() {
                 @Override public boolean reducedMotion() { return true; }
-                @Override public boolean hasWindow() { return true; }
                 @Override public WallPages wallPages() { return wallPages; }
             });
         controller.setHome(home);
@@ -93,12 +89,5 @@ public class WallHomeSeamTest {
 
         controller.goToHomePageAt(0, false);
         assertEquals("cut to, with no motion", 0, home.shown);
-    }
-
-    @Test public void theWallBindsItsRunThroughTheSeam() {
-        controller.goHome(false);
-        assertTrue("the run reached the seam", home.runFirst != -9);
-        assertEquals(1, home.runFirst);
-        assertEquals(1, home.runLast);
     }
 }

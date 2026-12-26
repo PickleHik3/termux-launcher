@@ -151,6 +151,31 @@ public class EditSessionJournalTest {
     }
 
     @Test
+    public void undoAfterTheRevertButtonBringsLooksAndDockBack() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        drag(looks, OPACITY, 40);
+        dock.addKey("esc");
+        DockLayouts edited = dock.live;
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+        assertEquals(dock.shipped, dock.live);
+        assertEquals(0, looks.changeCount());
+        assertEquals(0, journal.changes());
+
+        assertTrue(journal.undo());
+        assertEquals(40, store.value(KEYBOARD, OPACITY));
+        assertEquals(edited, dock.live);
+        assertTrue("the steps before it can still be undone", journal.undo());
+        assertEquals(dock.shipped, dock.live);
+        assertTrue(journal.undo());
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+    }
+
+    @Test
     public void aRevertThatPutsTheDockBackLeavesNoStepAndNothingToUndoOrRevert() {
         Dock dock = new Dock();
         dock.session.attachJournal(journal);

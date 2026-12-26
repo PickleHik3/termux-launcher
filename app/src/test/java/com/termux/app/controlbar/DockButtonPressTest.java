@@ -30,7 +30,7 @@ public class DockButtonPressTest {
 
     @Test
     public void tapSendsTheTap() {
-        DockButtonPress press = new DockButtonPress(key("esc"), true);
+        DockButtonPress press = new DockButtonPress(key("esc"), true, false);
         assertTrue(press.usable());
         assertEquals(DockButtonPress.Fire.TAP, press.up());
         assertEquals(DockAct.key("esc"), press.actOf(DockButtonPress.Fire.TAP));
@@ -39,19 +39,19 @@ public class DockButtonPressTest {
     @Test
     public void swipeUpSendsTheSecondKeyAndAShortOneTheTap() {
         DockButton button = key("esc").withUp(DockAct.key("tab"));
-        DockButtonPress full = new DockButtonPress(button, true);
+        DockButtonPress full = new DockButtonPress(button, true, false);
         assertTrue(full.move(0f, -FIRE - 1f, SLOP, FIRE));
         assertTrue(full.swiping());
         assertEquals(DockButtonPress.Fire.SECOND, full.up());
         assertEquals(DockAct.key("tab"), full.actOf(DockButtonPress.Fire.SECOND));
 
         // Short of the firing distance the strip sends the tap.
-        DockButtonPress shortSwipe = new DockButtonPress(button, true);
+        DockButtonPress shortSwipe = new DockButtonPress(button, true, false);
         assertTrue(shortSwipe.move(0f, -(SLOP + 2f), SLOP, FIRE));
         assertEquals(DockButtonPress.Fire.TAP, shortSwipe.up());
 
         // No second key: a slide up is still the tap, as on the strip.
-        DockButtonPress none = new DockButtonPress(key("esc"), true);
+        DockButtonPress none = new DockButtonPress(key("esc"), true, false);
         assertTrue(none.move(0f, -FIRE * 2f, SLOP, FIRE));
         assertFalse(none.swiping());
         assertEquals(DockButtonPress.Fire.TAP, none.up());
@@ -59,21 +59,21 @@ public class DockButtonPressTest {
 
     @Test
     public void sidewaysPastTheSlopEndsThePress() {
-        DockButtonPress press = new DockButtonPress(key("esc"), true);
+        DockButtonPress press = new DockButtonPress(key("esc"), true, false);
         assertFalse(press.move(SLOP + 1f, 0f, SLOP, FIRE));
         assertEquals(DockButtonPress.Fire.NONE, press.up());
     }
 
     @Test
     public void holdRepeatsTheKeysThatRepeat() {
-        DockButtonPress arrow = new DockButtonPress(key("left"), true);
+        DockButtonPress arrow = new DockButtonPress(key("left"), true, false);
         assertEquals(DockButtonPress.Fire.TAP, arrow.hold());
         assertTrue(arrow.repeating());
         assertEquals(DockButtonPress.Fire.TAP, arrow.repeat());
         // Letting go after a repeat sends nothing more.
         assertEquals(DockButtonPress.Fire.NONE, arrow.up());
 
-        DockButtonPress esc = new DockButtonPress(key("esc"), true);
+        DockButtonPress esc = new DockButtonPress(key("esc"), true, false);
         assertEquals(DockButtonPress.Fire.NONE, esc.hold());
         assertEquals(DockButtonPress.Fire.TAP, esc.up());
         assertEquals(ExtraKeyPressPolicy.Kind.REPEAT, DockButtonPress.kindOf(key("bksp"), true));
@@ -84,9 +84,9 @@ public class DockButtonPressTest {
     @Test
     public void aModifierTapsAndLocksOnAHold() {
         DockButton ctrl = DockButton.of(DockAct.modifier("ctrl"));
-        DockButtonPress tap = new DockButtonPress(ctrl, true);
+        DockButtonPress tap = new DockButtonPress(ctrl, true, false);
         assertEquals(DockButtonPress.Fire.TAP, tap.up());
-        DockButtonPress hold = new DockButtonPress(ctrl, true);
+        DockButtonPress hold = new DockButtonPress(ctrl, true, false);
         assertEquals(DockButtonPress.Fire.LOCK, hold.hold());
         assertSame(ctrl.tap(), hold.actOf(DockButtonPress.Fire.LOCK));
         assertEquals(DockButtonPress.Fire.NONE, hold.up());
@@ -94,11 +94,11 @@ public class DockButtonPressTest {
 
     @Test
     public void aDimmedButtonAndTheTextFieldDoNothing() {
-        DockButtonPress dimmed = new DockButtonPress(key("esc"), false);
+        DockButtonPress dimmed = new DockButtonPress(key("esc"), false, false);
         assertFalse(dimmed.usable());
         assertEquals(DockButtonPress.Fire.NONE, dimmed.hold());
         assertEquals(DockButtonPress.Fire.NONE, dimmed.up());
-        DockButtonPress field = new DockButtonPress(DockButton.of(DockAct.textField()), true);
+        DockButtonPress field = new DockButtonPress(DockButton.of(DockAct.textField()), true, false);
         assertFalse(field.usable());
         assertEquals(DockButtonPress.Fire.NONE, field.up());
         assertNull(field.actOf(DockButtonPress.Fire.NONE));

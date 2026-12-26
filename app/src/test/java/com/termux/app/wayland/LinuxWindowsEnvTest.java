@@ -73,14 +73,6 @@ public class LinuxWindowsEnvTest {
         assertFalse(LinuxWindowsEnv.forSession(true, ":0", null, null).containsKey("MESA_VK_WSI_DEBUG"));
     }
 
-    @Test
-    public void aSessionNeverGetsARuntimeDirectoryOrToolkitHints() {
-        java.util.Map<String, String> env = LinuxWindowsEnv.forSession(true, ":0", SOCKET, ":1");
-        assertFalse(env.containsKey("XDG_RUNTIME_DIR"));
-        assertFalse(env.containsKey("GDK_BACKEND"));
-        assertFalse(env.containsKey("QT_QPA_PLATFORM"));
-    }
-
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
@@ -96,17 +88,6 @@ public class LinuxWindowsEnvTest {
         List<String> env = LinuxWindowsEnv.forClient(SOCKET, LinuxWindowsEnv.NO_X_DISPLAY, null);
         for (String line : env) assertFalse(line, line.startsWith("DISPLAY="));
         assertTrue(env.contains("WAYLAND_DISPLAY=" + SOCKET));
-    }
-
-    @Test
-    public void neverRuntimeDirNorForcedSingleBackends() {
-        for (X11GpuProbe.Profile profile : X11GpuProbe.Profile.values()) {
-            for (String line : LinuxWindowsEnv.forClient(SOCKET, 0, profile.id)) {
-                assertFalse(line, line.startsWith("XDG_RUNTIME_DIR="));
-                assertFalse(line, line.startsWith("SDL_VIDEODRIVER="));
-                assertFalse(line, line.startsWith("MOZ_ENABLE_WAYLAND="));
-            }
-        }
     }
 
     @Test

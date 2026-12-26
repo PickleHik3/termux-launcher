@@ -42,24 +42,6 @@ public class TermuxInAppKeyboardShapePreferencesTest {
         RuntimeEnvironment.setQualifiers("+land");
     }
 
-    @Test
-    public void aFreshInstallFloatsNarrowInLandscapeAndWideInPortrait() {
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE,
-            preferences.getInAppKeyboardFloatingWidthScale(), 1e-4f);
-        landscape();
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_FLOATING_WIDTH_SCALE_LANDSCAPE,
-            preferences.getInAppKeyboardFloatingWidthScale(), 1e-4f);
-    }
-
-    @Test
-    public void aFreshInstallPartsWiderInLandscapeThanInPortrait() {
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION,
-            preferences.getInAppKeyboardSplitGapFraction(), 1e-4f);
-        landscape();
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION_LANDSCAPE,
-            preferences.getInAppKeyboardSplitGapFraction(), 1e-4f);
-    }
-
     /** The whole point of two keys: setting one orientation must not move the other. */
     @Test
     public void eachOrientationKeepsItsOwnFloatingWidth() {
@@ -126,15 +108,6 @@ public class TermuxInAppKeyboardShapePreferencesTest {
     }
 
     // ------------------------------------------------------- the floating row height
-
-    @Test
-    public void aFreshInstallLeavesTheFloatingHeightAtTheKeyboardsOwn() {
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_FLOATING_HEIGHT_SCALE,
-            preferences.getInAppKeyboardFloatingHeightScale(), 1e-4f);
-        landscape();
-        assertEquals(TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_FLOATING_HEIGHT_SCALE_LANDSCAPE,
-            preferences.getInAppKeyboardFloatingHeightScale(), 1e-4f);
-    }
 
     @Test
     public void theFloatingHeightIsRememberedForOneOrientationOnly() {

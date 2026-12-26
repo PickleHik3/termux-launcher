@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_clocks_zone1_label">Segundo reloj</string>
+    <string name="bw_clocks_zone2_label">Tercer reloj</string>
+    <string name="bw_clocks_today">Hoy</string>
+    <string name="bw_clocks_offset_tomorrow">%1$s mañana</string>
+    <string name="bw_clocks_offset_yesterday">%1$s ayer</string>
+    <string name="bw_clocks_description">Reloj, %1$s, %2$s</string>
+    <string name="bw_clocks_description_time">Reloj, %1$s</string>
+    <string name="bw_clock_face">Esfera del reloj</string>
+    <string name="bw_clock_face_analog">Analógico</string>
+    <string name="bw_clock_face_bauhaus">Bauhaus</string>
+    <string name="bw_clock_face_numerals">Números</string>
+    <string name="bw_clock_weight">Grosor</string>
+    <string name="bw_clock_weight_thin">Fino</string>
+    <string name="bw_clock_weight_medium">Medio</string>
+    <string name="bw_clock_seconds">Mostrar segundos</string>
+    <string name="bw_clock_show_date">Mostrar fecha</string>
+    <string name="bw_clock_show_alarm">Mostrar próxima alarma</string>
+    <string name="bw_clock_24_hour">Formato de 24 horas</string>
+    <string name="bw_clock_zones">Zonas horarias</string>
+    <string name="bw_clock_zones_none">Ninguna</string>
+    <string name="bw_clock_zone_hint">Ciudad o zona horaria</string>
+    <string name="bw_clock_zones_summary">Añade más relojes al widget</string>
+    <string name="bw_clock_seconds_summary">Muestra los segundos en el reloj</string>
+    <string name="bw_clock_show_date_summary">Muestra la fecha debajo de la hora</string>
+    <string name="bw_clock_show_alarm_summary">Muestra tu próxima alarma debajo de la fecha</string>
+    <string name="bw_clock_24_hour_summary">Usa las horas 0\u201323 en lugar de a. m. y p. m.</string>
+    <string name="bw_clock_settings_subtitle">Personaliza el aspecto y el comportamiento del reloj en tu pantalla de inicio</string>
+    <string name="bw_clock_zone_clear">Borrar</string>
+    <string name="bw_clock_alarm">Alarma %1$s</string>
+</resources>

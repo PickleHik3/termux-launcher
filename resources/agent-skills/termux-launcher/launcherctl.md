@@ -80,6 +80,23 @@ launcherctl launch maps
 launcherctl launch com.example.maps
 ```
 
+## Command palette actions
+
+```sh
+launcherctl action list [--json]          # id, its name in the palette, NAME= for each value it takes
+launcherctl action run ID [NAME=VALUE...] # what picking it in the palette does
+```
+
+The way to every place and screen of the launcher: `wall.widgets` (Home), `wall.terminal` (the
+Workspace last used), `workspace.go.N`, `overview.toggle`, `app.open_app_drawer`,
+`app.command_palette`, `edit_mode.open`, `app.open_settings`; the rest act on the focused pane. Names
+follow the phone's language, ids do not. An action works on what the user has in front of them, so for
+your own panes use `pane` and `window`, which take an id.
+
+403 `needs_user`: not open to scripts. For a new pane or window use `pane open` or `window open`; for
+the rest (closing, pasting, copying or sharing the user's text, dictation, a restart) ask the user to
+pick it in the palette, and do not look for another way. 404 `no_action`: no such id. 409 `activity_not_running`: the launcher is not on screen.
+
 ## Panes
 
 ```sh
@@ -228,7 +245,7 @@ launcherctl clipboard copy [<text>]                      # stdin when no text
 launcherctl clipboard paste
 ```
 
-These are the escape sequences OSC 99 (shade notification), OSC 9;4 (progress ring) and OSC 52
+These are the escape sequences OSC 99 (shade notification), OSC 9;4 (progress) and OSC 52
 (clipboard) as HTTP routes, running the same code inside the app — for a process that has no
 terminal to write an escape into. They need **no pane id**: with `$TERMUX_LAUNCHER_PANE` set
 they go to your pane, `--pane` picks another, and with neither (opencode's tool service) they go
@@ -238,7 +255,8 @@ to the current pane. They only need the launcher *running*, not on screen — ex
   low` is silent, `critical` uses the urgent channel. Answers `{"ok":true,"pane":…,"id":…,
   "shown":bool}`. 60/min.
 - `progress`: a bare number is a normal report; `error`/`paused` keep the last percentage unless
-  one follows. Answers the state and the ring's percent. 600/min. `pane_not_ready` (409) means
+  one follows. Only `error` shows, as a pane that needs the user; 2.0 draws no percentage. Answers
+  the state and the percent. 600/min. `pane_not_ready` (409) means
   that pane's terminal hasn't started.
 - `clipboard copy`/`paste`: the Android clipboard, shared with the in-app keyboard's paste key and
   every app. `copy` works whether or not the launcher is on screen, as Termux:API's

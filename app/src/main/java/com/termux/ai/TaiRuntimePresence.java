@@ -5,6 +5,7 @@ import android.content.Intent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONObject;
 
@@ -64,17 +65,13 @@ public final class TaiRuntimePresence {
             this.residentChatBytes = residentChatBytes;
         }
 
-        /** True while the runtime holds a model, is pulling one in, or is mid-generation. */
-        public boolean active() {
-            return loaded || loading || generating;
-        }
-
         static Snapshot none() {
             return new Snapshot(false, false, false, null, 0L, 0L);
         }
     }
 
-    /** @return the "nothing was ever published" snapshot, for readers starting cold. */
+    /** @return the "nothing was ever published" snapshot, for tests starting cold. */
+    @VisibleForTesting
     @NonNull
     public static Snapshot empty() {
         return Snapshot.none();
@@ -172,10 +169,5 @@ public final class TaiRuntimePresence {
                                            @Nullable String modelId, long idleUnloadAtMs,
                                            long publishedAtMs) {
         return new Snapshot(loaded, loading, generating, modelId, idleUnloadAtMs, publishedAtMs);
-    }
-
-    /** Test seam: writes a snapshot without a runtime behind it. */
-    static boolean writeRawForTest(@NonNull Context context, @NonNull String payload) {
-        return write(context.getApplicationContext(), payload);
     }
 }

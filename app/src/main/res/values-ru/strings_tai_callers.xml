@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_warn_background_apps">Может закрыть фоновые приложения</string>
+    <string name="tai_callers_category_remote_summary">%1$s · отправляется на ваш удалённый сервер</string>
+    <string name="tai_callers_category_model_row">Модель</string>
+</resources>

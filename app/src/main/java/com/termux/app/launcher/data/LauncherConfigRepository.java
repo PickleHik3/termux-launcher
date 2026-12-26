@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
@@ -35,6 +36,8 @@ public final class LauncherConfigRepository {
         int getPinnedItemsSchemaVersion();
         boolean commitPinnedItems(String value, int version);
         String getLegacyDefaultButtons();
+        /** The name a folder gets when it is made, or when its name is cleared. */
+        default String defaultFolderName() { return "Folder"; }
     }
 
     public interface IconOverrideValidator {
@@ -63,6 +66,9 @@ public final class LauncherConfigRepository {
                 return preferences.commitAppLauncherPinnedItems(value, version);
             }
             @Override public String getLegacyDefaultButtons() { return preferences.getAppLauncherDefaultButtons(); }
+            @Override public String defaultFolderName() {
+                return preferences.getContext().getString(R.string.folder_unnamed);
+            }
         });
     }
 
@@ -149,7 +155,7 @@ public final class LauncherConfigRepository {
         if (target.appRef.stableId().equals(source.appRef.stableId())) return MutationResult.NO_OP;
         LinkedHashMap<String, PinnedFolderItem> folders = cloneFolders(before.folders);
         if (folders.containsKey(folderId)) return MutationResult.NO_OP;
-        folders.put(folderId, LauncherFolderMutator.create(folderId, cloneApp(target), cloneApp(source)));
+        folders.put(folderId, LauncherFolderMutator.create(folderId, preferences.defaultFolderName(), cloneApp(target), cloneApp(source)));
         return persistAndPublish(cloneDock(before.dockItems, folders), folders, currentOverrides())
             ? MutationResult.APPLIED : MutationResult.NO_OP;
     }
@@ -178,7 +184,7 @@ public final class LauncherConfigRepository {
         PinnedFolderItem folder = folders.get(folderId);
         if (folder == null) return MutationResult.MISSING;
         String normalized = title == null ? "" : title.trim();
-        if (normalized.isEmpty()) normalized = "Folder";
+        if (normalized.isEmpty()) normalized = preferences.defaultFolderName();
         if (normalized.equals(folder.title)) return MutationResult.NO_OP;
         folder.title = normalized;
         return persistAndPublish(cloneDock(before.dockItems, folders), folders, currentOverrides())
@@ -323,12 +329,7 @@ public final class LauncherConfigRepository {
         boolean changed = false;
         LinkedHashMap<String, PinnedFolderItem> folders = new LinkedHashMap<>();
         for (PinnedFolderItem source : before.folders.values()) {
-            PinnedFolderItem folder = new PinnedFolderItem(source.id, source.title);
-            folder.rows = source.rows;
-            folder.cols = source.cols;
-            folder.tintOverrideEnabled = source.tintOverrideEnabled;
-            folder.tintColor = source.tintColor;
-            folder.dockOnly = source.dockOnly;
+            PinnedFolderItem folder = source.emptyCopy(source.id);
             for (PinnedAppItem app : source.apps) {
                 if (app.iconOverride != null && !validator.isAvailable(app.iconOverride)) {
                     folder.apps.add(new PinnedAppItem(app.appRef.copy()));
@@ -361,12 +362,6 @@ public final class LauncherConfigRepository {
         }
         if (!changed) return false;
         return persistAndPublish(dock, folders, validOverrides);
-    }
-
-    @NonNull
-    public synchronized List<PinnedItem> migrateFromLegacyIfNeeded() {
-        cached = null;
-        return new ArrayList<>(migrateFromLegacySnapshot().dockItems);
     }
 
     @NonNull
@@ -664,13 +659,7 @@ public final class LauncherConfigRepository {
 
     @NonNull
     private static PinnedFolderItem cloneFolder(@NonNull PinnedFolderItem source) {
-        PinnedFolderItem copy = new PinnedFolderItem(source.id, source.title);
-        copy.rows = source.rows;
-        copy.cols = source.cols;
-        copy.tintOverrideEnabled = source.tintOverrideEnabled;
-        copy.tintColor = source.tintColor;
-        copy.drawerAnchor = source.drawerAnchor;
-        copy.dockOnly = source.dockOnly;
+        PinnedFolderItem copy = source.emptyCopy(source.id);
         for (PinnedAppItem app : source.apps) copy.apps.add(cloneApp(app));
         return copy;
     }

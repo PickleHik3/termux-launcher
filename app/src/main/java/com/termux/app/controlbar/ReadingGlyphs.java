@@ -3,6 +3,8 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockBlock;
+
 /**
  * What the reading pill's glyph cluster shows: CPU, RAM and battery as fills, and the weather's
  * temperature. One mutable object the slot keeps current and the bar reads when it draws, so a sample
@@ -36,6 +38,21 @@ public final class ReadingGlyphs {
     private int mRamStep = UNKNOWN;
     private int mBatteryStep = UNKNOWN;
 
+    /** How often what an item of each block draws has changed. */
+    @NonNull private final int[] mMoves = new int[DockBlock.values().length];
+
+    private void moved(@NonNull DockBlock block) {
+        mMoves[block.ordinal()]++;
+    }
+
+    /**
+     * How often what a {@code block} item draws has changed: a bar redraws for the readings its own
+     * items show, not for every one that moves.
+     */
+    public int moves(@NonNull DockBlock block) {
+        return mMoves[block.ordinal()];
+    }
+
     /** The step {@code percent} (0 to 100) is drawn at, or {@link #UNKNOWN} for none. */
     public static int stepOf(int percent) {
         if (percent < 0) return UNKNOWN;
@@ -57,6 +74,10 @@ public final class ReadingGlyphs {
             || charging != mCharging || !text.equals(mWeather)
             || (mItems && (cpu != mCpu || ram != mRam || battery != mBattery))
             || toneMoved(cpu, ram, battery, charging);
+        if (cpu != mCpu) moved(DockBlock.CPU);
+        if (ram != mRam) moved(DockBlock.MEMORY);
+        if (battery != mBattery || charging != mCharging) moved(DockBlock.BATTERY);
+        if (!text.equals(mWeather)) moved(DockBlock.WEATHER);
         if (cpu != mCpu) mCpuText = ReadingDetail.text(cpu);
         if (ram != mRam) mRamText = ReadingDetail.text(ram);
         if (battery != mBattery) mBatteryText = ReadingDetail.text(battery);
@@ -125,7 +146,10 @@ public final class ReadingGlyphs {
      */
     public boolean updateExtras(int gpu, @Nullable com.termux.app.statusbar.TopPaneMediaState media) {
         String title = media == null || media.title == null ? "" : media.title;
-        boolean changed = gpu != mGpu || !drawnAlike(media, mMediaState, mMediaArt);
+        boolean mediaMoved = !drawnAlike(media, mMediaState, mMediaArt);
+        boolean changed = gpu != mGpu || mediaMoved;
+        if (gpu != mGpu) moved(DockBlock.GPU);
+        if (mediaMoved) moved(DockBlock.MEDIA);
         if (gpu != mGpu) mGpuText = ReadingDetail.text(gpu);
         mGpu = gpu;
         mGpuStep = stepOf(gpu);
@@ -158,7 +182,6 @@ public final class ReadingGlyphs {
     @Nullable public com.termux.app.statusbar.TopPaneMediaState mediaState() { return mMediaState; }
 
     public int gpu() { return mGpu; }
-    public int gpuStep() { return mGpuStep; }
     @NonNull public String gpuText() { return mGpuText; }
     @NonNull public String mediaTitle() { return mMediaTitle; }
 
@@ -185,6 +208,7 @@ public final class ReadingGlyphs {
      */
     public boolean setSky(@Nullable com.termux.app.statusbar.WeatherIcons.Icon sky) {
         if (sky == mSky) return false;
+        moved(DockBlock.WEATHER);
         mSky = sky;
         return true;
     }

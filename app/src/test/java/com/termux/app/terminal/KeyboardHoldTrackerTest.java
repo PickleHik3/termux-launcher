@@ -21,21 +21,6 @@ public class KeyboardHoldTrackerTest {
     }
 
     @Test
-    public void notHeldUntilSomethingHolds() {
-        assertFalse(tracker.isHeld());
-        assertFalse(tracker.isHeldBy("a"));
-    }
-
-    @Test
-    public void holdingRecordsTheHandle() {
-        tracker.hold("session-a");
-
-        assertTrue(tracker.isHeld());
-        assertTrue(tracker.isHeldBy("session-a"));
-        assertFalse(tracker.isHeldBy("session-b"));
-    }
-
-    @Test
     public void aSecondHoldReplacesTheFirst() {
         tracker.hold("session-a");
         tracker.hold("session-b");

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_use_dictation_title">Диктовать на этом телефоне?</string>
+    <string name="first_use_dictation_body">Загрузка %1$s, один раз. После этого сказанное остаётся на телефоне.</string>
+    <string name="first_use_dictation_google">От Google</string>
+    <string name="first_use_dictation_other">Системная</string>
+    <string name="first_use_dictation_never">Диктовка не работает на этом телефоне.</string>
+    <string name="first_use_read_aloud_title">Читать вслух на этом телефоне?</string>
+    <string name="first_use_read_aloud_body">Загрузка %1$s, один раз. После этого работает без интернета.</string>
+    <string name="first_use_sorting_name">Сортировка приложений</string>
+    <string name="first_use_sorting_download">Приватно и бесплатно. Один раз скачает %1$s.</string>
+    <string name="first_use_sorting_key_line">Ничего не нужно скачивать. Список приложений уйдёт этому сервису.</string>
+    <string name="first_use_mobile_data">Сейчас включён мобильный интернет.</string>
+    <string name="first_use_coming">%1$s: загрузка · %2$d%%</string>
+    <string name="first_use_ready">%1$s: готово</string>
+</resources>

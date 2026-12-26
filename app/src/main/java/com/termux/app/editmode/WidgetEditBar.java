@@ -1,11 +1,8 @@
 package com.termux.app.editmode;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -109,6 +106,30 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     @Nullable private PathRow mPath;
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";
+
+    /** What stands in the path's place while one page has a choice of its own there ({@link #setCentre}). */
+    @Nullable private View mCentre;
+
+    /**
+     * Puts {@code centre} (Edit Dock's Home, Terminal, Display) in the path's place, between Back and
+     * Undo; Revert goes with the path, Undo alone takes steps back there. Null brings both back.
+     */
+    public void setCentre(@Nullable View centre) {
+        if (centre == mCentre || mPath == null) return;
+        if (mCentre != null) mCentre.setVisibility(GONE);
+        mCentre = centre;
+        if (centre != null) {
+            if (centre.getParent() != mStrip) {
+                mStrip.addView(centre, mStrip.indexOfChild(mPath) + 1, new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            centre.setVisibility(VISIBLE);
+        }
+        mPath.setVisibility(centre == null ? VISIBLE : GONE);
+        mRevert.setVisibility(centre == null ? VISIBLE : GONE);
+        mStrip.bindFlexible(centre == null ? mPath : centre);
+        mStrip.requestLayout();
+    }
 
     /** Shows or hides the Add chip (edit mode's bar has none); compares first. */
     public void setAddShown(boolean shown) {
@@ -375,6 +396,46 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         cancelPress(mSettings);
     }
 
+    /** How far past the bin's own button a carried widget still counts as over it, in dp. */
+    private static final int BIN_SLOP_DP = 12;
+    /** The bin grows under a carried widget until its disc fills the room its button has, and no more. */
+    private static final float BIN_HOT_SCALE =
+        (EditGlyphButton.CIRCLE_DP + 2f * EditGlyphButton.GAP_DP) / EditGlyphButton.CIRCLE_DP;
+    private static final long BIN_HOT_MS = 120L;
+    private final int[] mBinAt = new int[2];
+    private boolean mBinHot;
+
+    /** Whether a widget carried by a finger at ({@code rawX}, {@code rawY}) on screen is over the bin. */
+    public boolean isOverBin(float rawX, float rawY) {
+        if (!mBin.isShown() || mBin.getWidth() <= 0) return false;
+        mBin.getLocationOnScreen(mBinAt);
+        int slop = dp(getResources().getDisplayMetrics().density, BIN_SLOP_DP);
+        // Read off its middle, which stays put while the bin grows.
+        float x = mBinAt[0] + mBin.getWidth() * mBin.getScaleX() / 2f;
+        float y = mBinAt[1] + mBin.getHeight() * mBin.getScaleY() / 2f;
+        return Math.abs(rawX - x) <= mBin.getWidth() / 2f + slop
+            && Math.abs(rawY - y) <= mBin.getHeight() / 2f + slop;
+    }
+
+    /** The bin lit while a carried widget is over it: letting go there removes the widget. */
+    public void lightBin(boolean lit, boolean animate) {
+        if (mBinHot == lit) return;
+        mBinHot = lit;
+        if (lit) {
+            mBin.hot(MaterialColors.getColor(getContext(), androidx.appcompat.R.attr.colorError, 0xFFB3261E),
+                MaterialColors.getColor(getContext(), com.google.android.material.R.attr.colorOnError, 0xFFFFFFFF));
+        } else {
+            mBin.dim(true);
+        }
+        float scale = lit ? BIN_HOT_SCALE : 1f;
+        mBin.animate().cancel();
+        if (animate) mBin.animate().scaleX(scale).scaleY(scale).setDuration(BIN_HOT_MS).start();
+        else {
+            mBin.setScaleX(scale);
+            mBin.setScaleY(scale);
+        }
+    }
+
     private static void cancelPress(@NonNull View view) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent cancel = android.view.MotionEvent.obtain(now, now,
@@ -396,47 +457,6 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mGridChip.setText(text);
         mGridChip.setContentDescription(
             context.getString(R.string.widget_edit_grid_chip_label, columns, rows));
-    }
-
-    /**
-     * Shows edit mode's Help beside Undo while the Dock's board stands (its gestures want
-     * explaining); elsewhere edit mode's bar has none. Sets only on a change.
-     */
-    public void showHelp(boolean shown, boolean open) {
-        int visibility = shown ? VISIBLE : GONE;
-        if (mHelp.getVisibility() != visibility) mHelp.setVisibility(visibility);
-        // Lit while its card is open: the same button closes it.
-        if (open != mHelpOpen) {
-            mHelpOpen = open;
-            if (open) mHelp.fill();
-            else mHelp.dim(true);
-            mHelp.setSelected(open);
-        }
-    }
-
-    /** Whether Help shows its card open (lit). */
-    boolean helpOpen() {
-        return mHelpOpen;
-    }
-
-    private boolean mHelpOpen;
-
-    /**
-     * Words the bar's own users other than widget editing put on it (the Dock editor: "Button" on
-     * the add chip, its grid chip reading cells across by rows, its own help).
-     */
-    public void setWords(@NonNull CharSequence addChip, @NonNull CharSequence addSays,
-                        @NonNull CharSequence helpSays) {
-        mAddChip.setText(addChip);
-        mAddChip.setContentDescription(addSays);
-        mHelp.say(helpSays);
-    }
-
-    /** The grid chip's text and what a screen reader says on it; set only when it changed. */
-    public void setGridWords(@NonNull CharSequence text, @NonNull CharSequence says) {
-        if (android.text.TextUtils.equals(text, mGridChip.getText())) return;
-        mGridChip.setText(text);
-        mGridChip.setContentDescription(says);
     }
 
     /**

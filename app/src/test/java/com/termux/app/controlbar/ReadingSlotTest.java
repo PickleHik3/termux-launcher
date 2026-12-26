@@ -21,13 +21,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** The reading slot picks, remembers and feeds its readings, and runs a source only while it needs it (#428). */
+/** The reading slot feeds its readings, and runs a source only while it needs it (#428). */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class ReadingSlotTest {
 
     private boolean shown = true;
-    private ReadingKind remembered = ReadingKind.CPU;
     private boolean samplerWanted;
     private boolean hardware;
     private boolean faster;
@@ -37,14 +36,11 @@ public class ReadingSlotTest {
     private int detailsTold;
     private int weatherAsks;
     private boolean slotShown;
-    @Nullable private ReadingValue slotValue;
     private ReadingSlot slot;
 
     @Before public void setUp() {
         slot = new ReadingSlot(ApplicationProvider.getApplicationContext(), new ReadingSlot.Host() {
             @Override public boolean shown() { return shown; }
-            @NonNull @Override public ReadingKind remembered() { return remembered; }
-            @Override public void remember(@NonNull ReadingKind kind) { remembered = kind; }
             @Override public boolean fahrenheit() { return false; }
             @Override public void samplerWanted(boolean wanted, boolean hw, boolean card, boolean listed) {
                 samplerWanted = wanted;
@@ -54,11 +50,8 @@ public class ReadingSlotTest {
             }
             @Override public void weatherWanted() { weatherAsks++; }
         }, new ReadingSlot.Sink() {
-            @Override public void onSlot(boolean on, @Nullable ReadingValue value) {
-                slotShown = on;
-                slotValue = value;
-            }
-            @Override public void onAll(@NonNull ReadingSet set) { }
+            @Override public void onSlot(boolean on) { slotShown = on; }
+            @Override public void onAll() { }
             @Override public void onGlyphs(@NonNull ReadingGlyphs told) {
                 glyphs = told;
                 glyphsTold++;
@@ -75,26 +68,16 @@ public class ReadingSlotTest {
         return stats;
     }
 
-    @Test public void everyGlyphReadingRunsAllFourSourcesAtTheFasterCadence() {
-        for (ReadingKind kind : new ReadingKind[] {ReadingKind.CPU, ReadingKind.RAM,
-            ReadingKind.BATTERY, ReadingKind.WEATHER}) {
-            setUp();
-            samplerWanted = false;
-            faster = false;
-            weatherAsks = 0;
-            glyphs = null;
-            remembered = kind;
-            slot.refresh();
-            assertTrue(kind + " runs the sampler for CPU and RAM", samplerWanted);
-            assertFalse(kind + " reads no hardware nodes", hardware);
-            assertTrue(kind + " takes the 1.5 s cadence", faster);
-            assertEquals(kind + " asks the weather", 1, weatherAsks);
-            assertNotNull("the cluster is told", glyphs);
-        }
+    @Test public void theGlyphsRunAllFourSourcesAtTheFasterCadence() {
+        slot.refresh();
+        assertTrue("the sampler runs for CPU and RAM", samplerWanted);
+        assertFalse("no hardware nodes are read", hardware);
+        assertTrue("the 1.5 s cadence", faster);
+        assertEquals("the weather is asked", 1, weatherAsks);
+        assertNotNull("the cluster is told", glyphs);
     }
 
     @Test public void theGlyphsCarryEveryNumberAndAreToldOnlyWhenADrawnStepMoves() {
-        remembered = ReadingKind.BATTERY;
         slot.refresh();
         int told = glyphsTold;
         slot.onStats(stats(40, 1, 4), 1000L);
@@ -109,20 +92,13 @@ public class ReadingSlotTest {
         assertEquals("the temperature is drawn, so it is told", told + 1, glyphsTold);
     }
 
-    @Test public void aReadingSwitchedOffIsNeitherReadNorReachedByATap() {
-        remembered = ReadingKind.CPU;
+    @Test public void aReadingSwitchedOffIsNotRead() {
         slot.refresh();
-        slot.setOff(java.util.EnumSet.of(ReadingKind.RAM, ReadingKind.BATTERY));
-        slot.next();
-        assertEquals("memory and the battery are passed by", ReadingKind.WEATHER, remembered);
         slot.setOff(java.util.EnumSet.of(ReadingKind.CPU, ReadingKind.RAM));
-        remembered = ReadingKind.BATTERY;
-        slot.refresh();
         assertFalse("with the processor and memory off the sampler stops", samplerWanted);
     }
 
     @Test public void theClusterIsToldWhichReadingsAreOff() {
-        remembered = ReadingKind.BATTERY;
         slot.refresh();
         slot.setOff(java.util.EnumSet.of(ReadingKind.CPU, ReadingKind.WEATHER));
         assertNotNull(glyphs);
@@ -144,7 +120,6 @@ public class ReadingSlotTest {
     @Test public void aLargeReadingRunsTheSamplerAndEachSampleRedrawsIt() {
         java.util.Set<ReadingKind> off = java.util.EnumSet.allOf(ReadingKind.class);
         off.remove(ReadingKind.BATTERY);
-        remembered = ReadingKind.BATTERY;
         slot.setOff(off);
         slot.refresh();
         assertFalse("the battery alone needs no sampler", samplerWanted);
@@ -166,7 +141,6 @@ public class ReadingSlotTest {
         shown = false;
         slot.refresh();
         assertFalse(slotShown);
-        assertNull(slotValue);
         assertFalse(samplerWanted);
         assertFalse(slot.wantsSampler());
     }
@@ -180,7 +154,6 @@ public class ReadingSlotTest {
     }
 
     @Test public void theCardWantsEverySourceWhileItIsOpen() {
-        remembered = ReadingKind.BATTERY;
         slot.refresh();
         slot.setCardOpen(true);
         assertTrue(samplerWanted);
@@ -194,11 +167,9 @@ public class ReadingSlotTest {
         slot.refresh();
         slot.release();
         assertFalse(samplerWanted);
-        assertNotNull(slot.readings());
     }
 
     @Test public void pollingStopsWhenThePopoverAndTheStatusGroupAreBothOffScreen() {
-        remembered = ReadingKind.BATTERY;
         slot.refresh();
         assertTrue(samplerWanted);
         slot.setOnScreen(false);
@@ -226,7 +197,6 @@ public class ReadingSlotTest {
     }
 
     @Test public void thePopoversLinesFillFromTheSharedSamplesAndClearWhenSamplingStops() {
-        remembered = ReadingKind.BATTERY;
         slot.refresh();
         slot.onStats(stats(40, 1, 4), 1000L);
         slot.onStats(stats(50, 1, 4), 3000L);

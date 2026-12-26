@@ -20,7 +20,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class TaiModelSpec {
     public static final String BACKEND_LITERT_LM = "litert-lm";
-    public static final String BACKEND_MITERT_LM = BACKEND_LITERT_LM;
     public static final String BACKEND_MNN_LLM = "mnn-llm";
     // MNN Diffusion engine packages (Stable Diffusion 1.5, Taiyi, Sana): a directory of .mnn graphs,
     // never a chat model. Served on demand by MnnDiffusionRuntime behind /v1/ai/images/generations.

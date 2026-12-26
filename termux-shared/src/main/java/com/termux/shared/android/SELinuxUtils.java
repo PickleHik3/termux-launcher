@@ -156,12 +156,4 @@ public class SELinuxUtils {
         if (!domain.startsWith(DOMAIN_UNTRUSTED_APP)) return false;
         return !DOMAIN_UNTRUSTED_APP_25.equals(domain) && !DOMAIN_UNTRUSTED_APP_27.equals(domain);
     }
-
-    /**
-     * Wrapper for {@link #isAppDataFileExecutionRestricted(int, String)} that reads the context of
-     * the current process.
-     */
-    public static boolean isAppDataFileExecutionRestricted() {
-        return isAppDataFileExecutionRestricted(Build.VERSION.SDK_INT, getContext());
-    }
 }

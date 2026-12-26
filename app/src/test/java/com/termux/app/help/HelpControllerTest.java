@@ -83,7 +83,6 @@ public class HelpControllerTest {
 
         HelpTargets.ViewFinder finder = new HelpTargets.ViewFinder() {
             @Override public View findHelpView(int id) { return null; }
-            @Override public View activePane() { return null; }
             @Override public int paneCount() { return 1; }
             @Override public boolean keyRectOnScreen(String name, Rect out) { return false; }
             @Override public boolean keyCornerRectOnScreen(String name, Rect out) { return false; }

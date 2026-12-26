@@ -16,7 +16,7 @@ import com.termux.app.chrome.ConcentricCorner;
  * set, and the drawers read it as they draw. Allocates nothing per draw.
  */
 final class DockCard {
-    private final float mDensity;
+    private float mDensity;
     private float mWidthPx;
     private float mHeightPx;
     /** Top-left, top-right, bottom-right, bottom-left: a flush side is square. */
@@ -26,6 +26,10 @@ final class DockCard {
     @NonNull private final Path mPath = new Path();
 
     DockCard(float density) {
+        mDensity = density;
+    }
+
+    void setDensity(float density) {
         mDensity = density;
     }
 

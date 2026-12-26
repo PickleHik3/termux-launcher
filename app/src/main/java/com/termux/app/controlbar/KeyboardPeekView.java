@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.View;
@@ -23,7 +24,8 @@ import com.termux.R;
  *
  * <p>While the keyboard moves the card draws only the rows the keyboard does not: its band while it
  * owns the strip (the keyboard's glass is cut under it, {@link KeyboardHandle#glassCutPx}), and its
- * foot below the keyboard's drawn bottom ({@link KeyboardHandle#peekFootDrawnPx}). One layer of
+ * foot below the keyboard's drawn bottom ({@link KeyboardHandle#peekFootDrawnPx}), and the corners
+ * the keyboard's round top leaves open ({@link KeyboardHandle#peekCornersTopPx}). One layer of
  * glass, one handle, at every frame. The glass is drawn past the card's bottom by its own height
  * and clipped there, so the edge that touches the screen has no corners and no rim (the docked
  * edge rule). Translation and a clip only per frame; nothing repaints at rest.
@@ -43,6 +45,11 @@ final class KeyboardPeekView extends View {
     private int mBandFromPx;
     /** Whether the band (and its handle) draws: the card owns the strip. */
     private boolean mBandDrawn = true;
+
+    /** The keyboard's top while its round corners show under the band, px up from the card's bottom, and their radius; 0 for none. */
+    private int mCornersTopPx;
+    private float mCornerPx;
+    @NonNull private final Path mKeyboardShape = new Path();
 
     KeyboardPeekView(@NonNull Context context, @NonNull KeyboardHandle.Listener listener) {
         super(context);
@@ -86,12 +93,6 @@ final class KeyboardPeekView extends View {
         invalidate();
     }
 
-    /** The glass worn now, or null. */
-    @Nullable
-    Drawable glass() {
-        return mGlass;
-    }
-
     /** The foot and the band, laid out (read at a layout, compared first). */
     void setFoot(int footPx, int bandPx) {
         int foot = Math.max(0, footPx);
@@ -123,6 +124,18 @@ final class KeyboardPeekView extends View {
             setImportantForAccessibility(bandDrawn
                 ? IMPORTANT_FOR_ACCESSIBILITY_AUTO : IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
+        invalidate();
+    }
+
+    /**
+     * The keyboard's top under the band on this frame ({@link KeyboardHandle#peekCornersTopPx}), px
+     * up from the card's bottom, its corners {@code cornerPx} round: the card draws what they leave
+     * open. 0 for none.
+     */
+    void setKeyboardCorners(int topPx, float cornerPx) {
+        if (topPx == mCornersTopPx && (topPx == 0 || cornerPx == mCornerPx)) return;
+        mCornersTopPx = topPx;
+        mCornerPx = cornerPx;
         invalidate();
     }
 
@@ -181,7 +194,24 @@ final class KeyboardPeekView extends View {
             glass.draw(canvas);
             canvas.restoreToCount(save);
         }
+        if (glass != null && mCornersTopPx > 0) drawKeyboardCorners(canvas, glass, w, h, bandBottom, footTop);
         if (mBandDrawn) mHandle.draw(canvas);
+    }
+
+    /** The card's glass in the two corners the keyboard's round top leaves open between the band and the foot. */
+    private void drawKeyboardCorners(@NonNull Canvas canvas, @NonNull Drawable glass, int w, int h,
+                                     int bandBottom, int footTop) {
+        float top = h - mCornersTopPx;
+        int to = Math.min(footTop, (int) Math.ceil(top + mCornerPx));
+        if (to <= bandBottom) return;
+        mKeyboardShape.rewind();
+        // Its lower corners are below the rows drawn here.
+        mKeyboardShape.addRoundRect(0, top, w, top + 3f * mCornerPx, mCornerPx, mCornerPx, Path.Direction.CW);
+        int save = canvas.save();
+        canvas.clipRect(0, bandBottom, w, to);
+        canvas.clipOutPath(mKeyboardShape);
+        glass.draw(canvas);
+        canvas.restoreToCount(save);
     }
 
     @SuppressLint("ClickableViewAccessibility")

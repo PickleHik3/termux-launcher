@@ -20,16 +20,10 @@ public class BatteryChipStateTest {
         return BatteryChipState.of(level, 100, status, plugged, health, temp);
     }
 
-    @Test public void plainLevelShowsPercentAndContinuousFill() {
+    @Test public void aPlainLevelShowsItsPercent() {
         BatteryChipState s = of(57, DISCHARGING, 0, GOOD, 300);
-        assertEquals("57%", s.text());
-        assertEquals(0.57f, s.fill(), 1e-6f);
+        assertEquals(57, s.percent());
         assertEquals(BatteryChipState.Kind.PLAIN, s.kind());
-    }
-
-    @Test public void fillIsNotSteppedToTens() {
-        assertEquals(0.43f, of(43, DISCHARGING, 0, GOOD, 300).fill(), 1e-6f);
-        assertEquals(0.44f, of(44, DISCHARGING, 0, GOOD, 300).fill(), 1e-6f);
     }
 
     @Test public void lowAtTheThresholdAndBelowButNotAbove() {
@@ -51,7 +45,6 @@ public class BatteryChipStateTest {
     @Test public void fullByStatusOrByLevelWhilePlugged() {
         BatteryChipState byStatus = of(97, FULL, AC, GOOD, 300);
         assertEquals(BatteryChipState.Kind.FULL, byStatus.kind());
-        assertEquals(1f, byStatus.fill(), 0f);
         assertEquals(BatteryChipState.Kind.FULL, of(100, CHARGING, AC, GOOD, 300).kind());
     }
 
@@ -71,38 +64,31 @@ public class BatteryChipStateTest {
         assertEquals(BatteryChipState.Kind.HOT, of(5, DISCHARGING, 0, GOOD, 460).kind());
     }
 
-    @Test public void hotKeepsItsRealFill() {
-        assertEquals(0.5f, of(50, DISCHARGING, 0, OVERHEAT, 300).fill(), 1e-6f);
-    }
-
     @Test public void aScaleOtherThanOneHundredIsNormalised() {
         BatteryChipState s = BatteryChipState.of(127, 255, DISCHARGING, 0, GOOD, 300);
-        assertEquals("50%", s.text());
-        assertEquals(127f / 255f, s.fill(), 1e-6f);
-        assertEquals("100%", BatteryChipState.of(255, 255, FULL, AC, GOOD, 300).text());
+        assertEquals(50, s.percent());
+        assertEquals(100, BatteryChipState.of(255, 255, FULL, AC, GOOD, 300).percent());
     }
 
     @Test public void aLevelAboveScaleClamps() {
         BatteryChipState s = BatteryChipState.of(120, 100, DISCHARGING, 0, GOOD, 300);
-        assertEquals("100%", s.text());
-        assertEquals(1f, s.fill(), 0f);
+        assertEquals(100, s.percent());
     }
 
-    @Test public void missingLevelOrScaleIsDashesWithAnEmptyBody() {
+    @Test public void aMissingLevelOrScaleIsUnknown() {
         assertSame(BatteryChipState.UNKNOWN,
             BatteryChipState.of(-1, 100, CHARGING, AC, OVERHEAT, 999));
         assertSame(BatteryChipState.UNKNOWN,
             BatteryChipState.of(50, -1, DISCHARGING, 0, GOOD, 300));
         assertSame(BatteryChipState.UNKNOWN,
             BatteryChipState.of(50, 0, DISCHARGING, 0, GOOD, 300));
-        assertEquals("--", BatteryChipState.UNKNOWN.text());
-        assertEquals(0f, BatteryChipState.UNKNOWN.fill(), 0f);
+        assertEquals(-1, BatteryChipState.UNKNOWN.percent());
         assertEquals(BatteryChipState.Kind.PLAIN, BatteryChipState.UNKNOWN.kind());
     }
 
     @Test public void missingOtherExtrasDoNotCrashOrMarkTheChip() {
         BatteryChipState s = BatteryChipState.of(42, 100, -1, -1, -1, -1);
-        assertEquals("42%", s.text());
+        assertEquals(42, s.percent());
         assertEquals(BatteryChipState.Kind.PLAIN, s.kind());
     }
 }

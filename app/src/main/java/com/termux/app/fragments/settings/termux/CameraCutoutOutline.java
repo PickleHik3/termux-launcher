@@ -22,7 +22,6 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.color.MaterialColors;
 import com.termux.app.chrome.CameraHoleGeometry;
 import com.termux.app.chrome.CutoutShape;
-import com.termux.app.statusbar.StatusRowKeepOut;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -99,7 +98,7 @@ final class CameraCutoutOutline {
     private int[] box(@NonNull WindowInsetsCompat insets, int windowWidthPx) {
         float density = mActivity.getResources().getDisplayMetrics().density;
         android.graphics.Rect shape = CutoutShape.top(insets.getDisplayCutout(), insets);
-        StatusRowKeepOut.Mode mode = StatusRowKeepOut.Mode.fromPreference(
+        CameraHoleGeometry.Mode mode = CameraHoleGeometry.Mode.fromPreference(
             mPreferences.getStatusBarCutoutMode());
         return CameraHoleGeometry.keepOutBox(mode, shape != null,
             shape == null ? 0 : shape.left, shape == null ? 0 : shape.top,

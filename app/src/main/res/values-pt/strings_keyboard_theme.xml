@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_theme_title">Estilo do teclado</string>
+    <string name="keyboard_theme_summary">Cores e tipo de letra</string>
+</resources>

@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
  * only gathers the facts, and the motion log names the refusal.
  *
  * <p>Home asks the same travel as every other place: on Home the keyboard covers the dock rather
- * than lifting it ({@code place/HomeKeyboardCover}), which the stack's scene draws from the same
+ * than lifting it ({@code place/HomeKeyboardCover}), which the keyboard's scene draws from the same
  * translation, so there is no second number to own. Only the swipe has Home rules, because there
  * a swipe up is the palette gesture and a swipe down may be the palette's collapse or meet always
  * on: those are decided on release. A move's show or hide is decided before it begins, so it
@@ -34,7 +34,7 @@ public final class KeyboardTravelGate {
         REDUCED_MOTION,
         /** The app drawer owns the stack: its own reveal moves the keyboard instead. */
         DRAWER,
-        /** The Appearance editor owns the stack. */
+        /** Edit mode owns the stack. */
         EDITOR,
         /** The content's room is not settled. */
         NO_ROOM,

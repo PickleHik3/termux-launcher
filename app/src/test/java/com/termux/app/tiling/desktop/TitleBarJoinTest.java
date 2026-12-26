@@ -56,12 +56,6 @@ public class TitleBarJoinTest {
         assertEquals(INK, TitleBarJoin.ink(PaneKind.DISPLAY, ROW, INK));
     }
 
-    @Test public void onlyAShellAndALinuxWindowReadARow() {
-        assertTrue(TitleBarJoin.readsRow(PaneKind.SHELL));
-        assertTrue(TitleBarJoin.readsRow(PaneKind.LINUX_APP));
-        assertFalse(TitleBarJoin.readsRow(PaneKind.ASSISTANT));
-    }
-
     @Test public void anAssistantIsUnchanged() {
         assertEquals(TINT, TitleBarJoin.barColour(PaneKind.ASSISTANT, ROW, TINT));
         assertTrue(TitleBarJoin.fades(PaneKind.ASSISTANT, ROW));

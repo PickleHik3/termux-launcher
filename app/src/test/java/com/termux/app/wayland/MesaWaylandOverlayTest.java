@@ -68,6 +68,24 @@ public class MesaWaylandOverlayTest {
             MesaWaylandOverlay.resolveVersion(true, "26.3.1", "26.3.2", LIB).state);
     }
 
+    @Test public void anAddOnWithItsOwnDriverWorksBesideAnyMesaButNotWithoutOne() {
+        MesaWaylandOverlay.Answer a = MesaWaylandOverlay.resolveVersion(true, "26.3.3", true, "26.4.0-1", LIB, null);
+        assertEquals(MesaWaylandOverlay.State.USE, a.state);
+        assertEquals(LIB, a.libDir);
+        assertEquals(MesaWaylandOverlay.State.NO_MESA,
+            MesaWaylandOverlay.resolveVersion(true, "26.3.3", true, null, LIB, null).state);
+        assertEquals("libgallium-26.3.3.so", MesaWaylandOverlay.driverLibrary("26.3.3-1\n"));
+    }
+
+    @Test public void theStoresAddOnFitsAnyMesaOnceItCarriesItsOwnDriver() {
+        assertTrue(MesaWaylandOverlay.listedFits("26.3.1+tl.6", "26.3.1-0"));
+        assertFalse(MesaWaylandOverlay.listedFits("26.3.1+tl.6", "26.3.3"));
+        assertTrue(MesaWaylandOverlay.listedFits("26.3.3+tl.7", "26.3.1-1"));
+        assertTrue(MesaWaylandOverlay.listedFits("26.10.0+tl.8", "27.0.0"));
+        assertFalse(MesaWaylandOverlay.listedFits("26.3.3+tl.7", null));
+        assertFalse(MesaWaylandOverlay.listedFits("next", "26.3.3"));
+    }
+
     @Test public void pacmanDescYieldsTheVersionOnlyForPackageMesa() {
         assertEquals("26.3.1-0", MesaWaylandOverlay.pacmanMesaVersion("%NAME%\nmesa\n\n%VERSION%\n26.3.1-0\n\n%DESC%\nx\n"));
         assertNull(MesaWaylandOverlay.pacmanMesaVersion("%NAME%\nmesa-vulkan-icd-swrast\n\n%VERSION%\n26.3.1-0\n"));
@@ -89,7 +107,7 @@ public class MesaWaylandOverlayTest {
 
     @Test public void anOverlayWithItsOwnTurnipTakesTheStockTurnipsPlace() {
         String icd = MesaWaylandOverlay.VULKAN_ICD_PATH;
-        MesaWaylandOverlay.Answer use = MesaWaylandOverlay.resolveVersion(true, "26.3.1", "26.3.1-0", LIB, icd);
+        MesaWaylandOverlay.Answer use = MesaWaylandOverlay.resolveVersion(true, "26.3.1", false, "26.3.1-0", LIB, icd);
         List<String> env = LinuxWindowsEnv.gpuEnv(Collections.emptyList(), "turnip-zink");
         List<String> out = LinuxWindowsEnv.withMesaOverlay(env, use);
         assertTrue(out.contains("VK_DRIVER_FILES=" + icd));
@@ -115,7 +133,7 @@ public class MesaWaylandOverlayTest {
 
     @Test public void aLibraryOnlyAnswerLeavesTheStockTurnipNamed() {
         String icd = MesaWaylandOverlay.VULKAN_ICD_PATH;
-        MesaWaylandOverlay.Answer use = MesaWaylandOverlay.resolveVersion(true, "26.3.1", "26.3.1-0", LIB, icd);
+        MesaWaylandOverlay.Answer use = MesaWaylandOverlay.resolveVersion(true, "26.3.1", false, "26.3.1-0", LIB, icd);
         List<String> env = Arrays.asList("VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD, "A=1");
         List<String> out = LinuxWindowsEnv.withMesaOverlay(env, use.libraryOnly());
         assertTrue(out.contains("VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD));

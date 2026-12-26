@@ -82,28 +82,6 @@ public final class PreviewTilesRow {
         return Math.max(1, (Math.max(1, count) + lines - 1) / lines);
     }
 
-    /**
-     * The picker row: the row's name on one line (ellipsized), over this grid of options. The
-     * Dock's style and design, the clock faces, the cursor trails and the effects wear it.
-     */
-    @NonNull
-    public LinearLayout picker(@NonNull Context context, @NonNull CharSequence name) {
-        LinearLayout column = new LinearLayout(context);
-        column.setOrientation(LinearLayout.VERTICAL);
-        TextView title = RowKit.title(context, name);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        int edge = RowKit.dp(context, RowKit.EDGE_DP);
-        title.setPadding(edge, RowKit.dp(context, 8), edge, 0);
-        column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (root.getParent() instanceof ViewGroup)
-            ((ViewGroup) root.getParent()).removeView(root);
-        column.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        return column;
-    }
-
     /** Builds the grid with {@code selected} chosen. */
     @NonNull
     public static PreviewTilesRow build(@NonNull Context context, @NonNull List<Tile> tiles,
@@ -227,10 +205,6 @@ public final class PreviewTilesRow {
             mLeast = leastPx;
             mGap = gapPx;
             mFallbackWidth = fallbackWidthPx;
-        }
-
-        int columns() {
-            return mColumns;
         }
 
         @Override

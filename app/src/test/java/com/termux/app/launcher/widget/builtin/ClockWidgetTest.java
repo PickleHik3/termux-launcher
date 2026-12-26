@@ -18,7 +18,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.widget.LauncherWidgetRecord;
-import com.termux.app.launcher.widget.LauncherWidgetRepository;
 import com.termux.app.launcher.widget.WidgetCellRect;
 import com.termux.app.terminal.ClockFaceRenderer;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -122,17 +121,6 @@ public class ClockWidgetTest {
         } finally {
             host.destroy();
         }
-    }
-
-    @Test public void anOldClockKeepsItsIdThroughTheStore() {
-        Memory memory = new Memory();
-        LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
-        assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(-1, "clock.analog",
-            new WidgetCellRect(0, 0, 1, 1), 0, null)));
-        LauncherWidgetRecord reloaded = new LauncherWidgetRepository(memory).get(-1);
-        assertNotNull("an old clock is not dropped as unknown", reloaded);
-        assertEquals("clock.analog", reloaded.builtinKind);
-        assertEquals(BuiltinWidgetKind.CLOCK, BuiltinWidgetKind.fromId(reloaded.builtinKind));
     }
 
     // ----- copy once ------------------------------------------------------------------------
@@ -301,6 +289,9 @@ public class ClockWidgetTest {
                 if (Math.abs(w - h) > 1.5f) failures.add(where + ": the dial is not round");
                 break;
             }
+            case BAUHAUS:
+                if (Math.abs(w - h) > 1.5f) failures.add(where + ": the dial is not round");
+                break;
             case NUMERALS: {
                 float[] sizes = faceView.numeralsSizesPx();
                 if (sizes[2] > w + 0.5f) failures.add(where + ": numerals run " + sizes[2] + "px");
@@ -443,9 +434,9 @@ public class ClockWidgetTest {
             float budgetW = faceView.getWidth(), budgetH = faceView.getHeight();
             renderer.setSeconds(true);
             renderer.setPeriodShown(true);
-            float[] with = renderer.fitPlan(budgetW, budgetH, false);
+            float[] with = renderer.fitPlan(budgetW, budgetH);
             renderer.setPeriodShown(false);
-            float[] without = renderer.fitPlan(budgetW, budgetH, false);
+            float[] without = renderer.fitPlan(budgetW, budgetH);
             assertEquals(face + ": the period adds no width to the column", without[2], with[2],
                 0.5f);
         }
@@ -651,6 +642,25 @@ public class ClockWidgetTest {
         }
     }
 
+    /** Undo takes a setting out again: its row then shows what the widget shows without it. */
+    @Test public void aSettingTakenOutAgainStartsAtTheWidgetsDefaultNotAtWhatItWas() {
+        BuiltinWidgetServices services = new BuiltinWidgetServices(context, HOST);
+        Bundle config = new Bundle();
+        config.putString(ClockWidgetSettings.KEY_FACE, ClockFace.LCD.key);
+        String phone = android.text.format.DateFormat.is24HourFormat(context) ? ClockWidgetSettings.ON
+            : ClockWidgetSettings.OFF;
+        config.putString(ClockWidgetSettings.KEY_24_HOUR, ClockWidgetSettings.ON.equals(phone)
+            ? ClockWidgetSettings.OFF : ClockWidgetSettings.ON);
+        ClockWidgetView view = laidOut(services, BuiltinWidgetSpan.TWO_BY_ONE, 184, 92, config);
+        services.destroy();
+        Map<String, String> starts = new HashMap<>();
+        for (BuiltinWidgetView.ConfigField field : view.configFields()) {
+            starts.put(field.key, BuiltinWidgetConfigSheet.startValue(field, new Bundle()));
+        }
+        assertEquals(ClockWidgetSettings.FALLBACK_FACE.key, starts.get(ClockWidgetSettings.KEY_FACE));
+        assertEquals(phone, starts.get(ClockWidgetSettings.KEY_24_HOUR));
+    }
+
     // ----- Minimal's weight -------------------------------------------------------------------
 
     @Test public void minimalsWeightRowShowsOnlyForMinimal() {
@@ -757,9 +767,4 @@ public class ClockWidgetTest {
         metrics.densityDpi = 420;
     }
 
-    private static final class Memory implements LauncherWidgetRepository.Storage {
-        String value;
-        @Override public String read() { return value; }
-        @Override public boolean write(@NonNull String next) { value = next; return true; }
-    }
 }

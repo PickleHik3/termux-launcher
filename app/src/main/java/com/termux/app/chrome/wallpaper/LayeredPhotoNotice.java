@@ -115,7 +115,8 @@ public final class LayeredPhotoNotice {
         }
         NotificationManager manager = app.getSystemService(NotificationManager.class);
         if (manager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(CHANNEL_ID) == null) {
+        // Made again each time: an existing channel only takes the name, in today's language.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
                 app.getString(R.string.layered_photo_notice_channel), NotificationManager.IMPORTANCE_DEFAULT);
             channel.setDescription(app.getString(R.string.layered_photo_notice_channel_description));

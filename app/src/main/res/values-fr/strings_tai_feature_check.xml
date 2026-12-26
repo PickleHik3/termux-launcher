@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_check_section_title">Tests des fonctions</string>
+    <string name="tai_check_section_summary">Comment chaque fonction tourne sur ce téléphone. Appuyez sur l’une d’elles pour la tester seule.</string>
+    <string name="tai_check_action">Tout tester</string>
+    <string name="tai_check_not_checked">Pas encore testé</string>
+    <string name="tai_check_older_version">D’une version antérieure</string>
+    <string name="tai_check_wrong_answers">Les réponses semblaient fausses</string>
+    <string name="tai_check_could_not_run">N’a pas pu s’exécuter sur ce téléphone</string>
+    <string name="tai_check_stopped">Arrêté avant la fin</string>
+    <string name="tai_check_row_desc">%1$s : %2$s. Appuyez pour relancer.</string>
+    <string name="tai_check_row_run">Lancer</string>
+    <string name="tai_check_row_run_again">Relancer</string>
+    <string name="tai_check_name_cleanup">Nettoyer la dictée</string>
+    <string name="tai_check_name_sorting">Catégories d’applis</string>
+    <string name="tai_check_name_assistant">Assistant</string>
+    <string name="tai_check_name_dawn_chat">Chat Dawn</string>
+    <string name="tai_check_name_dawn_search">Recherche Dawn</string>
+    <string name="tai_check_name_read_aloud">Lire à voix haute</string>
+    <string name="tai_check_figure_cleanup">Une minute de parole nettoyée en %1$s s</string>
+    <string name="tai_check_figure_sorting">%1$s s par appli</string>
+    <string name="tai_check_figure_chat">Écrit %1$s tokens par seconde</string>
+    <string name="tai_check_figure_search">Lit %1$s notes par seconde</string>
+    <string name="tai_check_figure_read_aloud">Parle en %1$s s</string>
+    <plurals name="tai_check_sheet_summary">
+        <item quantity="one">Teste %d fonction comme vous l’utilisez.</item>
+        <item quantity="many">Teste %d fonctions comme vous les utilisez.</item>
+        <item quantity="other">Teste %d fonctions comme vous les utilisez.</item>
+    </plurals>
+    <string name="tai_check_phase_feature">usage réel</string>
+    <string name="tai_fn_check_offer">Voir comment il tourne sur ce téléphone</string>
+    <string name="tai_fn_check_offer_dismiss">Pas maintenant</string>
+</resources>

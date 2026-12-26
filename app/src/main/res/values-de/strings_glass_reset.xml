@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_reset_nudge_title">Glasoptionen</string>
+    <string name="glass_reset_nudge_line">Es wird empfohlen, die Glasoptionen auf die Standards zurückzusetzen, um sicher auf die neue Version umzusteigen. Bitte wähle unten.</string>
+    <string name="glass_reset_nudge_decline">Ablehnen</string>
+    <string name="glass_reset_nudge_accept">Annehmen</string>
+</resources>

@@ -8,11 +8,6 @@ import org.junit.Test;
 
 public class AppDrawerGridChoicesTest {
 
-    @Test public void theStopsAreTheSettingsPagesChoicesWithAutoFirst() {
-        assertEquals("[auto, 4, 5, 6]", java.util.Arrays.toString(AppDrawerGridChoices.COLUMN_VALUES));
-        assertEquals("[auto, 3, 4, 5]", java.util.Arrays.toString(AppDrawerGridChoices.ROW_VALUES));
-    }
-
     @Test public void aStoredWordStandsOnItsStopAndAnythingElseReadsAsAuto() {
         assertEquals(2, AppDrawerGridChoices.indexOf(AppDrawerGridChoices.COLUMN_VALUES, "5"));
         assertEquals(0, AppDrawerGridChoices.indexOf(AppDrawerGridChoices.COLUMN_VALUES, "auto"));

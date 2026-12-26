@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_picker_slot_lock">Verrouiller l’écran</string>
+    <string name="wallpaper_picker_slot_home">Écran d’accueil</string>
+    <string name="wallpaper_picker_back">Retour</string>
+    <string name="wallpaper_picker_same_as_home">Comme l’accueil</string>
+    <string name="wallpaper_picker_photo">Choisir une photo</string>
+    <string name="wallpaper_picker_glass_hint">Définissez votre fond d’écran ici pour un plus beau verre.</string>
+    <string name="wallpaper_picker_recent_photo">Photo récente %1$d</string>
+    <string name="wallpaper_picker_apply_failed">Impossible d’appliquer l’arrière-plan</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What On-device AI says outside its own pages: why an action failed, its notifications, and
+     a changed setting's value. -->
+<resources>
+    <!-- Why an AI action failed: loading, downloading or deleting a model, or voice typing. -->
+    <string name="tai_failure_memory">Not enough free memory for this model. Close some apps and try again.</string>
+    <string name="tai_failure_file">The model\'s file is missing or can\'t be read. Download it again.</string>
+    <string name="tai_failure_busy">The AI is busy with something else. Try again when it finishes.</string>
+    <string name="tai_failure_load_stopped">Loading was stopped.</string>
+    <string name="tai_failure_no_answer">On-device AI didn\'t answer. Try again.</string>
+    <!-- Why a model download failed, after "Failed: ". -->
+    <string name="tai_download_insecure">the link must start with https://</string>
+    <string name="tai_download_failed">the download stopped</string>
+    <!-- Notification categories, as Android's settings list them. -->
+    <string name="tai_download_channel">On-device AI model downloads</string>
+    <string name="tai_download_channel_description">Progress of model downloads</string>
+    <!-- The notification while an AI model is in use, and what it is doing. -->
+    <string name="tai_runtime_notice_title">On-device AI</string>
+    <string name="tai_runtime_channel_description">Shown while an AI model is in use</string>
+    <string name="tai_runtime_notice_preparing">Getting ready</string>
+    <string name="tai_runtime_notice_loading">Loading the model</string>
+    <string name="tai_runtime_notice_ready">Model ready</string>
+    <string name="tai_runtime_notice_generating">Writing an answer</string>
+    <string name="tai_runtime_notice_speaking">Speaking</string>
+    <string name="tai_runtime_notice_image">Generating an image</string>
+    <string name="tai_runtime_notice_depth">Making a depth image</string>
+    <string name="tai_runtime_notice_bench">Running a benchmark</string>
+    <!-- A model setting's value, in the list of what was changed. Profile: what the model's own profile says. -->
+    <string name="tai_override_auto">auto</string>
+    <string name="tai_override_profile">profile</string>
+    <string name="tai_override_on">on</string>
+    <string name="tai_override_off">off</string>
+    <string name="tai_override_minutes">%1$s min</string>
+</resources>

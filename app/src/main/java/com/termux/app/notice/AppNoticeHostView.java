@@ -35,9 +35,8 @@ import java.util.Deque;
  *
  * <p>Replaces the stock Android {@code Toast} everywhere in the app. A toast is bottom-centre, sits
  * over the shell prompt and the keyboard, cannot be themed and cannot be positioned at all from
- * Android 11 onward. The pill lands inside the terminal's own rim where there is a terminal, and in
- * the row just under whatever chrome the screen has where there is not ({@link AppNoticePlacement}
- * decides which), and it wears the terminal's {@link TerminalDress} either way.
+ * Android 11 onward. The pill hangs in one spot, under the status bar or the bar a screen has there
+ * ({@link AppNoticePlacement}), and wears the terminal's {@link TerminalDress} on every screen.
  *
  * <p>Nothing here animates by drawing. The pill is one {@link TerminalDress} background — a single
  * display list, recorded once — and appearing or leaving is alpha and translation on the view
@@ -114,13 +113,6 @@ public final class AppNoticeHostView extends LinearLayout {
     @Nullable private TerminalDress.Source mDressSource;
     @Nullable private TerminalDress mDress;
 
-    /**
-     * How far above its resting place the pill starts. The screen's own 8dp drop by default; the
-     * whole distance back through the terminal's rim when {@link AppNoticePlacement} has put the
-     * pill inside the terminal area, where a clipping frame hides everything above that edge.
-     */
-    private float mEntranceRisePx;
-
     @Nullable private Runnable mHoldRunnable;
     @Nullable private AppNoticeItem mActive;
     private int mNaturalHeightPx;
@@ -164,7 +156,6 @@ public final class AppNoticeHostView extends LinearLayout {
             MaterialColors.getColor(context,
                 com.google.android.material.R.attr.colorSecondary, mAccentError));
 
-        mEntranceRisePx = dp(RISE_DP);
         // Flat, like every other surface that hangs off the terminal. The Material capsule this
         // used to be carried a 3dp shadow, which is what made one notice read as a dialog over the
         // shell while the hint cards beside it read as part of the window.
@@ -246,15 +237,6 @@ public final class AppNoticeHostView extends LinearLayout {
         // happens.
         if (mDress != null && getBackground() instanceof GradientDrawable)
             ((GradientDrawable) getBackground()).setCornerRadius(mDress.cornerRadiusPx(height));
-    }
-
-    /**
-     * How far the pill travels on its way in, from {@link AppNoticePlacement}: the whole way back
-     * through the terminal's rim where a clipping frame hides it, the screen's own small drop
-     * everywhere else.
-     */
-    void setEntranceRisePx(float risePx) {
-        mEntranceRisePx = Math.max(dp(RISE_DP), risePx);
     }
 
     public void setOccupancyListener(@Nullable OccupancyListener listener) {
@@ -453,7 +435,7 @@ public final class AppNoticeHostView extends LinearLayout {
         animate().cancel();
         setTranslationX(0f);
         setAlpha(0f);
-        setTranslationY(-mEntranceRisePx);
+        setTranslationY(-dp(RISE_DP));
         animate()
             .alpha(1f)
             .translationY(0f)
@@ -698,8 +680,8 @@ public final class AppNoticeHostView extends LinearLayout {
     }
 
     /**
-     * Where the pill sits inside its frame: centred at the top of whatever band
-     * {@link AppNoticePlacement} has put that frame in. Side margins so a long message on a narrow
+     * Where the pill sits inside its row: centred at the top of it, where {@link AppNoticePlacement}
+     * has put that row. Side margins so a long message on a narrow
      * screen still reads as a pill with air around it rather than a bar.
      */
     @NonNull
@@ -713,12 +695,7 @@ public final class AppNoticeHostView extends LinearLayout {
         return params;
     }
 
-    /**
-     * The band the pill lives in, and the reason there is a frame at all: inside the terminal area
-     * it clips at the terminal's own top edge, so a pill sliding in from above it is hidden until
-     * it clears that rim instead of crossing the window bar and the status bar on its way down.
-     * Off the terminal it clips nothing and simply carries the row.
-     */
+    /** The row the pill lives in, across the window at its one spot ({@link AppNoticePlacement}). */
     @NonNull
     public static FrameLayout buildFrame(@NonNull Context context) {
         FrameLayout frame = new FrameLayout(context);

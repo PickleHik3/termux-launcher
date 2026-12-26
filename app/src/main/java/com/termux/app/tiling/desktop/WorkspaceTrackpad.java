@@ -24,10 +24,9 @@ import com.termux.view.TerminalView;
  * air round the panes) the left button is a finger: its press opens a pointer touch
  * ({@link Desk#pointerTouch}) that the desktop hands through its own views, so every surface keeps
  * its own handling and timers; the cursor's moves are its moves and the release its lift. A right
- * click there does at once what a long press does: a pill or tab is picked up (and put down by the
- * next click), a gap or the air steps as a held edge does. A sideways two-finger scroll there pans
- * the columns the way navigation mode's pan does. Nothing is allocated per move: synthetic events
- * are obtained and recycled, the scene is refilled on a finger's down only.
+ * click on a pill or tab picks it up, as a long press does (the next click puts it down). A sideways
+ * two-finger scroll there pans the columns the way navigation mode's pan does. Nothing is allocated
+ * per move: synthetic events are obtained and recycled, the scene is refilled on a finger's down only.
  */
 final class WorkspaceTrackpad implements TrackpadGesture.Sink {
 
@@ -51,12 +50,6 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
          * desktop's views as a single finger's.
          */
         void pointerTouch(int action, float x, float y, long time);
-
-        /** Whether a press on a pane's body is the desktop's (edit mode's tap) rather than its content's. */
-        boolean panesTakeTaps();
-
-        /** A right click on a gap or the air at ({@code x}, {@code y}): what a hold there does, at once. */
-        void longPressAt(float x, float y);
 
         /** A sideways scroll over the chrome: the columns pan by {@code dx} px, as navigation mode's pan. */
         void panColumns(float dx, long time);
@@ -99,6 +92,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     @NonNull private final float[] mArea = new float[4];
     @NonNull private final int[] mDeskAt = new int[2];
     @NonNull private final int[] mViewAt = new int[2];
+    @NonNull private final float[] mPicturePoint = new float[2];
     @NonNull private final MotionEvent.PointerProperties[] mProps = {new MotionEvent.PointerProperties()};
     @NonNull private final MotionEvent.PointerCoords[] mCoords = {new MotionEvent.PointerCoords()};
     private final Runnable mHold = this::holdDue;
@@ -275,7 +269,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
                 return;
             }
             CursorTarget.at(mScene, x, y, mTarget);
-            if (CursorTarget.isChrome(mTarget.part) || mDesk.panesTakeTaps()) {
+            if (CursorTarget.isChrome(mTarget.part)) {
                 pressChrome(button, x, y, time);
                 return;
             }
@@ -299,7 +293,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     }
 
     /**
-     * A button went down on the chrome (or, in edit mode, anywhere): the left opens the pointer
+     * A button went down on the chrome: the left opens the pointer
      * touch, the right does what a long press there does.
      */
     private void pressChrome(int button, float x, float y, long time) {
@@ -308,23 +302,12 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             mStreamPart = mTarget.part;
             mStreamGrabbable = grabbable();
             mDesk.pointerTouch(MotionEvent.ACTION_DOWN, x, y, time);
-        } else if (button == TrackpadGesture.RIGHT && !mDesk.panesTakeTaps()) {
-            switch (mTarget.part) {
-                case HEADER:
-                    // A pill's or a tab's long press lifts its pane: the cursor carries it to the next click.
-                    if (grabbable()) {
-                        mCarrying = mDesk.pickUp(mTarget.paneId, mTarget.localX, x, y);
-                        mClickCarry = mCarrying;
-                    }
-                    break;
-                case GAP_EW:
-                case GAP_NS:
-                case NONE:
-                    mDesk.longPressAt(x, y);
-                    break;
-                default:
-                    // A Float's strip, edges and corner have no long press.
-                    break;
+        } else if (button == TrackpadGesture.RIGHT) {
+            // A pill's or a tab's long press lifts its pane: the cursor carries it to the next click.
+            // Nothing else on the chrome has one.
+            if (mTarget.part == CursorTarget.Part.HEADER && grabbable()) {
+                mCarrying = mDesk.pickUp(mTarget.paneId, mTarget.localX, x, y);
+                mClickCarry = mCarrying;
             }
         }
         refreshShape();
@@ -392,6 +375,15 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     public void holdEnded(boolean drop, long time) {
         if (!mCarrying) return;
         endCarry(drop);
+    }
+
+    /** The carried pane settled by itself in an empty place: the cursor holds nothing, and no click is owed. */
+    void carrySettled() {
+        if (!mCarrying) return;
+        mCarrying = false;
+        mClickCarry = false;
+        mDesk.fillScene(mScene);
+        refreshShape();
     }
 
     /** The cursor's carry ends: dropped at the cursor, or put back. */
@@ -518,7 +510,10 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         }
     }
 
-    /** Desktop point into {@code view}'s own px, in {@link #mCoords}; false when the view is not on screen. */
+    /**
+     * Desktop point into {@code view}'s own px, in {@link #mCoords}; false when the view is not on
+     * screen. A terminal whose picture is bent gets the point that shows there, as a touch does.
+     */
     private boolean toView(@NonNull View view, float x, float y) {
         if (!view.isAttachedToWindow()) return false;
         mDesk.locationInWindow(mDeskAt);
@@ -526,6 +521,15 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         mCoords[0].clear();
         mCoords[0].x = x + mDeskAt[0] - mViewAt[0];
         mCoords[0].y = y + mDeskAt[1] - mViewAt[1];
+        TerminalView.PictureMap map = view instanceof TerminalView
+            ? ((TerminalView) view).getPictureMap() : null;
+        if (map != null) {
+            mPicturePoint[0] = mCoords[0].x;
+            mPicturePoint[1] = mCoords[0].y;
+            map.source(mPicturePoint);
+            mCoords[0].x = mPicturePoint[0];
+            mCoords[0].y = mPicturePoint[1];
+        }
         return true;
     }
 

@@ -128,30 +128,4 @@ public class BackdropRecordingTest {
             super.draw(canvas);
         }
     }
-
-    /** #316: the switch's frost stands in for the ground on screen only; a recording skips it. */
-    @Test
-    public void aViewLeftOutIsSkippedAndItsContainerDescendedUntilKeptIn() {
-        Context context = RuntimeEnvironment.getApplication();
-        android.widget.FrameLayout ground = new android.widget.FrameLayout(context);
-        View frost = new View(context);
-        ground.addView(frost);
-        assertTrue(recording.mayRecord(frost));
-        assertFalse(recording.holdsSurface(ground));
-        recording.leaveOut(frost);
-        try {
-            assertFalse(recording.mayRecord(frost));
-            assertTrue(recording.holdsSurface(ground));
-            recording.begin();
-            try {
-                assertTrue(recording.skips(frost));
-            } finally {
-                recording.end();
-            }
-        } finally {
-            recording.keepIn(frost);
-        }
-        assertTrue(recording.mayRecord(frost));
-        assertFalse(recording.holdsSurface(ground));
-    }
 }

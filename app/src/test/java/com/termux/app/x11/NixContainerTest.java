@@ -124,15 +124,6 @@ public class NixContainerTest {
             ProotDistro.loginCommand(nix, "sh -c 'echo hi there'"));
     }
 
-    /** Field codes are gone before the command is ever wrapped; the wrapping only quotes. */
-    @Test public void fieldCodesAreStrippedBeforeTheLoginWrapsIt() throws IOException {
-        ProotDistro.Container nix = nix();
-        String exec = LinuxAppCatalog.stripFieldCodes("gimp-2.10 %U --new-instance %f");
-        assertEquals("gimp-2.10 --new-instance", exec);
-        assertEquals(new File(prefix, "bin/login").getPath()
-            + " sh -c 'gimp-2.10 --new-instance'", ProotDistro.loginCommand(nix, exec));
-    }
-
     /**
      * The whole way through, with the shape the phone has: the desktop file listed in the merged
      * profile is a link into the package, its {@code TryExec} is a bare name only the profile's

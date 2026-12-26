@@ -25,8 +25,6 @@ import org.robolectric.annotation.Config;
 
 /**
  * A download of a file that is already complete on disk keeps it instead of fetching it again.
- * Kept apart from {@link TaiModelDownloaderStateTest}, which the build excludes (it needs
- * com.sun.net.httpserver), so these network-free cases actually run.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -86,6 +84,42 @@ public class TaiModelDownloaderKeepTest {
         assertEquals(TaiModelStore.STATE_INSTALLED, states.get(states.size() - 1));
         assertArrayEquals(model, java.nio.file.Files.readAllBytes(output.toPath()));
         assertFalse(new File(output.getAbsolutePath() + ".part").exists());
+    }
+
+    /** Paused or killed while the file was checked: the next run checks it, and fetches nothing. */
+    @Test
+    public void aDownloadStoppedDuringItsCheckGoesBackToTheCheck() throws Exception {
+        byte[] model = modelBytes('k');
+        StringBuilder sha256 = new StringBuilder();
+        for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(model))
+            sha256.append(String.format("%02x", b & 0xff));
+
+        assertEquals(TaiModelStore.STATE_INSTALLED, resumeAllBytesFetched(model, sha256.toString()));
+
+        // Bytes that fail the check are not kept, or every later try would fail on them too.
+        assertEquals(TaiModelStore.STATE_FAILED, resumeAllBytesFetched(model, sha256.reverse().toString()));
+        File output = output("resume-skip-test", "model.litertlm");
+        assertFalse(new File(output.getAbsolutePath() + ".part").exists());
+        assertFalse(new File(output.getAbsolutePath() + ".part.source").exists());
+    }
+
+    /** Runs a download whose .part holds every byte, with no server to ask; returns how it ended. */
+    private String resumeAllBytesFetched(byte[] model, String sha256) throws Exception {
+        String url = "https://127.0.0.1:1/model.litertlm";
+        File output = output("resume-skip-test", "model.litertlm");
+        output.delete();
+        assertTrue(output.getParentFile().mkdirs() || output.getParentFile().isDirectory());
+        java.nio.file.Files.write(new File(output.getAbsolutePath() + ".part").toPath(), model);
+        java.nio.file.Files.write(new File(output.getAbsolutePath() + ".part.source").toPath(),
+            url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        List<String> states = new ArrayList<>();
+        new TaiModelDownloader(context, store).runDownload("download-resume-skip-test", "resume-skip-test",
+            url, output, "resume-skip-test", "license",
+            capabilities(), TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, "", "",
+            4096, 0, sha256, model.length, null, null, Collections.emptyList(),
+            new TaiModelDownloader.Control(), transfer -> states.add(transfer.optString("status")));
+        assertTrue(states.contains(TaiModelStore.STATE_VERIFYING));
+        return states.get(states.size() - 1);
     }
 
     private File output(String modelId, String name) {

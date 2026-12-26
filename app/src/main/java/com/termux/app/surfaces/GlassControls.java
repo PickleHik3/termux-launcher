@@ -17,7 +17,7 @@ import com.termux.shared.termux.settings.preferences.FrostStops;
  * fully transparent surface); position 1 is where the curve starts, at blur 4 and grain 2.</p>
  *
  * <p>The storage keeps blur and grain, which every renderer reads, and the position the slider
- * was left at, which it reads back while the pair is still that position's ({@link #readBack});
+ * was left at, which it reads back while the pair is still that position's;
  * otherwise the slider stands at the position whose pair is nearest, squared differences summed,
  * the lower position on a tie ({@link #glassFor}). Reading never writes.</p>
  */
@@ -38,9 +38,6 @@ public final class GlassControls {
     public static int blurForGlass(int glass) {
         return FrostStops.blurDpAt(glass);
     }
-
-    /** The grain the Clear Look ships with: none, so its pair sits off the curve at its blur. */
-    static final int CLEAR_GRAIN = 0;
 
     /** The grain a Glass position writes, in percent: {@code R(2 + 6 t)}, 2 to 8; 0 at Glass 0. */
     public static int grainForGlass(int glass) {
@@ -73,22 +70,6 @@ public final class GlassControls {
         long db = blurForGlass(glass) - blur;
         long dg = grainForGlass(glass) - grain;
         return db * db + dg * dg;
-    }
-
-    /**
-     * Where Glass stands: {@code stored}, the position the slider was left at, while the stored
-     * pair is still the one it writes, so a release at 5 reads 5 even where 0 to 7 write the same
-     * pair; else, with none stored or a pair something else wrote (a Look, wallpaper mode, an
-     * older build), the nearest position ({@link #glassFor}).
-     */
-    public static int readBack(int stored, int blur, int grain) {
-        if (stored >= GLASS_MIN && stored <= GLASS_MAX && blurForGlass(stored) == blur
-            && grainForGlass(stored) == grain)
-            return stored;
-        // Clear ships with no grain (generation 6), a pair off the curve; it still reads as Glass 20.
-        if (blur == blurForGlass(CLEAR) && grain == CLEAR_GRAIN)
-            return CLEAR;
-        return glassFor(blur, grain);
     }
 
     /** Whether a stored pair is one some Glass position writes. */

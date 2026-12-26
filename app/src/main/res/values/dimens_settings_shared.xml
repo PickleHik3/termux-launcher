@@ -5,8 +5,6 @@
     <dimen name="settings_space_xs">4dp</dimen>
     <dimen name="settings_space_s">8dp</dimen>
     <dimen name="settings_space_m">12dp</dimen>
-    <dimen name="settings_space_l">16dp</dimen>
-    <dimen name="settings_space_xl">24dp</dimen>
     <dimen name="settings_category_top">24dp</dimen>
     <dimen name="settings_category_first_top">8dp</dimen>
     <dimen name="settings_category_bottom">8dp</dimen>
@@ -16,4 +14,6 @@
     <dimen name="settings_segment_min_height">48dp</dimen>
     <!-- A row's leading icon: the 24dp Material Symbols slot. -->
     <dimen name="settings_row_icon">24dp</dimen>
+    <!-- Settings' heading; a long page name takes a smaller one (ToolbarTitleFit). -->
+    <dimen name="settings_heading_text">28sp</dimen>
 </resources>

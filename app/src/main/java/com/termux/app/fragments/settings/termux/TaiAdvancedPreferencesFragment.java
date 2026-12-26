@@ -131,22 +131,22 @@ public class TaiAdvancedPreferencesFragment extends MaterialPreferenceFragment {
         overrides.setItems(items);
     }
 
-    private static String overrideValueLabel(String key, String value) {
-        if (value == null || value.isEmpty()) return "auto";
+    private String overrideValueLabel(String key, String value) {
+        if (value == null || value.isEmpty()) return getString(R.string.tai_override_auto);
         if ("tai_accelerator".equals(key) || TaiSettings.FIELD_ACCELERATOR.equals(key)) {
-            return "auto".equals(value) ? "profile" : value;
+            return "auto".equals(value) ? getString(R.string.tai_override_profile) : value;
         }
         if ("tai_idle_unload_minutes".equals(key)) {
-            return "0".equals(value) ? "off" : value + " min";
+            return "0".equals(value) ? getString(R.string.tai_override_off) : getString(R.string.tai_override_minutes, value);
         }
         if ("tai_thinking".equals(key) || "tai_speculative_decoding".equals(key)
             || TaiSettings.FIELD_ENABLE_THINKING.equals(key)
             || TaiSettings.FIELD_ENABLE_SPECULATIVE_DECODING.equals(key)) {
-            if ("true".equals(value)) return "on";
-            if ("false".equals(value)) return "off";
-            return "auto";
+            if ("true".equals(value)) return getString(R.string.tai_override_on);
+            if ("false".equals(value)) return getString(R.string.tai_override_off);
+            return getString(R.string.tai_override_auto);
         }
-        return value;
+        return "auto".equals(value) ? getString(R.string.tai_override_auto) : value;
     }
 
     private void showOverrideDialog(Context context, int index) {

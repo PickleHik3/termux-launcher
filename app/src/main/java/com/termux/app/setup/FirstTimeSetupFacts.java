@@ -1,17 +1,24 @@
 package com.termux.app.setup;
 
 import android.content.Context;
-import android.os.Build;
 
 import androidx.annotation.NonNull;
 
+import com.termux.ai.AiModelDownloads;
+import com.termux.ai.ModelSize;
 import com.termux.ai.TaiDeviceTier;
 import com.termux.ai.TaiTierPolicy;
+import com.termux.ai.TaiDownloadHub;
+import com.termux.ai.TaiDownloadQueue;
+import com.termux.ai.FreeAssistantProviders;
+import com.termux.ai.TaiRemotePresets;
+import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.AppEdition;
-import com.termux.shared.termux.TermuxConstants;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
+import com.termux.app.x11.GuiAppsSetupGuide;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
-import java.io.File;
 import java.util.List;
 
 /** Reads what this phone and install already are, for {@link FirstTimeSetupPlan}. */
@@ -30,20 +37,20 @@ final class FirstTimeSetupFacts {
         } catch (Throwable e) {
             facts.ghosttyAvailable = false;
         }
-        facts.waylandBuilt = com.termux.BuildConfig.WAYLAND_DISPLAY;
-        facts.is64Bit = Build.SUPPORTED_64_BIT_ABIS != null && Build.SUPPORTED_64_BIT_ABIS.length > 0;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         if (prefs != null) facts.storedFast = "ghostty".equals(prefs.getTerminalEngine());
-        facts.graphicsDone = MesaSetupRun.cardState(context) == MesaFirstSetup.CardState.DONE;
+        android.content.SharedPreferences guide = GuiAppsSetupGuide.preferences(context);
+        facts.linuxDone = facts.edition != AppEdition.NIX && GuiAppsSetupGuide.finished(guide, facts.edition);
+        facts.linuxNeedsAccount = facts.edition != AppEdition.NIX && GuiAppsSetupGuide.needsAccount(guide, facts.edition);
+        facts.linuxOnTheWay = InstallRun.get(context).holdsKind(InstallJob.Kind.LINUX_APPS);
         try {
             TaiTierPolicy.Env env = TaiTierPolicy.Env.forDevice(context);
             facts.modelsSupported = env.localModelsSupported();
-            facts.english = env.english;
-            facts.voiceSize = env.tier == TaiDeviceTier.TIER_1 ? "base" : "small";
+            facts.lowMemory = env.tier == TaiDeviceTier.TIER_1;
             facts.localAssistantFirst = env.tier != TaiDeviceTier.TIER_1 && !env.noGpu();
             facts.installedModels.addAll(AiModelDownloads.installedIds(context));
             List<AiModelRows.Row> rows = AiModelRows.rows(env, facts.installedModels,
-                AiModelDownloads.catalogSizes());
+                ModelSize.catalog());
             for (AiModelRows.Row row : rows) {
                 if ("e4b_assistant".equals(row.id) && !row.modelIds.isEmpty())
                     facts.assistantModel = row.modelIds.get(0);
@@ -54,24 +61,19 @@ final class FirstTimeSetupFacts {
         } catch (RuntimeException e) {
             facts.modelsSupported = false;
         }
-        String bin = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
-        String local = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin";
-        add(facts, FirstTimeSetupPlan.ITEM_ANDROID, local + "/termux-toast");
-        add(facts, FirstTimeSetupPlan.ITEM_CLAUDE, bin + "/claude", local + "/claude");
-        add(facts, FirstTimeSetupPlan.ITEM_CODEX, bin + "/codex", local + "/codex");
-        add(facts, FirstTimeSetupPlan.ITEM_OPENCODE, bin + "/opencode", local + "/opencode");
-        add(facts, FirstTimeSetupPlan.ITEM_FISH, bin + "/fish");
-        add(facts, FirstTimeSetupPlan.ITEM_FASTFETCH, bin + "/fastfetch", local + "/fastfetch");
-        return facts;
-    }
-
-    private static void add(@NonNull FirstTimeSetupPlan.Facts facts, @NonNull String item,
-                            @NonNull String... paths) {
-        for (String path : paths) {
-            if (new File(path).exists()) {
-                facts.installedItems.add(item);
-                return;
-            }
+        TaiRemoteSettings remote = new TaiRemoteSettings(context);
+        if (remote.isConfigured() && (remote.prefersRemote() || !FirstTimeSetupPlan.assistantHere(facts))) {
+            FreeAssistantProviders.Provider service =
+                FreeAssistantProviders.current(FreeAssistantProviders.load(context), remote);
+            TaiRemotePresets.Preset preset = service == null ? remote.preset() : null;
+            String host = android.net.Uri.parse(remote.baseUrl()).getHost();
+            facts.serviceId = service == null ? "" : service.id;
+            facts.service = service != null ? AiSection.shortName(service)
+                : preset != null && !preset.isCustom() ? preset.displayName : host != null ? host : remote.baseUrl();
         }
+        for (TaiDownloadHub.Snapshot download : TaiDownloadHub.get(context).snapshot())
+            if (download.isLive() || TaiDownloadQueue.continuesByItself(download.record))
+                facts.onTheWay.add(download.modelId);
+        return facts;
     }
 }

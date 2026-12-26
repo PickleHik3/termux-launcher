@@ -34,7 +34,7 @@ body:
       description: Please provide info about your app and device.
       value: |
         * Termux Launcher version (Settings → About, or `echo $TERMUX_VERSION` in the terminal):
-        * Edition (Termux / Nix / VAJ):
+        * Edition (Termux / Nix / VAJ / Trmx):
         * Nightly or release:
         * Android version:
         * Device model:

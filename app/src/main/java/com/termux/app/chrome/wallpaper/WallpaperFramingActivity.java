@@ -15,7 +15,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
 import com.termux.app.wall.WallFraming;
 
@@ -108,21 +107,6 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
             return new Request(source, screenWidth, screenHeight,
                 pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f,
                 WallCanvas.STANDARD_REACH_RIGHT, output);
-        }
-
-        /**
-         * A Layered photo: a Photo's reach with the layers' margin added on each side
-         * ({@link LayeredPhotoLayers#marginsInto}), the photo kept whole.
-         */
-        @NonNull
-        public static Request layered(@NonNull Uri source, int screenWidth, int screenHeight,
-                                      boolean pageLeftOfHome, @NonNull File output) {
-            float left = pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f;
-            float right = WallCanvas.STANDARD_REACH_RIGHT;
-            float[] margins = new float[4];
-            LayeredPhotoLayers.marginsInto(left, right, margins);
-            return new Request(source, screenWidth, screenHeight, left + margins[WallCanvas.LEFT],
-                right + margins[WallCanvas.RIGHT], output, true, false);
         }
 
         /**

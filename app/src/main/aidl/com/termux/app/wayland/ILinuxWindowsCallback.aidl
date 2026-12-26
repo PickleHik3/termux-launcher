@@ -21,8 +21,9 @@ oneway interface ILinuxWindowsCallback {
     void onWindowDestroyed(long id);
     /**
      * The X display Xwayland got, such as ":0" (the value for DISPLAY), once it is ready; empty
-     * when there is none: Xwayland was not asked for, is gone, or the host stopped. Replayed on
-     * addCallback after onHostState.
+     * when there is none: Xwayland was not asked for, failed to start, is gone, or the host
+     * stopped. Every report is sent, an empty one after an empty one too. Replayed on addCallback
+     * after onHostState.
      */
     void onXDisplay(String display);
     /**
@@ -118,6 +119,13 @@ oneway interface ILinuxWindowsCallback {
      * it. Told on a change, and replayed with the window once it is known.
      */
     void onWindowEdgeRows(long id, int top, int bottom);
+    /**
+     * The least size the window's app says it can draw itself at, 0 on an axis it says nothing of
+     * (since VERSION 21): in the app's own units for a Wayland window (px / scale), px for an X11
+     * one. Told, and replayed, before onWindowCreated when the app says one, so the window can be
+     * given a place it fits in; then on a change.
+     */
+    void onWindowLeastSize(long id, int width, int height);
     /** ILinuxWindows.stopIfIdle left the host running: a window is open or opening (since VERSION 15). */
     void onIdleStopRefused();
     /** The window's own layer holds this many bytes of buffers now, 0 when none (since VERSION 17). */
@@ -130,4 +138,9 @@ oneway interface ILinuxWindowsCallback {
      * change, and replayed with the window when it is not the arrow.
      */
     void onPointerIcon(long id, int icon);
+    /**
+     * What the followed window shows, drawn width x height pixels small, 0xAARRGGBB row by row
+     * (since VERSION 20): see ILinuxWindows.followPicture. Never replayed.
+     */
+    void onWindowPicture(long id, int width, int height, in int[] argb);
 }

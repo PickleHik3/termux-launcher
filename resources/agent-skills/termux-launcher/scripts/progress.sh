@@ -1,6 +1,6 @@
 #!/bin/sh
-# progress.sh <0-100|clear|error [PCT]|indeterminate> [--pane ID] — the progress ring on the
-# window chip, through `launcherctl progress`. Same code path as OSC 9;4, over the local API,
+# progress.sh <0-100|clear|error [PCT]|indeterminate> [--pane ID] — how far a pane's work is,
+# through `launcherctl progress` (2.0 shows only an error). Same code path as OSC 9;4, over the local API,
 # so it works from a process with no terminal. Without --pane it reports for
 # $TERMUX_LAUNCHER_PANE, or the current pane when that is unset (opencode's tool runner).
 # Usage: sh "<skill dir>/scripts/progress.sh" 42

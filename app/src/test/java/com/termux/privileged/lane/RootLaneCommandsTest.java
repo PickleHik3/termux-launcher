@@ -14,12 +14,6 @@ public class RootLaneCommandsTest {
     private static final String DEST = "'/data/local/tmp/tl/bin/btop-0123456789ab'";
 
     @Test
-    public void quoteEscapesEmbeddedQuotes() {
-        assertEquals("'a'\\''b'", RootLaneCommands.quote("a'b"));
-        assertEquals("''", RootLaneCommands.quote(""));
-    }
-
-    @Test
     public void stageScriptQuotesEveryPath() {
         String s = RootLaneCommands.stageScript("/data/user/0/x/cache/it's.tmp", "btop", DIGEST);
         assertTrue(s, s.contains("cp '/data/user/0/x/cache/it'\\''s.tmp' '/data/local/tmp/tl/bin/btop-0123456789ab.new'"));

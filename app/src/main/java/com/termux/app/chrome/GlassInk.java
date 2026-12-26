@@ -112,8 +112,7 @@ public final class GlassInk {
     public static int legibleOn(@ColorInt int surface, @ColorInt int seed, boolean paleSide,
                                 double target, int alpha) {
         int base = OnGlass.opaque(surface);
-        // The walk itself is OnGlass.tonedToward, which is where this one and the window chips'
-        // ended up after both phases wrote it independently. What stayed here is the answer to
+        // The walk itself is OnGlass.tonedToward, shared with the bands' own ink. What stays here is the answer to
         // "nothing on that side works": for a rope or a tick the side was a preference and the
         // contrast is not, so it falls back to the undirected ink rather than to an extreme.
         int directed = OnGlass.tonedToward(base, seed, paleSide, target);
@@ -242,6 +241,23 @@ public final class GlassInk {
     }
 
     /**
+     * The ink for {@code band}'s content standing on the bare wallpaper, away from the chrome:
+     * whichever of the two inks the wallpaper under it asks for ({@link WallpaperInk#bareInk}),
+     * toned until it reads. It takes no part in the chrome's polarity: a dark wallpaper beside the
+     * page would turn the page's light cards dark.
+     */
+    @NonNull
+    public static OnGlass.Resolution wallpaperInk(@NonNull ChromeInk ink,
+                                                  @NonNull GlassBackdropCache.Band band,
+                                                  @NonNull Rect screenRect, @ColorInt int darkInk,
+                                                  @ColorInt int paleInk, double target) {
+        ink.withdrawVote(band);
+        int face = ink.faceUnder(band, screenRect);
+        return OnGlass.resolveBare(face, WallpaperInk.bareInk(face, darkInk, paleInk),
+            ink.target(target));
+    }
+
+    /**
      * The ink for labels whose colour is the theme's, on the face they really stand on
      * ({@link ChromeInk#faceUnder}): {@code themeInk} itself wherever it already clears
      * {@code target}; otherwise the nearest tone of it that does, on whichever side of the face
@@ -265,20 +281,6 @@ public final class GlassInk {
 
     /** The halo stroke's width: the A-Z bar's, drawn under every floating glyph. */
     public static final float HALO_STROKE_DP = 1.4f;
-
-    /** How strong the faint shadow under a floating glyph is. */
-    public static final int FLOATING_SHADOW_ALPHA = 0x40;
-
-    /**
-     * The faint shadow under a glyph floating over content nothing has measured: the side of the
-     * glyph's ink away from it, so a dark halo never sits under dark ink — pale ink takes
-     * {@link #HALO_DARK}, dark ink takes {@link #HALO_PALE}.
-     */
-    @ColorInt
-    public static int floatingShadow(@ColorInt int glyphInk) {
-        int seed = SchemeTone.tone(glyphInk | 0xFF000000) >= 50d ? HALO_DARK : HALO_PALE;
-        return (seed & 0x00FFFFFF) | (FLOATING_SHADOW_ALPHA << 24);
-    }
 
     /** The halo of a glyph over content nothing has measured: what the A-Z row starts with. */
     @ColorInt

@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Use Trmx as (Home screen, Terminal Home screen or Terminal) as a setting. Switching it is more than storing the word:
+ * Use as (Home screen, Terminal first or Terminal) as a setting. Switching it is more than storing the word:
  * Terminal sets the Home pages aside and Home screen brings them back ({@link UseAsSetting#write}),
  * so it answers through an adapter, and every door (Trmx's Settings row, launcherctl, terl.conf)
  * gets the same effect.
@@ -42,7 +42,7 @@ public final class UseAsAdapter implements SettingAdapter {
         SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_USE_AS,
         Arrays.asList(TERMUX_APP.USE_AS_HOME, TERMUX_APP.USE_AS_TERMINAL_HOME, TERMUX_APP.USE_AS_TERMINAL),
         Arrays.asList(TERMUX_APP.USE_AS_HOME, TERMUX_APP.USE_AS_TERMINAL_HOME, TERMUX_APP.USE_AS_TERMINAL),
-        TERMUX_APP.DEFAULT_USE_AS, false, SettingRefresh.LISTENER).described("Use Trmx as",
+        TERMUX_APP.DEFAULT_USE_AS, false, SettingRefresh.LISTENER).described("Use as",
         "Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows.")
         .saidAs("I don't want a home screen", "only use it as a terminal",
             "bring back my home screen", "home screen that starts in the terminal").notOffered();

@@ -107,11 +107,22 @@ public final class InstallScript {
     public static final String KEEP_CONFIG_FILES =
         "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold";
 
+    /** apt's option not to keep a package's file once it is installed: Termux's apt keeps each one. */
+    public static final String KEEP_NO_DOWNLOADS = "-o APT::Keep-Downloaded-Packages=false";
+
     private InstallScript() {}
 
     static final String PRELUDE =
         "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
             + "if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then TL_PM=pacman; else TL_PM=apt; fi\n"
+            // Termux's apt keeps the file of every package it installs, so an install took its
+            // download's size again. A settings file reaches the store's and the scripts' own apt
+            // too; one the user set stays theirs. Only what an install fetched itself is dropped.
+            + "if [ \"$TL_PM\" = apt ] && [ -z \"${APT_CONFIG-}\" ]; then\n"
+            + "  tl_conf=\"${TMPDIR:-$PREFIX/tmp}/tl-apt.conf\"\n"
+            + "  printf '%s\\n' 'APT::Keep-Downloaded-Packages \"false\";' 'Binary::apt::APT::Keep-Downloaded-Packages \"false\";'"
+            + " > \"$tl_conf\" 2>/dev/null && export APT_CONFIG=\"$tl_conf\"\n"
+            + "fi\n"
             // A pacman of this app's that runs now, by the name it was started with (shell built-ins:
             // Termux has no pgrep by default, and a program started through the system linker has
             // a cut path for its comm, so its command line's first word is read).
@@ -133,7 +144,26 @@ public final class InstallScript {
             + "  esac\n"
             + "  command pacman \"$@\"\n"
             + "}\n"
-            + "apt-get() { command apt-get " + APT_LOCK_WAIT + " \"$@\"; }\n"
+            // apt's wait does not cover refreshing the package lists: that fails at once while
+            // another refresh holds them, so it is tried again until they are free.
+            + "tl_lists() {\n"
+            + "  tl_n=0; tl_e=$(mktemp) || { \"$@\"; return; }\n"
+            + "  while :; do\n"
+            // Under pkg's set -e, which would end it at a bare failure.
+            + "    if \"$@\" 2>\"$tl_e\"; then tl_r=0; else tl_r=$?; fi\n"
+            + "    [ $tl_r != 0 ] && [ $tl_n -lt " + (LOCK_WAIT_SECONDS / 5) + " ] && grep -q 'Could not get lock' \"$tl_e\" || break\n"
+            + "    [ $tl_n = 0 ] && echo \"Waiting for another package install to finish\"\n"
+            + "    tl_n=$((tl_n + 1)); sleep 5\n"
+            + "  done\n"
+            + "  cat \"$tl_e\" >&2; rm -f \"$tl_e\"; return $tl_r\n"
+            + "}\n"
+            + "apt-get() {\n"
+            + "  if [ \"$1\" = update ]; then tl_lists command apt-get " + APT_LOCK_WAIT + " \"$@\"\n"
+            + "  else command apt-get " + APT_LOCK_WAIT + " \"$@\"; fi\n"
+            + "}\n"
+            // Exported: pkg is a bash script that refreshes the lists itself, through apt.
+            + "apt() { if [ \"$1\" = update ]; then tl_lists command apt \"$@\"; else command apt \"$@\"; fi; }\n"
+            + "export -f tl_lists apt\n"
             + "pkg() {\n"
             + "  case \"$1\" in\n"
             + "    install|add|i)\n"

@@ -4,21 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.launcher.data.IconPackChoices;
-import com.termux.app.launcher.model.IconPackInfo;
-
 import org.junit.Test;
 
-import java.util.Arrays;
-import java.util.List;
-
 public class WallpaperPickerLogicTest {
-
-    @Test
-    public void storedMarking() {
-        assertTrue(WallpaperPickerLogic.isStored("rain", "rain"));
-        assertFalse(WallpaperPickerLogic.isStored("rain", null));
-    }
 
     @Test
     public void thumbWidthFollowsPortraitAspect() {
@@ -35,12 +23,6 @@ public class WallpaperPickerLogicTest {
             WallpaperSlots.Choice.sameAsHome()));
         assertFalse(WallpaperPickerLogic.sameChoice(WallpaperSlots.Choice.photo(),
             WallpaperSlots.Choice.sameAsHome()));
-    }
-
-    @Test
-    public void sameAsHomeIsLockOnly() {
-        assertTrue(WallpaperPickerLogic.showsSameAsHome(WallpaperSlots.Slot.LOCK));
-        assertFalse(WallpaperPickerLogic.showsSameAsHome(WallpaperSlots.Slot.HOME));
     }
 
     private static final java.io.File FILE_A = new java.io.File("/p/a.png");
@@ -60,47 +42,6 @@ public class WallpaperPickerLogicTest {
         assertTrue(WallpaperPickerLogic.pendingApplies(lock, SAME, B));
         assertFalse("a photo with no picture is not applied", WallpaperPickerLogic.pendingApplies(lock, PHOTO, B));
         assertFalse("null", WallpaperPickerLogic.pendingApplies(lock, null, B));
-    }
-
-    @Test
-    public void iconPackListingPutsSystemIconsFirstAndChecksTheCurrentPack() {
-        List<IconPackInfo> packs = Arrays.asList(
-            new IconPackInfo("com.example.arcticons", "Arcticons", 1, true),
-            new IconPackInfo("com.example.lines", "Lines", 1, false));
-        List<IconPackChoices.Entry> entries = IconPackChoices.entries("System icons", packs, false);
-        assertEquals(3, entries.size());
-        assertEquals("System icons", entries.get(0).label.toString());
-        assertEquals("", entries.get(0).value);
-        assertEquals("com.example.arcticons", entries.get(1).value);
-        assertEquals("com.example.lines", entries.get(2).value);
-
-        assertEquals(2, IconPackChoices.indexOf(entries, "com.example.lines"));
-        assertEquals(0, IconPackChoices.indexOf(entries, ""));
-        assertEquals(0, IconPackChoices.indexOf(entries, null));
-        assertEquals("an uninstalled pack reads as the default row", 0,
-            IconPackChoices.indexOf(entries, "com.example.gone"));
-        assertEquals(2, new IconPackChoices.Listing(entries, IconPackChoices.indexOf(entries,
-            "com.example.lines")).checked);
-
-        List<IconPackChoices.Entry> themed = IconPackChoices.entries("System icons", packs, true);
-        assertEquals(2, themed.size());
-        assertEquals("com.example.arcticons", themed.get(1).value);
-    }
-
-    @Test
-    public void aPhotoWithItsPictureCanBeApplied() {
-        WallpaperSlots.Choice picked = WallpaperSlots.Choice.photo(new java.io.File("/p/1.png"));
-        WallpaperSlots.Choice kept = WallpaperSlots.Choice.photo(new java.io.File("/p/exact.png"));
-        assertTrue(WallpaperPickerLogic.photoWithPicture(picked));
-        assertFalse(WallpaperPickerLogic.photoWithPicture(PHOTO));
-        assertTrue("a picked photo reaches Home", WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.HOME, picked, A));
-        assertTrue("a different picture", WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.HOME, picked, kept));
-        assertFalse("the same picture", WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.HOME, kept, kept));
-        assertTrue(WallpaperPickerLogic.pendingApplies(WallpaperSlots.Slot.LOCK, picked, B));
-        assertFalse(WallpaperPickerLogic.sameChoice(picked, kept));
-        assertTrue(WallpaperPickerLogic.sameChoice(picked,
-            WallpaperSlots.Choice.photo(new java.io.File("/p/1.png"))));
-        assertFalse(WallpaperPickerLogic.sameChoice(picked, PHOTO));
     }
 
     @Test

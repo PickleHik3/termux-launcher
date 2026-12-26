@@ -172,7 +172,6 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return applied;
     }
     @NonNull public LauncherWidgetRepository repository() { return repository; }
-    @NonNull public LauncherAppWidgetHost host() { return host; }
     public void setListener(@Nullable Listener value) { listener = value; }
 
     /** Where the grid's geometry for both orientations comes from; null while it is unknown. */
@@ -215,6 +214,39 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return result;
     }
 
+    /** The widget taken off Home whose Undo is on offer ({@link #removeForUndo}), or null. */
+    @Nullable private Integer removedForUndo;
+
+    /**
+     * {@link #removeWidget} for an app's widget that an Undo may bring back: it leaves Home, and its
+     * host ID waits on the repository's releasing set until {@link #giveBackRemoved}. Putting its
+     * record back takes the ID off that set. One at a time, as one Undo is on offer at a time.
+     */
+    @NonNull
+    public AddResult removeForUndo(int appWidgetId) {
+        giveBackRemoved();
+        LauncherWidgetRecord record = repository.get(appWidgetId);
+        if (record == null) return AddResult.IGNORED;
+        AddResult result = AddResult.REMOVED;
+        if (repository.removeReleasing(appWidgetId)) removedForUndo = appWidgetId;
+        else result = AddResult.REMOVE_FAILED;
+        notifyChanged(result);
+        return result;
+    }
+
+    /** The Undo of {@link #removeForUndo} is over: an ID nothing took back goes to Android. */
+    public void giveBackRemoved() {
+        Integer id = removedForUndo;
+        removedForUndo = null;
+        if (id != null && repository.releasing().contains(id)) release(id);
+    }
+
+    /** Whether an Undo still on offer may bring {@code appWidgetId} back to Home. */
+    private boolean waitsForUndo(int appWidgetId) {
+        return heldForUndo.contains(appWidgetId)
+            || removedForUndo != null && removedForUndo == appWidgetId;
+    }
+
     /**
      * {@link #removeWidget} without telling the listener, for a caller that puts the rest of a
      * layout back itself and must not have pages trimmed under it first (an edit's Undo).
@@ -245,13 +277,22 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         release(replaced.appWidgetId);
     }
 
+    /** The IDs an open edit mode visit may still bring back: coming back to the app keeps them too. */
+    @NonNull private Set<Integer> heldForUndo = java.util.Collections.emptySet();
+
     /**
      * Gives back every host ID a save took off Home and left on the repository's releasing set
      * (an Undo that took a platform widget off, for one). Each leaves the set once Android has it;
      * one Android refuses stays for the next reconciliation.
      */
     public void releasePending() {
-        for (int id : repository.releasing()) release(id);
+        releasePending(java.util.Collections.emptySet());
+    }
+
+    /** As {@link #releasePending()}, but the IDs in {@code held} go on waiting: Undo may bring them back. */
+    void releasePending(@NonNull java.util.Set<Integer> held) {
+        heldForUndo = new HashSet<>(held);
+        for (int id : repository.releasing()) if (!waitsForUndo(id)) release(id);
     }
 
     private void release(int appWidgetId) {
@@ -287,12 +328,6 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             listening = false;
             if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.O_MR1) hostViews.clear();
         }
-    }
-
-    @NonNull
-    public AddResult cancelPendingAdd() {
-        WidgetAddTransaction pending = repository.pending();
-        return pending == null ? AddResult.IGNORED : abandon(pending, AddResult.DECLINED);
     }
 
     @NonNull
@@ -680,36 +715,6 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return placed;
     }
 
-    /**
-     * Takes an app out of a folder onto Home as an icon, the page in front first
-     * ({@link LauncherWidgetRepository#removeFromFolder}). The icon as placed, or null when
-     * nothing changed.
-     */
-    @Nullable
-    public LauncherWidgetRecord removeFromFolder(int folderId, @NonNull String stableId,
-                                                 int preferredPage) {
-        LauncherWidgetRecord placed = repository.removeFromFolder(folderId, stableId,
-            preferredPage);
-        if (placed != null) notifyChanged(AddResult.IGNORED);
-        return placed;
-    }
-
-    /** Puts a folder back as it was ({@link LauncherWidgetRepository#restoreFolder}). */
-    public boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
-                                 @NonNull String stableId) {
-        boolean restored = repository.restoreFolder(before, placedId, stableId);
-        if (restored) notifyChanged(AddResult.IGNORED);
-        return restored;
-    }
-
-    /** Moves an app inside a folder on Home ({@link LauncherWidgetRepository#moveInFolder}). */
-    public boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
-        LauncherWidgetRecord before = repository.get(folderId);
-        boolean moved = repository.moveInFolder(folderId, stableId, toIndex);
-        if (moved && before != repository.get(folderId)) notifyChanged(AddResult.IGNORED);
-        return moved;
-    }
-
     /** Renames a folder on Home; false when there is no such folder or the write failed. */
     public boolean renameFolder(int folderId, @Nullable String name,
                                 @NonNull String fallbackName) {
@@ -843,6 +848,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         }
         // IDs a save already took off Home: given back again, one the host no longer holds is done.
         for (int id : repository.releasing()) {
+            if (waitsForUndo(id)) continue;
             if (owned.contains(id)) release(id);
             else repository.completeRelease(id);
         }

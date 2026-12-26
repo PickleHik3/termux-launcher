@@ -98,11 +98,6 @@ public final class AgentResume {
         new Row(AgentStatus.AGENT_OPENCODE, "OpenCode", new String[] {"--session"}, "--session", "-s"),
     };
 
-    /** Whether the agent's hook or plugin has been installed, asked per agent name. */
-    public interface Installed {
-        boolean has(@NonNull String agent);
-    }
-
     @Nullable
     public static Row forAgent(@Nullable String agent) {
         if (agent == null) return null;
@@ -143,21 +138,5 @@ public final class AgentResume {
         Row row = forCommand(command);
         if (row == null || !row.agent.equals(agent) || !isValidSessionId(id)) return null;
         return id;
-    }
-
-    /**
-     * The agents running in {@code commands} that the user has not set up for resume, in order of
-     * first appearance. Empty means the Save dialog says nothing.
-     */
-    @NonNull
-    public static List<String> agentsNeedingSetup(@NonNull List<List<String>> commands,
-                                                  @NonNull Installed installed) {
-        List<String> missing = new ArrayList<>();
-        for (List<String> command : commands) {
-            Row row = forCommand(command);
-            if (row == null || missing.contains(row.agent) || installed.has(row.agent)) continue;
-            missing.add(row.agent);
-        }
-        return missing;
     }
 }

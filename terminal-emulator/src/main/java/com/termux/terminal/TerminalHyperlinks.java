@@ -14,9 +14,10 @@ import java.util.List;
  * </p>
  * <p>
  * Escape sequences are untrusted input, so the pool is bounded in both entry count and URI length.
- * When it is full the emulator may perform one bounded sweep of its live rows and return unreachable
- * ids to this pool. If all ids remain referenced, new links render as ordinary text instead of
- * pushing the session towards an out of memory kill.
+ * When it is full the emulator performs one bounded sweep of its live rows and returns unreachable
+ * ids to this pool. If too many are still referenced, the links furthest up the history become
+ * ordinary text, so the newest ones work. Only when the screen alone fills the pool do new links
+ * render as ordinary text instead of pushing the session towards an out of memory kill.
  * </p>
  *
  * @see <a href="https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda">the OSC 8 specification</a>
@@ -28,6 +29,9 @@ public final class TerminalHyperlinks {
 
     /** Beyond this many distinct links in one session, further links are not interned. */
     static final int MAX_LINKS = 4096;
+
+    /** How many links a sweep of a full pool keeps, which makes room for an eighth of the pool. */
+    static final int KEPT_WHEN_FULL = MAX_LINKS - MAX_LINKS / 8;
 
     /** Longer targets are rejected. Chosen as the shortest URL length limit in common browsers. */
     static final int MAX_URI_LENGTH = 2083;

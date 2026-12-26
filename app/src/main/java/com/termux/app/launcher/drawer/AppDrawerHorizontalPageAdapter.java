@@ -8,7 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 import java.util.ArrayList;
@@ -18,7 +18,7 @@ import java.util.List;
 public final class AppDrawerHorizontalPageAdapter
     extends RecyclerView.Adapter<AppDrawerHorizontalPageAdapter.PageHolder> {
 
-    @Nullable private SuggestionBarView mDock;
+    @Nullable private AppShelf mShelf;
     @NonNull private List<LauncherAppEntry> mEntries = new ArrayList<>();
     @NonNull private List<AppDrawerItem> mItems = new ArrayList<>();
     @Nullable private AppDrawerHorizontalGridMetrics mMetrics;
@@ -33,21 +33,21 @@ public final class AppDrawerHorizontalPageAdapter
     /** The Dock's {@code cellLookRevision} the pages were last bound at. */
     private int mBoundLook = Integer.MIN_VALUE;
 
-    public AppDrawerHorizontalPageAdapter(@Nullable SuggestionBarView dock) {
-        mDock = dock;
+    public AppDrawerHorizontalPageAdapter(@Nullable AppShelf shelf) {
+        mShelf = shelf;
         setHasStableIds(false);
     }
 
     /** The same Dock with the same look, as every open hands it over, rebinds nothing. */
-    public void setDock(@Nullable SuggestionBarView dock) {
-        if (mDock == dock && mBoundLook == AppDrawerSameList.lookOf(dock)) return;
-        mDock = dock;
+    public void setShelf(@Nullable AppShelf shelf) {
+        if (mShelf == shelf && mBoundLook == AppDrawerSameList.lookOf(shelf)) return;
+        mShelf = shelf;
         rebindAll();
     }
 
     private void rebindAll() {
         mRebindOwed = false;
-        mBoundLook = AppDrawerSameList.lookOf(mDock);
+        mBoundLook = AppDrawerSameList.lookOf(mShelf);
         notifyDataSetChanged();
     }
 
@@ -111,7 +111,7 @@ public final class AppDrawerHorizontalPageAdapter
      * holding a folder binds again, since a folder keeps its place while its apps change.
      */
     public void submitItems(@NonNull List<AppDrawerItem> items) {
-        boolean repeat = !mRebindOwed && mBoundLook == AppDrawerSameList.lookOf(mDock)
+        boolean repeat = !mRebindOwed && mBoundLook == AppDrawerSameList.lookOf(mShelf)
             && AppDrawerSameList.rows(mItems, items);
         mItems = new ArrayList<>(items);
         mEntries = new ArrayList<>();
@@ -132,11 +132,6 @@ public final class AppDrawerHorizontalPageAdapter
     @NonNull
     public List<LauncherAppEntry> entries() {
         return mEntries;
-    }
-
-    @Nullable
-    public LauncherAppEntry entryAt(int position) {
-        return position >= 0 && position < mEntries.size() ? mEntries.get(position) : null;
     }
 
     /** The composed rows as bound, for drop-position resolution during a drag. */
@@ -249,9 +244,9 @@ public final class AppDrawerHorizontalPageAdapter
                 }
                 cell.setVisibility(View.VISIBLE);
                 cell.setClickable(true);
-                if (wantsFolder) ((AppDrawerFolderCellView) cell).bindFolder(mDock, item.folder,
+                if (wantsFolder) ((AppDrawerFolderCellView) cell).bindFolder(mShelf, item.folder,
                     metrics, mClickGate, mPickupEnabled ? mDragController : null);
-                else cell.bind(mDock, item.app, metrics == null ? 0 : Math.round(metrics.iconPx),
+                else cell.bind(mShelf, item.app, metrics == null ? 0 : Math.round(metrics.iconPx),
                     metrics == null ? 0 : Math.round(metrics.rowHeightPx), mClickGate,
                     mPickupEnabled ? mDragController : null);
                 if (mPickupEnabled && mDragController != null) mDragController.bindTarget(cell, item);
@@ -276,8 +271,8 @@ public final class AppDrawerHorizontalPageAdapter
      */
     private void prefetchPage(int page, int capacity,
                               @Nullable AppDrawerHorizontalGridMetrics metrics) {
-        SuggestionBarView dock = mDock;
-        if (dock == null || metrics == null || metrics.iconPx <= 0f) return;
+        AppShelf shelf = mShelf;
+        if (shelf == null || metrics == null || metrics.iconPx <= 0f) return;
         // Past the last page the model clamps back onto it, which is the page just bound.
         if (page >= AppDrawerPageModel.pageCount(mItems.size(), capacity)) return;
         int start = AppDrawerPageModel.startForPage(page, mItems.size(), capacity);
@@ -288,7 +283,7 @@ public final class AppDrawerHorizontalPageAdapter
             LauncherAppEntry app = mItems.get(i).app;
             if (app != null) upcoming.add(app);
         }
-        dock.prefetchRenderedIcons(upcoming, Math.round(metrics.iconPx));
+        shelf.prefetchRenderedIcons(upcoming, Math.round(metrics.iconPx));
     }
 
     @Override

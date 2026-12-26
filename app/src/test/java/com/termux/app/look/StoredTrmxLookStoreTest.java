@@ -45,14 +45,6 @@ public class StoredTrmxLookStoreTest {
     }
 
     @Test
-    public void aSurfaceWithoutAnOwnValueFollowsGlobal() {
-        store.pick(TrmxLooks.FROSTED, true);
-        assertEquals(60, store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
-        store.pick(TrmxLooks.CLEAR, true);
-        assertEquals(8, store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
-    }
-
-    @Test
     public void anOwnValueWinsAndFollowGlobalClearsIt() {
         store.pick(TrmxLooks.FROSTED, true);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);
@@ -108,21 +100,6 @@ public class StoredTrmxLookStoreTest {
         for (TrmxLookSource.Look look : TrmxLooks.shipped().looks()) {
             assertEquals(look.id, TrmxBlurStops.snap(look.blur), look.blur);
         }
-    }
-
-    @Test
-    public void customValuesSurviveOtherLooksAndComeBack() {
-        store.setCustomValue(TrmxProperty.OPACITY, 71);
-        store.setCustomValue(TrmxProperty.BLUR, 17);
-        store.pick(TrmxLookStore.CUSTOM, true);
-        assertEquals(71, store.global(TrmxProperty.OPACITY));
-        store.pick(TrmxLooks.SOLID, true);
-        assertEquals(100, store.global(TrmxProperty.OPACITY));
-        assertEquals(71, store.customValue(TrmxProperty.OPACITY));
-        store.pick(TrmxLooks.CLEAR, true);
-        store.pick(TrmxLookStore.CUSTOM, true);
-        assertEquals(71, store.global(TrmxProperty.OPACITY));
-        assertEquals(17, store.global(TrmxProperty.BLUR));
     }
 
     @Test
@@ -378,6 +355,8 @@ public class StoredTrmxLookStoreTest {
             TrmxLooks.PRISM, TrmxLookStore.CUSTOM), store.lookIds());
         backing.putString(StoredTrmxLookStore.PREFIX + "id", "wallpaper.calm");
         assertEquals("a stored wallpaper Look reads as the first", TrmxLooks.CLEAR, store.look());
+        backing.putString(StoredTrmxLookStore.PREFIX + "id", "quiet");
+        assertEquals("the retired Minimal was opaque, and stays so", TrmxLooks.SOLID, store.look());
     }
 
     @Test

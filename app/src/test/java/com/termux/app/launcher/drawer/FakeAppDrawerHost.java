@@ -8,13 +8,12 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.SuggestionBarView;
-import com.termux.app.dock.DockLayout;
+import com.termux.app.launcher.AppShelf;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * An {@link AppDrawerController.Host} with no activity behind it: a context, the preferences a
- * test hands it, no views and no dock. What the controller asked of it is counted in fields.
+ * test hands it, no views and no shelf. What the controller asked of it is counted in fields.
  */
 final class FakeAppDrawerHost implements AppDrawerController.Host {
 
@@ -22,9 +21,7 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
     @Nullable final TermuxAppSharedPreferences preferences;
     /** The inflated tree {@link #findView} looks ids up in; null keeps the view-less host. */
     @Nullable View viewRoot;
-    /** Handed out by {@link #dockLayout()}; null keeps the "no plane, no dock" assertion. */
-    @Nullable DockLayout dockLayout;
-    @Nullable SuggestionBarView suggestionBar;
+    @Nullable AppShelf appShelf;
     @Nullable Boolean interceptorActive;
     int flushes;
 
@@ -49,21 +46,22 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
         return sheetsBandPx;
     }
 
-    @Override public int restingPage() {
-        return TermuxAppSharedPreferences.terminalPageId();
-    }
-
     @Nullable @Override public TermuxAppSharedPreferences preferences() {
         return preferences;
     }
 
-    @NonNull @Override public DockLayout dockLayout() {
-        if (dockLayout != null) return dockLayout;
-        throw new AssertionError("no plane, no dock geometry to capture");
+    @Nullable @Override public AppShelf appShelf() {
+        return appShelf;
     }
 
-    @Nullable @Override public SuggestionBarView suggestionBar() {
-        return suggestionBar;
+    boolean floatingStyle;
+
+    @Override public boolean isFloatingStyle() {
+        return floatingStyle;
+    }
+
+    @Override public float dockCornerRadiusPx(int shortSidePx) {
+        return 0f;
     }
 
     @Override public boolean applyWallpaperFrost(@NonNull ImageView frost) {
@@ -136,7 +134,7 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
     @Nullable Runnable stackLayoutForRaisedKeyboard;
     int stackLayoutsForRaisedKeyboard;
 
-    @Override public void layOutAccessoryStackForRaisedKeyboard() {
+    @Override public void layOutRaisedKeyboard() {
         stackLayoutsForRaisedKeyboard++;
         if (stackLayoutForRaisedKeyboard != null) stackLayoutForRaisedKeyboard.run();
     }

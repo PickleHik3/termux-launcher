@@ -11,6 +11,7 @@ import com.termux.app.fragments.settings.SettingsSearchIndex;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.R;
 import com.termux.app.terminal.keybind.ActionBindings;
+import com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
@@ -20,7 +21,7 @@ import java.util.List;
 /**
  * Builds the search over Trmx's Settings from its tree: each group, each setting row (its
  * declaration's title, summary and the words people say for it), each link, and the rows of v1's
- * index that live on a page a group opens. Home's hits carry "Home is off" under Use Trmx as
+ * index that live on a page a group opens. Home's hits carry "Home is off" under Use as
  * Terminal; nothing is left out for it.
  */
 final class TrmxSettingsIndex {
@@ -50,12 +51,15 @@ final class TrmxSettingsIndex {
                     SettingDeclaration declaration = registry.declaration(item.id);
                     if (declaration == null) continue;
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
-                        declaration.title, declaration.summary + " " + String.join(" ",
+                        TrmxSettingWords.name(context, declaration),
+                        TrmxSettingWords.line(context, declaration) + " " + String.join(" ",
                         declaration.phrases), trail, group, declaration.id, null, null));
                 } else if (item.kind == TrmxSettingsTree.Item.Kind.LINK) {
+                    int words = TrmxSettingsTree.searchWords(item.page);
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.LINK,
                         context.getString(item.titleRes),
-                        item.summaryRes == 0 ? null : context.getString(item.summaryRes), trail,
+                        (item.summaryRes == 0 ? "" : context.getString(item.summaryRes))
+                            + (words == 0 ? "" : " " + context.getString(words)), trail,
                         group, null, item.page, null));
                 } else if (item.kind == TrmxSettingsTree.Item.Kind.ACTION) {
                     // An action row is found like Tips: a hit lands on its row of the group.
@@ -72,8 +76,17 @@ final class TrmxSettingsIndex {
                 }
             }
         }
-        // Tips, the one row of System that is no declared setting (#443).
+        // Setup progress and Tips, the rows of System that are no declared setting (#529, #443).
         if (TrmxSettings.shows(context, TrmxSettingsTree.Group.SYSTEM)) {
+            entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
+                context.getString(R.string.setup_progress_title), null,
+                context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),
+                TrmxSettingsTree.Group.SYSTEM, TrmxSettingsTree.SETUP_PROGRESS_KEY, null, null));
+            entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
+                context.getString(R.string.setup_rerun_title),
+                context.getString(R.string.setup_rerun_summary),
+                context.getString(TrmxSettingsTree.Group.SYSTEM.titleRes),
+                TrmxSettingsTree.Group.SYSTEM, TrmxSettingsTree.SETUP_AGAIN_KEY, null, null));
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING,
                 context.getString(R.string.tips_settings_title),
                 context.getString(R.string.tips_settings_summary),
@@ -124,13 +137,14 @@ final class TrmxSettingsIndex {
                 null, screenClass, row.key));
         }
         // Edit mode's door and controls, each opening edit mode on its card (#454). Home's card
-        // hides under Use Trmx as Terminal, and its hits say so.
+        // hides under Use as Terminal only, and its hits say so.
         for (SettingsSearchIndex.Entry control : EditModeSearch.all(context)) {
             // A setting Settings has a row for is found there once, not again as edit mode's control.
             if (control.key != null && TrmxSettings.shows(context, control.key)) continue;
+            if (FontSizeSettingsAdapter.FONT_SIZE.equals(control.key)) continue;
             String card = EditModeDoor.extraOf(control.screenClass);
             boolean door = control.key == null && EditModeDoor.AT_REST.equals(card);
-            String trail = homeOff && EditModeController.Card.HOME.name().equals(card)
+            String trail = homeOff && EditModeDoor.cardOf(card) == EditModeController.Card.HOME
                 ? context.getString(R.string.trmx_settings_home_off_note, control.breadcrumb)
                 : control.breadcrumb;
             entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.EDIT_MODE, control.title,

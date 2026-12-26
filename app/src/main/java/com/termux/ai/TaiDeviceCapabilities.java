@@ -397,7 +397,7 @@ public final class TaiDeviceCapabilities {
         String mnnUnsupportedReason = mnnSupported ? null : "Native MNN runtime libraries are not bundled for this APK/ABI.";
 
         if (sdkInt < MNN_SDK_MINIMUM) {
-            mnnUnsupportedReason = "MNN requires Android 7.0 (API " + MNN_SDK_MINIMUM + ") or higher. Device is API " + sdkInt + ".";
+            mnnUnsupportedReason = "MNN requires Android 11 (API " + MNN_SDK_MINIMUM + ") or higher. Device is API " + sdkInt + ".";
         } else if (!abiSupported) {
             mnnUnsupportedReason = "MNN target ABI is not supported; runtime is bundled for arm64-v8a only.";
         } else if (!mnnBundledLibrariesAvailable) {

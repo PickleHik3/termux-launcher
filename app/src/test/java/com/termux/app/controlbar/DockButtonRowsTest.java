@@ -74,6 +74,21 @@ public class DockButtonRowsTest {
             DockButtonLook.face(rows.gridRows(false).get(1).itemsOf(0).get(2).button()));
     }
 
+    /** A carry takes the Pinned apps, the tallest thing in its row, off it: the Dock stands as tall till the drop. */
+    @Test
+    public void aCarrysRowsKeepTheRoomTheDockHas() {
+        DockLayout stood = DockLayoutDefaults.terminal();
+        DockLayout lifted = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true,
+            Collections.singletonList(key("esc", 0)))));
+        DockButtonRows room = DockButtonRows.of(stood, ControlBarPlacement.Place.WORKSPACE);
+        DockButtonRows rows = DockButtonRows.within(room, lifted, ControlBarPlacement.Place.WORKSPACE);
+        org.junit.Assert.assertNotEquals(room.layoutDp(false),
+            DockButtonRows.of(lifted, ControlBarPlacement.Place.WORKSPACE).layoutDp(false), 0f);
+        assertEquals(room.layoutDp(false), rows.layoutDp(false), 0f);
+        org.junit.Assert.assertNull("a row left empty is not shown", DockButtonRows.within(room,
+            DockLayout.of(Collections.<DockRow>emptyList()), ControlBarPlacement.Place.WORKSPACE));
+    }
+
     @Test
     public void eachKeyboardStateStandsItsOwnRows() {
         DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
@@ -141,7 +156,8 @@ public class DockButtonRowsTest {
         List<DockItem> items = new ArrayList<>();
         List<RectF> cells = new ArrayList<>();
         List<RectF> pills = new ArrayList<>();
-        rows.placeDown(pair, 0, 0f, 60f, 0f, 400f, 0f, 0f, items, cells, pills);
+        rows.placeDown(pair, 0, 0f, 60f, new com.termux.app.controlbar.dock.DockGrid(0f, 400f, 0f, DockLayout.UNITS),
+            0f, 0f, items, cells, pills);
         assertEquals(1, pills.size());
         RectF plate = new RectF();
         float corner = DockButtonDrawer.pillShape(pills.get(0), 40f, plate);
@@ -168,7 +184,8 @@ public class DockButtonRowsTest {
         List<RectF> pills = new ArrayList<>();
         float plateWide = DockButtonLook.PLATE_DP;
         int railWide = Math.round(plateWide) + 30;
-        rows.placeDown(pair, 0, 0f, railWide, 0f, 160f, 0f, 0f, items, cells, pills);
+        rows.placeDown(pair, 0, 0f, railWide, new com.termux.app.controlbar.dock.DockGrid(0f, 160f, 0f, DockLayout.UNITS),
+            0f, 0f, items, cells, pills);
         List<RectF> toolCells = new ArrayList<>(Collections.singletonList(cells.get(0)));
         List<ControlBarTool> order = new ArrayList<>(Collections.singletonList(ControlBarTool.KEYBOARD));
         BarDrawKit kit = new BarDrawKit(1f);
@@ -178,7 +195,8 @@ public class DockButtonRowsTest {
         tools.setPlates(pills);
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(railWide, 160,
             android.graphics.Bitmap.Config.ARGB_8888);
-        tools.draw(new android.graphics.Canvas(bitmap), ControlBarTool.KEYBOARD, Collections.emptyList(), 0,
+        tools.draw(new android.graphics.Canvas(bitmap), java.util.EnumSet.of(ControlBarTool.KEYBOARD), -1,
+            Collections.emptyList(), 0,
             Collections.emptySet(), false);
         RectF plate = new RectF();
         DockButtonDrawer.pillShape(pills.get(0), plateWide, plate);
@@ -209,7 +227,8 @@ public class DockButtonRowsTest {
         List<RectF> cells = new ArrayList<>();
         List<RectF> pills = new ArrayList<>();
         float plateWide = DockButtonLook.PLATE_DP;
-        rows.placeDown(pair, 0, 0f, 68f, 0f, 200f, 0f, 0f, items, cells, pills);
+        rows.placeDown(pair, 0, 0f, 68f, new com.termux.app.controlbar.dock.DockGrid(0f, 200f, 0f, DockLayout.UNITS),
+            0f, 0f, items, cells, pills);
         RectF plate = new RectF();
         DockButtonDrawer.pillShape(pills.get(0), plateWide, plate);
         for (RectF cell : cells) {
@@ -289,7 +308,7 @@ public class DockButtonRowsTest {
         org.junit.Assert.assertNotNull(row);
         // A 200 px column, no gaps, a glyph's room 28 px: the chip's two shipped keys keep 56, the
         // four buttons 28 each, the marks share the 32 left.
-        com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, 200f, 0f, 28f);
+        com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, 200f, 0f, rail(200f));
         for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
             float length = grid.span(item).length();
             if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
@@ -299,6 +318,92 @@ public class DockButtonRowsTest {
             } else if (!item.isBlock()) {
                 assertEquals(28f, length, 0.01f);
             }
+        }
+    }
+
+    /** A rail showing {@code room} px at mdpi: a cell 28 at its size, closed up 20, an App button's icon 28. */
+    private static DockButtonRows.RailFit rail(float room) {
+        return new DockButtonRows.RailFit(room, 28f, 20f, 28f);
+    }
+
+    /** Eight buttons with room between them: one row of an own layout. */
+    static DockLayout eightButtons() {
+        List<DockItem> keys = new ArrayList<>();
+        int width = DockLayout.UNITS / 12;
+        String[] names = {"esc", "tab", "left", "right", "up", "down", "home", "end"};
+        for (int i = 0; i < names.length; i++) {
+            keys.add(DockItem.button(DockButton.of(DockAct.key(names[i])), (i + i / 2) * width, width));
+        }
+        return DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true, keys)));
+    }
+
+    /**
+     * Office emulator, 12-25: with the phone sideways and Android's keyboard up, eight buttons lay on
+     * top of each other in 82 px of Dock. They close up while each icon has its room; on a shorter Dock
+     * they are at their size again and it scrolls.
+     */
+    @Test
+    public void aRailTooShortForItsIconsKeepsThemAtTheirSizeAndRunsOn() {
+        DockButtonRows rows = DockButtonRows.of(eightButtons());
+        DockRow row = rows.gridRows(true).get(0);
+        for (float room = 400f; room >= 20f; room -= 4f) {
+            float length = rows.railLength(true, 0, -1, rail(room));
+            boolean scrolls = room < 8 * 20f;
+            float cell = scrolls ? length / 8f : 20f;
+            if (scrolls) assertTrue("room " + room + ": at their size, " + cell, cell >= 28f - 0.01f);
+            else assertEquals("room " + room, room, length, 0.01f);
+            if (scrolls && room >= 1.5f * 28f) {
+                float shown = room / cell;
+                assertEquals("room " + room + ": the last in view is cut in half", 0.5f, shown - (float) Math.floor(shown), 0.01f);
+            }
+            com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, length, 0f, rail(room));
+            float last = 0f;
+            for (DockItem item : row.itemsOf(0)) {
+                com.termux.app.controlbar.dock.DockGrid.Span span = grid.span(item);
+                assertTrue("room " + room + ": " + span, span.length() >= cell - 0.01f);
+                assertTrue("none over another", span.from >= last - 0.01f);
+                last = span.to;
+            }
+            assertTrue("inside", last <= length + 0.01f);
+        }
+        assertEquals("a column left out asks nothing", 82f, rows.railLength(true, 0, 0, rail(82f)), 0f);
+    }
+
+    /** The apps give way while the buttons fit; where the rail scrolls there is room for them again. */
+    @Test
+    public void whatGaveWayOnAShortRailComesBackWhereItScrolls() {
+        int width = DockLayout.UNITS / 12;
+        List<DockItem> items = new ArrayList<>();
+        for (int i = 0; i < 6; i++) items.add(DockItem.button(DockButton.of(DockAct.key("esc")), i * width, width));
+        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 6 * width, 6 * width));
+        DockButtonRows rows = DockButtonRows.of(DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, items))));
+        DockRow row = rows.gridRows(true).get(0);
+        assertEquals("the buttons fit", 130f, rows.railLength(true, 0, -1, rail(130f)), 0f);
+        assertEquals(0f, rows.railGrid(row, 0, 0f, 130f, 0f, rail(130f)).span(6 * width, 6 * width).length(), 0.01f);
+        // Half the row is five of a line's ten shipped keys (DockCellLayouts#cellsOf).
+        float cell = rail(82f).scrolled;
+        float length = (6 + 5) * cell;
+        assertEquals(length, rows.railLength(true, 0, -1, rail(82f)), 0.01f);
+        assertEquals(5 * cell, rows.railGrid(row, 0, 0f, length, 0f, rail(82f)).span(6 * width, 6 * width).length(), 0.01f);
+    }
+
+    /** The letters keep every touch: filling a Dock that scrolls, they left nothing to scroll it back by. */
+    @Test
+    public void theLettersLeaveAButtonInViewWhereARailScrolls() {
+        int width = DockLayout.UNITS / 12;
+        List<DockItem> items = new ArrayList<>();
+        for (int i = 0; i < 5; i++) items.add(DockItem.button(DockButton.of(DockAct.key("esc")), i * width, width));
+        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 5 * width, 7 * width));
+        DockButtonRows rows = DockButtonRows.of(DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, items))));
+        DockRow row = rows.gridRows(true).get(0);
+        for (float room : new float[] {82f, 110f}) {
+            DockButtonRows.RailFit fit = rail(room);
+            float length = rows.railLength(true, 0, -1, fit);
+            assertTrue("it scrolls in " + room, length > room);
+            float letters = rows.railGrid(row, 0, 0f, length, 0f, fit).span(5 * width, 7 * width).length();
+            assertEquals("all but a button of " + room, room - fit.scrolled, letters, 0.1f);
         }
     }
 }

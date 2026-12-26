@@ -1,8 +1,6 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -30,14 +28,6 @@ public class AppDrawerAzSideTest {
         assertEquals(0, AppDrawerAzSide.LEFT.rightInsetPx(40));
         assertEquals(0, AppDrawerAzSide.OFF.leftInsetPx(40));
         assertEquals(0, AppDrawerAzSide.OFF.rightInsetPx(40));
-    }
-
-    @Test
-    public void offHidesTheStripAndLeftMirrorsIt() {
-        assertFalse(AppDrawerAzSide.OFF.shown());
-        assertTrue(AppDrawerAzSide.LEFT.shown());
-        assertTrue(AppDrawerAzSide.LEFT.mirrored());
-        assertFalse(AppDrawerAzSide.RIGHT.mirrored());
     }
 
     @Test

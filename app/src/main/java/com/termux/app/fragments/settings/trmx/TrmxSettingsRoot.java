@@ -3,7 +3,6 @@ package com.termux.app.fragments.settings.trmx;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
@@ -14,13 +13,13 @@ import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
 
 /**
- * The root of Trmx's Settings, built into Settings' own root page: the search field first (waiting for a tap, the full width), then the Appearance door and the groups (Home,
+ * The root of Trmx's Settings, built into Settings' own root page: the search field first (waiting for a tap, the full width), Finish setting up while something is left to do, then the Appearance door and the groups (Home,
  * Workspace, AI, Keyboard &amp; input, System). The Changed list lives under System.
  */
 public final class TrmxSettingsRoot {
 
     /** The Appearance row's key on the root. */
-    static final String KEY_EDIT = "terl_edit_home";
+    public static final String KEY_EDIT = "terl_edit_home";
 
     @NonNull private final PreferenceFragmentCompat mFragment;
     @NonNull private final TrmxSearchResults mSearch;
@@ -42,6 +41,9 @@ public final class TrmxSettingsRoot {
         search.setTitle(R.string.trmx_settings_search_hint);
         // The field waits for a tap: Settings opens on it with the keyboard down (round 5).
         screen.addPreference(search);
+
+        Preference unfinished = FinishSettingUpRow.create(context);
+        screen.addPreference(unfinished);
 
         PreferenceCategory groups = new PreferenceCategory(context);
         groups.setKey("terl_groups");
@@ -74,7 +76,9 @@ public final class TrmxSettingsRoot {
 
         fragment.setPreferenceScreen(screen);
         SettingsLayoutUtils.applyRootLayout(fragment);
-        TrmxSettingsRoot root = new TrmxSettingsRoot(fragment, TrmxSearchResults.attach(fragment, search));
+        TrmxSearchResults results = TrmxSearchResults.attach(fragment, search);
+        TrmxSettingsRoot root = new TrmxSettingsRoot(fragment, results);
+        new FinishSettingUpRow(fragment, unfinished, visible -> results.setOwnRowVisible(unfinished, visible));
         root.refresh();
         return root;
     }
@@ -93,11 +97,5 @@ public final class TrmxSettingsRoot {
     /** The root's view went away: a query a hit was opened from is spent. */
     public void onViewDestroyed() {
         mSearch.onViewDestroyed();
-    }
-
-    /** The search under the field, for tests. */
-    @Nullable
-    TrmxSearchResults search() {
-        return mSearch;
     }
 }

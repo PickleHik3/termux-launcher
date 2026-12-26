@@ -43,6 +43,20 @@ public class KeyEditStepsTest {
     }
 
     @Test
+    public void undoAfterTheRevertButtonBringsTheKeysBack() {
+        EditJournal journal = new EditJournal();
+        mSteps.attach(journal);
+        KeyEdits opened = mStored;
+        KeyEdits edited = opened.with("Char:r", 0, "esc");
+        mSteps.change(edited);
+
+        journal.revertAsStep();
+        assertEquals(opened, mStored);
+        assertTrue(journal.undo());
+        assertEquals(edited, mStored);
+    }
+
+    @Test
     public void undoAndRevertReachAcrossARebuiltWindow() {
         EditJournal journal = new EditJournal();
         mSteps.attach(journal);

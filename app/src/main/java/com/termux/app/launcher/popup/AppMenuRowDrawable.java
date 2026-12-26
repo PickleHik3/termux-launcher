@@ -26,12 +26,15 @@ public final class AppMenuRowDrawable extends Drawable {
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private final float[] radii = new float[8];
+    /** The shade's own alpha, 0 for a row that shows the slab behind it. */
+    private final int shadeAlpha;
     private float topRadius;
     private float bottomRadius;
     private boolean highlighted;
 
     public AppMenuRowDrawable(int shade, int stateLayer, float topRadius, float bottomRadius) {
         fill.setColor(shade);
+        shadeAlpha = fill.getAlpha();
         layer.setColor(stateLayer);
         this.topRadius = topRadius;
         this.bottomRadius = bottomRadius;
@@ -98,9 +101,10 @@ public final class AppMenuRowDrawable extends Drawable {
         }
     }
 
+    /** How much of the shade shows: a clear one stays clear (a paint's own alpha would turn it black). */
     @Override
     public void setAlpha(int alpha) {
-        fill.setAlpha(alpha);
+        fill.setAlpha(Math.round(shadeAlpha * alpha / 255f));
         invalidateSelf();
     }
 

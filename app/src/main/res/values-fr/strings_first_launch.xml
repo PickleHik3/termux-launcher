@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_launch_showcase_name">Bienvenue</string>
+    <string name="first_launch_showcase_continue">Commencer</string>
+    <string name="first_launch_terminal_name">Terminal</string>
+    <string name="first_launch_getting_around_name">Se déplacer</string>
+    <string name="first_launch_look_name">Apparence</string>
+    <string name="first_launch_done">Terminé</string>
+    <string name="first_launch_look_line_updater">Cela remplace l’apparence actuelle. Verre, coins et teinte repartent du Look choisi. Fond d’écran, pages et dispositions restent.</string>
+    <string name="first_launch_look_wallpaper">Flouter votre fond d’écran</string>
+    <string name="first_launch_look_wallpaper_line">Android demande d’abord l’accès au stockage. Sans lui, les barres restent unies.</string>
+    <string name="first_launch_look_text_size">Taille du texte</string>
+    <string name="first_launch_look_text_size_value">Taille du texte · %1$d dp</string>
+    <string name="first_launch_look_font_android">Monospace d’Android</string>
+    <string name="first_launch_look_font_now">La police actuelle</string>
+    <string name="first_launch_look_picture">Fond d’écran</string>
+    <string name="first_launch_look_foot">Modifiable à tout moment dans Apparence.</string>
+
+    <string name="first_launch_review_name">Récapitulatif</string>
+    <string name="first_launch_review_attention">Demande votre attention</string>
+    <string name="first_launch_review_key">Ajoutez une clé pour utiliser le service choisi.</string>
+    <string name="first_launch_review_linux_account">Votre Linux demande un nom d’utilisateur et un mot de passe.</string>
+    <string name="first_launch_review_under_way">En cours</string>
+    <string name="first_launch_review_installs">S’installe quand vous terminez</string>
+    <string name="first_launch_review_total">Environ %1$s à télécharger</string>
+    <string name="first_launch_review_total_at_least">Au moins %1$s à télécharger</string>
+    <string name="first_launch_review_follow_line">Vous pouvez utiliser Trmx pendant l’installation.</string>
+</resources>

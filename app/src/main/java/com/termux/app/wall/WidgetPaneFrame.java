@@ -25,7 +25,6 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.PaneContentFrame;
 import com.termux.app.terminal.PaneGlass;
 import com.termux.app.terminal.PaneGlassBackdropView;
-import com.termux.app.terminal.PaneBorderStyle;
 import com.termux.app.terminal.PaneRim;
 import com.termux.app.terminal.PaneSurfaceStyle;
 import com.termux.view.HoldTiming;
@@ -41,9 +40,7 @@ import com.termux.view.HoldTiming;
  *
  * <p>A <em>hold</em> on one of the page's four corners drops the same tab the display window's
  * corners drop, with the page's own buttons: the pencil that starts editing the widgets, the plus
- * that adds a page, the wallpaper and help. Home has no minimal mode (ADR 0008:
- * the Home layout is worn whatever minimal mode says), so the minimal button every
- * window's tab carries is not here.
+ * that adds a page, the wallpaper and help.
  * It comes out of the corner that was touched, so the tab lands under the thumb that asked for it.
  * While a widget is being edited the corners rest: the edit bar at the foot of the screen
  * ({@link com.termux.app.editmode.WidgetEditBar}) carries Add widget, the grid's size and the
@@ -108,14 +105,14 @@ public final class WidgetPaneFrame extends PaneContentFrame
             : prefs.getSharedPreferences();
         mWidgetsOnGlass = prefs != null && prefs.isWidgetsOnGlassEnabled();
         if (store == null) return;
-        com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mWidgetsOnGlassListener);
+        store.registerOnSharedPreferenceChangeListener(mWidgetsOnGlassListener);
         mWidgetsOnGlassStore = store;
         mWidgetsOnGlassWatched = true;
     }
 
     private void unwatchWidgetsOnGlass() {
         if (mWidgetsOnGlassStore != null)
-            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(mWidgetsOnGlassStore, mWidgetsOnGlassListener);
+            mWidgetsOnGlassStore.unregisterOnSharedPreferenceChangeListener(mWidgetsOnGlassListener);
         mWidgetsOnGlassStore = null;
         mWidgetsOnGlassWatched = false;
     }
@@ -126,24 +123,10 @@ public final class WidgetPaneFrame extends PaneContentFrame
         syncLookWorn();
     }
 
-    /** The page bar's pill holds the blur frame while it is dressed in glass. */
-    private boolean mBarGlassWanted;
-
-    @Override public void setBarGlassWanted(boolean wanted) {
-        if (mBarGlassWanted == wanted) return;
-        mBarGlassWanted = wanted;
-        syncLookWorn();
-    }
-
     @Override public void removeGlassWidget(
             @NonNull com.termux.app.launcher.widget.builtin.BuiltinWidgetView widget) {
         mGlassWidgets.remove(widget);
         syncLookWorn();
-    }
-
-    // A widget's glass blurs what is beneath it at the Look's blur, the stored frame's own.
-    @Override public boolean liveBlur() {
-        return mHost != null && mHost.liveBlur();
     }
 
     @Nullable @Override
@@ -217,9 +200,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
     private void syncLookWorn() {
         com.termux.app.chrome.LookGlassStyle look = mStyle == null ? null : mStyle.lookGlass();
         if (look == null) return;
-        boolean worn = mBarGlassWanted;
+        boolean worn = false;
         for (com.termux.app.launcher.widget.builtin.BuiltinWidgetView widget : mGlassWidgets) {
-            if (worn) break;
             if (widget.wantsGlassFrame()) {
                 worn = true;
                 break;
@@ -238,12 +220,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
         default void showHelpOverlay() {}
         /** The sheets' glass the edit bar wears; null wears the solid sheet fill. */
         @Nullable default com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return null; }
-        /** The sliders: open the Appearance editor on this place, as every corner tab does. */
+        /** The sliders: open edit mode on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
-        /** Whether the launcher is in minimal mode, which the tab's glyph shows. */
-        default boolean isMinimalMode() { return false; }
-        /** The minimal-mode glyph: turn minimal mode on or off, as every corner tab does. */
-        default void toggleMinimalMode() {}
         /** The columns the grid is showing now. */
         int widgetGridColumns();
         /** The rows the grid is showing now. */
@@ -254,8 +232,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         }
         /** A wheel moved: keep the grid this size, and reflow the page onto it. */
         void setWidgetGrid(int columns, int rows);
-        /** Whether Live blur is in effect now. */
-        default boolean liveBlur() { return false; }
     }
 
     /** The buttons the page's border tab carries. */
@@ -263,7 +239,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
     private static final int ACTION_HELP = 3;
     /** The plus: another widgets page, which the pane turns to. */
     private static final int ACTION_ADD_PAGE = 8;
-    /** "Appearance": the Appearance editor on Home's card, as every corner tab opens it. */
+    /** "Appearance": edit mode on Home's card, as every corner tab opens it. */
     private static final int ACTION_APPEARANCE = 9;
 
     private final PaneRim mRim = new PaneRim();
@@ -421,6 +397,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
                     mEditBar.setChanges(pane.widgetEditChanges());
                     syncEditBarSelection(pane);
                 });
+                pane.setWidgetBin(mWidgetBin);
             }
         }
         refreshEditBar();
@@ -452,6 +429,25 @@ public final class WidgetPaneFrame extends PaneContentFrame
             && bar.getPaddingBottom() == bottom && bar.getPaddingTop() == 0) return;
         bar.setPadding(left, 0, right, bottom);
     }
+
+    /** The edit bar's bin, for a widget let go on it. */
+    private final com.termux.app.launcher.widget.WidgetPaneView.WidgetBin mWidgetBin =
+        new com.termux.app.launcher.widget.WidgetPaneView.WidgetBin() {
+            @Override public boolean isOver(float rawX, float rawY) {
+                return mEditBar != null && mEditBar.isOverBin(rawX, rawY);
+            }
+
+            @Override public void light(boolean lit, boolean animate) {
+                if (mEditBar != null) mEditBar.lightBin(lit, animate);
+            }
+
+            @Override public int barTopOnScreen() {
+                if (mEditBar == null || !mEditBar.isShown()) return Integer.MAX_VALUE;
+                int[] at = new int[2];
+                mEditBar.getLocationOnScreen(at);
+                return at[1];
+            }
+        };
 
     /** The room between the edit bar and the screen's edges, dp. */
     private static final int EDIT_BAR_GAP_DP = 8;
@@ -502,22 +498,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         return mControls;
     }
 
-    /**
-     * The ? of the tab that is up, in screen coordinates; false when no tab is showing. The tab
-     * draws its buttons rather than laying them out as views, so nothing outside can find that one.
-     */
-    public boolean helpButtonRectOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
-        if (mControls == null || !mControls.actionBounds(ACTION_HELP, mHelpButtonBounds)) return false;
-        int[] origin = new int[2];
-        mControls.getLocationOnScreen(origin);
-        out.set(Math.round(mHelpButtonBounds.left) + origin[0],
-            Math.round(mHelpButtonBounds.top) + origin[1],
-            Math.round(mHelpButtonBounds.right) + origin[0],
-            Math.round(mHelpButtonBounds.bottom) + origin[1]);
-        return !out.isEmpty();
-    }
-    private final android.graphics.RectF mHelpButtonBounds = new android.graphics.RectF();
-
     /** Where the plus sits on the resting tab; false when the tab is not out. */
     @androidx.annotation.VisibleForTesting
     boolean addPageButtonBounds(@NonNull RectF out) {
@@ -538,14 +518,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
                 getContext().getString(R.string.pane_controls_add_page)),
             PaneControlsView.Action.glyph(ACTION_APPEARANCE, CornerTabGlyphs.APPEARANCE,
                 getContext().getString(R.string.pane_controls_wallpaper_style)),
-            // No minimal button: minimal mode is the Terminal's, and a Home page never enters it.
             PaneControlsView.Action.label(ACTION_HELP, CornerTabGlyphs.help(getContext()),
                 getContext().getString(R.string.pane_controls_help)));
-    }
-
-    /** Redraws the tab, whose minimal-mode glyph follows the launcher's state. */
-    public void invalidateControls() {
-        if (mControls != null) mControls.invalidate();
     }
 
     /** The tick, in the same hand-drawn family the panes' own close and maximise marks use. */
@@ -585,17 +559,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         else if (id == ACTION_APPEARANCE) { dismissControls(); mHost.openSurfaceEditor(); }
         // An empty page has no widget to edit, but its grid can still be sized for what comes.
         else if (id == ACTION_EDIT && !mHost.editWidgets()) openGridSizePopup();
-    }
-
-    /**
-     * The pencil, asked for from outside the tab (Home's long-press sheet's Edit pages): edit the
-     * widgets, or on a page with none, the grid's wheels hanging off {@code anchor}, a rectangle in
-     * this page's own coordinates.
-     */
-    public void runPencil(@NonNull android.graphics.RectF anchor) {
-        if (mHost == null) return;
-        dismissControls();
-        if (!mHost.editWidgets()) openGridSizePopup(anchor);
     }
 
     /** The wheels, hanging off the tab that opened them. */
@@ -882,7 +845,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         // (BorderDrag) has the same line to find here as on the terminal. Off both, no line.
         boolean border = framed && (glass || PaneRim.plainBorderWanted(style));
         float radiusPx = border ? requestedRadiusPx : 0f;
-        float strokePx = glass ? com.termux.app.GlassRimRenderer.strokePx(density)
+        float strokePx = glass ? PaneRim.glassStrokePx(density)
             : border ? PaneRim.stockStrokePx(density) : 0f;
         // The tab is part of the page's own outline: it sits flush in the corner it came out of,
         // inside the rim's line, and that line is its outer edge. Its material is its own fixed
@@ -898,7 +861,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         setPaneShape(radiusPx, border);
         // The page is alone on screen while it shows, so it wears the shared rim, the same
         // border as the status bar, dock and keyboard, never the focus colour.
-        if (border) mRim.apply(this, glass, radiusPx, PaneBorderStyle.lone(), style);
+        if (border) mRim.apply(this, glass, radiusPx, style);
         else mRim.clear(this);
         // The widgets take the Look this pass hands out, in the same pass as every pane, so none
         // of them is left drawing a frame the cache has let go. A copy: a widget whose card
@@ -957,6 +920,5 @@ public final class WidgetPaneFrame extends PaneContentFrame
             ((android.view.ViewGroup) mEditBar.getParent()).removeView(mEditBar);
             mEditBar = null;
         }
-        mRim.cancel();
     }
 }

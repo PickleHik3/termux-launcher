@@ -6,6 +6,11 @@ amends: 0015 (the wall slot and its window of neighbours; W3 kept, W4 lifted; th
 
 # The wall lays out one cell per page, with stills
 
+> Amended 2026-12-24: the wall holds Home's pages and, while it is on, the AI page left of them (ADR
+> 0043). Terminals, Linux windows and the Display are panes of the Workspaces (ADR 0037, ADR 0055),
+> so §5's Terminal and Display keys, §6 and the kinds' own dress in §3 no longer describe the wall.
+> One cell per page, and a still where the kind's view is bound elsewhere, stand.
+
 Implemented in #183 to #187. Emulator pass of the sweep's repro and of the extra-keys row: https://amal-build.taild9c5dc.ts.net/reports/wall-cells-2026-10-30/ . The pong checks are in `project-docs/device-checks.md`.
 
 ADR 0015 made the wall one ordered list of pages, but the layout kept the shape it had with two

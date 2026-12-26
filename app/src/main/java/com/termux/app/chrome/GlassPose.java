@@ -7,20 +7,14 @@ import android.view.ViewParent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.launcher.home.HomePageTransition;
-
 /**
  * A glass slab's pose: the only motion input its glass answers ({@link GlassPoseOptics}). How far
  * it is turned, as the sine of the turn pointing at the edge going away ({@link #tiltX},
  * {@link #tiltY}), and the scale of the page it stands on ({@link #scale}). A translation is not
  * part of it: a slab sliding in its own plane looks the same.
  *
- * <p>The page transition's {@link HomePageTransition.Transform} is the one owner of a page's
- * pose ({@link #of(HomePageTransition.Transform, GlassPose)}). A slab's draw reads the same pose
- * back off the view properties that transform was applied as ({@link #read}), which also carries
- * the turns no transition makes: the plank's tip, a held border's press, a pane's press rig and
- * the stack's turn. Both meet in {@link #fromViewProperties}, so the two give the same pose
- * (GlassPoseTest holds that for every transition).</p>
+ * <p>A slab's draw reads it off the views it stands on ({@link #read}): the plank's tip, a held
+ * border's press, a pane's press rig and the stack's turn.</p>
  *
  * <p>Mutable on purpose: a surface keeps one and refills it on each draw, which allocates
  * nothing. At rest it is exactly {@link #isRest}: no turn, scale 1.</p>
@@ -28,15 +22,10 @@ import com.termux.app.launcher.home.HomePageTransition;
 public final class GlassPose {
 
     /**
-     * A layout whose children are pages a transition poses (the wall, Home's widget pane): it
-     * answers the scale the transition gives a child page, without any scale it holds for another
-     * reason (the wall's sink under a hold). Only these scales are a slab's pose; a view held
-     * small at rest, such as the Appearance editor's preview, keeps the glass's rest look.
+     * A layout whose children are pages that move (the wall, Home's widget pane): the glass on a
+     * page is aimed through that page's whole transform ({@link GlassAnchor#place}).
      */
-    public interface Pages {
-        /** The scale the page transition gives {@code page}, a child of this layout; 1 unposed. */
-        float glassPoseScale(@NonNull View page);
-    }
+    public interface Pages { }
 
     /**
      * A turn under this, in degrees, is flat ({@link #tiltVector}): a press rig's spring settles
@@ -95,31 +84,24 @@ public final class GlassPose {
     /** Scratch for {@link #fromViewProperties}; poses are read on the main thread only. */
     private static final float[] TILT = new float[2];
 
-    /** {@code out} for a page the transition poses as {@code t}. */
-    public static void of(@NonNull HomePageTransition.Transform t, @NonNull GlassPose out) {
-        fromViewProperties(0f, t.rotationY, t.scale, out);
-    }
-
     /**
-     * {@code out} for {@code view} now: the rotations of every view on the way up added (a
-     * Carousel or stack page's turn, the plank's tip, a held border's press, a pane's press rig),
-     * and the page scale a {@link Pages} parent gives the page the view is on. Walks the tree
-     * without allocating.
+     * {@code out} for {@code view} now: the rotations of every view on the way up added (a stack
+     * page's turn, the plank's tip, a held border's press, a pane's press rig). A view held small,
+     * such as edit mode's preview or the wall's sink under a hold, is not scaled glass: it keeps
+     * the rest look. Walks the tree without allocating.
      */
     public static void read(@NonNull View view, @NonNull GlassPose out) {
         float rotationX = 0f;
         float rotationY = 0f;
-        float scale = 1f;
         View current = view;
         while (true) {
             rotationX += current.getRotationX();
             rotationY += current.getRotationY();
             ViewParent parent = current.getParent();
-            if (parent instanceof Pages) scale *= ((Pages) parent).glassPoseScale(current);
             if (!(parent instanceof View)) break;
             current = (View) parent;
         }
-        fromViewProperties(rotationX, rotationY, scale, out);
+        fromViewProperties(rotationX, rotationY, 1f, out);
     }
 
     /** The view a drawable draws for, through any drawables holding it; null when none. */

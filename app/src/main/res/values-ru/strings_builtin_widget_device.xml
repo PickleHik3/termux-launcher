@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_device_charging">Заряжается</string>
+    <string name="bw_device_charged">Заряжено</string>
+    <string name="bw_device_plugged">На зарядке</string>
+    <string name="bw_device_on_battery">От батареи</string>
+    <string name="bw_device_low">Низкий заряд</string>
+    <string name="bw_device_no_battery">Нет данных о заряде</string>
+    <string name="bw_device_full_in">Полная через %1$s</string>
+    <string name="bw_device_drain">Расход %1$d%% в час</string>
+    <string name="bw_device_drain_short">%1$d%%/ч</string>
+    <string name="bw_device_using">Расход %1$s</string>
+    <string name="bw_device_battery">Батарея</string>
+    <string name="bw_device_cpu">CPU</string>
+    <string name="bw_device_ram">ОЗУ</string>
+    <string name="bw_device_storage">Хранилище</string>
+    <string name="bw_device_temp">Нагрев</string>
+    <string name="bw_device_last_day">24 ч</string>
+    <string name="bw_device_now">сейчас</string>
+    <string name="bw_device_desc_battery">Заряд %1$d процентов</string>
+    <string name="bw_device_desc_battery_unknown">Уровень заряда недоступен</string>
+    <string name="bw_device_desc_charging">на зарядке</string>
+    <string name="bw_device_desc_charged">полностью заряжено</string>
+    <string name="bw_device_desc_plugged">на зарядке</string>
+    <string name="bw_device_desc_discharging">от батареи</string>
+    <plurals name="bw_device_desc_full_in">
+        <item quantity="one">полная через %d минуту</item>
+        <item quantity="few">полная через %d минуты</item>
+        <item quantity="many">полная через %d минут</item>
+        <item quantity="other">полная через %d минуты</item>
+    </plurals>
+    <string name="bw_device_desc_cpu">CPU %1$d процентов</string>
+    <string name="bw_device_desc_memory">память %1$d процентов</string>
+    <string name="bw_device_desc_storage">хранилище %1$d процентов</string>
+    <string name="bw_device_desc_degrees">%1$d градусов</string>
+</resources>

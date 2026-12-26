@@ -20,17 +20,14 @@ import com.termux.shared.logger.Logger;
 import java.io.IOException;
 
 /**
- * Plays one recorded clip from the app's assets, fitted inside its own bounds and centred: the
- * showcase and the demos inside the first-launch cards' rows. Silent and looping unless told
- * otherwise. It holds a decoder only between {@link #start} and {@link #stop}; leaving the
- * window stops it, so a closed row or a closed flow keeps nothing.
+ * Plays one recorded clip from the app's assets, silent and looping, fitted inside its own bounds and
+ * centred: the demos inside the guide's and the setup cards' rows. It holds a decoder only between {@link #start} and {@link #stop}; leaving the
+ * window stops it, so a closed row or a closed flow keeps nothing, and so does leaving the app.
  */
 final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextureListener {
 
     /** Where the row demos live in the assets. */
     static final String DEMOS = "first-launch/demos/";
-    /** The showcase that opens the flow. */
-    static final String SHOWCASE = "first-launch/showcase.mp4";
 
     private static final String LOG_TAG = "DemoClipView";
 
@@ -39,12 +36,9 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
     @Nullable private MediaPlayer mPlayer;
     @Nullable private Surface mSurface;
     private boolean mWanted;
-    private boolean mLoop = true;
-    private boolean mSound;
     private float mRadiusPx;
     /** The clip's shape; a portrait phone until the file says. */
     private int mVideoWidth = 9, mVideoHeight = 20;
-    @Nullable private Runnable mOnEnd;
 
     DemoClipView(@NonNull Context context) {
         super(context);
@@ -73,17 +67,6 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
         mAsset = asset;
     }
 
-    /** Plays once and holds the last frame; {@code onEnd} runs when it gets there. */
-    void setPlayOnce(@Nullable Runnable onEnd) {
-        mLoop = false;
-        mOnEnd = onEnd;
-    }
-
-    /** Lets the clip's own sound play (Read aloud's demo). */
-    void setSound(boolean sound) {
-        mSound = sound;
-    }
-
     void setCornerRadius(float px) {
         mRadiusPx = px;
         mTexture.setClipToOutline(px > 0f);
@@ -106,6 +89,14 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         stop();
+    }
+
+    /** The activity left the screen or came back: its texture outlives that, so the clip is let go here. */
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE) open();
+        else release();
     }
 
     @Override
@@ -141,9 +132,8 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
         mSurface = surface;
         mPlayer = player;
         player.setSurface(surface);
-        player.setLooping(mLoop);
-        float volume = mSound ? 1f : 0f;
-        player.setVolume(volume, volume);
+        player.setLooping(true);
+        player.setVolume(0f, 0f);
         player.setOnVideoSizeChangedListener((p, width, height) -> {
             if (width <= 0 || height <= 0 || (width == mVideoWidth && height == mVideoHeight))
                 return;
@@ -153,10 +143,6 @@ final class DemoClipView extends FrameLayout implements TextureView.SurfaceTextu
         });
         player.setOnPreparedListener(p -> {
             if (mPlayer == p && mWanted) p.start();
-        });
-        player.setOnCompletionListener(p -> {
-            Runnable onEnd = mOnEnd;
-            if (mPlayer == p && !mLoop && onEnd != null) onEnd.run();
         });
         player.setOnErrorListener((p, what, extra) -> {
             Logger.logWarn(LOG_TAG, "The clip " + asset + " stopped: " + what + "/" + extra);

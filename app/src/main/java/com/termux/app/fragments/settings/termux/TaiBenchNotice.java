@@ -41,7 +41,7 @@ public final class TaiBenchNotice {
                 ? new Notification.Builder(app, CHANNEL_ID) : new Notification.Builder(app);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT
                 | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-            Intent open = SettingsActivity.createFragmentIntent(app, TaiBenchRunFragment.class, R.string.tai_bench_run_title);
+            Intent open = SettingsActivity.createFragmentIntent(app, TaiBenchRunFragment.class, R.string.tai_bench_title);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent openIntent = PendingIntent.getActivity(app, com.termux.app.notice.NotificationTap.AI_BENCH.code(), open, flags);
             PendingIntent stopIntent = PendingIntent.getBroadcast(app, NOTIFICATION_ID,

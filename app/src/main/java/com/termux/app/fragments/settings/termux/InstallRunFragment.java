@@ -47,7 +47,8 @@ import java.util.concurrent.Executors;
  * written, and how it ended. It watches {@link InstallRun}; leaving it changes nothing about the
  * install, and coming back shows it where it got to.
  */
-public class InstallRunFragment extends Fragment implements InstallRun.Listener, InstallUi.Meters.Listener {
+public class InstallRunFragment extends Fragment implements InstallRun.Listener, InstallUi.Meters.Listener,
+        com.termux.app.fragments.settings.SettingsPageTitle {
 
     /** An intent that opens this screen in Settings. */
     @NonNull
@@ -370,6 +371,14 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         mCopier.shutdown();
         mHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    /** What is being installed, or was: "Installing" is only for a screen with nothing to name. */
+    @Nullable
+    @Override
+    public CharSequence settingsPageTitle() {
+        Context context = getContext();
+        return context == null || mRun == null ? null : InstallScreen.title(context, mRun.snapshot().job);
     }
 
     @Override

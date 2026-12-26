@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trmx_free_assistant_title">Assistant gratuit</string>
+    <string name="trmx_free_assistant_summary">Obtenez une clé gratuite et l’Assistant répond depuis le cloud</string>
+    <string name="trmx_free_assistant_none">Aucun service à proposer pour l’instant</string>
+    <string name="trmx_free_assistant_service">Service</string>
+    <string name="trmx_free_assistant_heading_key">Votre clé</string>
+    <string name="trmx_free_assistant_get_key">Obtenir une clé gratuite</string>
+    <string name="trmx_free_assistant_get_key_summary">Inscrivez-vous chez %1$s dans votre navigateur et copiez la clé fournie</string>
+    <string name="trmx_free_assistant_paste">Coller votre clé</string>
+    <string name="trmx_free_assistant_paste_title">Votre clé %1$s</string>
+    <string name="trmx_free_assistant_paste_hint">Collez la clé ici</string>
+    <string name="trmx_free_assistant_save">Enregistrer</string>
+    <string name="trmx_free_assistant_key_none">Pas encore de clé</string>
+    <string name="trmx_free_assistant_key_saved">Enregistrée sur ce téléphone</string>
+    <string name="trmx_free_assistant_saved">Clé enregistrée</string>
+    <string name="trmx_free_assistant_save_failed">Impossible d’enregistrer la clé. Réessayez.</string>
+    <string name="trmx_free_assistant_test">Tester</string>
+    <string name="trmx_free_assistant_test_summary">Pose une courte question au service</string>
+    <string name="trmx_free_assistant_test_needs_key">Collez d’abord une clé</string>
+    <string name="trmx_free_assistant_testing">Question en cours…</string>
+    <string name="trmx_free_assistant_test_ok">Ça marche. Réponse en %1$d ms</string>
+    <string name="trmx_free_assistant_test_failed">Pas de réponse. Réessayez dans un instant.</string>
+    <string name="trmx_free_assistant_test_bad_key">%1$s a refusé cette clé. Copiez-la à nouveau et collez-la ici.</string>
+    <string name="trmx_free_assistant_test_limit">La limite de l’offre gratuite de %1$s est atteinte pour l’instant. Réessayez plus tard.</string>
+    <string name="trmx_free_assistant_test_offline">%1$s est injoignable. Vérifiez votre connexion.</string>
+    <string name="trmx_free_assistant_replace_title">Changer le service de l’Assistant ?</string>
+    <string name="trmx_free_assistant_replace_message">L’Assistant utilise %1$s. Enregistrer le passe à %2$s et supprime l’ancienne clé.</string>
+    <string name="trmx_free_assistant_replace">Changer</string>
+    <string name="trmx_free_assistant_privacy">Vos questions sont envoyées à %1$s. Votre clé reste sur ce téléphone.</string>
+    <string name="trmx_ai_page_offer_title">Activer la page IA ?</string>
+    <string name="trmx_ai_page_offer_message">L’Assistant obtient sa propre page, à gauche de votre première page d’accueil.</string>
+    <string name="trmx_ai_page_offer_turn_on">Activer</string>
+    <string name="switcher_ai_page">IA</string>
+</resources>

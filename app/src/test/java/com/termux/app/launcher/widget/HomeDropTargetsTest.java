@@ -49,7 +49,7 @@ public class HomeDropTargetsTest {
     /** Two pills centred as a row with the gap between, each as tall as asked and centred in the band. */
     @Test
     public void twoPillsSitCentredInTheBand() {
-        HomeDropTargets.Layout layout = HomeDropTargets.layout(BAND, new int[]{200, 300}, 40, 20);
+        HomeDropTargets.Layout layout = HomeDropTargets.layout(BAND, new int[]{200, 300}, 40, 20, 10);
         assertEquals(new HomeDropTargets.Box(240, 30, 440, 70), layout.pills.get(0));
         assertEquals(new HomeDropTargets.Box(460, 30, 760, 70), layout.pills.get(1));
     }
@@ -58,14 +58,14 @@ public class HomeDropTargetsTest {
     @Test
     public void aShortBandShortensThePills() {
         HomeDropTargets.Layout layout = HomeDropTargets.layout(
-            new HomeDropTargets.Box(0, 50, 1000, 80), new int[]{200}, 40, 20);
+            new HomeDropTargets.Box(0, 50, 1000, 80), new int[]{200}, 40, 20, 10);
         assertEquals(new HomeDropTargets.Box(400, 50, 600, 80), layout.pills.get(0));
     }
 
     /** A label too wide for its share is held to it, so the pills never run into each other. */
     @Test
     public void aWideLabelIsHeldToItsShare() {
-        HomeDropTargets.Layout layout = HomeDropTargets.layout(BAND, new int[]{900, 900}, 40, 20);
+        HomeDropTargets.Layout layout = HomeDropTargets.layout(BAND, new int[]{900, 900}, 40, 20, 10);
         assertEquals(490, layout.pills.get(0).width());
         assertTrue(layout.pills.get(0).right <= layout.pills.get(1).left);
         assertTrue(layout.pills.get(1).right <= BAND.right);
@@ -73,45 +73,52 @@ public class HomeDropTargetsTest {
 
     // ---- which one the finger is over
 
-    /** The band splits at the middle of the gap, and each half answers from its foot all the way up. */
+    /** Two pills part at the middle of their gap; the page beside them and over them stays the page's. */
     @Test
-    public void theBandSplitsBetweenTheTargetsAtTheGap() {
-        HomeDropTargets.Layout layout = HomeDropTargets.layout(BAND, new int[]{200, 300}, 40, 20);
-        assertEquals(0, HomeDropTargets.hit(layout, 10, 90));
-        assertEquals(0, HomeDropTargets.hit(layout, 449, 50));
-        assertEquals(1, HomeDropTargets.hit(layout, 450, 50));
-        assertEquals(1, HomeDropTargets.hit(layout, 999, -40));
-        assertEquals(-1, HomeDropTargets.hit(layout, 500, 100));
-        assertEquals(-1, HomeDropTargets.hit(layout, 1000, 50));
-    }
-
-    @Test
-    public void oneTargetTakesTheWholeBand() {
-        HomeDropTargets.Layout layout = HomeDropTargets.layout(BAND, new int[]{200}, 40, 20);
-        assertEquals(0, HomeDropTargets.hit(layout, 0, 0));
-        assertEquals(0, HomeDropTargets.hit(layout, 999, 99));
-        assertEquals(-1, HomeDropTargets.hit(layout, 500, 140));
+    public void aPillAnswersForItselfAndNotForThePageBesideIt() {
+        HomeDropTargets.Layout layout = HomeDropTargets.layout(BAND, new int[]{200, 300}, 40, 20, 10);
+        assertEquals(-1, HomeDropTargets.hit(layout, 229, 50));
+        assertEquals(0, HomeDropTargets.hit(layout, 230, 50));
+        assertEquals(0, HomeDropTargets.hit(layout, 449, 99));
+        assertEquals(1, HomeDropTargets.hit(layout, 450, 0));
+        assertEquals(1, HomeDropTargets.hit(layout, 769, 50));
+        assertEquals(-1, HomeDropTargets.hit(layout, 770, 50));
+        assertEquals(-1, HomeDropTargets.hit(layout, 300, -1));
+        assertEquals(-1, HomeDropTargets.hit(layout, 300, 100));
     }
 
     @Test
     public void noTargetsOrNoBandAnswerNothing() {
-        assertEquals(-1, HomeDropTargets.hit(HomeDropTargets.layout(BAND, new int[0], 40, 20), 5, 5));
+        assertEquals(-1, HomeDropTargets.hit(HomeDropTargets.layout(BAND, new int[0], 40, 20, 10), 5, 5));
         assertEquals(-1, HomeDropTargets.hit(HomeDropTargets.layout(
-            new HomeDropTargets.Box(0, 0, 0, 100), new int[]{100}, 40, 20), 0, 5));
+            new HomeDropTargets.Box(0, 0, 0, 100), new int[]{100}, 40, 20, 10), 0, 5));
     }
 
-    /** Without status chrome along the top: the system bar's inset and 56dp under it. */
+    // ---- the band, above the Dock
+
+    private static final HomeDropTargets.Box WINDOW = new HomeDropTargets.Box(0, 0, 1080, 2400);
+
+    /** 48dp tall, its foot 24dp over the Dock: that far up a finger is still putting an icon in the Dock. */
     @Test
-    public void theFallbackBandRunsJustUnderTheSystemBar() {
-        assertEquals(new HomeDropTargets.Box(0, 0, 1080, 72 + 112),
-            HomeDropTargets.fallbackBand(0, 0, 1080, 72, 2f));
-        assertEquals(new HomeDropTargets.Box(10, 5, 410, 5 + 56),
-            HomeDropTargets.fallbackBand(10, 5, 400, -3, 1f));
+    public void theBandStandsClearAboveTheDock() {
+        assertEquals(new HomeDropTargets.Box(0, 2000 - 48 - 96, 1080, 2000 - 48),
+            HomeDropTargets.band(WINDOW, new HomeDropTargets.Box(20, 2000, 1060, 2300), 60, 2f));
+    }
+
+    /** With the Dock along a side the band is the window's foot beside it, on whichever side it is. */
+    @Test
+    public void besideARailTheBandIsTheWindowsFoot() {
+        HomeDropTargets.Box window = new HomeDropTargets.Box(0, 0, 2400, 1080);
+        assertEquals(new HomeDropTargets.Box(0, 1020 - 96, 2200, 1020),
+            HomeDropTargets.band(window, new HomeDropTargets.Box(2200, 0, 2400, 1080), 60, 2f));
+        assertEquals(new HomeDropTargets.Box(200, 1020 - 96, 2400, 1020),
+            HomeDropTargets.band(window, new HomeDropTargets.Box(0, 0, 200, 1080), 60, 2f));
     }
 
     @Test
-    public void aPillIsItsPaddingGlyphAndLabelWide() {
-        assertEquals(2 * 16 + 18 + 8 + 100, HomeDropTargets.contentWidth(100, 1f));
-        assertEquals(2 * (2 * 16 + 18 + 8) + 50, HomeDropTargets.contentWidth(50, 2f));
+    public void withNoDockTheBandClearsTheSystemBar() {
+        assertEquals(new HomeDropTargets.Box(0, 2340 - 96, 1080, 2340),
+            HomeDropTargets.band(WINDOW, null, 60, 2f));
     }
+
 }

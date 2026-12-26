@@ -9,12 +9,6 @@ package com.termux.app.launcher.popup;
  */
 public interface AnchoredMenuTheme {
 
-    /** Body/label colour for menu rows and their glyphs. */
-    int textColor();
-
-    /** Label colour for the row currently under the finger. */
-    int selectedTextColor();
-
     /** Dock opacity, 0..100; the floor of a menu panel's own opacity. */
     int opacityPercent();
 

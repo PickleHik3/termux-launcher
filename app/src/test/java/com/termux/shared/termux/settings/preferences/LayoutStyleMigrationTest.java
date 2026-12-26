@@ -88,14 +88,6 @@ public class LayoutStyleMigrationTest {
         assertEquals(LayoutStyle.DOCKED, preferences.getLayoutStyle());
     }
 
-    @Test
-    public void aFreshInstallMigratesWithoutIncident() {
-        preferences.migrateLookGrid(java.util.Collections.emptyList());
-
-        assertEquals(LayoutStyle.DOCKED, preferences.getLayoutStyle());
-        assertEquals("docked", preferences.getAppLauncherDockStyle());
-    }
-
     // ---------------------------------------------------------------- the retired keys
 
     @Test

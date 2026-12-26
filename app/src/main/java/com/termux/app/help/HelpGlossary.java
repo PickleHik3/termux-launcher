@@ -78,8 +78,6 @@ public final class HelpGlossary {
             R.string.help_term_keys_definition, "keys"));
         terms.add(new Term("command_palette", R.string.help_term_palette_title,
             R.string.help_term_palette_definition, "palette"));
-        terms.add(new Term("border_drag", R.string.help_term_border_drag_title,
-            R.string.help_term_border_drag_definition, "places"));
         terms.add(new Term("keyboard_swipe", R.string.help_term_keyboard_swipe_title,
             R.string.help_term_keyboard_swipe_definition, "keyboard_swipe"));
         terms.add(new Term("look", R.string.help_term_look_title,

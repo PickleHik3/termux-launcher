@@ -19,7 +19,8 @@ import java.util.List;
  * has no Add to home (it is there already) and offers Remove from Home before Uninstall: the same
  * thing its drag onto the Remove target does. An icon on the dock adds Edit dock, alone in the last
  * group: the dock's card, two taps away (editor-redesign §3). An icon on the Trmx bar is the dock's
- * card with Remove from dock for Unpin and no Add to Home. Hide ends the drawer's card for any app.
+ * card with Remove from dock for Unpin and no Add to Home; one among the Dock's Frequent apps can be
+ * hidden from them. Hide ends the drawer's card for any app.
  */
 public final class AppMenuPlan {
 
@@ -46,6 +47,8 @@ public final class AppMenuPlan {
         RESET_ICON,
         UNINSTALL,
         HIDE,
+        /** The Dock's Frequent apps item leaves this app out; it stays everywhere else. */
+        HIDE_FROM_FREQUENT,
         FORCE_STOP,
         FREEZE,
         UNFREEZE,
@@ -63,6 +66,11 @@ public final class AppMenuPlan {
         FOLDER_MEMBER,
         /** An app icon on a Home page; {@link Inputs#pinnedToDock} picks Pin or Unpin. */
         HOME,
+        /**
+         * An app of the Dock's Frequent apps item; {@link Inputs#pinnedToDock} picks Pin or Unpin (a
+         * Dock without the pinned apps lists them too).
+         */
+        FREQUENT,
         /**
          * An app held on the Trmx bar: the card is the bar's own, with Remove from dock and Edit
          * dock where the drawer's has Pin, Add to Home, Move to category, Add to folder and Hide.
@@ -114,7 +122,7 @@ public final class AppMenuPlan {
      */
     public static boolean movesToCategory(@NonNull Inputs in) {
         return in.canMoveToCategory && in.androidPackage && !in.onDock
-            && in.source != Source.FOLDER_MEMBER && in.source != Source.BAR;
+            && in.source != Source.FOLDER_MEMBER && in.source != Source.BAR && in.source != Source.FREQUENT;
     }
 
     /** Whether Add to folder shows: from the drawer, on an app that is not in a folder or on Home. */
@@ -169,6 +177,7 @@ public final class AppMenuPlan {
                 actions.add(Row.REMOVE_FROM_DOCK);
                 break;
             case HOME:
+            case FREQUENT:
                 actions.add(in.pinnedToDock ? Row.UNPIN : Row.PIN);
                 break;
             default:
@@ -180,6 +189,7 @@ public final class AppMenuPlan {
         if (in.source == Source.HOME) actions.add(Row.REMOVE_FROM_HOME);
         if (in.androidPackage) actions.add(Row.UNINSTALL);
         if (hidesFromDrawer(in)) actions.add(Row.HIDE);
+        if (in.source == Source.FREQUENT) actions.add(Row.HIDE_FROM_FREQUENT);
         groups.add(actions);
         if (in.rootActions) {
             List<Row> root = new ArrayList<>(3);

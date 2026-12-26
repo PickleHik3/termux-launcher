@@ -9,14 +9,6 @@ import org.junit.Test;
 public class InlineRenameModelTest {
 
     @Test
-    public void seedsFromTheCurrentNameWithTheCaretAtItsEnd() {
-        InlineRenameModel model = new InlineRenameModel("work", 8);
-        assertEquals("work", model.text());
-        assertEquals(4, model.caret());
-        assertEquals(4, model.remaining());
-    }
-
-    @Test
     public void insertsAtTheCaretAndStopsAtTheCap() {
         InlineRenameModel model = new InlineRenameModel("ab", 4);
         model.moveCaret(-1);

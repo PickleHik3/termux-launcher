@@ -72,12 +72,6 @@ public class TerminalEntryPinTest {
         assertEquals(LauncherEntries.terminal().stableId(), ids.get(1));
     }
 
-    @Test public void itPinsOnlyOnce() {
-        assertTrue(TerminalEntryPin.pinOnce(flags, dock));
-        assertFalse(TerminalEntryPin.pinOnce(flags, dock));
-        assertEquals(2, dockIds().size());
-    }
-
     @Test public void anEntryTakenOffTheDockStaysOff() {
         TerminalEntryPin.pinOnce(flags, dock);
         List<PinnedItem> items = dock.loadPinnedItems();

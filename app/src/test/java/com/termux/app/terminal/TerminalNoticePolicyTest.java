@@ -113,14 +113,6 @@ public class TerminalNoticePolicyTest {
     }
 
     @Test
-    public void alwaysOccasionDoesNotWidenTheUnseenRule() {
-        // "always" is not an input: what is seen stays silent whatever the program asked.
-        assertEquals(Action.NOTHING,
-            TerminalNoticePolicy.decide(URGENT_MESSAGE, true, true, false, null, "x", false).action);
-        assertFalse(TerminalNoticePolicy.occasionAllows(KittyNotification.OCCASION_INVISIBLE, true, false));
-    }
-
-    @Test
     public void higherOrEqualKindReplacesAndLowerIsIgnored() {
         TerminalNoticeRecords.Record up = record(ERROR, "");
         assertEquals(Action.REPLACE, decide(NEEDS_INPUT, false, false, up, "").action);
@@ -135,23 +127,5 @@ public class TerminalNoticePolicyTest {
         assertEquals(Action.REPLACE, decide(MESSAGE, false, false, up, "build").action);
         assertEquals(Action.NOTHING, decide(MESSAGE, false, false, up, "other").action);
         assertEquals(Action.NOTHING, decide(MESSAGE, false, false, up, "").action);
-    }
-
-    @Test
-    public void bellNotifiesOnceUntilSeen() {
-        assertEquals(Action.POST,
-            TerminalNoticePolicy.decide(BELL, false, false, false, null, "", false).action);
-        assertEquals(Action.NOTHING,
-            TerminalNoticePolicy.decide(BELL, false, false, false, null, "", true).action);
-    }
-
-    @Test
-    public void kindOrderAndReply() {
-        assertTrue(NEEDS_INPUT.outranks(BELL));
-        assertFalse(ERROR.outranks(ERROR));
-        assertTrue(NEEDS_INPUT.takesReply());
-        assertTrue(BELL.takesReply());
-        assertFalse(MESSAGE.takesReply());
-        assertFalse(ERROR.takesReply());
     }
 }

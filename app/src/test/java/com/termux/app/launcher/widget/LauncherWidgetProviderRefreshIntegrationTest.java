@@ -23,12 +23,12 @@ import static org.junit.Assert.assertSame;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.S, application = Application.class)
 public class LauncherWidgetProviderRefreshIntegrationTest {
-    @Test public void productionPackageSeamIsAboveDockGuard() throws Exception {
+    @Test public void packageRefreshReachesTheWidgetsWithTheCatalogueOff() throws Exception {
         String source = read("app/src/main/java/com/termux/app/TermuxActivity.java");
-        int method = source.indexOf("private void refreshSuggestionBarFromPackageState");
+        int method = source.indexOf("private void refreshAppsFromPackageState");
         int reconcile = source.indexOf("mWidgetHostController.reconcileProviders()", method);
-        int dockGuard = source.indexOf("if (!catalogEnabled)", method);
-        assertTrue(reconcile > method && reconcile < dockGuard);
+        int catalogueGuard = source.indexOf("if (catalogEnabled) azEngine()", method);
+        assertTrue(reconcile > method && reconcile < catalogueGuard);
     }
 
     @Test public void providerUpdateKeepsIdAndUninstallTombstonesAndDeletes() {

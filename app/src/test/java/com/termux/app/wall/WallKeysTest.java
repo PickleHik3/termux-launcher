@@ -1,15 +1,8 @@
 package com.termux.app.wall;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-
 
 import com.termux.app.page.PageKind;
-import com.termux.app.terminal.io.ExtraKeyEligibility;
-import com.termux.app.terminal.io.ExtraKeysLayoutModel;
-import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
 import org.junit.Test;
@@ -34,19 +27,6 @@ public class WallKeysTest {
             Collections.<WallPages.Page>emptyList(), 1, kinds.length + 1, false);
     }
 
-    private static String key(String tool) {
-        return TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX + tool;
-    }
-
-    private static List<String> tools(String row) {
-        List<String> names = new ArrayList<>();
-        for (List<ExtraKeysLayoutModel.Key> line : ExtraKeysLayoutModel.parse(row).rows())
-            for (ExtraKeysLayoutModel.Key k : line)
-                if (k.key.startsWith(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX))
-                    names.add(ExtraKeyEligibility.toolNameOf(k.key));
-        return names;
-    }
-
     @Test
     public void kindsFollowTheListInOrderOfFirstPage() {
         assertEquals(Arrays.asList(PageKind.HOME, PageKind.TERMINAL, PageKind.DISPLAY),
@@ -59,22 +39,6 @@ public class WallKeysTest {
     public void underTerminalOnlyThereIsNoHomeKind() {
         assertEquals(Arrays.asList(PageKind.TERMINAL, PageKind.DISPLAY),
             WallKeys.kinds(of(H, T, D), UseAs.TERMINAL));
-    }
-
-    @Test
-    public void everyKindPresentOrAbsentDecidesItsKey() {
-        String home = key(LauncherToolRegistry.TOOL_WALL_WIDGETS);
-        String term = key(LauncherToolRegistry.TOOL_WALL_TERMINAL);
-        String disp = key(LauncherToolRegistry.TOOL_WALL_DISPLAY);
-        List<PageKind> noDisplay = WallKeys.kinds(of(H, T), UseAs.HOME);
-        assertTrue(ExtraKeyEligibility.isUsable(home, PageKind.TERMINAL, noDisplay));
-        assertTrue(ExtraKeyEligibility.isUsable(term, PageKind.TERMINAL, noDisplay));
-        assertFalse(ExtraKeyEligibility.isUsable(disp, PageKind.TERMINAL, noDisplay));
-        List<PageKind> noHome = WallKeys.kinds(of(T, D), UseAs.HOME);
-        assertFalse(ExtraKeyEligibility.isUsable(home, PageKind.TERMINAL, noHome));
-        assertTrue(ExtraKeyEligibility.isUsable(disp, PageKind.TERMINAL, noHome));
-        List<PageKind> noTerm = WallKeys.kinds(of(H, D), UseAs.HOME);
-        assertFalse(ExtraKeyEligibility.isUsable(term, PageKind.HOME, noTerm));
     }
 
 }

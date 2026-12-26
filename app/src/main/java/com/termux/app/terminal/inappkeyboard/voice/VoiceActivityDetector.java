@@ -24,8 +24,8 @@ import java.util.Arrays;
  *       the quiet ends of words spoken far from the mic still count; the segment keeps {@link #PAD_MS} of audio before that onset (a pre-roll ring)
  *       and {@link #PAD_MS} after the last voiced frame — tightly cut single words hallucinate;</li>
  *   <li>a pause of {@code pauseMs} without a voiced frame closes the segment;</li>
- *   <li>a segment with less than {@link #MIN_VOICED_MS} of voiced frames (the "Mic sensitivity"
- *       setting's, {@link VoiceMicSensitivity#minVoicedMs}) is dropped, never sent — a 0.1 s
+ *   <li>a segment with less than {@link VoiceMicSensitivity#minVoicedMs} of voiced frames (the
+ *       "Mic sensitivity" setting's) is dropped, never sent — a 0.1 s
  *       remainder produced invented text on both models;</li>
  *   <li>a segment that reaches the graph's window is cut at the quietest frame of its last second
  *       and the rest carries on as the next segment;</li>
@@ -50,8 +50,8 @@ public final class VoiceActivityDetector {
     public static final int FRAME_MS = 30;
     public static final int FRAME_SAMPLES = SAMPLE_RATE * FRAME_MS / 1000;
     public static final int PAD_MS = 300;
-    /** The Normal sensitivity's minimum voiced time; {@link VoiceMicSensitivity#minVoicedMs} is the one in force. */
-    public static final int MIN_VOICED_MS = 300;
+    /** A session silence that never ends the session: it waits for a tap (or another end cause). */
+    public static final int UNTIL_TAP = 0;
     /** 9 dB over the floor, as a linear RMS ratio: what opens a segment. */
     static final float VOICE_OVER_FLOOR = 2.8f;
     /** 6 dB over the floor: what keeps an open segment voiced. Room noise on pong sits 3–5 dB over it. */
@@ -94,7 +94,7 @@ public final class VoiceActivityDetector {
         void onLevel(float rms, boolean voiced, float noiseFloor);
 
         /**
-         * A closed segment, padding included, at least {@link #MIN_VOICED_MS} of it voiced;
+         * A closed segment, padding included, at least {@link VoiceMicSensitivity#minVoicedMs} of it voiced;
          * {@code voicedFrames} is how many of its frames counted as speech, for the per-phrase log.
          */
         void onSegment(@NonNull short[] pcm, int voicedFrames);
@@ -144,7 +144,7 @@ public final class VoiceActivityDetector {
      * @param windowSeconds   the graph's window; segments are cut {@code 2 × PAD_MS} short of it so
      *                        the runtime's own padding never pushes speech past the window
      * @param sessionSilenceMs how long without speech ends the session ("Silence auto-stop" from
-     *                        settings); {@link VoiceSilenceTimeout#UNTIL_TAP} (0) or lower disables
+     *                        settings); {@link #UNTIL_TAP} (0) or lower disables
      *                        the timeout — the session then only ends on a tap or another cause
      */
     public VoiceActivityDetector(@NonNull Listener listener, int pauseMs, int windowSeconds,
@@ -172,7 +172,7 @@ public final class VoiceActivityDetector {
         this.pauseFrames = Math.max(1, pauseMs / FRAME_MS);
         int windowFrames = Math.max(2, windowSeconds) * 1000 / FRAME_MS;
         this.maxSegmentFrames = Math.max(CUT_SEARCH_FRAMES + 1, windowFrames - 2 * padFrames);
-        this.silenceTimeoutFrames = sessionSilenceMs <= VoiceSilenceTimeout.UNTIL_TAP
+        this.silenceTimeoutFrames = sessionSilenceMs <= UNTIL_TAP
             ? Integer.MAX_VALUE : (sessionSilenceMs + FRAME_MS - 1) / FRAME_MS;
     }
 
@@ -204,11 +204,6 @@ public final class VoiceActivityDetector {
     /** Whether frames are currently judged by Silero rather than by energy. */
     boolean decidesBySilero() {
         return speech != null && !speech.failed();
-    }
-
-    /** The current noise floor, for tests and the level meter. */
-    float noiseFloor() {
-        return noiseFloor;
     }
 
     private void processFrame(@NonNull short[] frame) {

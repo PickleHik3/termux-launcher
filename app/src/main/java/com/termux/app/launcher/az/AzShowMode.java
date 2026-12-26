@@ -26,9 +26,6 @@ import androidx.annotation.Nullable;
  *   AzShowMode mode = AzShowMode.of(prefs);
  *   row.setRestingAlpha(mode.restingAlpha());
  * </pre>
- *
- * <p>The keys are the Dock card's ({@code DockCard.KEY_AZ_SHOW}, {@code DockCard.AZ_SHOW_VALUES},
- * {@code DockCard.KEY_AZ_GLASS_BACKGROUND}); this is their one reader outside the editor.</p>
  */
 public enum AzShowMode {
     SHOWN("shown"),

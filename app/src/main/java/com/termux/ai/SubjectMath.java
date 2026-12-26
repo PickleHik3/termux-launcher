@@ -11,9 +11,6 @@ import androidx.annotation.NonNull;
 final class SubjectMath {
     private SubjectMath() {}
 
-    /** The model's square input side. */
-    static final int INPUT_SIDE = 1024;
-
     /**
      * Planar {@code [1,3,H,W]} floats for the graph: the photo resized BILINEAR to
      * {@code inW x inH}, divided by 255 and normalised with the ImageNet mean and standard deviation.

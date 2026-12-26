@@ -224,29 +224,6 @@ public class WidgetCrossPageDragTest {
         assertEquals("No room on this page.", fixture.noticeText());
     }
 
-    @Test public void theLeadingEdgeCarriesAWidgetBackAPage() {
-        Fixture fixture = new Fixture();
-        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 1);
-        // The page it is carried onto keeps a widget of its own, so it is there to be carried to.
-        fixture.put(2, new WidgetCellRect(3, 4, 4, 5), 0);
-        fixture.repository.trimEmptyPages();
-        fixture.renderAndLayout();
-        fixture.controller.setCurrentPage(1);
-        fixture.controller.menuEditWidgets();
-        fixture.layout();
-
-        Rect home = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
-        fixture.down(home.centerX(), home.centerY());
-        fixture.move(5, home.centerY());
-        fixture.settle();
-        assertEquals(0, fixture.controller.currentPage());
-        fixture.up(5, home.centerY());
-
-        assertEquals(0, fixture.repository.get(1).page);
-        assertEquals("the page it left had nothing else on it, so it went",
-            1, fixture.repository.pageCount());
-    }
-
     @Test public void aSecondFingerSwipeTurnsThePageUnderTheDraggedWidget() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);

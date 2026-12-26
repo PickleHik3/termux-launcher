@@ -206,14 +206,6 @@ public class KeyboardOwnerTest {
         assertTrue(pulled.up());
     }
 
-    @Test public void somethingElseAskingForAKeyboardAlreadyUpOwnsNothing() {
-        Board b = raisedByYou();
-        assertEquals(Do.NOTHING, b.on(Event.FIELD_FOCUSED));
-        assertEquals(Raiser.USER, b.owner.owner());
-        assertEquals(Do.NOTHING, b.on(Event.FIELD_LEFT));
-        assertTrue(b.up());
-    }
-
     @Test public void aFieldLeftForAnotherWindowGoesToo() {
         // E23: focus moving to another window is the field ending (the policy reports it).
         Board b = new Board();

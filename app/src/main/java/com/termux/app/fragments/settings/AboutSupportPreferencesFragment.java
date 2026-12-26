@@ -89,12 +89,12 @@ public final class AboutSupportPreferencesFragment extends MaterialPreferenceFra
     private void configureWhatsNew(@NonNull Context context) {
         click("whats_new", preference -> {
             new Thread(() -> {
-                AppEdition edition = AppEdition.of(context.getPackageName());
+                String packageName = context.getPackageName();
                 String version = BuildConfig.VERSION_NAME;
                 WhatsNewNotes.Notes notes = WhatsNewNotes.select(version,
                     readAsset(context, "whatsnew/release-notes.md"),
-                    readAsset(context, "whatsnew/prerelease-notes.md"), edition);
-                String url = notes == null ? WhatsNewNotes.url(version, edition) : notes.url;
+                    readAsset(context, "whatsnew/prerelease-notes.md"), packageName);
+                String url = notes == null ? WhatsNewNotes.url(version, packageName) : notes.url;
                 String report = (notes == null ? getString(R.string.whats_new_none) : notes.body)
                     + "\n\n[" + getString(R.string.whats_new_full_notes) + "](" + url + ")\n";
                 ReportInfo info = new ReportInfo("WhatsNew", TermuxConstants.TERMUX_APP.TERMUX_SETTINGS_ACTIVITY_NAME,

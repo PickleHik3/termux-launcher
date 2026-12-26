@@ -111,6 +111,15 @@ public interface ThingProvider {
         return false;
     }
 
+    /**
+     * Whether {@code thing} is carried as soon as the finger travels, selected or not, and nothing
+     * is selected for it (Edit Dock): a press alone lifts nothing, however long, and travel is never
+     * the provider's swipe.
+     */
+    default boolean carriesOnTravel(@NonNull Thing thing) {
+        return false;
+    }
+
     /** The hold fired on {@code thing} with the finger still down: tick it. */
     default void held(@NonNull Thing thing) {
     }
@@ -118,7 +127,7 @@ public interface ThingProvider {
     /**
      * A second finger came down on {@code thing} (pressed, held, or moving under {@link #beginMove},
      * whose change so far is kept and settles with the scale): true when the provider scales it;
-     * false leaves two fingers to edit mode (a pinch in opens the pages view).
+     * false ends a press or hold there with nothing done, and leaves a move to go on.
      */
     default boolean beginScale(@NonNull Thing thing) {
         return false;

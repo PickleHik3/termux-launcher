@@ -8,13 +8,14 @@ import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
 /**
- * The Clock widget's eight clock faces (glossary, "Clock face"). Analog and Numerals are the
- * widget's own; the other six are the status bar's, drawn by the same
+ * The Clock widget's nine clock faces (glossary, "Clock face"). Analog, Bauhaus and Numerals
+ * are the widget's own; the other six are the status bar's, drawn by the same
  * {@link com.termux.app.terminal.ClockFaceRenderer}. The {@link #key} is what a widget's settings
  * store; a bar face's key is the bar's own style value, so copying the bar's face is a lookup.
  */
 public enum ClockFace {
     ANALOG("analog", R.string.bw_clock_face_analog, null),
+    BAUHAUS("bauhaus", R.string.bw_clock_face_bauhaus, null),
     NUMERALS("numerals", R.string.bw_clock_face_numerals, null),
     SLAB(TermuxPreferenceConstants.TERMUX_APP.TOP_PANE_CLOCK_STYLE_SLAB,
         R.string.termux_top_pane_clock_style_slab,
@@ -37,12 +38,15 @@ public enum ClockFace {
 
     @NonNull public final String key;
     @StringRes public final int label;
-    /** The bar style the renderer draws this face as; null for the widget's own two. */
+    /** The bar style the renderer draws this face as; null for the widget's own. */
     @Nullable private final String barStyle;
 
     ClockFace(@NonNull String key, @StringRes int label, @Nullable String barStyle) {
         this.key = key; this.label = label; this.barStyle = barStyle;
     }
+
+    /** Whether it is a round dial with hands, not a line of digits. */
+    public boolean isDial() { return this == ANALOG || this == BAUHAUS; }
 
     /** Whether the shared renderer draws this face (one of the bar's six). */
     public boolean isBarFace() { return barStyle != null; }

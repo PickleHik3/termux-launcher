@@ -41,7 +41,7 @@ public class EvenOutBandPolicyTest {
         assertSame(stage,
             ChromeInk.bandEvenOutPolicy(GlassBackdropCache.Band.KEYBOARD, true, 0, stage));
         assertSame(stage,
-            ChromeInk.bandEvenOutPolicy(GlassBackdropCache.Band.STATUS_BAR, true, 90, stage));
+            ChromeInk.bandEvenOutPolicy(GlassBackdropCache.Band.DOCK, true, 90, stage));
     }
 
     @Test

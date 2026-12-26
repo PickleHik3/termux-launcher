@@ -450,8 +450,6 @@ public class PaneMotionOverlayPlacementTest {
         assertTrue("an ordinary move flies once the page rests", moveStarted(host.overlay));
     }
 
-
-
     // --- helpers ---------------------------------------------------------------------------
 
     private void assertAboveDesktopBelowDock(@NonNull View overlay) {
@@ -717,15 +715,10 @@ public class PaneMotionOverlayPlacementTest {
         @Override public boolean pagesAreMoving() {
             return com.termux.app.wall.PaneWallPolicy.pagesAreMoving(moving, wallTurning);
         }
-        @Override public TerminalSession createShell(String cwd) { return terminal(); }
         @Override public void configurePaneView(TerminalView view) {}
         @Override public void configureAttachedPaneView(TerminalView view, TerminalSession session,
                                                         int pinnedFontSize) {}
-        @Override public void removeShell(TerminalSession session) {}
         @Override public void onActivePaneChanged() {}
-        @Override public void onTreesChanged() {}
-        @Override public String defaultCwd() { return "/"; }
-        @Override public void onHomeFloatsChanged() {}
         @Override public void onHostedFloatEnded(HostedOwner owner) {}
     }
 

@@ -16,16 +16,6 @@
         android:paddingTop="4dp"
         android:paddingBottom="8dp">
 
-        <TextView
-            android:id="@+id/shader_list_heading"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:accessibilityHeading="true"
-            android:text="@string/shader_list_heading"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="?attr/colorOnSurface" />
-
         <!-- Two ways to start, equal width: each is one line that ellipsizes before it wraps. -->
         <LinearLayout
             android:id="@+id/shader_list_buttons"

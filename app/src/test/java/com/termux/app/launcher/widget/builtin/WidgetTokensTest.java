@@ -14,29 +14,13 @@ public class WidgetTokensTest {
         assertEquals(16, WidgetTokens.insetDp(BuiltinWidgetSpan.FOUR_BY_TWO));
     }
 
-    @Test public void theOneByOneFitUsesTheCompactInset() {
-        assertEquals(WidgetTokens.INSET_COMPACT_DP, OneByOneFit.INSET_DP);
-    }
-
     @Test public void theInnerRadiusIsConcentricAndNeverNegative() {
         assertEquals(8f, WidgetTokens.innerRadius(24f, 16f), 0f);
         assertEquals(12f, WidgetTokens.innerRadius(24f, 12f), 0f);
         assertEquals(0f, WidgetTokens.innerRadius(8f, 16f), 0f);
     }
 
-    @Test public void gapsAreFourEightAndTwelve() {
-        assertEquals(4, WidgetTokens.GAP_TIGHT_DP);
-        assertEquals(8, WidgetTokens.GAP_DP);
-        assertEquals(12, WidgetTokens.GAP_LOOSE_DP);
-        assertEquals(48, WidgetTokens.TOUCH_TARGET_DP);
-    }
-
     @Test public void theRolesFollowTheScaleAndNoneIsUnderTheFloor() {
-        assertEquals(24f, WidgetTokens.Role.HEADLINE.sp, 0f);
-        assertEquals(16f, WidgetTokens.Role.TITLE.sp, 0f);
-        assertEquals(14f, WidgetTokens.Role.BODY.sp, 0f);
-        assertEquals(12f, WidgetTokens.Role.LABEL.sp, 0f);
-        assertEquals(11f, WidgetTokens.Role.LABEL_FORCED.sp, 0f);
         for (WidgetTokens.Role role : WidgetTokens.Role.values()) {
             if (role == WidgetTokens.Role.HERO) continue;
             assertTrue(role.name(), role.sp >= WidgetTokens.TEXT_FLOOR_SP);

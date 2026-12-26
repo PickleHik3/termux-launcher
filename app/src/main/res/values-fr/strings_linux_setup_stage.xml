@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Set up Linux apps: how its install went, on its row and in the guide. -->
+<resources>
+    <string name="settings_gui_apps_row_running">Installation en cours. Touchez pour voir la progression</string>
+    <string name="settings_gui_apps_row_waiting">En attente de la fin d’une autre installation</string>
+    <string name="settings_gui_apps_row_unfinished">L’installation n’est pas terminée. Touchez pour continuer</string>
+    <string name="settings_gui_apps_row_next_step">Installé. Touchez pour l’étape suivante</string>
+    <string name="settings_gui_apps_stage_installed">Les applis Linux sont installées. Touchez Suivant pour continuer.</string>
+    <string name="settings_gui_apps_stage_unfinished">La dernière installation n’est pas terminée. Vous pouvez la relancer.</string>
+    <string name="settings_gui_apps_install_again">Réinstaller</string>
+</resources>

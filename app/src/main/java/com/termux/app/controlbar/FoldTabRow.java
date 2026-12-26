@@ -13,7 +13,7 @@ import androidx.annotation.NonNull;
  * reserve ({@link #reserve}) all read.
  *
  * <p>Beside a rail the same pills stand in a column ({@link #columnLayout}), {@link #COLUMN_DP}
- * wide, stacked from the rail's top on the terminal's side; {@link #columnRoomPx} is the one
+ * wide, stacked from where the windows start on the terminal's side; {@link #columnRoomPx} is the one
  * number the column's view, its place, the folded Workspace's reserve and the palette's clearance read.
  */
 public final class FoldTabRow {

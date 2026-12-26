@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The long-press popup on the dock, the status bar and the keyboard (editor-redesign §3). -->
+<!-- The long-press popup on the keyboard and Home's side letters (editor-redesign §3). -->
 <resources>
     <string name="surface_popup_edit">Edit</string>
     <string name="surface_popup_hide">Hide</string>
-    <string name="surface_popup_apps_row">Apps row</string>
-    <string name="surface_popup_status_expand">Expand</string>
-    <string name="surface_popup_status_compact">Compact</string>
-    <!-- Spoken when the popup opens; %1$s is what was pressed, such as "Status bar". -->
+    <!-- Spoken when the popup opens; %1$s is what was pressed, such as "Keyboard". -->
     <string name="surface_popup_a11y_pane">%1$s menu</string>
     <string name="app_menu_edit_dock">Edit dock</string>
     <string name="app_menu_remove_from_dock">Remove from dock</string>
     <string name="app_menu_hidden">%s hidden</string>
+    <string name="app_menu_hide_from_frequent">Hide from here</string>
 </resources>

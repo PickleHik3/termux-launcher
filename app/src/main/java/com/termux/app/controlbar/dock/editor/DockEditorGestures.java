@@ -8,6 +8,7 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.NewRow;
 import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
 
 import java.util.ArrayList;
@@ -109,9 +110,7 @@ public final class DockEditorGestures {
         /** The corner handle of the one selected item: its bottom-right (bottom-left in RTL). */
         HANDLE_CORNER,
         /** A row's handle at its left edge. */
-        ROW_HANDLE,
-        /** The grip on the Dock's top edge: a drag adds rows or takes empty ones away. */
-        DOCK_GRIP
+        ROW_HANDLE
     }
 
     /** The answer to "what is under the finger". */
@@ -150,6 +149,9 @@ public final class DockEditorGestures {
      * its top stands on ({@link DockEdit#KEEP_LINE} for a place that names none).
      */
     public static final class Drop {
+        /** {@link #row} of a drop on a place for a new row; {@link #line} is then the index that row gets. */
+        public static final int NEW_ROW = -2;
+
         public final int row;
         public final int page;
         public final int first;
@@ -224,8 +226,6 @@ public final class DockEditorGestures {
     private final boolean mRtl;
     /** Whether the selected item has bar handles at its sides; Arrange's board has only the corner. */
     private final boolean mEdges;
-    /** Whether the Dock's top edge has its grip ({@link #onGrip}). */
-    private final boolean mGrip;
 
     /**
      * @param handleHitPx how wide a bar handle's touch target is (centred on the item's edge)
@@ -241,13 +241,11 @@ public final class DockEditorGestures {
      * @param rtl         the corner is the bottom-left one
      */
     public DockEditorGestures(float handleHitPx, float rowHandlePx, float cornerHitPx, boolean rtl) {
-        this(handleHitPx, rowHandlePx, cornerHitPx, rtl, true, false);
+        this(handleHitPx, rowHandlePx, cornerHitPx, rtl, true);
     }
 
-    private DockEditorGestures(float handleHitPx, float rowHandlePx, float cornerHitPx, boolean rtl, boolean edges,
-                               boolean grip) {
+    private DockEditorGestures(float handleHitPx, float rowHandlePx, float cornerHitPx, boolean rtl, boolean edges) {
         mEdges = edges;
-        mGrip = grip;
         mHandleHitPx = handleHitPx;
         mRowHandlePx = rowHandlePx;
         mCornerHitPx = cornerHitPx;
@@ -260,22 +258,7 @@ public final class DockEditorGestures {
      */
     @NonNull
     public DockEditorGestures withoutRowGrips() {
-        return new DockEditorGestures(mHandleHitPx, 0f, mCornerHitPx, mRtl, mEdges, mGrip);
-    }
-
-    /**
-     * The same policy with no bar handles at the selected item's sides: Arrange's board resizes by
-     * the corner alone, so the item's whole width is its body.
-     */
-    @NonNull
-    public DockEditorGestures withoutEdgeHandles() {
-        return new DockEditorGestures(mHandleHitPx, mRowHandlePx, mCornerHitPx, mRtl, false, mGrip);
-    }
-
-    /** The same policy with the grip on the Dock's top edge ({@link #onGrip}). */
-    @NonNull
-    public DockEditorGestures withGrip() {
-        return new DockEditorGestures(mHandleHitPx, mRowHandlePx, mCornerHitPx, mRtl, mEdges, true);
+        return new DockEditorGestures(mHandleHitPx, 0f, mCornerHitPx, mRtl, mEdges);
     }
 
     /** Whether the corner handle stands at the bottom-left. */
@@ -319,7 +302,6 @@ public final class DockEditorGestures {
                 }
             }
         }
-        if (onGrip(geometry, x, y)) return new Target(Kind.DOCK_GRIP, -1, -1, null);
         if (!geometry.card.contains(x, y)) return new Target(Kind.OUTSIDE, -1, -1, null);
         for (Row row : geometry.rows) {
             Box b = row.bounds;
@@ -333,29 +315,6 @@ public final class DockEditorGestures {
                 : new Target(Kind.EMPTY_CELL, row.index, cell, null, line);
         }
         return new Target(Kind.CARD, -1, -1, null);
-    }
-
-    /**
-     * Whether ({@code x}, {@code y}) is on the grip of the Dock's top edge: half a handle's reach
-     * above the card's top and a sixth of it into the card (the first row's items keep their
-     * tops), a handle's reach either side of the card's middle.
-     */
-    public boolean onGrip(@NonNull Geometry geometry, float x, float y) {
-        if (!mGrip || geometry.isEmpty()) return false;
-        float top = geometry.dock.top;
-        return y >= top - mHandleHitPx / 2f && y <= top + mHandleHitPx / 6f
-            && Math.abs(x - geometry.dock.centerX()) <= mHandleHitPx;
-    }
-
-    /**
-     * How many rows a drag of the Dock's grip adds ({@code > 0}) or takes away ({@code < 0}): the
-     * drag up in whole rows of {@code rowPx}, at most {@code canAdd} and at least
-     * {@code -canTake}.
-     */
-    public static int gripRows(float upPx, float rowPx, int canAdd, int canTake) {
-        if (!(rowPx > 0f)) return 0;
-        int rows = Math.round(upPx / rowPx);
-        return Math.max(-Math.max(0, canTake), Math.min(Math.max(0, canAdd), rows));
     }
 
     /**
@@ -403,7 +362,7 @@ public final class DockEditorGestures {
     }
 
     /** What a drag that starts on {@code target} does. */
-    public enum Drag { NONE, MOVE, RESIZE_LEFT, RESIZE_RIGHT, RESIZE_CORNER, MOVE_ROW, GRIP }
+    public enum Drag { NONE, MOVE, RESIZE_LEFT, RESIZE_RIGHT, RESIZE_CORNER, RESIZE_TOP, MOVE_ROW }
 
     /**
      * A drag carries an item (selected or not) only after its hold has fired ({@code held}), stretches
@@ -417,7 +376,6 @@ public final class DockEditorGestures {
             case HANDLE_RIGHT: return Drag.RESIZE_RIGHT;
             case HANDLE_CORNER: return Drag.RESIZE_CORNER;
             case ROW_HANDLE: return Drag.MOVE_ROW;
-            case DOCK_GRIP: return Drag.GRIP;
             case ITEM:
                 return held && target.item != null ? Drag.MOVE : Drag.NONE;
             default:
@@ -530,6 +488,21 @@ public final class DockEditorGestures {
         return Math.max(0f, itemHeightPx - grabYPx) + gapPx;
     }
 
+    /**
+     * How many lines tall {@code item} is with its top edge pulled up by {@code upPx} (down when
+     * negative): the Dock grows upwards, so the edge stays under the finger. At least one.
+     */
+    public static int pulledHeight(@NonNull Geometry geometry, @NonNull Item item, float upPx) {
+        float line = linePx(geometry, item);
+        return line <= 0f ? item.height : Math.max(1, item.height + Math.round(upPx / line));
+    }
+
+    /** One line of the row {@code item} stands in, px. */
+    public static float linePx(@NonNull Geometry geometry, @NonNull Item item) {
+        Row row = geometry.row(item.spot.row);
+        return row == null ? 0f : (float) (row.bounds.bottom - row.bounds.top) / Math.max(1, row.lines);
+    }
+
     /** How many lines tall {@code item} is when its bottom reaches the line under {@code y}; at least one. */
     public static int heightAt(@NonNull Geometry geometry, @NonNull Item item, float y) {
         Row first = geometry.row(item.spot.row);
@@ -583,6 +556,38 @@ public final class DockEditorGestures {
         return bin != null && bin.contains(x, y);
     }
 
+    /** The place for a new row whose outline ({@code x}, {@code y}) is on, or null. */
+    @Nullable
+    public static NewRow newRowAt(@NonNull Geometry geometry, float x, float y) {
+        for (NewRow place : geometry.newRows) if (place.bounds.contains(x, y)) return place;
+        return null;
+    }
+
+    /** How far past its outline a place for a new row takes a carry, over and under it, in its own heights. */
+    private static final float NEW_ROW_REACH = 0.4f;
+
+    /**
+     * Where something {@code width} units wide, held {@code offset} units in, lands in a row of its own;
+     * null when the finger is over no place for one. A carry has more to aim at than what is drawn: a little
+     * of the rows beside it, and for the first place the room up to the top bar.
+     */
+    @Nullable
+    public static Drop newRowDrop(@NonNull Geometry geometry, int page, int width, int offset, float x, float y) {
+        for (int i = 0; i < geometry.newRows.size(); i++) {
+            NewRow place = geometry.newRows.get(i);
+            float reach = place.bounds.height() * NEW_ROW_REACH;
+            float top = place.bounds.top - reach;
+            if (i == 0) {
+                for (Row row : geometry.rows) if (row.bounds.bottom <= geometry.dock.top) top = row.bounds.bottom;
+            }
+            if (y < top || y >= place.bounds.bottom + reach || x < geometry.card.left || x >= geometry.card.right) continue;
+            int most = Math.max(0, DockLayout.UNITS - width);
+            int under = Math.round((x - place.bounds.left) * DockLayout.UNITS / Math.max(1, place.bounds.width()));
+            return new Drop(Drop.NEW_ROW, page, cellAt(Math.max(0, Math.min(most, under - offset)), most), place.before);
+        }
+        return null;
+    }
+
     /**
      * Where a carried item let go at ({@code x}, {@code y}) lands: as {@link #drop} while the finger is
      * on the Dock's card, null off it (a refused drop: the item goes back, nothing is removed).
@@ -607,10 +612,9 @@ public final class DockEditorGestures {
     /**
      * As above, held by line {@code grabLine} of its row: the line it was grabbed on lands on the
      * line under the finger, so a tall item keeps its height and its top follows (never above the
-     * row's first line). Across it follows the finger freely ({@link #settle}): its edges click flush
-     * to a neighbour's or the line's end within {@link #SNAP_UNITS}, and where it would land on
-     * others it slides into the nearest free room it fits, or onto an item as wide to swap. Whether
-     * its lines fit there is the model's answer.
+     * row's first line). Across, its edges click flush to a neighbour's or the line's end within
+     * {@link #SNAP_UNITS}, else to the cells ({@link #settle}). What the others there do, and
+     * whether its lines fit, is the model's answer.
      */
     @Nullable
     public static Drop drop(@NonNull Geometry geometry, @NonNull Item item, int grabCell, int grabLine,
@@ -646,13 +650,22 @@ public final class DockEditorGestures {
      */
     public static final int SNAP_UNITS = DockLayout.UNITS / 48;
 
+    /** The cells a line shows while something is held over the Dock, and one's units. */
+    public static final int CELLS = 12;
+    public static final int CELL_UNITS = DockLayout.UNITS / CELLS;
+
+    /** The cell nearest {@code first}, no further than {@code most}. */
+    private static int cellAt(int first, int most) {
+        return Math.min(most, Math.round(first / (float) CELL_UNITS) * CELL_UNITS);
+    }
+
     /**
      * Where an item {@code width} units wide and {@code height} lines tall lands across line
      * {@code line} of {@code row} when the finger puts its first unit at {@code first}: held inside
      * the line; an edge within {@link #SNAP_UNITS} of a neighbour's edge, the line's ends or an
-     * edge in another row clicks to it; where it would then stand on others, onto the one item as
-     * wide it lands on (a swap), else into the nearest free room it fits when that is no further
-     * than its own width. {@code self} (the item carried, or null) counts as free.
+     * edge in another row clicks to it, as does {@code self}'s own place (the item carried, or null)
+     * so it can be put back; anywhere else it takes the nearest of the cells shown. Over others the
+     * model parts them.
      */
     static int settle(@NonNull Geometry geometry, @NonNull Row row, int line, int height, int first, int width,
                       @Nullable Item self) {
@@ -673,48 +686,9 @@ public final class DockEditorGestures {
                 best = edge - width;
             }
         }
-        first = best;
-        List<Item> others = othersOn(row, line, height, self);
-        Item hit = null;
-        int hits = 0;
-        for (Item other : others) {
-            if (other.spot.first < first + width && first < other.end()) {
-                hit = other;
-                hits++;
-            }
-        }
-        if (hits == 0) return first;
-        if (hits == 1 && hit.width == width && hit.height == height && hit.spot.line == line) return hit.spot.first;
-        // The nearest free room it fits, no further than its own width.
-        int found = first;
-        int distance = width + 1;
-        int from = 0;
-        while (from <= most) {
-            int to = DockLayout.UNITS;
-            int next = -1;
-            for (Item other : others) {
-                if (other.end() <= from) continue;
-                if (other.spot.first <= from) {
-                    next = Math.max(next, other.end());
-                } else {
-                    to = Math.min(to, other.spot.first);
-                }
-            }
-            if (next >= 0) {
-                from = next;
-                continue;
-            }
-            if (to - from >= width) {
-                int at = Math.max(from, Math.min(to - width, first));
-                if (Math.abs(at - first) < distance) {
-                    distance = Math.abs(at - first);
-                    found = at;
-                }
-            }
-            if (to >= DockLayout.UNITS) break;
-            from = to;
-        }
-        return found;
+        if (self != null && row.items.contains(self) && self.width == width
+            && Math.abs(self.spot.first - first) < nearest) return self.spot.first;
+        return nearest > SNAP_UNITS ? cellAt(first, most) : best;
     }
 
     /** The items of {@code row} standing on any of lines {@code line} to {@code line + height - 1}, but {@code self}. */
@@ -758,7 +732,7 @@ public final class DockEditorGestures {
     /**
      * The units {@code item} covers while a bar handle is dragged to {@code x}: the left handle
      * moves the first unit (the last stays), the right one the end (the first stays). The edge
-     * follows the finger, clicks flush to an edge within {@link #SNAP_UNITS} and stops at the
+     * follows the finger, clicks flush to an edge or a cell within {@link #SNAP_UNITS} and stops at the
      * neighbour beside it, the line's end and the item's least width.
      */
     @NonNull
@@ -799,6 +773,8 @@ public final class DockEditorGestures {
                 snapped = edge;
             }
         }
+        int cell = cellAt(to, DockLayout.UNITS);
+        if (Math.abs(cell - to) < nearest) snapped = cell;
         if (left) return Math.max(stop, Math.min(item.end() - item.least, snapped));
         return Math.min(stop, Math.max(item.spot.first + item.least, snapped));
     }
@@ -889,44 +865,14 @@ public final class DockEditorGestures {
         return row.bounds.top + Math.round(line * (row.bounds.bottom - row.bounds.top) / (float) row.lines);
     }
 
-    /** The unit under ({@code x}, {@code y}), item or not, as a target; null off the rows. */
+    /** The unit, item or not, as a target on the row nearest the finger, wherever on the Dock's card it is; null off the card. */
     @Nullable
-    public static Target cellTarget(@NonNull Geometry geometry, float x, float y) {
-        for (Row row : geometry.rows) {
-            if (y < row.bounds.top || y >= row.bounds.bottom) continue;
-            int unit = cellAt(row, x);
-            if (unit < 0) return null;
-            int line = row.lineAt(y);
-            return new Target(Kind.EMPTY_CELL, row.index, unit, row.itemAt(line, unit), line);
-        }
-        return null;
+    public static Target nearestCell(@NonNull Geometry geometry, float x, float y) {
+        Row row = geometry.isEmpty() || !geometry.card.contains(x, y) ? null : nearestRow(geometry, y);
+        if (row == null) return null;
+        int unit = Math.max(0, Math.min(DockLayout.UNITS - 1, row.unitAt(x)));
+        int line = row.lineAt(y);
+        return new Target(Kind.EMPTY_CELL, row.index, unit, row.itemAt(line, unit), line);
     }
 
-    /**
-     * The edge between two items nearest ({@code x}, {@code y}) on the line under it, as the spot of
-     * the unit after it: where a divider stands. Null off the rows, at a row's ends, or with no edge
-     * within reach of the finger (a standard item's width).
-     */
-    @Nullable
-    public static DockEdit.Spot boundarySpot(@NonNull Geometry geometry, float x, float y) {
-        for (Row row : geometry.rows) {
-            if (y < row.bounds.top || y >= row.bounds.bottom || x < row.bounds.left || x >= row.bounds.right) continue;
-            int line = row.lineAt(y);
-            int at = row.unitAt(x);
-            int best = -1;
-            int nearest = DockLayout.STANDARD_WIDTH / 2 + 1;
-            for (Item item : row.items) {
-                if (line < item.spot.line || line >= item.spot.line + item.height) continue;
-                for (int edge : new int[] {item.spot.first, item.end()}) {
-                    if (edge < 1 || edge >= DockLayout.UNITS) continue;
-                    if (Math.abs(edge - at) < nearest) {
-                        nearest = Math.abs(edge - at);
-                        best = edge;
-                    }
-                }
-            }
-            return best < 0 ? null : DockEdit.Spot.of(row.index, row.page, best, line);
-        }
-        return null;
-    }
 }

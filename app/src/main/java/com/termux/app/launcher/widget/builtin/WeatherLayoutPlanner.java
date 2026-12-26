@@ -614,8 +614,6 @@ final class WeatherLayoutPlanner {
             HourColumns(int count, boolean longLabels, float columnWidth) {
                 this.count = count; this.longLabels = longLabels; this.columnWidth = columnWidth;
             }
-
-            float width() { return count <= 0 ? 0f : count * columnWidth + (count - 1) * GAP_S; }
         }
 
         @NonNull HourColumns hourColumns(@NonNull List<WeatherWidgetModel.Hour> hours, float room) {

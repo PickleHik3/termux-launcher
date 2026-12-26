@@ -4,10 +4,7 @@ import android.app.Notification;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.content.pm.PackageManager;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
@@ -17,11 +14,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.service.notification.StatusBarNotification;
 import android.text.Editable;
-import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.TextWatcher;
-import android.text.format.DateFormat;
-import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -46,6 +40,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.NotificationHistoryFragment;
+import com.termux.app.launcher.icon.PackageIcons;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
 import com.termux.app.launcher.notifications.NotificationCardSurface;
@@ -58,7 +53,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
@@ -101,12 +95,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     /** A dismissed row that is still there this long after it left is brought back. */
     private static final long DISMISS_BACKSTOP_MS = 800L;
 
-    private final LruCache<String, BitmapDrawable> icons =
-        new LruCache<String, BitmapDrawable>(ICON_BUDGET_BYTES) {
-            @Override protected int sizeOf(String key, BitmapDrawable value) {
-                return value.getBitmap().getByteCount();
-            }
-        };
+    private final PackageIcons icons = new PackageIcons(ICON_BUDGET_BYTES);
     private final Runnable reload = this::reload;
     private final LauncherNotificationBadgeStore.Listener badgeListener = packages -> {
         services.main().removeCallbacks(reload);
@@ -139,7 +128,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         this.frame = frame;
         if (isPreview()) {
             access = true;
-            snapshot = sample(ui.style);
+            snapshot = sample(getContext(), ui.style);
         } else {
             access = LauncherNotificationAccess.isEnabled(getContext());
             // The last read draws now; the reload on start replaces it only if it differs.
@@ -243,26 +232,17 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     }
 
     /**
-     * Rasterises each package's icon at {@code px} square into {@code cache}, once; whether any
-     * was new.
+     * Reads each package's icon at {@code px} square into {@code cache}; whether any was new.
      */
     @WorkerThread
     private static boolean loadIcons(@NonNull Context context, @NonNull List<String> packages,
-                                  @NonNull LruCache<String, BitmapDrawable> cache, int px) {
-        PackageManager pm = context.getPackageManager();
+                                  @NonNull PackageIcons cache, int px) {
         boolean drawnNew = false;
         for (String pkg : packages) {
-            if (cache.get(pkg) != null) continue;
-            try {
-                Drawable icon = pm.getApplicationIcon(pkg);
-                Bitmap bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-                icon.setBounds(0, 0, px, px);
-                icon.draw(new Canvas(bitmap));
-                cache.put(pkg, new BitmapDrawable(context.getResources(), bitmap));
-                drawnNew = true;
-            } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
-                // The bell stands in for an app we cannot draw.
-            }
+            BitmapDrawable before = cache.peek(pkg);
+            // The bell stands in for an app we cannot draw.
+            BitmapDrawable now = cache.read(context, pkg, px);
+            drawnNew |= now != null && now != before;
         }
         return drawnNew;
     }
@@ -423,8 +403,8 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        // Under Trmx the composer holds the system keyboard (AGENTS.md: the system IME), taken
-        // only once it shows and given back when it goes; with Trmx off nothing is taken.
+        // The composer holds the system keyboard (AGENTS.md: the system IME), taken only once it
+        // shows and given back when it goes.
         final boolean[] held = new boolean[1];
         popup.setOnDismissListener(() -> {
             if (replyPopup == popup) replyPopup = null;
@@ -1002,7 +982,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         });
         tile.setClipToOutline(true);
         tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        BitmapDrawable cached = item.glyph == null ? icons.get(item.packageName) : null;
+        BitmapDrawable cached = item.glyph == null ? icons.peek(item.packageName) : null;
         if (cached != null) {
             ImageView image = new ImageView(getContext());
             Drawable.ConstantState state = cached.getConstantState();
@@ -1062,16 +1042,19 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
      * Messages, newest first.
      */
     @NonNull
-    private static NotificationsWidgetData.Snapshot sample(@NonNull BuiltinWidgetStyle s) {
+    private static NotificationsWidgetData.Snapshot sample(@NonNull Context context,
+                                                           @NonNull BuiltinWidgetStyle s) {
         LocalDate today = LocalDate.now();
         ZoneId zone = ZoneId.systemDefault();
         List<NotificationsWidgetData.Item> items = new ArrayList<>();
+        String mum = context.getString(R.string.bw_signals_sample_mum);
+        String messages = context.getString(R.string.bw_signals_notifications_header_messages);
         Object[][] rows = {
-            {"WhatsApp", "Mum", "Are you coming for dinner tonight? Let me know", 14, 10, WidgetIcons.MESSAGE, s.done},
-            {"Messages", "Alex", "I've sent the updated plans. See you tomorrow.", 13, 40, WidgetIcons.MESSAGE, s.primary},
-            {"WhatsApp", "Mum", "Dinner is at eight", 13, 32, WidgetIcons.MESSAGE, s.done},
-            {"Messages", "Alex", "Running late", 12, 10, WidgetIcons.MESSAGE, s.primary},
-            {"WhatsApp", "Mum", "Call me when you can", 9, 15, WidgetIcons.MESSAGE, s.done},
+            {"WhatsApp", mum, context.getString(R.string.bw_signals_sample_dinner), 14, 10, WidgetIcons.MESSAGE, s.done},
+            {messages, "Alex", context.getString(R.string.bw_signals_sample_plans), 13, 40, WidgetIcons.MESSAGE, s.primary},
+            {"WhatsApp", mum, context.getString(R.string.bw_signals_sample_eight), 13, 32, WidgetIcons.MESSAGE, s.done},
+            {messages, "Alex", context.getString(R.string.bw_signals_sample_late), 12, 10, WidgetIcons.MESSAGE, s.primary},
+            {"WhatsApp", mum, context.getString(R.string.bw_signals_sample_call), 9, 15, WidgetIcons.MESSAGE, s.done},
         };
         for (int i = 0; i < rows.length; i++) {
             Object[] row = rows[i];

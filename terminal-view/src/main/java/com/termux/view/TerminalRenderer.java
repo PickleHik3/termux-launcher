@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.terminal.KittyImagePlaceholder;
 import com.termux.terminal.KittyPlacement;
+import com.termux.terminal.KittyTextSizing;
 import com.termux.terminal.KittyUnicodePlaceholder;
 import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalContent;
@@ -86,6 +87,11 @@ public final class TerminalRenderer {
             this.symbols = symbols;
         }
 
+        /** The regular face's own features, or null. */
+        @Nullable public String regular() {
+            return regular;
+        }
+
         @Nullable String forRun(boolean isBold, boolean isItalic, boolean isSymbol) {
             if (isSymbol) return symbols;
             if (isBold && isItalic) return boldItalic;
@@ -113,6 +119,11 @@ public final class TerminalRenderer {
             this.italic = italic;
             this.boldItalic = boldItalic;
             this.symbols = symbols;
+        }
+
+        /** The regular face's axes, for a view that shows that face outside a terminal. */
+        @Nullable public String regular() {
+            return regular;
         }
 
         @Nullable String forRun(boolean isBold, boolean isItalic, boolean isSymbol) {
@@ -264,6 +275,9 @@ public final class TerminalRenderer {
      */
     static final int MAX_SYMBOL_EXPANSION_COLUMNS = 5;
 
+    /** The variation selector that asks for the emoji form of the character before it. */
+    private static final char EMOJI_PRESENTATION = '\uFE0F';
+
     private static final SymbolMap[] NO_SYMBOL_MAPS = new SymbolMap[0];
 
     private static final Typeface[] NO_FALLBACK_TYPEFACES = new Typeface[0];
@@ -363,7 +377,6 @@ public final class TerminalRenderer {
     private int mRowsLostLastFrame;
     /** How many rows the last frame re-recorded image draws for; zero when they were drawn inline. */
     private int mImageRowsRecordedLastFrame;
-    private boolean mRowCacheBypassed;
 
     /** Colour of the curly underline under a detected URL; 0 leaves URLs unmarked. */
     private int mUrlUnderlineColor;
@@ -423,7 +436,22 @@ public final class TerminalRenderer {
             final SymbolMap map = symbolMapWithGlyphFor(codePoint);
             return map != null ? map : fallbackTypefaceFor(codePoint, bold, italic);
         }
+
+        @Override
+        public boolean standsAlone(int codePoint, boolean bold, boolean italic) {
+            if (mBoxDrawingPolicy.synthesizes(codePoint)) return true;
+            if (symbolMapWithGlyphFor(codePoint) != null) return false;
+            final Typeface fallback = fallbackTypefaceFor(codePoint, bold, italic);
+            configureFont(bold, italic, null, fallback);
+            mTextPaint.setTextSize(mTextSize);
+            final int chars = Character.toChars(codePoint, mCodePointChars, 0);
+            return !GlyphFit.fits(advanceOf(codePoint, (bold ? 1 : 0) | (italic ? 2 : 0), fallback,
+                mCodePointChars, 0, chars), WcWidth.width(codePoint) * mFontWidth, mFontWidth);
+        }
     };
+
+    /** Reused to measure one code point that is not in a row's own text. */
+    private final char[] mCodePointChars = new char[2];
 
     /** Scratch paint for coverage probes, so they cannot disturb the drawing paint's state. */
     private final Paint mCoveragePaint = new Paint();
@@ -532,6 +560,8 @@ public final class TerminalRenderer {
      * same: the 508 measurements were 8.6 ms of a new pane's construction on Pong (2026-09-09).
      */
     private final float[][] mAsciiMeasures;
+    /** The same for every other character, in whichever primary or fallback face draws it. */
+    private final AdvanceCache mAdvances = new AdvanceCache();
     private final RectF mSixelRect = new RectF();
 
     /** Reused by the Unicode-placeholder image path so drawing a cell allocates nothing. */
@@ -611,11 +641,6 @@ public final class TerminalRenderer {
     private final DashPathEffect mDottedEffect;
 
     private final DashPathEffect mDashedEffect;
-
-    /** The regular face this renderer draws with (the wallpaper scenes borrow it for their glyphs). */
-    public Typeface getTypeface() {
-        return mTypeface;
-    }
 
     public TerminalRenderer(int textSize, Typeface typeface, Typeface italicTypeface) {
         this(textSize, typeface, null,
@@ -892,15 +917,6 @@ public final class TerminalRenderer {
     }
 
     /**
-     * While set, every row is drawn directly even on a hardware canvas. A recording made through
-     * the row cache would hold references to the live row nodes and follow their next re-record;
-     * a frozen copy of the pane — the split reveal's snapshot — needs the glyphs themselves.
-     */
-    public void setRowCacheBypassed(boolean bypassed) {
-        mRowCacheBypassed = bypassed;
-    }
-
-    /**
      * Mark every plain-text URL on screen with a curly underline in {@code color}, so a tap target
      * is visible before it is tapped — touch has no hover. Zero turns the marks off.
      */
@@ -908,10 +924,6 @@ public final class TerminalRenderer {
         if (mUrlUnderlineColor == color) return;
         mUrlUnderlineColor = color;
         mRowCache.invalidate();
-    }
-
-    public int getUrlUnderlineColor() {
-        return mUrlUnderlineColor;
     }
 
     /**
@@ -932,10 +944,6 @@ public final class TerminalRenderer {
         mContrastBackdrop = backdrop;
     }
 
-    public int getContrastBackdrop() {
-        return mContrastBackdrop;
-    }
-
     /**
      * The contrast normal text is held to, from the user's Terminal contrast level; faint text is
      * held proportionally lower. Zero or less means {@link ContrastFloor#TEXT}. Set on change
@@ -946,10 +954,6 @@ public final class TerminalRenderer {
         if (mContrastFloor == text) return;
         mContrastFloor = text;
         mContrastMemo.setTextFloor(text);
-    }
-
-    public double getContrastFloor() {
-        return mContrastFloor;
     }
 
     private boolean mContrastHeldPale;
@@ -967,10 +971,6 @@ public final class TerminalRenderer {
         if (mContrastHeldPale == heldPale) return;
         mContrastHeldPale = heldPale;
         mContrastMemo.setHeldPale(heldPale);
-    }
-
-    public boolean isContrastHeldPale() {
-        return mContrastHeldPale;
     }
 
     /**
@@ -1287,8 +1287,7 @@ public final class TerminalRenderer {
                                          boolean boldWithBright, boolean reverseVideo,
                                          boolean transparentBackground, int transparentOverlayColor,
                                          float horizontalOffset, int extraRows) {
-        if (mRowCacheBypassed
-            || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
             || !canvas.isHardwareAccelerated()
             || !(canvas instanceof android.graphics.RecordingCanvas))
             return false;
@@ -1516,6 +1515,10 @@ public final class TerminalRenderer {
         int lastRunStartColumn = -1;
         int lastRunStartIndex = 0;
         boolean lastRunFontWidthMismatch = false;
+        // The advance and cells every character of the run shares when they all miss the grid by
+        // the same amount and are corrected in one draw; zero for a run that needs none.
+        float lastRunSharedAdvance = 0f;
+        int lastRunSharedColumns = 0;
         int lastRunDecorationColor = TextStyle.DECORATION_COLOR_DEFAULT;
         int lastRunHyperlinkId = 0;
         Typeface lastRunSymbolTypeface = null;
@@ -1546,6 +1549,8 @@ public final class TerminalRenderer {
                 lastRunStartColumn = column;
                 lastRunStartIndex = currentCharIndex;
                 lastRunFontWidthMismatch = false;
+                lastRunSharedAdvance = 0f;
+                lastRunSharedColumns = 0;
                 lastRunDecorationColor = TextStyle.DECORATION_COLOR_DEFAULT;
                 lastRunHyperlinkId = 0;
                 lastRunSymbolTypeface = null;
@@ -1730,28 +1735,47 @@ public final class TerminalRenderer {
                 ? fallbackTypefaceFor(codePoint, cellBold, cellItalic) : null;
             configureFont(cellBold, cellItalic, symbolTypeface, fallbackTypeface,
                 symbolVariations);
-            // Check if the measured text width for this code point is not the same as that expected by wcwidth().
-            // This could happen for some fonts which are not truly monospace, or for more exotic characters such as
-            // smileys which android font renders as wide.
-            // If this is detected, we draw this code point scaled to match what wcwidth() expects.
-            final float measuredCodePointWidth = (symbolTypeface == null
-                && fallbackTypeface == null
-                && codePoint < mAsciiMeasures[faceStyle].length)
-                ? mAsciiMeasures[faceStyle][codePoint]
-                : mTextPaint.measureText(line, currentCharIndex, charsForCodePoint);
-            final boolean fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
-            // Kitty's private-use expansion (its fonts.c): a PUA symbol whose own glyph is
-            // wider than one cell, and which is followed by blanks that paint the same, is
-            // drawn across those cells instead of being squeezed into a single narrow square.
-            // The blanks are consumed; the background pass already painted their fill.
-            final int wantedColumns = symbolTypeface != null && codePointWcWidth == 1
-                && isPrivateUse(codePoint) && !insideCursor && !insideSelection
-                ? symbolExpansionColumns(measuredCodePointWidth, mFontWidth,
-                    mSymbolExpansion.maxColumnsFor(codePoint))
-                : 1;
+            // The grid decides where a character goes and its font decides how wide it is. Where the
+            // two disagree the character is fitted to its cells by GlyphFit: alone, or together
+            // with neighbours that miss the grid by the same amount.
+            int blankIndex = currentCharIndex + charsForCodePoint;
+            final boolean emojiPresentation = blankIndex < charsUsedInLine
+                && line[blankIndex] == EMOJI_PRESENTATION;
+            if (emojiPresentation) blankIndex++;
+            final float measuredCodePointWidth;
+            if (emojiPresentation || symbolTypeface != null) {
+                measuredCodePointWidth = mTextPaint.measureText(line, currentCharIndex,
+                    blankIndex - currentCharIndex);
+            } else {
+                measuredCodePointWidth = advanceOf(codePoint, faceStyle, fallbackTypeface, line,
+                    currentCharIndex, charsForCodePoint);
+            }
+            final boolean offGrid = !GlyphFit.fits(measuredCodePointWidth,
+                codePointWcWidth * mFontWidth, mFontWidth);
+            final boolean sharesFit = offGrid && symbolTypeface == null && !emojiPresentation
+                && GlyphFit.sharesRun(codePoint);
+            final float sharedAdvance = sharesFit ? measuredCodePointWidth : 0f;
+            final int sharedColumns = sharesFit ? codePointWcWidth : 0;
+            final boolean fontWidthMismatch = offGrid && !sharesFit;
+            // Kitty's expansion (its fonts.c): a symbol whose own glyph is wider than one cell, and
+            // which is followed by blanks that paint the same, is drawn across those cells instead
+            // of being shrunk into one. The blanks are consumed; the background pass already
+            // painted their fill. An icon takes as many as it needs, an ordinary symbol one, and
+            // none right after another symbol, so that a row of them keeps one size.
+            int wantedColumns = 1;
+            if (codePointWcWidth == 1 && !insideCursor && !insideSelection) {
+                if ((symbolTypeface != null || fallbackTypeface != null) && isPrivateUse(codePoint)) {
+                    wantedColumns = symbolExpansionColumns(measuredCodePointWidth, mFontWidth,
+                        mSymbolExpansion.maxColumnsFor(codePoint));
+                } else if (offGrid && GlyphFit.isSymbol(codePoint)
+                    && !followsSymbol(line, currentCharIndex)) {
+                    wantedColumns = symbolExpansionColumns(measuredCodePointWidth, mFontWidth,
+                        Math.min(2, mSymbolExpansion.maxColumnsFor(codePoint)));
+                }
+            }
             if (wantedColumns > 1) {
                 int expandedColumns = 1;
-                int blankIndex = currentCharIndex + charsForCodePoint;
+                final int symbolEnd = blankIndex;
                 while (expandedColumns < wantedColumns && column + expandedColumns < columns
                     && blankIndex < charsUsedInLine
                     && isExpansionBlank(line[blankIndex])
@@ -1791,9 +1815,9 @@ public final class TerminalRenderer {
                             lastRunSymbolVariations, false);
                     }
                     drawTextRun(canvas, line, palette, heightOffset, column, expandedColumns,
-                        currentCharIndex, charsForCodePoint, measuredCodePointWidth, 0,
+                        currentCharIndex, symbolEnd - currentCharIndex, measuredCodePointWidth, 0,
                         cursorShape, style, boldWithBright, reverseVideo, horizontalOffset,
-                        decorationColor, hyperlinkId != 0, 0, symbolTypeface, null,
+                        decorationColor, hyperlinkId != 0, 0, symbolTypeface, fallbackTypeface,
                         symbolFeatures, symbolVariations, false);
                     column += expandedColumns;
                     currentCharIndex = blankIndex;
@@ -1808,7 +1832,9 @@ public final class TerminalRenderer {
             }
             if (style != lastRunStyle || insideCursor != lastRunInsideCursor
                 || insideSelection != lastRunInsideSelection || fontWidthMismatch
-                || lastRunFontWidthMismatch || decorationColor != lastRunDecorationColor
+                || lastRunFontWidthMismatch || sharedAdvance != lastRunSharedAdvance
+                || sharedColumns != lastRunSharedColumns
+                || decorationColor != lastRunDecorationColor
                 || hyperlinkId != lastRunHyperlinkId
                 || symbolTypeface != lastRunSymbolTypeface
                 || fallbackTypeface != lastRunFallbackTypeface
@@ -1841,6 +1867,8 @@ public final class TerminalRenderer {
                 lastRunStartColumn = column;
                 lastRunStartIndex = currentCharIndex;
                 lastRunFontWidthMismatch = fontWidthMismatch;
+                lastRunSharedAdvance = sharedAdvance;
+                lastRunSharedColumns = sharedColumns;
                 lastRunDecorationColor = decorationColor;
                 lastRunHyperlinkId = hyperlinkId;
                 lastRunSymbolTypeface = symbolTypeface;
@@ -1948,8 +1976,11 @@ public final class TerminalRenderer {
         final boolean bold = (effect & (TextStyle.CHARACTER_ATTRIBUTE_BOLD
             | TextStyle.CHARACTER_ATTRIBUTE_BLINK)) != 0;
         final boolean italic = (effect & TextStyle.CHARACTER_ATTRIBUTE_ITALIC) != 0;
-        final float sizeScale = TextBlockGeometry.sizeScale(block.scale, block.fractionNumerator,
+        float sizeScale = TextBlockGeometry.sizeScale(block.scale, block.fractionNumerator,
             block.fractionDenominator, block.demoted);
+        // Text that filled its cells only at a fraction has too few of them at normal size.
+        if (block.demoted) sizeScale = Math.min(sizeScale,
+            block.columns / (float) Math.max(1, blockRunColumns(text, 0, text.length())));
         canvas.save();
         final String previousFeatures = mTextPaint.getFontFeatureSettings();
         try {
@@ -2025,35 +2056,54 @@ public final class TerminalRenderer {
     interface BlockFaces {
         @Nullable
         Object faceOf(int codePoint, boolean bold, boolean italic);
+
+        /** Whether the code point is fitted to its cells by itself, so no other may share its run. */
+        default boolean standsAlone(int codePoint, boolean bold, boolean italic) {
+            return false;
+        }
     }
 
     /**
-     * Where the face run of a block's text that starts at {@code start} ends (exclusive). A
-     * zero-width code point — a combining mark, a joiner, a variation selector — stays with the
-     * code point before it, which is the rule plain cells follow: resolution is on the base code
-     * point, never on a continuation of its cluster.
+     * Whether the cluster at {@code index} is drawn by itself: its base does not fill its cells, or
+     * it asks for an emoji's own shape.
+     */
+    private static boolean blockClusterStandsAlone(String text, int index, boolean bold,
+                                                   boolean italic, BlockFaces faces) {
+        final int codePoint = text.codePointAt(index);
+        final int next = index + Character.charCount(codePoint);
+        return (next < text.length() && text.charAt(next) == EMOJI_PRESENTATION)
+            || faces.standsAlone(codePoint, bold, italic);
+    }
+
+    /** Whether the character before {@code index} is a symbol, with or without its emoji form. */
+    private static boolean followsSymbol(char[] text, int index) {
+        if (index > 0 && text[index - 1] == EMOJI_PRESENTATION) index--;
+        return index > 0 && GlyphFit.isSymbol(Character.codePointBefore(text, index));
+    }
+
+    /**
+     * Where the face run of a block's text that starts at {@code start} ends (exclusive). It holds
+     * whole characters ({@link KittyTextSizing#characterEnd}), which is the rule plain cells
+     * follow: resolution is on the base code point, never on a continuation of its cluster.
      */
     static int blockRunEnd(String text, int start, boolean bold, boolean italic,
                            BlockFaces faces) {
-        final int first = text.codePointAt(start);
-        final Object face = faces.faceOf(first, bold, italic);
-        int index = start + Character.charCount(first);
-        while (index < text.length()) {
-            final int codePoint = text.codePointAt(index);
-            if (WcWidth.width(codePoint) > 0 && faces.faceOf(codePoint, bold, italic) != face)
-                break;
-            index += Character.charCount(codePoint);
-        }
+        final Object face = faces.faceOf(text.codePointAt(start), bold, italic);
+        int index = KittyTextSizing.characterEnd(text, start);
+        if (blockClusterStandsAlone(text, start, bold, italic, faces)) return index;
+        while (index < text.length()
+            && faces.faceOf(text.codePointAt(index), bold, italic) == face
+            && !blockClusterStandsAlone(text, index, bold, italic, faces))
+            index = KittyTextSizing.characterEnd(text, index);
         return index;
     }
 
     /**
      * Where a block's symbol run {@code [start, end)} ends once it spreads across the blanks
-     * after it, as a plain cell's private-use icon does (kitty's fonts.c): a run that is one
-     * private-use code point of one wcwidth column, whose own glyph is wider than one cell at the
-     * block's drawn size, takes up to {@link #symbolExpansionColumns} minus one of the expansion
+     * after it, as a plain cell's does (kitty's fonts.c): a run that is one private-use icon or
+     * symbol of one wcwidth column, whose own glyph is wider than one cell at the block's drawn
+     * size, takes up to {@link #symbolExpansionColumns} minus one of the expansion
      * blanks right after it. Any other run, or an icon with no blank after it, ends where it did.
-     * The caller decides the run draws from a symbol map before asking.
      *
      * @param advance   the icon's own advance at the block's drawn size
      * @param cellWidth one cell at the block's drawn size
@@ -2071,17 +2121,18 @@ public final class TerminalRenderer {
         return index;
     }
 
-    /** Whether {@code [start, end)} is one private-use code point of one wcwidth column. */
+    /** Whether {@code [start, end)} is one icon or symbol of one wcwidth column. */
     static boolean isExpandableBlockSymbol(String text, int start, int end) {
         final int codePoint = text.codePointAt(start);
-        return start + Character.charCount(codePoint) == end && isPrivateUse(codePoint)
+        return start + Character.charCount(codePoint) == end
+            && (isPrivateUse(codePoint) || GlyphFit.isSymbol(codePoint))
             && WcWidth.width(codePoint) == 1;
     }
 
     /**
      * {@link #blockExpansionEnd} for a face run of a block, measuring the icon on its symbol face
-     * at the block's drawn size against a cell at that size. A run that is not a lone symbol-mapped
-     * private-use icon is returned unchanged without measuring anything.
+     * at the block's drawn size against a cell at that size. An ordinary symbol takes one blank at
+     * most, and none after another symbol, as in plain cells.
      */
     private int blockSymbolExpansionEnd(String text, int start, int end, boolean bold,
                                         boolean italic, float sizeScale) {
@@ -2089,7 +2140,15 @@ public final class TerminalRenderer {
             || !isExpansionBlank(text.charAt(end))) return end;
         final int codePoint = text.codePointAt(start);
         final SymbolMap symbolMap = symbolMapWithGlyphFor(codePoint);
-        if (symbolMap == null || symbolMap.typeface == null) return end;
+        if (symbolMap == null || symbolMap.typeface == null) {
+            if (!GlyphFit.isSymbol(codePoint) || mBoxDrawingPolicy.synthesizes(codePoint)
+                || followsSymbol(text.toCharArray(), start)) return end;
+            final Typeface fallback = fallbackTypefaceFor(codePoint, bold, italic);
+            configureFont(bold, italic, null, fallback);
+            mTextPaint.setTextSize(mTextSize);
+            return blockExpansionEnd(text, start, end, mTextPaint.measureText(text, start, end),
+                mFontWidth, Math.min(2, mSymbolExpansion.maxColumnsFor(codePoint)));
+        }
         configureFont(bold, italic, symbolMap.typeface, null, symbolVariationsOf(symbolMap));
         final String runFeatures = symbolFeaturesOf(symbolMap);
         if (!sameString(mTextPaint.getFontFeatureSettings(), runFeatures))
@@ -2099,26 +2158,24 @@ public final class TerminalRenderer {
             mFontWidth * sizeScale, mSymbolExpansion.maxColumnsFor(codePoint));
     }
 
-    /** How many wcwidth columns the code points in {@code [start, end)} of a block take. */
+    /** How many wcwidth columns the characters in {@code [start, end)} of a block take. */
     static int blockRunColumns(String text, int start, int end) {
         int columns = 0;
-        for (int index = start; index < end; ) {
-            final int codePoint = text.codePointAt(index);
-            columns += Math.max(0, WcWidth.width(codePoint));
-            index += Character.charCount(codePoint);
-        }
+        for (int index = start; index < end; index = KittyTextSizing.characterEnd(text, index))
+            columns += KittyTextSizing.characterCells(text, index);
         return columns;
     }
 
     /**
      * Measure, or draw at {@code x}, one face run of a block, and return how far it advances.
      *
-     * <p>Primary and fallback runs draw at the block's size on its baseline, as the whole block
-     * used to. A symbol run mirrors the plain-cell fit (see {@link #drawTextRunConfigured}) against
+     * <p>Every run advances by the cells it owns at the block's size, so the text keeps a grid of
+     * its own. Primary and fallback runs draw on the block's baseline, fitted to those cells by the
+     * {@link GlyphFit} rule plain cells follow, and box drawing is the same geometry, enlarged. A
+     * symbol run mirrors the plain-cell fit (see {@link #drawTextRunConfigured}) against
      * the block's scaled cells instead of one cell: scaled uniformly until its advance and line box
      * fit its columns at the drawn size and the box's height, and centred in both, so an icon sits
-     * in its {@code s} by {@code s} cells the way a letter of the block does. It advances by the
-     * cells it owns, not by its own glyph advance.
+     * in its {@code s} by {@code s} cells the way a letter of the block does.
      *
      * <p>A symbol run spread by {@link #blockExpansionEnd} owns the blanks in
      * {@code [glyphEnd, end)} as well: they widen its box by a column each and are not drawn, and
@@ -2131,26 +2188,41 @@ public final class TerminalRenderer {
         final int codePoint = text.codePointAt(start);
         final SymbolMap symbolMap = symbolMapWithGlyphFor(codePoint);
         final Typeface symbolTypeface = symbolMap == null ? null : symbolMap.typeface;
-        if (symbolTypeface != null && !draw)
-            return TextBlockGeometry.symbolBoxWidth(blockRunColumns(text, start, end),
-                mFontWidth, sizeScale);
+        final int columns = blockRunColumns(text, start, end);
+        final float boxWidth = TextBlockGeometry.symbolBoxWidth(columns, mFontWidth, sizeScale);
+        if (!draw) return boxWidth;
+        if (mBoxDrawingPolicy.synthesizes(codePoint)) {
+            final int color = mTextPaint.getColor();
+            canvas.save();
+            canvas.translate(x, boxTop);
+            canvas.scale(sizeScale, sizeScale);
+            drawSynthesizedCell(canvas, codePoint, 0, columns, mFontLineSpacing, 0f, color);
+            canvas.restore();
+            mTextPaint.setColor(color);
+            return boxWidth;
+        }
         final Typeface fallbackTypeface = symbolTypeface == null
             ? fallbackTypefaceFor(codePoint, bold, italic) : null;
         configureFont(bold, italic, symbolTypeface, fallbackTypeface,
             symbolVariationsOf(symbolMap));
-        final String runFeatures = symbolTypeface != null ? symbolFeaturesOf(symbolMap)
+        String runFeatures = symbolTypeface != null ? symbolFeaturesOf(symbolMap)
             : mFontFeatures.forRun(bold, italic, false);
+        // The cursor covers a block whole, so only a policy that is off everywhere applies.
+        if (disablesLigatures(mLigaturePolicy, false)) runFeatures = withoutLigatures(runFeatures);
         if (!sameString(mTextPaint.getFontFeatureSettings(), runFeatures))
             mTextPaint.setFontFeatureSettings(runFeatures);
         final float textSize = mTextSize * sizeScale;
         mTextPaint.setTextSize(textSize);
-        float advance = mTextPaint.measureText(text, start, glyphEnd);
         if (symbolTypeface == null) {
-            if (draw) canvas.drawText(text, start, glyphEnd, x, baseline, mTextPaint);
-            return advance;
+            final char[] run = text.substring(start, glyphEnd).toCharArray();
+            final int flags = mTextPaint.getFlags();
+            mTextPaint.setFlags(flags | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
+            drawFitted(canvas, run, 0, run.length, x, baseline, boxWidth, boxHeight,
+                end > glyphEnd);
+            mTextPaint.setFlags(flags);
+            return boxWidth;
         }
-        final float boxWidth = TextBlockGeometry.symbolBoxWidth(
-            blockRunColumns(text, start, end), mFontWidth, sizeScale);
+        float advance = mTextPaint.measureText(text, start, glyphEnd);
         mTextPaint.getFontMetrics(mSymbolFontMetrics);
         float ascent = mSymbolFontMetrics.ascent;
         float lineBox = mSymbolFontMetrics.descent - ascent;
@@ -2370,34 +2442,6 @@ public final class TerminalRenderer {
         canvas.drawRect(left, top, right, bottom, mTextPaint);
     }
 
-    private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn,
-                             int runWidthColumns, int startCharIndex, int runWidthChars, float mes,
-                             int cursor, int cursorStyle, long textStyle, boolean boldWithBright,
-                             boolean reverseVideo, float horizontalOffset, int decorationColor,
-                             boolean hyperlink, int foregroundOverride,
-                             @Nullable Typeface symbolTypeface, boolean drawBackgroundAndCursor) {
-        drawTextRun(canvas, text, palette, y, startColumn, runWidthColumns, startCharIndex,
-            runWidthChars, mes, cursor, cursorStyle, textStyle, boldWithBright, reverseVideo,
-            horizontalOffset, decorationColor, hyperlink, foregroundOverride, symbolTypeface, null,
-            drawBackgroundAndCursor);
-    }
-
-    private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn,
-                             int runWidthColumns, int startCharIndex, int runWidthChars, float mes,
-                             int cursor, int cursorStyle, long textStyle, boolean boldWithBright,
-                             boolean reverseVideo, float horizontalOffset, int decorationColor,
-                             boolean hyperlink, int foregroundOverride,
-                             @Nullable Typeface symbolTypeface,
-                             @Nullable Typeface fallbackTypeface,
-                             boolean drawBackgroundAndCursor) {
-        // Callers with no matched map behind them keep the shared symbols slot they always used.
-        drawTextRun(canvas, text, palette, y, startColumn, runWidthColumns, startCharIndex,
-            runWidthChars, mes, cursor, cursorStyle, textStyle, boldWithBright, reverseVideo,
-            horizontalOffset, decorationColor, hyperlink, foregroundOverride, symbolTypeface,
-            fallbackTypeface, symbolTypeface == null ? null : mFontFeatures.symbols,
-            symbolTypeface == null ? null : mFontVariations.symbols, drawBackgroundAndCursor);
-    }
-
     /**
      * Draw one run, using the settings the run's matched {@code symbol_map} resolved to.
      *
@@ -2423,10 +2467,7 @@ public final class TerminalRenderer {
         String previousFeatures = mTextPaint.getFontFeatureSettings();
         String runFeatures = symbolTypeface != null ? symbolFeatures
             : mFontFeatures.forRun(bold, italic, false);
-        if (disableLigatures) {
-            runFeatures = runFeatures == null || runFeatures.isEmpty()
-                ? "'calt' 0" : runFeatures + ", 'calt' 0";
-        }
+        if (disableLigatures) runFeatures = withoutLigatures(runFeatures);
         boolean changedFeatures = !sameString(previousFeatures, runFeatures);
         if (changedFeatures) mTextPaint.setFontFeatureSettings(runFeatures);
         // Axes are carried by the run's typeface (see variationTypeface), not set on the Paint.
@@ -2439,6 +2480,14 @@ public final class TerminalRenderer {
         } finally {
             if (changedFeatures) mTextPaint.setFontFeatureSettings(previousFeatures);
         }
+    }
+
+    private static final String NO_LIGATURES = "'calt' 0, 'liga' 0, 'clig' 0";
+
+    /** A run's features with programming ligatures turned off, in every set fonts default them to. */
+    @NonNull
+    public static String withoutLigatures(@Nullable String features) {
+        return features == null || features.isEmpty() ? NO_LIGATURES : features + ", " + NO_LIGATURES;
     }
 
     static boolean disablesLigatures(LigaturePolicy policy, boolean cursorRun) {
@@ -2498,24 +2547,15 @@ public final class TerminalRenderer {
         final boolean italic = (effect & TextStyle.CHARACTER_ATTRIBUTE_ITALIC) != 0;
         final boolean strikeThrough = (effect & TextStyle.CHARACTER_ATTRIBUTE_STRIKETHROUGH) != 0;
         final boolean dim = (effect & TextStyle.CHARACTER_ATTRIBUTE_DIM) != 0;
-        // The regular face defines the terminal grid. Variant faces are scaled into those same
-        // cells instead of moving later columns when their native metrics differ.
+        // The regular face defines the terminal grid. Variant faces are fitted to those same cells
+        // instead of moving later columns when their native metrics differ.
         final float fontWidth = mFontWidth;
         final int fontLineSpacing = mFontLineSpacing;
         final int fontBaselineDescent = mFontBaselineDescent;
         configureFont(bold, italic, symbolTypeface, fallbackTypeface, symbolVariations);
         // Measure the same shaped run that Canvas will draw. Per-code-point measureText() cannot
         // account for ligatures, Indic conjuncts, Arabic joining, or ZWJ emoji continuations.
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            mes = mTextPaint.getTextRunAdvances(text, startCharIndex, runWidthChars,
-                startCharIndex, runWidthChars, false, null, 0);
-        } else {
-            // Pre-29 the char[] overload is a non-SDK interface; getRunAdvance (API 23) measures
-            // the same shaped run when no per-glyph advances are needed.
-            mes = mTextPaint.getRunAdvance(text, startCharIndex, startCharIndex + runWidthChars,
-                startCharIndex, startCharIndex + runWidthChars, false,
-                startCharIndex + runWidthChars);
-        }
+        mes = shapedAdvance(text, startCharIndex, runWidthChars);
         if (!(mes > 0f)) mes = runWidthColumns * fontWidth;
         final long resolvedColors = resolveRunColors(textStyle, palette, boldWithBright, reverseVideo);
         int foreColor = (int) (resolvedColors >>> 32);
@@ -2526,10 +2566,11 @@ public final class TerminalRenderer {
         float right = left + runWidthColumns * fontWidth;
         float glyphLeft = left;
         float glyphBaseline = y - fontBaselineDescent;
-        boolean savedMatrix = false;
         boolean scaledTextSize = false;
-        if (symbolTypeface != null) {
-            // A symbol face has its own advance and vertical metrics, and squeezing its glyphs on
+        final boolean icon = symbolTypeface != null || (fallbackTypeface != null
+            && isPrivateUse(Character.codePointAt(text, startCharIndex)));
+        if (icon) {
+            // An icon, from a map or the fallback chain. A symbol face has its own advance and vertical metrics, and squeezing its glyphs on
             // one axis into the cells wcwidth() granted distorts them. The run is instead scaled
             // uniformly — up or down — until its line box meets the cell box, and centered in its
             // cells horizontally on its measured advance and vertically by that line box, so an
@@ -2550,16 +2591,6 @@ public final class TerminalRenderer {
             }
             glyphLeft = left + (runWidth - mes) / 2f;
             glyphBaseline = y - fontLineSpacing + (fontLineSpacing - lineBox) / 2f - ascent;
-        } else {
-            mes = mes / fontWidth;
-            if (Math.abs(mes - runWidthColumns) > 0.01) {
-                canvas.save();
-                canvas.scale(runWidthColumns / mes, 1.f);
-                left *= mes / runWidthColumns;
-                right *= mes / runWidthColumns;
-                glyphLeft = left;
-                savedMatrix = true;
-            }
         }
         if (drawBackgroundAndCursor) {
             // The normal screen paints backgrounds and the cursor in a separate pass before any
@@ -2597,8 +2628,13 @@ public final class TerminalRenderer {
             mTextPaint.setStrikeThruText(false);
             mTextPaint.setColor(foreColor);
             // The text alignment is the default Paint.Align.LEFT.
-            canvas.drawTextRun(text, startCharIndex, runWidthChars, startCharIndex, runWidthChars,
-                glyphLeft, glyphBaseline, false, mTextPaint);
+            if (icon || GlyphFit.fits(mes, runWidthColumns * fontWidth, fontWidth)) {
+                canvas.drawTextRun(text, startCharIndex, runWidthChars, startCharIndex,
+                    runWidthChars, glyphLeft, glyphBaseline, false, mTextPaint);
+            } else {
+                drawOffGridRun(canvas, text, startCharIndex, runWidthChars, glyphLeft,
+                    glyphBaseline, runWidthColumns, mes);
+            }
             int underlineStyle = TextStyle.decodeUnderlineStyle(textStyle);
             if (underlineStyle == TextStyle.UNDERLINE_STYLE_NONE && underline) {
                 // The attribute bit without a style: DECCARA, or a style set before this fork stored one.
@@ -2620,8 +2656,131 @@ public final class TerminalRenderer {
         }
         if (scaledTextSize)
             mTextPaint.setTextSize(mTextSize);
-        if (savedMatrix)
-            canvas.restore();
+    }
+
+    /** The advance of one code point in a primary or fallback face, measured once per renderer. */
+    private float advanceOf(int codePoint, int faceStyle, @Nullable Typeface fallbackTypeface,
+                            char[] line, int index, int chars) {
+        int face = faceStyle;
+        if (fallbackTypeface == null) {
+            if (codePoint < mAsciiMeasures[faceStyle].length)
+                return mAsciiMeasures[faceStyle][codePoint];
+        } else {
+            int fallback = 0;
+            while (mFallbackTypefaces[fallback] != fallbackTypeface) fallback++;
+            face += (fallback + 1) * mAsciiMeasures.length;
+        }
+        float advance = mAdvances.get(face, codePoint);
+        if (Float.isNaN(advance)) {
+            advance = mTextPaint.measureText(line, index, chars);
+            mAdvances.put(face, codePoint, advance);
+        }
+        return advance;
+    }
+
+    /** The advance of one shaped stretch of text with the paint as it is. */
+    private float shapedAdvance(char[] text, int start, int length) {
+        // Before 29 the char[] overload of getTextRunAdvances is a non-SDK interface; getRunAdvance
+        // (API 23) measures the same shaped run when no per-glyph advances are needed.
+        return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+            ? mTextPaint.getTextRunAdvances(text, start, length, start, length, false, null, 0)
+            : mTextPaint.getRunAdvance(text, start, start + length, start, start + length, false,
+                start + length);
+    }
+
+    /**
+     * Draw a run whose shaped width is not that of its cells, by the {@link GlyphFit} rule.
+     *
+     * <p>Characters that all miss the grid by the same amount go out in one draw, resized and spaced
+     * so that each lands on its own cells. Anything else is a single character, or a run in which
+     * the font shaped some word to another width; that one goes out word by word, each word from its
+     * own column, so that nothing after it moves off the grid.
+     */
+    private void drawOffGridRun(Canvas canvas, char[] text, int start, int length, float left,
+                                float baseline, int columns, float advance) {
+        final int first = Character.codePointAt(text, start);
+        final int firstChars = Character.charCount(first);
+        final int firstColumns = Math.max(1, WcWidth.width(first));
+        final int count = columns / firstColumns;
+        boolean shared = false;
+        if (count > 1 && GlyphFit.sharesRun(first)) {
+            final float each = shapedAdvance(text, start, firstChars);
+            shared = !GlyphFit.fits(each, firstColumns * mFontWidth, mFontWidth)
+                && Math.abs(each * count - advance) < 0.5f;
+        }
+        // Fractional sizes and spacing are exact only when advances are not rounded to pixels.
+        final int flags = mTextPaint.getFlags();
+        mTextPaint.setFlags(flags | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
+        try {
+            if (shared) {
+                drawSharedFit(canvas, text, start, length, left, baseline, first, count,
+                    columns * mFontWidth);
+                return;
+            }
+            int word = start;
+            int column = 0;
+            while (word < start + length) {
+                if (text[word] == ' ') {
+                    word++;
+                    column++;
+                    continue;
+                }
+                int end = word;
+                int wordColumns = 0;
+                while (end < start + length && text[end] != ' ') {
+                    final int codePoint = Character.codePointAt(text, end);
+                    wordColumns += Math.max(0, WcWidth.width(codePoint));
+                    end += Character.charCount(codePoint);
+                }
+                // The run's own columns are the ones to trust: an engine may give a cluster more
+                // cells than its code points add up to, or fewer.
+                if (end == start + length) wordColumns = columns - column;
+                // A symbol spread over the blank after it, which is not part of its text.
+                final boolean spread = wordColumns > 1 && end == word + firstChars
+                    && WcWidth.width(first) == 1 && GlyphFit.isSymbol(first);
+                drawFitted(canvas, text, word, end - word, left + column * mFontWidth, baseline,
+                    Math.max(1, wordColumns) * mFontWidth, mFontLineSpacing, spread);
+                word = end;
+                column += wordColumns;
+            }
+        } finally {
+            mTextPaint.setFlags(flags);
+        }
+    }
+
+    /** Draw {@code count} characters of one width across {@code box}, each centred in its share. */
+    private void drawSharedFit(Canvas canvas, char[] text, int start, int length, float left,
+                               float baseline, int codePoint, int count, float box) {
+        final float textSize = mTextPaint.getTextSize();
+        final float advance = shapedAdvance(text, start, length);
+        final float scale = GlyphFit.scale(codePoint, advance, box, textSize, mFontLineSpacing);
+        mTextPaint.setTextSize(textSize * scale);
+        // Half of the spacing goes before each character and half after it.
+        mTextPaint.setLetterSpacing((box - advance * scale) / count / (textSize * scale));
+        canvas.drawTextRun(text, start, length, start, length, left,
+            baseline + GlyphFit.baselineShift(codePoint, scale, textSize), false, mTextPaint);
+        mTextPaint.setLetterSpacing(0f);
+        mTextPaint.setTextSize(textSize);
+    }
+
+    /**
+     * Draw one character or word fitted to {@code box} pixels of a line {@code lineHeight} tall,
+     * at the paint's text size.
+     *
+     * @param spread a symbol whose box takes in the blank after it. It starts where its own cell
+     *     does, so that it stays in line with the rows above and below it.
+     */
+    private void drawFitted(Canvas canvas, char[] text, int start, int length, float left,
+                            float baseline, float box, float lineHeight, boolean spread) {
+        final int codePoint = Character.codePointAt(text, start);
+        final float textSize = mTextPaint.getTextSize();
+        final float advance = shapedAdvance(text, start, length);
+        final float scale = GlyphFit.scale(codePoint, advance, box, textSize, lineHeight);
+        if (scale != 1f) mTextPaint.setTextSize(textSize * scale);
+        canvas.drawTextRun(text, start, length, start, length,
+            spread ? left : left + (box - advance * scale) / 2f,
+            baseline + GlyphFit.baselineShift(codePoint, scale, textSize), false, mTextPaint);
+        if (scale != 1f) mTextPaint.setTextSize(textSize);
     }
 
     /**
@@ -2926,15 +3085,17 @@ public final class TerminalRenderer {
     public final void renderFindOverlay(TerminalEmulator emulator, Canvas canvas, int topRow,
                                         TerminalFindOverlay overlay, float horizontalOffset,
                                         int extraRows) {
-        if (emulator == null || overlay == null || overlay.isEmpty()) return;
+        if (emulator == null || overlay == null || !overlay.showsOn(emulator)) return;
         final int endRow = Math.min(topRow + emulator.mRows + extraRows, emulator.mRows);
         final int columns = emulator.mColumns;
         // Same origin as the screen render's first row, so a highlight lands on its own cells.
         final float firstRowTop = mFontLineSpacingAndAscent;
+        final int cursorRow = overlay.rowNow(emulator, overlay.cursorRow);
+        final int anchorRow = overlay.rowNow(emulator, overlay.anchorRow);
 
         if (overlay.selectionMode != TerminalFindOverlay.SELECTION_NONE && overlay.cursorVisible) {
-            int first = Math.min(overlay.anchorRow, overlay.cursorRow);
-            int last = Math.max(overlay.anchorRow, overlay.cursorRow);
+            int first = Math.min(anchorRow, cursorRow);
+            int last = Math.max(anchorRow, cursorRow);
             for (int row = Math.max(topRow, first); row <= Math.min(endRow - 1, last); row++) {
                 int start;
                 int end;
@@ -2949,12 +3110,12 @@ public final class TerminalRenderer {
                         break;
                     default:
                         // Charwise runs from the anchor to the cursor, whole rows in between.
-                        boolean forward = overlay.cursorRow > overlay.anchorRow
-                            || (overlay.cursorRow == overlay.anchorRow
+                        boolean forward = cursorRow > anchorRow
+                            || (cursorRow == anchorRow
                             && overlay.cursorColumn >= overlay.anchorColumn);
-                        int startRow = forward ? overlay.anchorRow : overlay.cursorRow;
+                        int startRow = forward ? anchorRow : cursorRow;
                         int startCol = forward ? overlay.anchorColumn : overlay.cursorColumn;
-                        int endRowSel = forward ? overlay.cursorRow : overlay.anchorRow;
+                        int endRowSel = forward ? cursorRow : anchorRow;
                         int endCol = forward ? overlay.cursorColumn : overlay.anchorColumn;
                         start = row == startRow ? startCol : 0;
                         end = row == endRowSel ? endCol : columns - 1;
@@ -2967,14 +3128,15 @@ public final class TerminalRenderer {
 
         for (int i = 0; i < overlay.spans.size(); i++) {
             TerminalFindOverlay.Span span = overlay.spans.get(i);
-            if (span.row < topRow || span.row >= endRow) continue;
-            drawOverlayRect(canvas, span.row, topRow, firstRowTop, span.startColumn, span.endColumn,
+            int spanRow = overlay.rowNow(emulator, span.row);
+            if (spanRow < topRow || spanRow >= endRow) continue;
+            drawOverlayRect(canvas, spanRow, topRow, firstRowTop, span.startColumn, span.endColumn,
                 horizontalOffset, i == overlay.currentSpan ? overlay.currentMatchColor
                     : overlay.matchColor);
         }
 
-        if (overlay.cursorVisible && overlay.cursorRow >= topRow && overlay.cursorRow < endRow) {
-            drawOverlayRect(canvas, overlay.cursorRow, topRow, firstRowTop, overlay.cursorColumn,
+        if (overlay.cursorVisible && cursorRow >= topRow && cursorRow < endRow) {
+            drawOverlayRect(canvas, cursorRow, topRow, firstRowTop, overlay.cursorColumn,
                 overlay.cursorColumn, horizontalOffset, overlay.cursorColor);
         }
     }
@@ -3051,9 +3213,11 @@ public final class TerminalRenderer {
             int chars = Math.max(1, endIndex - startIndex);
             long style = row.getStyle(startColumn);
             int shape = cursor.shape == 29 ? emulator.getCursorStyle() : kittyCursorShape(cursor.shape);
-            int cellForeground = resolveCellColor(TextStyle.decodeForeColor(style), palette);
-            int cellBackground = resolveCellColor(TextStyle.decodeBackColor(style), palette);
-            if (reverseVideo ^ ((TextStyle.decodeEffect(style) & TextStyle.CHARACTER_ATTRIBUTE_INVERSE) != 0)) {
+            // A picture's cell holds the picture's number where another holds its colours.
+            long colors = TextStyle.isBitmap(style) ? TextStyle.NORMAL : style;
+            int cellForeground = resolveCellColor(TextStyle.decodeForeColor(colors), palette);
+            int cellBackground = resolveCellColor(TextStyle.decodeBackColor(colors), palette);
+            if (reverseVideo ^ ((TextStyle.decodeEffect(colors) & TextStyle.CHARACTER_ATTRIBUTE_INVERSE) != 0)) {
                 int swap = cellForeground;
                 cellForeground = cellBackground;
                 cellBackground = swap;
@@ -3518,6 +3682,21 @@ public final class TerminalRenderer {
             if (nodes.background(slot).hasDisplayList()) canvas.drawRenderNode(nodes.background(slot));
             if (nodes.glyphs(slot).hasDisplayList()) canvas.drawRenderNode(nodes.glyphs(slot));
         }
+    }
+
+    /** Lets go of the rows' image recordings and the pixels they hold; a row shown again records its own. */
+    void dropRowImages() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRowNodes == null) return;
+        for (int slot = 0; slot < mRowNodes.size(); slot++) mRowNodes.images(slot).discardDisplayList();
+    }
+
+    /** Whether any row's recording is still held: one the window's renderer dropped is not. */
+    boolean holdsRows() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRowNodes == null) return false;
+        for (int slot = 0; slot < mRowNodes.size(); slot++) {
+            if (mRowNodes.glyphs(slot).hasDisplayList()) return true;
+        }
+        return false;
     }
 
     /**

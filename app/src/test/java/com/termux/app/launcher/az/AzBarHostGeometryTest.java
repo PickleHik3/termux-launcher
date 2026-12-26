@@ -10,24 +10,10 @@ public class AzBarHostGeometryTest {
     private static final float DENSITY = 2f;
 
     @Test
-    public void theBarKeepsTheDocksOwnLetterBandAndChin() {
-        assertEquals(38, AzBarHostGeometry.letterBandPx(DENSITY));
-        assertEquals(20, AzBarHostGeometry.chinPx(DENSITY));
-        assertEquals(58, AzBarHostGeometry.thicknessPx(DENSITY));
-        assertEquals(0, AzBarHostGeometry.thicknessPx(0f));
-    }
-
-    @Test
     public void aColumnClaimsWhatItStartsPastPlusItsMarginsAndItself() {
         assertEquals(58 + 24 + 100, AzBarHostGeometry.footprintPx(100, 12, 58));
         assertEquals(58, AzBarHostGeometry.footprintPx(0, 0, 58));
         assertEquals(0, AzBarHostGeometry.footprintPx(-5, -5, 0));
-    }
-
-    @Test
-    public void aTopHostIsTheBarAndTheAirAroundIt() {
-        assertEquals(58 + 16, AzBarHostGeometry.rowHeightPx(8, 58));
-        assertEquals(0, AzBarHostGeometry.rowHeightPx(0, 0));
     }
 
     /**

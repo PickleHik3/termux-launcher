@@ -30,11 +30,6 @@ public class ShellBackend implements PrivilegedBackend {
     /** One su shell for every root command; created on first use, stops itself when idle. */
     private RootShellSession rootSession;
     
-    @Override
-    public CompletableFuture<Boolean> initialize(Context context) {
-        return initialize(context, true);
-    }
-
     /** {@code allowRish} false is the Root choice: su only. */
     public CompletableFuture<Boolean> initialize(Context context, boolean allowRish) {
         this.context = context.getApplicationContext();
@@ -95,123 +90,6 @@ public class ShellBackend implements PrivilegedBackend {
     }
 
     @Override
-    public boolean requestPermission(int requestCode) {
-        // Shell backend doesn't need explicit permission requests
-        // The user needs to have root access configured
-        Log.i(TAG, "Shell backend: Permission check not applicable");
-        return hasPermission && rootMethod != RootMethod.NONE;
-    }
-    
-    @Override
-    public CompletableFuture<List<String>> getInstalledPackages() {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                List<String> packages = new ArrayList<>();
-                
-                // Get list of installed packages using pm list packages
-                String output = executePrivilegedCommand(List.of("pm", "list", "packages"));
-                
-                if (output != null) {
-                    String[] lines = output.split("\n");
-                    for (String line : lines) {
-                        if (line.startsWith("package:")) {
-                            packages.add(line.substring("package:".length()));
-                        }
-                    }
-                }
-                
-                return packages;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to get installed packages", e);
-                return List.of();
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
-    public CompletableFuture<Boolean> installPackage(String apkPath) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (apkPath == null || apkPath.trim().isEmpty()) {
-                    Log.e(TAG, "Invalid APK path");
-                    return false;
-                }
-                
-                // Install APK using pm install
-                String output = executePrivilegedCommand(List.of("pm", "install", "-r", apkPath));
-                
-                if (output != null) {
-                    boolean success = output.contains("Success") || output.contains("success");
-                    Log.i(TAG, "Install result: " + output);
-                    return success;
-                }
-                
-                return false;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to install package: " + apkPath, e);
-                return false;
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
-    public CompletableFuture<Boolean> uninstallPackage(String packageName) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (packageName == null || packageName.trim().isEmpty()) {
-                    Log.e(TAG, "Invalid package name");
-                    return false;
-                }
-                
-                // Uninstall package using pm uninstall
-                String output = executePrivilegedCommand(List.of("pm", "uninstall", packageName));
-                
-                if (output != null) {
-                    boolean success = output.contains("Success") || output.contains("success");
-                    Log.i(TAG, "Uninstall result: " + output);
-                    return success;
-                }
-                
-                return false;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to uninstall package: " + packageName, e);
-                return false;
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
-    public CompletableFuture<Boolean> setComponentEnabled(String packageName, String componentName, boolean enabled) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (packageName == null || componentName == null) {
-                    Log.e(TAG, "Invalid package or component name");
-                    return false;
-                }
-                
-                // Enable/disable component using pm enable/disable
-                String action = enabled ? "enable" : "disable";
-                String output = executePrivilegedCommand(List.of("pm", action, packageName + "/" + componentName));
-                
-                if (output != null) {
-                    boolean success = output.contains("Success") || output.contains("success");
-                    Log.i(TAG, "Component " + action + " result: " + output);
-                    return success;
-                }
-                
-                return false;
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to set component enabled: " + componentName, e);
-                return false;
-            }
-        }, PrivilegedExecutors.commands());
-    }
-    
-    @Override
     public CompletableFuture<String> executeCommand(String command) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -233,18 +111,6 @@ public class ShellBackend implements PrivilegedBackend {
     }
 
     @Override
-    public boolean isOperationSupported(PrivilegedOperation operation) {
-        // Shell backend supports most operations but with text-based limitations
-        return operation != null;
-    }
-    
-    @Override
-    public String getStatusDescription() {
-        return String.format("Shell backend - Available: %s, HasPermission: %s", 
-            isAvailable, hasPermission);
-    }
-    
-    @Override
     public void cleanup() {
         synchronized (this) {
             if (rootSession != null) {
@@ -255,16 +121,6 @@ public class ShellBackend implements PrivilegedBackend {
         Log.i(TAG, "Shell backend cleaned up");
     }
     
-    /**
-     * Execute a shell command and return the output
-     */
-    private String executePrivilegedCommand(List<String> args) {
-        if (hasPermission && rootMethod != RootMethod.NONE) {
-            return executeRootCommand(rootMethod, args);
-        }
-        return executeDirectCommand(args);
-    }
-
     private String executeDirectCommand(List<String> command) {
         String logCommand = String.join(" ", command);
         return runProcess(command, logCommand);

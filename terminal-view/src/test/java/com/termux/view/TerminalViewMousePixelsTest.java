@@ -3,9 +3,12 @@ package com.termux.view;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.ViewGroup;
 
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
@@ -13,14 +16,17 @@ import com.termux.terminal.TerminalOutput;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 /**
  * A program that asked for SGR-Pixels (DECSET 1016) is told where a finger or pointer is in pixels
@@ -70,57 +76,31 @@ public class TerminalViewMousePixelsTest {
     }
 
     @Test
-    public void aTapInMouseModeReportsItsPixel() {
-        enter("\u001b[?1003h\u001b[?1006h\u001b[?1016h");
-        mView.setTouchMouseMode(true);
-        float x = xInCell(12, 0.25f);
-        float y = yInCell(9, 0.8f);
-        tap(x, y);
-        String at = expectedPixel(x, y);
-        assertEquals(printable("\u001b[<0;" + at + "M\u001b[<0;" + at + "m"), printable(written()));
-    }
-
-    @Test
-    public void aCornerHeldClickInMouseModeReportsTheLandingPixel() {
-        enter("\u001b[?1000h\u001b[?1006h\u001b[?1016h");
-        mView.setTouchMouseMode(true);
-        float x = xInCell(3, 0.5f);
-        float y = yInCell(2, 0.5f);
-        long down = SystemClock.uptimeMillis();
-        mView.setHoldExempt(true);
-        dispatch(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0));
-        dispatch(MotionEvent.obtain(down, down + 40, MotionEvent.ACTION_UP, x, y, 0));
-        String at = expectedPixel(x, y);
-        assertEquals(printable("\u001b[<0;" + at + "M\u001b[<0;" + at + "m"), printable(written()));
-    }
-
-    @Test
-    public void aMouseModeDragReportsEachNewPixelOnce() {
+    public void aHeldDragReportsEachNewPixelOnce() {
         enter("\u001b[?1002h\u001b[?1006h\u001b[?1016h");
-        mView.setTouchMouseMode(true);
-        float x = xInCell(4, 0.1f);
         float y = yInCell(4, 0.5f);
-        long down = SystemClock.uptimeMillis();
-        dispatch(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0));
+        long down = hold(xInCell(4, 0.1f), y);
+        float x = xInCell(9, 0.1f);
+        dispatch(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, y, 0));
         mWritten.reset();
         // Three pixels right, inside the same cell, then the same spot again.
-        dispatch(MotionEvent.obtain(down, down + 8, MotionEvent.ACTION_MOVE, x + 3f, y, 0));
-        dispatch(MotionEvent.obtain(down, down + 16, MotionEvent.ACTION_MOVE, x + 3f, y, 0));
+        dispatch(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x + 3f, y, 0));
+        dispatch(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x + 3f, y, 0));
         assertEquals(printable("\u001b[<32;" + expectedPixel(x + 3f, y) + "M"), printable(written()));
     }
 
     @Test
-    public void withoutSgrPixelsAMouseModeDragReportsPerCell() {
+    public void withoutSgrPixelsAHeldDragReportsPerCell() {
         enter("\u001b[?1002h\u001b[?1006h");
-        mView.setTouchMouseMode(true);
         float x = xInCell(4, 0.1f);
         float y = yInCell(4, 0.5f);
-        long down = SystemClock.uptimeMillis();
-        dispatch(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0));
-        assertEquals(printable("\u001b[<0;5;5M"), printable(written()));
+        long down = hold(x, y);
         mWritten.reset();
-        dispatch(MotionEvent.obtain(down, down + 8, MotionEvent.ACTION_MOVE, x + 3f, y, 0));
+        dispatch(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x + 3f, y, 0));
         assertEquals("", written());
+        dispatch(MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, xInCell(9, 0.5f), y, 0));
+        assertEquals("press where it was held, then the cell it reached",
+            printable("\u001b[<0;5;5M\u001b[<32;10;5M"), printable(written()));
     }
 
     @Test
@@ -197,6 +177,18 @@ public class TerminalViewMousePixelsTest {
         long down = SystemClock.uptimeMillis();
         dispatch(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0));
         dispatch(MotionEvent.obtain(down, down + 40, MotionEvent.ACTION_UP, x, y, 0));
+    }
+
+    /** A finger down and still until the hold hands it to the program; its down time. */
+    private long hold(float x, float y) {
+        // The hold is a posted timer, and a view posts nothing until it is in a window.
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().visible().get();
+        activity.setContentView(mView, new ViewGroup.LayoutParams(1080, 1600));
+        mView.layout(0, 0, 1080, 1600);
+        long down = SystemClock.uptimeMillis();
+        dispatch(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, x, y, 0));
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(HoldTiming.holdTimeoutMs() + 20L));
+        return down;
     }
 
     private void hover(float x, float y) {

@@ -1,5 +1,5 @@
 # Terminal fonts
-<!-- asked: how do I change the terminal font | my terminal text looks like the wrong font | terminal font picker -->
+<!-- asked: how do I change the terminal font | how do I make terminal text larger | my terminal text looks like the wrong font | terminal font picker -->
 
 This page covers the terminal's font: installing one from the app, the classic Termux `font.ttf`,
 and the hand-written `fonts.conf` for symbol ranges, fallbacks, OpenType features and cell metrics.
@@ -13,19 +13,23 @@ The picker is called **Terminal fonts**. Open it from **Settings → Workspace �
 from the [command palette](Command_Palette_And_Actions.md) (**Terminal fonts**), or by searching
 Settings for "fonts".
 
-The picker has four sections:
+The picker has five sections:
 
+- **Preview**: **Font size** with a sample of the terminal's text at that size. It is the size of
+  every terminal; one you pinched to another size keeps its own. Searching Settings for "font size"
+  opens it, and edit mode's **Terminal font size** is the same setting.
 - **Setup**: the **Active font** card says what the terminal is using now, `font.ttf` or the
   family managed by `~/.termux/fonts.d/10-launcher.conf`.
-- **Tuning**: **Nerd Font icons**, **Ligature policy** and **Weight** (below).
-- **Families**: fourteen curated families, among them Maple Mono, Hack, JetBrains Mono, Fira Code,
+- **Tuning**: **Nerd Font icons**, **Join symbols like -> and !=** and **Weight**
+  (below).
+- **Families**: sixteen curated families, among them Maple Mono, Hack, JetBrains Mono, Fira Code,
   Victor Mono and Cascadia Code. A star marks the suggested one, Maple Mono. Each shows its
   download size, faces and full licence before anything downloads. Every download is checked
   against a pinned SHA-256, and a metered connection asks first.
 - **Manual control**: **Use font.ttf / Termux:Styling** and **Hand-edited config**.
 
 Installing a family applies its own defaults: the bundled Symbols Nerd Font Mono for icons, the
-family's ligature policy, and its features and axis values. The picker writes only these paths:
+family's ligature setting, and its features and axis values. The picker writes only these paths:
 
 ```text
 ~/.termux/fonts/<family-id>/regular.ttf, bold.ttf, italic.ttf, bold-italic.ttf, LICENSE.txt
@@ -40,16 +44,15 @@ The palette action `fonts.install` installs a family by id, such as `maple-mono`
 [Command palette and actions](Command_Palette_And_Actions.md#appearance).
 
 ## Tune the selected family
-<!-- asked: how do I make terminal text larger | my ligatures break under the cursor | tune terminal font -->
+<!-- asked: my ligatures break under the cursor | tune terminal font -->
 
-- **Font size** sets the text size, in dp, for every pane you have not pinch-zoomed. Step it with
-  **−** and **+**, type an exact size, or drag the slider; **Default** goes back to 12 dp. It works
-  with any font, and a pane you zoomed keeps its own size.
 - **Nerd Font icons** routes the private-use icon ranges to the bundled symbols font.
-- **Ligature policy**: keep ligatures, break them only under the cursor, or turn them off.
+- **Join symbols like -> and !=** lets the font draw such signs as one shape (a ligature). The
+  Preview shows them. A joined sign splits while the cursor is on it. Fonts without ligatures look
+  the same either way.
 - **Weight** sets the `wght` axis, for variable families only.
 
-The size is a launcher setting. Each of the other changes rewrites `10-launcher.conf` and applies
+Each change rewrites `10-launcher.conf` and applies
 at once. A family's line metrics decide the
 cell height, so a taller face fits fewer rows, and a full-screen program may need to redraw.
 `modify_font cell_height` in `fonts.conf` gets rows back.
@@ -156,7 +159,8 @@ font_features icons liga=0
   reported and its setting dropped.
 - Where the symbol font has no glyph for a code point, the character comes from your text font or
   its fallbacks instead of showing an empty box.
-- Symbol glyphs are scaled evenly to fit the cell, never squeezed on one axis.
+- Symbol glyphs are scaled evenly to fit the cell, never squeezed on one axis. The same holds for
+  every other character; see [How characters fit their cells](#how-characters-fit-their-cells).
 
 Following kitty, a private-use symbol wider than one cell spreads over the blank cells after it, up
 to five, when those blanks look the same (same background, underline and strikethrough). To keep
@@ -179,7 +183,22 @@ fallback_font family="Noto Sans Symbols 2"
 ```
 
 For each cell the order is: an explicit `symbol_map`, box-drawing geometry, the configured face,
-the `fallback_font` chain, then Android's own fallback. A fallback never changes the cell width.
+the `fallback_font` chain, the launcher's own symbols font, then Android's own fallback. A fallback
+never changes the cell width; an icon with a blank after it spreads over that blank.
+
+## How characters fit their cells
+<!-- asked: why is my emoji so small | why are chinese characters bigger than the english text | proportional font looks spaced out in the terminal -->
+
+Any font works: a character that is not as wide as its cells is fitted to them without changing its
+shape.
+
+- Too wide: a symbol or emoji uses the blank after it, if there is one. Otherwise the character is
+  drawn smaller.
+- Too narrow: it is centred.
+- Chinese, Japanese and Korean grow to fill their two cells, so they can stand a little taller than
+  the Latin text beside them.
+
+A proportional font therefore looks loose, since every letter keeps a cell of its own.
 
 ## Box drawing, blocks, braille and Powerline
 <!-- asked: how do I fix broken box drawing lines | powerline separators look wrong in the terminal | box drawing geometry -->
@@ -210,11 +229,12 @@ Wedges (`U+1FB3C-U+1FB6F`), inverse shades and pattern fills (`U+1FB90-U+1FBFF`)
 (`U+1CD00-U+1CDE5`) and the other Powerline variants still come from the font.
 
 ## Ligatures, features and axes
-<!-- asked: how do I turn off programming ligatures | my code ligatures are too distracting | ligature policy setting -->
+<!-- asked: how do I turn off programming ligatures | my code ligatures are too distracting | join symbols setting -->
 
-- `disable_ligatures` is `never` (the default), `cursor` or `always`. It affects programming
-  ligatures only, not Arabic, Indic, emoji or combining-mark shaping. Text stays in logical order;
-  there is no bidirectional reordering.
+- `disable_ligatures` is `never` (the default), `cursor` or `always`. The first two look the same: a
+  ligature always splits under the cursor. It affects programming
+  ligatures only, not Indic, emoji or combining-mark shaping. Text stays in logical order, with no
+  right-to-left reordering, and Arabic letters do not join.
 - `font_features` and `font_variations` target `regular`, `bold`, `italic`, `bold_italic`,
   `symbols` or a named map. Features are `+tag`, `-tag` or `tag=value`; axes are `tag=value`;
   `none` clears. At most 32 features and 16 axes per target. Use a real variable font when axes
@@ -234,7 +254,8 @@ raises the text; a positive decoration position moves it down.
 The launcher bundles a symbols-only Nerd Font and uses it on its own surfaces: the Dock, its
 buttons and their swipe labels, the built-in keyboard and the Dock's
 editor. A Nerd Font icon in a session name or a key label therefore shows everywhere, not only in
-the terminal. Inside the terminal your own font settings still decide.
+the terminal. Inside the terminal your own font settings decide, and this font only fills in the
+icons they leave out.
 
 ## When a font setting is ignored
 <!-- asked: how do I reload font settings after editing | my font changes did not apply after saving | reload terminal settings -->

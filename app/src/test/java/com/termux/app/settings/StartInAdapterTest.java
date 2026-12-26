@@ -32,12 +32,6 @@ public class StartInAdapterTest {
         Collections.singletonList(adapter));
 
     @Test
-    public void readsHomeUntilSomethingIsStored() {
-        assertEquals("home", registry.get(StartInAdapter.ID));
-        assertEquals("home", registry.declaration(StartInAdapter.ID).defaultValue());
-    }
-
-    @Test
     public void aStoredDisplayOrAssistantReadsAsHomeAndIsNotRewritten() {
         stored = "display";
         assertEquals("home", registry.get(StartInAdapter.ID));

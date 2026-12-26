@@ -14,29 +14,57 @@
 
 ## The emulator
 
-The emulator is for screenshots and drivable checks; pong is the truth for motion and for what the
-emulator cannot show (below).
+The emulator is for screenshots, drivable checks and how a motion looks (`app-driver.sh film` on `office`
+or `omen`); pong is the truth for frame times and for what the emulator cannot show (below).
 Use the host's android-control skill (`ad`) rather than re-deriving the setup. What must hold:
 
 - An AVD such as `tl16`, with a GPU mode that survives the app's blur (swiftshader segfaults).
-- Install the **x86_64** split. Always pass `-s emulator-5554`: if qemu dies, adb silently falls
-  back to the phone.
+- Install the **x86_64** split, and name the device on every call: if qemu dies, bare adb silently
+  falls back to the phone.
 - This launcher becomes the emulator's home screen when installed. Set the stock launcher back
   as home before you hand the emulator over.
-- Simulate other phones with `wm size` / `wm density` / `font_scale`, and force-stop the app
-  after a density or font change, or the layout keeps the old dp scale.
+- Simulate other phones with `wm size` / `wm density` / `font_scale`.
+- Another phone's graphics chip, for which drivers it is offered and what the pages say:
+  `ad -s SLOT shell setprop debug.tl.gpu Mali-G57`, any GL renderer name (`Mali-G52` is one known to
+  freeze), then start the app again. The drivers still run on the real chip, so it says nothing about
+  whether they work there. Restarting the device clears the switch; results of a test run under it stay,
+  so clear the app's data too. List every `debug.tl` switch with
+  `git grep -hoE 'debug\.tl\.[a-z_]+' -- '*/src/main/*.java' | sort -u`; each is explained where it is read.
 - Swap checks (stable → drop → stable) need release builds of both; they install over each other
   because every build shares one signing key.
-- `scripts/edit-mode-smoke.sh <slot> <out-dir>` opens edit mode, taps each surface on its strip,
-  saves a screenshot of each and checks for a crash: a quick look before a device round.
-- When you are done, force-stop the app and release the lease (which stops an emulator it
-  started), and stop any background monitor or logcat loop.
+- `SLOT=<slot> scripts/app-driver.sh fresh` puts the debug build on a clean emulator and gets past the
+  first run; `smoke` then opens Home, a terminal, the drawer and Settings, and `smoke edit` every
+  page of every edit mode card in light, dark and large text (`smoke edit dark` for one), with a
+  screenshot of each and a crash check: a quick look before a device round. `both OLD.apk CMD` answers "did I
+  change this?": the same pictures on both builds, with what differs. The rest of its commands are in its header.
+- When you are done, force-stop the app and release the lease (`app-driver.sh done` does
+  both and sets the stock home back), and stop any background monitor or logcat loop.
 
 What the emulator cannot tell you:
 
-- **Jank.** `gfxinfo` on a software renderer reports every frame as janky. Judge motion on pong.
+- **Frame times.** `gfxinfo` on a software renderer reports every frame as janky, and a desktop GPU is not
+  the phone's: measure on pong.
 - **Dialogs.** A UI-bounds dump does not see dialog windows; screenshot and tap fresh coordinates.
 - **Microphone.** There is none; voice checks need pong.
+
+## When a check needs pong
+
+A check goes on an emulator: `office` or `omen`, which have a real GPU, or a local one. Pong is the
+developer's own phone and is often in use, so it is for what an emulator cannot show: how motion
+feels, frame times and memory, the microphone, a phone's own graphics driver.
+
+1. Ask the developer for it: the check, why an emulator cannot show it, and how long it takes. They
+   decide. When a plan names phone checks, ask before its first step, not at the end.
+   `ad -s pong word` prints what they last said about pong as a whole. A `free` there counts for every
+   session until they take it back, so a check needs no question; an install or a force-stop still does.
+   Record `ad -s pong word free "their words"` only when they give pong in general ("pong is free"), and
+   `busy "their words"` as soon as they want it back. A yes to one check covers that check and is not
+   recorded; after a `busy`, put `AD_YES=1` before each of its commands.
+2. No answer yet, a no, or pong in use: do the check on `office` or `omen`, go on with the work, and
+   say in the report what was not seen. That is a statement, not a check kept for later: one still to
+   do goes through [Owed checks](#owed-checks).
+
+A step before a cut that names pong ([building](building.md), [releasing](releasing.md)) waits for it.
 
 ## Pong rounds
 
@@ -49,7 +77,8 @@ Until the next release ships (the developer set this on 2026-11-18):
   emulator sweeps the other setups (Floating, other layouts, keyboard states) for regressions.
 - One recorded round is `scripts/pong-round.sh <outdir>`: both Home ⇄ Terminal crossings at every
   frame, the motion log per crossing, a frame scan and strips of the biggest jumps
-  (`summary.txt`). It runs only when the developer has said they are off the phone.
+  (`summary.txt`). It runs only when the developer has said they are off the phone, or pong's
+  word is `free` (step 1 above).
 - The developer's own use is evidence too: `ssh termux launcherctl motion-log dump` reads it
   with no taps or screenshots, so it may run while they use the phone.
 - A keyboard that came up, stayed up or went away by itself is read from the dump's `kb:` lines
@@ -89,10 +118,13 @@ Approved items go on:
 - `project-docs/developer-checks.md`, for one that needs the developer's hand (feel, a thumb
   mid-gesture that adb cannot reproduce, a lock screen, taste).
 
+A doubt no check can settle now (a setup nobody here runs) goes, on the same yes, to
+`project-docs/possible-bugs.md`; read it when a report comes in.
+
 Frame timing and Perfetto traces of scripted gestures are agent work: `scripts/perf-frametime.sh`
 and the `device-checker` play the swipes with `adb shell input`, and a Perfetto trace is recorded
 over adb while they run (the launcher's `Wall.*` and `LiveBackdrop.*` sections name the steps).
-On pong, ask the developer before every such run: it drives their phone.
+On pong such a run drives their phone: ask first, unless its word is `free` ("When a check needs pong").
 
 A pong round for Home ⇄ Terminal motion is `scripts/pong-round.sh <outdir> [--start home1|home2]`.
 It leases pong, refuses unless the launcher is in front, records both crossings at every real
@@ -111,6 +143,5 @@ Tests whose only job is to write pictures for a person to look at are skipped in
 (`ReportRenders.assumeRequested()`). Run them with `-Preports.renders`, for example
 `gradle-slot :app:testDebugUnitTest --tests 'com.termux.app.surfaces.*' -Preports.renders`.
 They write PNGs under `app/build/reports/editor-rows` (card sheets), `editor-row-kinds` and
-`tile-grid`, and under `app/src/test/screenshots` (the Roborazzi prototype in
-`ScreenshotPrototypeTest`). A new picture-only test calls `ReportRenders.assumeRequested()` first;
+`tile-grid`. A new picture-only test calls `ReportRenders.assumeRequested()` first;
 a test that also asserts something stays ungated.

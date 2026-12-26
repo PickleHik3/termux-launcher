@@ -31,6 +31,10 @@ uploads follow the buffers.
   first (no flapping), then the focused one, then the most recently posting, within
   `LinuxLayerBudget` (RAM ÷ 64, 32 to 128 MiB; a layer holds four buffers of the window's size,
   as the host tells through `onLayerBytes`). A trim drops every layer.
+- **Desktops and full screen too** (2026-12-23). The first version left a desktop's window out, for no
+  recorded reason; its picture is scaled by the layer as the view scales it. Full screen's handle
+  is a plain pill over a Linux window: as glass it recorded the window beneath it, which kept every
+  full-screen window on its view.
 - **Corners.** A tile's frame paints the wall into its corner arcs over the layer, drawn last,
   and clips everything else it draws (its ground, content, tab bar, rim) to its rounded rect
   itself, as the outline did. The mask is cut to the corners at promotion: new corners (a Look or

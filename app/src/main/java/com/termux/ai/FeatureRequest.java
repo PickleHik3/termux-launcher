@@ -10,7 +10,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -40,11 +39,6 @@ public final class FeatureRequest {
         @NonNull
         TaiRuntimeLink.Priority link() {
             return this == INTERACTIVE ? TaiRuntimeLink.Priority.INTERACTIVE : TaiRuntimeLink.Priority.NORMAL;
-        }
-
-        @NonNull
-        static Priority of(@NonNull TaiRuntimeLink.Priority priority) {
-            return priority == TaiRuntimeLink.Priority.INTERACTIVE ? INTERACTIVE : NORMAL;
         }
     }
 
@@ -167,8 +161,6 @@ public final class FeatureRequest {
 
     /** A request in flight. */
     public interface Handle {
-        @NonNull String id();
-
         /** Stops this request only: out of the queue if it waits, stopped if it runs, disconnected if remote. */
         void cancel();
 
@@ -274,12 +266,6 @@ public final class FeatureRequest {
         @NonNull
         public Call stream(boolean stream) {
             this.stream = stream;
-            return this;
-        }
-
-        @NonNull
-        Call id(@Nullable String id) {
-            this.id = id;
             return this;
         }
     }
@@ -523,12 +509,6 @@ public final class FeatureRequest {
         run.generation = generation;
         if (run.failure != null) generation.cancel();
         return new Handle() {
-            @NonNull
-            @Override
-            public String id() {
-                return generation.id();
-            }
-
             @Override
             public void cancel() {
                 generation.cancel();
@@ -562,12 +542,6 @@ public final class FeatureRequest {
         RemoteTransport transport = backend.remote();
         long timeoutMs = call.timeoutMs > 0L ? call.timeoutMs : TaiManager.DEFAULT_CHAT_TIMEOUT_MS;
         return new Handle() {
-            @NonNull
-            @Override
-            public String id() {
-                return id;
-            }
-
             @Override
             public void cancel() {
                 cancel.cancel();

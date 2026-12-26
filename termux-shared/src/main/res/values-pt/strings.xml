@@ -1,90 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
-<!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-<!ENTITY TERMUX_APP_NAME "Trmx Launcher">
-<!ENTITY TERMUX_API_APP_NAME "Termux:API">
-<!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
-<!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
-<!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
-<!ENTITY TERMUX_TASKER_APP_NAME "Termux:Tasker">
-<!ENTITY TERMUX_WIDGET_APP_NAME "Termux:Widget">
-<!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
+    <!ENTITY TERMUX_APP_NAME "Trmx Launcher">
+    <!ENTITY TERMUX_PREFIX_DIR_PATH "/data/data/com.termux/files/usr">
 ]>
 <resources>
-    <string name="msg_directory_absolute_path">%1$s Caminho absoluto do diretório: \"%2$s\"</string>
-    <!-- PackageUtils -->
-    <string name="error_app_not_installed_or_disabled_warning">A aplicação %1$s (%2$s) não está instalada ou foi desabilitada.</string>
+    <string name="msg_directory_absolute_path">Caminho absoluto da pasta %1$s: “%2$s”</string>
+    <string name="error_app_not_installed_or_disabled_warning">O app %1$s (%2$s) não está instalado ou está desativado.</string>
     <string name="error_get_package_context_failed_title">Falha ao obter o contexto do pacote</string>
-    <string name="error_get_package_context_failed_message">Falha ao obter o contexto do pacote \"%1$s\".
-        Isto ocorre pois a aplicação não está instalada ou possui assinatura de APK divergente da aplicação atual.</string>
-    <string name="error_get_package_context_failed_help_url_message">Veja %1$s para mais detalhes.</string>
+    <string name="error_get_package_context_failed_message">Falha ao obter o contexto do pacote “%1$s”. O app pode não estar instalado ou ter uma assinatura de APK diferente deste app.</string>
+    <string name="error_get_package_context_failed_help_url_message">Veja mais detalhes em %1$s.</string>
     <string name="error_get_component_state_failed">Falha ao obter o estado do componente %1$s/%2$s</string>
-    <string name="error_enable_component_failed">Falha ao habilitar o componente %1$s/%2$s</string>
-    <string name="error_disable_component_failed">Falha ao desabilitar o componente %1$s/%2$s</string>
-    <!-- PermissionUtils -->
-    <string name="message_sudo_please_grant_permissions">Por favor conceda as permissões solicitadas.</string>
-    <string name="error_failed_to_request_permissions">Falha ao solicitar as permissões com código de solicitação %1$d: %2$s</string>
-    <string name="error_attempted_to_check_for_permissions_not_requested">Tentando verificar por permissões que não foram solicitadas no manifesto da aplicação: %1$s</string>
-    <string name="error_attempted_to_ask_for_permissions_not_requested">Tentando requisitar permissões que não foram solicitadas no manifesto da aplicação: %1$s</string>
-    <string name="error_has_not_requested_legacy_external_storage">O pacote \"%1$s\" aponta ao targetSdkVersion %2$d e é executado no android sdk %3$d, porém não tem requestLegacyExternalStorage definido como true no manifesto da app</string>
-    <string name="msg_requires_dump_and_package_usage_stats_permissions">Requer as permissões `DUMP` e `PACKAGE_USAGE_STATS`</string>
-    <string name="error_display_over_other_apps_permission_not_granted">%1$s requer
-        a permissão \"Sobrepor a outros apps\" para iniciar atividades e serviços em plano de fundo no Android &gt;= 10.
-        Conceda-a em Configurações -&gt; Apps -&gt; -&gt; %1$s -&gt; Avançado -&gt; Sobrepor a outros apps.
-        O nome da permissão poderá ser diferente em outros dispositivos. Por exemplo, em Xiaomi, é chamado
-        \"Mostrar janelas pop-up enquanto estiver executando em segundo plano\", veja https://dontkillmyapp.com
-        para soluções de dispositivos específicos.</string>
-    <!-- TermuxPluginUtils -->
-    <string name="error_allow_external_apps_ungranted">%1$s requer a propriedade `allow-external-apps`
-        definida como `true` no arquivo `%2$s`.</string>
-    <!-- ReportActivity -->
-    <string name="title_report_text">Texto do Relatório</string>
-    <string name="msg_report_truncated">**Relatório Truncado**\n\nO relatório é muito grande para ser exibido aqui.
-        Utilize a opção `Salvar como arquivo` do menu (Três pontos no canto superior direito) e visualize-o em um editor de texto externo.\n\n##\n\n</string>
-    <!-- ShareUtils -->
+    <string name="error_enable_component_failed">Falha ao ativar o componente %1$s/%2$s</string>
+    <string name="error_disable_component_failed">Falha ao desativar o componente %1$s/%2$s</string>
+    <string name="error_failed_to_request_permissions">Falha ao pedir permissões com o código %1$d: %2$s</string>
+    <string name="error_attempted_to_check_for_permissions_not_requested">Tentativa de verificar permissões que não constam do manifesto do app: %1$s</string>
+    <string name="error_attempted_to_ask_for_permissions_not_requested">Tentativa de pedir permissões que não constam do manifesto do app: %1$s</string>
+    <string name="error_has_not_requested_legacy_external_storage">O pacote “%1$s” usa targetSdkVersion %2$d e roda no Android SDK %3$d, mas não definiu `requestLegacyExternalStorage` como `true` no manifesto</string>
+    <string name="msg_requires_dump_and_package_usage_stats_permissions">Precisa das permissões `DUMP` e `PACKAGE_USAGE_STATS`</string>
+    <string name="error_display_over_other_apps_permission_not_granted">O %1$s precisa da permissão “Sobrepor a outros apps” para iniciar atividades e serviços em segundo plano no Android &gt;= 10. Conceda em Configurações do Android -&gt; Apps -&gt; %1$s -&gt; Avançado -&gt; Sobrepor a outros apps. O nome pode variar entre aparelhos; na Xiaomi, por exemplo, é “Exibir janelas pop-up enquanto estiver em segundo plano”. Veja problemas de cada aparelho em https://dontkillmyapp.com.</string>
+    <string name="error_allow_external_apps_ungranted">O %1$s precisa que a propriedade `allow-external-apps` seja `true` no arquivo `%2$s`.</string>
+    <string name="title_report_text">Texto do relatório</string>
+    <string name="msg_report_truncated">**Relatório cortado**\n\nO relatório é grande demais para ver aqui. Use `Salvar em arquivo` no menu de opções (3 pontos no alto à direita) e abra em um editor de texto externo.\n\n##\n\n</string>
     <string name="title_share_with">Compartilhar com</string>
     <string name="title_open_url_with">Abrir URL com</string>
     <string name="msg_storage_permission_not_granted">A permissão de armazenamento não foi concedida.</string>
-    <string name="msg_file_saved_successfully">O Arquivo %1$s foi salvo com sucesso em \"%2$s\"</string>
-    <!-- Shell -->
-    <string name="error_sending_sigkill_to_process">Enviando SIGKILL ao processo em solicitação do usuário ou devido ao Android interrompendo o serviço de execução.</string>
-    <string name="error_executable_unset">Executável \"%1$s\" não definido para comandos da linha de comando.</string>
-    <string name="error_execution_cancelled">A Execução foi cancelada pois o serviço de execução está sendo interrompido.</string>
-    <string name="error_failed_to_execute_termux_session_command">Falha ao executar o comando de sessão &TERMUX_APP_NAME; \"%1$s\"</string>
-    <string name="error_failed_to_execute_app_shell_command">Falha ao executar o comando da linha de comando de aplicação \"%1$s\"</string>
-    <string name="error_exception_received_while_executing_termux_session_command">Exceção obtida ao executar o comando de sessão &TERMUX_APP_NAME; \"%1$s\". \nExceção: %2$s</string>
-    <string name="error_exception_received_while_executing_app_shell_command">Exeção obtida ao executar o comando de linha de comando de aplicação \"%1$s\". \nExceção: %2$s</string>
-    <!-- TermuxUtils -->
-    <string name="msg_termux_app_required_by_app">O &TERMUX_APP_NAME; é requisitado pelo app %1$s para executar comandos do &TERMUX_APP_NAME;.</string>
-    <string name="error_termux_app_package_context_not_accessible">A aplicação (contexto do pacote) &TERMUX_APP_NAME; não é acessível.</string>
-    <string name="error_termux_prefix_dir_path_not_accessible">A aplicação &TERMUX_APP_NAME; e o diretório $PREFIX não são acessíveis pelo app %1$s.
-        Isto pode ocorrer pois você não possui a aplicação &TERMUX_APP_NAME; devidamente instalada e configurada app ou devido a &TERMUX_APP_NAME;
-        e %1$s possuirem assinaturas de APK divergentes pois você pode ter instalado ambos os apps de fontes diferentes.
-        Também pode ocorrer devido ao diretório $PREFIX do &TERMUX_APP_NAME;, \"&TERMUX_PREFIX_DIR_PATH;\" não existe ou não possui as permissões
-        de ler e escrever.</string>
-    <!-- Miscellaneous -->
+    <string name="msg_file_saved_successfully">O arquivo %1$s foi salvo em “%2$s”</string>
+    <string name="error_sending_sigkill_to_process">Enviando SIGKILL ao processo a pedido do usuário ou porque o Android está encerrando o serviço de execução</string>
+    <string name="error_executable_unset">Executável não definido “%1$s” para o comando do shell</string>
+    <string name="error_execution_cancelled">A execução foi cancelada porque o serviço de execução está sendo encerrado</string>
+    <string name="error_failed_to_execute_termux_session_command">Falha ao executar o comando de sessão “%1$s” do &TERMUX_APP_NAME;</string>
+    <string name="error_failed_to_execute_app_shell_command">Falha ao executar o comando “%1$s” do shell do app</string>
+    <string name="error_exception_received_while_executing_app_shell_command">Exceção ao executar o comando “%1$s” do shell do app.\nExceção: %2$s</string>
+    <string name="msg_report_issue">Se quiser relatar este problema, copie o texto pelo menu de opções (3 pontos no alto à direita) e abra uma issue em um dos links abaixo. \n\nSe for um relatório de falha, diga o que você estava fazendo quando ela ocorreu e, se possível, como reproduzi-la. \n\nPublique no repositório ao qual o relatório pertence. Issues abertas com **capturas de tela (parciais)** em vez do texto copiado ou de um arquivo deste relatório **provavelmente serão fechadas**. Você pode remover informações do aparelho que considere privadas ou sem relação com o problema. \n\nRelate problemas deste app no repositório dele, github.com/PickleHik3/termux-launcher, e não nos repositórios do Termux: este é um fork não oficial, e o projeto original não pode ajudar com ele.</string>
+    <string name="msg_termux_app_required_by_app">O app %1$s precisa do &TERMUX_APP_NAME; para executar comandos do &TERMUX_APP_NAME;.</string>
+    <string name="error_termux_app_package_context_not_accessible">O app &TERMUX_APP_NAME; (contexto do pacote) não está acessível.</string>
+    <string name="error_termux_prefix_dir_path_not_accessible">A pasta $PREFIX do app &TERMUX_APP_NAME; não está acessível ao app %1$s. Talvez o app &TERMUX_APP_NAME; não esteja instalado ou configurado, ou os apps &TERMUX_APP_NAME; e %1$s tenham assinaturas de APK diferentes por terem vindo de fontes diferentes. Também é possível que a pasta $PREFIX do &TERMUX_APP_NAME;, “&TERMUX_PREFIX_DIR_PATH;”, não exista ou não tenha permissões de leitura, gravação e execução.</string>
     <string name="action_yes">Sim</string>
     <string name="action_no">Não</string>
     <string name="action_copy">Copiar</string>
     <string name="action_share">Compartilhar</string>
     <string name="action_cancel">Cancelar</string>
-    <string name="action_save_to_file">Salvar como arquivo</string>
-    <string name="msg_storage_permission_granted_on_request">A permissão de armazenamento foi concedida pelo usuário via solicitação.</string>
-    <string name="msg_storage_permission_not_granted_on_request">A permissão de armazenamento não foi concedida pelo usuário via solicitação.</string>
-    <!-- Launcher Icons -->
-    <string name="action_enable_launcher_icon">Habilitar ícone do inicializador</string>
-    <string name="action_disable_launcher_icon">Desabilitar ícone do inicializador</string>
-    <string name="msg_enabling_launcher_icon">Habilitando ícone da aplicação %1$s no inicializador</string>
-    <string name="msg_disabling_launcher_icon">Desabilitando ícone da aplicação %1$s no inicializador</string>
-    <string name="setting_launcher_icon_title">Ícone do inicializador habilitado</string>
-    <string name="setting_launcher_icon_enabled_off">O ícone do inicializador será desabilitado.</string>
-    <string name="setting_launcher_icon_enabled_on">O ícone do inicializador será habilitado. (Padrão)</string>
-    <!-- Log Level -->
-    <string name="log_level_title">Nível de Registro</string>
+    <string name="action_save_to_file">Salvar em arquivo</string>
+    <string name="msg_storage_permission_granted_on_request">Permissão de armazenamento concedida pelo usuário</string>
+    <string name="msg_storage_permission_not_granted_on_request">Permissão de armazenamento negada pelo usuário</string>
     <string name="log_level_off">Desligado</string>
     <string name="log_level_normal">Normal</string>
-    <string name="log_level_debug">Depurar</string>
-    <string name="log_level_verbose">Prolixo</string>
+    <string name="log_level_debug">Depuração</string>
+    <string name="log_level_verbose">Detalhado</string>
     <string name="log_level_unknown">*Desconhecido*</string>
-    <string name="log_level_value">Nível de registro definido para \"%1$s\"</string>
+    <string name="log_level_value">Nível de registro do logcat definido como “%1$s”</string>
+    <string name="a11y_special_key_latched_on">ativada, travada</string>
+    <string name="a11y_special_key_off">desligado</string>
+    <string name="a11y_special_key_on">ligado</string>
 </resources>

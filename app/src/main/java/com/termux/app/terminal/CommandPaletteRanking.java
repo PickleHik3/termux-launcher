@@ -34,6 +34,9 @@ public final class CommandPaletteRanking {
     /** First non-space character that limits a list search to launcher actions. */
     static final char ACTIONS_ONLY_PREFIX = '>';
 
+    /** First non-space character that makes the rest of the line a command for the shell. */
+    static final char SHELL_PREFIX = '!';
+
     /** Where a row came from. Declaration order is the tie-break when nothing else decides. */
     enum Source { APP, ACTION, CONTACT, WINDOW }
 
@@ -51,26 +54,32 @@ public final class CommandPaletteRanking {
     }
 
     /**
-     * What the top-level query line asks the list for: the text to match, and whether a leading
-     * {@code >} limits the answer to launcher actions. Only the list search reads this; argument
+     * What the top-level query line asks the list for: the text to match, whether a leading
+     * {@code >} limits the answer to launcher actions, and whether a leading {@code !} makes it a
+     * command for the shell instead of a search. Only the list search reads this; argument
      * entry, choice lists and capture take the line as typed.
      */
     static final class Query {
         /** Trimmed, case kept; empty for a bare {@code >}. */
         @NonNull final String text;
         final boolean actionsOnly;
+        /** {@link #text} is a command, searched for nowhere. */
+        final boolean shell;
 
-        private Query(@NonNull String text, boolean actionsOnly) {
+        private Query(@NonNull String text, boolean actionsOnly, boolean shell) {
             this.text = text;
             this.actionsOnly = actionsOnly;
+            this.shell = shell;
         }
 
         @NonNull
         static Query parse(@Nullable String raw) {
             String trimmed = raw == null ? "" : raw.trim();
             if (!trimmed.isEmpty() && trimmed.charAt(0) == ACTIONS_ONLY_PREFIX)
-                return new Query(trimmed.substring(1).trim(), true);
-            return new Query(trimmed, false);
+                return new Query(trimmed.substring(1).trim(), true, false);
+            if (!trimmed.isEmpty() && trimmed.charAt(0) == SHELL_PREFIX)
+                return new Query(trimmed.substring(1).trim(), false, true);
+            return new Query(trimmed, false, false);
         }
 
         /** The text as query memory keys it: lower case, the {@code >} already gone. */

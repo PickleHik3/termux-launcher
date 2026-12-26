@@ -111,20 +111,21 @@ public final class PlaceMorph {
     /**
      * Home's pages pill on {@code strip} from {@code stripStart}, in the band {@code bandFrom} to
      * {@code bandTo}, with its thumb at {@code slot}: the track and the thumb into {@code track}
-     * and {@code thumb}. False when it draws no pill or no thumb.
+     * and {@code thumb}. A strip longer than {@code roomPx} is scrolled by {@code scrollPx}
+     * ({@link PageRowScroll}). False when it draws no pill or no thumb, or its thumb is scrolled away.
      */
-    public static boolean pagesPill(@NonNull MarkStrip strip, float stripStart, float bandFrom, float bandTo,
-                                    float slot, float density, @NonNull float[] track, @NonNull float[] thumb,
+    public static boolean pagesPill(@NonNull MarkStrip strip, float stripStart, float roomPx, float scrollPx,
+                                    float bandFrom, float bandTo, float slot, float density, @NonNull float[] track, @NonNull float[] thumb,
                                     @NonNull float[] scratch2) {
         int count = strip.count();
         if (count <= 0 || slot < 0f) return false;
         float height = PageSegments.heightPx(bandTo - bandFrom, density);
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
-        PageSegments.track(stripStart + strip.cellStart(0), stripStart + strip.cellEnd(count - 1), top,
-            height, track);
+        PageSegments.track(stripStart, stripStart + Math.min(strip.packedLength(), roomPx), top, height, track);
         PillThumb.edges(strip, slot, scratch2);
-        PageSegments.litFill(stripStart + scratch2[0], stripStart + scratch2[1], top, height, density, thumb);
-        return true;
+        float origin = stripStart - scrollPx;
+        PageSegments.litFill(origin + scratch2[0], origin + scratch2[1], top, height, density, thumb);
+        return thumb[0] >= track[0] && thumb[2] <= track[2];
     }
 
     /**

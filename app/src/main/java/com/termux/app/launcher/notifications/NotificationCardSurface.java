@@ -6,10 +6,7 @@ import android.app.RemoteInput;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Rect;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.service.notification.StatusBarNotification;
@@ -17,7 +14,6 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -35,10 +31,6 @@ import androidx.annotation.Nullable;
 import androidx.core.text.BidiFormatter;
 
 import com.termux.R;
-import com.termux.app.launcher.popup.AnchoredMenuGeometry;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * The mirrored-notification stack: it turns live {@link StatusBarNotification}s into cards, runs
@@ -68,9 +60,6 @@ public final class NotificationCardSurface {
         /** Rounded dp, matching the host's own conversion. */
         int dp(int value);
 
-        /** Display density, for geometry the popup module shares. */
-        float density();
-
         int textColor();
 
         int subtleTextColor();
@@ -79,14 +68,10 @@ public final class NotificationCardSurface {
 
         int outlineColor();
 
-        /** Accent used for the auto-opened card's rim. */
-        int highlightAccentColor();
-
         int sendButtonTextColor();
 
         int sendButtonBackgroundColor();
 
-        void post(@NonNull Runnable action);
 
         void postDelayed(@NonNull Runnable action, long delayMs);
 
@@ -122,59 +107,14 @@ public final class NotificationCardSurface {
         void onPopupDismissRequested();
     }
 
-    /** One reply-capable card, kept so the host can auto-open the newest conversation. */
-    public static final class ReplyTarget {
-        /** The whole card, so an auto-opened composer can say which conversation it belongs to. */
-        @NonNull public final View card;
-        @NonNull public final FrameLayout actionHost;
-        @NonNull public final StatusBarNotification sbn;
-        @NonNull public final Notification.Action action;
-        @NonNull public final RemoteInput[] remoteInputs;
-        @NonNull public final RemoteInput freeform;
-        @Nullable public final CharSequence recipient;
-
-        ReplyTarget(@NonNull View card, @NonNull FrameLayout actionHost,
-                    @NonNull StatusBarNotification sbn, @NonNull Notification.Action action,
-                    @NonNull RemoteInput[] remoteInputs, @NonNull RemoteInput freeform,
-                    @Nullable CharSequence recipient) {
-            this.card = card;
-            this.actionHost = actionHost;
-            this.sbn = sbn;
-            this.action = action;
-            this.remoteInputs = remoteInputs;
-            this.freeform = freeform;
-            this.recipient = recipient;
-        }
-    }
-
-    /** The built stack: the view to hand to the popup, plus the composers it can open. */
-    public static final class Content {
-        @NonNull public final LinearLayout shell;
-        @NonNull public final List<ReplyTarget> replyTargets;
-
-        Content(@NonNull LinearLayout shell, @NonNull List<ReplyTarget> replyTargets) {
-            this.shell = shell;
-            this.replyTargets = replyTargets;
-        }
-    }
-
     @NonNull private final Host host;
     @NonNull private final Listener listener;
 
     private boolean showTime;
-    @Nullable private java.util.function.Consumer<StatusBarNotification> replyRedirect;
 
     /** Cards carry the time the notification was posted (the held-icon card's list). */
     public void setShowTime(boolean show) {
         showTime = show;
-    }
-
-    /**
-     * Reply buttons hand the notification to {@code redirect} instead of opening a composer in
-     * place: the held-icon card is not a window that can take the keyboard.
-     */
-    public void setReplyRedirect(@Nullable java.util.function.Consumer<StatusBarNotification> redirect) {
-        replyRedirect = redirect;
     }
 
     public NotificationCardSurface(@NonNull Host host, @NonNull Listener listener) {
@@ -184,51 +124,11 @@ public final class NotificationCardSurface {
 
     // ------------------------------------------------------------------ content
 
-    /**
-     * Builds the whole stack: app header, then one card per notification with dividers between.
-     */
-    @NonNull
-    public Content buildContent(@NonNull CharSequence label, @Nullable Drawable headerIcon,
-                                @NonNull List<StatusBarNotification> notifications) {
-        Context context = host.context();
-        LinearLayout shell = new LinearLayout(context);
-        shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setPadding(dp(12), dp(10), dp(12), dp(10));
-
-        TextView header = new TextView(context);
-        header.setText(notifications.size() == 1
-            ? label : label + " · " + notifications.size());
-        header.setTextColor(host.textColor());
-        header.setTextSize(13f);
-        header.setTypeface(Typeface.DEFAULT_BOLD);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        Drawable icon = headerIcon;
-        if (icon != null && icon.getConstantState() != null) {
-            icon = icon.getConstantState().newDrawable(context.getResources()).mutate();
-        }
-        if (icon != null) {
-            icon.setBounds(0, 0, dp(24), dp(24));
-            header.setCompoundDrawablesRelative(icon, null, null, null);
-            header.setCompoundDrawablePadding(dp(9));
-        }
-        shell.addView(header, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        List<ReplyTarget> replyTargets = new ArrayList<>();
-        for (int i = 0; i < notifications.size(); i++) {
-            if (i > 0) addDivider(shell);
-            ReplyTarget target = addCard(shell, notifications.get(i));
-            if (target != null) replyTargets.add(target);
-        }
-        return new Content(shell, replyTargets);
-    }
-
-    /** Appends one card, returning its first free-form reply action if it has one. */
-    @Nullable
-    public ReplyTarget addCard(@NonNull LinearLayout shell, @NonNull StatusBarNotification sbn) {
+    /** Appends one card. */
+    public void addCard(@NonNull LinearLayout shell, @NonNull StatusBarNotification sbn) {
         Context context = host.context();
         Notification notification = sbn.getNotification();
-        if (notification == null) return null;
+        if (notification == null) return;
         Bundle extras = notification.extras;
         CharSequence title = firstText(extras,
             Notification.EXTRA_TITLE, Notification.EXTRA_TITLE_BIG);
@@ -303,7 +203,6 @@ public final class NotificationCardSurface {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         int actionIndex = 0;
-        ReplyTarget replyTarget = null;
         if (notification.actions != null) {
             for (Notification.Action action : notification.actions) {
                 if (action == null || action.actionIntent == null) continue;
@@ -314,14 +213,8 @@ public final class NotificationCardSurface {
                 RemoteInput[] remoteInputs = action.getRemoteInputs();
                 RemoteInput freeform = firstFreeformRemoteInput(remoteInputs);
                 if (freeform != null) {
-                    if (replyTarget == null) {
-                        replyTarget = new ReplyTarget(
-                            card, actionHost, sbn, action, remoteInputs, freeform, title);
-                    }
-                    actionButton.setOnClickListener(v -> {
-                        if (replyRedirect != null) replyRedirect.accept(sbn);
-                        else beginReply(actionHost, sbn, action, remoteInputs, freeform, title);
-                    });
+                    actionButton.setOnClickListener(v ->
+                        beginReply(actionHost, sbn, action, remoteInputs, freeform, title));
                 } else {
                     actionButton.setOnClickListener(v -> {
                         boolean sent = sendIntent(action.actionIntent, null, null);
@@ -354,7 +247,6 @@ public final class NotificationCardSurface {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         shell.addView(wrapper, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return replyTarget;
     }
 
     /** Cancels the underlying system notification and drops its card once the popup is idle. */
@@ -369,22 +261,7 @@ public final class NotificationCardSurface {
         }, 180L);
     }
 
-    private void addDivider(@NonNull LinearLayout shell) {
-        View divider = new View(host.context());
-        divider.setBackgroundColor(withAlphaComponent(host.outlineColor(), 0x42));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
-        lp.setMargins(0, dp(5), 0, 0);
-        shell.addView(divider, lp);
-    }
-
     // ------------------------------------------------------------------ reply
-
-    /** Opens the composer for a reply target the host picked (a swipe's auto-reply, say). */
-    public void beginReply(@NonNull ReplyTarget target) {
-        beginReply(target.actionHost, target.sbn, target.action, target.remoteInputs,
-            target.freeform, target.recipient);
-    }
 
     private void beginReply(
         @NonNull FrameLayout actionHost,
@@ -477,49 +354,7 @@ public final class NotificationCardSurface {
         return true;
     }
 
-    /**
-     * Mark the card whose composer was opened, and scroll it into view. With several conversations
-     * on screen the composer alone does not say which one it belongs to; the enclosing ScrollView is
-     * created by the popup module, so requestRectangleOnScreen is the only handle that does not need
-     * to know about it.
-     */
-    public void highlightReplyCard(@NonNull ReplyTarget target) {
-        View card = target.card;
-        GradientDrawable highlight = new GradientDrawable();
-        highlight.setCornerRadius(dp(12));
-        highlight.setColor(withAlphaComponent(host.panelColor(), 0x38));
-        highlight.setStroke(Math.max(1, dp(1)),
-            withAlphaComponent(host.highlightAccentColor(), 0xB0));
-        card.setBackground(highlight);
-        // Padding, or the stroke clips the title and the action row.
-        card.setPaddingRelative(card.getPaddingStart() + dp(4), card.getPaddingTop(),
-            card.getPaddingEnd() + dp(4), card.getPaddingBottom() + dp(3));
-        card.post(() -> card.requestRectangleOnScreen(
-            new Rect(0, 0, card.getWidth(), card.getHeight()), false));
-    }
-
     // ------------------------------------------------------------------ rules
-
-    /**
-     * Whether the swipe should open a reply composer straight away.
-     *
-     * <p>Notifications arrive newest-first, so target 0 is the latest conversation for this app —
-     * exactly what swiping its icon asks for. The old rule required exactly one reply-capable
-     * notification, which meant the gesture silently did nothing for any app the user actually talks
-     * to on.
-     */
-    public static boolean shouldAutoOpenReply(int replyTargetCount) {
-        return replyTargetCount >= 1;
-    }
-
-    /**
-     * A notification arriving must not throw away a half-typed reply. Rebuilding the popup is the
-     * right response to the list changing — unless the user is mid-compose, in which case the change
-     * they care about is the one under their fingers.
-     */
-    public static boolean shouldDismissOnKeyChange(boolean keysChanged, boolean composing) {
-        return keysChanged && !composing;
-    }
 
     @Nullable
     public static RemoteInput firstFreeformRemoteInput(@Nullable RemoteInput[] inputs) {
@@ -541,66 +376,6 @@ public final class NotificationCardSurface {
     }
 
     // ------------------------------------------------------------------ width
-
-    /** The popup width this stack wants: half-screen for one card, wider when actions demand it. */
-    public int preferredWidth(@NonNull List<StatusBarNotification> notifications) {
-        float density = host.density();
-        int screenWidth = host.context().getResources().getDisplayMetrics().widthPixels;
-        int preferredWidth = notifications.size() > 1
-            ? screenWidth - dp(32) : screenWidth / 2;
-        int requiredActionWidth = 0;
-        boolean hasReplyAction = false;
-        Paint actionTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        actionTextPaint.setTextSize(
-            11.5f * host.context().getResources().getDisplayMetrics().scaledDensity);
-        actionTextPaint.setTypeface(Typeface.DEFAULT_BOLD);
-        for (StatusBarNotification sbn : notifications) {
-            Notification notification = sbn.getNotification();
-            if (notification == null) continue;
-            int rowWidth = dp(28);
-            int actionCount = 0;
-            if (notification.actions != null) {
-                for (Notification.Action action : notification.actions) {
-                    if (action == null || action.actionIntent == null) continue;
-                    String title = TextUtils.isEmpty(action.title)
-                        ? host.context().getString(R.string.notification_card_action_fallback)
-                        : action.title.toString();
-                    rowWidth += actionMeasuredWidth(actionTextPaint, title);
-                    if (firstFreeformRemoteInput(action.getRemoteInputs()) != null)
-                        hasReplyAction = true;
-                    actionCount++;
-                }
-            }
-            if (sbn.isClearable()) {
-                rowWidth += actionMeasuredWidth(actionTextPaint,
-                    host.context().getString(R.string.notification_card_dismiss));
-                actionCount++;
-            }
-            if (actionCount > 1) rowWidth += dp(4) * (actionCount - 1);
-            requiredActionWidth = Math.max(requiredActionWidth, rowWidth);
-        }
-        if (hasReplyAction && notifications.size() == 1)
-            preferredWidth = Math.max(preferredWidth, (int) (screenWidth * 0.72f));
-        return adaptiveWidth(
-            preferredWidth,
-            requiredActionWidth,
-            AnchoredMenuGeometry.minWidth(screenWidth, false, density),
-            AnchoredMenuGeometry.maxWidth(screenWidth, density)
-        );
-    }
-
-    public static int adaptiveWidth(
-        int preferredWidth,
-        int requiredActionWidth,
-        int minimumWidth,
-        int maximumWidth
-    ) {
-        return clamp(Math.max(preferredWidth, requiredActionWidth), minimumWidth, maximumWidth);
-    }
-
-    private int actionMeasuredWidth(@NonNull Paint paint, @NonNull String title) {
-        return Math.max(dp(52), (int) Math.ceil(paint.measureText(title)) + dp(20));
-    }
 
     // ------------------------------------------------------------------ internals
 
@@ -727,7 +502,4 @@ public final class NotificationCardSurface {
         return (Math.max(0, Math.min(255, alpha)) << 24) | (color & 0x00FFFFFF);
     }
 
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
-    }
 }

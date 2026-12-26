@@ -2,11 +2,13 @@ package com.termux.app.launcher.data;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
 
 import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.x11.X11Apps;
 
 import org.junit.Before;
@@ -32,6 +34,18 @@ import java.util.List;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class LauncherCategoryAssignmentSourceTest {
 
+    /** The shipped list, never changed by a read: these tests are about the file, not new sections. */
+    private static final LauncherCategoryAssignmentSource.Categories FIXED =
+        new LauncherCategoryAssignmentSource.Categories() {
+            @Override public AppDrawerCategoryList current() {
+                return AppDrawerCategoryList.defaults();
+            }
+
+            @Override public AppDrawerCategoryList adoptNames(java.util.Collection<String> names) {
+                return AppDrawerCategoryList.defaults();
+            }
+        };
+
     private Context context;
     private File categoryFile;
 
@@ -44,7 +58,7 @@ public class LauncherCategoryAssignmentSourceTest {
     @Test public void aFileEntryForTheLinuxAppsPackageIsIgnored() throws IOException {
         writeFile("[other]\n" + X11Apps.PACKAGE + "\n");
         LauncherCategoryAssignmentSource source = new LauncherCategoryAssignmentSource(
-            new LauncherCategoryOverrideStore(context), categoryFile);
+            new LauncherCategoryOverrideStore(context), FIXED, categoryFile);
 
         assertNull(source.categoryForPackage(X11Apps.PACKAGE));
     }
@@ -54,7 +68,7 @@ public class LauncherCategoryAssignmentSourceTest {
         LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
         overrides.set(X11Apps.PACKAGE, AppDrawerCategory.PRODUCTIVITY.slug);
         LauncherCategoryAssignmentSource source =
-            new LauncherCategoryAssignmentSource(overrides, categoryFile);
+            new LauncherCategoryAssignmentSource(overrides, FIXED, categoryFile);
 
         assertEquals(AppDrawerCategory.PRODUCTIVITY, source.categoryForPackage(X11Apps.PACKAGE));
     }
@@ -62,10 +76,35 @@ public class LauncherCategoryAssignmentSourceTest {
     @Test public void anOrdinaryPackageInTheFileIsUnaffected() throws IOException {
         writeFile("[productivity]\ncom.example.notes\n");
         LauncherCategoryAssignmentSource source = new LauncherCategoryAssignmentSource(
-            new LauncherCategoryOverrideStore(context), categoryFile);
+            new LauncherCategoryOverrideStore(context), FIXED, categoryFile);
 
         assertEquals(AppDrawerCategory.PRODUCTIVITY,
             source.categoryForPackage("com.example.notes"));
+    }
+
+    /** The drawer sorts its apps again on this when it opens: a sort leaves the app list the same. */
+    @Test public void theVersionMovesOnlyWhenTheFileDoes() throws IOException {
+        writeFile("[productivity]\ncom.example.notes\n");
+        LauncherCategoryAssignmentSource source = new LauncherCategoryAssignmentSource(
+            new LauncherCategoryOverrideStore(context), FIXED, categoryFile);
+        int before = source.fileVersion();
+        assertEquals(before, source.fileVersion());
+        writeFile("[finance]\ncom.example.notes\ncom.example.bank\n");
+        assertTrue(source.fileVersion() != before);
+    }
+
+    @Test public void aSectionTypedIntoTheFileBecomesACategoryAndHoldsItsApps() throws IOException {
+        writeFile("[Kuwait services]\nkw.gov.sahel\n");
+        LauncherCategoryListStore.resetForTests();
+        LauncherCategoryListStore store = new LauncherCategoryListStore(context);
+        LauncherCategoryAssignmentSource source = new LauncherCategoryAssignmentSource(
+            new LauncherCategoryOverrideStore(context), LauncherCategoryAssignmentSource.of(store),
+            categoryFile);
+
+        AppDrawerCategory category = source.categoryForPackage("kw.gov.sahel");
+
+        assertEquals("kuwait_services", category.slug);
+        assertEquals("Kuwait services", store.current().fromSlug("kuwait_services").title);
     }
 
     private void writeFile(String contents) throws IOException {

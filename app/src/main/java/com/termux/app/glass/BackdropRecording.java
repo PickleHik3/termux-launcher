@@ -36,8 +36,7 @@ public final class BackdropRecording {
     /**
      * Moves whenever a SurfaceView a recording leaves out joined or went ({@link #register},
      * {@link #unregister}), or its owner showed the view that stands in for it ({@link #changed}).
-     * A view left out (a window switch's frost) does not move it: glass keeps what it sampled
-     * before. A recording made at another generation may hold a hole where there is now a
+     * A recording made at another generation may hold a hole where there is now a
      * picture: a Linux window back on its view from its own layer is drawn only by a recording
      * made after.
      */
@@ -62,27 +61,12 @@ public final class BackdropRecording {
         if (mSurfaces.remove(surface)) mGeneration++;
     }
 
-    private final java.util.ArrayList<View> mLeftOut = new java.util.ArrayList<>(1);
-
     /**
-     * A view that stands in for a ground only on screen (the frost under a window switch's gap,
-     * {@code GroundFrostView}): while it is left out, recordings skip it as they skip a SurfaceView,
-     * so glass beneath it keeps sampling what it sampled before. Pair with {@link #keepIn}.
-     */
-    public void leaveOut(@NonNull View view) {
-        if (!mLeftOut.contains(view)) mLeftOut.add(view);
-    }
-
-    public void keepIn(@NonNull View view) {
-        mLeftOut.remove(view);
-    }
-
-    /**
-     * Whether {@code view} is the ancestor of a SurfaceView or of a view left out, so drawing it
-     * whole would record that view by reference. Walks each one's parents; no allocation.
+     * Whether {@code view} is the ancestor of a SurfaceView, so drawing it whole would record
+     * that view by reference. Walks each one's parents; no allocation.
      */
     public boolean holdsSurface(@NonNull View view) {
-        return holds(mSurfaces, view) || holds(mLeftOut, view);
+        return holds(mSurfaces, view);
     }
 
     private static boolean holds(java.util.ArrayList<? extends View> held, View view) {
@@ -98,7 +82,7 @@ public final class BackdropRecording {
 
     /** Whether a recording may draw {@code view} by reference. */
     public boolean mayRecord(@NonNull View view) {
-        return !(view instanceof SurfaceView) && !mLeftOut.contains(view);
+        return !(view instanceof SurfaceView);
     }
 
     /** Opens a stretch in which a recording draws a view subtree; pair with {@link #end}. */
@@ -144,18 +128,85 @@ public final class BackdropRecording {
                     continue;
                 }
                 int childSave = canvas.save();
-                canvas.translate(child.getLeft(), child.getTop());
-                android.graphics.Matrix own = child.getMatrix();
-                if (!own.isIdentity()) canvas.concat(own);
-                if (child.getAlpha() < 1f) {
-                    canvas.saveLayerAlpha(0f, 0f, child.getWidth(), child.getHeight(),
-                        Math.round(255f * Math.max(0f, child.getAlpha())));
-                }
-                drawWhole(canvas, child);
+                if (enter(canvas, child)) drawWhole(canvas, child);
                 canvas.restoreToCount(childSave);
             }
         } finally {
             canvas.restoreToCount(save);
         }
+    }
+
+    /**
+     * Takes {@code canvas}, in the coordinates of {@code view}'s parent, to {@code view}'s own as its
+     * display list would be drawn: at its place, cut to its clip and its outline's box, as faded as
+     * it is. For a view drawn piece by piece; save the canvas before and restore it after. False
+     * when nothing of it shows.
+     */
+    public boolean enter(@NonNull android.graphics.Canvas canvas, @NonNull View view) {
+        float alpha = view.getAlpha();
+        if (alpha <= 0f) return false;
+        canvas.translate(view.getLeft(), view.getTop());
+        android.graphics.Matrix own = view.getMatrix();
+        if (!own.isIdentity()) canvas.concat(own);
+        if (view.getClipBounds(mClip) && !canvas.clipRect(mClip)) return false;
+        if (outlineBox(view) && !canvas.clipRect(mClip)) return false;
+        if (alpha < 1f) {
+            canvas.saveLayerAlpha(0f, 0f, view.getWidth(), view.getHeight(), Math.round(255f * alpha));
+        }
+        return true;
+    }
+
+    /** The box {@code view}'s outline cuts it to, into {@link #mClip}; false when it cuts nothing. */
+    private boolean outlineBox(@NonNull View view) {
+        android.view.ViewOutlineProvider provider = view.getClipToOutline() ? view.getOutlineProvider() : null;
+        if (provider == null) return false;
+        mOutline.setEmpty();
+        provider.getOutline(view, mOutline);
+        return mOutline.getRect(mClip);
+    }
+
+    @NonNull private final android.graphics.Rect mClip = new android.graphics.Rect();
+    @NonNull private final android.graphics.Outline mOutline = new android.graphics.Outline();
+    @NonNull private final float[] mMatrixValues = new float[9];
+
+    /**
+     * Where everything drawn piece by piece in a recording of {@code drawn} stands: another number
+     * once a container that holds a SurfaceView, or a view such a container holds, moved, took another
+     * size, was cut, faded or hid. What is drawn by reference is followed by the picture itself; these are in it
+     * where they stood when it was recorded, so it is recorded again at another number. 0 with
+     * none. Main thread; allocates nothing.
+     */
+    public long standing(@NonNull java.util.List<View> drawn) {
+        long all = 0L;
+        for (int i = 0; i < mSurfaces.size(); i++) {
+            long one = 1L;
+            android.view.ViewParent at = mSurfaces.get(i).getParent();
+            while (at instanceof android.view.ViewGroup) {
+                android.view.ViewGroup group = (android.view.ViewGroup) at;
+                one = 31L * (31L * one + group.getScrollX()) + group.getScrollY();
+                for (int c = 0; c < group.getChildCount(); c++) one = stands(one, group.getChildAt(c));
+                if (drawn.indexOf(group) >= 0) {
+                    all = 31L * all + stands(one, group);
+                    break;
+                }
+                at = group.getParent();
+            }
+        }
+        return all;
+    }
+
+    private long stands(long hash, @NonNull View view) {
+        if (view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0f) return 31L * hash;
+        long h = 31L * hash + Float.floatToIntBits(view.getAlpha());
+        h = 31L * (31L * h + view.getLeft()) + view.getTop();
+        h = 31L * (31L * h + view.getRight()) + view.getBottom();
+        android.graphics.Matrix own = view.getMatrix();
+        if (!own.isIdentity()) {
+            own.getValues(mMatrixValues);
+            for (float value : mMatrixValues) h = 31L * h + Float.floatToIntBits(value);
+        }
+        if (view.getClipBounds(mClip)) h = 31L * h + mClip.hashCode();
+        if (outlineBox(view)) h = 31L * h + mClip.hashCode();
+        return h;
     }
 }

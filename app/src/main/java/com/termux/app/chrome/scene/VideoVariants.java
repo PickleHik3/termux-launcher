@@ -7,6 +7,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.json.JSONException;
@@ -60,11 +61,6 @@ public final class VideoVariants {
         /** The one-line description of the source ({@link VideoHint#describe}). */
         @NonNull public final String hint;
 
-        public State(@NonNull String name, float fps, boolean gif, @NonNull boolean[] ready,
-                     @NonNull long[] sizeBytes, boolean hasOriginal, @NonNull String hint) {
-            this(name, fps, gif, true, ready, sizeBytes, hasOriginal, hint);
-        }
-
         public State(@NonNull String name, float fps, boolean gif, boolean animated, @NonNull boolean[] ready,
                      @NonNull long[] sizeBytes, boolean hasOriginal, @NonNull String hint) {
             this.name = name;
@@ -77,27 +73,6 @@ public final class VideoVariants {
             this.hint = hint;
         }
 
-        public boolean isReady(int rateHz) {
-            int i = VideoVariantRules.rateIndex(rateHz);
-            return i >= 0 && i < ready.length && ready[i];
-        }
-
-        public long sizeFor(int rateHz) {
-            int i = VideoVariantRules.rateIndex(rateHz);
-            return i >= 0 && i < sizeBytes.length ? sizeBytes[i] : 0L;
-        }
-
-        /** Rates the picker offers for this clip. */
-        @NonNull
-        public int[] availableRates() {
-            return VideoVariantRules.availableRates(fps);
-        }
-
-        /** True when choosing this rate starts an encode (available, not ready, and wants one). */
-        public boolean wantsPrepare(int rateHz) {
-            if (gif && !animated) return false;
-            return VideoVariantRules.needsEncode(fps, gif, rateHz) && !isReady(rateHz);
-        }
     }
 
     /** Outcome of {@link #prepare}: ok with the file, or an error line for the user. */
@@ -175,33 +150,23 @@ public final class VideoVariants {
     public static Result prepare(@NonNull Context context, int rateHz, @Nullable Progress progress,
                                  @NonNull AtomicBoolean cancel) {
         Context app = context.getApplicationContext();
-        if (!acquire(cancel)) return new Result(false, null, "Cancelled.");
+        if (!acquire(cancel)) return new Result(false, null, app.getString(R.string.video_variant_cancelled));
         try {
             File dir = VideoImport.dir(app);
             cleanTmp(dir);
             Meta meta = Meta.read(dir);
-            if (meta == null) return new Result(false, null, "No video is stored.");
+            if (meta == null) return new Result(false, null, app.getString(R.string.video_variant_none));
             File target = new File(dir, VideoVariantRules.variantFileName(rateHz));
             if (!VideoVariantRules.isAvailable(meta.fps, rateHz)) return new Result(true, findOriginal(dir), null);
             if (target.isFile() && target.length() > 0L) return new Result(true, target, null);
             if (meta.gif && !meta.animated) return new Result(true, findOriginal(dir), null);
-            if (findOriginal(dir) == null) return new Result(false, null, "The original video is gone.");
+            if (findOriginal(dir) == null) return new Result(false, null, app.getString(R.string.video_variant_no_original));
             boolean made = makeVariant(app, dir, meta, rateHz,
                 progress == null ? null : progress::onProgress, cancel);
-            if (cancel.get()) return new Result(false, null, "Cancelled.");
-            if (!made) return new Result(false, null, "Could not prepare the " + rateHz + " fps version.");
+            if (cancel.get()) return new Result(false, null, app.getString(R.string.video_variant_cancelled));
+            if (!made) return new Result(false, null, app.getString(R.string.video_variant_failed, rateHz));
             finishRound(app, dir, meta);
             return new Result(true, target, null);
-        } finally {
-            LOCK.unlock();
-        }
-    }
-
-    /** Removes everything in the video folder (a new import or Back to photo). */
-    public static void deleteAll(@NonNull Context context) {
-        if (!acquire(null)) return;
-        try {
-            deleteAllLocked(VideoImport.dir(context.getApplicationContext()));
         } finally {
             LOCK.unlock();
         }

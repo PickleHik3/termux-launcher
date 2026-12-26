@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The terminal's More menu as rows for the shared bottom sheet ({@link HomeActionsSheet}): the
+ * The terminal's More menu as rows for its bottom sheet ({@link ActionSheet}): the
  * session's actions in the first group, the launcher's in the second.
  */
 public final class TerminalActionsSheet {
@@ -28,7 +28,7 @@ public final class TerminalActionsSheet {
         KILL_PROCESS(0, R.string.action_kill_process, R.drawable.ic_symbol_stop),
         APPEARANCE(1, R.string.home_hold_menu_edit, R.drawable.ic_symbol_palette),
         /** Opens the wallpaper picker, with or without a Home page. */
-        SET_WALLPAPER(1, R.string.home_actions_wallpaper, R.drawable.ic_symbol_wallpaper),
+        SET_WALLPAPER(1, R.string.terminal_actions_wallpaper, R.drawable.ic_symbol_wallpaper),
         /** Shows or hides the wallpaper behind the terminal. */
         SHOW_WALLPAPER(1, R.string.action_enable_background_image,
             R.drawable.ic_ed_show_wallpaper),
@@ -51,18 +51,9 @@ public final class TerminalActionsSheet {
             return this == SET_WALLPAPER ? EditorDoor.TERMINAL_SHEET_WALLPAPER : null;
         }
 
-        /** Whether the row opens the Appearance editor, which waits for the sheet to slide away. */
+        /** Whether the row opens edit mode, which waits for the sheet to slide away. */
         public boolean opensEditor() {
             return this == APPEARANCE || this == SET_WALLPAPER;
-        }
-
-        /**
-         * Whether tapping the row starts loading the wallpaper picker while the sheet slides
-         * away ({@link HomeActionsSheetPolicy#preparesWallpaper}).
-         */
-        public boolean preparesWallpaper() {
-            EditorDoor door = door();
-            return door != null && door.opensWallpaperPicker();
         }
     }
 
@@ -88,7 +79,7 @@ public final class TerminalActionsSheet {
             } else {
                 label = context.getString(action.label);
             }
-            rows.add(new ActionSheetRow(action, label, action.icon, false, action.group,
+            rows.add(new ActionSheetRow(action, label, action.icon, action.group,
                 action.opensEditor()));
         }
         return rows;

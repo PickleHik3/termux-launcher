@@ -34,6 +34,13 @@ public final class DockGroup {
         return new DockGroup(line, first, Math.abs(lineA - lineB) + 1, Math.abs(cellA - cellB) + 1);
     }
 
+    /** The smallest group that covers this one and {@code other}. */
+    @NonNull
+    public DockGroup spanning(@NonNull DockGroup other) {
+        return between(Math.min(mLine, other.mLine), Math.min(mFirst, other.mFirst),
+            Math.max(bottom(), other.bottom()) - 1, Math.max(end(), other.end()) - 1);
+    }
+
     /** The first line of the row it covers. */
     public int line() {
         return mLine;

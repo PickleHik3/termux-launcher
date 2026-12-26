@@ -16,6 +16,24 @@ The rail (the Dock down a side in landscape) is a grid too, built this round (th
 2026-12-10): the layout's rows turn into columns down the side, so an edit shows in landscape as in
 portrait. Only then does the fixed-rows code go entirely.
 
+## New installs from 2026-12-25
+
+The sets below are what every install that already has them keeps: a Dock never edited is worked out
+from code at each start, so the sets an install adopted are remembered (`terl_dock_sets`, 1 for these
+and 2 for the new ones; `DockShippedLayouts.adoptedSets`). A new install takes set 2, the developer's
+pick of a tiling desktop's bar ("tools always"):
+
+| Set 2 | Dock |
+|---|---|
+| Every Use as, Home | as below |
+| Workspace | Row 1, keyboard down only: Pinned apps (not in Terminal only). Row 2, always: one group in the middle of New terminal, Float, Overview, Navigation, Search, Keyboard |
+| Linux apps | The same, with Mouse mode in Float's place |
+| Status, at the top | The place and marks on one plate at the start; CPU, Memory and Battery on one at the end; nothing between them |
+
+The A–Z strip and the Trackpad button are in no new starting Dock; both can still be added. A new
+install's Dock floats, and its panes stand 8 dp apart with 14 dp corners. Its first Home page has the
+date, the weather (a clock while the location is not allowed) and a floating terminal (`FirstHome`).
+
 ## Three sets
 
 The set follows **Use as** (asked on the welcome sheet's first page, kept in Settings › General ›
@@ -28,11 +46,11 @@ Launcher). Grid of 10 cells; the numbers are cells.
 | Home screen | Linux apps | New window 1, Mouse mode 1, Pinned apps 5, the tool pill 3 |
 | Terminal only | Terminal (Workspace) | Place 2, Window marks 4, New window 1, the tool pill 3 |
 | Terminal only | Linux apps | Place 2, Window marks 3, New window 1, Mouse mode 1, the tool pill 3 |
-| Terminal Home screen | Terminal and Linux apps | Row 1: Pinned apps 10. Row 2: the A–Z strip 10. Row 3: one group in the middle of Search, Keyboard, Mouse mode (2026-12-13); status as Home screen's |
+| Terminal first | Terminal and Linux apps | Row 1: Pinned apps 10. Row 2: the A–Z strip 10. Row 3: one group in the middle of Search, Keyboard, Mouse mode (2026-12-13); status as Home screen's |
 
 - No All apps button (swipe up opens all apps on Home). The A–Z strip ships only in Terminal Home
   screen's Workspaces.
-- Terminal Home screen is Home screen opening on Workspace 1: choosing it sets Start in to
+- Terminal first is Home screen opening on Workspace 1: choosing it sets Start in to
   Workspace, and Home screen sets it back to Home.
 - Linux apps ship as their own layout in every set, not linked to Terminal. Terminals lose Mouse mode.
 - No key rows ship.

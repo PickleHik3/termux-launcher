@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pane_controls_edit_widgets">Editar widgets</string>
+    <string name="pane_controls_add_page">Adicionar página</string>
+    <string name="app_drawer_corner_edit">Editar</string>
+    <string name="app_drawer_corner_done">Concluído</string>
+    <string name="app_drawer_corner_reset_order">Redefinir ordem</string>
+    <string name="app_drawer_corner_grid_size">Tamanho da grade</string>
+    <string name="pane_controls_wallpaper_style">Aparência</string>
+    <string name="pane_controls_open_settings">Abrir configurações</string>
+    <string name="pane_controls_turn_display_on">Ligar o display</string>
+    <string name="pane_controls_turn_display_off">Desligar o display</string>
+    <string name="pane_controls_help">Ajuda</string>
+</resources>

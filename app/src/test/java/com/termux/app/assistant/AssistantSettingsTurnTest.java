@@ -364,17 +364,17 @@ public class AssistantSettingsTurnTest {
 
     @Test
     public void aSettingsIdInShownTextIsItsTitle() {
-        AssistantSettingsTurn.Shortlist list = AssistantSettingsTurn.lookup(registry, "show the weather");
-        assertNotNull(list.find("status.weather"));
+        AssistantSettingsTurn.Shortlist list = AssistantSettingsTurn.lookup(registry, "stop the keyboard vibrating");
+        assertNotNull(list.find("keyboard.haptics"));
         String said = AssistantSettingsTurn.titled(list,
-            "Do you want to turn on or off `status.weather`? Or status.weather, or cutout.inset.");
-        assertFalse(said, said.contains("status.weather"));
-        assertTrue(said, said.startsWith("Do you want to turn on or off Weather in the status bar? Or "));
+            "Do you want to turn on or off `keyboard.haptics`? Or keyboard.haptics, or cutout.inset.");
+        assertFalse(said, said.contains("keyboard.haptics"));
+        assertTrue(said, said.startsWith("Do you want to turn on or off Vibrate on keypress? Or "));
         long chat = store.createChat(1);
         transport.script = (body, sink) -> sink.onEvent(FeatureRequest.Event.text(
-            "Do you want to turn on or off `status.weather`?"));
-        engine.send(chat, "show the weather");
-        assertEquals("Do you want to turn on or off Weather in the status bar?",
+            "Do you want to turn on or off `keyboard.haptics`?"));
+        engine.send(chat, "stop the keyboard vibrating");
+        assertEquals("Do you want to turn on or off Vibrate on keypress?",
             store.messages(chat).get(1).text);
     }
 

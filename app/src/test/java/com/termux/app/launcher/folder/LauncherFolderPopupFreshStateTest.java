@@ -11,7 +11,7 @@ import org.junit.Test;
 
 public class LauncherFolderPopupFreshStateTest {
     @Test public void popupActionsRetainIdsAndResolveLatestFolderBeforeMutation() throws Exception {
-        String source = read("app/src/main/java/com/termux/app/SuggestionBarView.java");
+        String source = read("app/src/main/java/com/termux/app/launcher/AppShelf.java");
         int contextStart = source.indexOf("private static final class AppMenuContext");
         int contextEnd = source.indexOf("private static final class", contextStart + 1);
         String context = source.substring(contextStart, contextEnd);

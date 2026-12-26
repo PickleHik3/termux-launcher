@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.LooperMode;
 
 import static org.junit.Assert.assertEquals;
@@ -62,6 +63,27 @@ public class AzScrubRowViewTest {
         assertTrue(lastSelection[0] >= 1);
     }
 
+    /** Review, 12-25: letters scrolled out of a side Dock lay unseen over the keyboard and took its taps. */
+    @Test
+    public void lettersCutAwayTakeNoTouch() {
+        AzScrubRowView view = layoutRow(48, 0);
+        int[] scrubs = {0};
+        view.setScrubCallback(new AzScrubRowView.ScrubCallback() {
+            @Override
+            public void onScrub(char letter, int selectionIndex, float touchX, float touchY, float rawX, float rawY, long eventTimeMs, AzScrubRowView.GesturePhase phase) {
+                scrubs[0]++;
+            }
+
+            @Override
+            public void onCancel() {}
+        });
+        view.setClipBounds(new android.graphics.Rect(0, 0, view.getWidth(), 20));
+        assertFalse(view.dispatchTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_DOWN, 40f, 30f, 0)));
+        assertEquals(0, scrubs[0]);
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_DOWN, 40f, 10f, 0)));
+        assertEquals(1, scrubs[0]);
+    }
+
     /**
      * The Dock stands its letters row over the A-Z item's cells by the row's translation; a finger
      * on the letters used to zero it, dropping them onto the row below until the Dock placed again.
@@ -82,6 +104,29 @@ public class AzScrubRowViewTest {
         assertEquals(-120f, view.getTranslationY(), 0f);
         view.onTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_UP, 100f, 24f, 0));
         assertEquals(-120f, view.getTranslationY(), 0f);
+    }
+
+    /** The letters drew over the floating keyboard's keys, at rest and for good after a scrub. */
+    @Test
+    public void theLettersStayUnderWhatTheirHostStandsOverThem() {
+        AzScrubRowView view = layoutRow(48, 0);
+        view.setScrubCallback(new AzScrubRowView.ScrubCallback() {
+            @Override
+            public void onScrub(char letter, int selectionIndex, float touchX, float touchY, float rawX, float rawY, long eventTimeMs, AzScrubRowView.GesturePhase phase) {}
+
+            @Override
+            public void onCancel() {}
+        });
+        android.widget.FrameLayout host = new android.widget.FrameLayout(RuntimeEnvironment.application);
+        android.view.View over = new android.view.View(RuntimeEnvironment.application);
+        host.addView(view);
+        host.addView(over);
+        assertEquals(over.getZ(), view.getZ(), 0f);
+
+        view.onTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_DOWN, 100f, 24f, 0));
+        view.onTouchEvent(MotionEvent.obtain(0, 20, MotionEvent.ACTION_UP, 100f, 24f, 0));
+        assertEquals(over.getZ(), view.getZ(), 0f);
+        assertEquals(1, host.indexOfChild(over));
     }
 
     @Test
@@ -383,6 +428,23 @@ public class AzScrubRowViewTest {
         // The glass is inside the column's own width.
         assertTrue(first.glassBoundsRaw.left >= 0f);
         assertTrue(first.glassBoundsRaw.right <= 58f);
+    }
+
+    /** The apps open level with the held letter on either side, though it is lifted off the bar. */
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-420dpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // the letters' real widths are what the bar cuts
+    public void aHeldLettersCentreIsFoundOnEitherSide() {
+        for (Edge edge : new Edge[] {Edge.LEFT, Edge.RIGHT}) {
+            AzScrubRowView column = layoutColumn(edge, 76, 1375);
+            column.setInteractionMode(AzScrubRowView.InteractionMode.WAVE_TRACK);
+            char[] letter = {0};
+            column.setScrubCallback(recordLetter(letter));
+            column.onTouchEvent(MotionEvent.obtain(0, 10, MotionEvent.ACTION_DOWN, 38f, 459f, 0));
+            android.graphics.PointF centre = new android.graphics.PointF();
+            assertTrue(edge.name(), column.getLetterCentreOnScreen(letter[0], centre));
+            assertEquals(edge.name(), 459f, centre.y, 1375f / 26f);
+        }
     }
 
     /** A bottom bar is the canonical frame, so it hands the activity its raw touch point as-is. */

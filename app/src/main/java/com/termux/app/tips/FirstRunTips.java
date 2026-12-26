@@ -33,6 +33,11 @@ public final class FirstRunTips {
         /** Whether there is more than one mark to slide between. */
         boolean canSlide();
 
+        /** Whether to offer to be the phone's home app ({@link HomeAppOffer}). */
+        default boolean homeAppDue() {
+            return false;
+        }
+
         /** Whether the window in front is full screen. */
         default boolean fullScreenInFront() {
             return false;
@@ -88,10 +93,11 @@ public final class FirstRunTips {
     public void refresh() {
         TipsDone done = TipsDone.parse(mStore.read());
         boolean canSlide = mSurface.canSlide();
+        boolean homeAppDue = mSurface.homeAppDue();
         boolean home = mSurface.homeInFront() && !mSurface.aiPageInFront();
         boolean busy = mSurface.busy();
         // A layer a gesture opened holds the screen: look again once it has closed.
-        if (home && busy && done.anyLeft(canSlide)) mSurface.refreshSoon();
+        if (home && busy && done.anyLeft(canSlide, homeAppDue)) mSurface.refreshSoon();
         boolean fullScreen = mSurface.fullScreenInFront();
         boolean navigating = mSurface.navigating();
         // A situation's hint is shown once: when its situation ends it is gone for good.
@@ -101,7 +107,7 @@ public final class FirstRunTips {
             mStore.write(done.format());
         }
         Tip situational = done.situational(fullScreen, navigating);
-        Tip next = situational != null ? situational : done.next(home, busy, canSlide);
+        Tip next = situational != null ? situational : done.next(home, busy, canSlide, homeAppDue);
         if (next == mShown && (next == null || mSurface.showing())) return;
         mShown = next;
         if (next == null) mSurface.hide();
@@ -120,6 +126,21 @@ public final class FirstRunTips {
         if (done.has(tip)) return;
         mStore.write(done.with(tip).format());
         refresh();
+    }
+
+    /** How many taps a swipe would have done before the swipe is named. */
+    static final int TAPS_BEFORE_SWIPE = 3;
+    private int mSwipeableTaps;
+
+    /**
+     * A tap on a Workspace's number did what a swipe on the Dock does. Whether to say so now: after a few
+     * such taps, once, and never to someone who has swiped ({@link #onGesture} with {@link Tip#DOCK_SWIPE}).
+     */
+    public boolean onSwipeableTap() {
+        if (TipsDone.parse(mStore.read()).has(Tip.DOCK_SWIPE) || ++mSwipeableTaps < TAPS_BEFORE_SWIPE) return false;
+        mSwipeableTaps = 0;
+        onGesture(Tip.DOCK_SWIPE);
+        return true;
     }
 
     /** The × on the card: the hint on screen is gone for good. */

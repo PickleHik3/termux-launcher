@@ -71,6 +71,17 @@ public class DockEditorLookTest {
         }
     }
 
+    /** Beside its label or under it, a segment ends where its row does, as the rows around it do. */
+    @Test
+    public void aSegmentsLastChipEndsWhereItsRowDoes() {
+        for (int width : new int[] {4000, 340}) {
+            LabelRow row = showsRow(width);
+            row.layout(0, 0, row.getMeasuredWidth(), row.getMeasuredHeight());
+            LinearLayout controls = (LinearLayout) row.getChildAt(1);
+            assertEquals(width, controls.getLeft() + controls.getChildAt(3).getRight());
+        }
+    }
+
     @Test
     public void aSegmentTooWideBesideItsLabelStandsUnderIt() {
         assertFalse("a phone card's width: the chips go under the label", showsRow(340).oneRow());

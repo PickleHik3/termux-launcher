@@ -515,6 +515,11 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
         GhosttyNative.nativeKittySetup(mHandle, KittyImageStore.MAX_STORED_BYTES, tempDir);
     }
 
+    /** Delete every image the terminal holds and take no more; for a pane whose process has ended. */
+    void dropImages() {
+        if (mHandle != 0) GhosttyNative.nativeKittySetup(mHandle, 0, null);
+    }
+
     /** The directory {@code t=t} files may come from ({@link KittyGraphicsProtocol#protocolTempRoot()}), or null. */
     static byte[] protocolTempDir() {
         String root = KittyGraphicsProtocol.protocolTempRoot();

@@ -12,22 +12,16 @@ import com.termux.app.place.layout.LayoutsJson;
 import org.junit.Test;
 
 /**
- * Home's status bar is hidden on a new install and shown on every install that predates it: an
- * absent key still reads shown, and what the appearance reset folds is a new install's.
+ * Home's status bar is stored hidden on a new install, and what the appearance reset folds is a
+ * new install's: a release from before 2.0 brought back finds what it would have written.
  */
 public class NewInstallHomeStatusTest {
 
-    @Test public void anAbsentKeyStillReadsShownForEveryKind() {
-        for (PageKind kind : PageKind.values()) {
-            assertTrue(kind.name(), PlaceLayoutStore.kindShowsByDefault(kind, Element.STATUS));
-        }
-    }
-
     @Test public void aNewInstallWritesHomesStatusHiddenInBothOrientationsAndNothingElse() {
-        String[] keys = PlaceLayoutStore.newInstallHiddenHomeStatusKeys();
+        String[] keys = PlaceLayoutUpgrade.newInstallHiddenHomeStatusKeys();
         assertEquals(PlaceOrientation.values().length, keys.length);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            String key = PlaceLayoutStore.kindKey(PageKind.HOME, orientation, Element.STATUS);
+            String key = LayoutKeys.kindKey(PageKind.HOME, orientation, Element.STATUS);
             boolean held = false;
             for (String k : keys) held |= k.equals(key);
             assertTrue(key, held);

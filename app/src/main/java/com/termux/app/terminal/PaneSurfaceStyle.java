@@ -113,8 +113,6 @@ public interface PaneSurfaceStyle {
      */
     default boolean paneOpeningLine() { return false; }
 
-    /** Whether an attention border may pulse: false under Lazy mode and reduced motion (a static glow). */
-    default boolean paneAttentionPulses() { return true; }
     /** True while {@link #paneGlassRim} would answer, so a re-dress asks for a drawable only then. */
     default boolean paneGlassRimWanted() { return false; }
 
@@ -185,8 +183,8 @@ public interface PaneSurfaceStyle {
     @Nullable default com.termux.app.chrome.LookGlassStyle lookGlass() { return null; }
 
     /**
-     * The style a Home float is dressed with: this one, except under Trmx, where a float looks like
-     * a Workspace pane ({@link HomeFloatStyle}).
+     * The style a Home float is dressed with: the app's gives a Workspace pane's
+     * ({@link HomeFloatStyle}), any other this one.
      */
     @NonNull default PaneSurfaceStyle forHomeFloat() { return this; }
 }

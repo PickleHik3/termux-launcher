@@ -1,8 +1,6 @@
 package com.termux.app.controlbar.dock.editor;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
@@ -17,14 +15,10 @@ import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
-import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.controlbar.dock.edit.DockLayoutSink;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
-import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.launcher.model.PinnedAppItem;
-import com.termux.app.launcher.model.PinnedItem;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.util.ArrayList;
@@ -89,12 +83,22 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull @Override public DockEditSession.Sink sink() { return new DockLayoutSink(mStore); }
     @NonNull @Override public DockLayoutKind frontKind() { return mFrontKind.get(); }
     @Override public boolean typing() { return mTyping.getAsBoolean(); }
-    @Override public int dockInk() { return mDockInk.getAsInt(); }
+    public int dockInk() { return mDockInk.getAsInt(); }
 
-    @Override
-    public void copyText(@NonNull String text) {
-        ClipboardManager clipboard = (ClipboardManager) mActivity.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", text));
+    /** Cuts the Dock's own glass at a corner radius, for a tile so far in from the list's left edge. */
+    public interface DockGlass {
+        @Nullable android.graphics.drawable.Drawable cut(float radiusPx, @NonNull java.util.function.IntSupplier leftPx);
+    }
+
+    @Nullable private DockGlass mDockGlass;
+
+    public void setDockGlass(@Nullable DockGlass glass) {
+        mDockGlass = glass;
+    }
+
+    @Nullable
+    android.graphics.drawable.Drawable dockGlass(float radiusPx, @NonNull java.util.function.IntSupplier leftPx) {
+        return mDockGlass == null ? null : mDockGlass.cut(radiusPx, leftPx);
     }
 
     @Override
@@ -181,19 +185,6 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
 
     @NonNull
     @Override
-    public List<App> pinnedApps() {
-        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(mActivity);
-        List<App> out = new ArrayList<>();
-        for (PinnedItem item : LauncherConfigRepository.getInstance(mActivity).loadPinnedItems()) {
-            if (!(item instanceof PinnedAppItem)) continue;
-            LauncherAppEntry entry = provider.findByRef(((PinnedAppItem) item).appRef);
-            if (entry != null) out.add(app(entry));
-        }
-        return out;
-    }
-
-    @NonNull
-    @Override
     public List<App> allApps() {
         List<App> out = new ArrayList<>();
         for (LauncherAppEntry entry : LauncherAppDataProvider.getInstance(mActivity).getAllApps()) out.add(app(entry));
@@ -221,11 +212,6 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         mSearchFocus = owner;
     }
 
-    /** A search field asks for the system keyboard (the field), or gives it back (null). */
-    public void searchFocus(@Nullable android.view.View editor) {
-        mSearchFocus.accept(editor);
-    }
-
     @Override
     public void fieldFocus(@NonNull android.view.View field, boolean focused) {
         if (focused) {
@@ -238,10 +224,5 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         mActivity.getWindow().getDecorView().post(() -> {
             if (!(window.findFocus() instanceof android.widget.EditText)) mSearchFocus.accept(null);
         });
-    }
-
-    @Override
-    public boolean systemImeOwned() {
-        return mSystemImeOwned.getAsBoolean();
     }
 }

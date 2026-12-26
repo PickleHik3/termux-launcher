@@ -25,6 +25,9 @@ import androidx.annotation.VisibleForTesting;
 public final class LiveGlassEffect {
 
     private static final int KEY_SIZE = 7;
+    /** The screen effect's curve ({@link ScreenCurve}), in the surface's own px. */
+    private float mCurveBend;
+    @NonNull private final float[] mCurveRect = new float[4];
 
     private final float mDensity;
     @Nullable private GlassRefraction.Program mProgram;
@@ -40,6 +43,14 @@ public final class LiveGlassEffect {
     /** The density the program was made for; a surface on another density makes a new one. */
     public float density() {
         return mDensity;
+    }
+
+    /** Curves the picture as {@link ScreenCurve} says; the next {@link #effect} is made with it. */
+    public void setCurve(float bend, @NonNull float[] rect) {
+        if (bend == mCurveBend && (bend == 0f || java.util.Arrays.equals(rect, mCurveRect))) return;
+        mCurveBend = bend;
+        System.arraycopy(rect, 0, mCurveRect, 0, 4);
+        forget();
     }
 
     /**
@@ -78,6 +89,8 @@ public final class LiveGlassEffect {
         program.setShiftReach(heldReachPx(margin));
         program.setLook(look);
         program.setPose(pose);
+        program.setCurve(mCurveBend, mCurveRect[0] + margin, mCurveRect[1] + margin,
+            mCurveRect[2] + margin, mCurveRect[3] + margin);
         mEffect = program.effect();
         mKeyLook = look;
         writeKey(mKey, width, height, margin, radiusPx, pose.tiltX, pose.tiltY, pose.scale);

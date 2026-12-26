@@ -118,7 +118,8 @@ end
 
 if status is-interactive
     function fish_greeting
-        command clear
+        # A login shell opens under the welcome message: leave it on the screen.
+        status is-login; or command clear
         __move_cursor_to_bottom
     end
 end

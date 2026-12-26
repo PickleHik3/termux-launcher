@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_clocks_zone1_label">Zweite Uhr</string>
+    <string name="bw_clocks_zone2_label">Dritte Uhr</string>
+    <string name="bw_clocks_today">Heute</string>
+    <string name="bw_clocks_offset_tomorrow">%1$s morgen</string>
+    <string name="bw_clocks_offset_yesterday">%1$s gestern</string>
+    <string name="bw_clocks_description">Uhr, %1$s, %2$s</string>
+    <string name="bw_clocks_description_time">Uhr, %1$s</string>
+    <string name="bw_clock_face">Zifferblatt</string>
+    <string name="bw_clock_face_analog">Analog</string>
+    <string name="bw_clock_face_bauhaus">Bauhaus</string>
+    <string name="bw_clock_face_numerals">Ziffern</string>
+    <string name="bw_clock_weight">Stärke</string>
+    <string name="bw_clock_weight_thin">Dünn</string>
+    <string name="bw_clock_weight_medium">Mittel</string>
+    <string name="bw_clock_seconds">Sekunden zeigen</string>
+    <string name="bw_clock_show_date">Datum zeigen</string>
+    <string name="bw_clock_show_alarm">Nächsten Wecker zeigen</string>
+    <string name="bw_clock_24_hour">24-Stunden-Format</string>
+    <string name="bw_clock_zones">Zeitzonen</string>
+    <string name="bw_clock_zones_none">Keine</string>
+    <string name="bw_clock_zone_hint">Stadt oder Zeitzone</string>
+    <string name="bw_clock_zones_summary">Weitere Uhren zum Widget hinzufügen</string>
+    <string name="bw_clock_seconds_summary">Zeigt Sekunden auf der Uhr</string>
+    <string name="bw_clock_show_date_summary">Zeigt das Datum unter der Uhrzeit</string>
+    <string name="bw_clock_show_alarm_summary">Zeigt deinen nächsten Wecker unter dem Datum</string>
+    <string name="bw_clock_24_hour_summary">Stunden von 0\u201323 statt AM/PM</string>
+    <string name="bw_clock_settings_subtitle">Passe Aussehen und Verhalten der Uhr auf deinem Startbildschirm an</string>
+    <string name="bw_clock_zone_clear">Löschen</string>
+    <string name="bw_clock_alarm">Wecker %1$s</string>
+</resources>

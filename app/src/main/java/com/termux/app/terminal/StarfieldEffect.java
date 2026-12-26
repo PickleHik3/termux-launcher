@@ -11,20 +11,15 @@ import androidx.annotation.RequiresApi;
 import com.termux.shared.logger.Logger;
 
 /**
- * The Starfield pane look (API 33+): stars at three depths drawn over a pane's glass as its
- * render effect, under the terminal's text, which is a sibling drawn above the glass. The same
- * function as the bundled Starfield wallpaper ({@code assets/shaders/scenes/starfield/image.glsl}),
- * its layer table taken from {@link StarfieldSky}; where each layer is read follows
- * {@link StarfieldSky#layerPoint}.
+ * The Starfield pane look (API 33+): stars at three depths in a pane's glass, under the terminal's
+ * text, as the pane's render effect. The pane's content is text over nothing, so the stars go
+ * wherever the text leaves the glass showing: light laid over it, with a faint night under them.
+ * The same function as the bundled Starfield wallpaper
+ * ({@code assets/shaders/scenes/starfield/image.glsl}), its layer table taken from
+ * {@link StarfieldSky}; where each layer is read follows {@link StarfieldSky#layerPoint}.
  *
- * <p>Over the Starfield wallpaper the glass it is drawn on already holds the wallpaper's stars,
- * blurred; the glass takes that light off the wallpaper frame it samples
- * ({@link StarfieldSky#starlight}, told through {@link StarlessGlass}), before its own rim, tint,
- * veil and grain go over it, so the far and mid layers are drawn once, sharp, the wallpaper's
- * near layer not at all (spec decision 8), and the slab keeps its rim. Only the stored wallpaper
- * frame is ever made starless: a glass showing Live blur's picture
- * ({@link StarlessGlass#showsLivePicture}) leaves the one sky and is drawn as over any other
- * wallpaper.
+ * <p>Over the Starfield wallpaper the far and mid layers sit where the wallpaper draws them (spec
+ * decision 8): sharp over that sky's own blurred light in the glass.
  *
  * <p>Nothing here moves on its own: {@link RetroEffectBinder} wraps a new effect only when the
  * pane's place, the window's size or the wallpaper's pan moved, so a pane at rest draws nothing.
@@ -32,6 +27,9 @@ import com.termux.shared.logger.Logger;
 public final class StarfieldEffect {
 
     private static final String LOG_TAG = "StarfieldEffect";
+
+    /** The sky's fade where the pane's ground goes on past it ({@link RetroUniforms#runsPast}). */
+    private static final float FADE_DP = 32f;
 
     private static String f(float v) {
         return Float.toString(v);
@@ -57,6 +55,13 @@ public final class StarfieldEffect {
         // The wallpaper's pan (tlViewOffset) in screens, and 1 over the Starfield wallpaper.
         + "uniform float2 uPan;\n"
         + "uniform float uOneSky;\n"
+        // The pane's card, its corners' radius, and how much of the look is drawn.
+        + "uniform float4 uCard;\n"
+        + "uniform float uRadius;\n"
+        + "uniform float uAmount;\n"
+        // How far in from the left, the top, the right and the bottom the sky fades out, in px; 0
+        // for an edge it is cut at.
+        + "uniform float4 uFade;\n"
         // Dave Hoskins' hash without sine (MIT), as the wallpaper's.
         + "float hash21(float2 p) {\n"
         + "    float3 p3 = fract(float3(p.xyx) * 0.1031);\n"
@@ -100,52 +105,41 @@ public final class StarfieldEffect {
         + "    float2 view = uPan * float2(uRoot.x / hgt, -1.0);\n"
         + "    float3 sky = mix(" + rgb(StarfieldSky.SKY_BOTTOM) + ", " + rgb(StarfieldSky.SKY_TOP)
         + ", q.y);\n"
-        // Over the Starfield the glass is that sky, its own stars already taken off the frame it
-        // sampled (StarlessGlass); in the pane's own sky a faint night goes over it.
-        + "    float3 g = float3(c.rgb);\n"
-        + "    float3 col = mix(g, sky * a, " + f(StarfieldSky.NIGHT_TINT) + " * (1.0 - uOneSky));\n"
         + "    float3 s = float3(0.0);\n"
         + layerLine(StarfieldSky.FAR, StarfieldSky.FAR.inWallpaperSky ? "uOneSky" : "0.0")
         + layerLine(StarfieldSky.MID, StarfieldSky.MID.inWallpaperSky ? "uOneSky" : "0.0")
         + layerLine(StarfieldSky.NEAR, StarfieldSky.NEAR.inWallpaperSky ? "uOneSky" : "0.0")
-        // Only where the glass is: its corners stay cut.
-        + "    col = clamp(col + s * a, 0.0, a);\n"
-        + "    return half4(half3(col), c.a);\n"
+        + "    float4 from = float4(p - uCard.xy, uCard.zw - p);\n"
+        + "    float4 in4 = mix(float4(1.0), smoothstep(float4(0.0), max(uFade, float4(1.0)), from),\n"
+        + "        step(float4(0.5), uFade));\n"
+        + "    float shown = in4.x * in4.y * in4.z * in4.w;\n"
+        // Under the text: what it leaves of the glass takes the night (in the pane's own sky) and
+        // the stars' light.
+        + "    float open = (1.0 - a) * shown;\n"
+        + "    float night = " + f(StarfieldSky.NIGHT_TINT) + " * min(uAmount, 1.0) * (1.0 - uOneSky) * open;\n"
+        + "    float3 col = clamp(float3(c.rgb) + sky * night + s * uAmount * open, 0.0, 1.0);\n"
+        + "    a = max(a + night, max(col.r, max(col.g, col.b)));\n"
+        // The card's own corners: a view's outline clip does not reach its render effect.
+        + "    float2 h = (uCard.zw - uCard.xy) * 0.5;\n"
+        + "    float2 d = abs(p - uCard.xy - h) - (h - uRadius);\n"
+        + "    float edge = length(max(d, float2(0.0))) + min(max(d.x, d.y), 0.0) - uRadius;\n"
+        + "    return half4(half3(col), half(a)) * half(clamp(0.5 - edge, 0.0, 1.0));\n"
         + "}\n";
-
-    /**
-     * A glass the Starfield is drawn over that samples the wallpaper itself: told whether the
-     * one sky is on, so it takes the wallpaper's starlight off what it samples, under its own
-     * rim and dressing ({@link StarfieldSky#starlight}).
-     */
-    public interface StarlessGlass {
-        void setStarlessSky(boolean on);
-
-        /**
-         * Whether the glass shows Live blur's picture of what is beneath it rather than the
-         * stored wallpaper frame. That picture holds more than the wallpaper (pages, panes,
-         * widgets), so the starlight rule never runs on it: such a pane leaves the one sky and
-         * draws its own three layers, as over any other wallpaper (spec decision 9). Read by
-         * {@link RetroEffectBinder} before each frame; a glass whose answer changes between
-         * those reads asks for one more frame.
-         */
-        boolean showsLivePicture();
-    }
 
     /** The compiled program (a {@code RuntimeShader}), kept as Object off API 33. */
     @Nullable private Object mShader;
     private boolean mFailed;
 
     /**
-     * The effect for one pane drawn from {@code place}, or null for none (unsupported phone, or a
-     * shader that failed to compile, which is not tried again).
+     * The effect for one pane drawn from {@code place}, cut to {@code pane}'s card, or null for
+     * none (unsupported phone, or a shader that failed to compile, which is not tried again).
      */
     @Nullable
-    public RenderEffect effectFor(@NonNull StarfieldSky.Place place) {
+    public RenderEffect effectFor(@NonNull StarfieldSky.Place place, @NonNull RetroUniforms pane) {
         if (!PaneRetroEffect.available() || mFailed) return null;
         android.os.Trace.beginSection("Effect.starfield.build");
         try {
-            return Api33.build(this, place);
+            return Api33.build(this, place, pane);
         } catch (RuntimeException e) {
             mFailed = true;
             Logger.logError(LOG_TAG, "starfield shader failed, effect disabled: " + e);
@@ -157,7 +151,8 @@ public final class StarfieldEffect {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private static final class Api33 {
-        static RenderEffect build(@NonNull StarfieldEffect owner, @NonNull StarfieldSky.Place u) {
+        static RenderEffect build(@NonNull StarfieldEffect owner, @NonNull StarfieldSky.Place u,
+                                  @NonNull RetroUniforms pane) {
             if (owner.mShader == null) owner.mShader = new RuntimeShader(AGSL);
             RuntimeShader shader = (RuntimeShader) owner.mShader;
             shader.setFloatUniform("uLoc", u.windowX, u.windowY);
@@ -165,6 +160,12 @@ public final class StarfieldEffect {
             shader.setFloatUniform("uRoot", u.rootWidth, u.rootHeight);
             shader.setFloatUniform("uPan", u.panX, u.panY);
             shader.setFloatUniform("uOneSky", u.oneSky);
+            shader.setFloatUniform("uCard", pane.cardLeft, pane.cardTop, pane.cardRight, pane.cardBottom);
+            shader.setFloatUniform("uRadius", pane.radius);
+            shader.setFloatUniform("uAmount", pane.amount);
+            float fade = FADE_DP * pane.density;
+            shader.setFloatUniform("uFade", pane.openLeft * fade, pane.openTop * fade,
+                pane.openRight * fade, pane.openBottom * fade);
             // The effect keeps the uniforms it was made with; the next write starts a new copy.
             return RenderEffect.createRuntimeShaderEffect(shader, "content");
         }

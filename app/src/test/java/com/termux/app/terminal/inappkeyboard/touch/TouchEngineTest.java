@@ -351,13 +351,6 @@ public class TouchEngineTest {
     }
 
     @Test
-    public void aRetypeOnAKeyThatIsNotANeighbourIsNotATakeBack() {
-        takeBack(0, 0.5f, 0.6f, 8);
-        assertEquals(0, engine.gate().warmUpTakeBacks());
-        assertEquals(0f, grid.model().counts()[8], 0f);
-    }
-
-    @Test
     public void retypingTheSameKeyIsNotATakeBack() {
         takeBack(B, 4.5f, 0.6f, B);
         assertEquals(0, engine.gate().warmUpTakeBacks());

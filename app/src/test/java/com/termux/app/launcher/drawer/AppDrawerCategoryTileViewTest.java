@@ -16,7 +16,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 
-import com.termux.app.SuggestionBarView;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.icon.AsyncIconBinder;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -93,9 +93,9 @@ public class AppDrawerCategoryTileViewTest {
 
     @Test public void smallPreviewsUseTheirOwnPixelSizedCacheEntriesWithoutViewScaling() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SuggestionBarView dock = new SuggestionBarView(activity, null);
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
         AppDrawerCategoryGridMetrics metrics = metrics();
-        AppDrawerCategoryTileView tile = tile(dock, bucket(7), metrics, new int[1]);
+        AppDrawerCategoryTileView tile = tile(shelf, bucket(7), metrics, new int[1]);
 
         assertEquals(android.widget.ImageView.ScaleType.CENTER, tile.icons[3].getScaleType());
         assertTrue(tile.icons[0].getDrawable() instanceof BitmapDrawable);
@@ -109,10 +109,10 @@ public class AppDrawerCategoryTileViewTest {
 
     @Test public void largeIconsLaunchWhileTheClusterCardAndHeadingExpand() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SuggestionBarView dock = new SuggestionBarView(activity, null);
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
         int[] expansions = {0};
         AppDrawerCategoryBucket bucket = bucket(7);
-        AppDrawerCategoryTileView tile = tile(dock, bucket, metrics(), expansions);
+        AppDrawerCategoryTileView tile = tile(shelf, bucket, metrics(), expansions);
         for (int i = 0; i < AppDrawerCategoryTileView.LAUNCH_ICON_COUNT; i++) {
             assertTrue(tile.icons[i].isClickable());
             // A long press on a launch icon reuses the dock's Material app-context popup, with a
@@ -137,8 +137,8 @@ public class AppDrawerCategoryTileViewTest {
 
     @Test public void launchIconsSitAboveTheOpenTargetAndDipOnTheirOwn() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        SuggestionBarView dock = new SuggestionBarView(activity, null);
-        AppDrawerCategoryTileView tile = tile(dock, bucket(7), metrics(), new int[1]);
+        AppShelf shelf = new AppShelf(new android.view.View(activity));
+        AppDrawerCategoryTileView tile = tile(shelf, bucket(7), metrics(), new int[1]);
         assertTrue(tile.indexOfChild(tile.icons[0]) > tile.indexOfChild(tile.expandTarget));
         tile.icons[0].setPressed(true);
         assertTrue(tile.icons[0].getScaleX() < 1f);
@@ -190,14 +190,14 @@ public class AppDrawerCategoryTileViewTest {
         assertNull(tile.expandTarget.getContentDescription());
     }
 
-    private static AppDrawerCategoryTileView tile(SuggestionBarView dock,
+    private static AppDrawerCategoryTileView tile(AppShelf shelf,
         AppDrawerCategoryBucket bucket, AppDrawerCategoryGridMetrics metrics, int[] expansions) {
         AppDrawerCategoryTileView tile = new AppDrawerCategoryTileView(
             RuntimeEnvironment.getApplication());
         tile.setLayoutParams(new ViewGroup.LayoutParams(Math.round(metrics.spanWidthPx),
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        tile.bind(dock, bucket, metrics, (value, source) -> expansions[0]++,
-            AppDrawerAppCellView.ALLOW_CLICKS, null);
+        tile.bind(shelf, bucket, metrics, (value, source) -> expansions[0]++,
+            AppDrawerAppCellView.ALLOW_CLICKS, null, null);
         int width = Math.round(metrics.spanWidthPx);
         tile.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST));

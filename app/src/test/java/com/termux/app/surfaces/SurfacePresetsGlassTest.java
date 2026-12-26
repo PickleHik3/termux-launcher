@@ -67,17 +67,6 @@ public class SurfacePresetsGlassTest {
     }
 
     @Test
-    public void solidStatesTheDefaultsForTheNewKeys() {
-        for (String id : new String[] {"solid"}) {
-            SurfacePresets.Preset preset = preset(id);
-            assertEquals(id, TERMUX_APP.DEFAULT_SURFACE_GLASS_TINT,
-                preset.values.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
-            assertEquals(id, TERMUX_APP.DEFAULT_SURFACE_GLASS_MOTION,
-                preset.values.get(TERMUX_APP.KEY_SURFACE_GLASS_MOTION));
-        }
-    }
-
-    @Test
     public void theLooksCarryTheRecipesOfTheSpec() {
         // Depth is the stored thickness (dp), Shine the light: Clear, Frosted and Tinted differ in
         // the face; Clear and Frosted share the realistic 27 dp slab and Shine 50, Tinted is the
@@ -87,17 +76,6 @@ public class SurfacePresetsGlassTest {
         assertRecipe(preset("solid"), 0, 100, 0, 0, 30);
         assertRecipe(preset("frost"), 25, 60, 7, 27, 50);
         assertRecipe(preset("liquid"), 7, 8, 0, 41, 85);
-    }
-
-    @Test
-    public void liquidIsPastRealismAndSolidAndTheOthersAreNot() {
-        assertTrue((Integer) preset("liquid").values.get(TERMUX_APP.KEY_FANCIER_GLASS_BEND)
-            > com.termux.shared.termux.settings.preferences.GlassMaterial.REALISTIC_BEND_DP);
-        assertTrue((Integer) preset("liquid").values.get(TERMUX_APP.KEY_SURFACE_GLASS_SHINE)
-            > com.termux.shared.termux.settings.preferences.GlassMaterial.SHINE_DEFAULT);
-        for (String id : new String[] {"minimal", "frost"})
-            assertEquals(id, com.termux.shared.termux.settings.preferences.GlassMaterial.SHINE_DEFAULT,
-                preset(id).values.get(TERMUX_APP.KEY_SURFACE_GLASS_SHINE));
     }
 
     @Test
@@ -154,12 +132,6 @@ public class SurfacePresetsGlassTest {
             preferences.setGlassShine(preferences.getGlassShine() == 0 ? 10 : 0);
             assertFalse(id, SurfacePresets.matches(preferences, preset));
         }
-        // A saved Custom keeps it.
-        SurfacePresets.apply(preferences, preset("liquid"));
-        SurfacePresets.saveCustom(preferences);
-        SurfacePresets.apply(preferences, preset("solid"));
-        SurfacePresets.apply(preferences, SurfacePresets.custom(preferences));
-        assertEquals(85, preferences.getGlassShine());
     }
 
     private static void assertRecipe(SurfacePresets.Preset preset, int blur, int opacity,
@@ -191,45 +163,6 @@ public class SurfacePresetsGlassTest {
         assertTrue(SurfacePresets.matches(preferences, preset("frost")));
         for (String id : new String[] {"minimal", "stock", "solid", "liquid"})
             assertFalse(id, SurfacePresets.matches(preferences, preset(id)));
-    }
-
-    @Test
-    public void customRoundTripsTheNewKeys() {
-        SurfacePresets.apply(preferences, preset("frost"));
-        // A deliberately chosen Obsidian ink still round-trips through a saved Custom.
-        preferences.setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
-        SurfacePresets.saveCustom(preferences);
-        SurfacePresets.apply(preferences, preset("minimal"));
-
-        SurfacePresets.Preset custom = SurfacePresets.custom(preferences);
-        assertNotNull(custom);
-        assertEquals(TERMUX_APP.GLASS_TINT_OBSIDIAN,
-            custom.values.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
-        SurfacePresets.apply(preferences, custom);
-        assertEquals(TERMUX_APP.GLASS_TINT_OBSIDIAN, preferences.getSurfaceGlassTint());
-        assertEquals(TERMUX_APP.GLASS_MOTION_MIST, preferences.getSurfaceGlassMotion());
-        assertTrue(SurfacePresets.matches(preferences, custom));
-    }
-
-    @Test
-    public void aLookStoredBeforeFormatTwoReadsAsClassicSchemeHairline() {
-        String old = "{\"format_version\":1,\"surface_base_blur\":21,\"surface_material\":\"glass\"}";
-        Map<String, Object> look = SurfacePresets.deserialize(old);
-        assertNotNull(look);
-        assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(21),
-            look.get(SurfacePresets.cellKey(null, SurfaceProperty.BLUR)));
-        assertEquals(TERMUX_APP.GLASS_TINT_SCHEME, look.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
-        assertEquals(50, look.get(TERMUX_APP.KEY_SURFACE_GLASS_SHINE));
-        assertEquals(TERMUX_APP.GLASS_MOTION_CLASSIC,
-            look.get(TERMUX_APP.KEY_SURFACE_GLASS_MOTION));
-
-        // And applying it over Mist puts the three back.
-        preferences.setSurfaceCustomPreset(old);
-        SurfacePresets.apply(preferences, preset("frost"));
-        SurfacePresets.apply(preferences, SurfacePresets.custom(preferences));
-        assertEquals(TERMUX_APP.GLASS_TINT_SCHEME, preferences.getSurfaceGlassTint());
-        assertEquals(TERMUX_APP.GLASS_MOTION_CLASSIC, preferences.getSurfaceGlassMotion());
-        assertEquals(7, SurfacePresets.FORMAT_VERSION);
     }
 
     @Test

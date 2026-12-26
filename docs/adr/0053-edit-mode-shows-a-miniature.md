@@ -48,6 +48,15 @@ opens that tab. The word Arrange, its "Arrange items" row, the grid glyph, the q
 a held empty cell, the Add sheet's Dock section and the Dock card's own Cells, Rows and Row height
 rows are gone; the Grid row on the tab is the one place the grid is set.
 
+Amended 2026-12-24 (developer: the miniature "should only be shifting selection of the surface being
+edited"): a press that travelled, or a second finger, used to be handed to the desktop so that pages
+still turned under a swipe. That let the miniature be used: a terminal scrolled, a window was dragged,
+a Linux app was touched. Now no touch, hover or wheel on the miniature reaches the desktop, and a press
+that begins while edit mode is up is on no bar, seam or pane where those stand at full size. A tap
+selects; widgets are still moved and sized, which is edit mode's own touch. Pages are changed with the
+buttons beside the miniature, where a tap on the lit one steps to the next page. A tap on the Dock selects it like any surface, where
+it opened Edit Dock at once: that is a row of its card.
+
 ## Consequences
 
 - Geometry is pure in `editmode/MiniatureGeometry` (rest, raised, side by side in landscape, and

@@ -16,17 +16,47 @@ import java.util.List;
 /** The Layout tab's table: a chip per section, one section at a time, a search across all, one fixed grid. */
 public class DockShelfTest {
 
-    /** Tiles flow left to right and wrap; a heading takes a row of its own. */
+    /** The widgets as they stand fill every row of a phone's twelve columns, with the GPU and without it. */
     @Test
-    public void tilesFlowInRowsThatWrapAndAHeadingStandsAlone() {
-        int[] widths = {100, 120, 90, -1, 50};
-        int[] heights = {40, 60, 40, 20, 40};
-        int[] at = new int[10];
-        int height = DockShelf.flow(widths, heights, 5, 250, 10, 8, at);
-        // 100 and 120 share the first row (100 + 10 + 120 = 230 <= 250); 90 wraps under them.
-        assertArrayEquals(new int[] {0, 0, 110, 0, 0, 68, 0, 116, 0, 144}, at);
-        assertEquals("the rows' heights and gaps", 144 + 40, height);
-        assertEquals(0, DockShelf.flow(widths, heights, 0, 250, 10, 8, at));
+    public void theWidgetsFillTheirRows() {
+        String[] keys = {"apps", "frequent", "media", "chip", "marks", "clock", "battery", "cpu", "memory", "weather",
+            "notifications", "gpu", "az"};
+        assertEquals("7@0/0 5@7/0 5@0/1 4@5/1 3@9/1 4@0/2 4@4/2 4@8/2 4@0/3 4@4/3 4@8/3 4@0/4 8@4/4",
+            fitted(DockShelf.COLUMNS, keys));
+        String[] noGpu = Arrays.copyOf(keys, 12);
+        noGpu[11] = "az";
+        assertTrue(fitted(DockShelf.COLUMNS, noGpu).endsWith("4@8/3 12@0/4"));
+        assertTrue("twice as wide, twice the columns", fitted(DockShelf.columns(800f), keys)
+            .startsWith("7@0/0 5@7/0 5@12/0 4@17/0 3@21/0 4@0/1"));
+    }
+
+    /** A row with nothing that grows keeps its tiles' sizes, and a heading takes a row of its own. */
+    @Test
+    public void aRowOfReadingsKeepsTheirSizeAndAHeadingStandsAlone() {
+        int[] spans = {4, 4, 0, 3};
+        int[] column = new int[4];
+        int[] row = new int[4];
+        assertEquals(3, DockShelf.fit(spans, new boolean[4], 4, 12, column, row));
+        assertArrayEquals(new int[] {4, 4, 0, 3}, spans);
+        assertArrayEquals(new int[] {0, 4, 0, 0}, column);
+        assertArrayEquals(new int[] {0, 0, 1, 2}, row);
+    }
+
+    private static String fitted(int columns, String... ids) {
+        int[] spans = new int[ids.length];
+        boolean[] grows = new boolean[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            spans[i] = DockShelf.widgetSpan("block:" + ids[i]);
+            grows[i] = DockShelf.widgetGrows("block:" + ids[i]);
+        }
+        int[] column = new int[ids.length];
+        int[] row = new int[ids.length];
+        DockShelf.fit(spans, grows, ids.length, columns, column, row);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < ids.length; i++) {
+            out.append(i == 0 ? "" : " ").append(spans[i]).append('@').append(column[i]).append('/').append(row[i]);
+        }
+        return out.toString();
     }
 
     private static AddItem in(String group, String key, String label) {
@@ -50,6 +80,18 @@ public class DockShelfTest {
             DockShelf.sections(TABLE, item -> !item.key.equals("key:esc")));
     }
 
+    /** Suggested comes first, in its own order, and goes when nothing suggested is left to offer. */
+    @Test
+    public void suggestedIsTheFirstChipWhileItHasAnEntry() {
+        List<String> suggested = Arrays.asList("key:esc", "block:apps");
+        assertEquals(Arrays.asList(DockShelf.SUGGESTED, "ITEMS", "MULTIPLEXER", "EXTRA_KEYS"),
+            DockShelf.sections(TABLE, item -> true, suggested));
+        assertEquals(Arrays.asList("key:esc", "block:apps"),
+            lines(DockShelf.cells(DockShelf.suggested(TABLE, item -> true, suggested), item -> true)));
+        assertEquals(Arrays.asList("ITEMS", "MULTIPLEXER"),
+            DockShelf.sections(TABLE, item -> !item.key.equals("key:esc"), Arrays.asList("key:esc")));
+    }
+
     @Test
     public void theChosenSectionIsTheKeptOneOrElseTheFirst() {
         List<String> sections = Arrays.asList("ITEMS", "LAUNCHER", "MULTIPLEXER");
@@ -63,7 +105,8 @@ public class DockShelfTest {
     public void onlyTheChosenSectionsTilesStandAndNoHeading() {
         assertEquals(Arrays.asList("action:pane.new", "action:pane.close_focused"),
             lines(DockShelf.cells(TABLE, item -> true, "", "MULTIPLEXER")));
-        assertEquals(Arrays.asList("block:apps"), lines(DockShelf.cells(TABLE, item -> true, null, "ITEMS")));
+        assertEquals("the widgets stand under their group", Arrays.asList("# " + DockShelf.WIDGETS_APPS, "block:apps"),
+            lines(DockShelf.cells(TABLE, item -> true, null, "ITEMS")));
     }
 
     @Test
@@ -88,11 +131,10 @@ public class DockShelfTest {
         assertEquals(Arrays.asList("ITEMS"), DockShelf.sections(table, item -> true));
     }
 
-    /** Four tiles and the three gaps between them share the width. */
+    /** Four buttons and the three gaps between them share a phone's width. */
     @Test
-    public void theGridHasFourColumnsWhateverItsWidth() {
-        assertEquals(4, DockShelf.COLUMNS);
-        assertEquals(80, DockShelf.columnWidth(350, 10));
-        assertEquals(0, DockShelf.columnWidth(20, 10));
+    public void fourButtonsStandAcrossAPhone() {
+        assertEquals(90, DockShelf.columnStart(350, 10, 12, DockShelf.BUTTON_SPAN));
+        assertEquals("the last ends at the edge", 360, DockShelf.columnStart(350, 10, 12, 4 * DockShelf.BUTTON_SPAN));
     }
 }

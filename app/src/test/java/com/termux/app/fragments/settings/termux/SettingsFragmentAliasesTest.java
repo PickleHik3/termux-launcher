@@ -96,7 +96,7 @@ public class SettingsFragmentAliasesTest {
             assertNull(key + " is the Home card's", home.findPreference(key));
         }
         for (String key : new String[] {"app_launcher_home_palette_gesture", "app_launcher_widget_pane_enabled",
-            "home_edit_pages", "app_launcher_home_layout_locked"}) {
+            "app_launcher_home_layout_locked"}) {
             assertNotNull(key, home.findPreference(key));
         }
     }
@@ -149,7 +149,6 @@ public class SettingsFragmentAliasesTest {
     public void dockAndDrawerHoldsPinnedAppsOnceAndNoCopies() {
         PreferenceScreen dock = screen(launch(LauncherPreferencesFragment.class));
         assertNotNull(dock.findPreference("app_launcher_default_buttons"));
-        assertNotNull(dock.findPreference("app_launcher_most_used_page"));
         assertNotNull(dock.findPreference("app_launcher_drawer_layout"));
         assertNull("copy of Notifications", dock.findPreference("app_launcher_notifications_link"));
         assertNull("copy of General", dock.findPreference("app_launcher_behavior_link"));
@@ -195,7 +194,7 @@ public class SettingsFragmentAliasesTest {
     public void linuxAppsIsTheOldDisplaySectionWithItsAppsOnTop() {
         PreferenceScreen linux = screen(launch(X11DisplayPreferencesFragment.class));
         assertNull("the drawer switch is on Apps now", linux.findPreference("x11_drawer_apps"));
-        assertNotNull(linux.findPreference("x11_window_manager"));
+        assertNull("the window manager is on Startup now", linux.findPreference("x11_window_manager"));
         assertNotNull(linux.findPreference("x11_sub_input"));
         assertNull("its rows are on this page now", linux.findPreference("x11_sub_linux_apps"));
         assertNotNull("the apps come first",

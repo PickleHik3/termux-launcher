@@ -67,7 +67,7 @@ public final class SettingDeclarations {
         .saidAs("animations are too slow", "animations are too fast", "my phone feels slow",
             "turn the animations off", "the motion makes me dizzy");
 
-    /** How a page turns on Home, between Home and the Terminal, and from window to window. */
+    /** How a page turns on Home: Slide is the one way left (#513). */
     @NonNull
     public static final SettingDeclaration PAGE_TRANSITION = SettingDeclaration.choice(
         "motion.page_transition", SettingDeclaration.Store.APP_PREFERENCES,
@@ -75,7 +75,7 @@ public final class SettingDeclarations {
         Arrays.asList("slide"),
         Arrays.asList("slide"), "slide", false,
         SettingRefresh.LISTENER).described("Page transition",
-        "How a page turns when you swipe between Home pages, the Terminal and windows.")
+        "How Home's pages turn. Slide is the only way left; an older choice is read as Slide.")
         .saidAs("swiping between pages looks odd", "change the page animation",
             "pages slide too much", "swiping between pages is laggy");
 
@@ -127,15 +127,6 @@ public final class SettingDeclarations {
         .saidAs("swiping between pages is laggy", "the wallpaper moves when I swipe",
             "my phone feels slow");
 
-    /** Whether windows stay live while a swipe moves them. */
-    @NonNull
-    public static final SettingDeclaration LIVE_WINDOWS = SettingDeclaration.bool(
-        "motion.live_windows", SettingDeclaration.Store.APP_PREFERENCES,
-        "live_windows_while_swiping", true, SettingRefresh.LISTENER).described("Live windows while swiping",
-        "Shows the live output of the windows beside the one in front while you swipe between them.")
-        .saidAs("swiping between pages is laggy", "windows freeze when I swipe",
-            "my phone feels slow");
-
     // ---- Battery and performance ----
 
     /** Lets the launcher do less while nothing is happening. */
@@ -145,6 +136,50 @@ public final class SettingDeclarations {
         SettingRefresh.LISTENER).described("Reduce idle activity",
         "Lets the launcher do less in the background while you are not using it.")
         .saidAs("my battery drains too fast", "my phone feels slow", "save battery");
+
+    /** Every vibration the launcher and its keyboard make. */
+    @NonNull
+    public static final SettingDeclaration VIBRATION = SettingDeclaration.bool(
+        "system.vibration", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_APP_HAPTICS_ENABLED,
+        true, SettingRefresh.LISTENER).described("Allow vibration",
+        "Lets the launcher and its keyboard vibrate. Off silences both.")
+        .saidAs("stop all vibration", "my phone buzzes when I touch it");
+
+    /** The Dock's and the A-Z row's ticks, under {@link #VIBRATION}. */
+    @NonNull
+    public static final SettingDeclaration LAUNCHER_VIBRATION = SettingDeclaration.bool(
+        "system.launcher_vibration", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_APP_LAUNCHER_ROW_HAPTICS, TERMUX_APP.DEFAULT_APP_LAUNCHER_ROW_HAPTICS,
+        SettingRefresh.RESTYLE).described("Launcher vibration",
+        "Gives a light tick as you slide over the Dock and the app index.")
+        .saidAs("the dock vibrates when I swipe", "stop the buzz when I scroll through letters");
+
+    /** The launcher's card in Recents while another app is the phone's home. */
+    @NonNull
+    public static final SettingDeclaration SHOW_IN_RECENTS = SettingDeclaration.bool(
+        "system.show_in_recents", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT,
+        TERMUX_APP.DEFAULT_VALUE_KEY_SHOW_IN_RECENTS_WHEN_NOT_DEFAULT, SettingRefresh.LISTENER).described(
+        "Show in Recents when not the default launcher",
+        "Keeps the launcher in the Recents screen while another app is your home screen.")
+        .saidAs("I cannot find the launcher in my recent apps", "hide the launcher from recents");
+
+    /** The launcher's own sound server, for terminals and Linux apps. */
+    @NonNull
+    public static final SettingDeclaration SOUND = SettingDeclaration.bool(
+        "sound.enabled", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_LAUNCHER_SOUND,
+        TERMUX_APP.DEFAULT_LAUNCHER_SOUND, SettingRefresh.LISTENER).described("Sound",
+        "Plays sound from the terminal and Linux apps.")
+        .saidAs("linux apps have no sound", "I hear nothing from the terminal", "mute linux apps");
+
+    /** What a terminal or Linux app plays, as a media notification; needs {@link #SOUND}. */
+    @NonNull
+    public static final SettingDeclaration MEDIA_CONTROLS = SettingDeclaration.bool(
+        "sound.media_controls", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_LAUNCHER_MEDIA_CONTROLS, TERMUX_APP.DEFAULT_LAUNCHER_MEDIA_CONTROLS,
+        SettingRefresh.LISTENER).described("Media controls",
+        "Shows what is playing in the terminal or a Linux app and lets you control it from notifications.")
+        .saidAs("pause linux music from the notification", "show what my linux player is playing");
 
     /** Glass that bends what is behind it. */
     @NonNull
@@ -171,6 +206,26 @@ public final class SettingDeclarations {
             "remove the scanlines", "I want a retro look")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
+    /** How much of the terminal effect is drawn. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_EFFECT_STRENGTH = SettingDeclaration.integer(
+        "terminal.effect_strength", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERMINAL_RETRO_STRENGTH, 0, 100, 5,
+        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_STRENGTH, SettingRefresh.RESTYLE)
+        .described("Effect strength", "How strong the terminal effect looks, in percent.")
+        .saidAs("make the scanlines weaker", "the retro effect is too strong")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
+    /** How far a CRT effect bends the picture. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_EFFECT_CURVE = SettingDeclaration.integer(
+        "terminal.effect_curve", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERMINAL_RETRO_CURVE, 0, 100, 5,
+        TERMUX_APP.DEFAULT_VALUE_TERMINAL_RETRO_CURVE, SettingRefresh.RESTYLE)
+        .described("Screen curve", "How far a CRT effect bends the terminal, in percent.")
+        .saidAs("make the CRT screen flat", "the terminal text is bent")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
     /** Whether the terminal's bell and other events flash the screen effect. */
     @NonNull
     public static final SettingDeclaration TERMINAL_SCREEN_EVENTS = SettingDeclaration.bool(
@@ -189,39 +244,45 @@ public final class SettingDeclarations {
         .saidAs("my battery drains too fast", "my phone feels slow").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
-    // ---- Status bar chips ----
+    // ---- The old status bar's switches ----
+    // The launcher draws no status bar of its own; its readings are Dock items. The ids stay, so a
+    // terl.conf that names one still applies, and the Assistant offers none of them.
 
     @NonNull
     public static final SettingDeclaration STATUS_BATTERY = SettingDeclaration.bool(
         "status.battery", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_battery", false,
         SettingRefresh.RESTYLE).described("Battery in the status bar",
-        "Shows the battery level in the status bar.")
+        "The old status bar's battery. It never shows: Battery is a Dock item, placed in the Dock editor.")
         .saidAs("show the battery", "I can't see my battery level", "show the battery percentage")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     @NonNull
     public static final SettingDeclaration STATUS_MEDIA = SettingDeclaration.bool(
         "status.media", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_media", true,
         SettingRefresh.RESTYLE).described("Media in the status bar",
-        "Shows what is playing in the status bar.")
+        "The old status bar's song. It never shows: Now playing is a Dock item, placed in the Dock editor.")
         .saidAs("show what's playing", "I can't see the song", "hide the music from the status bar")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     @NonNull
     public static final SettingDeclaration STATUS_WEATHER = SettingDeclaration.bool(
         "status.weather", SettingDeclaration.Store.APP_PREFERENCES, "status_widget_weather", true,
         SettingRefresh.RESTYLE).described("Weather in the status bar",
-        "Shows the weather in the status bar.")
+        "The old status bar's weather. It never shows: Weather is a Dock item, placed in the Dock editor.")
         .saidAs("I want to see the weather up top", "show the weather", "hide the weather")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     @NonNull
     public static final SettingDeclaration STATUS_CLOCK_AM_PM = SettingDeclaration.bool(
         "status.clock_am_pm", SettingDeclaration.Store.APP_PREFERENCES, "top_pane_clock_am_pm",
-        true, SettingRefresh.RESTYLE).described("AM and PM on the clock",
-        "Shows AM or PM beside the status bar clock.")
+        true, SettingRefresh.RESTYLE).described("AM and PM on a new clock",
+        "Whether a Clock you add to Home starts on 12 hours. Each Clock has its own setting after that.")
         .saidAs("the clock should show am/pm", "I can't tell morning from evening",
             "remove am/pm from the clock")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     // ---- Dock, Home and notifications ----
@@ -268,13 +329,6 @@ public final class SettingDeclarations {
         "Auto-open keyboard", "Automatically show the keyboard when opening the app drawer.")
         .saidAs("the keyboard pops up by itself when I open the drawer",
             "I want to search as soon as the drawer opens");
-
-    @NonNull
-    public static final SettingDeclaration MOST_USED_PAGE = SettingDeclaration.bool(
-        "drawer.most_used_page", SettingDeclaration.Store.APP_PREFERENCES,
-        "app_launcher_most_used_page", false, SettingRefresh.RESTYLE).described(
-        "Frequent apps in dock", "Adds a page to the dock with the apps you open most.")
-        .saidAs("I want my most used apps first", "add a page of my favourite apps");
 
     /** Whether a drawer search that finds one app opens it by itself. */
     @NonNull
@@ -395,6 +449,16 @@ public final class SettingDeclarations {
         .saidAs("open linux apps in their own windows", "use wayland", "go back to x11")
         .notOffered();
 
+    /** Linux apps open full size, and nothing opens beside one unasked; read when a pane opens. */
+    @NonNull
+    public static final SettingDeclaration LINUX_APPS_ALONE = SettingDeclaration.bool(
+        "linux.one_at_a_time", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_LINUX_APPS_ALONE, TERMUX_APP.DEFAULT_VALUE_LINUX_APPS_ALONE,
+        SettingRefresh.LISTENER).described("One Linux app at a time",
+        "Opens each Linux app full size. You can still split or float it yourself.")
+        .saidAs("open linux apps full screen", "linux apps are too small",
+            "stop putting linux apps side by side");
+
     // ---- Camera cutout ----
 
     /** How the bar's rail and Floats keep clear of the camera: the phone's own report, or Custom. */
@@ -481,6 +545,17 @@ public final class SettingDeclarations {
         .saidAs("move the dock to the left in landscape", "put the dock on the other side")
         .notOffered();
 
+    /** The side Dock's size in landscape: its icons, letters and buttons, and its width. The Dock card's slider writes it. */
+    @NonNull
+    public static final SettingDeclaration BAR_RAIL_SIZE = SettingDeclaration.integer(
+        "bar.rail_size", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_RAIL_SIZE,
+        TERMUX_APP.MIN_TRMX_BAR_RAIL_SIZE, TERMUX_APP.MAX_TRMX_BAR_RAIL_SIZE, TERMUX_APP.STEP_TRMX_BAR_RAIL_SIZE,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIZE, SettingRefresh.RESTYLE).described("Dock size in landscape",
+        "How big the Dock and its icons are when the phone is turned sideways, in percent; smaller leaves more room for your windows.")
+        .saidAs("make the dock smaller in landscape", "bigger dock icons when the phone is sideways",
+            "the dock takes too much room in landscape")
+        .notOffered();
+
     /**
      * Under the Trmx desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
      * off by default. Its row is Trmx Settings › Home; not offered by the Assistant.
@@ -492,6 +567,16 @@ public final class SettingDeclarations {
         "Adds the Assistant as a page to the left of your first Home page.")
         .saidAs("where is the assistant", "add the AI page", "I want to chat with the assistant",
             "remove the assistant page").notOffered();
+
+    /** Home's icons, widgets and pages stay as they are placed until this is off again. */
+    @NonNull
+    public static final SettingDeclaration HOME_LOCK_LAYOUT = SettingDeclaration.bool(
+        "home.lock_layout", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_home_layout_locked", false, SettingRefresh.RESTYLE).described(
+        "Lock Home layout",
+        "Stops icons and widgets from being moved by accident. Taps still open them.")
+        .saidAs("unlock Home", "I can't move the icons on Home", "Home is locked",
+            "stop my icons from moving by accident");
 
     // ---- Home's icons and labels (Settings › Home; the Home card holds Labels too) ----
 
@@ -602,20 +687,6 @@ public final class SettingDeclarations {
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
     /**
-     * The reading the slot shows, as a tap on it chose last (#428). The slot's own tap writes it;
-     * not offered by the Assistant, as {@link #BAR_READING} is not.
-     */
-    @NonNull
-    public static final SettingDeclaration BAR_READING_KIND = SettingDeclaration.choice(
-        "bar.reading_kind", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TRMX_BAR_READING_KIND,
-        Arrays.asList("cpu", "ram", "battery", "weather", "media"),
-        Arrays.asList("cpu", "ram", "battery", "weather", "media"),
-        "battery", false, SettingRefresh.RESTYLE).described("Reading shown",
-        "Which reading stands at the end of the bar's top row.")
-        .saidAs("show the weather on the bar", "show the memory on the bar").notOffered();
-
-    /**
      * How the dock's indicators read (#493): the glyphs alone, or each with its percentage where
      * the dock has the room. The Dock card's Indicators row writes it.
      */
@@ -667,8 +738,27 @@ public final class SettingDeclarations {
         "gestures.dock_swipe", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES,
         SettingRefresh.LISTENER).described("Swipe on the Dock to move",
-            "Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.")
+            "Swipe the Dock or a window's title bar to move to the next window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
+
+    /** Holding a Dock button shows what it does; on by default. */
+    @NonNull
+    public static final SettingDeclaration DOCK_HINTS = SettingDeclaration.bool(
+        "gestures.dock_hints", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_DOCK_HINTS, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_HINTS,
+        SettingRefresh.LISTENER).described("Button hints",
+            "Hold a Dock button to see what it does. Turn this off to hold the key itself, as in Termux.")
+        .saidAs("what does this dock button do", "stop showing hints when I hold a dock key",
+            "hold ctrl on the dock");
+
+    /** A small name under each of the Dock's icon buttons; on for a new install. */
+    @NonNull
+    public static final SettingDeclaration DOCK_NAMES = SettingDeclaration.bool(
+        "dock.button_names", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_DOCK_NAMES, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAMES,
+        SettingRefresh.LISTENER).described("Button names",
+            "Shows a small name under each icon on the Dock.")
+        .saidAs("label the dock buttons", "hide the text under the dock icons");
 
     /** Which way a swipe on the Dock moves: with the finger (the default), or the way it points. */
     @NonNull
@@ -709,8 +799,8 @@ public final class SettingDeclarations {
         "bar.app_icon_size", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APP_ICON_SIZE,
         TERMUX_APP.MIN_TRMX_BAR_APP_ICON_SIZE, TERMUX_APP.MAX_TRMX_BAR_APP_ICON_SIZE, 10,
         TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ICON_SIZE, SettingRefresh.RESTYLE).described("Dock icon size",
-        "How big the app icons in the dock are, in percent; the dock keeps them to what its row fits.")
-        .saidAs("bigger icons in the dock", "make the dock icons smaller").notOffered();
+        "How big the app icons in the dock are, in percent; 200 makes them as big as the dock has room for.")
+        .saidAs("bigger icons in the dock", "make the dock icons smaller", "make the dock icons as big as they go").notOffered();
 
     /** The space between two of the dock's app icons, in dp; -1 spreads them evenly. The Pinned apps item's Spacing writes it. */
     @NonNull
@@ -720,14 +810,6 @@ public final class SettingDeclarations {
         TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_GAP, SettingRefresh.RESTYLE).described("Dock icon spacing",
         "The space between the app icons in the dock, in dp; -1 spreads them evenly across it.")
         .saidAs("more space between dock icons", "pack the dock icons closer").notOffered();
-
-    /** Whether a taller Apps item in the Dock shows rows of apps or one row of bigger icons; the Apps item's Rows of apps writes it. */
-    @NonNull
-    public static final SettingDeclaration BAR_APP_ROWS = SettingDeclaration.bool(
-        "bar.app_rows", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APP_ROWS,
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APP_ROWS, SettingRefresh.RESTYLE).described("Rows of apps",
-        "Shows a row of apps on each line of a taller Apps item in the dock; off, it shows one row of bigger icons.")
-        .saidAs("bigger icons in a taller dock", "one row of apps in the dock").notOffered();
 
     /**
      * Where status stands (#492): in the dock, on top under Android's status bar, or hidden. The
@@ -861,14 +943,24 @@ public final class SettingDeclarations {
         .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
-    /** Whether a window of one tile keeps the frame a split wears (2026-12-16); off leaves it bare. */
+    /** Whether a terminal alone in its window keeps the frame a split wears (2026-12-16); off leaves it bare. */
     @NonNull
     public static final SettingDeclaration WINDOWS_FRAME_SINGLE_PANE = SettingDeclaration.bool(
         "windows.frame_single_pane", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE,
-        SettingRefresh.RESTYLE).described("Frame a single pane",
-        "Show the border and title bar when a window holds one pane.")
+        SettingRefresh.RESTYLE).described("Frame a single terminal",
+        "Show the border and title bar when a window holds one terminal.")
         .saidAs("put a border round a single window", "make one window fill the screen")
+        .notOffered();
+
+    /** {@link #WINDOWS_FRAME_SINGLE_PANE} for a Linux app or the X11 Display (2026-12-23). */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_FRAME_SINGLE_DISPLAY = SettingDeclaration.bool(
+        "windows.frame_single_display", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_DISPLAY,
+        SettingRefresh.RESTYLE).described("Frame a single Display",
+        "Show the border and title bar when a window holds one Linux app or the Display.")
+        .saidAs("put a border round a single Linux app", "make the Display fill the screen")
         .notOffered();
 
     /** How much an unfocused window is dimmed, in percent (#423). */
@@ -878,7 +970,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_TRMX_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TRMX_WINDOWS_UNFOCUSED_DIM,
         TERMUX_APP.MAX_TRMX_WINDOWS_UNFOCUSED_DIM, 5,
         TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
-        .described("Dim other windows", "How much the windows you are not typing in are darkened, in percent.")
+        .described("Dim other panes", "How much the panes you are not typing in are darkened, in percent.")
         .saidAs("dim the windows I'm not typing in").notOffered();
 
     /** A Linux window's opacity in percent (#423); an app may have its own. */
@@ -899,7 +991,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.bool(
         "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS,
         TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS, SettingRefresh.RESTYLE)
-        .described("Fold panes into tabs", "The other panes wait as tabs above the Dock.")
+        .described("Fold panes into tabs", "Shows one pane at a time, full size, with the others as pills above the Dock.")
         .saidAs("the keyboard squashes my windows", "windows get too small when I type",
             "fold the other windows when typing", "one pane at a time").notOffered();
 
@@ -926,28 +1018,42 @@ public final class SettingDeclarations {
             "The face the clock in the dock wears when it is two or three rows tall.")
         .saidAs("change the dock clock", "analog clock in the dock");
 
+    /** How the Dock's navigation item looks; chosen in its card. */
+    @NonNull
+    public static final SettingDeclaration DOCK_NAVIGATION_LOOK = SettingDeclaration.choice(
+        "dock.navigation_look", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_DOCK_NAVIGATION_LOOK,
+        Arrays.asList(TERMUX_APP.TRMX_DOCK_NAVIGATION_ARROWS, TERMUX_APP.TRMX_DOCK_NAVIGATION_LINE),
+        Arrays.asList(TERMUX_APP.TRMX_DOCK_NAVIGATION_ARROWS, TERMUX_APP.TRMX_DOCK_NAVIGATION_LINE),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAVIGATION_LOOK, false, SettingRefresh.LISTENER)
+        .described("Navigation button look",
+            "Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe.")
+        .saidAs("make the dock arrows a line", "change the four arrows in the dock");
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
             ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
-            WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION,
-            TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
+            WALLPAPER_PARALLAX, REDUCE_IDLE, GLASS_REFRACTION,
+            TERMINAL_EFFECT, TERMINAL_EFFECT_STRENGTH, TERMINAL_EFFECT_CURVE, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
-            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE, OPEN_ONLY_MATCH,
+            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
-            TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
+            TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_APP_ROWS, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
+            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
-            HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_LOCK_LAYOUT, HOME_MONOCHROME_ICONS,
+            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_FRAME_SINGLE_DISPLAY, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
+            DOCK_NAVIGATION_LOOK,
             LINUX_OPACITY,
             KEYS_LEADER,
-            KEYBOARD_LAYOUT));
+            KEYBOARD_LAYOUT,
+            VIBRATION, LAUNCHER_VIBRATION, SHOW_IN_RECENTS, SOUND, MEDIA_CONTROLS));
 
     /**
      * The app-preferences keys the {@code group} reset removes: its declarations' keys, and the

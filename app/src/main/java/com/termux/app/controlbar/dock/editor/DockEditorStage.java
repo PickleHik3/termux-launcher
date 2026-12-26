@@ -40,6 +40,13 @@ public interface DockEditorStage {
          * main thread; the editor reads {@link #geometry()} again and redraws.
          */
         void onGeometryChanged();
+
+        /**
+         * {@link #picture} would answer differently: a first value or an icon arrived. Not told of
+         * each new value, so nothing is drawn again and again while the editor stands.
+         */
+        default void onPicturesChanged() {
+        }
     }
 
     /**
@@ -48,9 +55,9 @@ public interface DockEditorStage {
      * clamped to the layout's pages; a row marked every page shows its only page). Takes the Dock's
      * touch away until {@link #clear}. Calling it again while shown changes what is placed.
      *
-     * <p>While shown, the card keeps an empty line under the last row, 28 dp tall
-     * ({@code DockEditorOverlay.PAGE_LINE_DP}), where the editor draws "Page 1 of 2", the page dots
-     * and "+ Add page"; {@link Geometry#card} includes it.
+     * <p>While shown with pages to turn, the card keeps an empty line under the last row, 28 dp tall
+     * ({@code DockEditorOverlay.PAGE_LINE_DP}), where the editor draws "Page 1 of 2" and the page
+     * dots; {@link Geometry#card} includes it, and the places for a new row round the Dock's own rows.
      */
     void show(@NonNull DockLayoutKind kind, boolean typing, int page);
 
@@ -80,6 +87,37 @@ public interface DockEditorStage {
      */
     default boolean drawPart(@NonNull Box box, @NonNull android.graphics.Canvas canvas) {
         return false;
+    }
+
+    /**
+     * {@code block} as the Dock would draw it {@code width} units wide on a line of its own, whether
+     * or not it stands on the Dock: how the editor's sheet offers it. Null where the Dock cannot.
+     */
+    @Nullable
+    default android.graphics.Picture picture(@NonNull com.termux.app.controlbar.dock.DockBlock block, int width) {
+        return null;
+    }
+
+    /** {@link #picture} {@code widthPx} px wide, or as near as {@code block}'s least and the whole line allow. */
+    @Nullable
+    default android.graphics.Picture pictureWide(@NonNull com.termux.app.controlbar.dock.DockBlock block, int widthPx) {
+        return null;
+    }
+
+    /**
+     * Shows {@code layout} in place of the stored one while something is carried over it, the items
+     * sliding to their places; null shows the stored one again. {@link #geometry()} stays as it was
+     * until then: a drop is read against the Dock as it stood when the carry began.
+     */
+    default void preview(@Nullable com.termux.app.controlbar.dock.DockLayout layout) {
+    }
+
+    /**
+     * {@code item} was let go over the Dock, drawn from ({@code left}, {@code top}) to ({@code right},
+     * {@code bottom}) of the geometry's coordinates: when the preview ends it slides in from there.
+     */
+    default void landFrom(@NonNull com.termux.app.controlbar.dock.DockItem item, float left, float top,
+                          float right, float bottom) {
     }
 
     /** The one listener, or null to stop listening. */
@@ -200,11 +238,6 @@ public interface DockEditorStage {
             this.drawnRadius = drawnRadius;
         }
 
-        /** Whether it covers unit {@code unit} on its first line. */
-        public boolean covers(int unit) {
-            return covers(spot.line, unit);
-        }
-
         /** Whether it covers unit {@code unit} on line {@code line}. */
         public boolean covers(int line, int unit) {
             return unit >= spot.first && unit < spot.first + width && line >= spot.line && line < spot.line + height;
@@ -286,6 +319,29 @@ public interface DockEditorStage {
         }
     }
 
+    /** A place for a new row: over, between or under the Dock's own rows. */
+    final class NewRow {
+        /** The index in {@code DockLayout.rows()} the row made here gets. */
+        public final int before;
+        /** Its outline. */
+        @NonNull public final Box bounds;
+
+        public NewRow(int before, @NonNull Box bounds) {
+            this.before = before;
+            this.bounds = bounds;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof NewRow && ((NewRow) other).before == before && ((NewRow) other).bounds.equals(bounds);
+        }
+
+        @Override
+        public int hashCode() {
+            return before * 31 + bounds.hashCode();
+        }
+    }
+
     /** Where the Dock stands while the editor is open. */
     final class Geometry {
         /** Nothing shown, or not laid out yet: the editor draws nothing on the Dock. */
@@ -300,12 +356,19 @@ public interface DockEditorStage {
         @NonNull public final Box dock;
         /** The shown rows, top to bottom. */
         @NonNull public final List<Row> rows;
+        /** The places for a new row, top to bottom; none on a Dock with no room for one. */
+        @NonNull public final List<NewRow> newRows;
 
         public Geometry(@NonNull Box card, @NonNull List<Row> rows) {
             this(card, card, rows);
         }
 
         public Geometry(@NonNull Box card, @NonNull Box dock, @NonNull List<Row> rows) {
+            this(card, dock, rows, Collections.<NewRow>emptyList());
+        }
+
+        public Geometry(@NonNull Box card, @NonNull Box dock, @NonNull List<Row> rows, @NonNull List<NewRow> newRows) {
+            this.newRows = Collections.unmodifiableList(new ArrayList<>(newRows));
             this.card = card;
             this.dock = dock;
             this.rows = Collections.unmodifiableList(new ArrayList<>(rows));

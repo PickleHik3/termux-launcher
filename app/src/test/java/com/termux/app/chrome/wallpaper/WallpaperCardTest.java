@@ -16,7 +16,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.surfaces.AppearanceSurfaceController;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingIds;
 
@@ -45,12 +44,12 @@ public class WallpaperCardTest {
 
     private final class FakeHost implements WallpaperCard.Host {
         int built;
-        @Nullable AppearanceSurfaceController.Navigator navigator;
-        @Nullable Consumer<AppearanceSurfaceController.OverviewPage> ready;
+        @Nullable PickerNavigator navigator;
+        @Nullable Consumer<PickerPage> ready;
         @Nullable View mounted;
 
-        @Override public void buildPicker(@NonNull AppearanceSurfaceController.Navigator navigator,
-                                          @NonNull Consumer<AppearanceSurfaceController.OverviewPage> ready) {
+        @Override public void buildPicker(@NonNull PickerNavigator navigator,
+                                          @NonNull Consumer<PickerPage> ready) {
             built++;
             this.navigator = navigator;
             this.ready = ready;
@@ -71,7 +70,7 @@ public class WallpaperCardTest {
         @Override public CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
-    private static class FakePage implements AppearanceSurfaceController.OverviewPage {
+    private static class FakePage implements PickerPage {
         final View root;
         boolean pending;
         boolean consumesBack;
@@ -90,10 +89,6 @@ public class WallpaperCardTest {
 
         @NonNull @Override public View root() {
             return root;
-        }
-
-        @NonNull @Override public CharSequence title() {
-            return "Wallpaper";
         }
 
         @Override public void onShown() {
@@ -366,7 +361,6 @@ public class WallpaperCardTest {
         }
         @Override public void size(@NonNull com.termux.app.things.ThingRegistry.Hit hit, float x, float y) { }
         @Override public void endSize(@NonNull com.termux.app.things.ThingRegistry.Hit hit, boolean canceled) { }
-        @Override public void pinchIn() { }
     }
 
     @Test
@@ -478,27 +472,6 @@ public class WallpaperCardTest {
         page.contentHeight = dp(180);
         page.contentChanged.run();
         assertEquals(dp(180), pickerFrameHeight(page));
-    }
-
-    @Test
-    public void recentsArrivingAfterOpenGrowThePicker() {
-        mCard.build(mContext, mThing);
-        mCard.shown(mThing);
-        FakePage page = new FakePage(mContext);
-        page.contentHeight = dp(180);
-        mHost.ready.accept(page);
-        int without = pickerFrameHeight(page);
-
-        // The strip's tiles arrive: the frame grows so the strip shows.
-        page.contentHeight = dp(300);
-        page.contentChanged.run();
-        assertTrue(pickerFrameHeight(page) > without);
-        assertEquals(dp(300), pickerFrameHeight(page));
-
-        // And back when they go.
-        page.contentHeight = dp(180);
-        page.contentChanged.run();
-        assertEquals(without, pickerFrameHeight(page));
     }
 
     @Test
@@ -615,8 +588,8 @@ public class WallpaperCardTest {
     public void aPageThatAnswersAfterTheCardWasReleasedLetsGoAtOnce() {
         mCard.build(mContext, mThing);
         mCard.shown(mThing);
-        AppearanceSurfaceController.Navigator navigator = mHost.navigator;
-        Consumer<AppearanceSurfaceController.OverviewPage> ready = mHost.ready;
+        PickerNavigator navigator = mHost.navigator;
+        Consumer<PickerPage> ready = mHost.ready;
         mCard.released();
         assertFalse("a navigator of an older visit is not live", navigator.isLive());
         FakePage late = new FakePage(mContext);

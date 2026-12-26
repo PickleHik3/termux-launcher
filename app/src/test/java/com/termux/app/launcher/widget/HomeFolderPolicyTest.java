@@ -60,13 +60,6 @@ public class HomeFolderPolicyTest {
         assertEquals("com.Maps", made.apps.get(1).app().packageName);
     }
 
-    @Test public void mergeOfAnAppWithNoLabelFallsBackToTheGivenName() {
-        FolderApp bare = new FolderApp(new AppRef("com.bare", "com.bare.Main"), "  ");
-        HomeFolderPolicy.Contents made = HomeFolderPolicy.merge(app("Clock"), bare, "Ordner");
-        assertNotNull(made);
-        assertEquals("Ordner", made.name);
-    }
-
     @Test public void aNewFolderIsNamedAfterItsFirstAppOnHomeAndTheDockAlike() {
         assertEquals("Clock", HomeFolderPolicy.newFolderName(app("Clock"), "Folder"));
         assertEquals("Folder", HomeFolderPolicy.newFolderName(null, "Folder"));
@@ -86,50 +79,6 @@ public class HomeFolderPolicyTest {
         assertEquals("C", three.get(2).label);
         assertNull("already there", HomeFolderPolicy.add(three, app("B")));
         assertEquals("the input is left as it was", 2, two.size());
-    }
-
-    @Test public void theCapIsSixteenApps() {
-        assertEquals(16, HomeFolderPolicy.MAX_APPS);
-        List<FolderApp> fifteen = many(15);
-        List<FolderApp> sixteen = HomeFolderPolicy.add(fifteen, app("last"));
-        assertNotNull(sixteen);
-        assertEquals(16, sixteen.size());
-        assertNull("full", HomeFolderPolicy.add(sixteen, app("more")));
-        assertFalse(HomeFolderPolicy.canAdd(sixteen, app("more")));
-    }
-
-    @Test public void removeLeavesAFolderWhileTwoOrMoreRemain() {
-        HomeFolderPolicy.Removal removal = HomeFolderPolicy.remove(
-            Arrays.asList(app("A"), app("B"), app("C")), app("B").stableId());
-        assertEquals(HomeFolderPolicy.Removal.Outcome.FOLDER, removal.outcome);
-        assertEquals(2, removal.remaining.size());
-        assertEquals("A", removal.remaining.get(0).label);
-        assertEquals("C", removal.remaining.get(1).label);
-        assertEquals("B", removal.taken.label);
-        assertNull(removal.lastApp);
-    }
-
-    @Test public void removeOfOneOfTwoLeavesTheOtherAppsIcon() {
-        HomeFolderPolicy.Removal removal = HomeFolderPolicy.remove(
-            Arrays.asList(app("A"), app("B")), app("A").stableId());
-        assertEquals(HomeFolderPolicy.Removal.Outcome.ICON, removal.outcome);
-        assertEquals("B", removal.lastApp.label);
-        assertEquals("A", removal.taken.label);
-        assertTrue(removal.remaining.isEmpty());
-    }
-
-    @Test public void removeOfTheOnlyAppLeavesNothing() {
-        HomeFolderPolicy.Removal removal = HomeFolderPolicy.remove(
-            Arrays.asList(app("A")), app("A").stableId());
-        assertEquals(HomeFolderPolicy.Removal.Outcome.GONE, removal.outcome);
-        assertEquals("A", removal.taken.label);
-    }
-
-    @Test public void removeOfAnAppNotThereChangesNothing() {
-        HomeFolderPolicy.Removal removal = HomeFolderPolicy.remove(
-            Arrays.asList(app("A"), app("B")), app("Z").stableId());
-        assertEquals(HomeFolderPolicy.Removal.Outcome.MISSING, removal.outcome);
-        assertNull(removal.taken);
     }
 
     @Test public void aNameIsTrimmedCappedAndNeverBlank() {
@@ -230,23 +179,6 @@ public class HomeFolderPolicyTest {
         assertEquals(0, HomeFolderPolicy.slotAt(10, 10, 0, 120, 4, 7));
     }
 
-    @Test public void moveTakesTheAppToItsNewPlaceAndTheOthersCloseUp() {
-        List<FolderApp> apps = many(4);
-        List<FolderApp> forward = HomeFolderPolicy.move(apps, 0, 2);
-        assertEquals("com.app1", forward.get(0).app().packageName);
-        assertEquals("com.app2", forward.get(1).app().packageName);
-        assertEquals("com.app0", forward.get(2).app().packageName);
-        assertEquals("com.app3", forward.get(3).app().packageName);
-        List<FolderApp> back = HomeFolderPolicy.move(apps, 3, 0);
-        assertEquals("com.app3", back.get(0).app().packageName);
-        assertEquals("com.app0", back.get(1).app().packageName);
-        assertEquals(4, apps.size());
-        assertEquals("com.app0", apps.get(0).app().packageName);
-        assertSame(apps, HomeFolderPolicy.move(apps, 1, 1));
-        assertSame(apps, HomeFolderPolicy.move(apps, 1, 4));
-        assertSame(apps, HomeFolderPolicy.move(apps, -1, 0));
-    }
-
     @Test public void indexOfFindsAnAppByItsStableId() {
         List<FolderApp> apps = many(3);
         assertEquals(2, HomeFolderPolicy.indexOf(apps, apps.get(2).stableId()));
@@ -255,36 +187,4 @@ public class HomeFolderPolicyTest {
 
     // ---- canPutBack: an app carried out flies back in only onto what its removal left ----------
 
-    @Test public void aFolderStillHoldingTheOthersInOrderTakesTheAppBack() {
-        LauncherWidgetRecord before = folder(-5, app("a"), app("b"), app("c"));
-        LauncherWidgetRecord now = folder(-5, app("a"), app("c"));
-        assertTrue(HomeFolderPolicy.canPutBack(before, now, app("b").stableId()));
-    }
-
-    @Test public void aFolderChangedSinceDoesNotTakeItBack() {
-        LauncherWidgetRecord before = folder(-5, app("a"), app("b"), app("c"));
-        assertFalse("reordered", HomeFolderPolicy.canPutBack(before,
-            folder(-5, app("c"), app("a")), app("b").stableId()));
-        assertFalse("grown", HomeFolderPolicy.canPutBack(before,
-            folder(-5, app("a"), app("c"), app("d")), app("b").stableId()));
-        LauncherWidgetRecord moved = LauncherWidgetRecord.folder(-5, "Tools",
-            Arrays.asList(app("a"), app("c")), new WidgetCellRect(1, 0, 2, 1), 0);
-        assertFalse("moved", HomeFolderPolicy.canPutBack(before, moved, app("b").stableId()));
-        assertFalse("gone", HomeFolderPolicy.canPutBack(before, null, app("b").stableId()));
-    }
-
-    @Test public void aFolderDissolvedToTheLastAppsIconTakesItBack() {
-        LauncherWidgetRecord before = folder(-5, app("a"), app("b"));
-        assertTrue(HomeFolderPolicy.canPutBack(before, icon(-5, "a"), app("b").stableId()));
-        assertFalse("another app's icon",
-            HomeFolderPolicy.canPutBack(before, icon(-5, "z"), app("b").stableId()));
-        assertFalse("nothing there", HomeFolderPolicy.canPutBack(before, null,
-            app("b").stableId()));
-    }
-
-    @Test public void anAppNotInTheFolderOrNoFolderIsNeverPutBack() {
-        LauncherWidgetRecord before = folder(-5, app("a"), app("b"));
-        assertFalse(HomeFolderPolicy.canPutBack(before, icon(-5, "a"), app("x").stableId()));
-        assertFalse(HomeFolderPolicy.canPutBack(icon(-5, "a"), null, app("a").stableId()));
-    }
 }

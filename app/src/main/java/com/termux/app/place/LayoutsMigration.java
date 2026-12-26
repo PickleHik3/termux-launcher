@@ -46,10 +46,6 @@ final class LayoutsMigration {
     /** The first Terminal page; -1 when there is none or the wall is unknown. */
     final int terminalPageId;
 
-    LayoutsMigration(@NonNull Map<String, ?> all, @Nullable String wallPagesJson) {
-        this(all, wallPagesJson, 0);
-    }
-
     LayoutsMigration(@NonNull Map<String, ?> all, @Nullable String wallPagesJson, int widthDp) {
         // widthDp is no longer read: the icon size is stored uncapped (developer, 2026-11-02).
         mAll = all;
@@ -111,20 +107,20 @@ final class LayoutsMigration {
     private LayoutVariant[] homeSources() {
         return hasPageLayout(homePageId)
             ? new LayoutVariant[]{LayoutVariant.HOME,
-                LayoutVariant.page(homePageId, PageKind.HOME), LayoutVariant.NORMAL}
+                LayoutVariant.page(homePageId), LayoutVariant.NORMAL}
             : new LayoutVariant[]{LayoutVariant.HOME, LayoutVariant.NORMAL};
     }
 
     @NonNull
     private LayoutVariant[] terminalSources() {
         return hasPageLayout(terminalPageId)
-            ? new LayoutVariant[]{LayoutVariant.page(terminalPageId, PageKind.TERMINAL),
+            ? new LayoutVariant[]{LayoutVariant.page(terminalPageId),
                 LayoutVariant.NORMAL}
             : new LayoutVariant[]{LayoutVariant.NORMAL};
     }
 
     private boolean hasPageLayout(int pageId) {
-        return pageId >= 0 && Boolean.TRUE.equals(mAll.get(PlaceLayoutStore.pageLayoutKey(pageId)));
+        return pageId >= 0 && Boolean.TRUE.equals(mAll.get(LayoutKeys.pageLayoutKey(pageId)));
     }
 
     /**
@@ -161,7 +157,7 @@ final class LayoutsMigration {
                 for (String field : orientation == PlaceOrientation.LANDSCAPE
                         ? new String[0] : LayoutsJson.GRID_FIELDS.toArray(new String[0])) {
                     Object value = mAll.get(
-                        PlaceLayoutStore.layoutKey(LayoutVariant.HOME, orientation, field));
+                        LayoutKeys.layoutKey(LayoutVariant.HOME, orientation, field));
                     if (value != null) fields.put(field, value);
                 }
                 for (Element element : Element.values()) {
@@ -189,7 +185,7 @@ final class LayoutsMigration {
     @NonNull
     private LayoutVariant[] designSources(@NonNull LayoutVariant[] sources) {
         for (int i = 0; i < sources.length; i++) {
-            if (mAll.get(PlaceLayoutStore.layoutWideKey(sources[i], LayoutsJson.DOCK_DESIGN)) != null)
+            if (mAll.get(LayoutKeys.layoutWideKey(sources[i], LayoutsJson.DOCK_DESIGN)) != null)
                 return java.util.Arrays.copyOf(sources, i + 1);
         }
         return sources;
@@ -206,8 +202,8 @@ final class LayoutsMigration {
     private Object first(@NonNull LayoutVariant[] sources, @Nullable PlaceOrientation orientation,
                          @NonNull String field) {
         for (LayoutVariant source : sources) {
-            String key = orientation == null ? PlaceLayoutStore.layoutWideKey(source, field)
-                : PlaceLayoutStore.layoutKey(source, orientation, field);
+            String key = orientation == null ? LayoutKeys.layoutWideKey(source, field)
+                : LayoutKeys.layoutKey(source, orientation, field);
             Object value = mAll.get(key);
             if (value != null) return value;
         }
@@ -231,13 +227,13 @@ final class LayoutsMigration {
     @Nullable
     private Boolean dress(@NonNull PageKind kind, @NonNull PlaceOrientation orientation,
                           @NonNull Element element) {
-        Object stored = mAll.get(PlaceLayoutStore.kindKey(kind, orientation, element));
+        Object stored = mAll.get(LayoutKeys.kindKey(kind, orientation, element));
         return stored instanceof Boolean ? (Boolean) stored : null;
     }
 
     @NonNull
     private KindLayout withKeyboardOpen(@NonNull KindLayout layout, @NonNull PageKind place) {
-        Object open = mAll.get(PlaceLayoutStore.memoryKey(place, LayoutsJson.KEYBOARD_OPEN));
+        Object open = mAll.get(LayoutKeys.memoryKey(place, LayoutsJson.KEYBOARD_OPEN));
         return open instanceof Boolean
             ? layout.withWide(LayoutsJson.KEYBOARD_OPEN, open) : layout;
     }
@@ -248,7 +244,7 @@ final class LayoutsMigration {
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             for (String field : LayoutsJson.SIZE_FIELDS) {
                 Object value = mAll.get(
-                    PlaceLayoutStore.layoutKey(LayoutVariant.NORMAL, orientation, field));
+                    LayoutKeys.layoutKey(LayoutVariant.NORMAL, orientation, field));
                 if (value != null) sizes = sizes.with(orientation, field, value);
             }
         }
@@ -265,7 +261,7 @@ final class LayoutsMigration {
         Object home = mAll.get(com.termux.app.launcher.home.HomeSettings.KEY_ICON_SCALE);
         Integer homeDp = home instanceof String
             ? com.termux.app.launcher.widget.HomeIconSize.fromStored((String) home).dp : null;
-        Object height = mAll.get(PlaceLayoutStore.layoutKey(LayoutVariant.NORMAL,
+        Object height = mAll.get(LayoutKeys.layoutKey(LayoutVariant.NORMAL,
             PlaceOrientation.PORTRAIT, LayoutsJson.DOCK_HEIGHT));
         Integer dockDp = height instanceof Number
             ? com.termux.app.surfaces.AppearanceLooks.iconSizeValueFor(false, false,

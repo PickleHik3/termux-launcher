@@ -58,6 +58,22 @@ public final class LauncherConfigSnapshot {
         return out.toString();
     }
 
+    /** The icon packs single apps' icons were chosen from, app-wide or on a pin, into {@code out}. */
+    void addIconPacks(@NonNull java.util.Set<String> out) {
+        for (PinnedIconOverride icon : appIconOverrides.values()) if (icon != null) out.add(icon.iconPackPackage);
+        for (PinnedItem item : dockItems) addIconPacks(out, item);
+        for (PinnedFolderItem folder : folders.values()) addIconPacks(out, folder);
+    }
+
+    private static void addIconPacks(@NonNull java.util.Set<String> out, @NonNull PinnedItem item) {
+        if (item instanceof com.termux.app.launcher.model.PinnedAppItem) {
+            PinnedIconOverride icon = ((com.termux.app.launcher.model.PinnedAppItem) item).iconOverride;
+            if (icon != null) out.add(icon.iconPackPackage);
+        } else if (item instanceof PinnedFolderItem) {
+            for (PinnedItem app : ((PinnedFolderItem) item).apps) addIconPacks(out, app);
+        }
+    }
+
     private static void appendIcons(@NonNull StringBuilder out, @NonNull PinnedItem item) {
         if (item instanceof com.termux.app.launcher.model.PinnedAppItem) {
             com.termux.app.launcher.model.PinnedAppItem app =

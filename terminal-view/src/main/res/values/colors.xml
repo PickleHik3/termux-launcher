@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Color: #FFFFFF, White luminance 200, Chroma factor 225, Non accurate shades, Uses linear lightness -->
 <resources>
-    <color name="main_accent">#4a4a4a</color>
-    <color name="highlight_accent">#b7b7b7</color>
     <color name="opposite_accent">#f44336</color>
-    <color name="background_accent">#ebecec</color>
-    <color name="hint_accent">#989898</color>
 
     <color name="icon_accent">#353535</color>
     <color name="icon_accent_bg">#d9d9d9</color>

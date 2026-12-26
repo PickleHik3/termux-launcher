@@ -61,6 +61,14 @@ public class SceneImportTest {
     }
 
     @Test
+    @Config(sdk = android.os.Build.VERSION_CODES.S)
+    public void aPhoneThatPlaysNoShaderWallpapersSaysSoInsteadOfOfferingOne() throws Exception {
+        SceneImportActivity.Read read = SceneImportActivity.read(app, file(scene("Rain", ShaderKnobs.DEFAULT)), null);
+        assertNull(read.contents);
+        assertEquals(com.termux.R.string.scene_import_needs_android_13, read.message);
+    }
+
+    @Test
     public void aFilePastTheWholePackageCapIsNotRead() throws Exception {
         SceneImportActivity.Read read = SceneImportActivity.read(app,
             file(new byte[SceneImportActivity.MAX_PACKAGE_BYTES + 1]), null);
@@ -79,5 +87,21 @@ public class SceneImportTest {
         assertEquals("Rain 2", ShaderStore.readMeta(app, second).name);
         assertEquals(knobs, ShaderStore.readMeta(app, second).knobs);
         assertNull("nothing over the photo without one", ShaderStore.readMeta(app, first).texture);
+    }
+
+    @Test
+    public void sharingAnAddedShaderOnStillNamesItsAuthorAndLicence() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ShaderStore.About about = new ShaderStore.About("Rain on glass", "Ada", "MIT", "After Bob", "https://example.org");
+        ScenePackage.write(out, new ShaderStore.Meta("Rain", ShaderSafety.Quality.HALF, 30, null, null, false,
+            ShaderKnobs.DEFAULT, about), SOURCE, null);
+        String id = SceneImportActivity.store(app, SceneImportActivity.read(app, file(out.toByteArray()), null).contents);
+
+        ByteArrayOutputStream again = new ByteArrayOutputStream();
+        ScenePackage.write(again, ShaderStore.readMeta(app, id), SOURCE, null);
+        ScenePackage.Scene scene = SceneImportActivity.read(app, file(again.toByteArray()), null).contents.scene;
+        assertEquals("Ada", scene.author);
+        assertEquals("MIT", scene.licence);
+        assertEquals("After Bob", scene.credit);
     }
 }

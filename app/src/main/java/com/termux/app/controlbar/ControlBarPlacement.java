@@ -5,14 +5,14 @@ import androidx.annotation.Nullable;
 
 /**
  * Where the control bar stands (#424, #427), pure, the one owner of its bottom number: the bar sits
- * on the accessory stack (the keyboard, when it is up), and on Android's navigation (the gesture
+ * on the keyboard's container (the keyboard, when it is up), and on Android's navigation (the gesture
  * area, or the three buttons) wherever the stack does not already reach over it. The tiling
  * desktop's Workspaces end above the bar (beside the rail) by layout, so they read this number only
  * through the bar.
  *
- * <p>The stack's drawn top is the stack's own number: the stack stays laid out as tall as the
- * keyboard-up stack while the keyboard is down, and its one writer translates it down
- * ({@code StackScene#keyboardTranslationPx}, written as the container's translation). The bar is laid
+ * <p>The container's drawn top is its own number: it stays laid out as tall as with the keyboard
+ * up while the keyboard is down, and its one writer translates it down
+ * ({@code KeyboardScene#keyboardTranslationPx}, written as the container's translation). The bar is laid
  * out at the rest's answer ({@link #settledBottomPx}) and, on every frame the stack is drawn, moved
  * by {@link #rideTyPx} from that same translation, so it rides on the keyboard with no lag and
  * nothing is laid out while the keyboard moves.
@@ -107,11 +107,6 @@ public final class ControlBarPlacement {
      */
     public static float edgeGapPx(float padPx, float rowPx, float acrossPx) {
         return padPx + Math.max(0f, rowPx - acrossPx) / 2f;
-    }
-
-    /** The bottom row's height of a two-row bar in {@code place}, in dp. */
-    public static float bottomRowDp(@NonNull Place place) {
-        return place == Place.HOME ? HOME_BOTTOM_ROW_DP : WORKSPACE_BOTTOM_ROW_DP;
     }
 
     /** The side the rail stands down in landscape ({@code bar.rail_side}). */
@@ -324,6 +319,24 @@ public final class ControlBarPlacement {
     }
 
     /**
+     * How far below the host's bottom Android's keyboard is on a frame it is still coming up: the
+     * window is laid out for all of it, and {@code -imeLiftPx} of it have yet to arrive. What the
+     * stack, drawn {@code translationPx} down, still stands above the host's bottom comes off first.
+     */
+    public static float imeBelowPx(int laidOutStackPx, float translationPx, float imeLiftPx) {
+        return Math.max(0f, Math.min(-imeLiftPx, translationPx - Math.max(0, laidOutStackPx)));
+    }
+
+    /**
+     * The stack's translation with Android's keyboard going away under it: the window is laid out
+     * without that keyboard, and {@code imeLiftPx} of it still show above the host's bottom.
+     */
+    public static float onImeTranslationPx(int laidOutStackPx, float translationPx, float imeLiftPx) {
+        return imeLiftPx <= 0f ? translationPx
+            : Math.min(translationPx, Math.max(0, laidOutStackPx) - imeLiftPx);
+    }
+
+    /**
      * The bar's translation as drawn: its ride on the stack ({@link #rideTyPx}), the full-screen
      * raise, less edit mode's lift. The one formula the bar writes and what reads its place uses.
      */
@@ -383,10 +396,10 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * The bar's bottom margin over the accessory stack's top.
+     * The bar's bottom margin over the keyboard container's top.
      *
      * @param navigationPx how far Android's navigation reaches up from the screen's bottom
-     * @param stackPx the accessory stack's height under the bar (0 when it is gone)
+     * @param stackPx the keyboard container's height under the bar (0 when it is gone)
      * @param gapPx the bar's own air below it
      */
     public static int bottomGapPx(int navigationPx, int stackPx, int gapPx) {
@@ -400,22 +413,6 @@ public final class ControlBarPlacement {
      */
     public static int topInsetPx(int navigationPx, int stackPx, int gapPx, int heightPx) {
         return Math.max(0, stackPx) + bottomGapPx(navigationPx, stackPx, gapPx) + Math.max(0, heightPx);
-    }
-
-    /**
-     * How far a stack {@code heightPx} tall keeps room above what it draws: the top of its highest
-     * shown content, the rows over the keyboard ({@code rowsTopPx}) or the keyboard's column
-     * ({@code keyboardTopPx}), each in the stack's own coordinates as drawn
-     * ({@link StackDrawnTop}) and negative when not shown, held inside the stack. Rows drawn at or
-     * below the keyboard's top are under it (Home's keyboard cover), so the bar stands on the
-     * keyboard and never on their room. 0 when nothing is shown, so the bar stands on the stack's
-     * top. Read on every frame the bar rides: it allocates nothing.
-     */
-    public static int emptyTopPx(int heightPx, int rowsTopPx, int keyboardTopPx) {
-        int top = rowsTopPx < 0 ? keyboardTopPx
-            : keyboardTopPx < 0 ? rowsTopPx : Math.min(rowsTopPx, keyboardTopPx);
-        if (top < 0) return 0;
-        return Math.min(Math.max(0, heightPx), top);
     }
 
     /**
@@ -443,14 +440,12 @@ public final class ControlBarPlacement {
 
     /**
      * A Home page's top inset with the top status bar's band ({@link #statusTopBandPx}) over it:
-     * its own inset, or, where the band reaches further below the page's top
-     * ({@code pageTopInWindowPx}), down to the band, so every widget keeps its cell and nothing
-     * sits under the bar. With no band it is exactly its own.
+     * what the band reaches below the page's top ({@code pageTopInWindowPx}), so every widget
+     * keeps its cell and nothing sits under the bar. With no band it is 0.
      */
-    public static int homeTopInsetPx(int ownInsetPx, int statusBandPx, int pageTopInWindowPx) {
-        int own = Math.max(0, ownInsetPx);
-        if (statusBandPx <= 0) return own;
-        return Math.max(own, statusBandPx - Math.max(0, pageTopInWindowPx));
+    public static int homeTopInsetPx(int statusBandPx, int pageTopInWindowPx) {
+        if (statusBandPx <= 0) return 0;
+        return Math.max(0, statusBandPx - Math.max(0, pageTopInWindowPx));
     }
 
     /** A page's bottom inset {@code pageInsetPx} with the bar standing in it: never under the bar. */

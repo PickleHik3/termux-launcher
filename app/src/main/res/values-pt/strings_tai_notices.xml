@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_failure_memory">Não há memória livre suficiente para este modelo. Feche alguns apps e tente de novo.</string>
+    <string name="tai_failure_file">O arquivo do modelo não existe ou não pode ser lido. Baixe-o de novo.</string>
+    <string name="tai_failure_busy">A IA está ocupada com outra coisa. Tente de novo quando ela terminar.</string>
+    <string name="tai_failure_load_stopped">O carregamento foi interrompido.</string>
+    <string name="tai_failure_no_answer">A IA no aparelho não respondeu. Tente de novo.</string>
+    <string name="tai_download_insecure">o link precisa começar com https://</string>
+    <string name="tai_download_failed">o download parou</string>
+    <string name="tai_download_channel">Downloads de modelos de IA</string>
+    <string name="tai_download_channel_description">Andamento dos downloads de modelos</string>
+    <string name="tai_runtime_notice_title">IA no aparelho</string>
+    <string name="tai_runtime_channel_description">Aparece enquanto um modelo de IA está em uso</string>
+    <string name="tai_runtime_notice_preparing">Preparando</string>
+    <string name="tai_runtime_notice_loading">Carregando o modelo</string>
+    <string name="tai_runtime_notice_ready">Modelo pronto</string>
+    <string name="tai_runtime_notice_generating">Escrevendo uma resposta</string>
+    <string name="tai_runtime_notice_speaking">Falando</string>
+    <string name="tai_runtime_notice_image">Gerando uma imagem</string>
+    <string name="tai_runtime_notice_depth">Criando uma imagem de profundidade</string>
+    <string name="tai_runtime_notice_bench">Teste em andamento</string>
+    <string name="tai_override_auto">auto</string>
+    <string name="tai_override_profile">perfil</string>
+    <string name="tai_override_on">ligado</string>
+    <string name="tai_override_off">desligado</string>
+    <string name="tai_override_minutes">%1$s min</string>
+</resources>

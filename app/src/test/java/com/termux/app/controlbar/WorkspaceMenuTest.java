@@ -26,22 +26,33 @@ import org.robolectric.annotation.Config;
 public class WorkspaceMenuTest {
 
     private static Menu menuOf(boolean canSave, boolean autoTile) {
+        return menuOf(canSave, autoTile, true);
+    }
+
+    private static Menu menuOf(boolean canSave, boolean autoTile, boolean fitPanes) {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         Menu menu = new PopupMenu(activity, new android.view.View(activity)).getMenu();
-        WorkspaceMenu.populate(menu, canSave, autoTile);
+        WorkspaceMenu.populate(menu, canSave, autoTile, fitPanes);
         return menu;
     }
 
     @Test public void theAutoTileRowIsFirstAndACheckableRowShowingTheState() {
         Menu on = menuOf(true, true);
-        assertEquals(2, on.size());
+        assertEquals(3, on.size());
         assertTrue(on.getItem(0).isCheckable());
         assertTrue(on.getItem(0).isChecked());
         assertFalse(menuOf(true, false).getItem(0).isChecked());
     }
 
+    @Test public void theFitPanesRowShowsItsOwnState() {
+        android.view.MenuItem fit = menuOf(true, false, true).getItem(1);
+        assertTrue(fit.isCheckable());
+        assertTrue(fit.isChecked());
+        assertFalse(menuOf(true, true, false).getItem(1).isChecked());
+    }
+
     @Test public void anEmptyWorkspaceStillOffersAutoTile() {
-        assertEquals(1, menuOf(false, true).size());
+        assertEquals("and Fit panes", 2, menuOf(false, true).size());
     }
 
     @Test public void aPreviewOfAnAutoTileOffWorkspaceAddsAFullWindowWhereOnSplits() {

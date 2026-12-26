@@ -75,13 +75,12 @@ public class GlassServiceTest {
         glass.setLiveOn(true);
         frame();
         assertEquals(GlassKind.LIVE, glass.granted("widget"));
-        assertEquals(GlassKind.WALLPAPER, dock.kind());
-        assertEquals(GlassKind.WALLPAPER, tile.kind());
+        assertEquals(GlassKind.WALLPAPER, glass.granted(dock.element()));
+        assertEquals(GlassKind.WALLPAPER, glass.granted(tile.element()));
 
         dock.release();
         dock.release();
         assertNull(glass.entry(dock.element()));
-        assertEquals(GlassKind.WALLPAPER, dock.kind());
         assertEquals(3, glass.size());
     }
 
@@ -119,15 +118,6 @@ public class GlassServiceTest {
         assertNull(twin.granted());
         twin.release();
         assertEquals(GlassKind.LIVE, glass.granted("terl-window-1"));
-    }
-
-    @Test
-    public void aCompositorGlassStandsOnTheGroundWhoeverWearsIt() {
-        glass.setCompositorOn(true);
-        GlassHandle bed = glass.join(view(), GlassSeat.CHROME,
-            GlassKind.COMPOSITOR, null, null);
-        assertEquals(GlassKind.COMPOSITOR, bed.kind());
-        assertEquals(WindowLayer.GROUND, glass.entry(bed.element()).layer);
     }
 
     @Test

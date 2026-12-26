@@ -8,12 +8,9 @@
 <resources>
     <string name="shared_user_label">مستخدم Termux</string>
     <string name="permission_run_command_label">تشغيل الأوامر في &amp;TERMUX_APP_NAME؛ بيئة</string>
-    <string name="bootstrap_error_abort">إلغاء</string>
     <string name="action_new_session">فصل جديد</string>
     <string name="title_max_terminals_reached">تم الوصول للحد الأقصى من الترمنل</string>
-    <string name="title_rename_session">حدد إسمًا للفصل</string>
     <string name="action_rename_session_confirm">حدد</string>
-    <string name="action_toggle_soft_keyboard">لوحة مفاتيح</string>
     <string name="title_select_url_dialog">اضغط على عنوان URL لنسخه، أو ضغطًا مطولاً لفتحه</string>
     <string name="msg_select_url_copied_to_clipboard">تم نسخ عنوان URL إلى الحافظة</string>
     <string name="title_share_transcript_with">إرسال النص إلى:</string>
@@ -23,7 +20,6 @@
     <string name="action_kill_process">إيقاف العملية (%d)</string>
     <string name="title_confirm_kill_process">هل تريد إيقاف هذا الفصل؟</string>
     <string name="action_style_terminal">نمط</string>
-    <string name="action_set_background_image">حدد صورة للخلفية</string>
     <string name="action_open_settings">الإعدادات</string>
     <string name="title_file_received">حفظ الملف في ~/التنزيلات/</string>
     <string name="action_file_received_edit">تعديل</string>
@@ -34,14 +30,10 @@
     <string name="action_select_url">إختر عنوان URL</string>
     <string name="title_select_url_none_found">لم يتم إيجاد عنوان URL في الطرفية</string>
     <string name="title_share_selected_text_with">إرسال النص المحدد إلى:</string>
-    <string name="msg_generating_report">توليد البلاغ</string>
-    <string name="msg_add_termux_debug_info">إضافة معلومات تصحيح &TERMUX_APP_NAME; إلى البلاغ؟</string>
     <string name="notification_action_exit">خروج</string>
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; يتطلب أذونات ”العرض فوق التطبيقات” لبدأ الطرفية من الخلفية على إصدار Android &gt;=10. يمكن تفعيله من خلال الذهاب إلى -&gt; التطبيقات -&gt; &TERMUX_APP_NAME; -&gt; متقدم</string>
     <string name="permission_run_command_description">تنفيذ أوامر عشوائية داخل بيئة &TERMUX_APP_NAME; والوصول إلى الملفات</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; غير قادر على تثبيت حزم التهيئة.</string>
     <string name="bootstrap_installer_body">تثبيت حزم التهيئة…</string>
-    <string name="bootstrap_error_title">غير قادر على تثبيت حزم التهيئة</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; يمكن تشغيله فقط من قبل المستخدم الرئيسي. تم تجميع الملفات التنفيذية للتهيئة الخاصة بـ &TERMUX_APP_NAME; بمسار $PREFIX مدمج ولا يمكن تثبيتها تحت أي مسار آخر غير: %1$s.</string>
     <string name="action_new_session_failsafe">وضع الأمان</string>
     <string name="action_share_transcript">مشاركة النص المترجم</string>
@@ -56,21 +48,9 @@
     <string name="error_run_command_service_api_help">زر %1$s للمزيد من المعلومات حول استخدام نواية RUN_COMMAND.</string>
     <string name="error_termux_service_start_failed_general">فشل في بدء خدمة TermuxService. تحقق من logcat لرسالة الاستثناء.</string>
     <string name="title_activity_termux_settings">إعدادات &TERMUX_APP_NAME;</string>
-    <string name="termux_debugging_preferences_title">تصحيح الأخطاء</string>
-    <string name="termux_logging_header">سجل التسجيل</string>
-    <string name="termux_terminal_view_key_logging_enabled_off">السجلات لن تحتوي على إدخالات لمفاتيح عرض الطرفية. (الافتراضي)</string>
-    <string name="termux_plugin_error_notifications_enabled_title">إشعارات خطأ الإضافة</string>
-    <string name="termux_crash_report_notifications_enabled_title">إشعارات تقارير الأعطال</string>
-    <string name="termux_crash_report_notifications_enabled_off">تعطيل الإشعارات لتقارير الأعطال.</string>
     <string name="bootstrap_error_installed_on_portable_sd">&TERMUX_APP_NAME; لا يمكن تثبيته على بطاقة SD المحمولة/الخارجية/القابلة للإزالة على جهازك. تم تجميع الملفات التنفيذية للتهيئة الخاصة بـ &TERMUX_APP_NAME; بمسار $PREFIX مدمج ولا يمكن تثبيتها تحت أي مسار آخر غير: %1$s.</string>
     <string name="error_termux_service_execution_command_shell_name_unset">اسم الطرفية غير مضبوط ولكن وضع إنشاء الطرفية `%1$s` تم تمريره</string>
     <string name="error_run_command_service_invalid_intent_action">إجراء النواية غير صالح لخدمة RunCommand: `%1$s`</string>
     <string name="error_termux_service_start_failed_bg">فشل بدء خدمة TermuxService أثناء تشغيل التطبيق في الخلفية بسبب قيود الخلفية في Android.</string>
-    <string name="termux_debugging_preferences_summary">التفضيلات لتصحيح الأخطاء</string>
     <string name="termux_log_level_title">مستوى التسجيل</string>
-    <string name="termux_terminal_view_key_logging_enabled_title">تسجيل مفاتيح عرض الطرفية</string>
-    <string name="termux_terminal_view_key_logging_enabled_on">سيحتوي سجل Logcat على إدخالات لمفاتيح عرض الطرفية. هذه تكون مفصلة للغاية ويجب تعطيلها في الظروف العادية، وإلا ستسبب مشاكل في الأداء.</string>
-    <string name="termux_plugin_error_notifications_enabled_off">تعطيل الوميض والإشعارات لأخطاء الإضافات.</string>
-    <string name="termux_crash_report_notifications_enabled_on">إظهار الإشعارات لتقارير الأعطال. (الافتراضي)</string>
-    <string name="termux_plugin_error_notifications_enabled_on">إظهار الوميض والإشعارات لأخطاء الإضافات. (الافتراضي)</string>
 </resources>

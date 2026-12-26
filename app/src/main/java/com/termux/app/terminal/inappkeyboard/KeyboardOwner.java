@@ -15,10 +15,9 @@ import androidx.annotation.Nullable;
  *   back, and a restart. Only you lower it.</li>
  *   <li>Raised by something else (a Linux or page field, {@link Raiser#FIELD}; the palette or
  *   another field that opened for typing, {@link Raiser#ENTRY}; the drawer's search,
- *   {@link Raiser#DRAWER_SEARCH}; a Linux display's mouse mode, {@link Raiser#MOUSE_MODE}; the
- *   Appearance editor or edit mode's keyboard card, {@link Raiser#EDITOR}): it goes down when
- *   that thing {@link Event ends}, unless you
- *   raised it yourself meanwhile.</li>
+ *   {@link Raiser#DRAWER_SEARCH}; a Linux display's mouse mode, {@link Raiser#MOUSE_MODE}; edit
+ *   mode's keyboard card, {@link Raiser#EDITOR}): it goes down when that thing
+ *   {@link Event ends}, unless you raised it yourself meanwhile.</li>
  *   <li>Down by you is "away for now": a terminal tap or a field taking focus brings it back.
  *   Nothing locks it down. A tap that moved focus to another pane only focuses it
  *   ({@code TermuxTerminalViewClient#tapOnlyFocuses}); the next tap on that pane brings it back.</li>
@@ -68,7 +67,7 @@ public final class KeyboardOwner {
         DRAWER_SEARCH,
         /** A Linux display's mouse mode: the keyboard its touchpad stands in. */
         MOUSE_MODE,
-        /** The Appearance editor or edit mode's keyboard card: the keyboard shown to be edited. */
+        /** Edit mode's keyboard card: the keyboard shown to be edited. */
         EDITOR
     }
 
@@ -103,7 +102,7 @@ public final class KeyboardOwner {
         MOUSE_MODE_RAISED,
         /** Mouse mode let its touchpad's frame go: what it raised goes. */
         MOUSE_MODE_ENDED,
-        /** The Appearance editor or edit mode's keyboard card raised the keyboard it edits. */
+        /** Edit mode's keyboard card raised the keyboard it edits. */
         EDITOR_OPENED,
         /** That editor's session or card ended: what it raised goes. */
         EDITOR_CLOSED,
@@ -198,11 +197,6 @@ public final class KeyboardOwner {
     /** Whether the keyboard is up (or heading up in a move), as last confirmed. */
     public boolean up() {
         return mUp;
-    }
-
-    /** Whether {@code raiser} raised the keyboard and nobody claimed it since. */
-    public boolean owns(@NonNull Raiser raiser) {
-        return mOwner == raiser;
     }
 
     // ---- Phase one: what an event means -------------------------------------------------------

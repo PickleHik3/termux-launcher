@@ -17,11 +17,11 @@ other embedders) still runs when you add it by link or file.
 | --- | --- | ---: | ---: | --- | --- |
 | Gemma 4 E2B IT | Assistants | 2.4 GB | 8 GB+ | Apache-2.0 | Recommended chat model. Text, images, audio and tools. Not gated |
 | Gemma 4 E4B IT | Assistants | 3.7 GB | 12 GB+ | Apache-2.0 | Better at code and reasoning, slower. Not gated |
-| Whisper ACFT Base / Base (English) | Speech | 97 MB | 6 GB+ | Apache-2.0 | Voice typing, many languages or English only |
-| Whisper ACFT Small / Small (English) | Speech | 273 MB | 8 GB+ | Apache-2.0 | Voice typing, more accurate |
-| Whisper Base GPU | Speech | 277 MB | 6 GB+ | Apache-2.0 | Voice typing, many languages, one 30-second window. Runs on the GPU at full precision: faster and much less CPU on phones whose GPU runs it, but it needs a GPU. Always downloadable; the sheet and the picker say whether to try it, and the voice benchmark says whether it is recommended on this phone. If the GPU cannot run it, voice input says so; choosing CPU under Accelerator runs it anyway (slower, more battery) |
-| Parakeet TDT 0.6B v3 | Speech | 586 MB | 8 GB+ | CC-BY-4.0 | Voice typing in 25 European languages, detected automatically |
-| KittenTTS Nano 0.8 | Voice output | 90 MB | 4 GB+ | Apache-2.0 | Read aloud, English, four voices |
+| Whisper ACFT Base / Base (English) | Speech | 97 MB | 6 GB+ | Apache-2.0 | Dictation, many languages or English only |
+| Whisper ACFT Small / Small (English) | Speech | 273 MB | 8 GB+ | Apache-2.0 | Dictation, more accurate |
+| Whisper Base GPU | Speech | 277 MB | 6 GB+ | Apache-2.0 | Dictation, many languages, one 30-second window. Runs on the GPU at full precision: faster and much less CPU on phones whose GPU runs it, but it needs a GPU. Always downloadable; the sheet and the picker say whether to try it, and the voice benchmark says whether it is recommended on this phone. If the GPU cannot run it, dictation says so; choosing CPU under Accelerator runs it anyway (slower, more battery) |
+| Parakeet TDT 0.6B v3 | Speech | 586 MB | 8 GB+ | CC-BY-4.0 | Dictation in 25 European languages, detected automatically |
+| KittenTTS Nano 0.8 | Read aloud | 90 MB | 4 GB+ | Apache-2.0 | Read aloud, English, four voices |
 | EmbeddingGemma 2 Text+Vision 440M | Search | 388 MB | 4 GB+ | Apache-2.0 | Recommended embedder. Not gated |
 | EmbeddingGemma 2 Text 270M | Search | 165 MB | 4 GB+ | Apache-2.0 | Smaller embedder, picked on Tier 1 phones |
 | EmbeddingGemma 300M | Search | about 520 MB | 4 GB+ | Gemma | The older embedder. Gated: needs a Hugging Face token |

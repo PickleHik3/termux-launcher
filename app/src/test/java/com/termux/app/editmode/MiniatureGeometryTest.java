@@ -126,7 +126,7 @@ public class MiniatureGeometryTest {
     public void aCardTypedIntoStandsWholeAboveTheKeyboardWhereItFits() {
         MiniatureGeometry.Room room = phone();
         MiniatureGeometry.Pose[] poses = {MiniatureGeometry.pose(room, false),
-            MiniatureGeometry.board(room, 0, 2000, 1080, 2274, dp(48))};
+            MiniatureGeometry.board(room, 0, 2000, 1080, 2274)};
         int ime = 1100;
         int whole = dp(300);
         for (MiniatureGeometry.Pose pose : poses) {

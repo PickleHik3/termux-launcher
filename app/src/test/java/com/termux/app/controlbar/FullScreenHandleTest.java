@@ -45,12 +45,6 @@ public class FullScreenHandleTest {
         assertFalse(FullScreenHandle.bandContains(150f, 81f, 300f, 80f));
     }
 
-    @Test public void theBarRisesFromItsOwnHeightBelowAndJumpsWithReducedMotion() {
-        assertEquals(200f, FullScreenHandle.raiseOffsetPx(200f, 0f, false), 0.01f);
-        assertEquals(100f, FullScreenHandle.raiseOffsetPx(200f, 0.5f, false), 0.01f);
-        assertEquals(0f, FullScreenHandle.raiseOffsetPx(200f, 0f, true), 0.01f);
-    }
-
     /** Round 3: Android's bottom gesture took the slide; the handle stands above it. */
     @Test public void theHandleStandsAboveAndroidsBottomGesture() {
         assertEquals("the gesture reaches higher than the bar's bottom", 120,

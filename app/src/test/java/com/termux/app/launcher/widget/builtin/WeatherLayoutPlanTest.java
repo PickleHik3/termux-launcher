@@ -252,14 +252,6 @@ public class WeatherLayoutPlanTest {
         assertTrue(String.join("\n", failures), failures.isEmpty());
     }
 
-    @Test public void theInsetIsTwelveOnOneRowAndAtOneByOneAndSixteenOnTwoRows() {
-        assertEquals(12f, design(BuiltinWidgetSpan.ONE_BY_ONE, typical()).inset.left, 0f);
-        assertEquals(12f, design(BuiltinWidgetSpan.TWO_BY_ONE, typical()).inset.top, 0f);
-        assertEquals(12f, design(BuiltinWidgetSpan.FOUR_BY_ONE, typical()).inset.left, 0f);
-        assertEquals(16f, design(BuiltinWidgetSpan.TWO_BY_TWO, typical()).inset.left, 0f);
-        assertEquals(16f, design(BuiltinWidgetSpan.FOUR_BY_TWO, typical()).inset.top, 0f);
-    }
-
     @Test public void theTemperatureIsTheHeroAndGrowsOnTallSpans() {
         for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
             Part temp = design(span, typical()).part("temp");
@@ -479,13 +471,5 @@ public class WeatherLayoutPlanTest {
             assertFalse(span.name(), plan.has("hint"));
         }
         assertFalse(design(BuiltinWidgetSpan.TWO_BY_ONE, null).has("setplace"));
-    }
-
-    @Test public void longWordsAreCutShortInsideTheirBoxRatherThanPushingPastIt() {
-        WidgetLayoutPlan plan = design(BuiltinWidgetSpan.TWO_BY_TWO, longWords());
-        Part condition = plan.part("condition");
-        assertNotNull(condition);
-        assertEquals("Thunderstorm with hail", condition.text);
-        assertTrue(condition.box.width <= plan.inset.width + WidgetLayoutPlan.EPSILON);
     }
 }

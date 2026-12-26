@@ -162,15 +162,6 @@ public class ThemeTemplateLoaderTest {
     }
 
     @Test
-    public void userTemplatesApplyWithoutBeingEnabled() throws IOException {
-        ThemeTemplateFixtures.template(mUserRoot, "mine", "~/.config/mine.conf");
-        List<ThemeTemplate> active = loader().active(Collections.emptySet());
-        assertEquals(1, active.size());
-        assertEquals("mine", active.get(0).id);
-        assertFalse(active.get(0).isBuiltIn());
-    }
-
-    @Test
     public void aUserTemplateShadowsTheBuiltInWithTheSameId() throws IOException {
         ThemeTemplateFixtures.template(mBuiltInRoot, "starship", "~/.config/shipped.toml");
         ThemeTemplateFixtures.template(mUserRoot, "starship", "~/.config/mine.toml");
@@ -190,13 +181,6 @@ public class ThemeTemplateLoaderTest {
         assertTrue(loader().builtInTemplates().isEmpty());
         assertTrue(loader().active(Collections.singleton("starship")).isEmpty());
         assertNull(loader().find("starship"));
-    }
-
-    @Test
-    public void readsTheInputThroughTheSource() throws IOException {
-        ThemeTemplateFixtures.template(mUserRoot, "mine", "~/.config/mine.conf", "hello\n");
-        assertEquals("hello\n", loader().find("mine").readInput());
-        assertEquals(new File(mUserRoot, "mine"), loader().find("mine").directory());
     }
 
     private static Map<String, String> byId(List<ThemeTemplate> templates) {

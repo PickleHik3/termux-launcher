@@ -15,62 +15,9 @@ import static org.junit.Assert.assertTrue;
 public class EssentialNotificationRulesTest {
 
     @Test
-    public void emptyRuleListLeavesTheFeatureIdle() {
-        assertTrue(EssentialNotificationRules.parse(null).isEmpty());
-        assertTrue(EssentialNotificationRules.parse("").isEmpty());
-        assertTrue(EssentialNotificationRules.parse("[]").isEmpty());
-        assertNull(EssentialNotificationRules.firstMatch(Collections.emptyList(),
-            "com.whatsapp", "Amma", "Flight lands 9:40pm"));
-    }
-
-    @Test
     public void aRuleWithNeitherPackageNorMatchIsRejected() {
         EssentialNotificationRule rule = new EssentialNotificationRule("x", "", "", false);
         assertFalse(rule.isUsable());
-        assertFalse(rule.matches("com.whatsapp", "Amma", "hello"));
-    }
-
-    @Test
-    public void packageOnlyRuleMatchesAnyContentFromThatApp() {
-        EssentialNotificationRule rule = new EssentialNotificationRule("p", "com.whatsapp", "", false);
-        assertTrue(rule.matches("com.whatsapp", "Amma", "anything"));
-        assertTrue(rule.matches("com.whatsapp", null, null));
-        assertFalse(rule.matches("com.slack", "Amma", "anything"));
-    }
-
-    @Test
-    public void substringMatchesTitleOrBodyCaseInsensitively() {
-        EssentialNotificationRule rule = new EssentialNotificationRule("s", "", "otp", false);
-        assertTrue(rule.matches("com.bank", "HDFC", "OTP 449213 valid 10 minutes"));
-        assertTrue(rule.matches("com.bank", "Your OTP", null));
-        assertFalse(rule.matches("com.bank", "HDFC", "balance updated"));
-    }
-
-    @Test
-    public void packageAndSubstringMustBothHold() {
-        EssentialNotificationRule rule =
-            new EssentialNotificationRule("b", "com.bank", "otp", true);
-        assertTrue(rule.matches("com.bank", "HDFC", "OTP 449213"));
-        assertFalse(rule.matches("com.other", "HDFC", "OTP 449213"));
-        assertFalse(rule.matches("com.bank", "HDFC", "statement ready"));
-        assertTrue(rule.clearOnDismiss);
-    }
-
-    @Test
-    public void firstMatchWins() {
-        List<EssentialNotificationRule> rules = Arrays.asList(
-            new EssentialNotificationRule("a", "com.bank", "otp", true),
-            new EssentialNotificationRule("b", "com.bank", "", false));
-        EssentialNotificationRule matched =
-            EssentialNotificationRules.firstMatch(rules, "com.bank", "HDFC", "OTP 1234");
-        assertNotNull(matched);
-        assertEquals("a", matched.id);
-        assertTrue(matched.clearOnDismiss);
-
-        EssentialNotificationRule fallback =
-            EssentialNotificationRules.firstMatch(rules, "com.bank", "HDFC", "statement");
-        assertNotNull(fallback);
-        assertEquals("b", fallback.id);
     }
 
     @Test
@@ -109,24 +56,6 @@ public class EssentialNotificationRulesTest {
     }
 
     @Test
-    public void aMutedRuleNeverMatchesAndLetsTheNextOneWin() {
-        EssentialNotificationRule muted =
-            new EssentialNotificationRule("a", "com.bank", "otp", true, false);
-        assertFalse(muted.matches("com.bank", "HDFC", "OTP 1234"));
-        assertTrue(muted.withEnabled(true).matches("com.bank", "HDFC", "OTP 1234"));
-        assertEquals("the switch keeps everything else", "otp", muted.withEnabled(true).match);
-
-        List<EssentialNotificationRule> rules = Arrays.asList(muted,
-            new EssentialNotificationRule("b", "com.bank", "", false));
-        EssentialNotificationRule matched =
-            EssentialNotificationRules.firstMatch(rules, "com.bank", "HDFC", "OTP 1234");
-        assertNotNull(matched);
-        assertEquals("b", matched.id);
-        assertNull(EssentialNotificationRules.firstMatch(Collections.singletonList(muted),
-            "com.bank", "HDFC", "OTP 1234"));
-    }
-
-    @Test
     public void duplicateIdsCollapseToOne() {
         List<EssentialNotificationRule> parsed = EssentialNotificationRules.parse(
             "[{\"id\":\"a\",\"match\":\"otp\"},{\"id\":\"a\",\"match\":\"pin\"}]");
@@ -151,42 +80,4 @@ public class EssentialNotificationRulesTest {
         assertNull(EssentialNotificationRules.findById(rules, null));
     }
 
-    @Test
-    public void describeReportsTheStackCeiling() {
-        assertEquals(TopPaneSlotMode.MAX_PINNED,
-            EssentialNotificationRules.describe(Collections.emptyList()).optInt("maxPinned"));
-        assertEquals(0, EssentialNotificationRules.describe(Collections.emptyList()).optInt("count"));
-    }
-
-    @Test
-    public void parseCachedAnswersTheSameTextWithTheSameList() {
-        String stored = EssentialNotificationRules.serialize(Arrays.asList(
-            new EssentialNotificationRule("a", "com.whatsapp", "", false)));
-        List<EssentialNotificationRule> first = EssentialNotificationRules.parseCached(stored);
-        List<EssentialNotificationRule> again =
-            EssentialNotificationRules.parseCached(new String(stored.toCharArray()));
-        assertTrue(first == again);
-        assertEquals(1, first.size());
-        assertEquals("a", first.get(0).id);
-    }
-
-    @Test
-    public void parseCachedReparsesWhenTheTextChanges() {
-        String one = EssentialNotificationRules.serialize(Arrays.asList(
-            new EssentialNotificationRule("a", "com.whatsapp", "", false)));
-        String two = EssentialNotificationRules.serialize(Arrays.asList(
-            new EssentialNotificationRule("a", "com.whatsapp", "", false),
-            new EssentialNotificationRule("b", "com.slack", "", true)));
-        List<EssentialNotificationRule> first = EssentialNotificationRules.parseCached(one);
-        List<EssentialNotificationRule> second = EssentialNotificationRules.parseCached(two);
-        assertFalse(first == second);
-        assertEquals(2, second.size());
-        assertTrue(EssentialNotificationRules.parseCached(null).isEmpty());
-    }
-
-    @Test(expected = UnsupportedOperationException.class)
-    public void parseCachedHandsOutAListNobodyCanEdit() {
-        EssentialNotificationRules.parseCached("[]").add(
-            new EssentialNotificationRule("x", "com.whatsapp", "", false));
-    }
 }

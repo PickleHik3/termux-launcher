@@ -1,13 +1,13 @@
 uniform shader content;
 uniform shader sharp;
 uniform float2 uFrameScale;
-uniform float uStarRing;
-uniform float uStarSmooth;
 uniform float2 uFrameOffset;
 uniform float4 uFrameBox;
 uniform float3 uLocalX;
 uniform float3 uLocalY;
 uniform float3 uLocalW;
+uniform float4 uCurveBox;
+uniform float2 uCurve;
 uniform float2 uRectMin;
 uniform float2 uRectMax;
 uniform float uRadius;
@@ -29,22 +29,6 @@ uniform float4 uPose;
 uniform float4 uPoseLight;
 uniform float4 uPoseHalf;
 uniform float4 uGlint;
-uniform float uSoftRim;
-uniform float uShelf;
-uniform float4 uBead;
-uniform float4 uBeadXA;
-uniform float4 uBeadXB;
-uniform float4 uBeadXC;
-uniform float4 uBeadCap;
-uniform float4 uAzBead;
-uniform float4 uAzLift;
-const float kAzLiftReach = 2.5;
-uniform float uLensActive;
-uniform float2 uLensCenter;
-uniform float2 uLensHalf;
-uniform float uLensRadius;
-uniform float uLensStrength;
-uniform float uLensFeather;
 uniform float2 uConcave;
 uniform float uColourOn;
 uniform float3 uColourR;
@@ -55,7 +39,6 @@ const float kConcaveBandShare = 0.4;
 const float kConcavePullShare = 0.2;
 const float kConcaveLipSlope = 0.5;
 const float kDispFull = 0.08;
-const float kKeyGlow = 0.15;
 const float kUnderPow = 3.0;
 const float kUnderRadiance = 1.0;
 const float kFrameMarginPx = 2.0;
@@ -71,7 +54,6 @@ const float kRimDark = 0.3;
 const float kRimDarkAll = 0.35;
 const float kRimMinLinePx = 0.75;
 const float kRimMinSoftPx = 1.0;
-const float kShelfLipReachDp = 0.0;
 const float kLensDp = 32.0;
 const float kLensShare = 0.25;
 const float kIor = 1.7;
@@ -102,10 +84,6 @@ const float kSizeMin = 0.75;
 const float kFadeFromDp = 200.0;
 const float kFadeToDp = 320.0;
 const float kSizeMax = 1.5;
-const float kShelfThick = 0.35;
-const float kShelfLip = 0.55;
-const float kShelfLipDp = 2.4;
-const float kBeadBandShare = 0.4;
 float sdRoundRect(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + float2(r, r);
     return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0, 0.0))) - r;
@@ -121,8 +99,15 @@ float2 rectNormal(float2 p, float2 b, float r) {
     float useX = step(q.y, q.x);
     return s * float2(useX, 1.0 - useX);
 }
+float2 curved(float2 c) {
+    if (uCurve.x <= 0.0) { return c; }
+    float2 size = uCurveBox.zw - uCurveBox.xy;
+    float2 d = (c - uCurveBox.xy) / size * 2.0 - 1.0;
+    d = d * (1.0 + uCurve * dot(d, d)) / (1.0 + uCurve);
+    return (d * 0.5 + 0.5) * size + uCurveBox.xy;
+}
 float2 framePx(float2 c) {
-    float3 p = float3(c, 1.0);
+    float3 p = float3(curved(c), 1.0);
     float3 h = float3(dot(uLocalX, p), dot(uLocalY, p), dot(uLocalW, p));
     return (h.xy / h.z - uFrameOffset) / uFrameScale;
 }
@@ -148,33 +133,6 @@ float concavePull(float y, float cB, float cP, float cL) {
     if (y < cL) { return cP * smoothstep(0.0, cL, y); }
     return cP * (1.0 - smoothstep(cL, cB, y));
 }
-float nearestBead(float x) {
-    float bx = uBeadXA.x;
-    float bd = abs(x - uBeadXA.x);
-    float d = abs(x - uBeadXA.y);
-    if (d < bd) { bd = d; bx = uBeadXA.y; }
-    d = abs(x - uBeadXA.z);
-    if (d < bd) { bd = d; bx = uBeadXA.z; }
-    d = abs(x - uBeadXA.w);
-    if (d < bd) { bd = d; bx = uBeadXA.w; }
-    d = abs(x - uBeadXB.x);
-    if (d < bd) { bd = d; bx = uBeadXB.x; }
-    d = abs(x - uBeadXB.y);
-    if (d < bd) { bd = d; bx = uBeadXB.y; }
-    d = abs(x - uBeadXB.z);
-    if (d < bd) { bd = d; bx = uBeadXB.z; }
-    d = abs(x - uBeadXB.w);
-    if (d < bd) { bd = d; bx = uBeadXB.w; }
-    d = abs(x - uBeadXC.x);
-    if (d < bd) { bd = d; bx = uBeadXC.x; }
-    d = abs(x - uBeadXC.y);
-    if (d < bd) { bd = d; bx = uBeadXC.y; }
-    d = abs(x - uBeadXC.z);
-    if (d < bd) { bd = d; bx = uBeadXC.z; }
-    d = abs(x - uBeadXC.w);
-    if (d < bd) { bd = d; bx = uBeadXC.w; }
-    return bx;
-}
 float rimLobe(float c) {
     return c > 0.0 ? pow(c, kKeyExp) : 0.0;
 }
@@ -184,63 +142,14 @@ half4 glassColour(half4 c) {
     float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));
     return half4(half3(clamp(o, 0.0, float(c.a))), c.a);
 }
-half3 starlight(float2 f, half3 center, float ring, float d) {
-    half3 mean = (center + content.eval(frameInset(f + float2(d, 0.0))).rgb + content.eval(frameInset(f - float2(d, 0.0))).rgb
-        + content.eval(frameInset(f + float2(0.0, d))).rgb + content.eval(frameInset(f - float2(0.0, d))).rgb) * 0.2;
-    half3 low = mean;
-    low = min(low, content.eval(frameInset(f + ring * float2(1.000000, 0.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(0.707107, 0.707107))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(0.000000, 1.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-0.707107, 0.707107))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-1.000000, 0.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-0.707107, -0.707107))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(-0.000000, -1.000000))).rgb);
-    low = min(low, content.eval(frameInset(f + ring * float2(0.707107, -0.707107))).rgb);
-    return max(mean - low, half3(0.0));
-}
 half4 main(float2 fragCoord) {
     float2 center = (uRectMin + uRectMax) * 0.5;
     float2 b = (uRectMax - uRectMin) * 0.5;
     float cr = uRadius;
-    bool beads = uBead.y > 0.0;
-    bool onCap = false;
-    if (beads) {
-        center = float2(nearestBead(fragCoord.x), uBead.x);
-        b = float2(uBead.y, uBead.y);
-        cr = uBead.y;
-        if (uBeadCap.z > uBeadCap.x) {
-            float2 capC = (uBeadCap.xy + uBeadCap.zw) * 0.5;
-            float2 capB = (uBeadCap.zw - uBeadCap.xy) * 0.5;
-            float capR = min(capB.x, capB.y);
-            if (sdRoundRect(fragCoord - capC, capB, capR) < sdRoundRect(fragCoord - center, b, cr)) {
-                center = capC;
-                b = capB;
-                cr = capR;
-                onCap = true;
-            }
-        }
-        if (uAzLift.x > 0.0 && uAzBead.y > 0.0) {
-            float ai = clamp(floor((fragCoord.x - uAzBead.x) / uAzBead.y + 0.5), 0.0, uAzBead.z - 1.0);
-            float ax = uAzBead.x + ai * uAzBead.y;
-            float ad = abs(ax - uAzLift.y) / uAzBead.y;
-            float al = ad < kAzLiftReach ? uAzLift.z * (0.5 + 0.5 * cos(3.14159265 * ad / kAzLiftReach)) : 0.0;
-            float2 aC = float2(ax, uAzBead.w - al);
-            float2 aB = float2(uAzLift.x, uAzLift.x);
-            if (sdRoundRect(fragCoord - aC, aB, uAzLift.x) < sdRoundRect(fragCoord - center, b, cr)) {
-                center = aC;
-                b = aB;
-                cr = uAzLift.x;
-                onCap = false;
-            }
-        }
-    }
     float2 rMin = center - b;
     float2 rMax = center + b;
     float2 p = fragCoord - center;
     float inside = -sdRoundRect(p, b, cr);
-    if (beads && inside < -1.0) {
-        return half4(0.0);
-    }
     float2 n = rectNormal(p, b, min(cr, min(b.x, b.y)));
     bool turned = uPose.x != 0.0 || uPose.y != 0.0;
     bool scaled = uPoseLight.x != 1.0;
@@ -258,14 +167,9 @@ half4 main(float2 fragCoord) {
         ? 1.0 - smoothstep(kFadeFromDp * uDensity, kFadeToDp * uDensity, 2.0 * hs) : 1.0;
     float faceMix = uFaceClarity * faceFade;
     float dimK = uDim * faceFade;
-    float sSoft = uSoftRim * sizeK;
     float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);
     float sizeShare = min(uLensShare * 2.0 * hs / lensMax, 1.0);
     float w = lensMax * sizeShare * sizeK;
-    if (uSoftRim > 0.0) {
-        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);
-    }
-    float reach = w * (1.0 + kShelfThick * uShelf);
     float2 nb = n;
     float shiftG = 0.0;
     float shiftR = 0.0;
@@ -274,12 +178,10 @@ half4 main(float2 fragCoord) {
     float steepK = 0.0;
     float3 lean = float3(0.0);
     float e = 1.0;
-    if (inside < reach && uDepth > 0.0) {
-        nb = rectNormal(p, b, min(max(cr, reach), hs));
-        float lower = uShelf > 0.0 ? max(nb.y, 0.0) * uShelf : 0.0;
-        float thick = 1.0 + kShelfThick * lower;
-        float wr = min(w * thick, hs);
-        float slabT = min(uDepth * sizeK * sizeShare * thick, hs * kSlabHold);
+    if (inside < w && uDepth > 0.0) {
+        nb = rectNormal(p, b, min(max(cr, w), hs));
+        float wr = min(w, hs);
+        float slabT = min(uDepth * sizeK * sizeShare, hs * kSlabHold);
         e = clamp(inside / max(wr, 0.001), 0.0, 1.0);
         if (e < 1.0) {
             slope = slabT / wr * slabSlope(e);
@@ -312,31 +214,13 @@ half4 main(float2 fragCoord) {
         touchG = (1.0 - smoothstep(0.0, max(uTouchRadius, 1.0), length(tp))) * uTouchActive;
         sampleCoord = sampleCoord - tp * (uTouchLens * touchG);
     }
-    float lensGlow = 0.0;
-    if (uLensActive > 0.001) {
-        float2 lp = fragCoord - uLensCenter;
-        float ld = -sdRoundRect(lp, uLensHalf, uLensRadius);
-        if (ld > 0.0) {
-            float2 ln = float2(lp.x / max(uLensHalf.x, 1.0), lp.y / max(uLensHalf.y, 1.0));
-            float rr = clamp(length(ln), 0.0, 1.0);
-            float kFull = mix(1.0 - uLensStrength, 1.0, smoothstep(0.5, 1.0, rr));
-            float k = mix(1.0, kFull, uLensActive);
-            float fade = smoothstep(0.0, max(uLensFeather, 1.0), ld) * uLensActive;
-            float2 lensCoord = uLensCenter + lp * k;
-            float2 lensBent = lensCoord - nb * shiftG;
-            sampleCoord = mix(sampleCoord, lensBent, fade);
-            lensGlow = fade * (1.0 - rr);
-        }
-    }
     float clarityK = steepK * uSharpEdge;
     if (faceMix > 0.0) {
         clarityK = mix(clarityK, 1.0, faceMix);
     }
-    if (uStarRing > 0.0) clarityK = 0.0;
     float2 oR = nb * (shiftG - shiftR);
     float2 oB = nb * (shiftG - shiftB);
     half4 col = half4(0.0);
-    half3 starK = half3(0.0);
     if (max(dot(oR, oR), dot(oB, oB)) > 0.25) {
         float2 fr = frameInset(framePx(sampleCoord + oR));
         float2 fgRaw = framePx(sampleCoord);
@@ -346,7 +230,6 @@ half4 main(float2 fragCoord) {
             clarityK *= frameClarity(fgRaw);
         }
         half4 g = content.eval(fg);
-        if (uStarRing > 0.0) starK = starlight(fg, g.rgb, uStarRing, uStarSmooth);
         col = half4(content.eval(fr).r, g.g, content.eval(fb).b, g.a);
         if (clarityK > 0.0) {
             half4 sg = sharp.eval(fg);
@@ -357,7 +240,6 @@ half4 main(float2 fragCoord) {
         float2 fRaw = framePx(sampleCoord);
         float2 f = frameInset(fRaw);
         col = content.eval(f);
-        if (uStarRing > 0.0) starK = starlight(f, col.rgb, uStarRing, uStarSmooth);
         if (clarityK > 0.0) {
             clarityK *= frameClarity(fRaw);
         }
@@ -365,7 +247,6 @@ half4 main(float2 fragCoord) {
             col = mix(col, sharp.eval(f), half(clarityK));
         }
     }
-    col.rgb = max(col.rgb - starK, half3(0.0));
     col = glassColour(col);
     if (dimK > 0.0) {
         float ca = max(float(col.a), 0.001);
@@ -380,12 +261,7 @@ half4 main(float2 fragCoord) {
     float lineSoft = max(kRimSoftDp * uDensity, kRimMinSoftPx);
     float lineHalo = max(kRimHaloDp * uDensity, 0.01);
     float lineReach = lineCore + max(lineSoft, lineHalo * kRimHaloSpan);
-    float shelfW = 0.0;
-    if (uShelf > 0.0 && n.y > 0.0 && inside < kShelfLipReachDp * uDensity) {
-        shelfW = exp(-max(inside, 0.0) / (kShelfLipDp * uDensity)) * kShelfLip * uShelf
-            * smoothstep(0.2, 1.0, n.y);
-    }
-    if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {
+    if ((inside < lineReach || slope > 0.0 || turned) && col.a > 0.0) {
         float lineW = 0.0;
         if (inside < lineReach) {
             lineW = min(1.0 - smoothstep(lineCore, lineCore + lineSoft, inside)
@@ -436,11 +312,11 @@ half4 main(float2 fragCoord) {
             float ff = uPoseLight.y * (1.0 - lineW);
             lin = lin * (1.0 - ff) + float3(ff * kEnv);
         }
-        if (lineW > 0.0 || shelfW > 0.0) {
+        if (lineW > 0.0) {
             float rc = dot(n, kKeyLight);
             float lobe = rimLobe(rc);
             float away = rc < 0.0 ? rc * rc : 0.0;
-            float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW + kRimSpec * shelfW;
+            float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW;
             white = white * uShine;
             float keep = 1.0 - kRimDark * (kRimDarkAll + (1.0 - kRimDarkAll) * away) * lineW;
             lin = lin * keep + float3(white);
@@ -455,9 +331,6 @@ half4 main(float2 fragCoord) {
         lin = min(lin, float3(1.0));
         col.rgb = half3(float3(fromLinearSrgb(half3(lin))) * ca);
     }
-    col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);
-    if (beads) {
-        col = col * half(clamp(inside + 0.5, 0.0, 1.0));
-    }
+    col.rgb = col.rgb + half3(0.045 * touchG * touchG);
     return col;
 }

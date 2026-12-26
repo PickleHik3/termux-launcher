@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -100,7 +99,7 @@ public final class LinuxAppCatalog {
          * {@code Terminal=true} (D5): a command-line program with a menu entry rather than a
          * window of its own — {@code htop}, {@code ranger}, a distro's package-manager front end.
          * Shown in the drawer like any other entry, but a tap opens it in a terminal pane instead
-         * of on the display; see {@link com.termux.app.x11.LinuxTerminalAppRunner}.
+         * of on the display.
          */
         public final boolean terminal;
         /**
@@ -235,7 +234,7 @@ public final class LinuxAppCatalog {
      */
     @NonNull
     public static List<Root> rootsOf(@NonNull ProotDistro.Container container) {
-        return rootsOf(container, com.termux.BuildConfig.WAYLAND_DISPLAY);
+        return rootsOf(container, com.termux.app.wayland.WaylandSupport.available());
     }
 
     /**
@@ -270,6 +269,28 @@ public final class LinuxAppCatalog {
      */
     @NonNull
     public static List<LinuxApp> scan(@NonNull List<Root> roots) {
+        List<LinuxApp> apps = read(roots, null);
+        // Two distros can both call an app Firefox; the id breaks the tie so the order is stable.
+        Collections.sort(apps, (a, b) -> {
+            int byName = a.name.compareToIgnoreCase(b.name);
+            return byName != 0 ? byName : a.id.compareTo(b.id);
+        });
+        return apps;
+    }
+
+    /**
+     * The app {@code id} names in {@code roots}, as {@link #scan} would list it, or null. Only its
+     * own file is read: an app that is opened is looked up here, on the main thread.
+     */
+    @Nullable
+    public static LinuxApp lookUp(@NonNull List<Root> roots, @NonNull String id) {
+        List<LinuxApp> apps = read(roots, id);
+        return apps.isEmpty() ? null : apps.get(0);
+    }
+
+    /** The launchable apps in {@code roots}, unsorted; {@code only} that id's when it is given. */
+    @NonNull
+    private static List<LinuxApp> read(@NonNull List<Root> roots, @Nullable String only) {
         List<LinuxApp> apps = new ArrayList<>();
         List<String> seen = new ArrayList<>();
         for (Root root : roots) {
@@ -281,6 +302,7 @@ public final class LinuxAppCatalog {
                 String id = root.sessions
                     ? X11Apps.qualifySession(root.container.name, desktopFile)
                     : X11Apps.qualify(root.container.name, desktopFile);
+                if (only != null && !id.equalsIgnoreCase(only)) continue;
                 if (seen.contains(id)) continue;
                 if (root.waylandSessions && !isCatalogueWaylandSession(desktopFile)) continue;
                 LinuxApp app = parse(root.container, desktopFile, file, root.sessions,
@@ -288,13 +310,9 @@ public final class LinuxAppCatalog {
                 if (app == null) continue;
                 seen.add(id);
                 apps.add(app);
+                if (only != null) return apps;
             }
         }
-        // Two distros can both call an app Firefox; the id breaks the tie so the order is stable.
-        Collections.sort(apps, (a, b) -> {
-            int byName = a.name.compareToIgnoreCase(b.name);
-            return byName != 0 ? byName : a.id.compareTo(b.id);
-        });
         return apps;
     }
 
@@ -340,32 +358,6 @@ public final class LinuxAppCatalog {
 
     /** What an absent directory contributes: a value no reading of a real one can collide with. */
     private static final long ABSENT = Long.MIN_VALUE / 2;
-
-    /**
-     * Read one desktop file. Null when it is not an application, asks not to be shown ({@code
-     * NoDisplay}/{@code Hidden} — the author saying "not in a menu"), or names a binary that is
-     * not installed. {@code Terminal=true} (D5) is kept and carried on {@link LinuxApp#terminal}
-     * rather than dropped: it is a real menu entry that wants a terminal pane instead of a window.
-     *
-     * <p>{@code sessions} says which kind of directory this file came out of, because nothing in
-     * the file does. In a session root two things change and nothing else:
-     * <ul>
-     *   <li>the type test widens. {@code Type=XSession} is a display-manager convention the
-     *       Desktop Entry Specification does not define, and a missing {@code Type} is just as
-     *       common (wmaker ships none), so both are accepted alongside {@code Type=Application}.</li>
-     *   <li>the installed test tightens (D7). The {@code TryExec} test stays, and the first word
-     *       of {@code Exec} must resolve too — cinnamon's {@code TryExec} names a binary that is
-     *       there while its {@code Exec} names one that is not, so a resolving {@code TryExec} is
-     *       no proof the session will run.</li>
-     * </ul>
-     * An application root keeps today's rules byte for byte: nothing that appears in the drawer
-     * now stops appearing.
-     */
-    @Nullable
-    static LinuxApp parse(@NonNull ProotDistro.Container container, @NonNull String desktopFile,
-                          @NonNull File file, boolean sessions) {
-        return parse(container, desktopFile, file, sessions, false);
-    }
 
     /** {@link #parse} for a Wayland session root ({@code wayland}), whose entries say so. */
     @Nullable
@@ -552,10 +544,5 @@ public final class LinuxAppCatalog {
             if (app.id.equalsIgnoreCase(id)) return app;
         }
         return null;
-    }
-
-    @NonNull
-    static String lower(@NonNull String value) {
-        return value.toLowerCase(Locale.ROOT);
     }
 }

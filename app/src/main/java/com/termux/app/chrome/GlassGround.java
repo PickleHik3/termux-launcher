@@ -21,16 +21,12 @@ public final class GlassGround {
     private GlassGround() {}
 
     /**
-     * Whether {@code band}'s glass draws the page's ground over its frame (the status bar, the
-     * window bar and the dock): its ink and even-out are then measured over the page's dim even
+     * Whether {@code band}'s glass draws the page's ground over its frame (the dock): its ink and even-out are then measured over the page's dim even
      * when its frame is up. The keyboard's stack draws it too ({@link GlassStack.Spec#withGround}).
      */
     public static boolean drawsGround(@NonNull GlassBackdropCache.Band band) {
         if (!ON) return false;
         switch (band) {
-            case STATUS_BAR:
-            case WINDOW_BAR:
-            case SESSION_CHIP:
             case DOCK:
             case KEYBOARD:
                 return true;

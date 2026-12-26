@@ -1,6 +1,14 @@
 package com.termux.app.statusbar;
 
+import android.app.Application;
+import android.os.Build;
+
+import androidx.test.core.app.ApplicationProvider;
+
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -8,6 +16,8 @@ import java.util.Set;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class WeatherControllerTest {
 
     /** Every code Open-Meteo can report, so no branch of the table is left unasserted. */
@@ -17,15 +27,15 @@ public class WeatherControllerTest {
 
     @Test
     public void anUnknownCodeHasNoWordsForTheSky() {
-        assertEquals("\u2014", WeatherController.describe(-1));
-        assertEquals("\u2014", WeatherController.describe(1234));
+        assertEquals("\u2014", WeatherController.describe(ApplicationProvider.getApplicationContext(), -1));
+        assertEquals("\u2014", WeatherController.describe(ApplicationProvider.getApplicationContext(), 1234));
     }
 
     @Test
     public void describeSeparatesHailBearingThunderstorms() {
-        assertEquals("Thunderstorm", WeatherController.describe(95));
-        assertEquals("Thunderstorm with hail", WeatherController.describe(96));
-        assertEquals("Thunderstorm with hail", WeatherController.describe(99));
+        assertEquals("Thunderstorm", WeatherController.describe(ApplicationProvider.getApplicationContext(), 95));
+        assertEquals("Thunderstorm with hail", WeatherController.describe(ApplicationProvider.getApplicationContext(), 96));
+        assertEquals("Thunderstorm with hail", WeatherController.describe(ApplicationProvider.getApplicationContext(), 99));
     }
 
     @Test
@@ -94,7 +104,7 @@ public class WeatherControllerTest {
         for (Object[] row : WMO_TABLE) {
             int code = (Integer) row[0];
             covered.add(code);
-            assertEquals("label " + code, row[1], WeatherController.describe(code));
+            assertEquals("label " + code, row[1], WeatherController.describe(ApplicationProvider.getApplicationContext(), code));
         }
         for (int code : WMO_CODES) assertTrue("code " + code + " unpinned", covered.contains(code));
     }

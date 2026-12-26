@@ -40,13 +40,6 @@ public class ShellPhaseTrackerTest {
     }
 
     @Test
-    public void anUnseenCommandThatWorksThenGoesQuietIsDone() {
-        observe(0, true, false, false, false);
-        observe(W + 100, true, false, false, false);
-        assertEquals(ShellPhaseTracker.Phase.DONE, observe(W + 100 + Q, false, false, false, false));
-    }
-
-    @Test
     public void handingTheTerminalBackToTheShellIsDoneAtOnce() {
         observe(0, true, false, false, false);
         observe(W + 100, true, false, false, false);

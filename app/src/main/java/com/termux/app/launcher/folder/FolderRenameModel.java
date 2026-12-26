@@ -53,8 +53,8 @@ public final class FolderRenameModel {
         insert(value);
     }
 
+    /** Empty when the name was cleared: the store then gives the folder its default name. */
     @NonNull public String committedTitle() {
-        String trimmed = text().trim();
-        return trimmed.isEmpty() ? "Folder" : trimmed;
+        return text().trim();
     }
 }

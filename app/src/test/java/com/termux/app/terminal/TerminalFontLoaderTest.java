@@ -195,22 +195,6 @@ public class TerminalFontLoaderTest {
     }
 
     @Test
-    @Config(shadows = ShadowVariableFacePaint.class)
-    public void anUnnamedSymbolMapCarriesTheSharedSymbolsSettings() {
-        TerminalFontConfig.Result config = TerminalFontConfig.parse(
-            "symbol_map U+E000-U+E0FF family=monospace\n"
-                + "font_features symbols +liga\n"
-                + "font_variations symbols wght=500\n", true);
-        assertTrue(config.errors.toString(), config.errors.isEmpty());
-
-        TerminalFontLoader.Faces faces = TerminalFontLoader.load(config);
-
-        assertEquals(1, faces.symbolMaps.length);
-        assertEquals("'liga' 1", faces.symbolMaps[0].features);
-        assertEquals("'wght' 500", faces.symbolMaps[0].variations);
-    }
-
-    @Test
     public void axesASymbolFontCannotHonourAreReportedOnceAndDroppedPerMap() {
         // The stand-in face carries no axes at all, so both the named map's own setting and the
         // shared one an unnamed map inherits have to be dropped instead of reaching Android raw.

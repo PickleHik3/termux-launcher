@@ -6,8 +6,6 @@ import android.content.Intent;
 import android.os.Handler;
 import android.provider.AlarmClock;
 import android.provider.Settings;
-import android.view.ViewGroup;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 
@@ -31,20 +29,7 @@ final class ClockWidgetSupport {
         return java.time.LocalDate.now(ZoneId.systemDefault()).atTime(SAMPLE_TIME)
             .atZone(ZoneId.systemDefault());
     }
-    static final String SAMPLE_SUNRISE = "05:38";
-    static final String SAMPLE_SUNSET = "17:22";
-
-    /** The Nerd glyphs the clocks use: a clock face, the sun, the moon. */
-    static final String GLYPH_CLOCK = WidgetIcons.CLOCK;
-    static final String GLYPH_SUN = WidgetIcons.SUN;
-    static final String GLYPH_MOON = WidgetIcons.MOON;
-
     private ClockWidgetSupport() { }
-
-    /** Now in the phone's zone, or the sample moment for a picker card. */
-    @NonNull static ZonedDateTime now(boolean preview) {
-        return preview ? sampleNow() : ZonedDateTime.now(ZoneId.systemDefault());
-    }
 
     /**
      * {@code now} as the user's locale writes {@code skeleton}: "EEEdMMM" is "Tue 6 Oct" in
@@ -73,13 +58,6 @@ final class ClockWidgetSupport {
         } catch (ActivityNotFoundException | SecurityException ignored) {
             // Nothing to open; the tap does nothing rather than fail.
         }
-    }
-
-    /** {@code view} spans the width of its column. */
-    @NonNull static <V extends android.view.View> V wide(@NonNull V view) {
-        view.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        return view;
     }
 
     /**

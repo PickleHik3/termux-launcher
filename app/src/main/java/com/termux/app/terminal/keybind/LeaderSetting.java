@@ -10,7 +10,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.TerminalKeyBindingResolver;
 import com.termux.app.leader.Leader;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**

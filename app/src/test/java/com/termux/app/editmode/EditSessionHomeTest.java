@@ -50,7 +50,6 @@ public class EditSessionHomeTest {
         @Override public void setNumerals(@NonNull String face) { numerals = face; }
         @NonNull @Override public String azEdge() { return az; }
         @Override public void setAzEdge(@NonNull String edge) { az = edge; }
-        @Override public void onEmptyTap(@Nullable Runnable tap) { }
         @Override public void change() { }
     }
 
@@ -224,16 +223,6 @@ public class EditSessionHomeTest {
         EditSession session = begin();
         session.setAzEdge(EditSession.Home.AZ_BOTTOM);
         assertFalse(session.canUndo());
-    }
-
-    @Test
-    public void revertPutsHomeBack() {
-        EditSession session = begin();
-        session.setAzEdge(EditSession.Home.AZ_OFF);
-        session.set(EditSession.Setting.COLUMNS, 3);
-        session.revert();
-        assertEquals("bottom", fake.az);
-        assertEquals(4, fake.columns);
     }
 
     @Test

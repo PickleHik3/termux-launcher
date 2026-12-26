@@ -1,6 +1,5 @@
 package com.termux.app.statusbar;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -11,8 +10,8 @@ import androidx.core.content.ContextCompat;
 
 import com.termux.R;
 import com.termux.app.chrome.OnGlass;
+import com.termux.app.page.PageAccent;
 import com.termux.app.page.PageKind;
-import com.termux.app.terminal.WindowChipInk;
 import com.termux.app.theme.SchemeTone;
 
 import org.junit.Test;
@@ -22,9 +21,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
- * The Display place's accent, which is the place's whole identity: the lens tile's fill, stroke
- * and glyph, the session badge, the window pills and the window column, the display touchpad's
- * accent and the help overlay's topic colour all take this one colour.
+ * The Display place's accent, which is the place's whole identity: the display touchpad's
+ * accent and the help overlay's topic colour both take this one colour.
  *
  * <p>It used to be the only chrome colour in {@code colors.xml} with no {@code values-night}
  * counterpart, so the place wore the same pale peach in both modes. That reads 1.46:1 on
@@ -44,16 +42,8 @@ public class PlaceDisplayAccentContrastTest {
     private static final int NIGHT_PANEL_HIGH = 0xFF202837;
     private static final int NIGHT_SURFACE_BASE = 0xFF0F141B;
 
-    /** The bands the chips and the lens ride on, as measured on the reporting device. */
-    private static final int GLASS_LIGHT = 0xFF6A5755;
-    private static final int GLASS_NIGHT = 0xFF1B1A17;
-
-    private static final int LIGHT_ON_SURFACE = 0xFF171C24;
-    private static final int NIGHT_ON_SURFACE = 0xFFE8EDF7;
-
     private static int accent() {
-        return StatusBarLensView.accentFor(RuntimeEnvironment.getApplication(),
-            PageKind.DISPLAY);
+        return PageAccent.of(RuntimeEnvironment.getApplication(), PageKind.DISPLAY);
     }
 
     // ------------------------------------------------------------------ the two panels
@@ -81,35 +71,6 @@ public class PlaceDisplayAccentContrastTest {
             OnGlass.ratio(accent, NIGHT_SURFACE_BASE) >= OnGlass.TARGET_BODY_TEXT);
     }
 
-    // ------------------------------------------------------------------ on the glass
-
-    /**
-     * And on the bands, where the same colour is a chip's outline and its watermark. The chrome
-     * measures and walks it there, so what is pinned is that the walk lands above the graphics
-     * floor without the hue leaving the place.
-     */
-    @Test
-    public void theAccentStillCarriesTheChipsOnEitherBand() {
-        assertChipsCarry(accent(), GLASS_LIGHT, LIGHT_ON_SURFACE, LIGHT_SURFACE_BASE);
-    }
-
-    @Test
-    @Config(qualifiers = "night")
-    public void theNightAccentStillCarriesTheChipsOnTheNightBand() {
-        assertChipsCarry(accent(), GLASS_NIGHT, NIGHT_ON_SURFACE, NIGHT_SURFACE_BASE);
-    }
-
-    private static void assertChipsCarry(int accent, int band, int onSurface, int surfaceBase) {
-        // Both bands are dark, so the chrome is in its pale ink on either of them.
-        WindowChipInk.Palette palette = WindowChipInk.resolve(band, true,
-            WindowChipInk.neutralSeed(onSurface, surfaceBase, true), accent);
-        assertTrue(OnGlass.ratio(palette.selectedStroke, palette.band) >= OnGlass.TARGET_LARGE_TEXT);
-        assertTrue(OnGlass.ratio(palette.selectedLabel, palette.selectedGround)
-            >= OnGlass.TARGET_BODY_TEXT);
-        assertTrue("the place is still warm after the walk",
-            SchemeTone.hueDistance(palette.selectedStroke, accent) < 8d);
-    }
-
     // ------------------------------------------------------------------ the identity
 
     /**
@@ -130,16 +91,6 @@ public class PlaceDisplayAccentContrastTest {
             SchemeTone.tone(light) < 50d && SchemeTone.tone(light) > 30d);
         assertTrue("the night twin is the on-dark one",
             SchemeTone.tone(night) > 70d && SchemeTone.tone(night) < 90d);
-    }
-
-    /** The night value, pinned: the peach the place has always worn, in the mode it works in. */
-    @Test
-    @Config(qualifiers = "night")
-    public void theNightValueIsThePeachThePlaceAlwaysWore() {
-        // The Display accent is the theme's secondary role now; the resource is kept as the
-        // pinned peach so a scheme that wants the old warm accent has its value.
-        assertEquals(0xFFF0B48A, ContextCompat.getColor(RuntimeEnvironment.getApplication(),
-            R.color.termux_place_display));
     }
 
     private static int nightColor() {

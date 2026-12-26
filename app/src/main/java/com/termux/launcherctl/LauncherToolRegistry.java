@@ -197,21 +197,6 @@ public final class LauncherToolRegistry {
         }
 
         @NonNull
-        public static Binding of(@NonNull String stroke, @NonNull BindingCondition condition) {
-            return new Binding(stroke, condition);
-        }
-
-        /** Builds unconditional bindings for the common case. */
-        @NonNull
-        public static List<Binding> all(@NonNull String... strokes) {
-            List<Binding> bindings = new ArrayList<>(strokes.length);
-            for (String stroke : strokes) {
-                bindings.add(of(stroke));
-            }
-            return bindings;
-        }
-
-        @NonNull
         @Override
         public String toString() {
             return condition == BindingCondition.ALWAYS
@@ -286,13 +271,12 @@ public final class LauncherToolRegistry {
                 CATEGORY_PANE, CATEGORY_TERMINAL, CATEGORY_CLIPBOARD)));
 
         /**
-         * The terminal-only tools filed under another category: the pane's mouse mode, and the
-         * actions on the current Workspace window, which Home replaces with a jump row per window.
+         * The terminal-only tools filed under another category: the actions on the current
+         * Workspace window, which Home replaces with a jump row per window.
          * One table beside the categories, so the Home rule reads in one place.
          */
         private static final Set<String> TERMINAL_ONLY_TOOLS =
-            new HashSet<>(Arrays.asList(
-                TOOL_MOUSE_TOGGLE, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS));
+            new HashSet<>(Arrays.asList(TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS));
 
         /**
          * The tools of a terminal-only category that Home offers all the same: New pane opens a
@@ -306,6 +290,12 @@ public final class LauncherToolRegistry {
          * second; see {@link #TERMINAL_ONLY_CATEGORIES}.
          */
         public final boolean terminalOnly;
+
+        /**
+         * Whether the action works over every window of a Workspace, a Linux app and the Display
+         * included, but not on Home: the palette leaves it out only there. Trackpad.
+         */
+        public final boolean workspaceOnly;
 
         /** Agent-only tool: no UI metadata. */
         public ToolMetadata(
@@ -364,6 +354,7 @@ public final class LauncherToolRegistry {
             this.selfEvident = SELF_EVIDENT_TOOLS.contains(name);
             this.terminalOnly = (category != null && TERMINAL_ONLY_CATEGORIES.contains(category)
                 && !HOME_TOOLS.contains(name)) || TERMINAL_ONLY_TOOLS.contains(name);
+            this.workspaceOnly = TOOL_MOUSE_TOGGLE.equals(name);
         }
 
         /** Whether this tool carries enough metadata to appear in the command palette. */
@@ -375,32 +366,6 @@ public final class LauncherToolRegistry {
         @NonNull
         public Availability availabilityIn(@NonNull ActionContext context) {
             return availability == null ? Availability.available() : availability.evaluate(context);
-        }
-
-        /**
-         * UI-facing projection for the command palette, action sheet, and binding
-         * editor.
-         */
-        @NonNull
-        public JSONObject toUiJson() throws JSONException {
-            JSONObject json = new JSONObject();
-            json.put("name", name);
-            json.put("description", description);
-            json.put("risk", risk.label);
-            json.put("requiresConfirmation", requiresConfirmation);
-            json.put("executor", executor.label);
-            if (category != null) json.put("category", category);
-            if (titleRes != 0) json.put("titleRes", titleRes);
-            if (descriptionRes != 0) json.put("descriptionRes", descriptionRes);
-            JSONArray bindings = new JSONArray();
-            for (Binding binding : defaultBindings) {
-                JSONObject entry = new JSONObject();
-                entry.put("stroke", binding.stroke);
-                entry.put("condition", binding.condition.label);
-                bindings.put(entry);
-            }
-            json.put("defaultBindings", bindings);
-            return json;
         }
 
     }
@@ -549,6 +514,13 @@ public final class LauncherToolRegistry {
     public static final String TOOL_KEYBOARD_CLIPBOARD = "keyboard.clipboard";
     /** Switches the keyboard off, so a tap no longer raises it, or back on. */
     public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
+
+    /** Whether {@code name} says on or off itself as it runs: a read-out naming it would replace that. */
+    public static boolean saysItsState(@Nullable String name) {
+        return TOOL_KEYBOARD_TOGGLE_ENABLED.equals(name) || TOOL_WORKSPACE_AUTO_TILE.equals(name)
+            || TOOL_PANE_FIT.equals(name) || TOOL_MOUSE_TOGGLE.equals(name);
+    }
+
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
     public static final String TOOL_VOICE_DICTATE = "voice.dictate";
     public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";
@@ -744,7 +716,7 @@ public final class LauncherToolRegistry {
         trmxTool(map, TOOL_PANE_SIZE_PREVIOUS, "Step the focused pane back to its previous size.",
             R.string.tool_pane_size_previous, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_FIT,
-            "Scale the panes of every window in the Workspace back inside their window, keeping their proportions.",
+            "Turn Fit panes on or off for the Workspace in front: on, resizing trades space and every pane stays in view.",
             R.string.tool_pane_fit, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_MAXIMISE, "Make the focused pane fill its window, or give the room back.",
             R.string.tool_pane_maximise, ToolRisk.LOW);
@@ -850,10 +822,10 @@ public final class LauncherToolRegistry {
             "Show the pane wall's Assistant page, adding it first when the wall has none.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
-        // The mouse key: bindable on the row, the in-app keyboard and a chord. In the terminal
-        // it makes every touch the mouse; on the Display place it swaps the keyboard for a touchpad.
+        // The mouse key: bindable on the row, the in-app keyboard and a chord. It is the Dock's
+        // Trackpad button; with the Display in front it swaps the keyboard for a touchpad.
         addUi(map, TOOL_MOUSE_TOGGLE,
-            "Turn mouse mode on or off: touches become mouse clicks and drags in the terminal, and a touchpad takes the keyboard's place on the display.",
+            "Turn Trackpad on or off: one mouse pointer over every pane, moved by a finger. On the display, a touchpad takes the keyboard's place instead.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_mouse_toggle, R.string.tool_desc_mouse_toggle, null);
         addUi(map, TOOL_DEVICE_RESTART,
@@ -1044,7 +1016,7 @@ public final class LauncherToolRegistry {
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_WINDOW_RENAME,
-            "Rename the current window, the tab it occupies in the window bar."
+            "Rename the current window."
                 + " An empty name restores the automatic process/directory label.",
             schemaObject()
                 .withString("name", "New name. Empty restores the automatic label.", true)
@@ -1500,14 +1472,6 @@ public final class LauncherToolRegistry {
             return this;
         }
 
-        SchemaBuilder withInteger(@NonNull String name, @NonNull String description, boolean required) {
-            return withInteger(name, description, 0, Integer.MAX_VALUE, 0, required);
-        }
-
-        SchemaBuilder withInteger(@NonNull String name, int minimum, int maximum, int defaultValue, boolean required) {
-            return withInteger(name, "", minimum, maximum, defaultValue, required);
-        }
-
         SchemaBuilder withInteger(@NonNull String name, @NonNull String description, int minimum, int maximum, int defaultValue, boolean required) {
             try {
                 JSONObject prop = new JSONObject();
@@ -1552,20 +1516,6 @@ public final class LauncherToolRegistry {
                 prop.put("type", "boolean");
                 prop.put("description", description);
                 prop.put("default", defaultValue);
-                properties.put(name, prop);
-                if (required) {
-                    this.required.put(name);
-                }
-            } catch (JSONException ignored) {
-            }
-            return this;
-        }
-
-        SchemaBuilder withObject(@NonNull String name, @NonNull String description, boolean required) {
-            try {
-                JSONObject prop = new JSONObject();
-                prop.put("type", "object");
-                prop.put("description", description);
                 properties.put(name, prop);
                 if (required) {
                     this.required.put(name);

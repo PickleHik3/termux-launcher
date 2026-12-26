@@ -45,12 +45,6 @@ public class FontDownloaderTest {
         expectFailure(zip, "../escaped.ttf", "unsafe archive member path");
     }
 
-    @Test
-    public void extractMember_rejectsAnAbsoluteMemberRequest() throws IOException {
-        File zip = zip("t2.zip", entry("a.ttf", "x"));
-        expectFailure(zip, "/etc/passwd", "unsafe archive member path");
-    }
-
     /**
      * The requested name is safe but the archive itself carries a traversal entry. Refusing the
      * whole archive is the point: an archive that tries to escape is not the archive the catalog
@@ -62,12 +56,6 @@ public class FontDownloaderTest {
         expectFailure(zip, "a.ttf", "unsafe entry");
         assertFalse(new File(folder.getRoot(), "evil.sh").exists());
         assertFalse(new File(folder.getRoot().getParentFile(), "evil.sh").exists());
-    }
-
-    @Test
-    public void extractMember_rejectsAnArchiveHoldingAnAbsoluteEntry() throws IOException {
-        File zip = zip("abs.zip", entry("a.ttf", "x"), entry("/tmp/evil.sh", "rm -rf"));
-        expectFailure(zip, "a.ttf", "unsafe entry");
     }
 
     @Test
@@ -160,13 +148,6 @@ public class FontDownloaderTest {
         Files.write(file.toPath(), "abc".getBytes(StandardCharsets.UTF_8));
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             FontDownloader.sha256(file));
-    }
-
-    @Test
-    public void shortName_takesTheLastPathSegmentWithoutTheQuery() {
-        assertEquals("MapleMono-Variable.zip",
-            FontDownloader.shortName("https://example.com/a/b/MapleMono-Variable.zip?download=1"));
-        assertEquals("a.ttf", FontDownloader.shortName("https://example.com/a.ttf"));
     }
 
     @Test

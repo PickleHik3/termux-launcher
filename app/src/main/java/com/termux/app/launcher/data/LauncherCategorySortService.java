@@ -23,11 +23,10 @@ import com.termux.ai.TaiFunction;
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiRuntimePresence;
-import com.termux.app.activities.SettingsActivity;
 import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryList;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -58,6 +57,12 @@ import java.util.function.UnaryOperator;
  */
 public final class LauncherCategorySortService extends Service {
     public static final String ACTION_SORT = "com.termux.app.launcher.action.SORT_CATEGORIES";
+    /**
+     * Asks the model without writing anything: what it answers becomes moves for the person to
+     * review ({@link LauncherCategoryReviewStore}). The intent carries what to ask
+     * ({@link LauncherCategoryAsk#into}).
+     */
+    public static final String ACTION_PROPOSE = "com.termux.app.launcher.action.PROPOSE_CATEGORY_MOVES";
     /** The local model id, or {@code remote/<id>} for the remote provider: app sorting's plan. */
     public static final String EXTRA_MODEL_ID = "model_id";
     /**
@@ -137,11 +142,15 @@ public final class LauncherCategorySortService extends Service {
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    /** Set on the main thread by {@link #onDestroy}; read there by {@link #finishRun}. */
+    private boolean mDestroyed;
+    /** The run is a proposal: its result is reviewed in the drawer, so a tap opens Home. */
+    private static volatile boolean sProposing;
     private long lastNotificationUpdateMs;
 
-    /** The current run's state in one read. */
-    @NonNull static Snapshot snapshot() { return state; }
     public static boolean isRunning() { return state.running; }
+    /** A run is finding moves for the person to review. */
+    public static boolean isProposing() { return state.running && sProposing; }
     public static int getProcessed() { return state.processed; }
     public static int getTotal() { return state.total; }
     /** One of the {@link LauncherCategorySortProgress} phase constants. */
@@ -174,13 +183,16 @@ public final class LauncherCategorySortService extends Service {
         if (state.running) {
             // A second start while a run is going (the row tapped again). The run keeps the
             // foreground and ends the service itself; stopping here, with the newest start id,
-            // would destroy the service under the run.
+            // would destroy the service under the run. A question it cannot take is kept to ask again.
+            LauncherCategoryAsk late = intent == null ? null : LauncherCategoryAsk.from(intent);
+            if (late != null) new LauncherCategoryReviewStore(this).keepAsked(late);
             startForeground(NOTIFICATION_ID, progressNotification(state));
             return START_NOT_STICKY;
         }
         startForeground(NOTIFICATION_ID, buildNotification(
             getString(R.string.settings_app_drawer_category_sort_hint_preparing), 0, true, true));
-        if (intent == null || !ACTION_SORT.equals(intent.getAction())) {
+        boolean propose = intent != null && ACTION_PROPOSE.equals(intent.getAction());
+        if (intent == null || !ACTION_SORT.equals(intent.getAction()) && !propose) {
             stopForeground(true);
             stopSelf(startId);
             return START_NOT_STICKY;
@@ -190,13 +202,19 @@ public final class LauncherCategorySortService extends Service {
         String modelId = intent.getStringExtra(EXTRA_MODEL_ID);
         boolean userAsked = intent.getBooleanExtra(EXTRA_USER_ASKED, false);
         String accelerator = intent.getStringExtra(EXTRA_ACCELERATOR);
+        LauncherCategoryAsk ask = propose ? LauncherCategoryAsk.from(intent) : null;
+        sProposing = propose;
+        // Kept until it is answered: a process that dies under the run leaves it to ask again.
+        if (ask != null) new LauncherCategoryReviewStore(this).keepAsked(ask);
         executor.execute(() -> {
             try {
-                runSort(modelId, userAsked, accelerator);
+                if (ask != null) runPropose(modelId, userAsked, accelerator, ask);
+                else if (!propose) runSort(modelId, userAsked, accelerator);
             } catch (Throwable t) {
                 String error = t.getMessage() == null ? t.toString() : t.getMessage();
                 update(s -> s.withErrorMessage(error).withOutcome(
                     getString(R.string.settings_app_drawer_category_sort_failed, error)));
+                if (ask != null) new LauncherCategoryReviewStore(this).failAsked(ask, error);
             } finally {
                 mainHandler.post(this::finishRun);
             }
@@ -210,6 +228,10 @@ public final class LauncherCategorySortService extends Service {
      */
     private void finishRun() {
         update(s -> s.withRunning(false).withCancelRequested(false));
+        LauncherCategoryReviewStore.notifyChanged();
+        // The run outlived its service (destroyed under it): there is no foreground to drop and
+        // nothing to stop, and the outcome is already recorded for the settings row.
+        if (mDestroyed) return;
         // Order matters: drop the ongoing progress notification first, then post the result as
         // its own dismissible one — a user who left Settings mid-run learns how it ended without
         // going back in.
@@ -220,6 +242,7 @@ public final class LauncherCategorySortService extends Service {
 
     @Override
     public void onDestroy() {
+        mDestroyed = true;
         executor.shutdownNow();
         update(s -> s.withRunning(false));
         super.onDestroy();
@@ -261,6 +284,8 @@ public final class LauncherCategorySortService extends Service {
             return;
         }
 
+        // One list for the whole run: a category made while it runs is the next run's.
+        AppDrawerCategoryList list = new LauncherCategoryListStore(this).current();
         TaiManager manager = TaiManager.getInstance(this);
         // The sort unloads what it loads when it is done, and leaves a model it found resident.
         TaiRuntimePresence.Snapshot before = TaiRuntimePresence.read(this);
@@ -279,23 +304,170 @@ public final class LauncherCategorySortService extends Service {
             return;
         }
         try {
-            sortPending(manager, modelId, pending, labelByPackage, assignments, provider);
+            sortPending(manager, list, modelId, pending, labelByPackage, assignments);
         } finally {
             restoreRuntime(manager, modelId, residentBefore);
         }
     }
 
-    private void sortPending(@NonNull TaiManager manager, @Nullable String modelId,
+    /**
+     * The model's answers as moves to review, never written here. Fill asks about every app not
+     * placed by hand and not already in the category; a re-sort asks about a deleted category's apps,
+     * or every app not placed by hand.
+     */
+    private void runPropose(@Nullable String modelId, boolean userAsked, @Nullable String accelerator,
+                            @NonNull LauncherCategoryAsk ask) {
+        LauncherCategoryReviewStore store = new LauncherCategoryReviewStore(this);
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(this);
+        List<LauncherAppEntry> catalogue = provider.getAllAppsBlocking();
+        LinkedHashMap<String, String> labelByPackage = LauncherCategoryCatalogue.labelByPackage(catalogue);
+        AppDrawerCategoryList list = new LauncherCategoryListStore(this).current();
+        Map<String, String> now = LauncherCategoryPendingApps.categoryNow(this, catalogue);
+        Set<String> dragged = new LauncherCategoryOverrideStore(this).packages();
+        Map<String, String> sure = LauncherCategoryPendingApps.sure(catalogue, LauncherCategoryPendingApps.placement(this));
+        AppDrawerCategory fill = ask.fill == null ? null : list.fromSlug(ask.fill);
+
+        List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
+        if (fill != null) {
+            for (Map.Entry<String, String> app : labelByPackage.entrySet()) {
+                if (dragged.contains(app.getKey().toLowerCase(Locale.US))) continue;
+                if (fill.slug.equals(now.get(app.getKey()))) continue;
+                apps.add(new LauncherCategorySortPrompt.AppEntry(app.getKey(), app.getValue()));
+            }
+        } else if (ask.deleted != null) {
+            for (String packageName : ask.packages) {
+                String label = labelByPackage.get(packageName);
+                if (label != null) apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label));
+            }
+        } else if (ask.fill == null) {
+            for (Map.Entry<String, String> app : labelByPackage.entrySet()) {
+                if (dragged.contains(app.getKey().toLowerCase(Locale.US))) continue;
+                apps.add(new LauncherCategorySortPrompt.AppEntry(app.getKey(), app.getValue()));
+            }
+        }
+        update(s -> s.withTotal(apps.size()));
+        if (apps.isEmpty()) {
+            store.dropAsked(ask);
+            update(s -> s.withOutcome(getString(R.string.app_drawer_category_review_none)));
+            return;
+        }
+
+        TaiManager manager = TaiManager.getInstance(this);
+        TaiRuntimePresence.Snapshot before = TaiRuntimePresence.read(this);
+        String residentBefore = before.loaded ? before.modelId : null;
+        update(s -> s.withPhase(LauncherCategorySortProgress.PHASE_LOADING_MODEL));
+        updateProgressNotification(true);
+        String loadFailure = loadModel(manager, modelId, userAsked, accelerator);
+        if (loadFailure != null) {
+            update(s -> s.withOutcome(getString(R.string.settings_app_drawer_category_sort_load_failed, loadFailure)));
+            store.failAsked(ask, loadFailure);
+            return;
+        }
+        update(s -> s.withPhase(LauncherCategorySortProgress.PHASE_SORTING));
+        boolean remote = TaiCallerRequests.isRemoteModel(modelId);
+        List<LauncherCategoryMoves.Move> moves;
+        String stopError = null;
+        try {
+            if (fill != null) {
+                Set<String> members = new java.util.LinkedHashSet<>();
+                for (List<LauncherCategorySortPrompt.AppEntry> batch
+                        : LauncherCategoryFillPrompt.batches(list, fill, apps, remote)) {
+                    if (state.cancelRequested) break;
+                    LauncherCategoryRemoteSort.Answer answer = ask(manager, modelId,
+                        LauncherCategoryFillPrompt.prompt(list, fill, batch),
+                        LauncherCategoryFillPrompt.maxTokens(batch), remote ? REMOTE_BLOCK_TIMEOUT_MS : 0L,
+                        false, content -> {
+                            Map<String, String> found = new LinkedHashMap<>();
+                            for (String member : LauncherCategoryFillPrompt.parse(content, batch))
+                                found.put(member, fill.slug);
+                            return found;
+                        });
+                    if (answer.error != null) {
+                        stopError = answer.error;
+                        break;
+                    }
+                    members.addAll(answer.slugByPackage.keySet());
+                    update(s -> s.withProcessed(s.processed + batch.size()));
+                    updateProgressNotification(false);
+                }
+                moves = LauncherCategoryMoves.fill(fill.slug, members, now, labelByPackage, dragged, list, sure);
+            } else {
+                Map<String, String> answers = new LinkedHashMap<>();
+                Collector collector = new Collector(answers);
+                List<String> packages = new ArrayList<>();
+                for (LauncherCategorySortPrompt.AppEntry app : apps) packages.add(app.packageName);
+                if (remote) {
+                    stopError = LauncherCategoryRemoteSort.run(packages,
+                        new RemoteRequests(manager, list, modelId, labelByPackage, collector)).error;
+                } else {
+                    LocalRequests requests = new LocalRequests(manager, list, modelId, collector);
+                    if (LauncherCategoryLocalSort.run(list, apps, requests).stalled) stopError = requests.lastError;
+                }
+                moves = LauncherCategoryMoves.plan(now, answers, labelByPackage, dragged, list, sure);
+            }
+        } finally {
+            restoreRuntime(manager, modelId, residentBefore);
+        }
+        if (moves.isEmpty() && stopError != null && !state.cancelRequested) {
+            // Nothing came back: the apps are still where the rules put them, so it is asked again
+            // from the drawer rather than called "no apps to move".
+            String failed = getString(R.string.settings_app_drawer_category_sort_failed, stopError);
+            update(s -> s.withOutcome(failed));
+            store.failAsked(ask, stopError);
+            return;
+        }
+        LauncherCategoryMoves.Review review = new LauncherCategoryMoves.Review(
+            fill != null ? LauncherCategoryMoves.Reason.FILL
+                : ask.deleted != null ? LauncherCategoryMoves.Reason.RESORT : LauncherCategoryMoves.Reason.LIST,
+            fill != null ? fill.slug : ask.deleted, moves);
+        store.offer(review);
+        store.dropAsked(ask);
+        if (moves.isEmpty() && state.cancelRequested) return;
+        String done = moves.isEmpty()
+            ? getString(R.string.app_drawer_category_review_none)
+            : getResources().getQuantityString(R.plurals.app_drawer_category_review_ready, moves.size(), moves.size());
+        if (stopError != null) done += " " + stopError;
+        String outcome = done;
+        update(s -> s.withOutcome(outcome));
+    }
+
+    /**
+     * The re-sort's answers, kept and never written: what {@link LocalRequests} and
+     * {@link RemoteRequests} hand on, collected for {@link LauncherCategoryMoves#plan}.
+     */
+    static final class Collector implements AnswerSink {
+        private final Map<String, String> answers;
+
+        Collector(@NonNull Map<String, String> answers) {
+            this.answers = answers;
+        }
+
+        @Override public void accept(@NonNull String packageName, @NonNull String slug) {
+            answers.put(packageName, slug);
+        }
+
+        @Override public void checkpoint() {}
+    }
+
+    /** Where the requests hand each answer: the config file for a sort, a map for a proposal. */
+    interface AnswerSink {
+        void accept(@NonNull String packageName, @NonNull String slug);
+
+        /** A batch is done: a moment to save what came so far. */
+        void checkpoint();
+    }
+
+    private void sortPending(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
+                             @Nullable String modelId,
                              @NonNull List<String> pending, @NonNull Map<String, String> labelByPackage,
-                             @NonNull Assignments assignments,
-                             @NonNull LauncherAppDataProvider provider) throws Exception {
+                             @NonNull Assignments assignments) throws Exception {
         update(s -> s.withPhase(LauncherCategorySortProgress.PHASE_SORTING));
         String stopError = null;
         boolean stalled = false;
         if (TaiCallerRequests.isRemoteModel(modelId)) {
             // Stops on the first failed request already: see LauncherCategoryRemoteSort.
             LauncherCategoryRemoteSort.Result result = LauncherCategoryRemoteSort.run(pending,
-                new RemoteRequests(manager, modelId, labelByPackage, assignments));
+                new RemoteRequests(manager, list, modelId, labelByPackage, assignments));
             stopError = result.error;
         } else {
             List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
@@ -303,7 +475,8 @@ public final class LauncherCategorySortService extends Service {
                 String label = labelByPackage.get(packageName);
                 apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label == null ? packageName : label));
             }
-            stalled = LauncherCategoryLocalSort.run(apps, new LocalRequests(manager, modelId, assignments)).stalled;
+            stalled = LauncherCategoryLocalSort.run(list, apps,
+                new LocalRequests(manager, list, modelId, assignments)).stalled;
         }
         int assigned = assignments.assigned;
 
@@ -322,8 +495,6 @@ public final class LauncherCategorySortService extends Service {
             ? getString(R.string.settings_app_drawer_category_sort_stopped, assigned, stopError)
             : getString(R.string.settings_app_drawer_category_sort_done, assigned, assignments.merged.size());
         update(s -> s.withOutcome(done));
-
-        provider.invalidate();
     }
 
     /**
@@ -359,7 +530,7 @@ public final class LauncherCategorySortService extends Service {
      * (the process, the phone, a stop) keeps every batch it finished; the next sort only asks what
      * is still pending. Each save is {@link LauncherCategoryFile#write}'s atomic replace.
      */
-    static final class Assignments {
+    static final class Assignments implements AnswerSink {
         final LinkedHashMap<String, List<String>> merged = new LinkedHashMap<>();
         final Set<String> assignedPackages = new HashSet<>();
         final Set<String> answeredOther = new HashSet<>();
@@ -381,14 +552,16 @@ public final class LauncherCategorySortService extends Service {
         }
 
         /** {@link #save} between batches: a failure is left for the next save to retry. */
-        void checkpoint() {
+        @Override
+        public void checkpoint() {
             try {
                 save();
             } catch (IOException ignored) {
             }
         }
 
-        void accept(@NonNull String packageName, @NonNull String slug) {
+        @Override
+        public void accept(@NonNull String packageName, @NonNull String slug) {
             if (AppDrawerCategory.OTHER.slug.equals(slug)) {
                 answeredOther.add(packageName);
                 return;
@@ -474,11 +647,16 @@ public final class LauncherCategorySortService extends Service {
      */
     private final class LocalRequests implements LauncherCategoryLocalSort.Requests {
         private final TaiManager manager;
+        private final AppDrawerCategoryList list;
         @Nullable private final String modelId;
-        private final Assignments assignments;
+        private final AnswerSink assignments;
+        /** The last failed request's words: what a stalled run says stopped it. */
+        @NonNull private String lastError = "";
 
-        LocalRequests(@NonNull TaiManager manager, @Nullable String modelId, @NonNull Assignments assignments) {
+        LocalRequests(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
+                      @Nullable String modelId, @NonNull AnswerSink assignments) {
             this.manager = manager;
+            this.list = list;
             this.modelId = modelId;
             this.assignments = assignments;
         }
@@ -491,19 +669,25 @@ public final class LauncherCategorySortService extends Service {
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer batch(@NonNull List<LauncherCategorySortPrompt.AppEntry> apps) {
-            return ask(manager, modelId, LauncherCategorySortPrompt.batchPrompt(apps),
-                LauncherCategorySortPrompt.batchMaxTokens(apps), 0L, true,
-                content -> LauncherCategorySortPrompt.parseBatchReply(content, apps));
+            return heard(ask(manager, modelId, LauncherCategorySortPrompt.batchPrompt(list, apps),
+                LauncherCategorySortPrompt.batchMaxTokens(list, apps), 0L, true,
+                content -> LauncherCategorySortPrompt.parseBatchReply(list, content, apps)));
+        }
+
+        @NonNull
+        private LauncherCategoryRemoteSort.Answer heard(@NonNull LauncherCategoryRemoteSort.Answer answer) {
+            if (answer.error != null) lastError = answer.error;
+            return answer;
         }
 
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer single(@NonNull LauncherCategorySortPrompt.AppEntry app) {
-            return ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(app.label, app.packageName),
+            return heard(ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(list, app.label, app.packageName),
                 LauncherCategorySortPrompt.MAX_TOKENS, 0L, true, content -> {
-                    String slug = LauncherCategorySortPrompt.parseCategory(content);
+                    String slug = LauncherCategorySortPrompt.parseCategory(list, content);
                     return slug == null ? Collections.emptyMap() : Collections.singletonMap(app.packageName, slug);
-                });
+                }));
         }
 
         @Override
@@ -564,13 +748,16 @@ public final class LauncherCategorySortService extends Service {
      */
     private final class RemoteRequests implements LauncherCategoryRemoteSort.Requests {
         private final TaiManager manager;
+        private final AppDrawerCategoryList list;
         private final String modelId;
         private final Map<String, String> labelByPackage;
-        private final Assignments assignments;
+        private final AnswerSink assignments;
 
-        RemoteRequests(@NonNull TaiManager manager, @NonNull String modelId,
-                       @NonNull Map<String, String> labelByPackage, @NonNull Assignments assignments) {
+        RemoteRequests(@NonNull TaiManager manager, @NonNull AppDrawerCategoryList list,
+                       @NonNull String modelId,
+                       @NonNull Map<String, String> labelByPackage, @NonNull AnswerSink assignments) {
             this.manager = manager;
+            this.list = list;
             this.modelId = modelId;
             this.labelByPackage = labelByPackage;
             this.assignments = assignments;
@@ -584,19 +771,34 @@ public final class LauncherCategorySortService extends Service {
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer batch(@NonNull List<String> packages) {
+            List<LauncherCategorySortPrompt.AppEntry> apps = entries(packages);
+            return ask(manager, modelId, LauncherCategorySortPrompt.pasteablePrompt(list, apps),
+                LauncherCategoryRemoteSort.maxTokens(packages.size()), REMOTE_BLOCK_TIMEOUT_MS, false,
+                content -> LauncherCategorySortPrompt.parsePastedReply(list, content, new HashSet<>(packages)));
+        }
+
+        @NonNull
+        @Override
+        public LauncherCategoryRemoteSort.Answer lines(@NonNull List<String> packages) {
+            List<LauncherCategorySortPrompt.AppEntry> apps = entries(packages);
+            return ask(manager, modelId, LauncherCategorySortPrompt.batchPrompt(list, apps),
+                LauncherCategorySortPrompt.batchMaxTokens(list, apps), REMOTE_BLOCK_TIMEOUT_MS, false,
+                content -> LauncherCategorySortPrompt.parseBatchReply(list, content, apps));
+        }
+
+        @NonNull
+        private List<LauncherCategorySortPrompt.AppEntry> entries(@NonNull List<String> packages) {
             List<LauncherCategorySortPrompt.AppEntry> apps = new ArrayList<>();
             for (String packageName : packages) apps.add(new LauncherCategorySortPrompt.AppEntry(packageName, label(packageName)));
-            return ask(manager, modelId, LauncherCategorySortPrompt.pasteablePrompt(apps),
-                LauncherCategoryRemoteSort.maxTokens(packages.size()), REMOTE_BLOCK_TIMEOUT_MS, false,
-                content -> LauncherCategorySortPrompt.parsePastedReply(content, new HashSet<>(packages)));
+            return apps;
         }
 
         @NonNull
         @Override
         public LauncherCategoryRemoteSort.Answer single(@NonNull String packageName) {
-            return ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(label(packageName), packageName),
+            return ask(manager, modelId, LauncherCategorySortPrompt.singleAppPrompt(list, label(packageName), packageName),
                 LauncherCategorySortPrompt.MAX_TOKENS, 0L, false, content -> {
-                    String slug = LauncherCategorySortPrompt.parseCategory(content);
+                    String slug = LauncherCategorySortPrompt.parseCategory(list, content);
                     return slug == null ? Collections.emptyMap() : Collections.singletonMap(packageName, slug);
                 });
         }
@@ -648,10 +850,20 @@ public final class LauncherCategorySortService extends Service {
             .setContentTitle(getString(R.string.settings_app_drawer_category_sort_title))
             .setContentText(text)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(settingsIntent())
+            .setContentIntent(sProposing ? homeIntent() : settingsIntent())
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build());
+    }
+
+    /** Home, where the drawer offers the moves to review. */
+    @NonNull
+    private PendingIntent homeIntent() {
+        Intent home = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (home == null) return settingsIntent();
+        home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return PendingIntent.getActivity(this, com.termux.app.notice.NotificationTap.CATEGORY_REVIEW.code(),
+            home, Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
     }
 
     @NonNull
@@ -679,7 +891,7 @@ public final class LauncherCategorySortService extends Service {
         PendingIntent pendingIntent = settingsIntent();
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
-            .setContentTitle("Sorting apps into categories")
+            .setContentTitle(getString(R.string.category_sort_notification_title))
             .setContentText(text)
             .setContentIntent(pendingIntent)
             .setOnlyAlertOnce(true)
@@ -693,9 +905,10 @@ public final class LauncherCategorySortService extends Service {
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "App categorization", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Progress for on-device app categorization");
+        if (manager == null) return;
+        // Made again each time: an existing channel only takes the name, in today's language.
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.category_sort_channel_name), NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription(getString(R.string.category_sort_channel_description));
         manager.createNotificationChannel(channel);
     }
 }

@@ -9,8 +9,8 @@ private Termux home directory when the app is uninstalled.
 
 Check all three identities:
 
-1. **Edition:** the Termux edition is `com.termux`, the Nix edition `com.termux.launcher.nix`, the
-   VAJ edition `io.vaj.tl`.
+1. **Edition:** the Termux edition is `com.termux`, the Trmx edition `io.trmx.tl`, the Nix
+   edition `com.termux.launcher.nix`, the VAJ edition `io.vaj.tl`.
 2. **Signing family:** Termux, its launcher build, and add-ons must use compatible signatures.
 3. **Architecture:** most current phones use `arm64-v8a`; use `universal` when unsure and available.
 
@@ -112,7 +112,7 @@ Workspace → Search → App search prefix**; `%` is the default. Check that **S
 terminal** above it is on. If the prefix conflicts with shell input, choose a different single
 character, or turn **Search apps from the terminal** off to type the prefix like any other character.
 
-For browsing without terminal input, tap **Command palette** in the Dock, or add the **A–Z** item to the Dock
+For browsing without terminal input, tap **Search** in the Dock, or add the **A–Z** item to the Dock
 in edit mode ([The Dock](Dock.md#az)).
 
 ## CPU, memory, weather, media, or notifications are missing
@@ -151,7 +151,7 @@ working state. Check what the visible session is running before treating it as a
 
 Open [edit mode](Edit_Mode.md) and test against the real home screen.
 
-- Video and Shader wallpapers play only with **Live blur** on (Settings → System → Battery & performance); with it off they stay still, and glass blurs only the wallpaper.
+- Video and Shader wallpapers play only with **Live blur** on (Settings → System → Glass); with it off they stay still, and glass blurs only the wallpaper.
 - GPU blur requires Android 12 or later; older Android versions use a simpler surface.
 - Without **Wallpaper access** (Settings → System → Permissions & services) the glass bars render flat.
 - **Wallpaper colours**, on the Global card, changes the generated palette, while the
@@ -191,7 +191,7 @@ The terminal reports configuration errors and uses safe fallbacks instead of ref
 
 Shizuku is optional. Start its service, then open **Settings → System → Permissions & services → Shizuku**
 and grant the requested connection. If you use `rish`, its `RISH_APPLICATION_ID` must match the
-installed edition: `com.termux`, `com.termux.launcher.nix` or `io.vaj.tl`.
+installed edition: `com.termux`, `io.trmx.tl`, `com.termux.launcher.nix` or `io.vaj.tl`.
 
 Loss of Shizuku must not stop ordinary terminal, dock, pane, workspace, or app-launch behaviour.
 More in [Permissions and Shizuku](Shizuku.md#troubleshooting).
@@ -232,12 +232,12 @@ To report a problem, use **Settings → AI features → On-device AI → Share d
 failures, the runtime history and the last crash, with no prompts or replies. More in
 [On-device AI](On_Device_AI.md) and [LauncherCtl API](LauncherCtl_API.md).
 
-## Voice input does not hear or type
+## Dictation does not hear or type
 <!-- asked: how do I enable voice dictation | the microphone permission is missing for voice input | install speech model -->
 
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
-  system**, either because you chose it or because no speech model is installed yet. Install one,
-  or choose **On-device** in **Settings → Keyboard & input → Voice input**.
+  system**: you chose it, there or when the first dictation asked. Choose **On-device** in
+  **Settings → Keyboard & input → Dictation**.
 - **"No speech model installed".** Install one from **Settings → AI features → On-device AI → Model centre → Get
   models → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
@@ -248,26 +248,27 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   **Small** Whisper model.
 - **Phrases appear that you did not say.** On **Mic sensitivity: High**, a TV or people nearby can
   be heard. Set it back to **Normal**.
-- **Media playing.** Voice input does not pause music or videos, and the microphone hears them, so
+- **Media playing.** Dictation does not pause music or videos, and the microphone hears them, so
   **Stop after silence** may never fire. Pause the media while you dictate.
 - **The dictation stops when the keyboard hides.** A dictation from the voice key belongs to the
-  keyboard. Use the **Dictate** key to dictate with the keyboard down.
+  keyboard. Use the **Dictation** key to dictate with the keyboard down.
 - **Memory.** A speech model and a cleanup model can be loaded at once. If the runtime runs short,
-  the dictation stops with **Voice input stopped: …**. Close other apps, use a **Base** Whisper
+  the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
   model, or turn **Clean up dictation** off. **Unload after idle** frees the speech model between
   dictations.
 - **The text is "Kept as heard" every time.** Check that **Clean up dictation** is on and that the
   **Cleanup model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
   text**). Dictations under four words are always kept as heard, and commands follow fixed rules.
 
-More in [Voice input](Voice_Input.md).
+More in [Dictation](Voice_Input.md).
 
 ## Text to speech is silent or refuses
 <!-- asked: how do I install a voice output model | text to speech is completely silent | voice model missing -->
 
-- **No Read aloud in the selection toolbar.** Install the voice model from **Model centre → Get
-  models → Voice output**.
-- **`tts_model_not_installed`.** The same: no voice model is installed.
+- **No Read aloud in the selection toolbar.** This phone cannot run the voice model. Where it can,
+  Read aloud is always there, and offers the download the first time.
+- **`tts_model_not_installed`.** No voice model is installed. Get it from **Model centre → Get models
+  → Read aloud**.
 - **`tts_audio_busy`.** A call or another app holds the phone's audio. Try again in a moment.
 - **`tts_voice_not_found`.** Use one of the four voices or an OpenAI voice name.
 - **`tts_input_too_long`.** `/v1/audio/speech` takes up to 4,096 characters; split the text, or use
@@ -312,18 +313,20 @@ The display window hides its
   `echo $DISPLAY` inside.
 - **The whole phone freezes when a Linux app opens.** On some GPUs (reported on a Mali-G52, the
   Moto G15) an app opening OpenGL through the virgl server hangs the phone; only a forced restart
-  (hold the power button) brings it back. The launcher ranks software rendering first on those
+  (hold the power button) brings it back. The launcher uses software rendering on those
   phones and says so in **Graphics acceleration**, and the benchmark tries only software there;
-  the other profiles stay under **Advanced**, with the warning. To keep acceleration for everything else and run one app in software, turn that
+  the other profiles stay under **Advanced**, with the warning. On any other phone, a forced restart
+  while a graphics driver was at work makes the launcher stop using that driver and tell you;
+  picking it again on the page asks first. To keep acceleration for everything else and run one app in software, turn that
   app on under **Draw in software** on the same page (from a terminal:
   `env -u GALLIUM_DRIVER code-oss`). Electron apps (Code-OSS among them) started from the app
   drawer under a virgl profile get `--disable-gpu` on their own.
 - **Nothing is accelerated.** `glmark2-es2` names the renderer in its first lines; `llvmpipe`
   means a profile variable is missing or the profile does not fit this GPU. Open
   **Settings → Workspace → Set up Linux apps → Graphics acceleration** and tap
-  **Run benchmark**: it tries every graphics profile that fits the phone in the terminal and keeps
-  the best, and the page then shows each profile's result and lets you pick one (Automatic follows
-  the launcher's ranking). `launcherctl x11 gpu` says which profile fits, which one you picked
+  **Run benchmark**: Linux apps draw in software until it has run. It tries every graphics profile
+  that fits the phone and keeps the best, and the page then shows each profile's result and lets you
+  pick one (Automatic uses the best that passed). `launcherctl x11 gpu` says which profile fits, which one you picked
   and what apps are started with.
 - **`termux-x11-gpu-setup` says even software rendering did not finish.** The test could not talk
   to a display at all; the first two causes above are the usual ones, and the full log it names
@@ -339,7 +342,7 @@ More in [The Linux display](X11_Display.md).
 
 - **No Linux apps in the drawer at all.** Nothing is installed yet (use **Settings → Workspace → Set up Linux apps**). Check too that the
   distro was installed by `proot-distro` 5.x.
-- **One app is missing.** Look in **Settings → Workspace → Each app** first. Otherwise the app has no menu entry
+- **One app is missing.** Look in **Settings → Workspace → Per app** first. Otherwise the app has no menu entry
   of its own: command-line programs usually have none. Write the entry yourself; see
   [Writing an entry yourself](Linux_Apps_From_A_Distro.md#writing-an-entry-yourself).
 - **An app opens and closes again, or nothing happens.** Most often a fresh distro missing fonts;
@@ -358,8 +361,8 @@ Android 12 and later stop an app's background programs once all apps together ru
 of them (Android calls them phantom processes). A desktop session with its helpers is enough: the
 display closes, the desktop quits, and terminal panes end with `[Process completed (signal 9)]`.
 The launcher notices such a stop and shows **Android stopped your Linux apps** at the top of
-Settings and on the long-press sheets of Home and the Terminal, until the limit is lifted or you
-dismiss it. Lift the limit one of these ways, then start your shells and apps again:
+Settings, and under **More** when you hold the terminal to select text, until the limit is lifted
+or you dismiss it. Lift the limit one of these ways, then start your shells and apps again:
 
 - **Android 14 or later:** open **Developer options** and turn on **Disable child process
   restrictions**.
@@ -383,6 +386,10 @@ adb shell "/system/bin/device_config delete activity_manager max_phantom_process
 adb shell settings delete global settings_enable_monitor_phantom_procs
 adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
 ```
+
+Android also closes an app whose programs use the processor in the background. The launcher shows a
+notification while a program runs to prevent that; see
+[The notification that keeps programs running](Notifications.md#the-notification-that-keeps-programs-running).
 
 ## Collect useful diagnostics
 <!-- asked: how do I send diagnostics to support | where do I find the export logs button | copy diagnostics -->

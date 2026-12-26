@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tag key for the offset a moving pane publishes to its glass; see GlassAnchor.setMotion. -->
-    <item name="glass_anchor_motion" type="id" />
     <!-- A view whose own translation carries the glass inside it (GlassAnchor.markCarrier). -->
     <item name="glass_anchor_carrier" type="id" />
+    <!-- How far a view's glass is moved by what holds it, px (GlassAnchor.carry). -->
+    <item name="glass_anchor_carried" type="id" />
 </resources>

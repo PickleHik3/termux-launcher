@@ -56,12 +56,6 @@ public class IconPackChoicesLiveApplyTest {
         assertFalse("the restyle waits for the surface to close", restyleBroadcast());
     }
 
-    @Test public void applyLiveToTheGlobalKeyWritesThatKey() {
-        IconPackChoices.applyLive(context, prefs, IconPackChoices.KEY_GLOBAL, "pack.alpha");
-        assertEquals("pack.alpha", IconPackChoices.current(prefs, IconPackChoices.KEY_GLOBAL));
-        assertFalse(restyleBroadcast());
-    }
-
     @Test public void applyStillRestylesForTheOtherCallers() {
         IconPackChoices.apply(context, prefs, IconPackChoices.KEY_PINNED, "pack.beta");
         assertEquals("pack.beta", IconPackChoices.current(prefs, IconPackChoices.KEY_PINNED));

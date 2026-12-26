@@ -98,14 +98,6 @@ public class WidgetEvenOutTest {
     }
 
     @Test
-    public void matrixAtDefaultAndFullOpacity() {
-        widget(RIGHT, 34);
-        assertNotNull(ink.widgetEvenOutMatrix(RIGHT));
-        widget(RIGHT, 100);
-        assertNotNull(ink.widgetEvenOutMatrix(RIGHT));
-    }
-
-    @Test
     public void halfStrengthSitsBetween() {
         widget(RIGHT, 100);
         double full = distance(ink.widgetEvenOutMatrix(RIGHT));

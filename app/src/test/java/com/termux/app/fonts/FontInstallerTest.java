@@ -86,20 +86,6 @@ public class FontInstallerTest {
     }
 
     @Test
-    public void iconsOn_mapsBothPrivateUsePlanesAtTheSamePath() {
-        FontCatalog.Family maple = family("maple-mono");
-        String config = FontInstaller.buildManagedConfig(
-            maple, FontInstaller.Options.recommendedFor(maple), SYMBOLS);
-        // Parity with the shipped ~/.termux/fonts.conf example: BMP PUA for powerline/devicons,
-        // SPUA-A for the Material Design set. Dropping the second would lose nf-md-* glyphs.
-        assertTrue(config.contains(
-            "symbol_map U+E000-U+F8FF   path=~/.termux/fonts/symbols/SymbolsNerdFontMono.ttf\n"));
-        assertTrue(config.contains(
-            "symbol_map U+F0000-U+FFFFD path=~/.termux/fonts/symbols/SymbolsNerdFontMono.ttf\n"));
-        assertEquals(2, countLinesStartingWith(config, "symbol_map "));
-    }
-
-    @Test
     public void iconsOff_dropsTheSymbolMapAndNothingElse() {
         FontCatalog.Family maple = family("maple-mono");
         String config = FontInstaller.buildManagedConfig(
@@ -111,10 +97,13 @@ public class FontInstallerTest {
     }
 
     @Test
-    public void missingSymbolsFace_dropsTheSymbolMapEvenWithIconsOn() {
-        FontCatalog.Family maple = family("maple-mono");
-        assertFalse(FontInstaller.buildManagedConfig(
-            maple, FontInstaller.Options.recommendedFor(maple), null).contains("symbol_map"));
+    public void ligaturesOff_dropsTheSetsAFamilyKeepsThemIn() {
+        FontCatalog.Family neon = family("monaspace-neon");
+        FontInstaller.Options on = FontInstaller.Options.recommendedFor(neon);
+        assertTrue(FontInstaller.buildManagedConfig(neon, on, SYMBOLS)
+            .contains("font_features regular     +calt +ss01"));
+        assertFalse(FontInstaller.buildManagedConfig(neon,
+            on.withLigatures(FontInstaller.LIGATURES_ALWAYS), SYMBOLS).contains("font_features"));
     }
 
     @Test
@@ -246,41 +235,7 @@ public class FontInstallerTest {
         assertNoPartialsLeft(dataHome);
     }
 
-    /** With no font.ttf to begin with, an install must not invent one either. */
-    @Test
-    public void install_createsNoFontTtfWhenNoneExisted() throws IOException {
-        File dataHome = folder.newFolder("no-font-ttf-home");
-        FontInstaller installer = installer(dataHome);
-        FontCatalog.Family maple = family("maple-mono");
-        installer.install(maple, stageFaces(maple), catalog.symbolFont,
-            FontInstaller.Options.recommendedFor(maple));
-
-        assertFalse(new File(dataHome, "font.ttf").exists());
-        assertFalse(new File(dataHome, "font-italic.ttf").exists());
-        // The managed config is the whole delivery mechanism, so it must name every face.
-        String config = read(installer.getManagedConfigFile());
-        assertTrue(config.contains("font_family      path=~/.termux/fonts/maple-mono/regular.ttf\n"));
-        assertTrue(config.contains("italic_font      path=~/.termux/fonts/maple-mono/italic.ttf\n"));
-        assertNoPartialsLeft(dataHome);
-    }
-
     // -------------------------------------------------- symbols path is never left dangling
-
-    @Test
-    public void install_withTheSymbolsFacePresent_writesBothSymbolMaps() throws IOException {
-        Context context = ApplicationProvider.getApplicationContext();
-        File dataHome = folder.newFolder("symbols-present-home");
-        FontInstaller installer = installer(dataHome);
-        FontCatalog.Family maple = family("maple-mono");
-        installer.ensureSymbolsInstalled(context, catalog.symbolFont);
-        installer.install(maple, stageFaces(maple), catalog.symbolFont,
-            FontInstaller.Options.recommendedFor(maple));
-
-        String config = read(installer.getManagedConfigFile());
-        assertEquals(2, countLinesStartingWith(config, "symbol_map "));
-        assertTrue(config.contains("U+E000-U+F8FF   path=~/.termux/fonts/symbols/"));
-        assertTrue(config.contains("U+F0000-U+FFFFD path=~/.termux/fonts/symbols/"));
-    }
 
     /**
      * The managed config outlives the install, so the symbols file can disappear underneath it. A
@@ -337,19 +292,6 @@ public class FontInstallerTest {
         refusing.install(maple, stageFaces(maple), catalog.symbolFont,
             FontInstaller.Options.recommendedFor(maple));
         assertFalse(read(refusing.getManagedConfigFile()).contains("symbol_map"));
-    }
-
-    @Test
-    public void install_withoutAnItalicNamesOnlyTheFacesOnDisk() throws IOException {
-        File dataHome = folder.newFolder("no-italic-home");
-        FontInstaller installer = installer(dataHome);
-        FontCatalog.Family fira = family("fira-code");
-        installer.install(fira, stageFaces(fira), catalog.symbolFont,
-            FontInstaller.Options.recommendedFor(fira));
-        assertTrue(new File(new File(new File(dataHome, "fonts"), "fira-code"), "regular.ttf").isFile());
-        String config = read(installer.getManagedConfigFile());
-        assertTrue(config.contains("font_family      path=~/.termux/fonts/fira-code/regular.ttf\n"));
-        assertFalse(config.contains("italic_font"));
     }
 
     @Test
@@ -444,7 +386,7 @@ public class FontInstallerTest {
     private static final String HEADER =
         "# ~/.termux/fonts.d/10-launcher.conf — generated by Trmx Launcher, do not edit.\n"
             + "#\n"
-            + "# This file is written by the app (Settings > Appearance > Terminal fonts).\n"
+            + "# This file is written by the app (Settings > Workspace > Terminal fonts).\n"
             + "# Every change made there replaces it completely, so edits here are lost.\n"
             + "#\n"
             + "# Your own ~/.termux/fonts.conf is read after this file, so anything set there\n"

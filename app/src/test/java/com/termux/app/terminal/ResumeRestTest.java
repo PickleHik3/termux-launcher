@@ -10,7 +10,7 @@ import org.junit.Test;
 public class ResumeRestTest {
 
     private static Rest rest(boolean keyboardUp) {
-        return new Rest(keyboardUp, PageKind.TERMINAL, false, true, true, PageKind.TERMINAL);
+        return new Rest(keyboardUp, PageKind.TERMINAL, false, PageKind.TERMINAL);
     }
 
     @Test public void anUnchangedRestInTheSameRoomKeepsEverySize() {

@@ -203,6 +203,29 @@ public class AssistantChatViewTest {
         assertEquals(down.cellDp, chat.botCellDp(), 0f);
     }
 
+    /** Android's keyboard going: one layout measured the page in two rooms, and the face jumped to its new size. */
+    @Test
+    public void aSecondMeasureInAnotherRoomLeavesTheFaceTheSizeItWasDrawn() {
+        AssistantChatView chat = newChat();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d);
+        int h = Math.round(700 * d);
+        layout(chat, w, h);
+        chat.setKeyboardUp(true);
+        layout(chat, w, h);
+        chat.setRideCutPx(1);
+        chat.setRideCutPx(0);
+        float drawn = chat.botCellDp();
+        assertEquals(1f, chat.botScale(), 0f);
+
+        chat.setKeyboardUp(false);
+        layout(chat, w, h - Math.round(60 * d));
+        float first = chat.botCellDp();
+        layout(chat, w, h);
+        assertTrue("the rooms differ enough to change the face", first != chat.botCellDp());
+        assertEquals(drawn, chat.botCellDp() * chat.botScale(), 0.001f);
+    }
+
     @Test
     public void aSecondIdenticalAnswerSetsNothingAndALandscapeRoomHasNoBot() {
         AssistantChatView chat = newChat();

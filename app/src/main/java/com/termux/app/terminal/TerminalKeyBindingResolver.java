@@ -1013,7 +1013,7 @@ public final class TerminalKeyBindingResolver {
 
     /** Builds the normalized stroke for an event, or null for an unmappable key code. */
     @Nullable
-    static String strokeFor(@NonNull KeyEvent event) {
+    public static String strokeFor(@NonNull KeyEvent event) {
         String key = keyToken(event.getKeyCode());
         if (key == null) {
             return null;

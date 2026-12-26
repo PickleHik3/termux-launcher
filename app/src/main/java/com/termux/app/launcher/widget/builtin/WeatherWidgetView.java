@@ -67,12 +67,10 @@ public class WeatherWidgetView extends BuiltinWidgetView {
 
     @Override protected void onTap() {
         if (isPreview()) return;
-        if (latest == null && "no-location".equals(error)) {
-            // No fix to refresh from: offer the status bar's place picker, then fetch for it.
-            WeatherPlacePickerDialog.show(getContext(), () -> {
-                WeatherController c = controller;
-                if (c != null) c.forceRefresh();
-            });
+        if (latest == null && needsPlace()) {
+            // Nowhere to refresh for: offer the place picker, then fetch for what it gives.
+            WeatherPlacePickerDialog.show(getContext(), null, () -> services.host().onSystemImeRequested(),
+                () -> services.host().onSystemImeReleased());
             return;
         }
         WeatherController current = controller;
@@ -154,11 +152,11 @@ public class WeatherWidgetView extends BuiltinWidgetView {
         WeatherWidgetModel model = null;
         boolean is24 = DateFormat.is24HourFormat(getContext());
         if (isPreview()) {
-            model = WeatherWidgetModel.sample();
+            model = WeatherWidgetModel.sample(WeatherController.describe(getContext(), 0));
         } else if (latest != null && latest.valid) {
             Calendar now = Calendar.getInstance();
             boolean fahrenheit = fahrenheit();
-            model = WeatherWidgetModel.from(latest, fahrenheit, is24, now, refreshFailed(latest));
+            model = WeatherWidgetModel.from(getContext(), latest, fahrenheit, is24, now, refreshFailed(latest));
             shownFetchedAt = latest.fetchedAtMs;
             shownFahrenheit = fahrenheit;
             shownHour = WeatherWidgetModel.currentHourIso(now);
@@ -177,7 +175,7 @@ public class WeatherWidgetView extends BuiltinWidgetView {
         String message = empty;
         float fontScale = WidgetTokens.typeScale(getResources());
         WeatherLayoutPlanner.Words words = words();
-        boolean offerPlace = model == null && !isPreview() && "no-location".equals(error);
+        boolean offerPlace = model == null && !isPreview() && needsPlace();
         frame.addView(new WidgetPlanView(getContext(), style(), (widthDp, heightDp, measure) ->
             WeatherLayoutPlanner.plan(span, widthDp, heightDp, fontScale, shown, message,
                 offerPlace, words, measure)), matchParent());
@@ -224,9 +222,14 @@ public class WeatherWidgetView extends BuiltinWidgetView {
         };
     }
 
+    /** Whether only a place helps: there is no location, or the picked place is not found. */
+    private boolean needsPlace() {
+        return "no-location".equals(error) || "unknown-place".equals(error);
+    }
+
     @NonNull private String emptyMessage() {
         if ("unknown-place".equals(error)) {
-            return getContext().getString(R.string.weather_card_unavailable_place, errorPlace);
+            return getContext().getString(R.string.bw_feeds_weather_place_not_found, errorPlace);
         }
         return getContext().getString("no-location".equals(error)
             ? R.string.bw_feeds_weather_no_location : R.string.bw_feeds_weather_empty);

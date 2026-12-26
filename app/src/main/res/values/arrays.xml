@@ -97,10 +97,6 @@
         <item>30000</item>
         <item>0</item>
     </string-array>
-    <string-array name="settings_keyboard_voice_polish_level_entries">
-        <item>@string/settings_keyboard_voice_polish_level_light</item>
-        <item>@string/settings_keyboard_voice_polish_level_polished</item>
-    </string-array>
     <string-array name="settings_keyboard_voice_polish_level_values">
         <item>light</item>
         <item>polished</item>
@@ -136,14 +132,6 @@
         <item>shizuku</item>
         <item>root</item>
         <item>accessibility</item>
-    </string-array>
-    <string-array name="app_launcher_dock_style_entries">
-        <item>@string/termux_app_launcher_dock_style_default</item>
-        <item>@string/termux_app_launcher_dock_style_rounded</item>
-    </string-array>
-    <string-array name="app_launcher_dock_style_values">
-        <item>docked</item>
-        <item>floating</item>
     </string-array>
     <string-array name="app_launcher_drawer_view_type_entries">
         <item>@string/settings_app_drawer_view_type_default</item>
@@ -210,32 +198,6 @@
     <string-array name="notification_badge_style_values">
         <item>dot</item>
         <item>count</item>
-    </string-array>
-    <string-array name="termux_top_pane_clock_style_entries">
-        <item>@string/termux_top_pane_clock_style_flip</item>
-        <item>@string/termux_top_pane_clock_style_lcd</item>
-        <item>@string/termux_top_pane_clock_style_minimal</item>
-        <item>@string/termux_top_pane_clock_style_minimal_medium</item>
-        <item>@string/termux_top_pane_clock_style_led</item>
-        <item>@string/termux_top_pane_clock_style_tape</item>
-        <item>@string/termux_top_pane_clock_style_slab</item>
-    </string-array>
-    <string-array name="termux_top_pane_clock_style_values">
-        <item>flip</item>
-        <item>lcd</item>
-        <item>minimal</item>
-        <item>minimal_medium</item>
-        <item>led</item>
-        <item>tape</item>
-        <item>slab</item>
-    </string-array>
-    <string-array name="termux_ai_model_entries">
-        <item>Gemma-4-E2B-it</item>
-        <item>Gemma-4-E4B-it</item>
-    </string-array>
-    <string-array name="termux_ai_model_values">
-        <item>Gemma-4-E2B-it</item>
-        <item>Gemma-4-E4B-it</item>
     </string-array>
     <string-array name="termux_ai_max_tokens_entries">
         <item>@string/termux_ai_auto_model_default</item>
@@ -347,16 +309,6 @@
         <item>cpu</item>
         <item>gpu</item>
     </string-array>
-    <string-array name="termux_ai_catalog_backend_filter_entries">
-        <item>@string/termux_ai_catalog_backend_all</item>
-        <item>@string/termux_ai_backend_label_litert</item>
-        <item>@string/termux_ai_backend_label_mnn</item>
-    </string-array>
-    <string-array name="termux_ai_catalog_backend_filter_values">
-        <item>all</item>
-        <item>litert-lm</item>
-        <item>mnn-llm</item>
-    </string-array>
     <string-array name="settings_status_cutout_entries">
         <item>@string/settings_status_cutout_auto</item>
         <item>@string/settings_status_cutout_custom</item>
@@ -423,16 +375,6 @@
         <item>pixiedust</item>
         <item>comet</item>
     </string-array>
-    <string-array name="appearance_editor_tint_hue_entries">
-        <item>Primary</item>
-        <item>Secondary</item>
-        <item>Tertiary</item>
-    </string-array>
-    <string-array name="appearance_editor_tint_hue_values">
-        <item>primary</item>
-        <item>secondary</item>
-        <item>tertiary</item>
-    </string-array>
     <string-array name="settings_terminal_engine_entries">
         <item>@string/settings_terminal_engine_standard</item>
         <item>@string/settings_terminal_engine_ghostty</item>
@@ -449,16 +391,6 @@
         <item>CRT (Material colours)</item>
         <item>TFT grid</item>
         <item>Starfield</item>
-    </string-array>
-    <string-array name="settings_idle_tear_rate_entries">
-        <item>Rare (every 2–5 minutes)</item>
-        <item>Sometimes (every 30–90 seconds)</item>
-        <item>Often (every 10–30 seconds)</item>
-    </string-array>
-    <string-array name="settings_idle_tear_rate_values">
-        <item>rare</item>
-        <item>sometimes</item>
-        <item>often</item>
     </string-array>
     <string-array name="settings_terminal_retro_effect_values">
         <item>none</item>

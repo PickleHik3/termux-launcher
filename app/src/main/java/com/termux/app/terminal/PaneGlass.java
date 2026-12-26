@@ -53,11 +53,6 @@ public final class PaneGlass {
         return rimWanted ? Math.max(0f, slabRadiusPx) : NO_RIM;
     }
 
-    /** The gap between tiled panes in dp, or {@code fallbackDp} while no style is attached. */
-    public static int gapDp(@Nullable PaneSurfaceStyle style, int fallbackDp) {
-        return style != null ? Math.max(0, style.paneGapDp()) : fallbackDp;
-    }
-
     /** Whether {@code frame} is laid out, attached and wearing a visible glass slab. */
     public static boolean wearsSlab(@NonNull View frame) {
         View backdrop = frame.findViewById(R.id.terminal_pane_glass);
@@ -162,26 +157,13 @@ public final class PaneGlass {
         // gradient rim here as well would put two borders on a lone pane.
         backdrop.setRim(NO_RIM, style);
         backdrop.setParallax(style.wallpaperParallax());
-        applyEdgeLight(style, frame, backdrop);
+        backdrop.setRefraction(style.paneGlassRefraction());
         backdrop.setClearFrame(style.paneGlassClearFrame());
         backdrop.setVisibility(View.VISIBLE);
         // The slab answers for this pane now; the bare frame's answer would count it twice.
         if (terminalPane && style != null) style.paneGlassForget(frame);
         backdrop.setVeilSource(terminalPane ? style : null);
         return true;
-    }
-
-    /**
-     * The slab's refraction, and with it the rim along its edge, for {@code frame}: the
-     * style's while the edge shows, none while a terminal effect's bezel stands over it. Under the
-     * bezel the bend is hidden anyway, and the light along the outline leaks past the bezel's
-     * anti-aliased edge as a thin bright ring round the solid frame. The frost and tint inside the
-     * screen are drawn either way. Called by {@link #apply} and again when the effect comes or goes.
-     */
-    public static void applyEdgeLight(@NonNull PaneSurfaceStyle style, @NonNull View frame,
-                                      @NonNull PaneGlassBackdropView backdrop) {
-        boolean bezel = frame instanceof PaneContentFrame && ((PaneContentFrame) frame).bezelWorn();
-        backdrop.setRefraction(bezel ? null : style.paneGlassRefraction());
     }
 
     /** Scratch for {@link #measureBarePane}; main thread only, as every dress pass is. */
@@ -234,8 +216,8 @@ public final class PaneGlass {
 
     /**
      * The window tab's grain: a transient control over the pane (a Home float's too), so Global's
-     * grain as it is, with no sheet floor (ADR 0031); under Trmx the panes' Blur stop's, as the
-     * window it stands on wears it.
+     * grain as it is, with no sheet floor (ADR 0031): the panes' Blur stop's, as the window it
+     * stands on wears it.
      */
     static int tabGrainPercent(
             @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
@@ -264,8 +246,7 @@ public final class PaneGlass {
             tab.setPaneGlass(null, EMPTY_RECT, null);
             return;
         }
-        // Under Trmx the tab wears what a pane wears (the Windows Blur's frame and frost); with
-        // Trmx off the style answers itself.
+        // The tab wears what a pane wears (the Windows Blur's frame and frost).
         PaneSurfaceStyle worn = style.forHomeFloat();
         tab.setPaneGlass(worn.paneGlassBlurFrame(), worn.paneGlassBlurFrameRect(),
             worn.paneGlassFrostFilter(), worn.wallpaperParallax(), worn.paneGlassRefraction());

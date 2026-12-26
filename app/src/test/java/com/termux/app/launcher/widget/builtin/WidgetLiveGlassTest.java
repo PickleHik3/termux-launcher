@@ -1,7 +1,6 @@
 package com.termux.app.launcher.widget.builtin;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -84,7 +83,6 @@ public class WidgetLiveGlassTest {
         @Override public boolean widgetsOnGlass() { return true; }
         @Override public void addGlassWidget(@NonNull BuiltinWidgetView widget) { }
         @Override public void removeGlassWidget(@NonNull BuiltinWidgetView widget) { }
-        @Override public boolean liveBlur() { return live; }
         @Nullable @Override public LivePicture attachLiveGlass(@NonNull View slab,
                                                                @Nullable Runnable redress) {
             if (recorder == null) return null;

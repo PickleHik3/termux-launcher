@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trmx_settings_group_home">Accueil</string>
+    <string name="trmx_settings_group_home_summary">Pages d’accueil, icônes, tiroir, notifications et page IA</string>
+    <string name="trmx_settings_group_gestures">Gestes</string>
+    <string name="trmx_settings_group_gestures_summary">Balayages et appuis sur le Dock, l’accueil et le terminal</string>
+    <string name="trmx_settings_heading_gestures_dock">Dock</string>
+    <string name="trmx_settings_heading_gestures_home">Accueil</string>
+    <string name="trmx_settings_heading_gestures_workspace">Workspace</string>
+    <string name="trmx_settings_group_workspace">Workspace</string>
+    <string name="trmx_settings_group_workspace_summary">Fenêtres, terminaux et applis Linux</string>
+    <string name="trmx_settings_group_ai">Fonctions d’IA</string>
+    <string name="trmx_settings_group_ai_summary">Modèles sur l’appareil, dictée, lecture à voix haute et tests</string>
+    <string name="trmx_settings_group_keyboard">Clavier et saisie</string>
+    <string name="trmx_settings_group_keyboard_summary">Claviers, touches supplémentaires et dictée</string>
+    <string name="trmx_settings_group_system">Système</string>
+    <string name="trmx_settings_group_system_summary">Batterie, sauvegarde, autorisations, à propos et mises à jour</string>
+    <string name="trmx_settings_heading_drawer">Tiroir et recherche</string>
+    <string name="trmx_settings_heading_notifications">Notifications</string>
+    <string name="trmx_settings_heading_icons_labels">Icônes et libellés</string>
+    <string name="trmx_settings_heading_terminals">Terminaux</string>
+    <string name="trmx_settings_heading_search">Rechercher</string>
+    <string name="trmx_settings_heading_cutout">Découpe de la caméra</string>
+    <string name="trmx_settings_heading_shortcuts">Raccourcis</string>
+    <string name="trmx_settings_bindings_title">Touches de raccourci</string>
+    <string name="trmx_settings_bindings_summary">La touche après Leader pour chaque action</string>
+    <string name="trmx_settings_bindings_not_bound">Non associée</string>
+    <string name="trmx_settings_bindings_dropped">%1$s n’est pas associée. %2$s</string>
+    <string name="trmx_settings_bindings_press">Appuyez sur la touche à utiliser après %1$s</string>
+    <string name="trmx_settings_bindings_taken">%1$s correspond à %2$s. Remplacer l’associe à cette action et laisse %2$s sans touche.</string>
+    <string name="trmx_settings_bindings_shift">Maj</string>
+    <string name="trmx_settings_bindings_replace">Remplacer</string>
+    <string name="trmx_settings_bindings_failed">Impossible d’enregistrer : %1$s</string>
+    <string name="trmx_settings_bindings_clash_row">%1$s correspond à %2$s. Non enregistré</string>
+    <string name="trmx_settings_heading_launcher_keyboard">Clavier du lanceur</string>
+    <string name="trmx_settings_heading_hardware_keyboard">Clavier physique</string>
+    <string name="trmx_settings_heading_battery">Batterie et vitesse</string>
+    <string name="trmx_settings_heading_app">Cette appli</string>
+    <string name="trmx_settings_heading_home_pages">Pages d’accueil</string>
+    <string name="trmx_settings_heading_wallpaper">Fond d’écran</string>
+    <string name="trmx_settings_heading_windows">Fenêtres</string>
+    <string name="trmx_settings_heading_linux_apps">Applis Linux</string>
+    <string name="trmx_settings_heading_voice">Voix</string>
+    <string name="trmx_settings_heading_display_input">Dans les applis Linux</string>
+    <string name="trmx_settings_drawer_title">Tiroir</string>
+    <string name="trmx_settings_drawer_summary">Catégories et classement des applis</string>
+    <string name="trmx_settings_clipboard_summary">Ce que les programmes peuvent lire du presse-papiers</string>
+    <string name="trmx_settings_custom_layout_summary">Modifier les touches et leurs balayages</string>
+    <string name="trmx_settings_layouts_summary">Les dispositions que vous faites défiler</string>
+    <string name="trmx_settings_voice_summary">Parler au lieu de taper</string>
+    <string name="trmx_settings_hardware_summary">Le fonctionnement de Trmx avec un clavier branché</string>
+    <string name="trmx_settings_linux_setup_summary">Installer ce que demandent les applis Linux</string>
+    <string name="trmx_settings_desktops_summary">Bureaux complets dans une fenêtre</string>
+    <string name="trmx_settings_linux_apps_summary">Échelle et réglages, appli par appli</string>
+    <string name="trmx_settings_history_summary">Notifications lisibles par votre shell</string>
+    <string name="trmx_settings_permissions_summary">Shizuku, root, Termux:API et accès Android</string>
+    <string name="trmx_settings_fonts_summary">La police des terminaux</string>
+    <string name="trmx_settings_tool_colours_summary">Couleurs des programmes ayant leur propre thème</string>
+    <string name="trmx_settings_graphics_summary">Affichage plus rapide des applis Linux</string>
+    <string name="trmx_settings_on_device_ai_summary">Modèles, exécution, API locale et lecture à voix haute</string>
+    <string name="trmx_settings_keyboard_style_summary">Thème, couleurs des touches et police</string>
+    <string name="trmx_settings_display_input_summary">Le clavier et le toucher dans une appli Linux</string>
+    <string name="trmx_settings_icon_pack_title">Pack d’icônes</string>
+    <string name="trmx_settings_icon_pack_summary">À choisir avec les autres aspects</string>
+    <string name="trmx_settings_keyboard_size_title">Hauteur et espacement des touches</string>
+    <string name="trmx_settings_keyboard_size_summary">Dimensionner le clavier directement à l’écran</string>
+    <string-array name="trmx_settings_use_as_labels">
+        <item>Écran d’accueil</item>
+        <item>Terminal d’abord</item>
+        <item>Terminal uniquement</item>
+    </string-array>
+    <string-array name="trmx_settings_dock_swipe_direction_labels">
+        <item>Naturel</item>
+        <item>Directionnel</item>
+    </string-array>
+    <string-array name="trmx_settings_workspaces_place_labels">
+        <item>Sous l’accueil</item>
+        <item>À côté de l’accueil</item>
+    </string-array>
+    <string-array name="trmx_settings_input_method_labels">
+        <item>Celui de Trmx</item>
+        <item>Celui du téléphone</item>
+        <item>Aucun</item>
+    </string-array>
+    <string-array name="trmx_settings_label_size_labels">
+        <item>Petite</item>
+        <item>Par défaut</item>
+        <item>Grande</item>
+    </string-array>
+    <string-array name="trmx_settings_folders_labels">
+        <item>Compact</item>
+        <item>Par défaut</item>
+        <item>Confortable</item>
+    </string-array>
+    <string-array name="trmx_settings_bell_labels">
+        <item>Vibrer</item>
+        <item>Bip</item>
+        <item>Rien</item>
+    </string-array>
+    <string-array name="trmx_settings_cutout_labels">
+        <item>Automatique</item>
+        <item>Personnalisé</item>
+    </string-array>
+    <string-array name="trmx_settings_keyboard_layout_labels">
+        <item>QWERTY</item>
+        <item>QWERTZ</item>
+        <item>AZERTY</item>
+        <item>Dvorak</item>
+        <item>Colemak</item>
+        <item>Personnalisée</item>
+    </string-array>
+    <string-array name="trmx_settings_animation_speed_labels">
+        <item>Plus lente</item>
+        <item>Normal</item>
+        <item>Plus rapide</item>
+        <item>Désactivé</item>
+    </string-array>
+    <string name="trmx_settings_search_hint">Rechercher dans les paramètres</string>
+    <string name="trmx_settings_edit_summary">Changer l’aspect de l’accueil et des fenêtres</string>
+    <string name="trmx_settings_changed_row_title">Paramètres modifiés</string>
+    <string name="trmx_settings_changed_row_summary">Voir ce qui diffère des valeurs par défaut, et le réinitialiser</string>
+    <string name="trmx_settings_changed_none">Tous les paramètres sont par défaut</string>
+    <plurals name="trmx_settings_changed_count">
+        <item quantity="one">%d paramètre diffère de sa valeur par défaut</item>
+        <item quantity="many">%d paramètres diffèrent de leur valeur par défaut</item>
+        <item quantity="other">%d paramètres diffèrent de leur valeur par défaut</item>
+    </plurals>
+    <string name="trmx_settings_changed_value">%1$s, par défaut %2$s</string>
+    <string name="trmx_settings_reset">Réinitialiser</string>
+    <string name="trmx_settings_reset_done">%1$s est revenu à %2$s</string>
+    <string name="trmx_settings_copy_as_config">Copier en configuration</string>
+    <string name="trmx_settings_copied">%1$s copié</string>
+    <string name="trmx_settings_on">Activé</string>
+    <string name="trmx_settings_off">Désactivé</string>
+    <string name="trmx_settings_home_off">L’accueil est désactivé</string>
+    <string name="trmx_settings_home_off_change">Changer</string>
+    <string name="trmx_settings_home_off_note">%1$s · L’accueil est désactivé</string>
+</resources>

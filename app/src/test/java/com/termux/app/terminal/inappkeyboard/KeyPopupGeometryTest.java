@@ -87,11 +87,4 @@ public class KeyPopupGeometryTest {
     public void theRiseIsInDeviceIndependentPixels() {
         assertEquals(900f - 6f * 2f - 30f, KeyPopupGeometry.anchorY(900f, 60f, 0f, 2f), EPS);
     }
-
-    @Test
-    public void theGlyphIsFarCloserToTheCapThanTheHaloFloatPopupWas() {
-        // v1 lifted a single-character popup about 66dp; v2 lifts a 30dp glyph 21dp.
-        float rise = 900f - KeyPopupGeometry.anchorY(900f, 30f, 0f, 1f);
-        assertEquals(21f, rise, EPS);
-    }
 }

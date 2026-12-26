@@ -36,10 +36,6 @@ public final class ThingRegistry {
         if (!mProviders.contains(provider)) mProviders.add(provider);
     }
 
-    public void unregister(@NonNull ThingProvider provider) {
-        mProviders.remove(provider);
-    }
-
     @NonNull
     public List<ThingProvider> providers() {
         return new ArrayList<>(mProviders);

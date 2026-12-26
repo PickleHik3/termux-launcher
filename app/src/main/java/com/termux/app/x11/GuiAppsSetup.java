@@ -69,7 +69,7 @@ public final class GuiAppsSetup {
      * The sound server the launcher runs for every terminal session, Linux app and distro
      * ({@code LauncherSound}). It runs on the Termux side whichever route the apps came from.
      */
-    private static final String AUDIO_PACKAGE = "pulseaudio";
+    static final String AUDIO_PACKAGE = "pulseaudio";
     /**
      * tlstore's fixed AAudio sink for that server ({@code SoundOverlay}): Termux's own stops
      * answering after a pause. Built for com.termux's pulseaudio only; a failure stops nothing.
@@ -163,11 +163,13 @@ public final class GuiAppsSetup {
      */
     static final String[] DESKTOP_TERMUX_PACKAGES = DesktopCatalogue.XFCE.packages();
 
-    /** One of the four apps the screen offers to install alongside the route. */
+    /** One of the apps the screen offers to install alongside the route. */
     public enum StarterApp {
         BROWSER("browser"),
         FILE_MANAGER("files"),
         TEXT_EDITOR("editor"),
+        IMAGE_VIEWER("images"),
+        PDF_VIEWER("pdf"),
         TERMINAL("terminal"),
         /** A whole desktop (XFCE) inside a distro; offered on the distro route and Termux's, off until ticked. */
         DESKTOP("desktop");
@@ -192,7 +194,7 @@ public final class GuiAppsSetup {
 
     /**
      * A Linux to put inside: its {@code proot-distro} name, its package manager, and the names
-     * that manager knows the four starter apps by.
+     * that manager knows the starter apps by.
      *
      * <p>Debian is the recommended one and the default. It is the distro every device fact in
      * this repo was measured against, and the one whose arm64 desktop packages are known to work
@@ -207,7 +209,7 @@ public final class GuiAppsSetup {
             // ALSA's PulseAudio plugin; it brings libpulse with it.
             "libasound2-plugins",
             // Debian ships Firefox as the ESR build; plain "firefox" is not a package there.
-            "firefox-esr", "pcmanfm", "mousepad", "xterm"),
+            "firefox-esr", "pcmanfm", "mousepad", "ristretto", "atril", "xterm"),
 
         UBUNTU("ubuntu", "ubuntu", PackageManager.APT,
             "xfonts-base fonts-dejavu-core", "libgl1 libgl1-mesa-dri",
@@ -216,7 +218,7 @@ public final class GuiAppsSetup {
             "libasound2-plugins",
             // Not "firefox": on Ubuntu that package is a stub that installs the snap, and snaps
             // cannot run inside a proot container at all. Falkon is a real deb and a real browser.
-            "falkon", "pcmanfm", "mousepad", "xterm"),
+            "falkon", "pcmanfm", "mousepad", "ristretto", "atril", "xterm"),
 
         ARCH("archlinux", "arch", PackageManager.PACMAN,
             "xorg-fonts-misc ttf-dejavu", "mesa",
@@ -224,7 +226,7 @@ public final class GuiAppsSetup {
             "dbus",
             // Arch's plugin only suggests libpulse, so it is asked for by name.
             "alsa-plugins libpulse",
-            "firefox", "pcmanfm", "mousepad", "xterm");
+            "firefox", "pcmanfm", "mousepad", "ristretto", "xpdf", "xterm");
 
         /** The name {@code proot-distro} installs and logs into this one by. */
         @NonNull public final String alias;
@@ -244,13 +246,16 @@ public final class GuiAppsSetup {
         @NonNull private final String browser;
         @NonNull private final String fileManager;
         @NonNull private final String textEditor;
+        @NonNull private final String imageViewer;
+        @NonNull private final String pdfViewer;
         @NonNull private final String terminal;
 
         Distro(@NonNull String alias, @NonNull String key, @NonNull PackageManager packageManager,
                @NonNull String fontPackages, @NonNull String graphicsPackages,
                @NonNull String busPackage, @NonNull String alsaPackages,
                @NonNull String browser, @NonNull String fileManager,
-               @NonNull String textEditor, @NonNull String terminal) {
+               @NonNull String textEditor, @NonNull String imageViewer,
+               @NonNull String pdfViewer, @NonNull String terminal) {
             this.alias = alias;
             this.key = key;
             this.packageManager = packageManager;
@@ -261,6 +266,8 @@ public final class GuiAppsSetup {
             this.browser = browser;
             this.fileManager = fileManager;
             this.textEditor = textEditor;
+            this.imageViewer = imageViewer;
+            this.pdfViewer = pdfViewer;
             this.terminal = terminal;
         }
 
@@ -271,6 +278,8 @@ public final class GuiAppsSetup {
                 case BROWSER: return browser;
                 case FILE_MANAGER: return fileManager;
                 case TEXT_EDITOR: return textEditor;
+                case IMAGE_VIEWER: return imageViewer;
+                case PDF_VIEWER: return pdfViewer;
                 case DESKTOP: return DESKTOP_PACKAGE;
                 default: return terminal;
             }
@@ -299,13 +308,14 @@ public final class GuiAppsSetup {
         @NonNull
         String install(@NonNull String packages) {
             return this == APT
-                ? "DEBIAN_FRONTEND=noninteractive apt-get install -y " + packages
+                ? "DEBIAN_FRONTEND=noninteractive apt-get install -y "
+                    + com.termux.app.install.InstallScript.KEEP_NO_DOWNLOADS + " " + packages
                 : "pacman -S --needed --noconfirm " + packages;
         }
     }
 
     /**
-     * Every Termux package the set-up guide installs on its own account: the four starter apps,
+     * Every Termux package the set-up guide installs on its own account: the starter apps,
      * the display's keyboard data, bus, window manager, input method, sound and Xwayland. A
      * desktop's removal leaves these. The desktop starter is the desktop itself, so it is not here.
      */
@@ -333,6 +343,9 @@ public final class GuiAppsSetup {
             case BROWSER: return "firefox";
             case FILE_MANAGER: return "pcmanfm";
             case TEXT_EDITOR: return "mousepad";
+            case IMAGE_VIEWER: return "ristretto";
+            // Atril would bring ten times as much with it here.
+            case PDF_VIEWER: return "xpdf";
             case DESKTOP: return DESKTOP_PACKAGE;
             // The x11 repository has no xterm; xfce4-terminal is its plainest terminal.
             default: return "xfce4-terminal";
@@ -363,10 +376,22 @@ public final class GuiAppsSetup {
             case "falkon": return "Falkon";
             case "pcmanfm": return "PCManFM";
             case "mousepad": return "Mousepad";
+            case "ristretto": return "Ristretto";
+            case "xpdf": return "Xpdf";
+            case "atril": return "Atril";
             case "xfce4-terminal": return "Xfce Terminal";
             case "xfce4": return "XFCE";
             default: return packageName;
         }
+    }
+
+    /**
+     * Whether {@code route} has {@code app} on {@code edition}. VAJ's own repository ships no
+     * browser, and has not been checked for the viewers or a desktop's packages.
+     */
+    static boolean packaged(@NonNull AppEdition edition, @NonNull Route route, @NonNull StarterApp app) {
+        if (edition != AppEdition.VAJ || route != Route.X11_REPO) return true;
+        return app == StarterApp.FILE_MANAGER || app == StarterApp.TEXT_EDITOR || app == StarterApp.TERMINAL;
     }
 
     /** Where the chosen account name is written, as a Termux shell spells it. */
@@ -552,6 +577,26 @@ public final class GuiAppsSetup {
             + "' > \"" + MARKER_DIR + "/" + MARKER_FILE_NAME + "\"";
     }
 
+    /** The packages the Termux route installs for these picks, each once, in install order. */
+    @NonNull
+    static List<String> termuxPackages(@NonNull Set<StarterApp> starters, @NonNull AppEdition edition,
+                                       @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
+                                       @Nullable DesktopCatalogue.Desktop desktop) {
+        List<String> packages = new ArrayList<>(basePackages(edition, display));
+        for (StarterApp app : StarterApp.values()) {
+            if (!packaged(edition, Route.X11_REPO, app)) continue;
+            // The desktop is the pick of its own, added after the apps below.
+            if (app == StarterApp.DESKTOP) continue;
+            if (starters.contains(app)) packages.add(termuxPackageFor(app));
+        }
+        if (desktop != null && edition != AppEdition.VAJ) {
+            for (String name : desktop.packages()) {
+                if (!packages.contains(name)) packages.add(name);
+            }
+        }
+        return packages;
+    }
+
     /**
      * Termux: two installs, chained — the repository first, because the apps are not in the
      * index until it is there. VAJ: everything is already in one repository, its apps are packaged
@@ -566,21 +611,8 @@ public final class GuiAppsSetup {
                                      @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
                                      @Nullable DesktopCatalogue.Desktop desktop) {
         boolean vaj = edition == AppEdition.VAJ;
-        List<String> packages = new ArrayList<>(basePackages(edition, display));
+        List<String> packages = termuxPackages(starters, edition, display, desktop);
         List<String> displayPackages = displayPackages(display);
-        for (StarterApp app : StarterApp.values()) {
-            if (vaj && app == StarterApp.BROWSER) continue;
-            // VAJ's repository has not been checked for the desktop's packages.
-            if (vaj && app == StarterApp.DESKTOP) continue;
-            // The desktop is the pick of its own, added after the apps below.
-            if (app == StarterApp.DESKTOP) continue;
-            if (starters.contains(app)) packages.add(termuxPackageFor(app));
-        }
-        if (desktop != null && !vaj) {
-            for (String name : desktop.packages()) {
-                if (!packages.contains(name)) packages.add(name);
-            }
-        }
         String install = "pkg install -y " + join(packages);
         // The page's own record of what was absent, taken before anything installs, so the page
         // can remove what this command installs.
@@ -746,11 +778,5 @@ public final class GuiAppsSetup {
     @NonNull
     static String singleQuote(@NonNull String value) {
         return "'" + value.replace("'", "'\\''") + "'";
-    }
-
-    /** Every starter app, in the order the screen lists them. */
-    @NonNull
-    public static List<StarterApp> starterApps() {
-        return Collections.unmodifiableList(Arrays.asList(StarterApp.values()));
     }
 }

@@ -70,6 +70,11 @@ moves one bay at a time. Maximize gives one window the whole view.
 
 ## Resizing
 
+**Trade first (2026-12-22, ADR 0069).** A border inside a part of a bay, and every border while the
+Workspace's **Fit panes** is on (the default), moves space from one side to the other: nothing is
+hidden, and each pane keeps a least size. The rest of this section is the outermost border with
+Fit panes off.
+
 **Push, never shrink, on all four sides.** Dragging the edge between windows changes one window:
 the one behind the finger's first movement. Its far edge is the anchor and stays pinned to the
 view for the whole drag, so the drag never changes which window it is working on.
@@ -84,6 +89,7 @@ view for the whole drag, so the drag never changes which window it is working on
   (Window size does that).
 - **Pushed windows stay in their own bay.** They tuck under the bay's edge and never show in the
   neighbouring bay. Sizes in a bay may add up to more than the bay, never less: there is no hole.
+- A gap pushed under the bay's edge has no handle and takes no finger (`Windows.Placed.clip`).
 - A pushed window keeps at least 28 dp visible so it can be tapped (Proposed).
 - Focusing a pushed window brings it fully into view at its own size and pushes the previously
   focused one off the opposite side (Proposed; today's behaviour sideways).
@@ -93,7 +99,12 @@ view for the whole drag, so the drag never changes which window it is working on
 | State | Size |
 |---|---|
 | Rest | 2 x 32 dp, in the gap, 44 dp touch area |
-| Touched or dragged | 4 x 40 dp, the focus colour; white while it sits at home |
+| Touched or dragged | 4 x 40 dp, the focus colour; white when a drag comes back to home |
+
+A handle stands on the middle of its gap and moves only as the gap does (2026-12-22): a finger
+anywhere along the gap lights it where it stands, over 120 ms, and it dims over 180 ms when let go.
+During a drag every other handle stays, on its own gap. The gap starts from where it stood: the
+finger's touch slop is not travel.
 
 ## Navigation
 

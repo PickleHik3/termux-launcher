@@ -6,6 +6,13 @@ amends: 0003's amendment (the dock and keyboard travel as transforms of the wall
 
 # One module owns a crossing from begin to land, and the dock's dress morphs with the wall
 
+> Amended 2026-12-24: there is no crossing between Home and the Workspace on the wall any more. A
+> Workspace stands under Home in the desktop's stack (ADR 0037), the Dock crosses by its own blend
+> of two forms (`controlbar/ControlBarCrossfade`), and the wall slides only between Home's pages and
+> the AI page, where the docked keyboard is all that moves with a page (`place/PageSlide`,
+> `place/HomePagesKeyboard`). `CrossingController` and `SeamCrossing` are deleted. The rule stands:
+> the landing changes nothing.
+
 A slide between Home and the Workspace still did not read as one launcher. A consistency audit on
 the emulator (2026-10-23) found the landing changing things: a short blurred flash at the top of
 the pane as the last band settled, Strip's clock and tile leaving in the last frames with the pane

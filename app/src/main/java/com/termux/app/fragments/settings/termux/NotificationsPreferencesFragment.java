@@ -16,7 +16,6 @@ import com.termux.R;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
-import com.termux.app.fragments.settings.StatusActionPreference;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.notice.AppNotice;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;

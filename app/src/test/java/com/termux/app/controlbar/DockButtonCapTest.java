@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -15,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.shared.termux.font.NerdFontSpans;
 
 import org.junit.Test;
@@ -261,5 +263,35 @@ public class DockButtonCapTest {
         assertEquals(12f, DockButtonDrawer.fittedSizePx(12f, 40f, 50f), 0f);
         assertEquals(10f, DockButtonDrawer.fittedSizePx(12f, 60f, 50f), 0.001f);
         assertEquals(9f, DockButtonDrawer.fittedSizePx(12f, 120f, 50f), 0.001f);
+    }
+
+    /** An action beside Dock tools on one plate looks as they do; on a plate of its own it keeps its cap. */
+    @Test
+    public void anActionBesideToolsOnAPlateHasNoCap() {
+        RectF cell = new RectF(80f, 0f, 160f, 88f);
+        DockPlate plate = new DockPlate(0f, 0f, 240f, 88f, 1, 0f);
+        List<RectF> pills = Collections.singletonList(plate);
+        assertTrue("no tool on it", DockButtonDrawer.capped(DockButtonLook.Face.ACTION_ICON, cell, pills));
+        plate.holdsTool = true;
+        assertFalse("beside a tool", DockButtonDrawer.capped(DockButtonLook.Face.ACTION_ICON, cell, pills));
+        assertTrue("a key is a cap anywhere", DockButtonDrawer.capped(DockButtonLook.Face.LEGEND, cell, pills));
+        assertTrue("off the plate", DockButtonDrawer.capped(DockButtonLook.Face.ACTION_ICON,
+            new RectF(260f, 0f, 340f, 88f), pills));
+    }
+
+    @Test
+    public void aPlateKnowsWhetherAToolStandsOnIt() {
+        DockButtonRows rows = DockButtonRows.NONE;
+        for (boolean tool : new boolean[] {true, false}) {
+            DockItem beside = DockItem.button(DockButton.of(DockAct.action(tool ? ControlBarToolOrder.id(ControlBarTool.SEARCH) : "overview.toggle")), C, C);
+            DockRow row = new DockRow(Collections.singletonList(java.util.Arrays.asList(
+                DockItem.button(DockButton.of(DockAct.action("pane.float")), 0, C), beside)),
+                Collections.singletonList(com.termux.app.controlbar.dock.DockTrim.of(
+                    Collections.singletonList(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C)),
+                    Collections.<com.termux.app.controlbar.dock.DockDivider>emptyList())), DockRow.Show.ALWAYS, true, 1);
+            List<RectF> pills = new ArrayList<>();
+            rows.place(row, 0, 0f, 1000f, 0f, 88f, 0f, 0f, new ArrayList<>(), new ArrayList<>(), pills);
+            assertEquals(tool, ((DockPlate) pills.get(0)).holdsTool);
+        }
     }
 }

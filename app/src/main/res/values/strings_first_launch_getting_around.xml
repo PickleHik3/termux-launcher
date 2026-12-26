@@ -5,23 +5,22 @@
     <string name="fl_around_section_home">Home screen</string>
     <string name="fl_around_section_workspace">Workspace</string>
     <string name="fl_around_section_search">Search</string>
-    <string name="fl_around_foot">You can open this again from Settings.</string>
 
     <string name="fl_around_nav_title">Navigation</string>
-    <string name="fl_around_nav_line">Swipe the Dock to move one step that way</string>
-    <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows and panes, and up or down to go through Workspaces.</string>
-    <string name="fl_around_nav_2">On Home, swipe beside your pinned apps: a swipe on an app does not move you.</string>
+    <string name="fl_around_nav_line">Swipe on the Dock to switch windows or Workspaces</string>
+    <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows, and up or down to go through Workspaces.</string>
+    <string name="fl_around_nav_2">Swiping over your apps works too. With more than one page of apps, a sideways swipe on them turns the page.</string>
 
     <string name="fl_around_keyboard_title">Keyboard</string>
-    <string name="fl_around_keyboard_line">Bring it up and put it away</string>
+    <string name="fl_around_keyboard_line">Learn how to hide and reopen the keyboard</string>
     <string name="fl_around_keyboard_1">Away: tap the handle on the keyboard\'s top edge.</string>
     <string name="fl_around_keyboard_2">Back: pull up the edge that peeks at the bottom of the screen.</string>
 
-    <string name="fl_around_hold_title">Hold an empty spot</string>
-    <string name="fl_around_hold_line">Edit, widgets, wallpaper and a floating terminal</string>
+    <string name="fl_around_hold_title">Customize Home</string>
+    <string name="fl_around_hold_line">Touch and hold an empty area to change the wallpaper, add widgets or open a floating terminal</string>
     <string name="fl_around_hold_edit_pill">Edit</string>
     <string name="fl_around_hold_float_pill">Float terminal</string>
-    <string name="fl_around_hold_edit_1">Hold an empty spot on Home for Edit, Widgets, Wallpaper, Float terminal and Settings.</string>
+    <string name="fl_around_hold_edit_1">Touch and hold an empty area of Home for Edit, Widgets, Wallpaper, Float terminal and Settings.</string>
     <string name="fl_around_hold_edit_2">Edit: tap anything to change its look or place.</string>
     <string name="fl_around_hold_float_1">Float terminal: a shell in a window over that Home page.</string>
 
@@ -39,7 +38,7 @@
 
     <string name="fl_around_overview_title">Overview</string>
     <string name="fl_around_overview_line">Every Workspace and window at once</string>
-    <string name="fl_around_overview_1">Open: the Trmx key, then Tab. Holding the Dock does the same.</string>
+    <string name="fl_around_overview_1">Open: the Trmx key, then Tab. Tapping the Workspace number does the same.</string>
     <string name="fl_around_overview_2">Go: tap a card.</string>
     <string name="fl_around_overview_3">Move: drag a card to another row.</string>
     <string name="fl_around_overview_4">New Workspace: drag a card onto the dashed row.</string>
@@ -54,9 +53,9 @@
     <string name="fl_around_panes_split_2">Close: the Trmx key, then W.</string>
     <string name="fl_around_panes_minimise_1">On Home, tap a floating pane\'s pill, then the minus. Tap its pill above the Dock to bring it back.</string>
     <string name="fl_around_panes_stack_1">Stack: drop a pane on the middle of another.</string>
-    <string name="fl_around_panes_stack_2">Unstack: drag its tab out of the group.</string>
-    <string name="fl_around_panes_move_1">Move: drag the pill onto another pane.</string>
-    <string name="fl_around_panes_move_2">Resize: drag the gap between two panes.</string>
+    <string name="fl_around_panes_stack_2">Unstack: press its tab, then drag it out of the group.</string>
+    <string name="fl_around_panes_move_1">Move: press the pill, then drag it onto another pane.</string>
+    <string name="fl_around_panes_move_2">Resize: drag the divider between two panes.</string>
 
     <string name="fl_around_palette_title">Command palette</string>
     <string name="fl_around_palette_line">One search for apps, actions and open windows</string>

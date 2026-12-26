@@ -417,9 +417,4 @@ public class NotificationsLayoutPlanTest {
         assertEquals(SwipeAction.NONE, NotificationsLayoutPlanner.swipeRelease(0f, true));
     }
 
-    @Test public void theArmIsTheDistanceTheDesignDrawsARowSlid() {
-        assertEquals(50f, NotificationsLayoutPlanner.SWIPE_ARM_DP, 0f);
-        assertTrue(NotificationsLayoutPlanner.SWIPE_MAX_DP > NotificationsLayoutPlanner.SWIPE_ARM_DP);
-        assertEquals(14f, NotificationsLayoutPlanner.SWIPE_RADIUS_DP, 0f);
-    }
 }

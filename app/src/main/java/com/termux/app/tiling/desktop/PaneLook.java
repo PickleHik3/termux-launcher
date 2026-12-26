@@ -38,8 +38,14 @@ public final class PaneLook {
         /** Whether no pane wears a title bar (Title bar position Off). */
         default boolean titleBarOff() { return false; }
 
-        /** Whether a window of one tile keeps its frame (Frame a single pane); off leaves it bare. */
+        /** Whether a terminal alone in its window keeps its frame (Frame a single terminal); off leaves it bare. */
         default boolean frameSinglePane() { return true; }
+
+        /** {@link #frameSinglePane} for a Linux app or the X11 Display (Frame a single Display). */
+        default boolean frameSingleDisplay() { return frameSinglePane(); }
+
+        /** Whether Linux apps open in a window of their own (One Linux app at a time); no look, so not in {@link #fingerprint}. */
+        default boolean linuxAppsAlone() { return false; }
 
         /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
@@ -76,11 +82,30 @@ public final class PaneLook {
         }
 
         /**
+         * What pane {@code paneId}, a Float, wears in full screen: a tile's glass once it has {@code landed}, and
+         * its own over that on its way there and back ({@link com.termux.app.chrome.GlassBetween}), {@code flat}
+         * for a tile that wears no glass. Null as {@link #glass}.
+         */
+        @Nullable
+        default android.graphics.drawable.Drawable fullScreenGlass(float radiusPx, @NonNull android.view.View anchor,
+                                                                   int tintPercent, long paneId, boolean landed,
+                                                                   @Nullable android.graphics.drawable.Drawable flat) {
+            return glass(radiusPx, anchor, tintPercent, paneId, false);
+        }
+
+        /**
          * The glass tint the panes wear (the Trmx Tint's hue name and amount) as text; equal when
          * it did not change, so a Tint change restyles open panes.
          */
         @NonNull
         default String tintKey() { return ""; }
+
+        /**
+         * The rest of the material the panes' glass is built with (the Grain, and the Depth, Edge
+         * brightness and Edge width of its refraction) as text; equal when none of it changed.
+         */
+        @NonNull
+        default String materialKey() { return ""; }
 
         /**
          * Moves when something the panes' contrast floor was measured on has moved (a new
@@ -134,10 +159,6 @@ public final class PaneLook {
         }
     }
 
-    /** The rim's colour names (the theme's three roles). A test holds the list to the declaration's. */
-    public static final java.util.List<String> RIM_COLOURS = java.util.Collections.unmodifiableList(
-        java.util.Arrays.asList(RimColour.PRIMARY, RimColour.SECONDARY, RimColour.TERTIARY));
-
     /** What the panes wear before any setting is read: 4dp gap, 4dp corners, titlebar on top, a rim, no dim, whole Linux windows. */
     public static final Source DEFAULT = new Source() {
         @Override public int gapDp() { return 4; }
@@ -158,7 +179,8 @@ public final class PaneLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.materialKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + "/" + look.frameSingleDisplay()
             + "/" + look.floorGeneration();
     }
 
@@ -193,13 +215,25 @@ public final class PaneLook {
      * The black veil's alpha over a pane: the unfocused dim ({@link #dimAlpha}) and, in
      * navigation mode, every pane (the focused one too) darkened to {@link #NAVIGATION_BRIGHTNESS}
      * of the light the dim leaves (the prototype's {@code .nav .win{brightness(.82)}}, and
-     * {@code brightness(udim * .82)} on the unfocused).
+     * {@code brightness(udim * .82)} on the unfocused). {@code navigating} is how much of the mode's
+     * look shows, 0 to 1.
      */
-    public static int veilAlpha(boolean focused, int dimPercent, boolean navigating) {
+    public static int veilAlpha(boolean focused, int dimPercent, float navigating) {
         int dim = dimAlpha(focused, dimPercent);
-        if (!navigating) return dim;
-        float light = (1f - dim / 255f) * NAVIGATION_BRIGHTNESS;
+        if (navigating <= 0f) return dim;
+        float light = (1f - dim / 255f) * (1f - (1f - NAVIGATION_BRIGHTNESS) * navigating);
         return Math.round((1f - light) * 255f);
+    }
+
+    /**
+     * How much of a ground, 0 to 1, shows behind something of {@code opacity} that shows by {@code shown}, so
+     * that one turns into the other with no dip to what lies under both: with a ground as opaque as it is, the
+     * two together cover the same all the way. None behind what shows whole.
+     */
+    public static float groundBehind(float shown, float opacity) {
+        if (shown >= 1f) return 0f;
+        if (shown <= 0f) return 1f;
+        return (1f - shown) / (1f - Math.min(1f, opacity) * shown);
     }
 
     /** The rim's width in px: nothing when off or unfocused, else {@code rimDp} (at least 1px). */

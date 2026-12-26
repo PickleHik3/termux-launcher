@@ -51,6 +51,23 @@ drop cannot disagree (one owner for a number one phase predicts and a later phas
   inside the next one, so a resting finger never makes the frame flutter.
 - Nothing animates while the finger stays within one landing place.
 
+
+## Leaving by an edge (2026-12-22)
+
+A carried pane held at an edge for 600 ms moves the view one place that way.
+
+- **The edges are those of what you see**: under the status bar, over the Dock. The line, the
+  chevrons and the carried pill are never drawn under a bar. The finger may go on over the bar; at
+  least half of the 48 dp band stands inside.
+- **Lifting is not leaving.** A pane lifted by its pill at an edge does not start that edge: it
+  waits until the finger pushes on toward it, or leaves and comes back. A hold in navigation mode
+  chose its place, and starts it at once.
+- **The view slides** to the next place, 260 ms on the frame's curve, with a tick as it goes. Nothing
+  lands and nothing fills until it stands; a finger lifted on the way drops on the place it was going
+  to. With reduced motion it is there at once.
+- The line comes in over the first fifth of the dwell, so passing an edge lights nothing, and goes
+  out over 200 ms, swelling when the edge fired.
+
 ## Letting go
 
 - On a landing place: the pill opens out from the finger into the landing frame and becomes the

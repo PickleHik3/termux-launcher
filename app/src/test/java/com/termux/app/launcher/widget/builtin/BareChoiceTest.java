@@ -223,16 +223,13 @@ public class BareChoiceTest {
     }
 
     @Test
-    public void theGlassRowOffersBareOnEveryWidgetButTheTerminalAndNothingOnGlance() {
+    public void theGlassRowOffersBareOnEveryWidgetAndNothingOnGlance() {
         List<String> four = Arrays.asList("", "on", "off", "bare");
         for (BuiltinWidgetKind kind : BuiltinWidgetKind.values()) {
-            if (kind == BuiltinWidgetKind.GLANCE || kind == BuiltinWidgetKind.TERMINAL) continue;
+            if (kind == BuiltinWidgetKind.GLANCE) continue;
             assertEquals(kind + " offers Page, On, Off and Bare", four,
                 Arrays.asList(BuiltinWidgetGlass.choices(kind)));
         }
-        assertEquals("the Terminal keeps its card: Page, On and Off",
-            Arrays.asList("", "on", "off"),
-            Arrays.asList(BuiltinWidgetGlass.choices(BuiltinWidgetKind.TERMINAL)));
         assertEquals("Glance is always Bare: no Glass row", 0,
             BuiltinWidgetGlass.choices(BuiltinWidgetKind.GLANCE).length);
         java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
@@ -240,10 +237,7 @@ public class BareChoiceTest {
         assertEquals("bare", values.get(BuiltinWidgetGlass.CONFIG_KEY));
     }
 
-    /**
-     * What the row offers, the widget wears: Bare chosen on any kind that offers it draws it with
-     * no card, and a Bare the Terminal stored while it was offered leaves it its card.
-     */
+    /** What the row offers, the widget wears: Bare chosen on any kind draws it with no card. */
     @Test
     public void everyWidgetChosenBareIsDrawnBare() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -251,13 +245,6 @@ public class BareChoiceTest {
             if (kind == BuiltinWidgetKind.GLANCE) continue;
             BuiltinWidgetView view = BuiltinWidgetFactory.create(activity, kind, services, dayStyle());
             live(activity, new InkLook(), view, bare());
-            if (kind == BuiltinWidgetKind.TERMINAL) {
-                // A Bare stored before the Terminal lost the choice follows the page, as its row shows.
-                assertFalse("the Terminal keeps its card", view.isBare());
-                assertTrue("a stored Bare follows the page's glass", view.isGlassOn());
-                assertTrue("and offers its Opacity", WidgetOwnGlass.offered(kind, BuiltinWidgetGlass.BARE, true));
-                continue;
-            }
             assertTrue(kind + " is drawn Bare", view.isBare());
             assertFalse(kind + " wears no glass while Bare", view.isGlassOn());
 
@@ -265,6 +252,77 @@ public class BareChoiceTest {
             live(activity, new InkLook(), card, null);
             assertFalse(kind + " is not Bare until chosen", card.isBare());
         }
+    }
+
+    /**
+     * The Terminal's outline shows on the ground it lies on: the wallpaper for a Bare one, the
+     * terminal's own ground on a card, whose palette may be dark on a light card. It stays a
+     * hairline (not the ink at full strength).
+     */
+    @Test
+    public void theTerminalsOutlineShowsOnTheGroundItLiesOn() {
+        int ink = dayStyle().onSurfaceVariant;
+        for (int surface : new int[] {0xFF101114, 0xFF606060, 0xFFB0B0B0, 0xFFFFFFFF}) {
+            for (int pane : new int[] {0, 0xFF000000, 0xFFFFFFFF, 0x80101114, 0x80F0F0F0}) {
+                int ground = androidx.core.graphics.ColorUtils.compositeColors(pane, surface);
+                int line = TerminalWidgetView.outlineColour(ink, surface, pane);
+                int seen = androidx.core.graphics.ColorUtils.compositeColors(line, ground);
+                String on = Integer.toHexString(pane) + " over " + Integer.toHexString(surface);
+                assertTrue(on + ": the outline shows",
+                    OnGlass.ratio(seen, ground) >= TerminalWidgetView.OUTLINE_CONTRAST - 0.05);
+                assertTrue(on + ": a hairline, not the ink", Color.alpha(line) < 255);
+            }
+        }
+    }
+
+    /**
+     * The Outline switch shows what is drawn: on while Bare and off on a card until it is moved,
+     * its own answer on either after that; and moved back to where the background has it, it
+     * follows the background again.
+     */
+    @Test
+    public void theTerminalsOutlineFollowsItsBackgroundUntilItsSwitchIsMoved() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TerminalWidgetView terminal = new TerminalWidgetView(activity, services, dayStyle());
+        live(activity, new InkLook(), terminal, null);
+        BuiltinWidgetView.ConfigField outline = null;
+        for (BuiltinWidgetView.ConfigField field : terminal.configFields()) {
+            if (TerminalWidgetView.KEY_OUTLINE.equals(field.key)) outline = field;
+        }
+        assertNotNull("offered on every phone", outline);
+
+        Bundle card = new Bundle();
+        assertOutline(terminal, outline, card, false);
+        assertOutline(terminal, outline, bare(), true);
+
+        TerminalWidgetView onStandIn = new TerminalWidgetView(activity, services, dayStyle());
+        assertOutline(onStandIn, outline, bare(), true);
+        assertFalse("Bare chosen, its stand-in card worn", onStandIn.isBare());
+
+        Bundle cardOn = put(outline, card, true);
+        assertOutline(terminal, outline, cardOn, true);
+        Bundle bareOff = put(outline, bare(), false);
+        assertOutline(terminal, outline, bareOff, false);
+        assertOutline(terminal, outline, BuiltinWidgetRows.with(bareOff,
+            BuiltinWidgetGlass.CONFIG_KEY, ""), false);
+
+        Bundle cardBack = put(outline, cardOn, false);
+        assertOutline(terminal, outline, cardBack, false);
+        assertOutline(terminal, outline, BuiltinWidgetRows.with(cardBack,
+            BuiltinWidgetGlass.CONFIG_KEY, BuiltinWidgetGlass.BARE), true);
+    }
+
+    private static Bundle put(BuiltinWidgetView.ConfigField field, Bundle settings, boolean on) {
+        return BuiltinWidgetRows.with(settings, field.key,
+            BuiltinWidgetRows.switched(field, on, settings));
+    }
+
+    private static void assertOutline(TerminalWidgetView terminal, BuiltinWidgetView.ConfigField field,
+                                      Bundle settings, boolean on) {
+        terminal.bind(settings);
+        assertEquals("drawn with " + settings, on, terminal.isOutlined());
+        assertEquals("the switch with " + settings, on ? "on" : "off",
+            BuiltinWidgetConfigSheet.startValue(field, settings));
     }
 
     /**

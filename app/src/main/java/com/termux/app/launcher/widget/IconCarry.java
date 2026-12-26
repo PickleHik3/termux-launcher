@@ -44,10 +44,10 @@ public final class IconCarry {
         default boolean handsOverToHome(float rawX, float rawY) { return true; }
         /** Let go over the dock. True when the row took it. */
         default boolean dropOnDock(float rawX, float rawY) { return false; }
-        /** The status chrome along the top of the screen, on screen, for the targets. */
-        default boolean targetBand(@NonNull Rect outOnScreen) { return false; }
         /** What the terminal is wearing, for the targets to wear the notice pill's dress. */
         @Nullable default TerminalDress.Source targetDress() { return null; }
+        /** The Dock, which the targets stand just above; null for the window's foot. */
+        @Nullable default LiftOverlay.Place targetPlace() { return null; }
         /** Let go over a target. */
         default void onTarget(@NonNull HomeDropTargets.Target target) { }
         /** Put down on a Home page. */
@@ -88,7 +88,6 @@ public final class IconCarry {
     @NonNull private final List<HomeDropTargets.Target> targets;
     @NonNull private final Host host;
     @NonNull private final LiftOverlay overlay;
-    private final Rect band = new Rect();
     private final Rect returnTo = new Rect();
     @Nullable private HomeDropTargets.Layout layout;
     /** The target the finger is over, or -1. */
@@ -123,8 +122,8 @@ public final class IconCarry {
     public boolean begin(@NonNull Drawable picture, int sizePx, float dx, float dy, float rawX,
                          float rawY) {
         if (!targets.isEmpty()) {
-            layout = overlay.showTargets(targets, host.targetBand(band) ? band : null,
-                host.targetDress(), !host.reducedMotion());
+            layout = overlay.showTargets(targets, host.targetDress(), host.targetPlace(),
+                !host.reducedMotion());
         }
         if (!overlay.carry(ownCopy(picture), sizePx, sizePx, dx, dy, rawX, rawY)) {
             overlay.release();

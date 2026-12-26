@@ -35,7 +35,6 @@ public final class CursorTrailRailgun implements CursorTrailEffect {
         mPaint.setStrokeCap(Paint.Cap.ROUND);
     }
 
-    @Override
     public void reset() {
         mShape.reset();
     }

@@ -55,15 +55,19 @@ public final class LauncherAppDataProvider {
     private final LauncherIconStore iconStore;
     /** Memoized {@link #iconPackIdentity()}; null means "ask the packages again". */
     @Nullable private String iconPackIdentity;
+    /** How many times all the artwork went stale: the part of the identity no package's version tells. */
+    private int artworkRevision;
     private List<LauncherAppEntry> cachedApps = Collections.emptyList();
     private final Map<String, LauncherAppEntry> cachedById = new LinkedHashMap<>();
     private final Map<String, LauncherAppEntry> cachedFirstByPackage = new HashMap<>();
     private final Map<String, LauncherAppEntry> cachedDefaultByPackage = new HashMap<>();
     private final Map<Character, List<LauncherAppEntry>> letterBuckets = new HashMap<>();
-    private final Map<String, Long> cachedLastUpdateByPackage = new HashMap<>();
     private final List<Runnable> pendingRefreshCallbacks = new ArrayList<>();
     private final List<WeakReference<IconArtworkListener>> artworkListeners = new ArrayList<>();
+    /** Written under the lock, read without it. */
+    private volatile int catalogueRevision;
     private final LauncherHiddenAppsStore hiddenAppsStore;
+    private final LauncherHiddenAppsStore frequentHiddenAppsStore;
     private boolean loaded;
     /** The catalogue in force holds an entry resolved from a stand-in. See {@link #onIconPackLanded}. */
     private boolean catalogueHasStandIns;
@@ -76,6 +80,7 @@ public final class LauncherAppDataProvider {
         this.iconResolver = new LauncherIconResolver(this.context);
         this.iconPackRepository = IconPackRepository.getInstance(this.context);
         this.hiddenAppsStore = new LauncherHiddenAppsStore(this.context);
+        this.frequentHiddenAppsStore = LauncherHiddenAppsStore.ofFrequentApps(this.context);
         this.iconStore = new LauncherIconStore(
             this.context.getResources(),
             // Sized by the phone already, so only a memory step-down shrinks it (ADR 0065).
@@ -100,31 +105,45 @@ public final class LauncherAppDataProvider {
             });
         // A pack the main thread drew stand-ins for has been parsed: every surface draws again.
         this.iconPackRepository.setPackLandedListener(this::onIconPackLanded);
-        watchIconSizes();
+        watchIconLook();
     }
 
-    /** Held so the preferences' weak reference to it lives as long as the provider. */
-    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener iconSizeListener =
+    /**
+     * What Settings changes about every icon: its size and Monochrome icons. Held so the
+     * preferences' weak reference to it lives as long as the provider.
+     */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener iconLookListener =
         (prefs, key) -> {
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_APP_LAUNCHER_DRAWER_ICON_SIZE.equals(key)) {
-                // A raised cap dropped the store; the renders and catalogue made from the old
-                // artwork are stale with it.
-                if (applyIconSizes(prefs)) invalidateIconArtwork(true);
+                // A raised cap dropped the store; the renders made from the old artwork are stale
+                // with it.
+                if (applyIconSizes(prefs)) reloadArtwork();
+            } else if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .KEY_APP_LAUNCHER_BW_ICONS.equals(key)) {
+                applyMonochrome();
+                reloadArtwork();
             }
         };
+
+    /** Every icon the store hands out is grey while Monochrome icons is on. */
+    private void applyMonochrome() {
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
+        iconStore.setMonochrome(preferences != null && preferences.isAppLauncherBwIconsEnabled());
+    }
 
     /**
      * Keeps the store's artwork cap on the largest icon any surface will draw: the drawer's Icon
      * size step (Auto is 48dp) and Home's size preset, never less than the dock's 48dp. A larger
-     * icon on a dense screen needs more pixels than the base cap keeps.
+     * icon on a dense screen needs more pixels than the base cap keeps. Follows Monochrome icons too.
      */
-    private void watchIconSizes() {
+    private void watchIconLook() {
         android.content.SharedPreferences prefs = context.getSharedPreferences(
             com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
             Context.MODE_PRIVATE);
         applyIconSizes(prefs);
-        prefs.registerOnSharedPreferenceChangeListener(iconSizeListener);
+        applyMonochrome();
+        prefs.registerOnSharedPreferenceChangeListener(iconLookListener);
         // Home draws IconSizeCap.effective(layout size, published cap): the cap is published after
         // layout and the layout size can change on its own, so both re-run the policy, off the
         // layout pass, coalesced.
@@ -143,14 +162,14 @@ public final class LauncherAppDataProvider {
     @androidx.annotation.VisibleForTesting
     public static synchronized void resetForTest() {
         if (instance == null) return;
-        instance.stopWatchingIconSizes();
+        instance.stopWatchingIconLook();
         instance = null;
     }
 
-    private void stopWatchingIconSizes() {
+    private void stopWatchingIconLook() {
         context.getSharedPreferences(
             com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
-            Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(iconSizeListener);
+            Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(iconLookListener);
         com.termux.app.dock.IconSizeCap.clearPublishListener(publishListener);
         com.termux.app.place.layout.LayoutStore.shared(context).removeListener(layoutListener);
         iconSizeHandler.removeCallbacks(iconSizeRefresh);
@@ -161,12 +180,34 @@ public final class LauncherAppDataProvider {
         new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable iconSizeRefresh = this::refreshIconSizes;
 
+    /**
+     * Android's Display size moved: the same icons take a different number of pixels now. The
+     * artwork loads again whatever the cap does, since a plain bitmap icon was picked for the old
+     * scale and is never enlarged.
+     */
+    @androidx.annotation.MainThread
+    public void onDisplayScaleChanged() {
+        applyIconSizes(iconSizePreferences());
+        reloadArtwork();
+    }
+
+    /**
+     * Every icon is loaded and drawn again at its present size. The app list stays meanwhile: the
+     * Dock redraws its pins from it, and a pin it could not find there would be left out.
+     */
+    private void reloadArtwork() {
+        dropArtwork();
+        refreshAsync(null, this::notifyIconArtworkInvalidated);
+    }
+
     private void refreshIconSizes() {
-        if (applyIconSizes(context.getSharedPreferences(
-                com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
-                Context.MODE_PRIVATE))) {
-            invalidateIconArtwork(true);
-        }
+        if (applyIconSizes(iconSizePreferences())) reloadArtwork();
+    }
+
+    private android.content.SharedPreferences iconSizePreferences() {
+        return context.getSharedPreferences(
+            com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
+            Context.MODE_PRIVATE);
     }
 
     private void scheduleIconSizeRefresh() {
@@ -230,20 +271,16 @@ public final class LauncherAppDataProvider {
         String id = com.termux.app.x11.X11Apps.desktopId(ref);
         com.termux.app.x11.LinuxAppCatalog.LinuxApp app = linuxAppsById.get(id);
         if (app == null) {
-            app = com.termux.app.x11.LinuxAppCatalog.find(
-                com.termux.app.x11.LinuxAppCatalog.scan(com.termux.app.x11.LinuxAppCatalog.roots()), id);
+            app = com.termux.app.x11.LinuxAppCatalog.lookUp(com.termux.app.x11.LinuxAppCatalog.roots(), id);
         }
-        return linuxAppIcon(app);
+        return linuxAppIcon(app == null ? null : com.termux.app.x11.LinuxAppIcons.find(app));
     }
 
     @Nullable
-    private Drawable linuxAppIcon(@Nullable com.termux.app.x11.LinuxAppCatalog.LinuxApp app) {
-        if (app != null) {
-            java.io.File file = com.termux.app.x11.LinuxAppIcons.find(app);
-            Drawable icon = file == null ? null
-                : com.termux.app.x11.LinuxAppIcons.load(context.getResources(), file);
-            if (icon != null) return icon;
-        }
+    private Drawable linuxAppIcon(@Nullable java.io.File file) {
+        Drawable icon = file == null ? null
+            : com.termux.app.x11.LinuxAppIcons.load(context.getResources(), file);
+        if (icon != null) return icon;
         return androidx.core.content.ContextCompat.getDrawable(context, com.termux.R.drawable.ic_symbol_terminal);
     }
 
@@ -271,6 +308,11 @@ public final class LauncherAppDataProvider {
         if (!listsLinuxApps(com.termux.app.x11.X11ServerSupport.isAvailable(context), showLinuxApps())) return;
         addLauncherEntry(snapshot, com.termux.app.launcher.LauncherEntries.display(),
             context.getString(com.termux.R.string.launcher_entry_display));
+    }
+
+    /** Whether the catalogue as it stands lists Linux apps: the Display entry comes and goes with them. */
+    public synchronized boolean hasLinuxApps() {
+        return cachedById.containsKey(com.termux.app.launcher.LauncherEntries.display().stableId());
     }
 
     /** Show Linux apps in drawer, at its default when the preferences cannot be read. */
@@ -382,9 +424,11 @@ public final class LauncherAppDataProvider {
             byId.put(app.id, app);
             AppRef ref = com.termux.app.x11.X11Apps.ref(app.id);
             if (snapshot.byId.containsKey(ref.stableId())) continue;
-            iconStore.prime(ref, linuxAppIcon(app));
+            java.io.File icon = com.termux.app.x11.LinuxAppIcons.find(app);
+            iconStore.prime(ref, linuxAppIcon(icon));
             LauncherAppEntry entry = new LauncherAppEntry(ref, app.name, null, false,
-                ApplicationInfo.CATEGORY_UNDEFINED, 0L);
+                ApplicationInfo.CATEGORY_UNDEFINED, 0L,
+                icon == null ? 0L : 31L * icon.getPath().hashCode() + icon.lastModified());
             snapshot.apps.add(entry);
             snapshot.byId.put(ref.stableId(), entry);
             char key = normalizeLetter(app.name.isEmpty() ? '#' : app.name.charAt(0));
@@ -409,7 +453,8 @@ public final class LauncherAppDataProvider {
 
     /**
      * The icon-pack configuration now in force, as a token that changes whenever the treatment
-     * does. Every cache of treated artwork keys on it — the store here, and the rendered-icon
+     * does, and whenever all the artwork went stale ({@link #dropArtwork}: a pack one app's icon
+     * was chosen from was updated, a pack's calendar turned its day). Every cache of treated artwork keys on it — the store here, and the rendered-icon
      * caches that live with their surfaces — so a pack switch cannot serve a render made under the
      * previous pack. Read from the packages once and held until an invalidation.
      */
@@ -420,9 +465,19 @@ public final class LauncherAppDataProvider {
             iconPackIdentity = preferences == null ? "" : iconPackRepository.activeIconPackIdentity(
                 preferences.getAppLauncherIconPackPackage(),
                 preferences.getAppLauncherPinnedIconPackPackage());
+            iconPackIdentity += "#" + artworkRevision;
             iconStore.setIconPackIdentity(iconPackIdentity);
         }
         return iconPackIdentity;
+    }
+
+    /** Nothing drawn until now is good: the raw artwork goes, and every drawing is filed under a new identity. */
+    private synchronized void dropArtwork() {
+        artworkRevision++;
+        iconPackIdentity = null;
+        iconStore.invalidateAll();
+        // Named now, so what the coming scan puts in the store is already filed under it.
+        iconPackIdentity();
     }
 
     /**
@@ -460,6 +515,11 @@ public final class LauncherAppDataProvider {
         return instance;
     }
 
+    /**
+     * Empties the list and drops the callbacks waiting for it, telling nobody: until someone loads it
+     * again, whatever reads it (the Dock's pins, the drawer) finds no apps. A change to a loaded list
+     * goes through {@link #refreshAsync}, which serves the old one until the new one is in.
+     */
     public synchronized void invalidate() {
         refreshGeneration++;
         iconPackIdentity = null;
@@ -472,7 +532,6 @@ public final class LauncherAppDataProvider {
         cachedFirstByPackage.clear();
         cachedDefaultByPackage.clear();
         letterBuckets.clear();
-        cachedLastUpdateByPackage.clear();
         pendingRefreshCallbacks.clear();
         // A caller waiting on the abandoned load scans for itself now.
         notifyAll();
@@ -499,11 +558,16 @@ public final class LauncherAppDataProvider {
      * finds the parse waiting.
      */
     public void invalidateIconArtwork(boolean keepParsedPacks) {
-        iconStore.invalidateAll();
         // The resolver and this provider share the process-wide repository, so this one call
         // drops the parsed packs and the pack resources, and keeping them means not calling it.
         if (!keepParsedPacks)
             iconResolver.clearCache();
+        if (hasLoadedApps()) {
+            reloadArtwork();
+            return;
+        }
+        // A first load under way resolves against the packs as they were: it is abandoned.
+        dropArtwork();
         invalidate();
         mainHandler.post(this::notifyIconArtworkInvalidated);
     }
@@ -519,7 +583,15 @@ public final class LauncherAppDataProvider {
      * gone away is not a reason to keep it alive, and the provider outlives every view.
      */
     public interface IconArtworkListener {
+        /** All the artwork changed (an icon pack, a larger icon size): nothing held is good. */
         void onIconArtworkInvalidated();
+
+        /**
+         * An app was updated or installed and the catalogue lists it now, or one left it. Drawings are filed by
+         * {@link LauncherAppEntry#artworkId}, so asking again with the new entries is all it takes.
+         * For a surface that no refresh of its own redraws.
+         */
+        default void onAppIconsUpdated() {}
     }
 
     public synchronized void addIconArtworkListener(@NonNull IconArtworkListener listener) {
@@ -537,6 +609,10 @@ public final class LauncherAppDataProvider {
     }
 
     private void notifyIconArtworkInvalidated() {
+        tellArtworkListeners(IconArtworkListener::onIconArtworkInvalidated);
+    }
+
+    private void tellArtworkListeners(@NonNull java.util.function.Consumer<IconArtworkListener> what) {
         List<IconArtworkListener> live = new ArrayList<>();
         synchronized (this) {
             for (int i = artworkListeners.size() - 1; i >= 0; i--) {
@@ -545,7 +621,12 @@ public final class LauncherAppDataProvider {
                 else live.add(held);
             }
         }
-        for (IconArtworkListener listener : live) listener.onIconArtworkInvalidated();
+        for (IconArtworkListener listener : live) what.accept(listener);
+    }
+
+    /** Moves on whenever another catalogue is served: an entry looked up under an older one is asked for again. */
+    public int catalogueRevision() {
+        return catalogueRevision;
     }
 
     public synchronized boolean hasLoadedApps() {
@@ -629,7 +710,6 @@ public final class LauncherAppDataProvider {
     public void refreshAsync(@Nullable Set<String> changedPackages, @Nullable Runnable callback) {
         boolean cold;
         Map<String, LauncherAppEntry> previousById = null;
-        Map<String, Long> previousLastUpdate = null;
         int generationToLoad = -1;
         synchronized (this) {
             if (callback != null) {
@@ -641,7 +721,6 @@ public final class LauncherAppDataProvider {
                 refreshing = true;
                 if (changedPackages != null) {
                     previousById = new LinkedHashMap<>(cachedById);
-                    previousLastUpdate = new HashMap<>(cachedLastUpdateByPackage);
                 }
             }
         }
@@ -653,10 +732,9 @@ public final class LauncherAppDataProvider {
         }
         final int capturedGeneration = generationToLoad;
         final Map<String, LauncherAppEntry> reusableById = previousById;
-        final Map<String, Long> reusableLastUpdate = previousLastUpdate;
         final Set<String> changed = changedPackages;
         executor.execute(() -> {
-            Snapshot snapshot = loadSnapshot(reusableById, reusableLastUpdate, changed);
+            Snapshot snapshot = loadSnapshot(reusableById, changed);
             List<Runnable> callbacks;
             synchronized (LauncherAppDataProvider.this) {
                 if (capturedGeneration != refreshGeneration) {
@@ -675,30 +753,40 @@ public final class LauncherAppDataProvider {
     }
 
     /**
-     * {@link #refreshAsync} for a package change no dock is there to refresh for (the drawer,
-     * Home's icons and search read this snapshot too). An update to an icon pack in use rebuilds
-     * every entry against the pack's new resources and tells the surfaces holding renders, as the
-     * dock's own refresh does.
+     * {@link #refreshAsync} for a package change, {@code landed} run on the main thread once the
+     * new snapshot is in. An update to an icon pack in use, or a change of unknown scope
+     * ({@code null}), draws every icon again: each entry is rebuilt against the packs as they are
+     * now, and the surfaces holding renders are told, after {@code landed}.
      */
-    public void refreshAfterPackageChange(@Nullable Set<String> changedPackages) {
-        Set<String> scope = changedPackages;
-        if (scope != null) {
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-            if (preferences != null && CatalogueRefreshPlan.touchesIconPack(scope,
-                    preferences.getAppLauncherIconPackPackage(),
-                    preferences.getAppLauncherPinnedIconPackPackage())) {
-                scope = null;
-            }
+    public void refreshAfterPackageChange(@Nullable Set<String> changedPackages, @Nullable Runnable landed) {
+        if (changedPackages != null && !touchesIconPackInUse(changedPackages)) {
+            refreshAsync(changedPackages, landed);
+            return;
         }
-        if (scope == null) {
-            iconResolver.clearCache();
-            refreshAsync(null, this::notifyIconArtworkInvalidated);
-        } else {
-            refreshAsync(scope, null);
+        iconResolver.clearCache();
+        dropArtwork();
+        refreshAsync(null, () -> {
+            if (landed != null) landed.run();
+            notifyIconArtworkInvalidated();
+        });
+    }
+
+    /** Whether one of {@code changedPackages} is an icon pack that dresses any app's icon now. */
+    private boolean touchesIconPackInUse(@NonNull Set<String> changedPackages) {
+        Set<String> packs = new java.util.HashSet<>();
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
+        if (preferences != null) {
+            packs.add(preferences.getAppLauncherIconPackPackage());
+            packs.add(preferences.getAppLauncherPinnedIconPackPackage());
         }
+        LauncherConfigRepository.getInstance(context).loadSnapshot().addIconPacks(packs);
+        return CatalogueRefreshPlan.touchesIconPack(changedPackages, packs);
     }
 
     private void applySnapshotLocked(@NonNull Snapshot snapshot) {
+        if (loaded && changesIcons(cachedById, snapshot.byId))
+            mainHandler.post(() -> tellArtworkListeners(IconArtworkListener::onAppIconsUpdated));
+        catalogueRevision++;
         cachedApps = immutableEntryList(snapshot.apps);
         cachedById.clear();
         cachedById.putAll(snapshot.byId);
@@ -707,13 +795,22 @@ public final class LauncherAppDataProvider {
         cachedDefaultByPackage.clear();
         cachedDefaultByPackage.putAll(snapshot.defaultByPackage);
         cacheLetterBuckets(snapshot.letterBuckets);
-        cachedLastUpdateByPackage.clear();
-        cachedLastUpdateByPackage.putAll(snapshot.lastUpdateByPackage);
         catalogueHasStandIns = snapshot.hasStandIns;
         loaded = true;
         loading = false;
         refreshing = false;
         notifyAll();
+    }
+
+    /** Whether an app came, went or changed its version between {@code previous} and {@code next}. */
+    private static boolean changesIcons(@NonNull Map<String, LauncherAppEntry> previous,
+                                         @NonNull Map<String, LauncherAppEntry> next) {
+        if (previous.size() != next.size()) return true;
+        for (Map.Entry<String, LauncherAppEntry> listed : next.entrySet()) {
+            LauncherAppEntry before = previous.get(listed.getKey());
+            if (before == null || before.artworkVersion != listed.getValue().artworkVersion) return true;
+        }
+        return false;
     }
 
     /**
@@ -724,6 +821,12 @@ public final class LauncherAppDataProvider {
     @NonNull
     public LauncherHiddenAppsStore hiddenApps() {
         return hiddenAppsStore;
+    }
+
+    /** The apps the user hid from the Dock's Frequent apps item; the drawer still shows them. */
+    @NonNull
+    public LauncherHiddenAppsStore frequentHiddenApps() {
+        return frequentHiddenAppsStore;
     }
 
     @NonNull
@@ -881,13 +984,14 @@ public final class LauncherAppDataProvider {
 
     @NonNull
     private Snapshot loadSnapshot() {
-        return loadSnapshot(null, null, null);
+        return loadSnapshot(null, null);
     }
 
     @NonNull
     private Snapshot loadSnapshot(@Nullable Map<String, LauncherAppEntry> previousById,
-                                  @Nullable Map<String, Long> previousLastUpdate,
                                   @Nullable Set<String> changedPackages) {
+        // Beside this scan, so the drawer finds it done instead of asking on the frame it opens.
+        com.termux.app.launcher.drawer.AppDrawerSystemRoleResolver.prepare(context);
         PackageManager packageManager = context.getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN, null);
         main.addCategory(Intent.CATEGORY_LAUNCHER);
@@ -907,9 +1011,8 @@ public final class LauncherAppDataProvider {
             AppRef ref = new AppRef(info.packageName, info.name);
             PackageTimes times = packageTimesByPackage.valueFor(ref.packageName,
                 packageName -> readPackageTimes(packageManager, packageName));
-            snapshot.lastUpdateByPackage.put(ref.packageName, times.lastUpdateEpochMs);
-            LauncherAppEntry entry = reusableEntry(previousById, previousLastUpdate,
-                changedPackages, ref, label, times.lastUpdateEpochMs);
+            LauncherAppEntry entry = reusableEntry(previousById, changedPackages, ref, label,
+                times.lastUpdateEpochMs);
             if (entry == null) {
                 LauncherIconResolver.ResolvedIcon resolvedIcon = iconResolver.resolveDetailed(ref, null, null);
                 // Resolved on this worker, so the first paint is as warm as it ever was — but the
@@ -923,7 +1026,8 @@ public final class LauncherAppDataProvider {
                     ? gameNormalizedCategory(info.applicationInfo)
                     : ApplicationInfo.CATEGORY_UNDEFINED;
                 entry = new LauncherAppEntry(ref, label, null,
-                    resolvedIcon.iconPackArtwork, category, times.firstInstallEpochMs);
+                    resolvedIcon.iconPackArtwork, category, times.firstInstallEpochMs,
+                    times.lastUpdateEpochMs);
             }
             snapshot.apps.add(entry);
             snapshot.byId.put(ref.stableId(), entry);
@@ -958,23 +1062,20 @@ public final class LauncherAppDataProvider {
 
     /**
      * The previous snapshot's entry for {@code ref}, if the package broadcast scope and the
-     * package's update time both say its label and icon cannot have changed. Reuse skips icon-pack
+     * version of its artwork both say its label and icon cannot have changed. Reuse skips icon-pack
      * resolution and drawable loading — the dominant cost of a snapshot build.
      */
     @Nullable
     private static LauncherAppEntry reusableEntry(@Nullable Map<String, LauncherAppEntry> previousById,
-                                                  @Nullable Map<String, Long> previousLastUpdate,
                                                   @Nullable Set<String> changedPackages,
                                                   @NonNull AppRef ref,
                                                   @NonNull String label,
-                                                  long lastUpdateEpochMs) {
+                                                  long artworkVersion) {
         if (previousById == null || changedPackages == null) return null;
         if (changedPackages.contains(ref.packageName)) return null;
         LauncherAppEntry previous = previousById.get(ref.stableId());
-        if (previous == null || !previous.label.equals(label)) return null;
-        Long previousUpdate = previousLastUpdate == null ? null : previousLastUpdate.get(ref.packageName);
-        if (previousUpdate == null || previousUpdate != lastUpdateEpochMs) return null;
-        return previous;
+        return previous != null && previous.label.equals(label)
+            && previous.artworkVersion == artworkVersion ? previous : null;
     }
 
     private void addProfileApps(@NonNull Snapshot snapshot,
@@ -1044,18 +1145,9 @@ public final class LauncherAppDataProvider {
                     ? activity.getLabel().toString() : packageName;
                 String label = rawLabel + suffix;
                 AppRef ref = new AppRef(packageName, activityName, userId, serial, true, suffix.trim());
-                // Cross-user package update times are not readable from here, so profile reuse
-                // leans on the broadcast scope plus the label alone; a profile app update reaches
-                // us as a LauncherApps callback naming its package, which lands it in
-                // changedPackages and forces a rebuild of exactly its entries.
-                LauncherAppEntry reused = null;
-                if (previousById != null && changedPackages != null
-                    && !changedPackages.contains(packageName)) {
-                    LauncherAppEntry previous = previousById.get(ref.stableId());
-                    if (previous != null && previous.label.equals(label)) {
-                        reused = previous;
-                    }
-                }
+                EntryMetadata metadata = readProfileMetadata(activity, Build.VERSION.SDK_INT);
+                LauncherAppEntry reused = reusableEntry(previousById, changedPackages, ref, label,
+                    metadata.artworkVersion);
                 if (reused != null) {
                     addEntry(snapshot, packageManager, defaultComponentsByPackage, reused);
                     continue;
@@ -1070,14 +1162,19 @@ public final class LauncherAppDataProvider {
                 LauncherIconResolver.ResolvedIcon resolvedIcon = iconResolver.resolveDetailed(ref, null, icon);
                 if (resolvedIcon.provisional) snapshot.hasStandIns = true;
                 else iconStore.prime(ref, resolvedIcon.drawable);
-                EntryMetadata metadata = readProfileMetadata(activity, Build.VERSION.SDK_INT);
                 addEntry(snapshot, packageManager, defaultComponentsByPackage,
                     new LauncherAppEntry(ref, label, null, resolvedIcon.iconPackArtwork,
-                        metadata.applicationCategory, metadata.firstInstallTimeEpochMs));
+                        metadata.applicationCategory, metadata.firstInstallTimeEpochMs,
+                        metadata.artworkVersion));
             }
         } catch (SecurityException ignored) {
         } catch (Throwable ignored) {
         }
+    }
+
+    /** {@link LauncherAppEntry#artworkVersion} of an app of this profile: when it was last updated. */
+    public static long artworkVersionOf(@NonNull PackageManager packageManager, @NonNull String packageName) {
+        return readPackageTimes(packageManager, packageName).lastUpdateEpochMs;
     }
 
     private static PackageTimes readPackageTimes(@NonNull PackageManager packageManager,
@@ -1104,28 +1201,33 @@ public final class LauncherAppDataProvider {
     @NonNull
     static EntryMetadata readProfileMetadata(@NonNull LauncherActivityInfo activity, int sdkInt) {
         int category = ApplicationInfo.CATEGORY_UNDEFINED;
-        if (sdkInt >= Build.VERSION_CODES.O) {
-            try {
-                ApplicationInfo applicationInfo =
-                    activity.getApplicationInfo();
-                if (applicationInfo != null) category = gameNormalizedCategory(applicationInfo);
-            } catch (Throwable ignored) {
+        long artworkVersion = 0L;
+        try {
+            ApplicationInfo applicationInfo = activity.getApplicationInfo();
+            if (applicationInfo != null) {
+                if (sdkInt >= Build.VERSION_CODES.O) category = gameNormalizedCategory(applicationInfo);
+                // Another profile's update times are not readable from here; where the app is
+                // installed is, and every update installs it somewhere else.
+                if (applicationInfo.sourceDir != null) artworkVersion = applicationInfo.sourceDir.hashCode();
             }
+        } catch (Throwable ignored) {
         }
         long firstInstallTime = 0L;
         try {
             firstInstallTime = Math.max(0L, activity.getFirstInstallTime());
         } catch (Throwable ignored) {
         }
-        return new EntryMetadata(category, firstInstallTime);
+        return new EntryMetadata(category, firstInstallTime, artworkVersion);
     }
 
     static final class EntryMetadata {
         final int applicationCategory;
         final long firstInstallTimeEpochMs;
-        EntryMetadata(int applicationCategory, long firstInstallTimeEpochMs) {
+        final long artworkVersion;
+        EntryMetadata(int applicationCategory, long firstInstallTimeEpochMs, long artworkVersion) {
             this.applicationCategory = applicationCategory;
             this.firstInstallTimeEpochMs = firstInstallTimeEpochMs;
+            this.artworkVersion = artworkVersion;
         }
     }
 
@@ -1260,7 +1362,6 @@ public final class LauncherAppDataProvider {
         final Map<String, LauncherAppEntry> firstByPackage = new HashMap<>();
         final Map<String, LauncherAppEntry> defaultByPackage = new HashMap<>();
         final Map<Character, List<LauncherAppEntry>> letterBuckets = new HashMap<>();
-        final Map<String, Long> lastUpdateByPackage = new HashMap<>();
         /** An entry was resolved from a stand-in: only a load on the main thread gets one. */
         boolean hasStandIns;
     }

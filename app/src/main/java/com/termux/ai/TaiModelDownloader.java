@@ -100,14 +100,6 @@ public final class TaiModelDownloader {
             pauseReason = reason;
         }
 
-        public boolean isCancelRequested() {
-            return cancel;
-        }
-
-        public boolean isPauseRequested() {
-            return pauseReason != null;
-        }
-
         void checkpoint() throws Interrupted {
             if (cancel) throw new Interrupted(null);
             String reason = pauseReason;
@@ -135,31 +127,6 @@ public final class TaiModelDownloader {
     }
 
     // ---- starting: build the record, hand it to the engine ----
-
-    @NonNull
-    public JSONObject startDownload(
-        @NonNull String modelId,
-        @NonNull String url,
-        @NonNull String displayName,
-        @NonNull String license,
-        @NonNull LinkedHashSet<String> capabilities,
-        @Nullable String authToken
-    ) throws JSONException {
-        return startDownload(modelId, url, displayName, license, capabilities, authToken, null);
-    }
-
-    @NonNull
-    public JSONObject startDownload(
-        @NonNull String modelId,
-        @NonNull String url,
-        @NonNull String displayName,
-        @NonNull String license,
-        @NonNull LinkedHashSet<String> capabilities,
-        @Nullable String authToken,
-        @Nullable TaiModelProfile runtimeProfile
-    ) throws JSONException {
-        return startDownload(modelId, url, displayName, license, capabilities, authToken, runtimeProfile, null);
-    }
 
     public JSONObject startDownload(String modelId, String url, String displayName, String license,
             LinkedHashSet<String> capabilities, String authToken, TaiModelProfile runtimeProfile,
@@ -284,83 +251,6 @@ public final class TaiModelDownloader {
         String expectedSha256,
         long expectedSizeBytes,
         @Nullable String authToken,
-        @Nullable ProgressCallback callback
-    ) {
-        runDownload(transferId, modelId, url, output, displayName, license, capabilities, backend,
-            format, architecture, quantization, contextWindow, recommendedRamGb, expectedSha256,
-            expectedSizeBytes, authToken, null, Collections.<TaiModelCatalog.CatalogEntry.Sidecar>emptyList(),
-            new Control(), callback);
-    }
-
-    public void runDownload(
-        String transferId,
-        String modelId,
-        String url,
-        File output,
-        String displayName,
-        String license,
-        LinkedHashSet<String> capabilities,
-        String backend,
-        String format,
-        String architecture,
-        String quantization,
-        int contextWindow,
-        int recommendedRamGb,
-        String expectedSha256,
-        long expectedSizeBytes,
-        @Nullable String authToken,
-        @Nullable TaiModelProfile runtimeProfile,
-        @Nullable ProgressCallback callback
-    ) {
-        runDownload(transferId, modelId, url, output, displayName, license, capabilities, backend,
-            format, architecture, quantization, contextWindow, recommendedRamGb, expectedSha256,
-            expectedSizeBytes, authToken, runtimeProfile, Collections.<TaiModelCatalog.CatalogEntry.Sidecar>emptyList(),
-            new Control(), callback);
-    }
-
-    public void runDownload(
-        String transferId,
-        String modelId,
-        String url,
-        File output,
-        String displayName,
-        String license,
-        LinkedHashSet<String> capabilities,
-        String backend,
-        String format,
-        String architecture,
-        String quantization,
-        int contextWindow,
-        int recommendedRamGb,
-        String expectedSha256,
-        long expectedSizeBytes,
-        @Nullable String authToken,
-        @Nullable TaiModelProfile runtimeProfile,
-        @NonNull List<TaiModelCatalog.CatalogEntry.Sidecar> sidecars,
-        @Nullable ProgressCallback callback
-    ) {
-        runDownload(transferId, modelId, url, output, displayName, license, capabilities, backend,
-            format, architecture, quantization, contextWindow, recommendedRamGb, expectedSha256,
-            expectedSizeBytes, authToken, runtimeProfile, sidecars, new Control(), callback);
-    }
-
-    public void runDownload(
-        String transferId,
-        String modelId,
-        String url,
-        File output,
-        String displayName,
-        String license,
-        LinkedHashSet<String> capabilities,
-        String backend,
-        String format,
-        String architecture,
-        String quantization,
-        int contextWindow,
-        int recommendedRamGb,
-        String expectedSha256,
-        long expectedSizeBytes,
-        @Nullable String authToken,
         @Nullable TaiModelProfile runtimeProfile,
         @NonNull List<TaiModelCatalog.CatalogEntry.Sidecar> sidecars,
         @NonNull Control control,
@@ -412,7 +302,11 @@ public final class TaiModelDownloader {
             }
             boolean keptExisting = !partial.exists() && isFileAlreadyComplete(output, primaryExpectedBytes)
                 && output.renameTo(partial);
-            if (keptExisting) {
+            // A run stopped while it checked the file left every byte here: only the check is left.
+            // Asked to go on from the file's end, the server refuses, and the whole file came again.
+            boolean fetched = keptExisting || (isFileAlreadyComplete(partial, primaryExpectedBytes)
+                && resumeOffset(partial, url) == primaryExpectedBytes);
+            if (fetched) {
                 bytesRead = partial.length();
                 startBytes = bytesRead;
                 contentLength = shownTotalBytes;
@@ -484,6 +378,9 @@ public final class TaiModelDownloader {
                     }
                 });
                 if (!expectedSha256.equalsIgnoreCase(actual)) {
+                    // Kept, the same bytes would only fail again on the next try.
+                    partial.delete();
+                    clearResumeMarker(partial);
                     throw new IllegalStateException("Downloaded model failed SHA-256 verification.");
                 }
             }
@@ -1421,11 +1318,6 @@ public final class TaiModelDownloader {
             this.url = url; this.authRequired = authRequired; this.candidates = candidates;
             this.facts = facts; this.readme = readme;
         }
-    }
-
-    /** Never chooses silently between different exports; every candidate uses the resolved commit. */
-    public HfResolve resolveHuggingFaceEntry(String url, String authToken) {
-        return resolveHuggingFaceEntry(url, authToken, false);
     }
 
     /**

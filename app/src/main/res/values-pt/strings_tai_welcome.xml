@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tai_welcome_title">Modelos para este celular</string>
+    <string name="tai_welcome_header">Nível %1$d · %2$d GB · %3$s · Android %4$s</string>
+    <string name="tai_welcome_header_no_chip">Nível %1$d · %2$d GB · Android %3$s</string>
+    <string name="tai_welcome_row_voice_title">Ditado</string>
+    <string name="tai_welcome_row_voice_line">Transforma o que você fala em texto, sem internet.</string>
+    <string name="tai_welcome_row_read_aloud_title">Ler em voz alta</string>
+    <string name="tai_welcome_row_read_aloud_line">Lê textos em voz alta, sem internet.</string>
+    <string name="tai_welcome_row_assistant_title">Assistente e limpeza do ditado</string>
+    <string name="tai_welcome_row_assistant_line">Corrige a pontuação depois que você fala; atende apps.</string>
+    <string name="tai_welcome_row_tidy_title">Limpar ditado</string>
+    <string name="tai_welcome_row_tidy_line">Corrige a pontuação depois que você fala.</string>
+    <string name="tai_welcome_row_e4b_assistant_title">Assistente</string>
+    <string name="tai_welcome_row_e4b_assistant_line">Responde perguntas e organiza apps melhor.</string>
+    <string name="tai_welcome_row_dawn_title">Integração com notas do Dawn</string>
+    <string name="tai_welcome_row_dawn_line">Permite que o Dawn encontre notas pelo sentido, não só pelas palavras digitadas.</string>
+    <string name="tai_welcome_installed">Instalado</string>
+    <string name="tai_welcome_footer">Selecionados: %1$s · %2$s livres</string>
+    <string name="tai_welcome_wifi_only">Só Wi-Fi</string>
+    <string name="tai_welcome_later">Depois</string>
+    <string name="tai_welcome_download">Baixar selecionados</string>
+    <string name="tai_welcome_reason_nothing">Marque algo para baixar.</string>
+    <string name="tai_welcome_reason_storage">Não há armazenamento livre para esta seleção.</string>
+</resources>

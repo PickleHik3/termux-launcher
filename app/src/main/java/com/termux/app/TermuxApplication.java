@@ -32,12 +32,12 @@ import com.termux.shared.termux.shell.am.TermuxAmSocketServer;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.shared.theme.NightMode;
 import com.termux.shared.termux.theme.TermuxThemeUtils;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.notice.AppNotice;
 import com.termux.launcherctl.LauncherCtlApiServer;
 import com.termux.launcherctl.LauncherCtlStartPolicy;
 import com.termux.privileged.lane.PrivilegedLaneServer;
 
-import java.util.Properties;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,6 +55,8 @@ public class TermuxApplication extends Application {
 
     /** {@code UI_MODE_NIGHT_MASK} bits last seen, so only an actual day/night flip does anything. */
     private volatile int mLastNightModeMask;
+    /** The screen scale (dpi) the icon artwork was last sized for. */
+    private volatile int mLastDensityDpi;
 
     /**
      * One thread for the start-up installers' asset compare-and-write, so they leave the main
@@ -106,6 +108,7 @@ public class TermuxApplication extends Application {
         // Every transient message in the app — including the ones raised from termux-shared, which
         // cannot see the app module — lands in the in-app notice chip rather than a stock toast.
         AppNotice.install(this);
+        AppInSight.install(this);
         Logger.setNoticePresenter(AppNotice::show);
         // Set TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER and TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT
         TermuxBootstrap.setTermuxPackageManagerAndVariant(BuildConfig.TERMUX_PACKAGE_VARIANT);
@@ -129,8 +132,18 @@ public class TermuxApplication extends Application {
             // An upgrade keeps the drawer type it had; decided on the real freshness, which the
             // appearance reset below would otherwise turn into "fresh".
             surfacePreferences.pinDrawerViewType(freshInstall);
+            // An upgrade keeps its Dock without names under the icons.
+            surfacePreferences.pinDockNames(freshInstall);
+            // An upgrade with Rows of apps off keeps its bigger Dock icons.
+            surfacePreferences.foldBarAppRows();
+            // An upgrade's Linux apps keep opening as they did.
+            surfacePreferences.pinLinuxAppsAlone(freshInstall);
             // An upgrade starts the Drawer's Bottom search bar from its default, once.
             surfacePreferences.forgetDrawerSearchBottom(freshInstall);
+            // An upgrade keeps the drawer categories it had; a newer default is offered, not added.
+            if (surfacePreferences.getSharedPreferences() != null)
+                com.termux.app.launcher.data.LauncherCategoryListStore.pinForUpgrade(
+                    surfacePreferences.getSharedPreferences(), freshInstall);
             // An upgrade keeps the windows' Corners and Gap it wore before desktop tiles.
             if (surfacePreferences.getSharedPreferences() != null)
                 com.termux.app.tiling.desktop.PaneLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
@@ -240,7 +253,7 @@ public class TermuxApplication extends Application {
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
         }
-        // terl.conf: one watch, and a check for a file changed while Trmx was off.
+        // terl.conf: one watch, and a check for a file changed while the app was not running.
         com.termux.app.settings.TrmxConfWatcher.start(context,
             () -> com.termux.app.terminal.TerminalActionDispatcher.getInstance().redressChrome());
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server
@@ -253,6 +266,7 @@ public class TermuxApplication extends Application {
             TermuxShellIntegrationInstaller.ensureInstalled(this);
             TermuxLauncherConfigInstaller.ensureInstalled(this);
         }
+        mLastDensityDpi = context.getResources().getConfiguration().densityDpi;
         mLastNightModeMask = context.getResources().getConfiguration().uiMode
             & Configuration.UI_MODE_NIGHT_MASK;
         mReady = true;
@@ -287,9 +301,17 @@ public class TermuxApplication extends Application {
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (!mReady) return;
+        if (newConfig.densityDpi != mLastDensityDpi) {
+            mLastDensityDpi = newConfig.densityDpi;
+            LauncherAppDataProvider scaled = LauncherAppDataProvider.peekInstance();
+            if (scaled != null) scaled.onDisplayScaleChanged();
+        }
         int nightModeMask = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if (nightModeMask == mLastNightModeMask) return;
         mLastNightModeMask = nightModeMask;
+        // An app or an icon pack can ship a night version of an icon, and no package changes to tell of it.
+        LauncherAppDataProvider apps = LauncherAppDataProvider.peekInstance();
+        if (apps != null && apps.hasLoadedApps()) apps.refreshAfterPackageChange(null, null);
         refreshThemeTemplatesForNightModeFlip(newConfig);
     }
 
@@ -323,7 +345,7 @@ public class TermuxApplication extends Application {
                 new ContextThemeWrapper(configuredContext,
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));
             // No pane can be measured from here: the active palette stands on the ground the
-            // activity last measured, so a flip does not undo a wallpaper's polarity.
+            // activity last measured in this mode, so a flip does not undo a wallpaper's polarity.
             // The panes wear pale ink in the dark theme, as the activity's own build has them.
             return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level);
         }, palettes -> new Handler(Looper.getMainLooper()).post(

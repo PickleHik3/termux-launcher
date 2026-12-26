@@ -98,14 +98,6 @@ public class SetupCardsTest {
     }
 
     @Test
-    public void reopenMakesADismissedCardOpenAgain() {
-        SetupCards.Stored stored = new SetupCards.Stored();
-        stored.setDismissed(SetupCards.PINNED, true);
-        stored.setDismissed(SetupCards.PINNED, false);
-        assertEquals(SetupCards.State.OPEN, build(false, false, false, stored).get(4).state);
-    }
-
-    @Test
     public void aSheetWithOnlyStubsOpenIsNotDue() {
         SetupCards.Stored stored = new SetupCards.Stored();
         List<SetupCards.Card> all = build(true, true, true, stored);

@@ -25,6 +25,8 @@
     <PreferenceCategory app:title="@string/settings_diagnostic_actions_header">
         <Preference app:key="copy_diagnostics" app:title="@string/settings_copy_diagnostics_title" app:summary="@string/settings_copy_diagnostics_summary" />
         <Preference app:key="export_logs" app:title="@string/settings_export_logs_title" app:summary="@string/settings_export_logs_summary" />
+        <Preference app:key="restart_launcher" app:persistent="false"
+            app:title="@string/settings_restart_launcher_title" app:summary="@string/settings_restart_launcher_summary" />
         <Preference app:key="clear_logs" app:title="@string/settings_clear_logs_title" app:summary="@string/settings_clear_logs_summary" />
     </PreferenceCategory>
 </PreferenceScreen>

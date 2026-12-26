@@ -1,8 +1,8 @@
 package com.termux.app.fragments.settings;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -15,13 +15,17 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** F1's index: every screen of the tree and its rows, ranked with the searched-from section first. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+@Config(sdk = Build.VERSION_CODES.Q, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class SettingsSearchIndexTest {
 
@@ -61,8 +65,6 @@ public class SettingsSearchIndexTest {
     @Test
     public void rowsAreFoundOnThePagesTheyMovedTo() {
         SettingsSearchIndex index = index();
-        assertFirst(index, "lazy mode", PAGES + "PerformancePreferencesFragment", "lazy_mode");
-        assertFirst(index, "low-memory preset", PAGES + "PerformancePreferencesFragment", "low_memory_preset");
         assertFirst(index, "keep clear of the camera", PAGES + "StatusBarPreferencesFragment",
             "status_bar_cutout_mode");
         assertFirst(index, "tools that follow", PAGES + "TuiAppThemesPreferencesFragment",
@@ -71,27 +73,15 @@ public class SettingsSearchIndexTest {
         assertFirst(index, "keyboard behavior", PAGES + "X11DisplayInputPreferencesFragment",
             "x11_keyboard_over_display");
         assertFirst(index, "linux apps", PAGES + "X11DisplayPreferencesFragment", null);
-        assertFirst(index, "keyboard theme", PAGES + "KeyboardColorSchemeFragment", null);
-    }
-
-    @Test
-    public void theSearchedFromSectionRanksFirstAmongEqualHits() {
-        SettingsSearchIndex index = index();
-        // "Edit on screen" is a row on Home, Terminal and Keyboard (editor-redesign §5).
-        List<SettingsSearchIndex.Entry> fromTerminal = index.search("edit on screen", SettingsTree.Section.TERMINAL, 40);
-        List<SettingsSearchIndex.Entry> fromHome = index.search("edit on screen", SettingsTree.Section.HOME, 40);
-        assertEquals(SettingsTree.Section.TERMINAL, firstRow(fromTerminal, "Edit on screen").section);
-        assertEquals(SettingsTree.Section.HOME, firstRow(fromHome, "Edit on screen").section);
-        assertTrue(index.search("   ", null, 40).isEmpty());
-        assertFalse(index.search("vibration", null, 40).isEmpty());
+        assertFirst(index, "keyboard style", PAGES + "KeyboardColorSchemeFragment", null);
     }
 
     /** A switch that says what it gives on and gives up off is found by the words of either. */
     @Test
     public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {
         SettingsSearchIndex index = index();
-        assertNotNull("on words", firstRow(index.search("slides with your pages", null, 40), "Wallpaper scrolls with pages"));
-        assertNotNull("off words", firstRow(index.search("wallpaper stays put", null, 40), "Wallpaper scrolls with pages"));
+        assertNotNull("on words", firstRow(search(index, "must send the bearer token"), "Require API token"));
+        assertNotNull("off words", firstRow(search(index, "accepted without a token"), "Require API token"));
     }
 
     /**
@@ -134,12 +124,13 @@ public class SettingsSearchIndexTest {
             {"split-pane controls", "split_pane_controls"},
             {"automatic tiling", "pane_dwindle_default"},
             {"focus active pane", "pane_focus_grows"},
-            {"font size", "fonts_size"},
             {"floating keyboard width", "in_app_keyboard_floating_width"},
             {"floating keyboard height", "in_app_keyboard_floating_height"},
             {"split keyboard gap", "in_app_keyboard_split_gap"},
         };
         for (String[] row : moved) assertHit(index, row[0], door, row[1]);
+        // Its own control in Settings again, with a sample (#533).
+        assertHit(index, "font size", PAGES + "TermuxFontsPreferencesFragment", "fonts_size");
         assertHit(index, "wallpaper", door, "use_system_wallpaper");
         assertHit(index, "appearance", door, null);
     }
@@ -155,8 +146,24 @@ public class SettingsSearchIndexTest {
         }
     }
 
+    /** The rows {@code query} finds, best first, by the rule Settings' search ranks with. */
+    static List<SettingsSearchIndex.Entry> search(SettingsSearchIndex index, String query) {
+        String[] words = query.split(" ");
+        String singular = SettingsSearchRank.singularOf(query);
+        List<SettingsSearchIndex.Entry> hits = new ArrayList<>();
+        Map<SettingsSearchIndex.Entry, Integer> ranks = new HashMap<>();
+        for (SettingsSearchIndex.Entry entry : index.entries()) {
+            int rank = SettingsSearchRank.of(entry.titleLower, entry.summaryLower, query, singular, words);
+            if (rank < 0) continue;
+            ranks.put(entry, 2 * rank + (entry.key == null ? 0 : 1));
+            hits.add(entry);
+        }
+        hits.sort(Comparator.comparing(ranks::get));
+        return hits;
+    }
+
     private static void assertHit(SettingsSearchIndex index, String query, String page, String key) {
-        for (SettingsSearchIndex.Entry hit : index.search(query, null, 40)) {
+        for (SettingsSearchIndex.Entry hit : search(index, query)) {
             if (hit.screenClass.equals(page) && (key == null ? hit.key == null : key.equals(hit.key))) return;
         }
         throw new AssertionError(query + " finds no " + key + " on " + page);
@@ -168,7 +175,7 @@ public class SettingsSearchIndexTest {
     }
 
     private static void assertFirst(SettingsSearchIndex index, String query, String page, String key) {
-        List<SettingsSearchIndex.Entry> hits = index.search(query, null, 40);
+        List<SettingsSearchIndex.Entry> hits = search(index, query);
         assertFalse(query, hits.isEmpty());
         assertEquals(query, page, hits.get(0).screenClass);
         assertEquals(query, key, hits.get(0).key);

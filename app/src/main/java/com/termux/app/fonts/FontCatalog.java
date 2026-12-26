@@ -26,8 +26,7 @@ import java.util.Map;
  * <p>The catalog is bundled rather than fetched so the picker works offline and in the
  * {@code com.termux} edition, which has no apt repository to lean on. {@link #refreshUrl} is
  * parsed but deliberately unused: it reserves schema room for a future signed remote refresh
- * (see {@code com.termux.ai.TaiRemoteCatalog} for the pattern) without shipping a fetch path
- * nobody has audited yet.
+ * without shipping a fetch path nobody has audited yet.
  *
  * <p>Everything here is untrusted input as far as the rest of the app is concerned — a
  * catalog line is what decides which URL gets contacted and which bytes get accepted — so
@@ -163,6 +162,11 @@ public final class FontCatalog {
         @NonNull public final String defaultLigatures;
         /** Recommended {@code font_features} token list, or {@code ""} when the family wants none. */
         @NonNull public final String defaultFontFeatures;
+        /**
+         * The {@code font_features} tokens that switch the family's ligatures on, for one that
+         * keeps them out of its defaults; {@code ""} otherwise. Left out when ligatures are off.
+         */
+        @NonNull public final String ligatureFeatures;
         @Nullable public final WeightAxis weightAxis;
         @NonNull public final List<Archive> archives;
         @NonNull public final Map<FaceSlot, Face> faces;
@@ -173,7 +177,8 @@ public final class FontCatalog {
                boolean recommended, boolean variable, @NonNull String releaseTag,
                @NonNull String homepageUrl, @NonNull String license, @NonNull String licenseUrl,
                @NonNull String licenseNotice, @NonNull String defaultLigatures,
-               @NonNull String defaultFontFeatures, @Nullable WeightAxis weightAxis,
+               @NonNull String defaultFontFeatures, @NonNull String ligatureFeatures,
+               @Nullable WeightAxis weightAxis,
                @NonNull List<Archive> archives, @NonNull Map<FaceSlot, Face> faces,
                long downloadBytes) {
             this.id = id;
@@ -188,17 +193,13 @@ public final class FontCatalog {
             this.licenseNotice = licenseNotice;
             this.defaultLigatures = defaultLigatures;
             this.defaultFontFeatures = defaultFontFeatures;
+            this.ligatureFeatures = ligatureFeatures;
             this.weightAxis = weightAxis;
             this.archives = Collections.unmodifiableList(new ArrayList<>(archives));
             EnumMap<FaceSlot, Face> copy = new EnumMap<>(FaceSlot.class);
             copy.putAll(faces);
             this.faces = Collections.unmodifiableMap(copy);
             this.downloadBytes = downloadBytes;
-        }
-
-        @Nullable
-        public Face face(@NonNull FaceSlot slot) {
-            return faces.get(slot);
         }
 
         public boolean hasFace(@NonNull FaceSlot slot) {
@@ -481,7 +482,8 @@ public final class FontCatalog {
             object.optBoolean("recommended", false), variable,
             text(object, "releaseTag", MAX_NAME_CHARS), homepageUrl, license, licenseUrl,
             text(object, "licenseNotice", MAX_TEXT_CHARS), ligatures,
-            text(object, "defaultFontFeatures", MAX_TEXT_CHARS), axis,
+            text(object, "defaultFontFeatures", MAX_TEXT_CHARS),
+            text(object, "ligatureFeatures", MAX_TEXT_CHARS), axis,
             new ArrayList<>(archives.values()), faces, downloadBytes);
     }
 

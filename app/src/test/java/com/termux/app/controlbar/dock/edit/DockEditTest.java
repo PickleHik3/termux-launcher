@@ -148,9 +148,9 @@ public class DockEditTest {
         DockLayouts withAz = ok(DockEdit.add(homeBase(), H, 0, 0, DockBlock.AZ));
         DockRow row = withAz.of(H).rows().get(0);
         assertTrue(row.holds(DockBlock.AZ));
-        // It takes the fold's least width, wherever the row has room, beside the row's own items.
+        // It takes half the line where the row has the room, beside the row's own items.
         for (DockItem item : row.itemsOf(0)) {
-            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.leastWidth(), item.width());
+            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.addWidth(), item.width());
         }
         // The table offers it until the layout holds one.
         assertTrue(DockPickerCatalogue.addable(homeBase().of(H), H, DockBlock.AZ));
@@ -159,7 +159,7 @@ public class DockEditTest {
         DockItem az = null;
         for (DockItem item : row.itemsOf(0)) if (item.block() == DockBlock.AZ) az = item;
         assertNotNull(az);
-        refused(DockEdit.resize(withAz, H, spot(0, 0, az.first()), az.first(), az.width() - 1));
+        refused(DockEdit.resize(withAz, H, spot(0, 0, az.first()), az.first(), DockBlock.AZ.leastWidth() - 1));
     }
 
     @Test
@@ -347,6 +347,82 @@ public class DockEditTest {
         refused(DockEdit.addRow(base(), T, 0, null));
     }
 
+    /** Home: the Pinned apps over a, then two keys in one group, on a row of the keyboard down. */
+    private static DockLayouts appsOverAGroup() {
+        DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 10 * C)));
+        DockRow tools = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false,
+            Arrays.asList(key("a", 0), key("home", 6), key("end", 7, 2)));
+        tools = tools.withTrim(0, tools.trim(0).withGroups(Collections.singletonList(
+            new com.termux.app.controlbar.dock.DockGroup(0, 6 * C, 1, 3 * C))));
+        return DockLayouts.linked(layout(apps, tools), base().of(T));
+    }
+
+    private static String names(DockLayouts layouts, DockLayoutKind kind) {
+        StringBuilder out = new StringBuilder();
+        for (DockRow row : layouts.of(kind).rows()) {
+            out.append('[');
+            String gap = "";
+            for (DockItem item : row.itemsOf(0)) {
+                out.append(gap).append(item.isBlock() ? "apps" : item.button().tap().value());
+                gap = " ";
+            }
+            out.append(']');
+        }
+        return out.toString();
+    }
+
+    @Test
+    public void oneOfAGroupGoesUnderItsOldRowAndTheOtherStaysPut() {
+        DockLayouts before = appsOverAGroup();
+        DockEdit.Result result = DockEdit.moveToNewRow(before, H, spot(1, 0, 7), false, 2, 7 * C);
+        DockLayouts next = ok(result);
+        assertTrue(names(next, H), names(next, H).startsWith("[apps][a home][end]"));
+        assertEquals("the other stands where it did", 6 * C, next.of(H).rows().get(1).itemsOf(0).get(1).first());
+        assertEquals("the new row shows when the old one does", DockRow.Show.KEYBOARD_DOWN, next.of(H).rows().get(2).show());
+        assertEquals(spot(2, 0, 7), result.spot());
+    }
+
+    @Test
+    public void aGroupGoesToARowOfItsOwnWhole() {
+        DockLayouts next = ok(DockEdit.moveToNewRow(appsOverAGroup(), H, spot(1, 0, 6), true, 1, 0));
+        assertTrue(names(next, H), names(next, H).startsWith("[apps][home end][a]"));
+        DockRow made = next.of(H).rows().get(1);
+        assertEquals(1, made.trim(0).groups().size());
+        assertEquals(0, made.trim(0).groups().get(0).first());
+        assertTrue("nothing is left of it where it was", next.of(H).rows().get(2).trim(0).groups().isEmpty());
+    }
+
+    /** On a Dock with every row in use, a thing alone in its row still changes place: its row moves. */
+    @Test
+    public void aThingAloneInItsRowTakesTheRowAlongEvenOnAFullDock() {
+        List<DockRow> rows = new java.util.ArrayList<>();
+        for (String name : new String[] {"a", "b", "c", "d"}) {
+            rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Collections.singletonList(key(name, 2))));
+        }
+        DockLayouts full = DockLayouts.linked(base().of(H), DockLayout.of(rows));
+        DockLayouts next = ok(DockEdit.moveToNewRow(full, T, spot(3, 0, 2), false, 1, 5 * C));
+        assertTrue(names(next, T), names(next, T).startsWith("[a][d][b][c]"));
+        assertEquals(5 * C, items(next, 1, 0).get(0).first());
+        // One of two in a row needs a row more, which there is no room for: nothing changes.
+        rows.set(0, DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Arrays.asList(key("a", 2), key("e", 4))));
+        refused(DockEdit.moveToNewRow(DockLayouts.linked(base().of(H), DockLayout.of(rows)), T, spot(0, 0, 4), false, 4, 0));
+    }
+
+    /** What stands on a later page keeps its page, and what turns with none stays on every page. */
+    @Test
+    public void aNewRowTurnsAsTheOldOneDid() {
+        DockRow turning = new DockRow(Arrays.asList(Arrays.asList(key("a", 0)), Arrays.asList(key("b", 0), key("c", 1))),
+            DockRow.Show.KEYBOARD_DOWN, false);
+        DockRow still = DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Arrays.asList(key("d", 0), key("e", 1)));
+        DockLayouts layouts = DockLayouts.linked(base().of(H), layout(turning, still));
+        DockLayouts next = ok(DockEdit.moveToNewRow(layouts, T, spot(0, 1, 1), false, 0, 0));
+        assertTrue(items(next, 0, 0).isEmpty());
+        assertEquals("c", items(next, 0, 1).get(0).button().tap().value());
+        next = ok(DockEdit.moveToNewRow(layouts, T, spot(1, 0, 1), false, 0, 0));
+        assertTrue(term(next).rows().get(0).everyPage());
+    }
+
     @Test
     public void removeRowAndMoveRow() {
         DockLayouts next = ok(DockEdit.removeRow(base(), T, 0));
@@ -410,23 +486,11 @@ public class DockEditTest {
     }
 
     @Test
-    public void moveOntoAnItemOfTheSameWidthSwaps() {
-        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, C));
-        assertEquals("tab", items(next, 0, 0).get(0).button().tap().value());
-        assertEquals("esc", items(next, 0, 0).get(1).button().tap().value());
-    }
-
-    @Test
-    public void swapReachesAnotherRowAndPage() {
+    public void anItemLetGoOnAnotherRowsItemPartsThatRow() {
         DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 1, 1, 0));
-        assertEquals("right", items(next, 0, 0).get(0).button().tap().value());
+        assertEquals("tab", items(next, 0, 0).get(0).button().tap().value());
         assertEquals("esc", items(next, 1, 1).get(0).button().tap().value());
-    }
-
-    @Test
-    public void moveOntoAnItemOfAnotherWidthIsRefused() {
-        assertTrue(refused(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, 2 * C)).contains("room"));
-        refused(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, C));
+        assertEquals("right", items(next, 1, 1).get(1).button().tap().value());
     }
 
     @Test

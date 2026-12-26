@@ -1,19 +1,17 @@
 package com.termux.app.tiling;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.view.KeyEvent;
 
-import com.termux.app.wall.BorderDrag;
 import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.Test;
 
 import java.util.List;
 
-/** The ways into the tracer's moves (#418): chords, v1's tools, Home's gesture and the edges. */
+/** The ways into the tracer's moves (#418): chords, v1's tools, Home's gesture and the gaps. */
 public class TilingInputTest {
 
     @Test
@@ -115,50 +113,13 @@ public class TilingInputTest {
         assertEquals(0, TilingInput.workspaceToSendTo("workspace.go.3"));
     }
 
-    private static final float SLOP = 8f;
-
-    @Test
-    public void aSwipeInwardFromASideEdgeStepsAndOutwardOrAlongCancels() {
-        BorderDrag.Border r = BorderDrag.Border.RIGHT;
-        BorderDrag.Border l = BorderDrag.Border.LEFT;
-        assertEquals(TilingInput.Swipe.WAIT, TilingInput.swipe(r, -3f, 2f, SLOP));
-        assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(r, -20f, 4f, SLOP));
-        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(r, 20f, 0f, SLOP));
-        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(r, -4f, 30f, SLOP));
-        assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(l, 20f, -4f, SLOP));
-        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(l, -20f, 0f, SLOP));
-        assertEquals("the step goes toward the held edge's side", r, TilingInput.swipeSide(r, 0f));
-        assertEquals(l, TilingInput.swipeSide(l, 5f));
-    }
-
-    @Test
-    public void aSwipeFromTheTopOrBottomEdgeDragsThePageEitherWayAndSidewaysCancels() {
-        for (BorderDrag.Border held : new BorderDrag.Border[] {BorderDrag.Border.TOP, BorderDrag.Border.BOTTOM}) {
-            assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(held, 2f, 30f, SLOP));
-            assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(held, 2f, -30f, SLOP));
-            assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(held, 30f, 3f, SLOP));
-            assertEquals("down shows the place above", BorderDrag.Border.TOP, TilingInput.swipeSide(held, 30f));
-            assertEquals("up shows the place below", BorderDrag.Border.BOTTOM, TilingInput.swipeSide(held, -30f));
-        }
-    }
-
-    @Test
-    public void aStepZoneKeepsItsKindAndTakesTheSwipesSide() {
-        TilingInput.Zone zone = TilingInput.paneEdgeAt(500f, 5f, 1000f, 0f, 2000f, 0f, 0f, 1000f, 2000f, 40f);
-        assertEquals(TilingInput.Zone.Kind.PANE_EDGE, zone.kind);
-        assertTrue(TilingInput.isOuterEdge(zone));
-        TilingInput.Zone other = TilingInput.withSide(zone, BorderDrag.Border.BOTTOM);
-        assertEquals(TilingInput.Zone.Kind.PANE_EDGE, other.kind);
-        assertEquals(BorderDrag.Border.BOTTOM, other.side);
-        assertFalse(TilingInput.isOuterEdge(TilingInput.zoneNone()));
-    }
-
     private static Windows.Edge edgeAt(boolean horizontal, float l, float t, float r, float b) {
-        return new Windows.Edge(0, new int[0], horizontal, l, t, r, b, true, new long[] {1}, new long[] {2}, 0f, 0f, 0f);
+        return new Windows.Edge(0, new int[0], horizontal, l, t, r, b, true, new long[] {1}, new long[] {2}, 0f, 0f, 0f,
+            new Windows.Box(-1e6f, -1e6f, 1e6f, 1e6f, 0f));
     }
 
     private static TilingInput.Zone zoneWithPills(List<Windows.Edge> edges, float x, float y, float[] pills) {
-        return TilingInput.edgeZoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f, pills,
+        return TilingInput.edgeZoneAt(x, y, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f, pills,
             pills.length / 4);
     }
 
@@ -170,7 +131,7 @@ public class TilingInputTest {
         float[] pill = {421f, 908f, 517f, 930f};
         float x = 31f + 469f;
         float y = 81f + 910f;
-        assertEquals(TilingInput.Zone.Kind.EDGE, TilingInput.edgeZoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f,
+        assertEquals(TilingInput.Zone.Kind.EDGE, TilingInput.edgeZoneAt(x, y, 50f, 1960f, 31f, 81f, 969f,
             1929f, edges, 0f, 24f).kind);
         assertEquals("on the pill the window wins", TilingInput.Zone.Kind.CONTENT, zoneWithPills(edges, x, y, pill).kind);
         assertEquals("above the pill the gap still holds", TilingInput.Zone.Kind.EDGE,
@@ -186,7 +147,7 @@ public class TilingInputTest {
         assertEquals(TilingInput.Zone.Kind.CONTENT, zoneWithPills(edges, 31f + 304f, 81f + 10f, pill).kind);
         assertEquals(TilingInput.Zone.Kind.EDGE, zoneWithPills(edges, 31f + 304f, 81f + 200f, pill).kind);
         assertEquals("no pills, no change", TilingInput.Zone.Kind.EDGE,
-            TilingInput.edgeZoneAt(31f + 304f, 81f + 10f, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f,
+            TilingInput.edgeZoneAt(31f + 304f, 81f + 10f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f,
                 null, 0).kind);
     }
 

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bw_calendar_allow_access">Autoriser l’accès à l’agenda</string>
+    <string name="bw_calendar_allow_short">Autoriser</string>
+    <string name="bw_calendar_nothing_else_today">Plus rien aujourd’hui</string>
+    <string name="bw_calendar_no_events">Aucun événement</string>
+    <plurals name="bw_calendar_events_count">
+        <item quantity="one">%1$d événement</item>
+        <item quantity="many">%1$d événements</item>
+        <item quantity="other">%1$d événements</item>
+    </plurals>
+    <string name="bw_calendar_now">maintenant</string>
+    <string name="bw_calendar_in_minutes">dans %1$d min</string>
+    <string name="bw_calendar_in_hours">dans %1$d h</string>
+    <string name="bw_calendar_tomorrow">Demain</string>
+    <string name="bw_calendar_all_day">Toute la journée</string>
+    <string name="bw_calendar_today">Aujourd’hui</string>
+    <string name="bw_calendar_untitled">(Sans titre)</string>
+    <string name="bw_calendar_week">%1$s, semaine %2$d</string>
+    <string name="bw_calendar_view">En 2×2</string>
+    <string name="bw_calendar_view_events">Événements</string>
+    <string name="bw_calendar_view_month">Mois</string>
+    <string name="bw_calendar_view_dots">Points</string>
+    <string name="bw_calendar_view_date">Date</string>
+    <string name="bw_calendar_wide">En 4×2</string>
+    <string name="bw_calendar_wide_weeks">Cinq semaines</string>
+    <string name="bw_calendar_wide_almanac">Almanach</string>
+    <string name="bw_calendar_wide_day">Jour</string>
+    <string name="bw_calendar_cd_next">À venir : %1$s, %2$s</string>
+    <string name="bw_calendar_cd_access">L’accès à l’agenda est désactivé. Appuyez pour l’autoriser.</string>
+    <string name="bw_calendar_cd_open_event">%1$s, %2$s. Ouvre l’événement.</string>
+    <string name="bw_calendar_sample_standup">Point quotidien</string>
+    <string name="bw_calendar_sample_standup_place">Google Meet</string>
+    <string name="bw_calendar_sample_library">Réunion à la bibliothèque</string>
+    <string name="bw_calendar_sample_library_place">Campus de Shuwaikh</string>
+    <string name="bw_calendar_sample_gym">Sport</string>
+    <string name="bw_calendar_sample_gym_place">Salmiya</string>
+    <string name="bw_calendar_sample_dentist">Dentiste</string>
+</resources>

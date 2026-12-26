@@ -22,7 +22,6 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.app.launcher.az.AzTabPolicy;
@@ -277,26 +276,6 @@ public final class AzPullTabLayer extends FrameLayout {
     }
 
     /**
-     * The visible half-pill on the screen, for the tour to point at, or false while there is no
-     * tab to see.
-     */
-    public boolean tabRectOnScreen(@NonNull Rect out) {
-        AzTabPolicy.Placement placement = mPlacement;
-        if (!isShown() || placement == null || placement.visual.isEmpty()) return false;
-        getLocationOnScreen(mLocation);
-        out.set(Math.round(placement.visual.left) + mLocation[0],
-            Math.round(placement.visual.top) + mLocation[1],
-            Math.round(placement.visual.right) + mLocation[0],
-            Math.round(placement.visual.bottom) + mLocation[1]);
-        return true;
-    }
-
-    /** Whether a finger is holding the tab and the letters are out for it. */
-    public boolean isHeld() {
-        return mReveal.isHeld();
-    }
-
-    /**
      * Puts the letters behind the tab at once, with no slide. A gesture still in progress is
      * cancelled for the letters first, so the scrub is never left holding a finger it will not
      * hear from again.
@@ -542,12 +521,6 @@ public final class AzPullTabLayer extends FrameLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         tuck();
-    }
-
-    @VisibleForTesting
-    @NonNull
-    AzTabReveal.Phase revealPhase() {
-        return mReveal.phase();
     }
 
     // ------------------------------------------------------------------------ the tab itself

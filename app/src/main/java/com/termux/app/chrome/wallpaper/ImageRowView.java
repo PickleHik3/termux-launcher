@@ -210,10 +210,6 @@ final class ImageRowView {
 
     // --- tests ---
 
-    @NonNull View thumbView() {
-        return mThumb;
-    }
-
     @NonNull View firstButton() {
         return mFirst;
     }

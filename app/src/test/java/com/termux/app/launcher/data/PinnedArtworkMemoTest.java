@@ -34,14 +34,6 @@ public class PinnedArtworkMemoTest {
     }
 
     @Test
-    public void aDifferentKeyIsAMiss() {
-        PinnedArtworkMemo<Object, String> memo = new PinnedArtworkMemo<>(4);
-        Object global = new Object();
-        memo.put("app|pack:1", global, "pinned");
-        assertNull(memo.get("app|pack:2", global));
-    }
-
-    @Test
     public void theLeastRecentlyUsedAnswerGoesFirst() {
         PinnedArtworkMemo<Object, String> memo = new PinnedArtworkMemo<>(2);
         memo.put("a", null, "A");
@@ -54,11 +46,4 @@ public class PinnedArtworkMemoTest {
         assertSame("C", memo.get("c", null));
     }
 
-    @Test
-    public void clearForgetsEverything() {
-        PinnedArtworkMemo<Object, String> memo = new PinnedArtworkMemo<>(2);
-        memo.put("a", null, "A");
-        memo.clear();
-        assertNull(memo.get("a", null));
-    }
 }

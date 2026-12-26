@@ -52,7 +52,11 @@ public class ControlBarButtonRowsViewTest {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
+            @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+                heard.add(act.value());
+            }
+            @Override public void onPlaceSwiped() { heard.add("place swiped"); }
+            @Override public boolean onThumbFlick(@NonNull JoystickSteps.Dir dir) { return heard.add("flick " + dir); }
         });
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)));
@@ -170,7 +174,6 @@ public class ControlBarButtonRowsViewTest {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
-            @Override public void onBarHeld() { heard.add("bar held"); }
         });
         view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
         view.setForm(ControlBarForm.TWO_ROWS);
@@ -226,4 +229,176 @@ public class ControlBarButtonRowsViewTest {
         }
     }
 
+    /** Eight buttons down the side in the 90 px Android's keyboard leaves: three show, the rest are scrolled to. */
+    private ControlBarView shortRail() {
+        return shortRail(DockButtonRowsTest.eightButtons());
+    }
+
+    private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout) {
+        return shortRail(layout, 90);
+    }
+
+    private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout, int height) {
+        return shortRail(layout, height, 1f);
+    }
+
+    private ControlBarView shortRail(@NonNull com.termux.app.controlbar.dock.DockLayout layout, int height, float scale) {
+        ControlBarView view = bar(DockButtonRows.of(layout, ControlBarPlacement.Place.WORKSPACE), true);
+        view.setSwipeNavigates(true);
+        view.setKeyTarget(true);
+        view.setForm(ControlBarForm.RAIL);
+        view.setRailScale(scale);
+        // On screen, or no frame of a glide would run.
+        activity.setContentView(view, new android.view.ViewGroup.LayoutParams(60, height));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(height, view.getHeight());
+        heard.clear();
+        return view;
+    }
+
+    private static void touch(@NonNull ControlBarView view, int action, long down, long at, float y) {
+        MotionEvent event = MotionEvent.obtain(down, at, action, 30f, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    /** One finger from {@code from} to {@code to} down the rail, let go after standing still. */
+    private static void drag(@NonNull ControlBarView view, float from, float to) {
+        long t = SystemClock.uptimeMillis();
+        touch(view, MotionEvent.ACTION_DOWN, t, t, from);
+        for (int i = 1; i <= 10; i++) touch(view, MotionEvent.ACTION_MOVE, t, t + 16 * i, from + (to - from) * i / 10f);
+        for (int i = 11; i <= 30; i++) touch(view, MotionEvent.ACTION_MOVE, t, t + 16 * i, to);
+        touch(view, MotionEvent.ACTION_UP, t, t + 500, to);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private static void tap(@NonNull ControlBarView view, float y) {
+        long t = SystemClock.uptimeMillis();
+        touch(view, MotionEvent.ACTION_DOWN, t, t, y);
+        touch(view, MotionEvent.ACTION_UP, t, t + 30, y);
+    }
+
+    @Test
+    public void aRailTooShortForItsButtonsScrollsToTheOthers() {
+        ControlBarView view = shortRail();
+        assertTrue(view.railScrolls());
+        tap(view, 20f);
+        assertEquals(Arrays.asList("esc"), heard);
+        heard.clear();
+        drag(view, 80f, 10f);
+        assertEquals("a drag along it presses nothing and moves no screen", new ArrayList<>(), heard);
+        RectF third = view.mButtonCells.get(2);
+        float gone = -view.contentTopPx() / third.height();
+        assertTrue("it went with the finger, " + gone, gone > 0.9f);
+        assertEquals("and rests on whole buttons", Math.round(gone), gone, 0.02f);
+        tap(view, third.centerY() + view.contentTopPx());
+        assertEquals("a tap reaches what stands there now", Arrays.asList("left"), heard);
+        for (int i = 0; i < 4; i++) drag(view, 80f, 10f);
+        RectF last = view.mButtonCells.get(7);
+        assertEquals("the end stops at the last button", 90f - ControlBarView.SIDE_PAD_DP,
+            last.bottom + view.contentTopPx(), 1f);
+        for (int i = 0; i < 5; i++) drag(view, 10f, 80f);
+        assertEquals("and back at the first", 0f, view.contentTopPx(), 0f);
+    }
+
+    /**
+     * The developer's phone, 12-25: with the phone sideways and the launcher's keyboard up, eight
+     * buttons closed up to 20 dp each, hard to hit with a thumb. The shipped six fit there as they are.
+     */
+    @Test
+    public void buttonsScrollBeforeTheyAreTooSmallForAThumb() {
+        com.termux.app.controlbar.dock.DockLayout eight = DockButtonRowsTest.eightButtons();
+        com.termux.app.controlbar.dock.DockLayout six = com.termux.app.controlbar.dock.DockLayout.of(
+            java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
+                com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, eight.rows().get(0).itemsOf(0).subList(0, 6))));
+        int keyboardUp = 165 + 2 * Math.round(ControlBarView.SIDE_PAD_DP);
+        assertTrue("eight scroll", shortRail(eight, keyboardUp).railScrolls());
+        assertFalse("six fit", shortRail(six, keyboardUp).railScrolls());
+        assertFalse("and in a bigger Dock", shortRail(six, keyboardUp, 1.3f).railScrolls());
+        // A thumb is as big beside a smaller Dock.
+        for (float scale : new float[] {1f, 0.6f}) {
+            for (int height = 260; height >= 90; height -= 10) {
+                for (RectF cell : shortRail(eight, height, scale).mButtonCells) {
+                    assertTrue(cell + " in " + height + " at " + scale, cell.height() >= 23.9f);
+                }
+            }
+        }
+    }
+
+    /** Office emulator, 12-25: flicking down the Dock brought the four-arrow button under the finger, and the next flick left the Workspace. */
+    @Test
+    public void theFourArrowButtonScrollsAShortRailAndStepsSideways() {
+        List<com.termux.app.controlbar.dock.DockItem> items = new ArrayList<>(
+            DockButtonRowsTest.eightButtons().rows().get(0).itemsOf(0));
+        com.termux.app.controlbar.dock.DockItem first = items.get(0);
+        items.set(0, com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
+            com.termux.app.controlbar.dock.DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))),
+            first.first(), first.width()));
+        ControlBarView view = shortRail(com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
+        long t = SystemClock.uptimeMillis();
+        for (float x : new float[] {30f, 90f}) {
+            int action = x == 30f ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_MOVE;
+            view.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, action, x, 20f, 0));
+        }
+        view.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 90f, 20f, 0));
+        assertEquals(Arrays.asList("flick RIGHT"), heard);
+        heard.clear();
+        drag(view, 20f, -50f);
+        assertEquals(new ArrayList<>(), heard);
+        assertTrue("scrolled", view.contentTopPx() < -20f);
+    }
+
+    /** A held mark's card and the pane's menu open at the mark, where it is drawn now. */
+    @Test
+    public void aMarkIsWhereItIsDrawnOnAScrolledRail() {
+        List<com.termux.app.controlbar.dock.DockItem> items = new ArrayList<>(
+            DockButtonRowsTest.eightButtons().rows().get(0).itemsOf(0));
+        com.termux.app.controlbar.dock.DockItem last = items.remove(items.size() - 1);
+        items.add(com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS,
+            last.first(), last.width()));
+        ControlBarView view = shortRail(com.termux.app.controlbar.dock.DockLayout.of(java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
+        for (int i = 0; i < 5; i++) drag(view, 80f, 10f);
+        assertTrue("scrolled", view.contentTopPx() < -60f);
+        android.graphics.Rect mark = view.markCell(0);
+        assertTrue("in view, " + mark, mark.top >= 0 && mark.bottom <= 90 && mark.height() > 0);
+        float at = view.contentTopPx();
+        drag(view, mark.centerY(), mark.centerY() + 60f);
+        assertEquals("a swipe from the marks goes to no other window", new ArrayList<>(), heard);
+        assertTrue("it scrolls the Dock", view.contentTopPx() > at + 20f);
+    }
+
+    /** The finger lifts moving: the Dock glides on past it, and a finger that stops the glide presses nothing. */
+    @Test
+    public void aFlickCarriesTheRailOnAndAFingerStopsIt() {
+        ControlBarView view = shortRail();
+        // Frames come one at a time.
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+        long t = SystemClock.uptimeMillis();
+        touch(view, MotionEvent.ACTION_DOWN, t, t, 80f);
+        for (int i = 1; i <= 5; i++) touch(view, MotionEvent.ACTION_MOVE, t, t + 10 * i, 80f - 12f * i);
+        touch(view, MotionEvent.ACTION_UP, t, t + 55, 20f);
+        float let = view.contentTopPx();
+        for (int frame = 0; frame < 4; frame++) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+        float going = view.contentTopPx();
+        assertTrue("on from " + let + ": " + going, going < let);
+        tap(view, 45f);
+        assertEquals("stopped at " + going, new ArrayList<>(), heard);
+    }
+
+    @Test
+    public void aRailWithRoomForItsButtonsStandsStill() {
+        ControlBarView view = shortRail();
+        drag(view, 80f, 10f);
+        view.measure(View.MeasureSpec.makeMeasureSpec(60, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 60, 200);
+        assertFalse(view.railScrolls());
+        assertEquals("nothing is left scrolled", 0f, view.contentTopPx(), 0f);
+        assertInside(view);
+    }
 }

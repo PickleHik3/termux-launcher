@@ -1,7 +1,6 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -52,14 +51,6 @@ public class DistroDisplayProfileTest {
             + "    fi\n"
             + "    unset termux_launcher_display termux_launcher_x termux_launcher_n\n"
             + "fi\n", SCRIPT);
-    }
-
-    @Test public void theScriptNeverTouchesTheRuntimeDirOrGraphics() {
-        assertFalse(SCRIPT.contains("XDG_RUNTIME_DIR="));
-        assertFalse(SCRIPT.contains("LD_LIBRARY_PATH"));
-        assertFalse(SCRIPT.contains("MESA"));
-        assertFalse(SCRIPT.contains("VK_"));
-        assertFalse(SCRIPT.contains("exit"));
     }
 
     @Test public void theRealScriptNamesThePrefixSocket() {

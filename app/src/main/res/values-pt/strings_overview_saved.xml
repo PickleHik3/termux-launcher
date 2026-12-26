@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overview_saved_title">Salvos</string>
+    <string name="overview_edit">Editar</string>
+    <string name="overview_edit_description">Aparência</string>
+</resources>

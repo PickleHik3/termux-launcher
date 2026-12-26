@@ -7,7 +7,7 @@ public final class AppDrawerCategoryAssignment {
 
     /** Pipeline stages in precedence order; higher stages always beat lower ones. */
     public enum Source {
-        USER, LINUX_APP, CURATED_FORCE, PLATFORM, CURATED_FILL, ROLE, HEURISTIC, DEFAULT
+        USER, LINUX_APP, CURATED, PLATFORM, ROLE, NAME, HEURISTIC, PLATFORM_BROAD, DEFAULT
     }
 
     @NonNull public final AppDrawerCategory category;

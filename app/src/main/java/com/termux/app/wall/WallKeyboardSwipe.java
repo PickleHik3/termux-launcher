@@ -18,10 +18,12 @@ public interface WallKeyboardSwipe {
      * launcher keyboard that is up ({@code keyboardUp}) for the swipe to put away. Never while the
      * app drawer is engaged ({@code drawerEngaged}: open, dragged or closing): it covers Home and
      * holds the keyboard band, its search keyboard is its own, and an armed swipe's pill stood on
-     * that keyboard's top as the drawer closed.
+     * that keyboard's top as the drawer closed. Nor over a keyboard that is up with a handle of its
+     * own ({@code keyboardHandle}): that one puts it away, and the swipe's pill stood beside it.
      */
-    static boolean armedOnHome(boolean paletteGesture, boolean keyboardUp, boolean drawerEngaged) {
-        return !drawerEngaged && (paletteGesture || keyboardUp);
+    static boolean armedOnHome(boolean paletteGesture, boolean keyboardUp, boolean keyboardHandle,
+                               boolean drawerEngaged) {
+        return !drawerEngaged && (keyboardUp ? !keyboardHandle : paletteGesture);
     }
 
     /**

@@ -2,6 +2,7 @@ package com.termux.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -22,14 +23,11 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.DockLayoutStore;
+import com.termux.app.launcher.AppShelf;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.page.PageKind;
-import com.termux.app.place.Element;
-import com.termux.app.place.PlaceLayout;
-import com.termux.app.place.PlaceLayoutStore;
-import com.termux.app.place.PlaceOrientation;
-import com.termux.app.place.Slot;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.After;
@@ -48,19 +46,15 @@ import org.robolectric.shadows.ShadowPackageManager;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
  * Home's A–Z under Trmx (Trmx decisions 2026-11-28; review P1 and P2), through the activity's own
- * population and scrub: at the bottom the letters are the control bar's row, while the arrangement
- * hides the stack's index for it, and they must still be filled and scrub; on a side the grouped
- * column waits for its band's layout with no re-post.
+ * population and scrub: at the bottom the letters are the control bar's row, which the activity
+ * fills and scrubs; on a side the grouped column waits for its band's layout with no re-post.
  *
- * <p>Built as {@link AzStandaloneStripEmptyPinnedTest} builds its screen: the real layout, store
- * and edge stacks in a window. The control bar itself needs the tiling desktop; what the letters
+ * <p>The screen is the real layout and store in a window. The control bar itself needs the tiling desktop; what the letters
  * need of it is the row it lends them ({@code mAzJoinedRowView}), stood here in the window.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -93,18 +87,13 @@ public class TrmxJoinedAzRowTest {
         ReflectionHelpers.setStaticField(ValueAnimator.class, "sDurationScale", durationScaleBefore);
     }
 
-    /** Review P1: the joined row is filled and scrubs although the stack's index is hidden. */
+    /** Review P1: the activity fills the joined row, and it scrubs. */
     @Test
     public void theJoinedRowIsFilledAndScrubsOnHome() {
         AzScrubRowView joined = homeWithTheJoinedRow();
-        assertFalse("the arrangement hides the stack's index (it is the bar's row)",
-            ((com.termux.app.place.ResolvedArrangement)
-                ReflectionHelpers.callInstanceMethod(screen, "arrangement")).azIndexShown());
-
-        ReflectionHelpers.callInstanceMethod(screen, "setSuggestionBarView");
+        ReflectionHelpers.callInstanceMethod(screen, "setUpAppShelf");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzScrubLettersAndTint");
-        screen.mSuggestionBarView.reload();
         layoutWindow();
         idle();
 
@@ -133,15 +122,14 @@ public class TrmxJoinedAzRowTest {
     /**
      * Pong 2026-12-11: the letters as a Dock item parted under the thumb, but no apps fanned beside
      * it. The scrub must lay the matches out on the floating strip and put the layer that draws
-     * it on screen, as the standalone index does.
+     * it on screen.
      */
     @Test
     public void theJoinedRowFansTheLettersAppsOnScreen() {
         AzScrubRowView joined = homeWithTheJoinedRow();
-        ReflectionHelpers.callInstanceMethod(screen, "setSuggestionBarView");
+        ReflectionHelpers.callInstanceMethod(screen, "setUpAppShelf");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
         ReflectionHelpers.callInstanceMethod(screen, "syncAzScrubLettersAndTint");
-        screen.mSuggestionBarView.reload();
         layoutWindow();
         idle();
 
@@ -163,6 +151,12 @@ public class TrmxJoinedAzRowTest {
         assertNotNull(fx);
         assertEquals("the layer that draws the strip is not on screen",
             View.VISIBLE, fx.getVisibility());
+
+        dispatchOn(screen.getWindow().getDecorView(), MotionEvent.ACTION_UP,
+            at[0] + joined.getWidth() * along, at[1] + joined.getHeight() * 0.5f);
+        idle();
+        assertNull("the band outlived the finger", ReflectionHelpers.getField(screen.azEngine(), "mAzStrip"));
+        assertEquals("the layer is still on screen after the lift", View.GONE, fx.getVisibility());
     }
 
     /** Review P2: a side column whose band has no height waits for its layout, posting nothing. */
@@ -188,10 +182,57 @@ public class TrmxJoinedAzRowTest {
         assertNull("laid out: the wait is over", ReflectionHelpers.getField(screen, "mAzGroupedBand"));
     }
 
-    /**
-     * Home with Trmx's A–Z at the bottom: the stack's index hidden, as the bar's arrangement hides
-     * it, and the row the bar lends the letters standing in the window.
-     */
+    /** Side letters on the wallpaper stay readable by an outline chosen on what is behind them. */
+    @Test
+    public void aSideColumnIsInkedOnceItStandsSomewhere() {
+        homeWithTheJoinedRow();
+        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        DockLayoutStore docks = DockLayoutStore.shared(screen);
+        try {
+            docks.placeAz("left");
+            ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+            AzScrubRowView column = ReflectionHelpers.getField(screen, "mAzBarHostRowView");
+            assertNotNull(column);
+            layoutWindow();
+            idle();
+
+            assertTrue(column.getHeight() > 0);
+            assertNotEquals("measured where it stands", android.graphics.Color.TRANSPARENT,
+                column.glassBackdrop());
+        } finally {
+            docks.placeAz("bottom");
+        }
+    }
+
+    /** Hide in the letters' popup used to write a layout nothing on Home reads. */
+    @Test
+    public void hidePutsHomesSideLettersAway() throws Exception {
+        homeWithTheJoinedRow();
+        ReflectionHelpers.setField(screen, "mLastWallPage", PageKind.HOME);
+        DockLayoutStore docks = DockLayoutStore.shared(screen);
+        try {
+            docks.placeAz("left");
+            ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+            AzScrubRowView column = ReflectionHelpers.getField(screen, "mAzBarHostRowView");
+            assertTrue("the letters stand on the side", column.isShown());
+
+            com.termux.app.surfaces.SurfaceLongPress.Host popup =
+                (com.termux.app.surfaces.SurfaceLongPress.Host) ReflectionHelpers.callConstructor(
+                    Class.forName("com.termux.app.TermuxActivity$SurfaceLongPressHost"),
+                    ReflectionHelpers.ClassParameter.from(TermuxActivity.class, screen));
+            popup.hideLetters();
+            ReflectionHelpers.callInstanceMethod(screen, "forgetPageLayouts");
+            ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+
+            assertFalse("and are put away", column.isShown());
+        } finally {
+            docks.placeAz("bottom");
+        }
+    }
+
+    /** Home with the A–Z at the bottom: the row the control bar lends the letters, in the window. */
     private AzScrubRowView homeWithTheJoinedRow() {
         screen = Robolectric.buildActivity(TermuxActivity.class).get();
         screen.setContentView(R.layout.activity_termux);
@@ -203,24 +244,10 @@ public class TrmxJoinedAzRowTest {
             .commit();
         ReflectionHelpers.setField(screen, "mPreferences", preferences);
 
-        SuggestionBarView bar = new SuggestionBarView(screen, null);
-        bar.setDockIconSizePx(24);
-        ViewGroup plank = screen.findViewById(R.id.apps_bar_plank_layer);
-        plank.addView(bar, new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        ReflectionHelpers.setField(screen, "mSuggestionBarView", bar);
-        bar.setAppDataProvider(loadedCatalogue());
-        bar.reloadAllApps();
-
-        PlaceLayout layout = indexHidden();
-        PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(screen, "placeLayoutStore");
-        for (PageKind place : PageKind.values())
-            for (PlaceOrientation orientation : PlaceOrientation.values())
-                for (Element element : Element.values())
-                    store.setSlot(orientation, element, layout.slot(element));
-        screen.applyEdgeStacks(layout);
-        screen.syncPinnedAppsHost(layout);
-        screen.applyDockLayout(screen.dockLayoutFor(layout));
+        AppShelf shelf = new AppShelf(screen.findViewById(android.R.id.content));
+        ReflectionHelpers.setField(screen, "mAppShelf", shelf);
+        shelf.setAppDataProvider(loadedCatalogue());
+        shelf.reloadAllApps();
 
         AzScrubRowView joined = new AzScrubRowView(screen);
         ViewGroup content = screen.findViewById(android.R.id.content);
@@ -236,16 +263,6 @@ public class TrmxJoinedAzRowTest {
         layoutWindow();
         idle();
         return joined;
-    }
-
-    /** What the bar's arrangement draws under Trmx: v1's bars and the stack's index hidden. */
-    private static PlaceLayout indexHidden() {
-        Map<Element, Slot> slots = new EnumMap<>(Element.class);
-        slots.put(Element.STATUS, Slot.hiddenFrom(PlaceLayout.Edge.TOP, 0));
-        slots.put(Element.APPS, Slot.hiddenFrom(PlaceLayout.Edge.BOTTOM, 0));
-        slots.put(Element.AZ, Slot.hiddenFrom(PlaceLayout.Edge.BOTTOM, 1));
-        return new PlaceLayout(slots, PlaceLayout.KeyboardMode.RESIZE,
-            PlaceLayout.KeyboardForm.DOCKED, 4, 4);
     }
 
     private static List<Character> visibleLetters(AzScrubRowView letters) {

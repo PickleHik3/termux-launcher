@@ -53,13 +53,6 @@ public final class GlassHandle {
         mPriority = priority;
     }
 
-    /** The kind granted now; Wallpaper while nothing is registered, and once released. */
-    @NonNull
-    public GlassKind kind() {
-        GlassKind granted = granted();
-        return granted != null ? granted : GlassKind.WALLPAPER;
-    }
-
     /** The kind granted now; null while nothing is registered, and once released. */
     @Nullable
     public GlassKind granted() {

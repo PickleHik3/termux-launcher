@@ -246,7 +246,7 @@ public final class TaiLoadPreflight {
             } else if (TaiModelSpec.BACKEND_MNN_LLM.equals(model.backend)) {
                 check("android_api_level", device.sdkInt >= TaiDeviceCapabilities.MNN_SDK_MINIMUM,
                     "Android API level satisfies MNN requirements.",
-                    "MNN requires Android 7.0 (API " + TaiDeviceCapabilities.MNN_SDK_MINIMUM + ") or higher.");
+                    "MNN requires Android 11 (API " + TaiDeviceCapabilities.MNN_SDK_MINIMUM + ") or higher.");
                 check("mnn_runtime", device.mnnSupported,
                     "MNN native runtime is available for this APK and ABI.",
                     device.mnnUnsupportedReason == null ? "MNN runtime is not supported on this device." : device.mnnUnsupportedReason);

@@ -142,12 +142,6 @@ public final class MemoryBudget {
         if (mSteps == steps) mSteps = null;
     }
 
-    /** The step in force. */
-    @NonNull
-    public MemoryStep step() {
-        return mStep;
-    }
-
     /**
      * Main thread, at a quiet moment: reads the phone's free memory and applies a change of step.
      * Only where Android sends no running-low warnings (14 and later), and at most once every

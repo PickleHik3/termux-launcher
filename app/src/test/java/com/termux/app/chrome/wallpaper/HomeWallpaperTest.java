@@ -116,14 +116,6 @@ public class HomeWallpaperTest {
         assertEquals("", home.keptIdentity());
     }
 
-    @Test public void aLockOnlySetChangesNothing() throws IOException {
-        pic("exact.png");
-        home.adopt(pic("colour.jpg"));
-        String before = home.keptIdentity();
-        home.keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, pic("lock.jpg"), false);
-        assertEquals(before, home.keptIdentity());
-    }
-
     @Test public void aPhotoSetOnHomeIsKeptAndALockOnlySetChangesNothing() throws IOException {
         home.clear();
         home.keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, pic("dunes"), true);

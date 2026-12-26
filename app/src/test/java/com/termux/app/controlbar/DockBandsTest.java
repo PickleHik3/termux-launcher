@@ -69,7 +69,7 @@ public class DockBandsTest {
             DockBands.bandDp(band(2, block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), layout, HOME), EPS);
     }
 
-    /** The board keeps an empty row's cells and the page line; the miniature's Dock is the rows in use. */
+    /** The board keeps an empty row's cells and places for more; the miniature's Dock is the rows in use. */
     @Test
     public void offTheBoardAStagedDockIsTheRowsInUse() {
         DockRow empty = band(1);
@@ -79,9 +79,10 @@ public class DockBandsTest {
         assertEquals(3, board.gridRows(false).size());
         assertEquals(1, miniature.gridRows(false).size());
         assertEquals(0, miniature.gridRowIndex(false, 0));
-        // As thick as the Dock outside the editor, which the board exceeds by its empty rows and line.
+        // As thick as the Dock outside the editor, which the board exceeds by its empty rows and the
+        // places for a new one round the three.
         assertEquals(DockPlacement.gridDp(layout, false, HOME), miniature.layoutDp(false), EPS);
-        assertEquals(miniature.layoutDp(false) + 2 * 44f + DockButtonRows.STAGE_LINE_DP,
+        assertEquals(miniature.layoutDp(false) + 2 * 44f + 4 * board.newRowRoomDp(),
             board.layoutDp(false), EPS);
     }
 
@@ -99,26 +100,11 @@ public class DockBandsTest {
         float placed = 2 * ControlBarPlacement.PAD_DP;
         for (int i = 0; i < grid.size(); i++) placed += staged.gridRowDp(false, i);
         assertEquals(measured, placed, EPS);
-        assertEquals(measured + DockButtonRows.STAGE_LINE_DP, staged.layoutDp(false), EPS);
+        assertEquals(measured + 3 * staged.newRowRoomDp(), staged.layoutDp(false), EPS);
         // The two-line apps fills its band: the span the deck is placed in is the band's height.
         float bandDp = staged.gridRowDp(false, 1);
         DockGrid lines = DockButtonRows.lines(apps, 0f, bandDp, DockButtonRows.CELL_GAP_DP);
         assertEquals(bandDp, lines.to(0, 2) - lines.from(0), EPS);
         assertEquals(bandDp / 2f, lines.to(1, 1) - lines.from(1), EPS);
-        assertEquals(bandDp / ControlBarPlacement.HOME_BOTTOM_ROW_DP, DockBands.appsScale(bandDp), EPS);
-        assertEquals(1f, DockBands.appsScale(ControlBarPlacement.HOME_BOTTOM_ROW_DP), EPS);
-    }
-
-    @Test
-    public void aOneLineDeckKeepsItsSizeAndATallOneGrows() {
-        // One line: exactly 1 whatever span the deck is given, so it renders and holds today's art.
-        assertEquals(1f, DockBands.appsScale(1, 120f), 0f);
-        assertEquals(1f, DockBands.appsScale(1, ControlBarPlacement.HOME_BOTTOM_ROW_DP), 0f);
-        // Two lines of 44 dp: the band against a one-line apps row.
-        float band = 2 * 44f + DockButtonRows.ROW_GAP_DP;
-        assertEquals(band / ControlBarPlacement.HOME_BOTTOM_ROW_DP, DockBands.appsScale(2, band), EPS);
-        // Never smaller than today.
-        assertEquals(1f, DockBands.appsScale(2, 40f), 0f);
-        assertEquals(1f, DockBands.appsScale(2, 0f), 0f);
     }
 }

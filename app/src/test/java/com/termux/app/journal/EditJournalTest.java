@@ -15,7 +15,7 @@ import java.util.List;
 public class EditJournalTest {
 
     /** A domain whose steps are plain tokens; the log shows what the journal asked it. */
-    private static final class Fake implements EditJournal.Domain {
+    private static class Fake implements EditJournal.Domain {
         final String id;
         final boolean survives;
         final EditJournal journal;
@@ -25,6 +25,8 @@ public class EditJournalTest {
         boolean refuseUndo;
         boolean revertKeepsStep;
         boolean refuseRevert;
+        /** Nothing differs from how it opened, whatever its steps were. */
+        boolean asOpened;
         /** Its revert leaves its own step list as it was (as EditSession's local stack does). */
         boolean revertKeepsHistory;
 
@@ -48,6 +50,12 @@ public class EditJournalTest {
         @Override public boolean undoLast() {
             if (refuseUndo || steps.isEmpty()) return false;
             log.add("undo " + id + steps.remove(steps.size() - 1));
+            return true;
+        }
+        @Override public boolean revertAsStep() {
+            log.add("revert " + id);
+            if (refuseRevert) return false;
+            if (!asOpened) step();
             return true;
         }
         @Override public boolean revertAll() {
@@ -130,18 +138,6 @@ public class EditJournalTest {
     }
 
     @Test
-    public void aStepSetFromOutsideOnTopFallsThroughToTheOneBelow() {
-        Fake looks = new Fake("looks", true, journal, log);
-        Fake dock = new Fake("dock", false, journal, log);
-        dock.step();
-        long top = looks.step();
-        looks.steps.remove(Long.valueOf(top));
-
-        assertTrue(journal.undo());
-        assertEquals("[undo dock1]", log.toString());
-    }
-
-    @Test
     public void theJournalIsBoundedAndTheOldestStepIsForgotten() {
         Fake looks = new Fake("looks", true, journal, log);
         Fake dock = new Fake("dock", false, journal, log);
@@ -192,12 +188,133 @@ public class EditJournalTest {
     }
 
     @Test
-    public void aNewStepAfterRevertStartsTheHistoryAgain() {
+    public void theRevertButtonIsOneStepOnTopOfTheOthers() {
         Fake looks = new Fake("looks", true, journal, log);
+        Fake wallpaper = new Fake(EditJournal.DOMAIN_WALLPAPER, false, journal, log);
+        wallpaper.step();
         looks.step();
-        journal.revert();
+        assertEquals(2, journal.changes());
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals("nothing left that Done would keep", 0, journal.changes());
+        assertTrue(journal.canUndo());
+
+        log.clear();
+        assertTrue(journal.undo());
+        assertEquals("one Undo brings it all back, the wallpaper last",
+            "[undo looks2, undo wallpaper2]", log.toString());
+        assertEquals("and the steps before it are there again", 2, journal.changes());
+        assertTrue(journal.undo());
+        assertEquals("[undo looks2, undo wallpaper2, undo looks1]", log.toString());
+    }
+
+    @Test
+    public void theRevertButtonPutsTheOtherDomainsBackWhenOneRefuses() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", true, journal, log);
         looks.step();
-        assertEquals(1, journal.size());
+        dock.step();
+        dock.refuseRevert = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
+
+        assertEquals("[revert dock, revert looks]", log.toString());
+        assertEquals(3, journal.size());
+        assertEquals("what the Dock still holds is a change to keep or drop", 1, journal.changes());
+        dock.refuseRevert = false;
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(0, journal.changes());
+    }
+
+    /** A Workspace that stays open asks before it closes: once, not again for the widgets' sake. */
+    @Test
+    public void pagesThatRefuseForThemselvesAreAskedOnce() {
+        Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, journal, log);
+        Fake widgets = new Fake(EditJournal.DOMAIN_WIDGETS, true, journal, log);
+        pages.step();
+        widgets.step();
+        pages.refuseRevert = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revertAsStep());
+
+        assertEquals("[revert widgets, revert pages, revert widgets]", log.toString());
+    }
+
+    /** An app's widget landed while the window was rebuilt: its step comes before the pages have joined. */
+    @Test
+    public void aStepRecordedWhileTheOthersStillJoinKeepsTheirs() {
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore("pages:1");
+        rebuilt.joining(() -> {
+            new Fake(EditJournal.DOMAIN_WIDGETS, true, rebuilt, log).step();
+            assertEquals("asked for the count meanwhile", 2, rebuilt.size());
+            Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, rebuilt, log);
+            pages.steps.add(1L);
+        });
+
+        assertEquals(2, rebuilt.changes());
+        assertTrue(rebuilt.undo());
+        assertTrue(rebuilt.undo());
+        assertEquals("[undo widgets1, undo pages1]", log.toString());
+    }
+
+    /** Leaving asks the widgets again after the pages: refused then, their edits are still counted. */
+    @Test
+    public void leavingKeepsTheStepsOfADomainThatRefusesOnItsSecondTurn() {
+        Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, journal, log);
+        int[] asked = {0};
+        Fake widgets = new Fake(EditJournal.DOMAIN_WIDGETS, true, journal, log) {
+            @Override public boolean revertAll() {
+                return ++asked[0] < 2;
+            }
+        };
+        pages.step();
+        widgets.step();
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        assertEquals("only what refused is left", 1, journal.changes());
+        assertTrue("and Undo still has it", journal.undo());
+    }
+
+    @Test
+    public void theRevertButtonDropsStepsThatCancelledOut() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", true, journal, log);
+        looks.step();
+        dock.step();
+        dock.step();
+        dock.asOpened = true;
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revertAsStep());
+        assertEquals(0, journal.changes());
+        assertTrue("the Dock let its steps go", dock.steps.isEmpty());
+
+        assertTrue(journal.undo());
+        assertEquals("only the look's step is back", 1, journal.changes());
+    }
+
+    @Test
+    public void aRevertIsStillOneStepInARebuiltWindow() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", true, journal, log);
+        looks.step();
+        dock.step();
+        journal.revertAsStep();
+        looks.step();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(journal.save());
+        Fake looksAgain = new Fake("looks", true, rebuilt, log);
+        looksAgain.steps.addAll(looks.steps);
+        Fake dockAgain = new Fake("dock", true, rebuilt, log);
+        dockAgain.steps.addAll(dock.steps);
+
+        assertEquals("only the step after the Revert", 1, rebuilt.changes());
+        assertTrue(rebuilt.undo());
+        assertEquals(0, rebuilt.changes());
+        assertTrue(rebuilt.undo());
+        assertEquals("the Revert went back whole", 2, rebuilt.changes());
     }
 
     @Test
@@ -279,29 +396,6 @@ public class EditJournalTest {
 
         assertTrue(journal.undo());
         assertEquals("[undo dock1]", log.toString());
-    }
-
-    @Test
-    public void thePageOrderAndWallpaperDomainsJoinLikeAnyOther() {
-        Fake looks = new Fake("looks", true, journal, log);
-        Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, journal, log);
-        Fake wallpaper = new Fake(EditJournal.DOMAIN_WALLPAPER, false, journal, log);
-        looks.step();
-        pages.step();
-        wallpaper.step();
-
-        assertEquals("looks:1,pages:1", journal.save());
-        journal.undo();
-        journal.undo();
-        assertEquals("[undo wallpaper1, undo pages1]", log.toString());
-    }
-
-    @Test
-    public void clearEndsTheHistory() {
-        Fake looks = new Fake("looks", true, journal, log);
-        looks.step();
-        journal.clear();
-        assertFalse(journal.canUndo());
     }
 
     @Test

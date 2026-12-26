@@ -13,21 +13,19 @@ public class TerminalBodySwipeTest {
 
     @Test
     public void aTerminalAtRestGivesTheSwipeAway() {
-        assertTrue(TerminalBodySwipe.yieldsSideways(false, false, false, false, false));
+        assertTrue(TerminalBodySwipe.yieldsSideways(false, false, false, false));
     }
 
     @Test
     public void theTerminalKeepsTheSwipeWhenItHasAUseForIt() {
         assertFalse("a float's titlebar or resize corner",
-            TerminalBodySwipe.yieldsSideways(true, false, false, false, false));
+            TerminalBodySwipe.yieldsSideways(true, false, false, false));
         assertFalse("a selection under way is extended",
-            TerminalBodySwipe.yieldsSideways(false, true, false, false, false));
+            TerminalBodySwipe.yieldsSideways(false, true, false, false));
         assertFalse("a program tracking the mouse gets the drag",
-            TerminalBodySwipe.yieldsSideways(false, false, true, false, false));
+            TerminalBodySwipe.yieldsSideways(false, false, true, false));
         assertFalse("a program asking for touch reports gets the drag",
-            TerminalBodySwipe.yieldsSideways(false, false, false, true, false));
-        assertFalse("mouse mode drives the pointer",
-            TerminalBodySwipe.yieldsSideways(false, false, false, false, true));
+            TerminalBodySwipe.yieldsSideways(false, false, false, true));
     }
 
     @Test

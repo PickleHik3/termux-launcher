@@ -327,7 +327,7 @@ public class BackdropLayersTest {
     /** A local layer recorded from these views, at this extent, with the ground and scene as now. */
     private static boolean stale(boolean recordedSceneLive, boolean sceneLive) {
         return BackdropLayers.localStale(true, true, true, false, false, recordedSceneLive,
-            sceneLive, false, true);
+            sceneLive, 1, 1, false, true);
     }
 
     @Test
@@ -355,16 +355,26 @@ public class BackdropLayersTest {
 
     @Test
     public void localLayerKeepsItsOtherReasonsToBeRecordedAgain() {
-        assertTrue(BackdropLayers.localStale(false, true, true, false, false, true, true, false, true));
-        assertTrue(BackdropLayers.localStale(true, false, true, false, false, true, true, false, true));
-        assertTrue(BackdropLayers.localStale(true, true, false, false, false, true, true, false, true));
-        assertTrue(BackdropLayers.localStale(true, true, true, true, false, true, true, false, true));
-        assertTrue(BackdropLayers.localStale(true, true, true, false, false, true, true, true, true));
+        assertTrue(BackdropLayers.localStale(false, true, true, false, false, true, true, 1, 1, false, true));
+        assertTrue(BackdropLayers.localStale(true, false, true, false, false, true, true, 1, 1, false, true));
+        assertTrue(BackdropLayers.localStale(true, true, false, false, false, true, true, 1, 1, false, true));
+        assertTrue(BackdropLayers.localStale(true, true, true, true, false, true, true, 1, 1, false, true));
+        assertTrue(BackdropLayers.localStale(true, true, true, false, false, true, true, 1, 1, true, true));
     }
 
     @Test
     public void localLayerRecordedWhileALinuxWindowWasOnItsLayerIsRecordedAgain() {
         // Recorded with the window's layer left out (a hole); the window is back on its view.
-        assertTrue(BackdropLayers.localStale(true, true, true, false, false, false, false, false, false));
+        assertTrue(BackdropLayers.localStale(true, true, true, false, false, false, false, 1, 1, false, false));
+    }
+
+    @Test
+    public void localLayerHoldingTheSceneIsRecordedAgainForItsNextFrame() {
+        // A near-full-screen sheet has no room for the ground's own layer, so its local layer holds
+        // the video's frame: kept past that frame, the glass over a playing video stood frozen.
+        assertTrue(BackdropLayers.localStale(true, true, true, true, true, true, true, 1, 2, false, true));
+        assertFalse(BackdropLayers.localStale(true, true, true, true, true, true, true, 2, 2, false, true));
+        // With the ground in its own layer the frames pass beneath: nothing to record again.
+        assertFalse(BackdropLayers.localStale(true, true, true, false, false, true, true, 1, 2, false, true));
     }
 }

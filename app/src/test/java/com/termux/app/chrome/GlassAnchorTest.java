@@ -163,12 +163,11 @@ public class GlassAnchorTest {
     /** Home's widget pane, as the anchor sees it: a layout whose children are posed pages. */
     private static final class HomePages extends FrameLayout implements GlassPose.Pages {
         HomePages(android.content.Context context) { super(context); }
-        @Override public float glassPoseScale(View page) { return page.getScaleX(); }
     }
 
     /**
-     * A widget's slab on a Home page mid-swipe, with Live blur off: the Home page slides (and,
-     * under a turning transition, scales and turns) inside Home, which itself stands still on the
+     * A widget's slab on a Home page mid-swipe, with Live blur off: the Home page slides (here it
+     * is scaled and turned too) inside Home, which itself stands still on the
      * wall. The slab's placement is where the framework draws it, so the aim (which maps a screen
      * pixel to the wallpaper under it, as the wall's test above holds) shows the wallpaper on the
      * screen under the widget, not a picture of where it was laid out carried along with it.
@@ -301,19 +300,6 @@ public class GlassAnchorTest {
         assertEquals(rest, place().toScreen);
     }
 
-    @Test
-    public void aPublishedMotionIsFollowedToTheSubPixel() {
-        Matrix rest = new Matrix(place().toScreen);
-        GlassAnchor.setMotion(mPaneFrame, -300.5f, 120.25f);
-        Matrix moving = place().toScreen;
-        float[] before = map(rest, 0f, 0f);
-        float[] after = map(moving, 0f, 0f);
-        assertEquals(before[0] - 300.5f, after[0], 0f);
-        assertEquals(before[1] + 120.25f, after[1], 0f);
-        GlassAnchor.clearMotion(mPaneFrame);
-        assertEquals(rest, place().toScreen);
-    }
-
     /**
      * The sink dims the page's layer, glass and all; the wallpaper behind does not darken. The
      * frame is lifted by as much in advance, so frost, lift and dim together are the frost alone.
@@ -386,38 +372,6 @@ public class GlassAnchorTest {
         assertEquals("the crossing judges the landing's rect", atRest, rising);
         row.getLocationOnScreen(onScreen);
         assertFalse("the travel moves the row on screen", onScreen[1] == atRest.top);
-    }
-
-    /**
-     * A bottom-stack card samples where the stack's scene draws it (ADR 0032 section 5): its
-     * laid-out origin moved by the pose its owner hands in, across and down, read on every draw.
-     * The views' own translations (the scene's writes, the plank's press) never reach it.
-     */
-    @Test
-    public void aStackCardSamplesAtItsLayoutMovedByTheScenesPose() {
-        FrameLayout stack = new FrameLayout(mActivity);
-        View card = new View(mActivity);
-        stack.addView(card);
-        mAboveWall.addView(stack);
-        stack.layout(0, 1400, 1080, 2160);
-        card.layout(21, 40, 1059, 138);
-        int[] atRest = new int[2];
-        GlassAnchor.layoutOriginOnScreen(card, atRest, new int[2]);
-        float[] pose = {0f, 0f};
-        GlassAnchor.Origin origin = GlassAnchor.layout(card, () -> pose[1], () -> pose[0]);
-        int[] out = new int[2];
-        origin.originOnScreen(out);
-        assertEquals(atRest[0], out[0]);
-        assertEquals(atRest[1], out[1]);
-
-        pose[0] = -540f;
-        pose[1] = 16f;
-        stack.setTranslationY(300f);
-        card.setTranslationX(-540f);
-        card.setTranslationY(5f);
-        origin.originOnScreen(out);
-        assertEquals("across by the pose alone", atRest[0] - 540, out[0]);
-        assertEquals("down by the pose alone", atRest[1] + 16, out[1]);
     }
 
     /**

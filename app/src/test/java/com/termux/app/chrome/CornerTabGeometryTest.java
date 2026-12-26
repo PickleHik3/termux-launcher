@@ -464,6 +464,33 @@ public class CornerTabGeometryTest {
     private static void assertInside(String what, RectF pane, float radius, float stroke,
                                      float x, float y) {
         assertTrue(what + " at (" + x + ", " + y + ")",
-            CornerTabGeometry.insideBorder(pane, radius, stroke, x, y));
+            insideBorder(pane, radius, stroke, x, y));
+    }
+
+    /** Whether a point lies on or inside the rounded rectangle the border's inner edge traces. */
+    private static boolean insideBorder(RectF bounds, float radiusPx, float borderStrokePx,
+                                       float x, float y) {
+        float border = Math.max(0f, borderStrokePx);
+        float left = bounds.left + border;
+        float top = bounds.top + border;
+        float right = bounds.right - border;
+        float bottom = bounds.bottom - border;
+        if (x < left - 0.001f || x > right + 0.001f
+            || y < top - 0.001f || y > bottom + 0.001f) {
+            return false;
+        }
+        float radius = Math.min(CornerTabGeometry.innerRadiusPx(radiusPx, borderStrokePx),
+            Math.min((right - left) / 2f, (bottom - top) / 2f));
+        if (radius <= 0f) return true;
+        // The nearest point of the rectangle the arcs are centred on; a point outside that
+        // rectangle is inside the shape only while it is within one radius of that centre.
+        float cx = Math.max(left + radius, Math.min(right - radius, x));
+        float cy = Math.max(top + radius, Math.min(bottom - radius, y));
+        float dx = x - cx;
+        float dy = y - cy;
+        // A point on the arc is on the arc: the slack is a hair of radius, not of radius squared,
+        // or a wide corner would fail its own tangent to floating-point noise.
+        float slack = radius + 0.001f;
+        return dx * dx + dy * dy <= slack * slack;
     }
 }

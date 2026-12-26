@@ -100,6 +100,37 @@ public class KeyboardAreaInkTest {
         assertTrue(OnGlass.ratio(letters.ink, letters.surface) >= OnGlass.TARGET_LARGE_TEXT);
     }
 
+    /**
+     * Letters beside Home on a dark wallpaper are pale, and leave the page's own ink alone: they
+     * used to vote in it, and Home's clock turned dark in the light theme.
+     */
+    @Test
+    public void lettersOnTheWallpaperLeaveHomesCardsAlone() {
+        ink.setFrontHome(() -> true);
+        ink.voteDock(LIGHT_BASE);
+        OnGlass.Resolution letters = GlassInk.wallpaperInk(ink, GlassBackdropCache.Band.AZ_STRIP,
+            AZ_RECT, DARK_INK, PALE_INK, OnGlass.TARGET_LARGE_TEXT);
+
+        assertTrue(pale(letters.ink));
+        assertTrue(OnGlass.ratio(letters.ink, letters.surface) >= OnGlass.TARGET_LARGE_TEXT);
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+    }
+
+    /** What the letters voted while they stood on the Dock goes when they move to a side. */
+    @Test
+    public void lettersThatLeaveTheDockTakeTheirVoteAlong() {
+        ink.setFrontHome(() -> true);
+        glass.noteDockGlassUnder(GlassBackdropCache.Band.AZ_STRIP, 0f);
+        azLetters();
+        assertEquals(ChromeInk.Polarity.PALE_INK, ink.widgetPolarity());
+
+        GlassInk.wallpaperInk(ink, GlassBackdropCache.Band.AZ_STRIP, AZ_RECT, DARK_INK, PALE_INK,
+            OnGlass.TARGET_LARGE_TEXT);
+        ink.voteDock(LIGHT_BASE);
+
+        assertEquals(ChromeInk.Polarity.DARK_INK, ink.widgetPolarity());
+    }
+
     /** The dock's opacity moves: the face is told again and the letters re-chosen on it. */
     @Test
     public void anOpacityChangeReChoosesTheLetters() {
@@ -283,6 +314,20 @@ public class KeyboardAreaInkTest {
         assertFalse("dark letters", pale(palette.labelColor));
         assertFalse("dark Ctrl and Alt", pale(palette.functionLabelColor));
         assertEveryLegendReadsOnEveryRow(palette, faces, "on bright grass");
+    }
+
+    /** The keys faded to dark legends for a pale Linux window, then jumped, as a terminal took the focus. */
+    @Test
+    public void theLegendsAreChosenOnTheKeyboardsGlassNotOnAWindowsColourLaidOverIt() {
+        ink.backdrops().setSampler(rect -> DARK_BLADES);
+        askKeyboardGlass(0.1f);
+        int[] own = ink.bandFaces(GlassBackdropCache.Band.KEYBOARD);
+
+        surfaces.frontGround = 0xFFEEEEEE;
+        surfaces.keyboardGround = Color.TRANSPARENT;
+        ink.invalidate();
+        askKeyboardGlass(0.1f);
+        org.junit.Assert.assertArrayEquals(own, ink.bandFaces(GlassBackdropCache.Band.KEYBOARD));
     }
 
     /** The same glass over dark blades: every legend still reads on its chip on every row. */

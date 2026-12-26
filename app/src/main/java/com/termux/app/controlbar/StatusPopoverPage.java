@@ -36,7 +36,7 @@ public final class StatusPopoverPage {
         CPU_IN_USE, TEMPERATURE, CORES, TOP_SPEED,
         MEMORY_USED, UTILIZATION, USED, FREE, TOTAL,
         CHARGE, STATUS, REMAINING, UNTIL_FULL, DRAIN_RATE, CHARGE_RATE, POWER_SOURCE,
-        NOW, CONDITION, HIGH_LOW, FEELS_LIKE, HUMIDITY, PLACE
+        NOW, HIGH_LOW, FEELS_LIKE, HUMIDITY, PLACE
     }
 
     /** A reading that is a word rather than a number. */
@@ -189,14 +189,11 @@ public final class StatusPopoverPage {
 
     /**
      * The tab the popover opens on: the glyph tapped (what is playing, while it plays), else the
-     * reading the status group shows when it has a tab, else the first.
+     * battery, the one that is always there.
      */
     @NonNull
-    public static ReadingKind openingTab(@Nullable ReadingKind tapped, @NonNull ReadingKind shown,
-                                         boolean media) {
-        if (tapped != null && hasTab(tapped, media)) return tapped;
-        if (hasTab(shown, media)) return shown;
-        return TABS[0];
+    public static ReadingKind openingTab(@Nullable ReadingKind tapped, boolean media) {
+        return tapped != null && hasTab(tapped, media) ? tapped : ReadingKind.BATTERY;
     }
 
     /** The tab to stay on once the row changes: {@code current}, or the first when it has gone. */
@@ -337,8 +334,6 @@ public final class StatusPopoverPage {
             : Stat.missing(Label.HUMIDITY, Missing.NOT_EXPOSED);
         Builder b = new Builder(ReadingKind.WEATHER, now, highLow);
         b.foot = new Stat[] {feels, humidity};
-        b.note = valid ? Stat.of(Label.CONDITION, WeatherController.describe(w.currentCode))
-            : Stat.missing(Label.CONDITION, Missing.NOT_YET);
         b.extra = valid && !w.locationName.isEmpty() ? Stat.of(Label.PLACE, w.locationName)
             : Stat.missing(Label.PLACE, valid ? Missing.NOT_EXPOSED : Missing.NOT_YET);
         if (valid) {

@@ -31,10 +31,6 @@
         <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
     </style>
 
-    <!-- Light aliases of the DayNight themes. -->
-    <style name="Theme.TermuxApp.Light.DarkActionBar" parent="Theme.TermuxApp.DayNight.DarkActionBar"/>
-    <style name="Theme.TermuxApp.Light.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar"/>
-
     <!-- TermuxActivity DayNight NoActionBar theme. -->
     <style name="Theme.TermuxActivity.DayNight.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar">
         <item name="android:windowBackground">?attr/termuxColorSurfaceBase</item>
@@ -147,5 +143,4 @@
         <item name="colorSurfaceContainerHighest">@color/termux_black_raised_more</item>
         <item name="colorSurfaceBright">@color/termux_black_raised_more</item>
     </style>
-
 </resources>

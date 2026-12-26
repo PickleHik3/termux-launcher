@@ -5,7 +5,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.ColorMatrix;
@@ -129,37 +128,5 @@ public class LiveStoredParityTest {
                 + LivePicture.SKIA_SIGMA_BASE * LivePicture.SCALE;
             assertEquals(0.4f * stored + 0.6f * f, live, 1e-3f);
         }
-    }
-
-    @Test
-    public void theSceneCardWearsTheColourThenTheFrost() {
-        // The departing card's ground has no program: over the raw scene it takes the glass's
-        // colour, then the frost, as the slab's program and paint do, so the card and the slab
-        // agree at the first frame of the slide.
-        for (int opacity : new int[] {100, 40, 2}) {
-            for (int vibrancy : VIBRANCY) {
-                float[] card = GlassVibrancy.groundMatrix(opacity, vibrancy, TINT);
-                float[] colour = GlassVibrancy.bakeMatrix(vibrancy, TINT);
-                float[] frost = GlassFilters.frostMatrix(opacity).getArray();
-                assertArrayEquals(GlassVibrancy.concat(frost, colour), card, 1e-5f);
-                for (int[] px : WALLPAPER) {
-                    float[] viaCard = LiveStoredParity.apply(card, px[0], px[1], px[2]);
-                    float[] mid = LiveStoredParity.apply(colour, px[0], px[1], px[2]);
-                    float[] viaSlab = LiveStoredParity.apply(frost, mid[0], mid[1], mid[2]);
-                    assertArrayEquals(viaSlab, viaCard, 1e-2f);
-                }
-            }
-        }
-    }
-
-    @Test
-    public void aGroundWithNothingToColourIsTheFrostAlone() {
-        assertEquals(GlassFilters.frost(100),
-            GlassVibrancy.groundFilter(100, true, 100, GlassFrameTint.NONE));
-        assertEquals("a picture that already carries the colour",
-            GlassFilters.frost(100), GlassVibrancy.groundFilter(100, false, 150, TINT));
-        assertSame("one filter per colour, not per call",
-            GlassVibrancy.groundFilter(100, true, 130, TINT),
-            GlassVibrancy.groundFilter(100, true, 130, TINT));
     }
 }

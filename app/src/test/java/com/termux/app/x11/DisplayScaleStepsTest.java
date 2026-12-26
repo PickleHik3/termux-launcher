@@ -50,11 +50,6 @@ public class DisplayScaleStepsTest {
     }
 
     @Test
-    public void labelIsThePercent() {
-        assertEquals("150%", DisplayScaleSteps.label(150));
-    }
-
-    @Test
     public void aStopIsAScaleValueAndBack() {
         assertEquals("1", DisplayScaleSteps.scaleValue(100));
         assertEquals("1.25", DisplayScaleSteps.scaleValue(125));

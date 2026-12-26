@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="key_card_title">Клавиша %1$s</string>
+    <string name="key_card_nothing">Ничего</string>
+    <string name="key_card_as_shipped">Как изначально</string>
+    <string name="key_card_reset">Сбросить клавишу</string>
+    <string name="key_card_tap">Нажатие</string>
+    <string name="key_card_swipe_up">Свайп вверх</string>
+    <string name="key_card_swipe_down">Свайп вниз</string>
+    <string name="key_card_swipe_left">Свайп влево</string>
+    <string name="key_card_swipe_right">Свайп вправо</string>
+    <string name="key_card_swipe_up_left">Свайп вверх-влево</string>
+    <string name="key_card_swipe_up_right">Свайп вверх-вправо</string>
+    <string name="key_card_swipe_down_left">Свайп вниз-влево</string>
+    <string name="key_card_swipe_down_right">Свайп вниз-вправо</string>
+</resources>

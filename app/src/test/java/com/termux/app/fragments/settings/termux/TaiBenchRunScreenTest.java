@@ -141,6 +141,22 @@ public class TaiBenchRunScreenTest {
     }
 
     @Test
+    public void thePercentNeverGoesBackWhenTheFirstTestSaysHowManyThereAre() throws JSONException {
+        // Two models to download, then Compare CPU and GPU: four entries for the two.
+        state.begin(TaiBenchSuite.Preset.STANDARD.id, Arrays.asList(
+            new TaiBenchRunState.Planned(QWEN, "Qwen3-VL 2B", true),
+            new TaiBenchRunState.Planned(GEMMA, "Gemma 4 E2B", true)), 0.0, 1_000L);
+        for (String model : new String[] {QWEN, GEMMA}) {
+            state.apply(event("download_start", 1_100L).put("modelId", model).put("totalBytes", 100L));
+            state.apply(event("download_done", 1_200L).put("modelId", model).put("ok", true));
+        }
+        assertEquals(50, TaiBenchRunScreen.percent(state));
+        state.apply(event("entry_start", 2_000L).put("index", 0).put("total", 4)
+            .put("entry", new TaiBenchSuite.EntryPlan(QWEN, TaiModelSpec.BACKEND_MNN_LLM, "cpu", false).toJson()));
+        assertEquals(50, TaiBenchRunScreen.percent(state));
+    }
+
+    @Test
     public void aStoppedRunEndsOnARedLineThatSaysWhy() throws JSONException {
         entryStart(0, QWEN, 2_000L);
         state.apply(event("done", 3_000L).put("stopped", "battery_low"));

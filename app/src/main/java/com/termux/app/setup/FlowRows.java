@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -43,11 +44,6 @@ final class FlowRows {
             if (mOpen != null) mOpen.setOpen(true);
         }
 
-        /** Opens {@code row} when nothing is open (a card's first row on arrival). */
-        void openFirst(@NonNull Row row) {
-            if (mOpen == null) toggle(row);
-        }
-
         /** Closes whatever is open, as the card leaves the screen. */
         void closeAll() {
             Row was = mOpen;
@@ -69,6 +65,9 @@ final class FlowRows {
         @Nullable MaterialSwitch toggle;
         @Nullable private ImageView mChevron;
         @Nullable private ImageView mTick;
+        private boolean mTicked;
+        /** {@link #opens}: a chevron stands where the tick will. */
+        private boolean mOpens;
         @Nullable private Runnable mOnOpen;
         @Nullable private Runnable mOnClose;
 
@@ -140,8 +139,7 @@ final class FlowRows {
         @NonNull
         Row withTick(boolean ticked) {
             ImageView view = new ImageView(root.getContext());
-            view.setImageResource(R.drawable.ic_symbol_check);
-            view.setColorFilter(SetupUi.accent(root));
+            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             int size = SetupUi.dp(root.getContext(), 24);
             end.addView(view, new LinearLayout.LayoutParams(size, size));
             mTick = view;
@@ -149,8 +147,27 @@ final class FlowRows {
             return this;
         }
 
+        /**
+         * The row opens a page or a box of the phone's: a chevron says so where the tick comes once
+         * the answer is yes.
+         */
+        @NonNull
+        Row opens(@NonNull Runnable action) {
+            mOpens = true;
+            setTicked(mTicked);
+            return onTap(action);
+        }
+
         void setTicked(boolean ticked) {
-            if (mTick != null) mTick.setVisibility(ticked ? View.VISIBLE : View.INVISIBLE);
+            mTicked = ticked;
+            if (mTick == null) return;
+            boolean chevron = mOpens && !ticked;
+            mTick.setVisibility(ticked || chevron ? View.VISIBLE : View.INVISIBLE);
+            mTick.setImageResource(chevron ? R.drawable.ic_editor_chevron_right : R.drawable.ic_symbol_check);
+            mTick.setColorFilter(chevron ? SetupUi.onSurfaceVariant(root) : SetupUi.accent(root));
+            // The chevron is drawn smaller than the tick, as at the end of Review's rows.
+            int pad = chevron ? SetupUi.dp(root.getContext(), 2) : 0;
+            mTick.setPadding(pad, pad, pad, pad);
         }
 
         /** The whole row answers a tap. Not for a row that is {@link #expandable}. */
@@ -196,13 +213,54 @@ final class FlowRows {
             Runnable then = open ? mOnOpen : mOnClose;
             if (then != null) then.run();
         }
+    }
 
-        /** Greys the row out with its reason as the line: a feature this phone cannot run. */
-        void setUnavailable(@NonNull CharSequence reason) {
-            setLine(reason);
-            head.setAlpha(0.45f);
-            head.setClickable(false);
-            if (toggle != null) toggle.setEnabled(false);
+    /** Puts the choice made at the row's end, in the accent colour, and a tap on the row changes it. */
+    static void choice(@NonNull Row row, @NonNull CharSequence value, @NonNull Runnable change) {
+        Context context = row.root.getContext();
+        TextView view = SetupUi.text(context, 14.5f, false, SetupUi.accent(row.root));
+        view.setText(value);
+        view.setGravity(Gravity.END);
+        int size = SetupUi.dp(context, 20);
+        BesideTitle beside = new BesideTitle(context, row.title, size);
+        beside.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.end.addView(beside, 0, wrap(SetupUi.dp(context, 4)));
+        ImageView chevron = new ImageView(context);
+        chevron.setImageResource(R.drawable.ic_editor_chevron_right);
+        chevron.setColorFilter(SetupUi.onSurfaceVariant(row.root));
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.end.addView(chevron, new LinearLayout.LayoutParams(size, size));
+        row.onTap(change);
+    }
+
+    /**
+     * Holds a row's value and leaves its title room: the whole title where that is less than half the
+     * row, else half of it, and never less than its longest word, which would break in the middle.
+     */
+    private static final class BesideTitle extends FrameLayout {
+        @NonNull private final TextView mTitle;
+        /** The width of what stands after the value. */
+        private final int mAfter;
+
+        BesideTitle(@NonNull Context context, @NonNull TextView title, int after) {
+            super(context);
+            mTitle = title;
+            mAfter = after;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                int room = MeasureSpec.getSize(widthMeasureSpec) - mAfter;
+                String title = mTitle.getText().toString();
+                float longest = 0f;
+                for (String word : title.split("\\s+")) longest = Math.max(longest, mTitle.getPaint().measureText(word));
+                float whole = mTitle.getPaint().measureText(title);
+                int kept = (int) Math.ceil(Math.max(longest, Math.min(whole, room / 2f))) + 1;
+                widthMeasureSpec = MeasureSpec.makeMeasureSpec(Math.max(0, room - kept), MeasureSpec.AT_MOST);
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
     }
 
@@ -217,9 +275,7 @@ final class FlowRows {
     /** The card's heading, with an optional line under it. */
     static void heading(@NonNull LinearLayout page, @StringRes int titleRes, @StringRes int lineRes) {
         Context context = page.getContext();
-        TextView title = SetupUi.text(context, 22f, true, SetupUi.onSurface(page));
-        title.setText(titleRes);
-        page.addView(title, SetupUi.matchWrap(0));
+        SetupUi.headline(page, titleRes, 32f);
         if (lineRes != 0) {
             TextView line = SetupUi.text(context, 14f, false, SetupUi.onSurfaceVariant(page));
             line.setText(lineRes);
@@ -244,13 +300,19 @@ final class FlowRows {
         }
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadius(SetupUi.dp(context, 20));
-        shape.setColor(tonal(page));
-        container.setBackground(shape);
+        container.setBackground(container(page));
         container.setClipToOutline(true);
         page.addView(container, SetupUi.matchWrap(SetupUi.dp(context, nameRes != 0 ? 8 : 16)));
         return container;
+    }
+
+    /** The ground a section's rows stand on. */
+    @NonNull
+    static GradientDrawable container(@NonNull View page) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(SetupUi.dp(page.getContext(), 20));
+        shape.setColor(tonal(page));
+        return shape;
     }
 
     /** Adds a row to a section's container, under a hairline when it is not the first. */
@@ -311,55 +373,114 @@ final class FlowRows {
     @NonNull
     private static View pills(@NonNull Context context, @NonNull CharSequence[] labels, int picked,
                               boolean everyTap, @NonNull OnPick onPick) {
-        LinearLayout strip = new LinearLayout(context);
-        strip.setOrientation(LinearLayout.HORIZONTAL);
-        TextView[] pills = new TextView[labels.length];
-        int[] current = {picked};
+        PillStrip strip = new PillStrip(context, labels, picked);
         for (int i = 0; i < labels.length; i++) {
-            TextView pill = SetupUi.text(context, 14f, false, SetupUi.onSurface(strip));
-            pill.setGravity(Gravity.CENTER);
-            pill.setSingleLine(true);
-            pill.setMinHeight(SetupUi.dp(context, 40));
-            int pad = SetupUi.dp(context, 14);
-            pill.setPadding(pad, 0, pad, 0);
-            pill.setClickable(true);
-            pill.setFocusable(true);
             final int index = i;
-            pill.setOnClickListener(view -> {
-                if (current[0] == index) {
-                    if (everyTap) onPick.onPick(index);
-                    return;
-                }
-                current[0] = index;
-                for (int j = 0; j < pills.length; j++)
-                    dressPill(pills[j], labels[j], j, pills.length, j == index);
+            strip.mPills[i].setOnClickListener(view -> {
+                if (strip.mPicked == index) return;
+                // An action, not a choice: nothing stays picked.
+                if (!everyTap) strip.pick(index);
                 onPick.onPick(index);
             });
-            pills[i] = pill;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) params.leftMargin = SetupUi.dp(context, 2);
-            strip.addView(pill, params);
-            dressPill(pill, labels[i], i, labels.length, i == picked);
         }
         return strip;
     }
 
-    private static void dressPill(@NonNull TextView pill, @NonNull CharSequence label, int index,
-                                  int count, boolean picked) {
-        Context context = pill.getContext();
-        float outer = SetupUi.dp(context, 20), inner = SetupUi.dp(context, 6);
-        float left = index == 0 ? outer : inner, right = index == count - 1 ? outer : inner;
-        GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadii(new float[] {left, left, right, right, right, right, left, left});
-        int accent = SetupUi.accent(pill);
-        shape.setColor(picked ? ColorUtils.setAlphaComponent(accent, 56)
-            : ColorUtils.setAlphaComponent(SetupUi.onSurface(pill), 20));
-        pill.setBackground(shape);
-        pill.setText(picked ? "✓ " + label : label);
-        pill.setTextColor(picked ? accent : SetupUi.onSurface(pill));
-        pill.setSelected(picked);
+    /**
+     * The pills side by side, every name whole: where the picked one's tick does not fit it is left
+     * out, and where a name does not fit without it they stand under each other.
+     */
+    private static final class PillStrip extends LinearLayout {
+        @NonNull private final CharSequence[] mLabels;
+        @NonNull final TextView[] mPills;
+        int mPicked;
+        private boolean mTicks = true;
+
+        PillStrip(@NonNull Context context, @NonNull CharSequence[] labels, int picked) {
+            super(context);
+            mLabels = labels;
+            mPicked = picked;
+            mPills = new TextView[labels.length];
+            int side = SetupUi.dp(context, 14);
+            for (int i = 0; i < labels.length; i++) {
+                TextView pill = SetupUi.text(context, 14f, false, SetupUi.onSurface(this));
+                pill.setGravity(Gravity.CENTER);
+                pill.setSingleLine(true);
+                pill.setMinHeight(SetupUi.dp(context, 40));
+                pill.setPadding(side, 0, side, 0);
+                pill.setClickable(true);
+                pill.setFocusable(true);
+                mPills[i] = pill;
+                addView(pill);
+            }
+            arrange(HORIZONTAL);
+        }
+
+        void pick(int index) {
+            mPicked = index;
+            dress();
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            if (width != oldWidth) post(this::fit);
+        }
+
+        private void fit() {
+            TextView first = mPills[0];
+            float room = (getWidth() - gap() * (mPills.length - 1f)) / mPills.length
+                - first.getPaddingLeft() - first.getPaddingRight();
+            float name = 0;
+            for (CharSequence label : mLabels)
+                name = Math.max(name, first.getPaint().measureText(label.toString()));
+            int orientation = name > room ? VERTICAL : HORIZONTAL;
+            boolean ticks = orientation == VERTICAL || name + first.getPaint().measureText(TICK) <= room;
+            if (orientation == getOrientation() && ticks == mTicks) return;
+            mTicks = ticks;
+            arrange(orientation);
+        }
+
+        private int gap() {
+            return SetupUi.dp(getContext(), 2);
+        }
+
+        private void arrange(int orientation) {
+            setOrientation(orientation);
+            boolean across = orientation == HORIZONTAL;
+            for (int i = 0; i < mPills.length; i++) {
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    across ? 0 : LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, across ? 1f : 0f);
+                if (i > 0 && across) params.leftMargin = gap();
+                else if (i > 0) params.topMargin = gap();
+                mPills[i].setLayoutParams(params);
+            }
+            dress();
+        }
+
+        private void dress() {
+            float outer = SetupUi.dp(getContext(), 20), inner = SetupUi.dp(getContext(), 6);
+            boolean across = getOrientation() == HORIZONTAL;
+            for (int i = 0; i < mPills.length; i++) {
+                TextView pill = mPills[i];
+                boolean picked = i == mPicked;
+                float start = i == 0 ? outer : inner, end = i == mPills.length - 1 ? outer : inner;
+                float topRight = across ? end : start, bottomLeft = across ? start : end;
+                GradientDrawable shape = new GradientDrawable();
+                shape.setCornerRadii(new float[] {start, start, topRight, topRight, end, end,
+                    bottomLeft, bottomLeft});
+                int accent = SetupUi.accent(pill);
+                shape.setColor(picked ? ColorUtils.setAlphaComponent(accent, 56)
+                    : ColorUtils.setAlphaComponent(SetupUi.onSurface(pill), 20));
+                pill.setBackground(shape);
+                pill.setText(picked && mTicks ? TICK + mLabels[i] : mLabels[i]);
+                pill.setTextColor(picked ? accent : SetupUi.onSurface(pill));
+                pill.setSelected(picked);
+            }
+        }
     }
+
+    private static final String TICK = "✓ ";
 
     /** A plain line of body text inside a row. */
     @NonNull

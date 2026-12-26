@@ -32,7 +32,7 @@ public final class WallpaperMutationLock {
     }
 
     /** Counts the sets that replaced Home's picture; guarded by the lock. */
-    private static long sHomeSets;
+    private static volatile long sHomeSets;
 
     /**
      * Called, under the lock, by every path that replaced Home's picture for good (a photo or
@@ -63,13 +63,8 @@ public final class WallpaperMutationLock {
         }
     }
 
-    /** How many Home sets have landed in this process. */
+    /** How many Home sets have landed in this process. Any thread: it waits for no write under way. */
     public static long homeSets() {
-        LOCK.lock();
-        try {
-            return sHomeSets;
-        } finally {
-            LOCK.unlock();
-        }
+        return sHomeSets;
     }
 }

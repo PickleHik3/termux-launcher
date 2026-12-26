@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="use_as_title">Utiliser comme</string>
+    <string name="use_as_question">Comment allez-vous l’utiliser ?</string>
+    <string name="use_as_home">Écran d’accueil</string>
+    <string name="use_as_terminal_home">Terminal d’abord</string>
+    <string name="use_as_terminal">Terminal uniquement</string>
+    <string name="settings_general_launcher_header">Lanceur</string>
+</resources>

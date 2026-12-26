@@ -505,27 +505,11 @@ public final class TilingStack {
         return pane.id();
     }
 
-    /** Closes pane {@code id}; focus falls to its neighbour. False when there is none. */
+    /** Closes pane {@code id}; focus falls to its {@link #heir}, else its neighbour. False when there is none. */
     public boolean close(long id) {
-        return close(id, NO_PANE);
-    }
-
-    /**
-     * Closes pane {@code id}. When it had its Workspace's focus and {@code landOn} is another
-     * pane of that Workspace, focus goes there instead of to the neighbour: the pane the windows
-     * name when a window's last pane goes ({@code Windows.landingAfterClose}).
-     */
-    public boolean close(long id, long landOn) {
         TilingPane pane = pane(id);
         if (pane == null) return false;
-        Place at = placeOf(id);
-        TilingPane land = landOn == NO_PANE || landOn == id ? null : pane(landOn);
-        TilingWorkspace workspace = at == null || at.isHome() ? null : workspaces.get(at.workspaceNumber() - 1);
-        boolean hadFocus = workspace != null && workspace.focused == pane;
         detach(pane);
-        if (hadFocus && land != null && !land.minimised && workspace.panes().contains(land)) {
-            focusIn(workspace, land);
-        }
         normalize();
         return true;
     }
@@ -647,8 +631,9 @@ public final class TilingStack {
      * Minimises pane {@code id} or shows it again (#425). A minimised pane keeps its place,
      * as a tile of its own (it leaves a stacked column first), a Float, or with its whole tab group:
      * a group minimises and comes back as one, its tabs, their order and the shown one kept. No
-     * layout shows it and no sideways step lands on it; its Workspace's focus goes to the next
-     * shown pane, staying on it when there is none. Its maximise ends. False when nothing changes.
+     * layout shows it and no sideways step lands on it; its Workspace's focus goes to its
+     * {@link #heir}, else the next shown pane, staying on it when there is none. Its maximise ends.
+     * False when nothing changes.
      */
     public boolean setMinimised(long id, boolean minimised) {
         TilingPane pane = pane(id);
@@ -674,6 +659,8 @@ public final class TilingStack {
         List<TilingPane> before = units(workspace);
         int at = before.indexOf(tabs != null ? tabs.active() : pane);
         List<TilingPane> going = tabs != null ? tabs.panes : Collections.singletonList(pane);
+        TilingPane named = going.contains(workspace.focused)
+            ? heirIn(workspace, workspace.focused, tabs != null) : null;
         for (TilingPane each : going) {
             each.minimised = true;
             each.maximised = false;
@@ -681,7 +668,9 @@ public final class TilingStack {
         }
         if (going.contains(workspace.focused)) {
             List<TilingPane> shown = units(workspace);
-            if (!shown.isEmpty()) {
+            if (named != null) {
+                focusIn(workspace, named);
+            } else if (!shown.isEmpty()) {
                 // The next shown unit after it, else the one before.
                 int next = at < 0 ? 0 : Math.min(at, shown.size() - 1);
                 focusIn(workspace, shown.get(next));
@@ -748,52 +737,6 @@ public final class TilingStack {
     }
 
     // ---- focus -----------------------------------------------------------------------------------
-
-    /**
-     * Puts pane {@code id}'s tile group {@code step} places along its Workspace's row (-1 left,
-     * 1 right), swapping with the group there. False for a Float, a pane on Home, or the end.
-     */
-    public boolean reorder(long id, int step) {
-        Place place = placeOf(id);
-        TilingPane pane = pane(id);
-        if (pane == null || place == null || place.isHome() || pane.floating
-            || (step != -1 && step != 1)) return false;
-        TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, pane);
-        int to = at + step;
-        if (at < 0 || to < 0 || to >= workspace.groups.size()) return false;
-        Collections.swap(workspace.groups, at, to);
-        return true;
-    }
-
-    /**
-     * Leader+Shift+left or right (round 3, decision 7): pane {@code id} stacked in a column with
-     * another joins the column on that side when that column has room for it (under its pane
-     * going left, over it going right), else leaves its own as a column of its own on that side
-     * ({@link #moveWithin}); any other tile (alone, or a tab group as one) swaps with the tile
-     * beside it ({@link #reorder}). False for a Float, a pane on Home, or a swap past the end.
-     */
-    public boolean moveSideways(long id, int step) {
-        Place place = placeOf(id);
-        TilingPane pane = pane(id);
-        if (pane == null || place == null || place.isHome() || pane.floating
-            || (step != -1 && step != 1)) return false;
-        TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, pane);
-        if (at < 0) return false;
-        TileGroup group = workspace.groups.get(at);
-        if (group.mode == TileGroup.Mode.STACK && group.panes.size() > 1) {
-            int to = at + step;
-            TileGroup beside = to >= 0 && to < workspace.groups.size() ? workspace.groups.get(to) : null;
-            if (beside != null && beside.mode == TileGroup.Mode.STACK
-                && beside.panes.size() < MAX_STACKED && !beside.active().minimised) {
-                return step < 0 ? stack(id, beside.panes.get(beside.panes.size() - 1).id())
-                    : stackAbove(id, beside.panes.get(0).id());
-            }
-            return moveWithin(id, step < 0 ? at : at + 1);
-        }
-        return reorder(id, step);
-    }
 
     /** Leader+Home and leader+End (K9): the first or last shown tile of the Workspace in front takes the focus. */
     public boolean focusEnd(boolean last) {
@@ -991,6 +934,14 @@ public final class TilingStack {
         TilingWorkspace workspace = workspace(number);
         if (workspace == null) return false;
         workspace.autoTile = on;
+        return true;
+    }
+
+    /** Turns Workspace {@code number}'s Fit panes on or off ({@link TilingWorkspace#fitPanes()}); false for no such Workspace. */
+    public boolean setFitPanes(int number, boolean on) {
+        TilingWorkspace workspace = workspace(number);
+        if (workspace == null) return false;
+        workspace.fitPanes = on;
         return true;
     }
 
@@ -1428,9 +1379,33 @@ public final class TilingStack {
         }
     }
 
-    /** Removes a pane from a Workspace; if it had focus, focus goes to its neighbour. */
+    /**
+     * Names the pane that takes the focus as the focused one leaves its place (closed, minimised or
+     * moved away): the windows know which pane stands beside it, the stack only knows an order.
+     */
+    public interface Heir {
+        /**
+         * The heir of pane {@code id}, which leaves with its tab group when {@code withTabs};
+         * {@link #NO_PANE} for its neighbour in the stack's order. Asked before it leaves.
+         */
+        long of(long id, boolean withTabs);
+    }
+
+    /** The desktop's {@link Heir}; null on copies, where the neighbour takes the focus. */
+    @Nullable public Heir heir;
+
+    /** {@link #heir}'s answer when it is a shown pane that stays in {@code workspace}; else null. */
+    @Nullable
+    private TilingPane heirIn(@NonNull TilingWorkspace workspace, @NonNull TilingPane leaving, boolean withTabs) {
+        long id = heir == null ? NO_PANE : heir.of(leaving.id(), withTabs);
+        TilingPane next = id == NO_PANE || id == leaving.id() ? null : pane(id);
+        return next == null || next.minimised || !workspace.panes().contains(next) ? null : next;
+    }
+
+    /** Removes a pane from a Workspace; if it had focus, focus goes to its {@link #heir}, else its neighbour. */
     private void removeFrom(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
         boolean hadFocus = workspace.focused == pane;
+        TilingPane named = hadFocus ? heirIn(workspace, pane, false) : null;
         int unit = unitIndexOf(workspace, pane);
         TilingPane next = null;
         int floatIndex = workspace.floats.indexOf(pane);
@@ -1452,6 +1427,7 @@ public final class TilingStack {
         }
         pane.pinned = pane.pinned && pane.floating;
         if (!hadFocus) return;
+        if (named != null) next = named;
         if (next == null) {
             List<TilingPane> unitsAfter = units(workspace);
             if (!unitsAfter.isEmpty() && unit >= 0)
@@ -1627,6 +1603,7 @@ public final class TilingStack {
         json.put("layout", workspace.layout.key);
         if (workspace.layoutState != null) json.put("layoutState", workspace.layoutState);
         if (!workspace.autoTile) json.put("autoTile", false);
+        if (!workspace.fitPanes) json.put("fitPanes", false);
         if (workspace.focused != null) json.put("focused", workspace.focused.id());
         JSONArray groups = new JSONArray();
         for (TileGroup group : workspace.groups) {
@@ -1689,6 +1666,7 @@ public final class TilingStack {
         workspace.layoutState = object.has("layoutState") && !WorkspaceLayout.needsResync(layoutKey)
             ? object.optString("layoutState", null) : null;
         workspace.autoTile = object.optBoolean("autoTile", true);
+        workspace.fitPanes = object.optBoolean("fitPanes", true);
         Map<Long, TilingPane> bySavedId = new HashMap<>();
         JSONArray groupArray = object.optJSONArray("groups");
         for (int g = 0; groupArray != null && g < groupArray.length(); g++) {

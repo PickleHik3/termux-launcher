@@ -118,6 +118,12 @@ public final class TaiDownloadQueue {
             || PAUSED_SWAP_OUT.equals(reason);
     }
 
+    /** Whether it is going to continue without anyone asking: not once its tries ran out. */
+    public static boolean continuesByItself(@NonNull JSONObject record) {
+        return autoResumable(record)
+            && record.optInt("networkRetries", 0) < TaiModelDownloader.MAX_NETWORK_RETRIES_WITHOUT_PROGRESS;
+    }
+
     static long queuePosition(@NonNull JSONObject record) {
         return record.optLong("queuedAtMs", record.optLong("updatedAtMs", 0L));
     }

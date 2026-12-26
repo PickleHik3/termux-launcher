@@ -98,10 +98,6 @@ public final class GlassStack {
             return copy;
         }
 
-        public boolean chromeGround() {
-            return chromeGround;
-        }
-
         /** This glass cut to its own rounded outline, for a view that does not clip it. */
         @NonNull public Spec withOwnOutline(boolean on) {
             Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
@@ -192,11 +188,6 @@ public final class GlassStack {
         @NonNull public Spec withSeams(int edges) {
             return carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim, look, edges,
                 sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent));
-        }
-
-        @NonNull public Spec withSlice(float end, boolean withFoot) {
-            return carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim, look, seams,
-                sliceStart, end, withFoot, stackAlphaPercent, tintColor, band, tintStrengthPercent));
         }
 
         @NonNull public Spec withStackAlpha(int percent) {
@@ -373,6 +364,7 @@ public final class GlassStack {
             backdrop.setRefraction(spec.look, density, spec.cornerRadiusPx, spec.seams);
             programEdge = probe.drawsEdge(backdrop);
             layers.add(backdrop);
+            backdrop.setGround(null);
             // The page's ground over the frame and under the tint (#283), drawn where the stack's
             // view stands; the frame covers the ground strip otherwise.
             if (spec.ground) {
@@ -384,6 +376,7 @@ public final class GlassStack {
                 // only, where the frame already holds the window's picture.
                 ground.setFrameBends(programEdge ? spec.frameBlurDp() : -1);
                 ground.setChrome(spec.chromeGround);
+                backdrop.setGround(ground);
                 layers.add(ground);
             }
         }

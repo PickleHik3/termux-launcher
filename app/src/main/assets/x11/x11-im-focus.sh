@@ -80,9 +80,9 @@ is_helper() {
 }
 
 OWN_LOCK=""
-DAEMON=""; ECHO=""; FCITX5=""; MONITOR=""; READER=""
+DAEMON=""; ECHO=""; FCITX5=""; MONITOR=""; READER=""; SERVER_WATCH=""
 cleanup() {
-  for pid in "$READER" "$MONITOR" "$FCITX5" "$ECHO" "$DAEMON"; do
+  for pid in "$SERVER_WATCH" "$READER" "$MONITOR" "$FCITX5" "$ECHO" "$DAEMON"; do
     [ -n "$pid" ] && kill "$pid" 2> /dev/null
   done
   # The files are only touched by the lock's owner, and the lock goes last.
@@ -255,7 +255,11 @@ MONITOR=$!
 READER=$!
 exec 3<&-
 
-# 5. Until the display, or fcitx5, is gone.
+# 5. Until the display, or fcitx5, is gone. Waited for: looking every few seconds starts a program
+# each time, for as long as the display is up. Only where tail cannot watch a pid is it looked at.
+tail --pid="$SERVER" -f /dev/null 2> /dev/null &
+SERVER_WATCH=$!
+wait -n "$FCITX5" "$SERVER_WATCH" 2> /dev/null
 while server_alive && kill -0 "$FCITX5" 2> /dev/null; do
   sleep 5 &
   wait $!

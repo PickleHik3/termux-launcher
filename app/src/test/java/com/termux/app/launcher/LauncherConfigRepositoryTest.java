@@ -257,6 +257,7 @@ public class LauncherConfigRepositoryTest {
         PinnedFolderItem folder = new PinnedFolderItem("folder-prune", "Folder");
         folder.apps.add(new PinnedAppItem(new AppRef("com.example.folder", "Main"), missing));
         folder.apps.add(new PinnedAppItem(new AppRef("com.example.folder.second", "Main")));
+        folder.drawerAnchor = "com.example.valid/Main";
         pins.add(folder);
         repository.savePinnedItems(pins);
 
@@ -267,5 +268,7 @@ public class LauncherConfigRepositoryTest {
         assertEquals("keep", ((PinnedAppItem) loaded.get(0)).iconOverride.drawableName);
         assertNull(((PinnedAppItem) loaded.get(1)).iconOverride);
         assertNull(((PinnedFolderItem) loaded.get(2)).apps.get(0).iconOverride);
+        assertEquals("the folder stays where it was put in the drawer",
+            "com.example.valid/Main", ((PinnedFolderItem) loaded.get(2)).drawerAnchor);
     }
 }

@@ -125,20 +125,6 @@ public final class GifToVideo {
     // ---- conversion ----------------------------------------------------------------------
 
     /**
-     * Converts {@code gif} into {@code out} (a .mp4 path). Returns the result, or null on any
-     * failure (logged; {@code out} is deleted). {@code maxSide} caps the longer side;
-     * {@code expectedMs} is the GIF's length when known (<= 0 when not); {@code cancel} stops it.
-     * The work runs on its own looper thread (the drawable's end callback needs one); this call
-     * blocks until it is done and reports progress to {@code progress} on the calling thread.
-     */
-    @WorkerThread
-    @Nullable
-    public static Output convert(@NonNull File gif, @NonNull File out, int maxSide, long expectedMs,
-                                 @Nullable Progress progress, @NonNull AtomicBoolean cancel) {
-        return convert(gif, out, maxSide, expectedMs, 0, progress, cancel);
-    }
-
-    /**
      * As above at {@code rateHz} frames per second: the drawable's current frame is drawn onto the
      * encoder surface every 1/rate of GIF time, not on every GIF frame. 0 means {@link #FPS}.
      */

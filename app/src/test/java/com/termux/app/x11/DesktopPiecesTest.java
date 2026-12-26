@@ -31,11 +31,6 @@ public class DesktopPiecesTest {
     }
 
     @Test
-    public void wholeDesktopReportsNothing() {
-        assertTrue(DesktopPieces.missing(GuiAppsSetup.DESKTOP_TERMUX_PACKAGES, f -> true).isEmpty());
-    }
-
-    @Test
     public void metapackageOnlyReportsEverythingElse() {
         Set<String> present = new HashSet<>(Arrays.asList(DesktopPieces.filesFor("xfce4")));
         java.util.List<String> missing =
@@ -54,13 +49,6 @@ public class DesktopPiecesTest {
     public void nullListAndUnknownReportNothing() {
         assertTrue(DesktopPieces.missing(null, f -> false).isEmpty());
         assertTrue(DesktopPieces.missing(new String[]{"nope"}, f -> false).isEmpty());
-    }
-
-    @Test
-    public void installCommandChainsTheRepository() {
-        assertEquals("pkg install -y x11-repo && pkg install -y xfdesktop ristretto",
-            DesktopPieces.installCommand(Arrays.asList("xfdesktop", "ristretto")));
-        assertNull(DesktopPieces.installCommand(Collections.<String>emptyList()));
     }
 
     private static LinuxAppCatalog.LinuxApp session(ProotDistro.Container container, String exec,

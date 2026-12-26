@@ -35,8 +35,6 @@ public class MigratedKeysReachTheRegistryTest {
         for (String store : OLD_STORES) {
             String source = read(sourceRoot().resolve(store));
             for (String key : RegistryPreferenceDataStore.ROWS.keySet()) {
-                if (RegistryPreferenceDataStore.ROWS.get(key).equals(
-                        com.termux.app.settings.LowMemoryPresetAdapter.ID)) continue;
                 if (source.contains("case \"" + key + "\"") || source.contains("\"" + key + "\".equals"))
                     problems.add(store + " still handles the migrated key " + key);
             }

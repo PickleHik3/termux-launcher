@@ -8,40 +8,29 @@ import org.junit.Test;
 public class CalendarTodayDiscTest {
     private final float[] out = new float[3];
 
-    private float[] fit(float cx, float cy, float w, float h, float left, float cellW,
-                        float pitch) {
-        CalendarTodayDisc.fit(cx, cy, w, h, left, cellW, pitch, 2f, out);
-        return out.clone();
+    private float radius(float w, float h, float pitchX, float pitchY) {
+        CalendarTodayDisc.fit(10f, 10f, w, h, pitchX, pitchY, 2f, out);
+        return out[2];
     }
 
-    @Test public void centresOnTheInkNotTheColumn() {
-        float[] d = fit(13.5f, 10f, 14f, 9f, 0f, 26f, 30f);
-        assertEquals(13.5f, d[0], 0.001f);
-        assertEquals(10f, d[1], 0.001f);
+    @Test public void holdsItsNumberWhereThereIsRoom() {
+        assertTrue(Math.hypot(14f, 9f) / 2f < radius(14f, 9f, 40f, 40f));
     }
 
-    @Test public void containsTwoDigitsAndGrowsPastASingleDigit() {
-        float[] two = fit(13f, 10f, 14f, 9f, 0f, 26f, 30f);
-        float[] one = fit(13f, 10f, 7f, 9f, 0f, 26f, 30f);
-        assertTrue(two[2] > one[2]);
-        assertTrue(Math.hypot(7f, 4.5f) <= two[2]);
+    @Test public void endsShortOfTheNumbersBesideAndBelowIt() {
+        assertEquals("beside", 24f - 7f - 2f, radius(14f, 20f, 24f, 60f), 0.001f);
+        assertEquals("below", 16f - 4.5f - 2f, radius(14f, 9f, 60f, 16f), 0.001f);
+        assertEquals("no room at all", 0f, radius(14f, 9f, 8f, 5f), 0f);
     }
 
-    @Test public void staysInsideItsCellAndClearOfNeighbours() {
-        float[] d = fit(10f, 10f, 20f, 12f, 0f, 20f, 16f);
-        assertTrue(d[2] * 2f <= 18f + 0.001f);
-        assertTrue(d[2] * 2f <= 14f + 0.001f);
-        assertTrue(d[0] - d[2] >= -0.001f && d[0] + d[2] <= 20.001f);
-    }
-
-    @Test public void edgeColumnsAreNudgedInsteadOfSpilling() {
-        float[] first = fit(6f, 10f, 14f, 9f, 0f, 26f, 30f);
-        assertTrue(first[0] - first[2] >= -0.001f);
-        float[] last = fit(26f * 7 - 6f, 10f, 14f, 9f, 26f * 6, 26f, 30f);
-        assertTrue(last[0] + last[2] <= 26f * 7 + 0.001f);
-    }
-
-    @Test public void aCellTooSmallForAnythingGivesAnEmptyDisc() {
-        assertEquals(0f, fit(1f, 1f, 10f, 8f, 0f, 1f, 1f)[2], 0f);
+    /** Today's mark was drawn half on its shape and half off it, or in the shape's own colour. */
+    @Test public void todaysMarkStandsWhollyOnItsShapeOrWhollyUnderIt() {
+        // The number ends at 14, the shape at 22; the mark is 4 across and keeps 1 of the shape.
+        assertEquals("on it already", 17f, CalendarTodayDisc.markY(17f, 2f, 14f, 22f, 1f), 0f);
+        assertEquals("across the edge: moved in", 19f,
+            CalendarTodayDisc.markY(21f, 2f, 14f, 22f, 1f), 0f);
+        assertEquals("under it already", 25f, CalendarTodayDisc.markY(25f, 2f, 14f, 22f, 1f), 0f);
+        assertEquals("no room under the number: moved out", 25f,
+            CalendarTodayDisc.markY(21f, 2f, 18f, 22f, 1f), 0f);
     }
 }

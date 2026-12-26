@@ -39,7 +39,6 @@ public final class CursorTrailMotionBlur implements CursorTrailEffect {
         mPaint.setStyle(Paint.Style.FILL);
     }
 
-    @Override
     public void reset() {
         mShape.reset();
     }

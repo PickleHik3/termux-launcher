@@ -7,8 +7,8 @@ import com.termux.app.tiling.TilingInput;
 /**
  * Who owns a touch-down on the Workspace while Workspace Trackpad mode is on: the cursor, or the
  * desktop's direct touch. The control bar and the keyboard stand outside the desktop and never ask.
- * The border hold (the outer air and a full-screen pane's edge band) and the gaps between panes
- * (resize) keep direct touch; a finger anywhere else, Floats included, moves the cursor.
+ * The gaps between panes (resize) keep direct touch; a finger anywhere else, Floats included, moves
+ * the cursor.
  */
 final class TrackpadRouting {
 

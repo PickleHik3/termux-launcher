@@ -18,9 +18,9 @@ import com.termux.R;
  * ({@link KeyboardHandle#keyboardTopPaddingPx}), so it sits on the keyboard's background glass
  * and costs the keys nothing more. Only a touch that goes down on the handle
  * ({@link KeyboardHandle#onHandle}) is the handle's: it lands on the host only where no key is, so
- * the keys' popups and corner swipes keep every touch that starts on a key. Shown only where the
- * peek card stands for the keyboard down (a Workspace); elsewhere it draws nothing and hears
- * nothing.
+ * the keys' popups and corner swipes keep every touch that starts on a key. Shown on a Workspace
+ * where the peek card stands for the keyboard down, and on Home
+ * ({@link ControlBar#keyboardGripShown}); elsewhere it draws nothing and hears nothing.
  */
 public final class KeyboardGrip implements View.OnTouchListener {
 
@@ -140,11 +140,6 @@ public final class KeyboardGrip implements View.OnTouchListener {
         }
         mCut.set(0, cut, w, h);
         host.setClipBounds(mCut);
-    }
-
-    /** The keyboard's glass top left undrawn now, px. */
-    public int glassCutPx() {
-        return mCutPx;
     }
 
     /** The handle's bounds: the band across the host's top while shown, else none. */

@@ -8,7 +8,7 @@ import androidx.annotation.Nullable;
  *
  * <p>A keyboard coming up used to be a run of passes: the show's own, one posted after the
  * keyboard's layout, one for the pane host's new size, one for every pane whose grid then
- * reflowed — each building a {@code ChromeSpec} and a {@code DockLayout} and booking a layout of
+ * reflowed — each building a {@code ChromeSpec} and booking a layout of
  * its own, with the panes' grid resized after whichever pass happened to pair a pause with a
  * resume. This module is the one place those triggers meet. Callers say <em>why</em> geometry may
  * have moved ({@link Reason}) and when the panes may hear about it ({@link ResizePolicy}); it
@@ -20,16 +20,15 @@ import androidx.annotation.Nullable;
  *   callers whose next traversal must already see the new geometry (a keyboard shows on it),
  *   unless a {@linkplain #beginBatch batch} is open: then the batch's end
  *   runs the one pass.</li>
- *   <li><b>Echoes.</b> A pass changes layout, and layout calls back ({@link Reason#LAYOUT}, and
- *   {@link Reason#METRICS} once the grid it paused reflows). The pass is a function of the state
+ *   <li><b>Echoes.</b> A pass changes layout, and layout calls back ({@link Reason#LAYOUT}). The pass is a function of the state
  *   its trigger changed and of a few layout facts, which the host digests
  *   ({@link Host#layoutInputsKey}); an echo whose facts are the ones the last pass saw would
  *   compute that pass's answer again, so it runs nothing.</li>
  *   <li><b>The grid.</b> A request with {@link ResizePolicy#NOW} pauses every pane's sizing from
  *   the moment it is made — so a layout that lands before the pass (the system keyboard resizing
  *   the window) reflows nothing — and resumes it once, after the layout of the last pass the
- *   transition booked. A {@link Transition} holds it until {@link #settle}, the way a slide, a
- *   divider drag or the status bar's fold do. Nobody pairs a pause with a resume by hand.</li>
+ *   transition booked. A {@link Transition} holds it until {@link #settle}, the way a slide
+ *   does. Nobody pairs a pause with a resume by hand.</li>
  * </ul>
  *
  * <p>Pure: everything with a window behind it goes through {@link Host}, so the counting is
@@ -45,16 +44,10 @@ public final class GeometryScheduler {
         INSETS,
         /** A watched view changed size: usually the layout a pass itself booked. */
         LAYOUT,
-        /** The terminal's rows or font changed: usually the reflow a pass itself released. */
-        METRICS,
         /** The wall is sliding between places and gives the content room ahead of settle. */
         PLACE_TRAVEL,
         /** The wall, or a keyboard swipe, came to rest. */
         PLACE_SETTLE,
-        /** A split's weights are being moved: a divider drag, a resize key, focus growth. */
-        DIVIDER,
-        /** The status bar is folding or unfolding. */
-        STATUS_FOLD,
         /** The app drawer let go of the stack it froze. */
         DRAWER,
         /** Styling or preferences were reloaded. */
@@ -64,7 +57,7 @@ public final class GeometryScheduler {
 
         /** A request that is usually the layout of an earlier pass coming back. */
         public boolean isEcho() {
-            return this == LAYOUT || this == METRICS;
+            return this == LAYOUT;
         }
     }
 
@@ -94,7 +87,7 @@ public final class GeometryScheduler {
 
         void removeCallbacks(@NonNull Runnable runnable);
 
-        /** One chrome geometry pass: one spec, one dock layout, one set of layout writes. */
+        /** One chrome geometry pass: one spec, one set of layout writes. */
         void runPass(@NonNull Reason reason);
 
         /** Pauses every pane's grid sizing; sizes arriving meanwhile are kept as pending. */
@@ -103,15 +96,9 @@ public final class GeometryScheduler {
         /** Resumes it: each pane sends its one size, anchored at the bottom edge. */
         void finishGridHold();
 
-        /** Holds the Linux display's screen size the same way. */
-        void beginDisplayHold();
-
-        void finishDisplayHold();
-
         /**
          * A digest of every layout fact the pass reads — the content root's size as the pass's
-         * own margin will leave it, the terminal's top, the font's line metrics, how many panes
-         * share the host. Equal digests mean the pass would compute the same answer.
+         * own margin will leave it, how many panes share the host. Equal digests mean the pass would compute the same answer.
          */
         long layoutInputsKey();
 
@@ -125,14 +112,10 @@ public final class GeometryScheduler {
      */
     public static final class Transition {
         @NonNull final Reason reason;
-        final boolean defersEchoes;
-        final boolean holdsDisplay;
         boolean settled;
 
-        Transition(@NonNull Reason reason, boolean defersEchoes, boolean holdsDisplay) {
+        Transition(@NonNull Reason reason) {
             this.reason = reason;
-            this.defersEchoes = defersEchoes;
-            this.holdsDisplay = holdsDisplay;
         }
     }
 
@@ -159,10 +142,7 @@ public final class GeometryScheduler {
     private int mBatchDepth;
 
     private boolean mHoldOpen;
-    private boolean mDisplayHoldOpen;
     private int mOpenTransitions;
-    private int mDeferringTransitions;
-    private boolean mEchoDeferred;
     private boolean mSettleCheckPosted;
 
     private boolean mHasPassKey;
@@ -245,11 +225,6 @@ public final class GeometryScheduler {
         if (reason.isEcho()) {
             // The running pass is the one being echoed.
             if (mInPass) return false;
-            // A fold reshapes the content every frame; its settle runs the one pass for all of it.
-            if (mDeferringTransitions > 0) {
-                mEchoDeferred = true;
-                return false;
-            }
             if (!mPassPending && mHasPassKey && mHost.layoutInputsKey() == mLastPassKey)
                 return false;
         }
@@ -324,30 +299,21 @@ public final class GeometryScheduler {
 
     // ------------------------------------------------------------------ transitions
 
-    /**
-     * Opens a transition: the grid is paused from now until {@link #settle}. With
-     * {@code defersEchoes} the layout it changes every frame books no pass until then; with
-     * {@code holdsDisplay} the Linux display keeps its screen size too.
-     */
+    /** Opens a transition: the grid is paused from now until {@link #settle}. */
     @NonNull
-    public Transition begin(@NonNull Reason reason, boolean defersEchoes, boolean holdsDisplay) {
-        Transition transition = new Transition(reason, defersEchoes, holdsDisplay);
+    public Transition begin(@NonNull Reason reason) {
+        Transition transition = new Transition(reason);
         if (mDisposed) {
             transition.settled = true;
             return transition;
         }
         mOpenTransitions++;
-        if (defersEchoes) mDeferringTransitions++;
         openHold();
-        if (holdsDisplay && !mDisplayHoldOpen) {
-            mDisplayHoldOpen = true;
-            mHost.beginDisplayHold();
-        }
         return transition;
     }
 
     /**
-     * Ends a transition. With {@code runPass}, or when it deferred echoes, one pass is booked
+     * Ends a transition. With {@code runPass} one pass is booked
      * behind the layout the transition ended on, so it reads that layout; the grid resumes after
      * the layout of the last pass booked, once nothing else holds it.
      */
@@ -355,15 +321,7 @@ public final class GeometryScheduler {
         if (transition == null || transition.settled || mDisposed) return;
         transition.settled = true;
         mOpenTransitions = Math.max(0, mOpenTransitions - 1);
-        boolean echoed = false;
-        if (transition.defersEchoes) {
-            mDeferringTransitions = Math.max(0, mDeferringTransitions - 1);
-            if (mDeferringTransitions == 0) {
-                echoed = mEchoDeferred;
-                mEchoDeferred = false;
-            }
-        }
-        if ((runPass || echoed) && accept(transition.reason, ResizePolicy.AT_SETTLE)) {
+        if (runPass && accept(transition.reason, ResizePolicy.AT_SETTLE)) {
             // The pass posts the check behind its own layout.
             if (!mInPass && mBatchDepth == 0) postSettlePass();
             return;
@@ -411,10 +369,6 @@ public final class GeometryScheduler {
             mHost.removeCallbacks(mBackstop);
             mHost.finishGridHold();
         }
-        if (mDisplayHoldOpen && mOpenTransitions == 0) {
-            mDisplayHoldOpen = false;
-            mHost.finishDisplayHold();
-        }
     }
 
     /**
@@ -436,10 +390,7 @@ public final class GeometryScheduler {
         mPassPending = false;
         mPendingReason = null;
         mHoldOpen = false;
-        mDisplayHoldOpen = false;
         mOpenTransitions = 0;
-        mDeferringTransitions = 0;
-        mEchoDeferred = false;
     }
 
     /** Whether a geometry transition (keyboard, dock lift, a pass) is open or its pass is still due. */

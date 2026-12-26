@@ -34,7 +34,9 @@ Confirmed by the developer 2026-12-16 after a four-round grill (board session
   Default **off** for everyone: a new key, so existing installs start off once. Lives in Edit mode › Workspace ›
   Shape (merged 4f40fdb776) and Settings, one setting (`terl_windows_fold_mode`; the old `terl_windows_fold_tabs` is no longer read).
 - On: always folded, keyboard up or down. One pane: no capsule. First split: two capsules.
-- The pane in front follows "Frame a single pane" (bare by default; feat/bare-single-window).
+- The pane in front follows "Frame a single pane" (bare by default; feat/bare-single-window). That is
+  every pane behind a capsule, split or alone in its window (2026-12-26): each is a full-width pane
+  of its own, and the ones behind wait at that same size, so changing capsules resizes nothing.
 - Capsules: one per pane, focused one lit; span the Dock's width (Floating: the card; Docked: 16 dp
   in); share it equally, shrink as panes come; below 48 dp each, "+n" shows and opens Overview.
 - Look: 28 dp tall, glyph + "number · name" as today; live glass when live blur is on; corner
@@ -45,6 +47,10 @@ Confirmed by the developer 2026-12-16 after a four-round grill (board session
   review, 2026-12-16): a folded Workspace keeps the capsules' room whatever is in front, Home
   included; a one-pane Workspace never reserves it. Its panes resize only when its own fold
   changes (first split, back to one pane). Code: `KeyboardFold.Reserve`, `FoldTabRow.reserve`.
+- Resting behind them (the developer, 2026-12-25): a shell opens with its last line above the
+  capsules. Scrolled back by no more lines than their room holds, it stays there while typing and
+  output go on (`TerminalView.followsOutput`), until a swipe up. From further back typing returns
+  it above them. The lines below show under the capsules on Docked and Floating, Live blur on or off.
 - Motion: first split, capsules fade in and rise from the Dock ~180 ms, once; back to one pane,
   they leave the same way.
 - Gestures: tap focuses; sideways swipe on the terminal moves one window as always; Dock swipes move

@@ -9,7 +9,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.EditText;
 
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -37,28 +36,9 @@ public class WidgetPanePagingTest {
         assertEquals(2, fixture.repository.pageCount());
         assertEquals(1, fixture.controller.currentPage());
         assertEquals(1, fixture.pane.currentPage());
-        fixture.controller.menuRemovePage();
+        assertTrue(fixture.controller.removePage(fixture.repository.pageIdAt(1)));
         assertEquals(1, fixture.repository.pageCount());
         assertEquals(0, fixture.controller.currentPage());
-    }
-
-    @Test public void aFrameReBoundToAnotherRunTurnsToThatRunsArrivalPage() {
-        Fixture fixture = new Fixture();
-        fixture.controller.menuAddPage();
-        fixture.controller.menuAddPage();
-        fixture.controller.menuAddPage();
-        assertEquals(4, fixture.repository.pageCount());
-        fixture.controller.setHomeRun(0, 1);
-        fixture.controller.setCurrentPage(1);
-        fixture.controller.setHomeRun(2, 3);
-        assertEquals("a run after the one shown arrives on its first page",
-            2, fixture.controller.currentPage());
-        assertEquals(2, fixture.pane.currentPage());
-        fixture.controller.setCurrentPage(3);
-        fixture.controller.setHomeRun(0, 1);
-        assertEquals("a run before it arrives on its last page", 1, fixture.controller.currentPage());
-        fixture.controller.setHomeRun(0, -1);
-        assertEquals("every page holds the page shown", 1, fixture.controller.currentPage());
     }
 
     @Test public void renderShowsOnlyTheCurrentPagesCellsAndLeavingHomeKeepsItsPage() {
@@ -381,7 +361,7 @@ public class WidgetPanePagingTest {
 
     @Test public void aTapOnAWidgetIsNotClaimedAndTwoTapsAreNoDoubleTap() {
         Fixture fixture = new Fixture();
-        fixture.pane.setExtraGestures(true, false);
+        fixture.pane.setDoubleTapWatched(true);
         View cell = widgetCell(fixture);
         int[] at = insideCell(fixture, cell, 0.5f, 0.5f);
         fixture.tap(at[0], at[1], 1000L);

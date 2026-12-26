@@ -12,7 +12,7 @@ import java.util.Locale;
 /**
  * Where a Float stands and how big it is (#421; spec "Layouts"): a {@link Box} in dp, measured
  * from the top-left of its place's {@link Room}, the area the place gives its panes less the
- * bands a Float keeps clear of (Android's bars, the cutout, the air the border hold uses; the
+ * bands a Float keeps clear of (Android's bars, the cutout, the air round the panes; the
  * control bar's room is never part of the area). A Float stands wholly in its room, at least
  * {@link #MIN_WIDTH_DP} by {@link #MIN_HEIGHT_DP} unless the room itself is smaller.
  *
@@ -34,6 +34,9 @@ public final class FloatGeometry {
     static final float NEW_HEIGHT_SHARE = 0.5f;
     static final float NEW_MAX_WIDTH_DP = 560f;
     static final float NEW_MAX_HEIGHT_DP = 480f;
+    /** How far a Float opened under cards reaches up over their foot, and stays from the room's, in dp. */
+    static final float UNDER_OVERLAP_DP = 40f;
+    static final float UNDER_FOOT_DP = 16f;
     /** Two corners nearer than this, in dp, stand on the same spot. */
     private static final float SAME_SPOT_DP = 0.5f;
 
@@ -170,6 +173,19 @@ public final class FloatGeometry {
             }
         }
         return clamp(new Box(left, top, width, height), room);
+    }
+
+    /**
+     * Where a Float opens under cards that fill the upper {@code share} of {@code room}: a new
+     * Float's size, at the room's end side and over the cards' foot, so it reads as floating and
+     * leaves them legible.
+     */
+    @NonNull
+    public static Box under(@NonNull Room room, float share) {
+        Box opened = newFloat(room, java.util.Collections.<Box>emptyList());
+        float top = Math.max(0f, room.height * share - UNDER_OVERLAP_DP);
+        float height = Math.min(opened.height, room.height - top - UNDER_FOOT_DP);
+        return clamp(new Box(room.width - opened.width, top, opened.width, height), room);
     }
 
     /**

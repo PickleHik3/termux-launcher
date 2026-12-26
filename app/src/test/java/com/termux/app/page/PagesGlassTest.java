@@ -62,12 +62,6 @@ public class PagesGlassTest {
     }
 
     @Test
-    public void putRegistersThePagesEntry() {
-        pages.put(1, new GlassPage("w", view));
-        assertNotNull(glass.entry("w"));
-    }
-
-    @Test
     public void leavingTheFrontKeepsTheEntry() {
         pages.put(1, new GlassPage("w", view));
         pages.landed(1, PageKind.ASSISTANT);
@@ -76,13 +70,6 @@ public class PagesGlassTest {
         pages.landed(2, PageKind.ASSISTANT);
         pages.applyFront();
         assertNotNull(glass.entry("w"));
-    }
-
-    @Test
-    public void removeUnregisters() {
-        pages.put(1, new GlassPage("w", view));
-        pages.remove(1);
-        assertNull(glass.entry("w"));
     }
 
     @Test

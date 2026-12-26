@@ -55,11 +55,11 @@ and response shapes, rate limits, and error codes; this page is the runtime and 
 | Runs on | CPU or GPU | CPU or GPU (OpenCL) |
 
 Speech (`/v1/audio/transcriptions`, `/v1/audio/speech`) runs outside these two runners. It
-transcribes with the speech model voice input uses (Whisper ACFT or Parakeet, both on LiteRT) and
+transcribes with the speech model dictation uses (Whisper ACFT or Parakeet, both on LiteRT) and
 speaks with the voice model (KittenTTS nano 0.8). Both run on the CPU in the `:tai_runtime`
 process, load on demand beside the chat model, and are never queued behind a chat generation.
 Their request fields, the `tai transcribe` and `tai speak` commands and Read aloud are described in
-[Voice input](Voice_Input.md) and [Text to speech](Text_To_Speech.md).
+[Dictation](Voice_Input.md) and [Text to speech](Text_To_Speech.md).
 
 Image generation (`/v1/ai/images/generations`, `tai image`) is a third MNN use, see
 [MNN diffusion backend](#mnn-diffusion-backend-text-to-image).
@@ -336,7 +336,7 @@ with `capability_not_supported`.
 
 The runner passes audio bytes to LiteRT-LM, and the model answers whatever the prompt asks about
 the audio. For plain speech to text, `/v1/audio/transcriptions` is faster and needs no chat model;
-see [Voice input](Voice_Input.md#the-api-v1audiotranscriptions).
+see [Dictation](Voice_Input.md#the-api-v1audiotranscriptions).
 
 ### MobileActions
 <!-- asked: How do I use MobileActions tool calls? | MobileActions does not run shell commands | MobileActions tool calls -->

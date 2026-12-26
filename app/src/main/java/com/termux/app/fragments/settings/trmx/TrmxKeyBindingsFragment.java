@@ -23,6 +23,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.leader.Leader;
+import com.termux.app.leader.LeaderChord;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.CommandPaletteCaptureModel;
 import com.termux.app.terminal.TerminalBindingConfigWriter;
@@ -77,6 +78,7 @@ public final class TrmxKeyBindingsFragment extends PreferenceFragmentCompat {
         screen.removeAll();
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         Leader leader = resolver.leader();
+        String trmxKey = context.getString(R.string.settings_keys_leader_choice_trmx);
         for (ActionBindings.Row row : ActionBindings.rows(actions(context),
                 resolver.holdersByStoredStroke())) {
             Preference preference = new Preference(context);
@@ -86,10 +88,11 @@ public final class TrmxKeyBindingsFragment extends PreferenceFragmentCompat {
             TerminalKeyBindingResolver.DroppedDefault dropped =
                 row.stroke() == null ? resolver.droppedDefault(row.action.tool) : null;
             preference.setSummary(row.stroke() != null
-                ? ActionBindings.display(leader, row.stroke())
+                ? ActionBindings.display(leader, row.stroke(), trmxKey)
                 : dropped != null
                     ? context.getString(R.string.trmx_settings_bindings_dropped,
-                        ActionBindings.display(leader, dropped.stored), dropped.reason)
+                        ActionBindings.display(leader, dropped.stored, trmxKey),
+                        LeaderChord.words(context, dropped.reason))
                     : context.getString(R.string.trmx_settings_bindings_not_bound));
             preference.setOnPreferenceClickListener(clicked -> {
                 capture(preference, row.action);
@@ -110,7 +113,8 @@ public final class TrmxKeyBindingsFragment extends PreferenceFragmentCompat {
         Leader leader = TerminalKeyBindingResolver.getInstance().leader();
         TextView message = new TextView(context);
         message.setText(context.getString(R.string.trmx_settings_bindings_press,
-            ActionBindings.leaderName(leader)));
+            ActionBindings.leaderName(leader,
+                context.getString(R.string.settings_keys_leader_choice_trmx))));
         message.setPadding(dp(context, 24), dp(context, 8), dp(context, 24), dp(context, 8));
         MaterialButton shift = new MaterialButton(context, null,
             com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -186,12 +190,13 @@ public final class TrmxKeyBindingsFragment extends PreferenceFragmentCompat {
         Leader leader = resolver.leader();
         ActionBindings.Decision decision = ActionBindings.decide(leader, stored, action.tool,
             resolver.holdersByStoredStroke(), resolver.holdersByTypedStroke());
-        String chord = ActionBindings.display(leader, stored);
+        String chord = ActionBindings.display(leader, stored,
+            context.getString(R.string.settings_keys_leader_choice_trmx));
         pending[0] = null;
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(View.GONE);
         switch (decision.kind) {
             case REFUSED:
-                message.setText(decision.reason);
+                message.setText(LeaderChord.words(context, decision.reason));
                 break;
             case UNCHANGED:
                 dialog.dismiss();
@@ -227,7 +232,8 @@ public final class TrmxKeyBindingsFragment extends PreferenceFragmentCompat {
         }
         // The hint card reads the table the write just reloaded, so it shows the change at once.
         AppNotice.success(context, context.getString(R.string.trmx_settings_bindings_saved,
-            action.title, ActionBindings.display(TerminalKeyBindingResolver.getInstance().leader(), stored)));
+            action.title, ActionBindings.display(TerminalKeyBindingResolver.getInstance().leader(), stored,
+                context.getString(R.string.settings_keys_leader_choice_trmx))));
         build();
         return true;
     }

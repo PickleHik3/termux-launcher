@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Linux apps list's selection bar: what is selected, and what to do with it. The close
+     glyph and the count stand in the columns of the rows' icons and names above. -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/linux_apps_selection_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/settings_gutter"
+    android:layout_marginEnd="@dimen/settings_gutter"
+    android:layout_marginBottom="@dimen/settings_gutter"
+    android:clickable="true"
+    android:focusable="false"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
+    app:cardCornerRadius="28dp"
+    app:cardElevation="3dp"
+    app:strokeWidth="0dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/settings_space_xs"
+        android:paddingEnd="@dimen/settings_gutter">
+
+        <ImageButton
+            android:id="@+id/linux_apps_selection_close"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/settings_x11_apps_selection_end"
+            android:src="@drawable/ic_symbol_close"
+            app:tint="?attr/colorOnSurface" />
+
+        <TextView
+            android:id="@+id/linux_apps_selection_count"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/settings_space_xs"
+            android:layout_weight="1"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            android:textColor="?attr/colorOnSurface" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/linux_apps_selection_show"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_x11_apps_selection_show" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/linux_apps_selection_hide"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/settings_space_s"
+            android:text="@string/settings_x11_apps_selection_hide" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

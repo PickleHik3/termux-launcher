@@ -43,23 +43,11 @@ public class AppDrawerCategoryLandscapeMetricsTest {
     }
 
     @Test
-    public void portraitKeepsTheMockGrid() {
-        assertEquals(2, portrait().columns);
-    }
-
-    @Test
     public void landscapeUsesMoreColumnsThanPortrait() {
         AppDrawerCategoryGridMetrics metrics = landscape();
         assertTrue("columns=" + metrics.columns, metrics.columns > portrait().columns);
         assertTrue("columns=" + metrics.columns,
             metrics.columns <= AppDrawerCategoryGridMetrics.HEIGHT_FIT_MAX_COLUMNS);
-    }
-
-    /** A wide, not short body adds columns once a card would pass MAX_TILE_DP (1200dp: 380dp). */
-    @Test
-    public void aTallWideBodyAddsColumnsInsteadOfWideCards() {
-        assertEquals(5, AppDrawerCategoryGridMetrics.resolve(1200f, 600f, 1f, 20f, 16f, 24f,
-            CACHE_BYTES).columns);
     }
 
     /** The clipped-bottom-row complaint: a tile has to leave the next row reachable. */

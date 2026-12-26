@@ -2,7 +2,6 @@ package com.termux.app.surfaces;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -156,25 +155,6 @@ public class MistLightGlassTest {
         SurfacePresets.followGlassTheme(preferences, true);
         assertEquals(35, opacity());
         assertEquals("frost", matchedId());
-    }
-
-    /** A hand-tuned look, and the stored Custom copy, keep what the user set when the glass turns. */
-    @Test
-    public void customKeepsItsOpacityWhenTheGlassTurns() {
-        SurfacePresets.apply(preferences, mist(false));
-        SurfacePresets.saveCustom(preferences);
-        String savedBefore = preferences.getSurfaceCustomPreset();
-        GlobalGlass.write(preferences, SurfaceProperty.OPACITY, 50);
-        assertEquals(null, matchedId());
-
-        assertTrue(SurfacePresets.followGlassTheme(preferences, true));
-        assertEquals("Custom's 50 stays", 50, opacity());
-        assertEquals(null, matchedId());
-        assertEquals("the stored Custom copy is not rewritten", savedBefore,
-            preferences.getSurfaceCustomPreset());
-        SurfacePresets.Preset saved = SurfacePresets.custom(preferences);
-        assertNotNull(saved);
-        assertEquals(60, saved.values.get(OPACITY_KEY));
     }
 
     /** The other Looks are the same on either glass, so a flip leaves them where they are. */

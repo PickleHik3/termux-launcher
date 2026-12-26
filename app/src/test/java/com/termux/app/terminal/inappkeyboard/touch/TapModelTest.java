@@ -258,17 +258,6 @@ public class TapModelTest {
         assertEquals(1, model.resolve(g, 1, 1.05f, 0.5f));
     }
 
-    @Test
-    public void roundTripsThroughItsArrays() {
-        TapGeometry g = grid();
-        TapModel model = new TapModel(g.keyCount);
-        teach(model, g, 2, -0.1f, 0.05f, 30);
-        TapModel copy = new TapModel(model.counts(), model.sumX(), model.sumY());
-        assertEquals(model.biasX(g, 2), copy.biasX(g, 2), 0f);
-        assertEquals(model.biasY(g, 2), copy.biasY(g, 2), 0f);
-        assertEquals(model.totalTaps(), copy.totalTaps(), 0f);
-    }
-
     /** {@link #spaceGrid()} with every row {@code factor} times as tall: the same key structure. */
     static TapGeometry spaceGridRowsScaled(float factor) {
         TapGeometry s = spaceGrid();

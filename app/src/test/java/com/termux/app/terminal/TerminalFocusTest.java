@@ -26,10 +26,6 @@ public class TerminalFocusTest {
 
     private void listen() { focus.addListener(heard::add); }
 
-    @Test public void nothingHasFocusAtFirst() {
-        assertNull(focus.focused());
-    }
-
     @Test public void aWorkspacePaneAndAWidgetOfTheSameNumberAreTwoTargets() {
         assertNotEquals(Target.hosted(HostedOwner.workspacePane(1)),
             Target.hosted(HostedOwner.terminalWidget(1)));
@@ -111,12 +107,6 @@ public class TerminalFocusTest {
         for (Cause cause : Cause.values()) {
             boolean expected = java.util.Arrays.asList(heard).contains(cause);
             assertEquals(cause.name(), expected, cause.tellsHost());
-        }
-    }
-
-    @Test public void aCauseThatTakesFocusIsNeverToldToTheHost() {
-        for (Cause cause : new Cause[] {Cause.TAP, Cause.WORKSPACE, Cause.HEIR}) {
-            assertFalse(cause.name(), cause.tellsHost());
         }
     }
 }

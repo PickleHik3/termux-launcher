@@ -2,11 +2,13 @@
 <resources>
     <string name="tips_full_screen">Full screen · slide up from the bottom for the bar</string>
     <string name="tips_navigation">Drag to move around · hold a window to move it</string>
-    <string name="tips_bar_hold">Hold the bar to see everything that is open.</string>
+    <string name="tips_home_app">Your Home button opens another launcher.</string>
+    <string name="tips_home_app_action">Choose home app</string>
+    <string name="tips_button_hold">Hold a Dock button to see what it does.</string>
     <string name="tips_mark_slide">Slide along the marks to go from one to the next.</string>
     <string name="tips_home_hold">Hold empty Home for its menu: edit Home, add a widget, change the wallpaper or open a floating terminal.</string>
     <string name="tips_dismiss">Dismiss tip</string>
     <string name="tips_settings_title">Tips</string>
-    <string name="tips_settings_summary">Show the hints on Home again</string>
-    <string name="tips_settings_done">The hints will show on Home again</string>
+    <string name="tips_settings_summary">Show the hints on Home and the Dock again</string>
+    <string name="tips_settings_done">The hints will show again</string>
 </resources>

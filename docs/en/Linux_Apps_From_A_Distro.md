@@ -25,26 +25,29 @@ browser (none is built for it), and the window manager is `pkg install openbox`.
 
 **Settings → Workspace → Set up Linux apps** opens a short guide, one choice to a screen, with
 a line of numbered steps along the top and **Back** and **Next** along the bottom. The row says
-"Not set up yet" until the setup has run, and afterwards what you set up ("Debian with a browser
-and a file manager").
+"Not set up yet" until the setup has run, and afterwards what you set up ("Debian with Firefox ESR,
+PCManFM").
 
 1. **Source.** **Termux's own apps** install in a minute or two and offer a smaller choice of apps.
    **A full Linux** takes longer and runs far more apps. Choosing Termux's own apps skips the next
    step.
 2. **Pick a Linux.** Debian, Ubuntu or Arch Linux, Debian if you are not sure. On arm64 phones the setup installs Arch from the `menci/archlinuxarm` image, because the Docker `archlinux` image is amd64-only.
-3. **Starter apps.** Tick a browser and a file manager; each says which app you will get.
+3. **Starter apps.** Tick a browser, a file manager, a text editor, an image viewer or a PDF viewer.
+   Each says which app you will get, or where to get one this source does not have. A desktop is
+   optional. For Termux's own apps a line above **Back** and **Next** says about how much your picks
+   download and how much space they add, leaving out what is already installed.
 4. **Install.** For a full Linux, type a username and a password for your account inside it first.
    **Install** opens the **Installing** screen, which shows each step, how much is downloaded and
    a log of what happens. You can leave it while it runs: a notification shows the step and opens
    the screen again, and the step's button reads **See progress** until it ends.
-5. **Graphics.** Optional: choose how apps draw, or **Skip**.
+5. **Graphics.** Optional: run the graphics benchmark to find the smoothest way to draw on this phone, or **Skip**.
 
 For a full Linux, the setup installs it if you have none and makes your account with the username
 and password you typed. The password is used for that run only and never stored, and the
 Installing screen hides it. The username is kept so the launcher knows which account your apps
 belong to, which is what lets a tap on a Linux app open as you. The same run adds the fonts a fresh
-Linux does not ship, adds its graphics support, installs the apps you ticked, and then the graphics
-packages for this phone.
+Linux does not ship, adds its graphics support, and installs the apps you ticked. Drivers for your
+phone's graphics chip come with the graphics benchmark.
 
 The last step of the guide, **Graphics**, opens **Graphics acceleration**: a page where you run
 the graphics benchmark, see how each way of drawing did on this phone, and pick the one Linux apps
@@ -91,7 +94,7 @@ start.
 <!-- asked: how do I hide a Linux app I do not use from the drawer | I tapped the cog in the app window but it did not open settings | hide linux app -->
 
 A distro installs menu entries for helpers and viewers you may never open by hand.
-**Settings → Workspace → Each app** lists the Linux apps it found; hide one
+**Settings → Workspace → Per app** lists the Linux apps it found; hide one
 and it leaves the drawer. It is one app at a time, not a whole distro, and it holds across
 restarts. Your Android apps are not in this list. To reach one app's settings from its window, tap
 the pill at the right of its title bar, then the cog: Settings opens on that app's page. The

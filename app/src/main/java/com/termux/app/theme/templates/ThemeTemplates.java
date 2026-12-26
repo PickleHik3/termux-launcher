@@ -111,25 +111,6 @@ public final class ThemeTemplates {
     }
 
     /**
-     * The one way to publish a palette: export {@code material-colors.properties} / {@code .sh} and
-     * run a template pass over the same values, off the caller's thread.
-     *
-     * <p>The pass is claimed here, synchronously, so it is ordered by when the palette was built
-     * rather than by when the background thread got to it — a burst of refreshes then leaves the
-     * newest one to finish and the rest to stop between templates.
-     */
-    public static void exportPaletteAndRunPassAsync(@NonNull Context context,
-                                                    @NonNull Properties palette) {
-        exportPaletteAndRunPassAsync(context, PaletteSet.of(palette));
-    }
-
-    /** As {@link #exportPaletteAndRunPassAsync(Context, Properties)}, with both modes derived. */
-    public static void exportPaletteAndRunPassAsync(@NonNull Context context,
-                                                    @NonNull PaletteSet palettes) {
-        exportPaletteAndRunPassAsync(context, () -> palettes, null);
-    }
-
-    /**
      * As {@link #exportPaletteAndRunPassAsync(Context, PaletteSet)}, for a caller whose palettes can
      * only be derived off the UI thread. {@code paletteSource} runs on the background thread and may
      * return {@code null} to call the whole thing off; it must not touch theme attributes or
@@ -190,8 +171,14 @@ public final class ThemeTemplates {
                     Logger.logWarn(LOG_TAG, "No exported palette to render templates from yet");
                     return;
                 }
-                applier.apply(PaletteSet.of(palette, exportedPalette(DARK_PALETTE_FILE_PATH),
-                    exportedPalette(LIGHT_PALETTE_FILE_PATH)), enabled, pass);
+                // A scheme is one palette for both modes; the mode files on disk are then left over
+                // from the last wallpaper pass.
+                TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(application);
+                boolean wallpaper = preferences == null || preferences.isTerminalDynamicColorsEnabled();
+                applier.apply(wallpaper
+                    ? PaletteSet.of(palette, exportedPalette(DARK_PALETTE_FILE_PATH),
+                        exportedPalette(LIGHT_PALETTE_FILE_PATH))
+                    : PaletteSet.of(palette), enabled, pass);
             } catch (Exception e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Error applying theme templates", e);
             }

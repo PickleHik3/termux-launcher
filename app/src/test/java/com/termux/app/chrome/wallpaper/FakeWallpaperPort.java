@@ -109,6 +109,21 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
         return null;
     }
 
+    @Override public boolean showPhone() {
+        step();
+        if (failShow) return false;
+        onScreen = "phone's";
+        return true;
+    }
+
+    @Override public String commitPhone() {
+        step();
+        if (commitError != null) return commitError;
+        onScreen = "phone's";
+        homeSets++;
+        return null;
+    }
+
     @Override public boolean keepOriginal(File originalFile) {
         step();
         if (failKeepOriginal) return false;

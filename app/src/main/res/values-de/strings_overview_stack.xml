@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overview_stack_home">Home</string>
+    <string name="overview_stack_home_page">Seite %1$d</string>
+    <string name="overview_stack_remove_page">%1$s entfernen?</string>
+    <string name="overview_stack_remove_page_message">Ihre Apps, Widgets und schwebenden Fenster werden auch entfernt.</string>
+    <plurals name="overview_saved_windows">
+        <item quantity="one">%d Fenster</item>
+        <item quantity="other">%d Fenster</item>
+    </plurals>
+    <string name="overview_stack_workspace">Workspace %1$d</string>
+    <string name="overview_stack_workspace_named">Workspace %1$d · %2$s</string>
+    <string name="overview_stack_new_workspace">Neuer Workspace</string>
+    <string name="overview_stack_drop_here">Ziehe ein Fenster hierher</string>
+    <string name="overview_stack_saved_empty">Keine gespeicherten Workspaces</string>
+    <string name="overview_stack_go_to">Zu %1$s gehen</string>
+    <string name="overview_stack_card">%1$s in %2$s</string>
+    <string name="overview_stack_close">Schließen</string>
+    <string name="overview_stack_close_workspace">%1$s schließen?</string>
+    <string name="overview_stack_close_workspace_message">Seine Fenster schließen, und was darin läuft, endet.</string>
+    <string name="overview_stack_awake">Hält das Telefon wach</string>
+    <string name="overview_stack_trash_description">Zum Schließen hier loslassen</string>
+    <string name="overview_stack_move_to">Zu %1$s verschieben</string>
+    <string name="display_place_name">Display</string>
+    <string name="display_place_empty">Öffne eine Linux-App</string>
+    <string name="overview_place_ai_page">KI-Seite hinzufügen</string>
+    <string name="overview_place_display">Display hinzufügen</string>
+    <string name="overview_ai_page_hide">Ausblenden</string>
+</resources>

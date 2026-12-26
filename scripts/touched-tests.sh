@@ -7,10 +7,13 @@
 #   gradle-slot :app:testDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
 #
 # A package with more than PACK picked classes (default 8) is named whole; a changed class named
-# by more than HUB test files (default 25) is skipped with a note on stderr. Prints nothing and exits 3 when
-# the diff touches no Java under a module's src/main or src/test.
+# by more than HUB test files (default 30) is skipped with a note on stderr. When there is
+# nothing to run it exits 3 and prints a filter no test matches: with none, Gradle would run the
+# whole suite.
 set -euo pipefail
-base="${1:?usage: scripts/touched-tests.sh <base-ref>}"
+nothing() { echo "touched-tests: ${1:-no test names a changed class}" >&2; echo "--tests no.touched.tests"; exit 3; }
+base="${1:-}"
+[ -n "$base" ] || nothing "usage: scripts/touched-tests.sh <base-ref>"
 pack="${PACK:-8}"
 cd "$(git rev-parse --show-toplevel)"
 
@@ -26,7 +29,7 @@ for f in "${changed[@]}"; do
 done
 # A class half the suite names (an activity, a shared store) would pick everything: past HUB
 # test files it is left to the full suite, and named on stderr.
-hub="${HUB:-25}"
+hub="${HUB:-30}"
 if [ "${#names[@]}" -gt 0 ]; then
     while IFS= read -r name; do
         mapfile -t hits < <(grep -rlE --include='*.java' "\\b$name\\b" -- */src/test/java 2>/dev/null || true)
@@ -37,7 +40,7 @@ if [ "${#names[@]}" -gt 0 ]; then
         for f in "${hits[@]}"; do tests["$f"]=1; done
     done < <(printf '%s\n' "${names[@]}" | sort -u)
 fi
-[ "${#tests[@]}" -gt 0 ] || exit 3
+[ "${#tests[@]}" -gt 0 ] || nothing
 
 classes=()
 for f in "${!tests[@]}"; do
@@ -45,7 +48,7 @@ for f in "${!tests[@]}"; do
     grep -q '@Test' "$f" || continue
     c="${f#*/src/test/java/}"; c="${c%.java}"; classes+=("${c//\//.}")
 done
-[ "${#classes[@]}" -gt 0 ] || exit 3
+[ "${#classes[@]}" -gt 0 ] || nothing
 # A package with more than PACK picked classes is named whole, unless it is shallow (a filter
 # such as com.termux.app.* would also match every package under it).
 mapfile -t classes < <(printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '

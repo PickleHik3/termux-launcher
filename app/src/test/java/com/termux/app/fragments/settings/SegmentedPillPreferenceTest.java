@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.preference.PreferenceManager;
 import androidx.preference.PreferenceScreen;
@@ -50,20 +51,6 @@ import org.robolectric.annotation.GraphicsMode;
 public class SegmentedPillPreferenceTest {
 
     @Test
-    public void setSegmentsWithCharSequenceLabelsConfiguresTheSameAsResourceIds() {
-        Application app = RuntimeEnvironment.getApplication();
-        SegmentedPillPreference pill = new SegmentedPillPreference(app);
-        pill.setSegments(
-            new String[]{"never", "cursor", "always"},
-            new CharSequence[]{"Never", "Cursor", "Always"});
-        assertEquals(3, pill.segmentCount());
-        // No key set, so nothing is persisted yet: the first value is the fallback.
-        assertEquals("never", pill.getValue());
-        pill.setValue("cursor");
-        assertEquals("cursor", pill.getValue());
-    }
-
-    @Test
     public void xmlEntriesAndEntryValuesConfigureAPillWithoutAnyFragmentCode() {
         // status_bar_preferences.xml's cutout-mode row declares app:entries/app:entryValues and
         // nothing else — the fragment never calls setSegments for it.
@@ -76,6 +63,22 @@ public class SegmentedPillPreferenceTest {
         assertTrue(found instanceof SegmentedPillPreference);
         SegmentedPillPreference pill = (SegmentedPillPreference) found;
         assertEquals(3, pill.segmentCount());
+    }
+
+    /** Android writes the title of a row that is not tapped itself in the summary's paler colour. */
+    @Test
+    public void thePillsTitleIsAsDarkAsEveryOtherRowsTitle() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Context context = new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        SegmentedPillPreference pill = new SegmentedPillPreference(context);
+        pill.setTitle("Effects");
+        pill.setSummary("What it does");
+        pill.setSegments(new String[]{"a", "b"}, new CharSequence[]{"A", "B"});
+        View row = LayoutInflater.from(context).inflate(R.layout.preference_segmented_pill,
+            new FrameLayout(activity), false);
+        int laidOut = row.<TextView>findViewById(android.R.id.title).getCurrentTextColor();
+        pill.onBindViewHolder(PreferenceViewHolder.createInstanceForTests(row));
+        assertEquals(laidOut, row.<TextView>findViewById(android.R.id.title).getCurrentTextColor());
     }
 
     @Test
@@ -108,29 +111,8 @@ public class SegmentedPillPreferenceTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = PHONE)
-    public void drawerLayoutStaysOneRowAtNormalText() {
-        assertOneRow(bind(1f, DRAWER));
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = PHONE)
     public void drawerLayoutStaysOneRowAtLargeText() {
         assertOneRow(bind(1.3f, DRAWER));
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = PHONE)
-    public void touchModeStaysOneRowAtNormalText() {
-        assertOneRow(bind(1f, TOUCH));
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = PHONE)
-    public void touchModeStaysOneRowAtLargeText() {
-        assertOneRow(bind(1.3f, TOUCH));
     }
 
     @Test

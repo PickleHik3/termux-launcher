@@ -292,6 +292,29 @@ public class AppDrawerCapsuleViewTest {
         assertEquals("and keeps it whole", pill.getWidth(), drawn.width(), 0f);
     }
 
+    /**
+     * With the capsule on top the list ends over the keyboard, and only once that has arrived: cut
+     * short as the drawer opened, its lower rows were gone before the keys came (pong, 12-24).
+     */
+    @Test public void underACapsuleOnTopTheListKeepsItsHeightWhileTheKeyboardComes() {
+        content.setSearchAtBottom(false);
+        settle();
+        layout();
+        int whole = listBottom();
+        content.setKeyboardTopPx(420, true);
+        settle();
+        layout();
+        assertEquals("on its way", whole, listBottom());
+        content.setKeyboardTopPx(420, false);
+        settle();
+        layout();
+        assertTrue("there: " + listBottom(), listBottom() <= 420);
+    }
+
+    private int listBottom() {
+        return ((android.view.View) org.robolectric.util.ReflectionHelpers.getField(content, "mGrid")).getBottom();
+    }
+
     /** Folded, a tap on the pill opens it and asks for the keyboard; a query keeps it whole. */
     @Test public void aTapOnTheFoldedPillOpensItAndAQueryKeepsItWhole() {
         AppDrawerSearchPillView pill = content.getSearchPill();

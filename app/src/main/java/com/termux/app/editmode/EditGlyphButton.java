@@ -87,19 +87,6 @@ final class EditGlyphButton extends FrameLayout {
     /** The share of the button's side a rounded square's corner takes (the preview buttons'). */
     static final float SQUARE_CORNER_SHARE = 11f / 34f;
 
-    /** Shows {@code glyph}, for a button whose glyph says its state; the same glyph again changes nothing. */
-    void glyph(@DrawableRes int glyph) {
-        if (glyph == mGlyphRes) return;
-        mGlyphRes = glyph;
-        mGlyph.setImageResource(glyph);
-    }
-
-    /** The glyph shown now, for tests. */
-    @DrawableRes
-    int glyphRes() {
-        return mGlyphRes;
-    }
-
     /** A rounded square instead of a circle: the preview buttons beside the miniature. */
     void square() {
         mDisc.setShape(GradientDrawable.RECTANGLE);
@@ -121,27 +108,6 @@ final class EditGlyphButton extends FrameLayout {
         return mFace;
     }
 
-    /** Whether the face is the rounded square, not the circle. */
-    boolean isSquare() {
-        return mDisc.getShape() == GradientDrawable.RECTANGLE;
-    }
-
-    /**
-     * Re-dresses the face: its colours and, {@code square} or not, its shape. The state it shows
-     * (dim, ring, fill) is the caller's to set again.
-     */
-    void dress(int ink, int accent, int onAccent, boolean square) {
-        mInk = ink;
-        mAccent = accent;
-        mOnAccent = onAccent;
-        mFace = (ink & 0x00FFFFFF) | (0x24 << 24);
-        if (square) {
-            square();
-        } else {
-            mDisc.setShape(GradientDrawable.OVAL);
-        }
-    }
-
     /** The plain look: the ink's faint fill; {@code enabled} false dims it. */
     void dim(boolean enabled) {
         mDisc.setColor(mFace);
@@ -150,6 +116,16 @@ final class EditGlyphButton extends FrameLayout {
         mGlyph.setColorFilter(mInk);
         setEnabled(enabled);
         setAlpha(enabled ? 1f : 0.38f);
+    }
+
+    /** Something is held over it that letting go hands it: filled with {@code fill}, the glyph in {@code ink}. */
+    void hot(int fill, int ink) {
+        mDisc.setColor(fill);
+        mShownFill = fill;
+        mDisc.setStroke(0, 0);
+        mGlyph.setColorFilter(ink);
+        setEnabled(true);
+        setAlpha(1f);
     }
 
     /** An empty ring: nothing to do yet. */
@@ -170,6 +146,48 @@ final class EditGlyphButton extends FrameLayout {
         mGlyph.setColorFilter(mOnAccent);
         setEnabled(true);
         setAlpha(1f);
+    }
+
+    /** The most dots shown at once: with more places they slide past the lit one. */
+    private static final int DOTS_MAX = 5;
+    private static final float DOT_DP = 3f;
+    private static final float DOT_GAP_DP = 3f;
+    /** From the face's bottom edge to the dots' middle, and how far the glyph rises off them. */
+    private static final float DOTS_RISE_DP = 6f;
+    private static final float DOTS_GLYPH_LIFT_DP = 2.5f;
+    private int mDots;
+    private int mDotAt;
+    @NonNull private final android.graphics.Paint mDotPaint =
+        new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+    /** {@code count} dots under the glyph, the one at {@code at} lit; none for 0. */
+    void dots(int count, int at) {
+        int shown = Math.max(0, count);
+        if (shown == mDots && at == mDotAt) return;
+        mDots = shown;
+        mDotAt = at;
+        mGlyph.setPadding(px(8), px(8) - (shown > 0 ? Math.round(DOTS_GLYPH_LIFT_DP * mDensity) : 0),
+            px(8), px(8) + (shown > 0 ? Math.round(DOTS_GLYPH_LIFT_DP * mDensity) : 0));
+        invalidate();
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (mDots == 0) return;
+        int shown = Math.min(DOTS_MAX, mDots);
+        int first = Math.max(0, Math.min(mDots - shown, mDotAt - shown / 2));
+        float radius = DOT_DP * mDensity / 2f;
+        float pitch = (DOT_DP + DOT_GAP_DP) * mDensity;
+        float y = mGlyph.getBottom() - DOTS_RISE_DP * mDensity;
+        float middle = (mGlyph.getLeft() + mGlyph.getRight()) / 2f;
+        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        for (int i = 0; i < shown; i++) {
+            float off = (i - (shown - 1) / 2f) * pitch;
+            boolean lit = first + i == mDotAt;
+            mDotPaint.setColor(lit ? mOnAccent : (mOnAccent & 0x00FFFFFF) | (0x66 << 24));
+            canvas.drawCircle(middle + (rtl ? -off : off), y, radius, mDotPaint);
+        }
     }
 
     /** The badge's count; 0 or less hides it. */

@@ -1,12 +1,13 @@
 name: Unit tests
 
-# The whole unit suite on v2-redesign, nightly and on demand, not on every push (a 20-minute suite
-# per push came to ~9 runner hours a day, and GitHub then turned Actions off here). The nightly start
-# is main's nightly_unit_tests.yml: GitHub runs schedules only from the default branch. It skips a
-# night whose v2-redesign head was already tested. scripts/merge-gated.sh runs only the contract
-# tests and the patterns a merge names, so this is what notices two merges that pass alone and fail
-# together. scripts/unit-tests-status.sh reads the result back for merge-gated.sh and
-# cut-prerelease.sh. dev and pre run the same suite inside debug_build.yml.
+# The whole unit suite, then Android lint, on v2-redesign, nightly and on demand, not on every
+# push (a 20-minute suite per push came to ~9 runner hours a day, and GitHub then turned Actions
+# off here). The nightly start is main's nightly_unit_tests.yml: GitHub runs schedules only from
+# the default branch. It skips a night whose v2-redesign head was already tested.
+# scripts/merge-gated.sh runs only the contract tests and the patterns a merge names, so this is
+# what notices two merges that pass alone and fail together. scripts/unit-tests-status.sh reads
+# the result back for merge-gated.sh and cut-prerelease.sh. dev and pre run the same suite inside
+# debug_build.yml.
 on:
   workflow_dispatch:
 
@@ -72,6 +73,23 @@ jobs:
         env:
           GRADLE_MAX_ATTEMPTS: "1"
         run: ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon testDebugUnitTest --continue
+
+      # A red test must not hide a lint error, or the other way round: each says its own.
+      - name: Run Android lint
+        if: ${{ !cancelled() }}
+        shell: bash {0}
+        env:
+          GRADLE_MAX_ATTEMPTS: "1"
+        run: |
+          ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon :app:lintDebug
+          code=$?
+          report=app/build/reports/lint-results-debug.txt
+          if [ "$code" != 0 ] && [ -s "$report" ]; then
+            { echo 'Android lint failed:'; echo '```'; head -c 20000 "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$code" != 0 ]; then
+            echo "Android lint did not run: this step's log says why." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$code"
 
       - name: Summarise
         if: always()

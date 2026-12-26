@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pane_controls_edit_widgets">Widgets bearbeiten</string>
+    <string name="pane_controls_add_page">Seite hinzufügen</string>
+    <string name="app_drawer_corner_edit">Bearbeiten</string>
+    <string name="app_drawer_corner_done">Fertig</string>
+    <string name="app_drawer_corner_reset_order">Reihenfolge zurücksetzen</string>
+    <string name="app_drawer_corner_grid_size">Rastergröße</string>
+    <string name="pane_controls_wallpaper_style">Darstellung</string>
+    <string name="pane_controls_open_settings">Einstellungen öffnen</string>
+    <string name="pane_controls_turn_display_on">Display einschalten</string>
+    <string name="pane_controls_turn_display_off">Display ausschalten</string>
+    <string name="pane_controls_help">Hilfe</string>
+</resources>
