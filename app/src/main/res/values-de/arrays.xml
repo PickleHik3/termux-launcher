@@ -71,7 +71,7 @@
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Aus</item>
         <item>Standard</item>
-        <item>Bewegungsunschärfe</item>
+        <item>Bewegungs\u00ADunschärfe</item>
         <item>Railgun</item>
         <item>Torpedo</item>
         <item>Feenstaub</item>

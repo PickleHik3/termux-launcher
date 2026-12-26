@@ -6300,8 +6300,10 @@ public final class EditModeController {
                 com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
             label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            // A long name takes more lines (three in large text), so every name keeps one size.
+            // A long name takes more lines (three in large text), so every name keeps one size, and a
+            // word wider than the tile is parted at a syllable.
             label.setMaxLines(3);
+            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
