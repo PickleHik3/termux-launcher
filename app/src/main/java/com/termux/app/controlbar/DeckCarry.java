@@ -542,7 +542,8 @@ final class DeckCarry implements DockFolderDeck {
         if (mCarry != null) end(rawX, rawY, true);
         Context context = mView.getContext();
         HomeAppDrop drop = new HomeAppDrop(app, label, picture, sizePx);
-        mHost.dismissAppMenu();
+        // The app's menu went as the popup lifted it. dismissAppMenu would close the folder popup
+        // too, and the finger that carries the app is in that popup's window.
         List<HomeDropTargets.Target> targets = LiftDropPolicy.targetsFor(LiftDropPolicy.Item.DOCK_APP,
             LiftOverlay.canUninstall(context, app));
         IconCarry carry = new IconCarry(mView, LiftDropPolicy.Item.DOCK_APP, drop, targets, mCarryHost);

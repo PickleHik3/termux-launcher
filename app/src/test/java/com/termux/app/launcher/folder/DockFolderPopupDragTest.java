@@ -49,6 +49,8 @@ public class DockFolderPopupDragTest {
     private RecyclerView grid;
     private FrameLayout panel;
     private DockFolderPopupDrag drag;
+    /** The popup is dismissed while the deck takes the app. */
+    private boolean goesAsItIsTaken;
     private long t;
 
     @Before public void setUp() {
@@ -100,6 +102,11 @@ public class DockFolderPopupDragTest {
                                              @NonNull String label, @NonNull Drawable picture,
                                              int sizePx, float dx, float dy, float rawX, float rawY) {
                 heard.add("out " + app.packageName);
+                if (goesAsItIsTaken) {
+                    drag.abandon();
+                    // Only now does the deck carry it: a drop before this ended nothing.
+                    heard.add("taken");
+                }
                 return true;
             }
 
@@ -171,5 +178,15 @@ public class DockFolderPopupDragTest {
         drag.onTouch(event(MotionEvent.ACTION_MOVE, from[0], 3 * CELL));
         drag.abandon();
         assertEquals(Arrays.asList("out pkg.0", "drop cancel"), heard);
+    }
+
+    @Test public void thePopupGoingAsTheDeckTakesTheAppLeavesNoCarryBehind() {
+        goesAsItIsTaken = true;
+        float[] from = centre(0);
+        drag.begin(icon(0), entries.get(0), from[0], from[1]);
+        drag.onTouch(event(MotionEvent.ACTION_MOVE, from[0], 3 * CELL));
+        assertEquals("the carry the deck took is ended",
+            Arrays.asList("taken", "drop cancel"), heard.subList(heard.size() - 2, heard.size()));
+        assertFalse(drag.holds(icon(0)));
     }
 }
