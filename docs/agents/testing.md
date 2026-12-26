@@ -35,7 +35,8 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
 - `SLOT=<slot> scripts/app-driver.sh fresh` puts the debug build on a clean emulator and gets past the
   first run; `smoke` then opens Home, a terminal, the drawer and Settings, and `smoke edit` every
   page of every edit mode card in light, dark and large text (`smoke edit dark` for one), with a
-  screenshot of each and a crash check: a quick look before a device round. The rest of its commands are in its header.
+  screenshot of each and a crash check: a quick look before a device round. `both OLD.apk CMD` answers "did I
+  change this?": the same pictures on both builds, with what differs. The rest of its commands are in its header.
 - When you are done, force-stop the app and release the lease (`app-driver.sh done` does
   both and sets the stock home back), and stop any background monitor or logcat loop.
 

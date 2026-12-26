@@ -65,6 +65,7 @@ hand-written chain. `BUILD_TYPE=debug` builds and installs the debug APK instead
 and `scripts/merge-gated.sh` builds every merge, so the "before" of a comparison is normally on disk already:
 
 ```
+scripts/app-driver.sh both "$(apk-store get v2-redesign)" smoke     # emulator: the same pictures on it and on yours, and what differs
 scripts/app-driver.sh update "$(apk-store get v2-redesign^1)"       # emulator: swap it in, data kept
 ad -s pong install "$(apk-store get abc1234 --abi arm64-v8a)"       # phone; --type staging for that tier
 apk-store ls                                                        # what is there

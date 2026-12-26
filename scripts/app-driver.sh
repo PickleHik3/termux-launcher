@@ -18,22 +18,31 @@
 #   edit [CARD [PAGE]]
 #                   edit mode, on a card of its strip (global wallpaper home workspace dock keyboard)
 #                   and the page named on its tab: edit workspace Shape
-#   shot NAME       screenshot to $OUT/NAME.png, prints the path
+#   shot NAME       screenshot to $OUT/NAME.png once the screen is still, prints the path
 #   film NAME 'CMD' run CMD as sh does ('launcherctl pane open', 'launcherctl action run overview.toggle') with
 #                   animations 4 times slower and film it: a sheet of the motion in $OUT/NAME/sheet.png,
 #                   every frame beside it. A file instead of CMD is touches for `ad play`. This is for how
 #                   motion looks; frame times are pong's to tell
 #   smoke           a shot of Home, a terminal, the drawer and Settings, and a crash check (1-2 min)
-#   smoke edit [light|dark|large]
+#   smoke edit [light|dark|large|side]
 #                   the same for edit mode: every page of every card on its strip, top and end, in
-#                   light, in dark and with large text, or in the one named (about 1-2 min each)
+#                   light, in dark and with large text, or in the one named (about 4 min each)
+#   in STATE... -- CMD [-- CMD...]
+#                   the commands (ones from here, or scripts of yours) in those states, then each put back
+#                   as it was: light, dark, large (text), side (turned), buttons (three-button navigation),
+#                   ID=VALUE (a setting: dock.style=floating). large restarts the app and dark closes edit
+#                   mode, so open the screen in there: in dark large -- edit workspace Shape -- shot shape
+#   both OLD.apk CMD
+#                   CMD on that build, then on this checkout's, into $OUT/old and $OUT/new, and which
+#                   pictures differ, side by side in $OUT/new/pair.png (of films, look at both sheets):
+#                   both "$(apk-store get v2-redesign)" in dark side -- smoke
 #   done            stock launcher back as home, app stopped, lease released
 #
 # A smoke run checks that each screen opened and nothing crashed; judging the shots is yours.
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
-# ad). The default APK is this checkout's debug x86_64 build (gradle-slot :app:assembleDebug).
+# ad), APK (the build to install, default this checkout's debug x86_64 one: gradle-slot :app:assembleDebug).
 set -u
-usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 2; }
 [ $# -gt 0 ] || usage
 SLOT=${SLOT:?name the emulator slot you leased: SLOT=omen scripts/app-driver.sh ...}
 PKG=${PKG:-com.termux} OUT=${OUT:-/tmp/trmx-shots/$SLOT}
@@ -56,8 +65,10 @@ step() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fai
 within() { local end=$((SECONDS + $1)); shift; until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 1; done; }
 sees() { local t; t=$(tree); grep -qE "$1" <<<"$t"; }
 tshell() { a runas "$PKG" "$1"; }
-shot() { mkdir -p "$OUT"; a shot "$OUT/$1.png"; }
-apk() { echo "$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk"; }
+# Until the screen is still; one that never is (a video wallpaper, a program running) is said and passed.
+rest() { local o; o=$(a wait --still 6 2>&1) || echo "     $o" >&2; }
+shot() { mkdir -p "$OUT"; rest; a shot "$OUT/$1.png"; }
+apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk}"; }
 
 bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/dev/null); [[ $o == files/usr/bin/login* ]]; }
 # One move through the first run: a page's one button, Skip on the practice that follows; then the tips, which come one after another. The Dock is in the tree under the sheet, so its presence
@@ -86,6 +97,9 @@ start() { # am warns on stderr when the app is already in front
 install() { # install <apk or ""> [--fresh]
     local f=${1:-$(apk)}; [ -f "$f" ] || die "no $f; build it: gradle-slot :app:assembleDebug"
     a install "$f" ${2:-} | tail -1 | grep -q Success || die "install of $f"
+    # An APK of another edition goes in beside the app, and an install that never arrived says nothing.
+    [ "$(a shell "md5sum \$(pm path $PKG | cut -d: -f2 | head -n 1) </dev/null" | cut -c1-32)" = "$(md5sum <"$f" | cut -c1-32)" ] ||
+        die "$PKG on $SLOT is not $f: is that another edition's build (then uninstall it there), or did the install not arrive?"
     ready
 }
 front() { tshell 'launcherctl motion-log places' | grep -o '"front":"[^"]*"'; }
@@ -101,7 +115,7 @@ home() {
     for n in 1 2 3; do editing || break; a back >/dev/null; sleep 1; done
     within 5 edit_closed || return 1
     sees 'id=app_drawer_host' && { a back >/dev/null; sleep 1; }
-    tshell 'launcherctl motion-log go home:1' >/dev/null; sleep 1
+    tshell 'launcherctl motion-log go home:1' >/dev/null; rest
     [[ $(front) == *Home* ]]
 }
 # By action, not by swipe: a check that is about the gesture makes the gesture itself.
@@ -127,8 +141,8 @@ film() { # <name> <command or file of touches>
     local was said how=(runas "$PKG" "$2")
     [ ! -f "$2" ] || how=(play "$2")
     was=$(a shell settings get global animator_duration_scale) || die "could not read the animation speed"
-    # Whatever ends the film, the speed goes back to what it was.
-    trap 'a shell settings '"$([ "$was" = null ] && echo delete global animator_duration_scale || echo put global animator_duration_scale "$was")"' >/dev/null' EXIT
+    if [ "$was" = null ]; then undo a shell settings delete global animator_duration_scale
+    else undo a shell settings put global animator_duration_scale "$was"; fi
     a shell settings put global animator_duration_scale 4 || die "could not slow the animations"
     said=$(a frames 5 "$OUT/$1" -- "${how[@]}" 2>&1) || die "no film: $said"
     tail -1 <<<"$said"
@@ -177,14 +191,18 @@ pages() {
 tab() { local at; at=$(tree | grep "text=\"$1\".*\[clickable" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '); [ -n "$at" ] && a tap $at >/dev/null 2>&1; }
 # The page as it opens and, where it goes on under the screen's end, its end.
 page_shots() {
-    sleep 1; shot "$1"
+    local on="100 2250 100 1500" back="100 1600 100 2100" down=3 up=4 w h
+    shot "$1"
+    # On its side the card is the right half of the screen, and half as high: twice the swipes.
+    read -r w h < <(od -An -tu4 --endian=big -j16 -N8 "$OUT/$1.png")
+    [ "$w" -lt "$h" ] || { on="1500 980 1500 600"; back="1500 640 1500 960" down=6 up=8; }
     # The first swipe may only raise the card; the next ones scroll it.
-    for _ in 1 2 3; do a swipe 100 2250 100 1500 300 >/dev/null 2>&1; done; sleep 1; shot "$1-end"
+    for _ in $(seq $down); do a swipe $on 300 >/dev/null 2>&1; done; shot "$1-end"
     if cmp -s "$OUT/$1.png" "$OUT/$1-end.png"; then rm "$OUT/$1-end.png"; return; fi
     # Back to the top until the page's own tab ($2) shows: one swipe more would put the card away.
-    for _ in 1 2 3 4; do
+    for _ in $(seq $up); do
         [ -n "${2:-}" ] && sees "text=\"$2\".*\[clickable" && break
-        a swipe 100 1600 100 2100 400 >/dev/null 2>&1; sleep 1
+        a swipe $back 400 >/dev/null 2>&1; sleep 1
     done
 }
 smoke_edit_in() {
@@ -205,26 +223,89 @@ smoke_edit_in() {
     within 5 edit_closed; step "$look: Back leaves edit mode" $?
 }
 smoke_edit() {
-    local look night font
-    night=$(a shell cmd uimode night | grep -o 'yes\|no\|auto'); font=$(a shell settings get system font_scale)
-    # Whatever ends the run, the phone goes back to the look and the text size it had.
-    trap 'a shell cmd uimode night '"${night:-no}"' >/dev/null; a shell settings put system font_scale '"${font/null/1.0}"' >/dev/null' EXIT
+    local look keep=${#UNDO[@]}
     a logclear >/dev/null 2>&1
     for look in ${1:-light dark large}; do
-        case "$look" in
-        light) a shell 'cmd uimode night no; settings put system font_scale 1.0' >/dev/null ;;
-        dark) a shell 'cmd uimode night yes; settings put system font_scale 1.0' >/dev/null ;;
-        large) a shell 'cmd uimode night no; settings put system font_scale 1.3' >/dev/null ;;
-        *) usage ;;
-        esac
-        # The layout keeps the old scale until the app starts again.
-        a stop "$PKG" >/dev/null 2>&1; start; sleep 3
-        smoke_edit_in "$look"
+        case "$look" in light|dark|large|side) ;; *) usage ;; esac
+        state "$look"; smoke_edit_in "$look"; as_it_was $keep
     done
     no_crash; step "no crash" $?
     return $((fails > 0))
 }
 
+# States. Each one notes how to undo itself; as_it_was does that, last first, whatever ends the run, down to
+# the KEEP that were there before (states around a command that sets its own).
+UNDO=()
+undo() { local w; printf -v w '%q ' "$@"; UNDO+=("$w"); }
+as_it_was() { # [KEEP]
+    local n
+    for ((n = ${#UNDO[@]} - 1; n >= ${1:-0}; n--)); do
+        eval "${UNDO[n]}" >/dev/null 2>&1 || echo "FAIL not put back: ${UNDO[n]}" >&2
+        unset "UNDO[n]"
+    done
+}
+answers() { [ -n "$(front)" ]; }
+restart() { a stop "$PKG" >/dev/null 2>&1; start; within 30 answers; }
+# Auto-rotate goes first: written right after the rotation, Android turns it off again within 0.3 s.
+turned() { a shell "settings put system accelerometer_rotation $2; settings put system user_rotation $1"; }
+setting() { local o; o=$(tshell "launcherctl config set $(printf '%q %q' "$1" "$2")" 2>&1); grep -q '"ok":true' <<<"$o" || { echo "${o:0:300}" >&2; return 1; }; }
+state() {
+    local s=$1 old
+    case "$s" in
+    light|dark)
+        old=$(a shell cmd uimode night | grep -o 'yes\|no\|auto') || die "could not read light or dark"
+        undo a shell cmd uimode night "$old"
+        a shell cmd uimode night "$([ "$s" = dark ] && echo yes || echo no)" >/dev/null ;;
+    large) # the layout keeps the old scale until the app starts again
+        old=$(a shell settings get system font_scale); undo restart; undo a shell settings put system font_scale "${old/null/1.0}"
+        a shell settings put system font_scale 1.3; restart || die "the app did not come back with large text" ;;
+    side)
+        old=$(a shell 'settings get system user_rotation; settings get system accelerometer_rotation' | paste -sd' ')
+        old=${old//null/0}; [[ "$old" =~ ^[0-3]\ [01]$ ]] || die "could not read the rotation: $old"
+        undo turned $old; turned 1 0 ;;
+    buttons)
+        old=$(a shell cmd overlay list | sed -n 's/^\[x\] \(com.android.internal.systemui.navbar.*\)/\1/p' | head -1)
+        s=com.android.internal.systemui.navbar.threebutton
+        if [ -n "$old" ]; then undo a shell cmd overlay enable-exclusive --category "$old"; else undo a shell cmd overlay disable $s; fi
+        a shell cmd overlay enable-exclusive --category $s ;;
+    ?*.?*=*)
+        # From the settings file, which says "follow" for a surface on Global; "config get" gives Global's number.
+        old=$(tshell 'launcherctl config export' | awk -v k="${s%%=*} = " 'index($0, k) == 1 { print substr($0, length(k) + 1) }')
+        [ -n "$old" ] || die "${s%%=*} has no value in launcherctl config export to go back to"
+        undo setting "${s%%=*}" "$old"; setting "${s%%=*}" "${s#*=}" || die "$s was not taken" ;;
+    *) echo "no such state: $s" >&2; as_it_was; usage ;;
+    esac
+}
+in_states() {
+    local rc=0 keep=${#UNDO[@]} x cmd=()
+    while [ $# -gt 0 ] && [ "$1" != -- ]; do state "$1"; shift; done
+    [ $# -gt 1 ] || { as_it_was; usage; }
+    rest
+    for x in "${@:2}" --; do   # the first that fails is the last
+        if [ "$x" != -- ]; then cmd+=("$x"); continue; fi
+        ANY=1 dispatch "${cmd[@]}" || { rc=$?; break; }
+        cmd=()
+    done
+    as_it_was $keep; return $rc
+}
+both() { # <old apk> <command...>
+    local old=$1 new side rc=0; shift; new=$(apk)
+    [ -f "$old" ] || die "no older build at $old"
+    [ $# -gt 0 ] || usage
+    [ -f "$new" ] || die "no $new; build it: gradle-slot :app:assembleDebug"
+    mkdir -p "$OUT/old" "$OUT/new"; rm -f "$OUT"/old/*.png "$OUT"/new/*.png
+    for side in old new; do
+        echo "== $side: ${!side}"; export APK=${!side}   # what "update" or "fresh" in CMD installs, too
+        (install "$APK") || return 1
+        # On its own, so a command that fails still puts its own states back and the other build runs.
+        (UNDO=(); trap as_it_was EXIT; OUT=$OUT/$side; ANY=1 dispatch "$@") || { echo "FAIL on the $side build" >&2; rc=1; }
+    done
+    if compgen -G "$OUT/new/*.png" >/dev/null; then a pair "$OUT/old" "$OUT/new" || rc=1
+    else echo "no pictures to compare; films: $OUT/old/*/sheet.png and $OUT/new/*/sheet.png"; fi
+    return $rc
+}
+
+dispatch() {
 case "$1" in
 fresh)  install "${2:-}" --fresh ;;
 update) install "${2:-}" ;;
@@ -239,5 +320,12 @@ shot)   shot "${2:?NAME}" ;;
 done)
     a shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
     a stop "$PKG"; a lease release ;;
-*)      usage ;;
+in)     in_states "${@:2}" ;;
+both)   both "${2:?OLD.apk}" "${@:3}" ;;
+# A script of the caller's own runs in a state or on two builds, as a command here does.
+*)      [ -n "${ANY:-}" ] || usage; type -P "$1" >/dev/null || die "no command here and no script: $1"; "$@" ;;
 esac
+}
+export SLOT PKG OUT AD
+trap as_it_was EXIT; trap 'exit 130' INT TERM
+dispatch "$@"
