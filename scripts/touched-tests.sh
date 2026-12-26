@@ -6,6 +6,10 @@
 #   scripts/touched-tests.sh <base-ref>            # prints: --tests a.B --tests c.D ...
 #   gradle-slot :app:testDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
 #
+# The filters are :app's. Another module's tests come first, behind its own task. A filter of your own for
+# :app goes after these, not before: Gradle takes a task's filters from where it is named last. When only
+# another module has tests, -x leaves :app out, and a filter for :app needs its own run; stderr says so.
+#
 # A package with more than PACK picked classes (default 8) is named whole; a changed class named
 # by more than HUB test files (default 30) is skipped with a note on stderr. When there is
 # nothing to run it exits 3 and prints a filter no test matches: with none, Gradle would run the
@@ -44,21 +48,34 @@ fi
 
 classes=()
 for f in "${!tests[@]}"; do
-    # Helpers without tests would make Gradle fail the filter: keep files that hold a @Test.
-    grep -q '@Test' "$f" || continue
-    c="${f#*/src/test/java/}"; c="${c%.java}"; classes+=("${c//\//.}")
+    # A class that runs no test itself matches no filter, which fails the run: a helper is left out,
+    # and an abstract base stands for the classes that extend it.
+    if grep -qE '^(public )?abstract class' "$f"; then
+        mapfile -t runs < <(grep -rlE --include='*.java' "extends $(basename "$f" .java)\\b" -- */src/test/java || true)
+    elif grep -qE '@(org\.junit\.)?Test\b' "$f" || { [[ "$f" == *Test.java ]] && grep -q ' extends ' "$f"; }; then
+        # The second kind has its tests in its base, or is JUnit 3 as the terminal's are.
+        runs=("$f")
+    else
+        continue
+    fi
+    for r in "${runs[@]}"; do c="${r#*/src/test/java/}"; c="${c%.java}"; classes+=("${r%%/*} ${c//\//.}"); done
 done
 [ "${#classes[@]}" -gt 0 ] || nothing
+[[ " ${classes[*]}" == *" app "* ]] || echo "touched-tests: no :app tests, its task is left out" >&2
 # A package with more than PACK picked classes is named whole, unless it is shallow (a filter
 # such as com.termux.app.* would also match every package under it).
-mapfile -t classes < <(printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
-    { c[NR] = $0; p = $0; sub(/\.[^.]*$/, "", p); pk[NR] = p; n[p]++ }
+printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
+    { module[NR] = $1; c[NR] = $2; p = $2; sub(/\.[^.]*$/, "", p); pk[NR] = p; n[$1, p]++ }
     END {
         for (i = 1; i <= NR; i++) {
-            p = pk[i]; depth = split(p, parts, ".")
-            if (n[p] > pack && depth >= 4) { if (!(p in done)) { print p ".*"; done[p] = 1 } }
-            else print c[i]
+            m = module[i]; p = pk[i]; depth = split(p, parts, ".")
+            if (n[m, p] > pack && depth >= 4) { if ((m, p) in done) continue; done[m, p] = 1; c[i] = p ".*" }
+            if (!(m in filters)) order[++modules] = m
+            filters[m] = filters[m] " --tests " c[i]
         }
-    }')
-printf -- "--tests %s " "${classes[@]}"
-echo
+        for (i = 1; i <= modules; i++)
+            if (order[i] != "app") out = out " :" order[i] ":testDebugUnitTest" filters[order[i]]
+        if (!("app" in filters)) out = out " -x :app:testDebugUnitTest"
+        else out = out (out ? " :app:testDebugUnitTest" : "") filters["app"]
+        print substr(out, 2)
+    }'

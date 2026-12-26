@@ -300,7 +300,18 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_LINUX_DISPLAY_BACKEND = "linux_display_backend";
 
-        public static final String DEFAULT_LINUX_DISPLAY_BACKEND = "x11";
+        /**
+         * Wayland Display for a new install on Android 13 and up (the developer, 2026-12-25); one from before it keeps
+         * X11 Display ({@link #KEY_LINUX_DISPLAY_BACKEND_KEPT}).
+         */
+        public static final String DEFAULT_LINUX_DISPLAY_BACKEND =
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU ? "wayland" : "x11";
+
+        /**
+         * Written once at start-up, true where the stored X11 Display is the default the install came with and not a
+         * choice, so Set up Linux apps still recommends Wayland Display there. False from the first choice on.
+         */
+        public static final String KEY_LINUX_DISPLAY_BACKEND_KEPT = "linux_display_backend_kept";
 
         /** Set once the phone-sized defaults (text size, touch mode) have been written on first turn-on. */
         public static final String KEY_X11_DEFAULTS_APPLIED = "x11_defaults_applied";

@@ -82,7 +82,7 @@ public final class ItemMigration {
      *
      * @param homeJson    Home's stored text, or null when there is none
      * @param pinsJson    the pin store's text, or null when there is none (a new install: the
-     *                    shipped pins come later, from the Terminal entry's own pin step)
+     *                    shipped pins come later, from the first run)
      * @param homePageIds the wall's Home page ids in order
      */
     @NonNull

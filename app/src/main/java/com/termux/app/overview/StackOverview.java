@@ -27,8 +27,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Overview (#430), the launcher's only one: every door opens it here (the place badge, the Dock's
- * button, leader+Tab, a pinch on Home), and it is the overlay that Back, a home
+ * Overview (#430), the launcher's only one: every door opens it here (the place badge, a hold on the
+ * Dock's empty room, the Dock's button, leader+Tab, a pinch on Home), and it is the overlay that Back, a home
  * press and the lifecycle drops reach. It puts {@link StackOverviewView} on the sheets layer with
  * the chrome hidden under it ({@link LayersUnderOverview}); the pages layer (the tiling desktop and
  * the control bar) stays drawn under the sheet, which stands clear of the bar ({@link #keepBar}).
@@ -144,6 +144,8 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         @NonNull OverviewLook look();
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
+        /** Overview closed with the keys still its own: they go to the terminal or display in front, if any. */
+        void handKeysBack();
         /** Opens edit mode (#442), Overview having closed. */
         void openEditMode();
         /** The camera's keep-out where Android's cutout reaches {@code cutoutPx} in, by the cutout settings. */
@@ -153,7 +155,10 @@ public final class StackOverview implements OverlayRegistry.Overlay {
     @NonNull private final Activity mActivity;
     /** Null until {@link #attach}; never while Overview is up. */
     private Host mHost;
-    @NonNull private final LayersUnderOverview mUnder = new LayersUnderOverview();
+    @NonNull private final LayersUnderOverview mUnder = new LayersUnderOverview(away -> {
+        if (this.mOnChromeAway != null) this.mOnChromeAway.accept(away);
+    });
+    @Nullable private java.util.function.Consumer<Boolean> mOnChromeAway;
     @Nullable private StackOverviewView mView;
     @Nullable private StackOverviewModel mModel;
 
@@ -189,6 +194,11 @@ public final class StackOverview implements OverlayRegistry.Overlay {
     }
 
     @Nullable private Runnable mOnClaimChanged;
+
+    /** Hears true as the chrome (the top bar, the status row) goes away under Overview, false as it comes back. */
+    public void setOnChromeAway(@NonNull java.util.function.Consumer<Boolean> listener) {
+        mOnChromeAway = listener;
+    }
 
     /**
      * A key aimed at Overview while it is up (a hardware keyboard with another view holding the
@@ -836,8 +846,11 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         mModel = null;
         view.release();
         com.termux.app.chrome.GlassMotion motion = sheetMotion();
+        boolean heldKeys = view.hasFocus();
         if (view.leave(motion)) mUnder.fadeBack(motion.exitAlphaMs);
         else mUnder.restore();
+        // Left with nobody, the next typed key goes to whatever view Android finds first.
+        if (heldKeys) mHost.handKeysBack();
         if (mOnClaimChanged != null) mOnClaimChanged.run();
     }
 

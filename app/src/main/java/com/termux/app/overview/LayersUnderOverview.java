@@ -12,13 +12,21 @@ import androidx.annotation.Nullable;
  */
 final class LayersUnderOverview {
 
+    /** Hears true as the layer goes under and false as it comes back. */
+    @NonNull private final java.util.function.Consumer<Boolean> mAway;
     @Nullable private View mChrome;
     private float mRestAlpha;
+
+    LayersUnderOverview(@NonNull java.util.function.Consumer<Boolean> away) {
+        mAway = away;
+    }
 
     /** Overview opens: remember the layer's alpha and hide it. A null layer is skipped. */
     void hide(@Nullable View chrome) {
         hold(chrome);
-        if (mChrome != null) mChrome.setAlpha(0f);
+        if (mChrome == null) return;
+        mChrome.setAlpha(0f);
+        mAway.accept(true);
     }
 
     /**
@@ -27,12 +35,16 @@ final class LayersUnderOverview {
      */
     void fadeAway(@Nullable View chrome, long ms) {
         hold(chrome);
-        if (mChrome != null) fade(mChrome, 0f, ms, null);
+        if (mChrome == null) return;
+        fade(mChrome, 0f, ms, null);
+        mAway.accept(true);
     }
 
     /** {@link #restore} over {@code ms}, beside an Overview that fades out. */
     void fadeBack(long ms) {
-        if (mChrome != null) fade(mChrome, mRestAlpha, ms, this::restore);
+        if (mChrome == null) return;
+        fade(mChrome, mRestAlpha, ms, this::restore);
+        mAway.accept(false);
     }
 
     private static void fade(@NonNull View layer, float to, long ms, @Nullable Runnable then) {
@@ -55,5 +67,6 @@ final class LayersUnderOverview {
         mChrome = null;
         layer.animate().cancel();
         layer.setAlpha(mRestAlpha);
+        mAway.accept(false);
     }
 }

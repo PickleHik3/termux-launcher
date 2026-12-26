@@ -1,8 +1,10 @@
 package com.termux.app.launcher.notifications;
 
+import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.provider.Settings;
 import android.text.TextUtils;
 
@@ -20,7 +22,18 @@ public final class LauncherNotificationAccess {
         return new ComponentName(context, LauncherCtlNotificationListener.class);
     }
 
+    /**
+     * Whether the user has given the launcher notification access, as the system answers it. The
+     * settings entry is only a copy the system writes, and can go on naming a listener that has
+     * lost its access; it is read where the system cannot be asked.
+     */
     public static boolean isEnabled(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager != null) {
+                return manager.isNotificationListenerAccessGranted(listenerComponent(context));
+            }
+        }
         String enabledListeners = Settings.Secure.getString(
             context.getContentResolver(),
             "enabled_notification_listeners"

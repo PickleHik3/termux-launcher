@@ -22,13 +22,11 @@ public class DisplayEmptyStatePolicyTest {
         State off = DisplayEmptyStatePolicy.decide(false, true);
         assertEquals(R.string.termux_x11_display_off, off.messageRes);
         assertTrue("nothing to fix while the setting itself is off", off.startVisible);
-        assertFalse(off.guideVisible());
         assertFalse(off.installVisible());
 
         State stillOff = DisplayEmptyStatePolicy.decide(false, false);
         assertEquals(R.string.termux_x11_display_off, stillOff.messageRes);
         assertTrue(stillOff.startVisible);
-        assertFalse(stillOff.guideVisible());
         assertFalse("the setting is the thing to fix first", stillOff.installVisible());
     }
 
@@ -38,14 +36,12 @@ public class DisplayEmptyStatePolicyTest {
         assertFalse("a server that cannot start has nothing for Start to do", state.startVisible);
         assertTrue("the button that installs the package stands where Start does",
             state.installVisible());
-        assertFalse("the install button replaces the guide link", state.guideVisible());
     }
 
     @Test public void enabledWithTheKeyboardDataIsThePlainNoDisplayMessage() {
         State state = DisplayEmptyStatePolicy.decide(true, true);
         assertEquals(R.string.termux_x11_no_display, state.messageRes);
         assertTrue(state.startVisible);
-        assertFalse(state.guideVisible());
         assertFalse(state.installVisible());
     }
 
@@ -102,7 +98,6 @@ public class DisplayEmptyStatePolicyTest {
         State withoutData = DisplayEmptyStatePolicy.decide(true, false, AppEdition.NIX);
         assertEquals(R.string.termux_x11_needs_keyboard_data_nix, withoutData.messageRes);
         assertFalse("nothing to start without the keyboard data", withoutData.startVisible);
-        assertTrue("there is something to read about it", withoutData.guideVisible());
         assertFalse("nix installs it from home.nix, not with a button",
             withoutData.installVisible());
         assertFalse(withoutData.resting());
@@ -111,7 +106,6 @@ public class DisplayEmptyStatePolicyTest {
         assertEquals(R.string.termux_x11_no_display, withData.messageRes);
         assertTrue(withData.startVisible);
         assertTrue(withData.resting());
-        assertFalse(withData.guideVisible());
         assertFalse(withData.installVisible());
     }
 
@@ -152,7 +146,6 @@ public class DisplayEmptyStatePolicyTest {
                 assertEquals(termux.startVisible, vaj.startVisible);
                 assertEquals("VAJ installs the package with pkg too",
                     termux.installVisible(), vaj.installVisible());
-                assertEquals(termux.guideVisible(), vaj.guideVisible());
             }
         }
     }

@@ -24,7 +24,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The App deck's art for Home's pinned apps (control bar refinement, "Icons"): the masked circle
+ * The App deck's art for Home's pinned apps (control bar refinement, "Icons"): the icon
  * and its reflection per app from {@link AppDeckArtCache}, the shared contact shadow and the
  * notification bead. What the cache already holds is taken at once; the rest renders on one idle
  * thread of its own and arrives on the main thread ({@link Sink#onArtArrived}), never rendered on

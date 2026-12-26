@@ -58,14 +58,6 @@ import com.termux.x11.LorieView;
 public final class X11PaneFrame extends PaneContentFrame
     implements com.termux.app.wall.DressedPage, com.termux.app.tiling.desktop.CentredCard {
 
-    /**
-     * Where the empty state's guide button sends the user when the message names a missing
-     * package: the setup section of the Linux display guide, on GitHub rather than a wiki page,
-     * since that is where the doc actually lives.
-     */
-    private static final String KEYBOARD_DATA_GUIDE_URL =
-        "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/X11_Display.md#set-it-up";
-
     private static final int ACTION_HELP = 2;
     /** "Appearance", which opens edit mode; package-private so a test can find it. */
     @androidx.annotation.VisibleForTesting static final int ACTION_APPEARANCE = 5;
@@ -217,8 +209,6 @@ public final class X11PaneFrame extends PaneContentFrame
             if (mEnabled) mHost.startDisplay();
             else mHost.turnOnDisplay();
         });
-        View guide = findViewById(R.id.x11_pane_guide);
-        if (guide != null) guide.setOnClickListener(v -> openKeyboardDataGuide());
         View support = findViewById(R.id.x11_pane_support);
         if (support != null) support.setOnClickListener(v -> {
             if (mHost != null) mHost.openDisplaySettings();
@@ -697,8 +687,6 @@ public final class X11PaneFrame extends PaneContentFrame
         if (start != null) start.setVisibility(state.startVisible ? VISIBLE : GONE);
         View install = findViewById(R.id.x11_pane_install);
         if (install != null) install.setVisibility(state.installVisible() ? VISIBLE : GONE);
-        View guide = findViewById(R.id.x11_pane_guide);
-        if (guide != null) guide.setVisibility(state.guideVisible() ? VISIBLE : GONE);
         applySetupOffer(state);
     }
 
@@ -751,18 +739,6 @@ public final class X11PaneFrame extends PaneContentFrame
      */
     private void installKeyboardData() {
         if (mHost != null) mHost.installMissing();
-    }
-
-    /** The empty state's guide button (nix): the setup section of the Linux display guide. */
-    private void openKeyboardDataGuide() {
-        try {
-            android.content.Intent intent = new android.content.Intent(
-                android.content.Intent.ACTION_VIEW, android.net.Uri.parse(KEYBOARD_DATA_GUIDE_URL));
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
-        } catch (android.content.ActivityNotFoundException e) {
-            com.termux.app.notice.AppNotice.show(getContext(), KEYBOARD_DATA_GUIDE_URL, true);
-        }
     }
 
     /**

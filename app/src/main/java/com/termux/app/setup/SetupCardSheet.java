@@ -34,9 +34,7 @@ final class SetupCardSheet extends LinearLayout {
         void onOpenLauncher();
         void onSettings();
         void onPageBack();
-        void onShizukuGuide();
         void onNotificationAccess();
-        boolean isShizukuInstalled();
         boolean isNotificationAccessOn();
     }
 
@@ -252,10 +250,6 @@ final class SetupCardSheet extends LinearLayout {
             box.addView(doneLine, SetupUi.matchWrap(SetupUi.dp(context, 10)));
         }
 
-        if (card.id.equals(SetupCards.SHIZUKU) && !done && !mCallbacks.isShizukuInstalled()) {
-            box.addView(textButton(R.string.setup_card_shizuku_guide, mCallbacks::onShizukuGuide),
-                buttonParams(8));
-        }
         if (card.id.equals(SetupCards.PINNED) && !done && !mCallbacks.isNotificationAccessOn()) {
             box.addView(textButton(R.string.setup_card_pinned_access,
                 mCallbacks::onNotificationAccess), buttonParams(8));

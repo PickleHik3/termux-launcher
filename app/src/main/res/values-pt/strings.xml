@@ -178,12 +178,11 @@
     <string name="termux_x11_start_failed_help">Inicialização e suporte</string>
     <string name="termux_x11_needs_keyboard_data">O display precisa de mais algumas partes para iniciar.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Adicione xkeyboard-config ao home.nix, faça o switch e volte aqui.</string>
-    <string name="termux_x11_read_guide">Ler o guia</string>
     <string name="termux_x11_install_keyboard_data">Instalar o que falta</string>
     <string name="termux_x11_start_display">Iniciar display</string>
     <string name="termux_x11_display_off">O display Linux está desligado.</string>
     <string name="termux_x11_turn_on">Ligar</string>
-    <string name="termux_x11_command_taken">O comando de display de outro app está instalado, então o launcher não instalou o dele; o guia do display Linux mostra como trocar.</string>
+    <string name="termux_x11_command_taken">Para o display do launcher, apague $PREFIX/bin/termux-x11 e reinicie.</string>
     <string name="distro_setup_offer">Obter apps gráficos</string>
     <string name="settings_gui_apps_title">Configurar apps Linux</string>
     <string name="settings_gui_apps_row_summary">Ainda não configurado</string>
@@ -326,7 +325,6 @@
     <string name="settings_gui_apps_skip">Pular</string>
     <string name="settings_gui_apps_nix_headline">Apps Linux com o nix</string>
     <string name="settings_gui_apps_nix_card">Adicione um app como xfce.mousepad e xkeyboard-config ao home.nix, execute nix-on-droid switch, e ele aparece na gaveta de apps.</string>
-    <string name="settings_gui_apps_nix_docs">Ler a documentação</string>
     <string name="permission_x11_display_label">Executar um display Linux</string>
     <string name="settings_x11_touch_mode_title">Modo de toque</string>
     <string name="settings_x11_touch_mode_trackpad">Arraste para mover o ponteiro, toque para clicar.</string>
@@ -383,9 +381,9 @@
     <string name="linux_app_pieces_title">Complete os apps Linux</string>
     <string name="linux_app_pieces_sub">Toque para instalar.</string>
     <string name="sound_add_on_downloading">Baixando uma correção de som para apps Linux</string>
+    <string name="linux_close_others_first">Feche seus outros apps Linux e abra este de novo.</string>
     <string name="linux_xwayland_missing_title">Os apps X11 precisam de mais uma parte</string>
     <string name="linux_xwayland_missing_sub">Abra a configuração de apps Linux para usar este app no Wayland Display.</string>
-    <string name="linux_xwayland_missing_tap_sub">Toque para instalar e abrir este app no Wayland Display.</string>
     <string name="linux_missing_nothing">Não falta mais nada.</string>
     <string name="linux_display_switch_missing_wayland_title">O Wayland Display precisa de mais algumas partes</string>
     <string name="linux_display_switch_missing_x11_title">O X11 Display precisa de mais algumas partes</string>
@@ -407,6 +405,8 @@
     <string name="linux_window_app">App Linux</string>
     <string name="linux_window_force_close_title">Forçar o fechamento de %1$s?</string>
     <string name="linux_window_force_close_hint">O app não fechou. Toque para pará-lo; o que não foi salvo se perde.</string>
+    <string name="linux_window_opened_title">O app %1$s está aberto</string>
+    <string name="linux_window_opened_hint">Toque para ir até ele</string>
     <string name="settings_x11_start_with_title">Iniciar com</string>
     <string name="settings_x11_start_with_summary">Abra um desktop ou um comando sempre que o display iniciar.</string>
     <string name="settings_x11_start_with_nothing">Nada</string>
@@ -647,8 +647,8 @@
     <string name="settings_status_allowed">Permitido</string>
     <string name="settings_fix_action">Corrigir</string>
     <string name="settings_permission_fix_summary">Ação necessária · Toque para corrigir.</string>
-    <string name="settings_documentation_title">Documentação</string>
-    <string name="settings_documentation_summary">Leia os guias do launcher e do terminal.</string>
+    <string name="settings_documentation_title">Guia</string>
+    <string name="settings_documentation_summary">Veja o que o launcher faz, em imagens e clipes curtos.</string>
     <string name="settings_discord_title">Perguntar no Discord</string>
     <string name="settings_discord_summary">Receba ajuda da comunidade. O bot TildeBot responde primeiro.</string>
     <string name="settings_send_feedback_title">Enviar comentários</string>
@@ -715,7 +715,7 @@
     <string name="settings_drawer_icon_size_title">Tamanho dos ícones</string>
     <string name="settings_drawer_columns_title">Colunas</string>
     <string name="settings_drawer_rows_title">Linhas</string>
-    <string name="settings_drawer_grid_auto">Automático</string>
+    <string name="settings_drawer_grid_auto">Auto</string>
     <string name="settings_drawer_icon_size_small">Pequeno</string>
     <string name="settings_drawer_icon_size_medium">Médio</string>
     <string name="settings_drawer_icon_size_large">Grande</string>
@@ -868,7 +868,7 @@
     <string name="folder_already_contains_app">O app já está nesta pasta</string>
     <string name="app_drawer_category_suggestions">Sugestões</string>
     <string name="app_drawer_category_recently_added">Adicionados recentemente</string>
-    <string name="app_drawer_category_social">Comunicação e redes sociais</string>
+    <string name="app_drawer_category_social">Comunicação e redes</string>
     <string name="app_drawer_category_productivity">Trabalho e estudos</string>
     <string name="app_drawer_category_ai">IA</string>
     <string name="app_drawer_category_utilities">Utilitários</string>
@@ -2385,6 +2385,9 @@
     <string name="tool_desc_terminal_search_scrollback">Busca texto no histórico deste painel e vai até o resultado.</string>
     <string name="terminal_scrollback_search_hint">Buscar texto</string>
     <string name="terminal_find_yanked">Seleção copiada</string>
+    <string name="terminal_find_hint">buscar no histórico</string>
+    <string name="terminal_rename_hint_window">janela</string>
+    <string name="terminal_rename_hint_pane">painel</string>
     <string name="terminal_scrollback_search_row">Linha %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d resultado</item>
@@ -2618,7 +2621,7 @@
     <string name="termux_fonts_reapply_failed">Não foi possível gravar ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Conexão limitada</string>
     <string name="termux_fonts_metered_message">Esta conexão é limitada e o download tem %1$s. Continuar mesmo assim?</string>
-    <string name="termux_fonts_metered_continue">Download</string>
+    <string name="termux_fonts_metered_continue">Baixar</string>
     <string name="termux_fonts_manual_title">Controle manual</string>
     <string name="termux_fonts_use_font_ttf_title">Usar font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Remove a configuração do app para o terminal voltar a ~/.termux/font.ttf. As famílias instaladas continuam no disco.</string>
@@ -2689,7 +2692,7 @@
     <string name="help_topic_space_action">Deslize para cima na barra de espaço para abrir a paleta de comandos.</string>
     <string name="help_topic_space_reveal">Mostre o teclado para ver a barra de espaço.</string>
     <string name="help_topic_settings_purpose">As Configurações definem como o launcher se comporta; a aparência muda no modo de edição.</string>
-    <string name="help_topic_settings_action">Deslize para baixo e à direita no Alt, ou segure um ponto vazio do Início e toque em Configurações.</string>
+    <string name="help_topic_settings_action">Deslize para baixo e à direita no Alt, ou segure uma parte vazia do Início e toque em Configurações.</string>
     <string name="help_topic_settings_reveal">Mostre o teclado para ver a engrenagem.</string>
     <string name="help_topic_divider_reveal">Divida um painel para ter um divisor.</string>
     <string name="help_topic_shortcuts_purpose">A tecla Trmx transforma a próxima tecla em um atalho do launcher.</string>
@@ -2705,7 +2708,7 @@
     <string name="help_topic_touchpad_reveal">Execute Trackpad na paleta de comandos para ver o touchpad.</string>
     <string name="help_topic_widget_purpose">Um widget mostra informações de um app direto no Início.</string>
     <string name="help_topic_widget_action">Segure para mover ou redimensionar.</string>
-    <string name="help_topic_widget_reveal">Segure um ponto vazio do Início e toque em Widgets.</string>
+    <string name="help_topic_widget_reveal">Segure uma parte vazia do Início e toque em Widgets.</string>
     <string name="help_topic_empty_action">Segure para Editar, Widgets, Papel de parede, Terminal flutuante ou Configurações.</string>
     <string name="help_topic_empty_reveal">Afaste um widget para abrir espaço.</string>
     <string name="help_show_gesture">Mostrar gesto</string>
@@ -2740,7 +2743,7 @@
     <string name="help_topic_palette_back">Toque fora da paleta para fechá-la.</string>
     <string name="help_topic_palette_aliases">paleta, comandos, ações, buscar ação, executar</string>
     <string name="help_topic_stats_aliases">cpu, memória, ram, gpu, clima, tempo, bateria, relógio, tocando agora, notificações, item de status, itens de status, barra de status, leituras</string>
-    <string name="help_topic_dock_step1">Deslize para cima em um ponto vazio do Início para ver todos os apps.</string>
+    <string name="help_topic_dock_step1">Deslize para cima em uma parte vazia do Início para ver todos os apps.</string>
     <string name="help_topic_dock_step2">Aperte o botão de início para voltar de um app, se o launcher for seu app de início.</string>
     <string name="help_topic_dock_step3">Senão, volte pelos apps recentes do Android.</string>
     <string name="help_topic_dock_back">Aperte o botão de início ou use os apps recentes do Android para voltar.</string>
@@ -2754,7 +2757,7 @@
     <string name="help_topic_organize_step2">Arraste um app fixado para reordenar, ou sobre outro app para criar uma pasta.</string>
     <string name="help_topic_organize_aliases">fixar, desafixar, reordenar, pasta, organizar</string>
     <string name="help_topic_widget_title">Widgets</string>
-    <string name="help_topic_widget_step1">Segure um ponto vazio do Início e toque em Widgets.</string>
+    <string name="help_topic_widget_step1">Segure uma parte vazia do Início e toque em Widgets.</string>
     <string name="help_topic_widget_step2">Arraste as bordas para redimensionar.</string>
     <string name="help_topic_widget_step3">Toque na lixeira da barra para tirar o widget selecionado da página.</string>
     <string name="help_topic_widget_aliases">widget, adicionar widget, redimensionar, remover, lixeira, seletor</string>
@@ -2850,7 +2853,7 @@
     <string name="help_topic_workspace_aliases">workspace, salvar workspace, workspace salvo, carregar, restaurar, organização, visão geral</string>
     <string name="help_topic_appearance_title">Modo de edição</string>
     <string name="help_topic_appearance_summary">O modo de edição muda a aparência do launcher na própria tela.</string>
-    <string name="help_topic_appearance_action">Segure um ponto vazio do Início, toque em Editar e toque no que quer mudar.</string>
+    <string name="help_topic_appearance_action">Segure uma parte vazia do Início, toque em Editar e toque no que quer mudar.</string>
     <string name="help_topic_appearance_step1">Em Global, toque em Cristal, Fosco, Tingido, Sólido, Prisma ou Próprio.</string>
     <string name="help_topic_appearance_step2">Opacidade, Desfoque e Tom ficam abaixo de cada Look.</string>
     <string name="help_topic_appearance_back">Desfazer volta uma mudança, Reverter descarta todas, e Concluído as mantém.</string>
@@ -2929,15 +2932,15 @@
     <string name="help_fix_display_action">Siga o que a janela do display pede, ou abra Configurações, Workspace, Apps Linux, e siga a lista.</string>
     <string name="help_fix_display_aliases">display não inicia, x11 falha, tela preta, sem display</string>
     <string name="help_fix_support_title">Ainda com problemas?</string>
-    <string name="help_fix_support_summary">A documentação completa e a página de suporte vão além desta ajuda.</string>
+    <string name="help_fix_support_summary">O guia mostra em imagens o que o launcher faz, e no Discord ajudam você com o resto.</string>
     <string name="help_fix_support_action">Abra Configurações, Sistema, para ver Diagnóstico e Sobre e ajuda, onde perguntar.</string>
     <string name="help_fix_support_aliases">suporte, erro, bug, relatar, diagnóstico, registros, contato</string>
     <string name="help_fix_process_limit_title">Apps Linux ou shells param sozinhos</string>
     <string name="help_fix_process_limit_summary">O Android encerra os programas em segundo plano de um app quando há muitos.</string>
     <string name="help_fix_process_limit_action">Remova o limite do Android e inicie seus shells e apps Linux de novo.</string>
     <string name="help_fix_process_limit_step1">No Android 14 ou mais recente, abra as Opções do desenvolvedor e ligue Desativar restrições de processos filhos.</string>
-    <string name="help_fix_process_limit_step2">No Android 12 ou 13, execute os comandos da documentação completa em um computador.</string>
-    <string name="help_fix_process_limit_step3">Ou configure o Shizuku nas Configurações e toque em Corrigir no aviso.</string>
+    <string name="help_fix_process_limit_step2">No Android 12 ou 13, configure o Shizuku nas Configurações e toque em Corrigir no aviso.</string>
+    <string name="help_fix_process_limit_step3">Ou execute este comando em um computador com adb.</string>
     <string name="help_fix_process_limit_aliases">parou, encerrado, fechou sozinho, signal 9, desktop fecha, xfce fecha, limite de processos, processos fantasma, restrições de processos filhos</string>
     <string name="help_fix_running_title">Por que surge uma notificação</string>
     <string name="help_fix_running_summary">O Android encerra programas que trabalham em segundo plano, a menos que o app mostre uma notificação.</string>
@@ -2987,7 +2990,7 @@
     <string name="help_term_mouse_title">Trackpad</string>
     <string name="help_term_mouse_definition">Move um ponteiro de mouse sobre seus painéis com um dedo. Na janela do display, o comando abre um touchpad.</string>
     <string name="help_term_editors_title">Modo de edição</string>
-    <string name="help_term_editors_definition">Segure um ponto vazio do Início, toque em Editar e toque no que quer mudar.</string>
+    <string name="help_term_editors_definition">Segure uma parte vazia do Início, toque em Editar e toque no que quer mudar.</string>
     <string name="help_term_keyboard_swipe_title">Alça do teclado</string>
     <string name="help_term_keyboard_swipe_definition">Toque ou arraste a alça no topo do teclado para fechá-lo; puxe para cima a borda visível para trazê-lo de volta.</string>
     <string name="help_term_look_title">Look</string>
@@ -3003,7 +3006,8 @@
     <string name="help_home_browse">Ver o guia</string>
     <string name="help_home_glossary">Glossário</string>
     <string name="help_topic_unavailable">Este tópico não faz parte desta tela.</string>
-    <string name="help_docs_link">Documentação completa ↗</string>
+    <string name="help_docs_link">Guia em imagens ↗</string>
+    <string name="help_copy_command">Copiar comando</string>
     <string name="help_support_link">Perguntar no Discord ↗</string>
     <string name="help_search_suggested">Sugestões</string>
     <string name="help_search_kind_guide">Guia</string>
@@ -3128,8 +3132,7 @@
     <string name="setup_cards_step_pending">Não feito: %s</string>
     <string name="setup_card_shizuku_name">Shizuku ou root</string>
     <string name="setup_card_shizuku_description">Conecte o Shizuku ou root para ver o uso da CPU no Dock e bloquear a tela com um toque duplo.</string>
-    <string name="setup_card_shizuku_step">Inicie o Shizuku e conceda o acesso, ou permita root</string>
-    <string name="setup_card_shizuku_guide">Guia do Shizuku</string>
+    <string name="setup_card_shizuku_step">Instale e inicie o Shizuku, ou permita root</string>
     <string name="setup_card_accessibility_name">Serviço de acessibilidade</string>
     <string name="setup_card_accessibility_description">Opcional: outra forma de bloquear a tela com um toque duplo na faixa A–Z.</string>
     <string name="setup_card_accessibility_step">Ligar o serviço de bloqueio de tela</string>

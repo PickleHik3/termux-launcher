@@ -11,22 +11,23 @@ import androidx.annotation.VisibleForTesting;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 /**
- * The App deck's rendered variant of an app's artwork: the circle and its reflection
+ * The App deck's rendered variant of an app's artwork: the icon and its reflection
  * ({@link AppDeckArt}), kept apart from {@link DockIconCache} because it holds different pixels
- * (a 34 dp circle and a half-height mirror, not a padded glass tile) but built the same way: raw
+ * (a 34 dp icon and a half-height mirror, not a padded glass tile) but built the same way: raw
  * artwork comes from the same source ({@link DockIconCache#rawArtworkDetailed}, so an icon pack
  * and the {@link LauncherIconStore} budget apply), the render happens on the icon thread, a miss
  * is rendered by {@link #art} and the main thread only {@link #peek}s.
  *
- * <p>Budget: one 64th of the per-app heap, clamped to 1..3 MB, charged by the pixels the two
+ * <p>Budget: one 64th of the per-app heap, clamped to 1..3 MB, charged by the pixels the
  * bitmaps hold. At 3x density one app costs 102 x 102 x 4 (icon) + 102 x 51 x 4 (reflection) =
- * 62,424 bytes, so the ceiling holds about 50 apps and the floor 16. The shared shadow and a bead
+ * 62,424 bytes, and 3,969 more for the shadow of one in its own shape, so the ceiling holds about
+ * 50 apps and the floor 16. The shared shadow and a bead
  * are a few KB per density and live outside the budget, each held once.
  */
 public final class AppDeckArtCache {
 
     /** Bumped whenever the render changes shape, so stale keys never resurrect older art. */
-    public static final int RENDER_VERSION = 2;
+    public static final int RENDER_VERSION = 3;
 
     private static final int HEAP_DIVISOR = 64;
     private static final int MIN_BYTES = 1024 * 1024;
@@ -80,10 +81,14 @@ public final class AppDeckArtCache {
         return HeapBudget.of(memoryClassMb, HEAP_DIVISOR, MIN_BYTES, MAX_BYTES);
     }
 
-    /** Bytes one app's art holds at {@code density} on a screen of {@code screenDensity}: the icon square plus the mirror that shows. */
+    /**
+     * The most bytes one app's art holds at {@code density} on a screen of {@code screenDensity}: the
+     * icon square, the mirror that shows, and the shadow of an icon in its own shape.
+     */
     public static int bytesPerApp(float density, float screenDensity) {
         int d = AppDeckGeometry.diameterPx(density);
-        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d, screenDensity));
+        int shadow = AppDeckArtRenderer.ownShadowPx(density);
+        return 4 * d * (d + AppDeckGeometry.reflectionHeightPx(d, screenDensity)) + shadow * shadow;
     }
 
     @NonNull

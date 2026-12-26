@@ -9,7 +9,7 @@ wallpaper, the Dock's rows and keys) is changed where it is, in [edit mode](Edit
 is grouped by place: **Home**, **Gestures**, **Workspace**, **AI features**, **Keyboard & input**
 and **System**, each one page, nothing deeper than two levels.
 
-Open Settings by holding an empty spot on Home and tapping **Settings**, from the command palette,
+Open Settings by touching and holding an empty area of Home and tapping **Settings**, from the command palette,
 or from the **Settings** shortcut on the app icon in another launcher. Settings opens on its search
 field, which finds any setting and every edit-mode control, and shows whether a switch is on or off.
 **Finish setting up** stands above the groups only while something needs you: a setup that stopped, or
@@ -177,10 +177,10 @@ logs**. Diagnostics can contain device, package and path details; review them be
 [Troubleshooting](Launcher_Troubleshooting.md).
 
 ### About & help
-<!-- asked: how do i send feedback | documentation page wont open | app version -->
+<!-- asked: how do i send feedback | guide page wont open | documentation page wont open | app version -->
 
-"Guides and app information": **Help** (the in-app help), **Documentation**, **Ask on Discord**,
-**Getting around**, **Send feedback**, **Version and build**, **What's new**, **Open-source
+"Guides and app information": **Help** (the in-app help), **Guide** (a page of pictures and short
+clips, in your browser), **Ask on Discord**, **Getting around**, **Send feedback**, **Version and build**, **What's new**, **Open-source
 licenses** and **Source code**. When reporting a bug, include the version and edition, Android
 version, device architecture and the shortest steps to reproduce it. See
 [Learn the launcher](Learn_The_Launcher.md#get-help).

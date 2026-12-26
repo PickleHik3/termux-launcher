@@ -393,9 +393,10 @@ public final class TermuxConstants {
     public static final String TERMUX_LAUNCHER_DISCORD_URL = "https://discord.gg/sWSCRh7aVR";
 
     /**
-     * Termux Launcher user guide on the website, the docs people are pointed at for reading.
+     * The guide on the website: what the launcher does, in pictures and short clips. The one page of the website the
+     * app links to; {@code assets/motd.sh} holds the same address.
      */
-    public static final String TERMUX_LAUNCHER_DOCS_URL = "https://picklehik3.github.io/termux-launcher-site/docs/";
+    public static final String TERMUX_LAUNCHER_DOCS_URL = "https://picklehik3.github.io/termux-launcher-site/guide/";
 
     /**
      * Where the launcher's companion app forks live (Termux:API, Termux:Boot, Termux:Styling). Only

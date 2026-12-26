@@ -364,8 +364,7 @@ public final class KeyboardLayoutFiles {
     private static final String BUNDLED_HEADER = "<!--\n"
         + "  Rebuilt from a layout that ships with Trmx Launcher.\n\n"
         + "  Each key: c is the tap; nw n ne / w e / sw s se are the swipes, laid out like the\n"
-        + "  key itself. A value starting with `loc ` is hidden but still reachable.\n\n"
-        + "  Guide: https://picklehik3.github.io/termux-launcher-site/docs/#wiki/keyboard-layout\n"
+        + "  key itself. A value starting with `loc ` is hidden but still reachable.\n"
         + "-->\n";
 
     /** The compiled slot names in the order a key reads: tap, then the swipes row by row. */

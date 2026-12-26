@@ -322,18 +322,12 @@ public class TextSelectionCursorController implements CursorController {
 
             @Override
             public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
-                int horizontalOffset = Math.round(terminalView.getHorizontalContentOffset());
-                int x1 = horizontalOffset + Math.round(mSelX1 * terminalView.mRenderer.getFontWidth());
-                int x2 = horizontalOffset + Math.round(mSelX2 * terminalView.mRenderer.getFontWidth());
-                int y1 = Math.round((mSelY1 - terminalView.getTopRow()) * terminalView.mRenderer.getFontLineSpacing());
-                int y2 = Math.round((mSelY2 + 1 - terminalView.getTopRow()) * terminalView.mRenderer.getFontLineSpacing());
-                if (x1 > x2) {
-                    int tmp = x1;
-                    x1 = x2;
-                    x2 = tmp;
-                }
-                int[] span = clampToView(y1 + terminalView.mRenderer.getFontLineSpacingAndAscent(),
-                    y2 + mHandleHeight, terminalView.getHeight());
+                // Measured as the handles' points are, from where the text is drawn (before a picture bends it).
+                int x1 = terminalView.getPointX(Math.min(mSelX1, mSelX2 + 1));
+                int x2 = terminalView.getPointX(Math.max(mSelX1, mSelX2 + 1));
+                int[] span = clampToView(
+                    terminalView.getPointY(mSelY1) + terminalView.mRenderer.getFontLineSpacingAndAscent(),
+                    terminalView.getPointY(mSelY2 + 1) + mHandleHeight, terminalView.getHeight());
                 outRect.set(x1, span[0], x2, span[1]);
             }
         }, ActionMode.TYPE_FLOATING);

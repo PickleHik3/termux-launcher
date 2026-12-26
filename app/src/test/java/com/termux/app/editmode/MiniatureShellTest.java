@@ -17,6 +17,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -541,6 +542,9 @@ public class MiniatureShellTest {
         openAndLayOut();
         EditThingStrip strip = controller.thingStrip();
         LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        // Names as wide as in the largest text, where six cannot stand side by side.
+        for (int i = 0; i < row.getChildCount(); i++) ((TextView) row.getChildAt(i)).setMinWidth(90);
+        ShadowLooper.idleMainLooper();
         assertTrue("the strip scrolls here", row.getWidth() > strip.getWidth());
         for (String thing : new String[] {ThingIds.KEYBOARD, ThingIds.WORKSPACE, ThingIds.GLOBAL}) {
             strip.setLit(thing);

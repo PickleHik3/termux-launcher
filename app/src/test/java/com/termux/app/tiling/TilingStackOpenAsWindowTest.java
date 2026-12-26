@@ -94,4 +94,31 @@ public class TilingStackOpenAsWindowTest {
         assertEquals(Place.workspace(1), stack.current());
         assertEquals(2, stack.workspace(1).groups().size());
     }
+
+    /** For a user who went elsewhere while the app started: the tile it would have had, and nobody moves. */
+    @Test
+    public void asideItTakesTheSamePlaceAndHomeStaysInFront() {
+        TilingStack stack = TilingStack.empty(1);
+        stack.openIn(Place.workspace(1), SHELL, false);
+        stack.openIn(Place.workspace(2), SHELL, false);
+        stack.goTo(Place.workspace(2));
+        stack.goTo(Place.home(0));
+
+        long id = stack.openAsWindowAside(PaneSpec.linuxApp("firefox", "Firefox"));
+
+        assertEquals(Place.workspace(2), stack.placeOf(id));
+        assertEquals(Place.home(0), stack.current());
+    }
+
+    @Test
+    public void asideItFillsTheEmptyDisplayPlace() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.goTo(Place.workspace(1));
+        stack.addDisplayPlace(2);
+
+        long id = stack.openAsWindowAside(PaneSpec.linuxApp("firefox", "Firefox"));
+
+        assertEquals(id, stack.displayPlacePane().id());
+        assertEquals(Place.workspace(1), stack.current());
+    }
 }

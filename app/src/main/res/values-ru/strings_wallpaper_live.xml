@@ -106,7 +106,7 @@
     <string name="shader_depth_try_again">Повторить</string>
     <string name="shader_depth_confirm_title">Создать карту глубины?</string>
     <string name="shader_depth_confirm_body">Один раз скачается %1$s. Карта глубины создаётся на телефоне по фотографии.</string>
-    <string name="shader_depth_confirm_download">Скачивание</string>
+    <string name="shader_depth_confirm_download">Скачать</string>
     <string name="shader_apply">Применить</string>
     <string name="shader_delete">Удалить</string>
     <string name="shader_delete_confirm">Удалить этот шейдер?</string>

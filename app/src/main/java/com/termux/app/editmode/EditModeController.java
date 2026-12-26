@@ -2104,12 +2104,11 @@ public final class EditModeController {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(TOUCH_DP + 8));
-        TextView label = text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface);
-        // Beside a wide row of chips on a narrow phone the label takes a second line, never "…".
-        label.setSingleLine(false);
-        label.setMaxLines(2);
+        TextView label = nameBeside(context, labelRes);
         copyable(label, EditModeControls.idOfTitle(labelRes));
-        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams name = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        name.setMarginEnd(dp(GAP_DP));
+        row.addView(label, name);
         LinearLayout controls = new LinearLayout(context);
         controls.setTag(INLINE_CONTROLS);
         controls.setOrientation(LinearLayout.HORIZONTAL);
@@ -2669,8 +2668,9 @@ public final class EditModeController {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(TOUCH_DP + 8));
-        row.addView(text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams name = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        name.setMarginEnd(dp(GAP_DP));
+        row.addView(nameBeside(context, labelRes), name);
         com.google.android.material.materialswitch.MaterialSwitch toggle = com.termux.app.surfaces.EditSurfaceLook.newSwitch(context);
         toggle.setContentDescription(context.getString(labelRes));
         toggle.setOnCheckedChangeListener((button, checked) -> {
@@ -6300,8 +6300,10 @@ public final class EditModeController {
                 com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
             label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            // A long name takes more lines (three in large text), so every name keeps one size.
+            // A long name takes more lines (three in large text), so every name keeps one size, and a
+            // word wider than the tile is parted at a syllable.
             label.setMaxLines(3);
+            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -6696,10 +6698,7 @@ public final class EditModeController {
     @NonNull
     private LabelRow labelled(@NonNull Context context, @NonNull ViewGroup card, int labelRes,
                               @NonNull View controls) {
-        TextView label = text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface);
-        // Beside a menu on a narrow phone the label takes a second line, never "…".
-        label.setSingleLine(false);
-        label.setMaxLines(2);
+        TextView label = nameBeside(context, labelRes);
         copyable(label, EditModeControls.idOfTitle(labelRes));
         LabelRow row = new LabelRow(context, label, controls, dp(GAP_DP), dp(TOUCH_DP + 8),
             dp(CARD_FIRST_CONTROL_GAP_DP), dp(4));
@@ -6723,6 +6722,19 @@ public final class EditModeController {
         return LabelRow.segmentNaturalPx(segment, mSegmentPaint, TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_SP, 14, segment.getResources().getDisplayMetrics()),
             dp(SEGMENT_CHIP_SIDE_DP), dp(TOUCH_DP));
+    }
+
+    /**
+     * A row's name beside its control (a switch, chips, a menu): where the control leaves it too little
+     * room for one line it takes a second, never "…", a long word parted at a syllable.
+     */
+    @NonNull
+    private TextView nameBeside(@NonNull Context context, int res) {
+        TextView name = text(context, res, 15, com.google.android.material.R.attr.colorOnSurface);
+        name.setSingleLine(false);
+        name.setMaxLines(2);
+        name.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
+        return name;
     }
 
     @NonNull

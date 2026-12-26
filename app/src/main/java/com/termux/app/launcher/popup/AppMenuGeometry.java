@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
  */
 public final class AppMenuGeometry {
 
+    /** The card's width; a longer label widens it, up to {@link AnchoredMenuGeometry#maxWidth}. */
     public static final int ROW_WIDTH_DP = 216;
     public static final int ROW_HEIGHT_DP = 52;
     /** A group's caption slab (the surface popup's "Status bar", "Keyboard"). */

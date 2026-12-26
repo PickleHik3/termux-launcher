@@ -75,6 +75,8 @@ public final class AppNoticeHostView extends LinearLayout {
 
     private static final float MIN_HEIGHT_DP = 36f;
     private static final float MAX_WIDTH_DP = 300f;
+    /** The most lines a bare message takes: every one of ours fits; a program's own text may be any length. */
+    private static final int MESSAGE_LINES = 4;
     /** How far above its resting place the pill starts, so it drops in rather than blinking on. */
     private static final float RISE_DP = 8f;
 
@@ -399,7 +401,7 @@ public final class AppNoticeHostView extends LinearLayout {
         // share one line and the title is the half that must stay readable, so it holds its width
         // and the subtitle is what gets clipped.
         mTitle.setSingleLine(hasSub);
-        mTitle.setMaxLines(hasSub ? 1 : 2);
+        mTitle.setMaxLines(hasSub ? 1 : MESSAGE_LINES);
 
         // A notice you can act on says so: the pointer cursor equivalent here is the tap target
         // being announced, since the pill looks identical either way.

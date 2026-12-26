@@ -1,10 +1,12 @@
 package com.termux.app.wayland;
 
 import android.content.Context;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.AppEdition;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -13,9 +15,9 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
  * asks {@link #forApp} once per tap; nothing else branches on the stored value.
  */
 public enum LinuxDisplayBackend {
-    /** X11 Display: the one X screen on the Display page. The default. */
+    /** X11 Display: the one X screen on the Display page. */
     X11,
-    /** Wayland Display: each app in its own window on the Linux windows screen. */
+    /** Wayland Display: each app in its own window. A new install's, from Android 13 up. */
     WAYLAND;
 
     /** The stored values, as the preference's entry values. */
@@ -31,6 +33,15 @@ public enum LinuxDisplayBackend {
     public static LinuxDisplayBackend resolve(@Nullable String stored, boolean waylandBuilt) {
         if (!waylandBuilt || stored == null) return X11;
         return VALUE_WAYLAND.equals(stored.trim()) ? WAYLAND : X11;
+    }
+
+    /**
+     * Whether an install stays on X11 Display when it first starts: one from before Wayland Display was the default,
+     * an Android below 13 (updated later or not), and the Nix and VAJ editions, whose packages are not known to
+     * include the Xwayland that X11 apps need there.
+     */
+    public static boolean keepsX11(boolean freshInstall, int sdk, @NonNull AppEdition edition) {
+        return !freshInstall || sdk < Build.VERSION_CODES.TIRAMISU || edition != AppEdition.TERMUX;
     }
 
     /** The backend the user chose, in this build. */

@@ -62,13 +62,6 @@ No app restart is needed for any of these files. One caveat: a running terminal
 session keeps the environment it started with, so `terminal-term` reaches only
 sessions opened after the reload.
 
-## Full web guides
-
-- Keybindings and multiplexer: https://picklehik3.github.io/termux-launcher-site/docs/#wiki/keybindings
-- Complete action and argument reference: https://picklehik3.github.io/termux-launcher-site/docs/#wiki/action-reference
-- In-app keyboard layout schema: https://picklehik3.github.io/termux-launcher-site/docs/#wiki/keyboard-layout
-- Termux Extra Keys recipes: https://picklehik3.github.io/termux-launcher-site/docs/#wiki/extra-keys
-
 ## Starting over
 
     cp ~/.termux/launcher/examples/fonts.conf ~/.termux/fonts.conf
@@ -99,9 +92,6 @@ arguments. Use a chord.
 
 - Errors in either `.conf` file are logged and summarized in a toast; valid
   lines stay active and defaults are kept where a line could not be used.
-- The command palette (`Ctrl+Alt+Shift+P`) lists every action id these files can
-  name.
+- `launcherctl action list` prints most of the action ids these files can name.
 - **Key inspector** in the palette reports which binding claimed a key and what
   bytes reached the shell.
-
-Full project reference: `docs/en/Terminal_Modernization.md` in the project repository.

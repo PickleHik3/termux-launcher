@@ -91,6 +91,15 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     }
 
     // ---- the chrome glass (ChromeGlassHost)
+    /** What a CRT dresses the chrome as; none unless a test sets it. */
+    @Nullable RetroCaseSkin retroCase;
+
+    @Nullable
+    @Override
+    public RetroCaseSkin retroCase() {
+        return retroCase;
+    }
+
     @Nullable com.termux.app.look.TrmxLookStore trmxLooks;
     boolean dockedForm = true;
     /** Each chrome card dressed, as the ground strip is told it: whether it is a hole. */

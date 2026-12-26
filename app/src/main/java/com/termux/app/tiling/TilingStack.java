@@ -450,7 +450,7 @@ public final class TilingStack {
      * Home it opens in the waiting Workspace and goes there.
      */
     public long open(@NonNull PaneSpec spec) {
-        if (current < 0) current = workspaces.size() - 1;
+        if (current < 0) setCurrent(workspaces.size() - 1);
         // The Display place holds its one pane: another opened there starts a Workspace.
         else if (workspaces.get(current).display) setCurrent(workspaces.size() - 1);
         return openIn(current(), spec, false);
@@ -468,6 +468,22 @@ public final class TilingStack {
             if (to >= 0) setCurrent(to);
         }
         return open(spec);
+    }
+
+    /**
+     * Opens a Linux window in the tile {@link #openInDisplayPlace} or {@link #openAsWindow} would
+     * give it, without going there: the place in front stays.
+     */
+    public long openAsWindowAside(@NonNull PaneSpec spec) {
+        TilingWorkspace display = workspace(displayPlaceNumber());
+        if (display != null && display.isEmpty()) {
+            TilingPane pane = new TilingPane(nextId++, spec.kind, spec.name, spec.workingDirectory, spec.appId);
+            attachTo(display, pane, false, LAST);
+            normalize();
+            return pane.id();
+        }
+        int to = current >= 0 && !workspaces.get(current).display ? current : lastWorkspaceWithWindows();
+        return openIn(Place.workspace((to >= 0 ? to : workspaces.size() - 1) + 1), spec, false);
     }
 
     /** The index of the Workspace visited last that holds windows, else the first that does; -1 for none. */
@@ -1511,6 +1527,14 @@ public final class TilingStack {
             if (visited.size() > MAX_VISITED) visited.remove(visited.size() - 1);
         }
         current = next;
+        moves++;
+    }
+
+    /** How often the place in front has changed: going away and coming back counts as two. */
+    private int moves;
+
+    public int moves() {
+        return moves;
     }
 
     private boolean sideways(int step) {

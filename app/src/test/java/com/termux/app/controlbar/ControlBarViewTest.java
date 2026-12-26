@@ -1347,6 +1347,7 @@ public class ControlBarViewTest {
     @Test public void aSlideFromTheFreeRoomIsNoHold() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.layout(0, 0, 388, room());
+        view.setOverviewTapEnabled(true);
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 6f + 20f, 70f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 6f + 20f, 30f, 0));
@@ -1364,16 +1365,23 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, x, y, 0));
     }
 
-    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), however late the lift. */
-    @Test public void homesBadgeTapOpensOverviewHoweverLateTheLift() {
+    /** Home's badge has no menu: its tap asks for Overview (2026-12-09), and so does its hold, once. */
+    @Test public void homesBadgeOpensOverviewOnATapAndOnAHold() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
         view.layout(0, 0, 388, room());
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         tap(badge.centerX(), badge.centerY());
-        hold(badge.centerX(), badge.centerY());
-        assertEquals(Arrays.asList("overview", "overview"), heard);
+        assertEquals(Arrays.asList("overview"), heard);
+        heard.clear();
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, badge.centerX(), badge.centerY(), 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals("while the finger is still down", Arrays.asList("overview"), heard);
+        view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, badge.centerX(), badge.centerY(), 0));
+        assertEquals("and not again on the lift", Arrays.asList("overview"), heard);
     }
 
     /** TalkBack's click on the badge node is the tap: Overview. */
