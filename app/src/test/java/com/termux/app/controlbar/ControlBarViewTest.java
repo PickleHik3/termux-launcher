@@ -1373,8 +1373,15 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, room());
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         tap(badge.centerX(), badge.centerY());
-        hold(badge.centerX(), badge.centerY());
-        assertEquals(Arrays.asList("overview", "overview"), heard);
+        assertEquals(Arrays.asList("overview"), heard);
+        heard.clear();
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, badge.centerX(), badge.centerY(), 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals("while the finger is still down", Arrays.asList("overview"), heard);
+        view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, badge.centerX(), badge.centerY(), 0));
+        assertEquals("and not again on the lift", Arrays.asList("overview"), heard);
     }
 
     /** TalkBack's click on the badge node is the tap: Overview. */
