@@ -26,7 +26,8 @@ import androidx.annotation.Nullable;
  *
  * <p>An adaptive icon is composed from its own layers: the background fills the circle and the
  * foreground is sized by its visual mass ({@link AppDeckGeometry#opticalScale}); the platform's
- * mask is not used, the circle is. Any other icon (an icon pack's, a Linux app's, an old app's) is
+ * mask is not used, the circle is; one flattened through that mask already ({@link
+ * MaskedArtwork}) is cut to it. Any other icon (an icon pack's, a Linux app's, an old app's) is
  * a finished picture in a shape of its own: it is drawn the way {@link DockIconCache#normalize}
  * draws every icon, at the same 3.5% inset footprint, and keeps that shape, as on Home.
  */
@@ -52,20 +53,23 @@ public final class AppDeckArtRenderer {
             Bitmap icon = Bitmap.createBitmap(d, d, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(icon);
             Drawable copy = drawingCopy(resources, src);
-            Bitmap ownShadow = null;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && copy instanceof AdaptiveIconDrawable) {
-                drawAdaptive(canvas, (AdaptiveIconDrawable) copy, d);
+            boolean circle = isCircle(src);
+            if (copy instanceof AdaptiveIconDrawable) drawAdaptive(canvas, (AdaptiveIconDrawable) copy, d);
+            else drawLegacy(canvas, copy, d);
+            if (circle) {
                 cutToCircle(canvas, d);
                 drawEdgeHighlight(canvas, d, density);
-            } else {
-                drawLegacy(canvas, copy, d);
-                ownShadow = renderOwnShadow(icon, density);
             }
+            Bitmap ownShadow = circle ? null : renderOwnShadow(icon, density);
             return new AppDeckArt(icon, renderReflection(icon, density, screenDensity), ownShadow);
         } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
+    }
+
+    /** Whether {@code icon} is drawn as a circle: an adaptive one, flattened or not, whose shape is the phone's. */
+    public static boolean isCircle(@Nullable Drawable icon) {
+        return icon instanceof AdaptiveIconDrawable || MaskedArtwork.is(icon);
     }
 
     private static void drawAdaptive(@NonNull Canvas canvas, @NonNull AdaptiveIconDrawable icon,

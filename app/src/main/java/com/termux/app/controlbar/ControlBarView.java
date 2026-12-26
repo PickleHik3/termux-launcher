@@ -6673,8 +6673,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             float size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
             mRingIcon.set(cell.centerX() - size / 2f, cell.centerY() - size / 2f,
                 cell.centerX() + size / 2f, cell.centerY() + size / 2f);
-            AppDeckArt art = mArtFeed.art(mSearchFocus);
-            corner = art == null || art.isCircle() ? size / 2f : size * SearchMatchRing.BOX_CORNER_SHARE;
+            corner = com.termux.app.launcher.icon.AppDeckArtRenderer.isCircle(mPinned.get(mSearchFocus).icon)
+                ? size / 2f : size * SearchMatchRing.BOX_CORNER_SHARE;
             mDeck.rowBand(local, dp(AppDeckLayout.BORDER_DP), mRingBand);
         } else {
             float size = Math.round(dp(ToolDrawer.PINNED_ICON_DP));

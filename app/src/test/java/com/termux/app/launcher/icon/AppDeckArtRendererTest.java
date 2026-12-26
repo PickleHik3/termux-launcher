@@ -17,6 +17,8 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 
+import com.termux.app.launcher.model.AppRef;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -116,6 +118,27 @@ public class AppDeckArtRendererTest {
             shadow.getPixel(pad + in / 2 + 2, pad + in / 2 + 2) >>> 24 > middle / 2);
         assertEquals("and ends inside its bitmap", 0, shadow.getPixel(0, 0) >>> 24);
         assertTrue("an adaptive icon shares the circle's", renderAdaptive().isCircle());
+    }
+
+    /** Most apps' icons hold pictures, which the store flattens through the phone's own mask before the Dock sees them. */
+    @Test
+    public void anAdaptiveIconTheStoreFlattenedIsACircleStill() {
+        Bitmap layer = Bitmap.createBitmap(284, 284, Bitmap.Config.ARGB_8888);
+        new Canvas(layer).drawColor(BACKGROUND);
+        for (boolean monochrome : new boolean[] {false, true}) {
+            LauncherIconStore store = new LauncherIconStore(resources, 256, ref ->
+                new AdaptiveIconDrawable(new BitmapDrawable(resources, layer), new BitmapDrawable(resources, layer)));
+            store.setMonochrome(monochrome);
+            Drawable held = store.artwork(new AppRef("com.example.app", "Main"));
+            assertTrue("flattened", held instanceof BitmapDrawable);
+            // As a bar holds it: a copy of its own.
+            Drawable copy = held.getConstantState().newDrawable(resources);
+            AppDeckArt art = AppDeckArtRenderer.render(resources, copy, DENSITY, DENSITY);
+            assertTrue("monochrome " + monochrome, art.isCircle());
+            assertTrue(AppDeckArtRenderer.isCircle(copy));
+            int in = Math.round(AppDeckGeometry.diameterPx(DENSITY) * 0.035f) + 2;
+            assertEquals("cut to it", 0, art.icon.getPixel(in, in) >>> 24);
+        }
     }
 
     @Test

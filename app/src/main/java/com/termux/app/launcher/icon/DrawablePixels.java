@@ -63,7 +63,8 @@ public final class DrawablePixels {
             source.setBounds(0, 0, targetWidth, targetHeight);
             source.draw(new Canvas(flattened));
             source.setBounds(previousBounds);
-            return new BitmapDrawable(resources, flattened);
+            return source instanceof AdaptiveIconDrawable
+                ? MaskedArtwork.of(resources, flattened) : new BitmapDrawable(resources, flattened);
         } catch (RuntimeException | OutOfMemoryError e) {
             // Keeping the original costs memory; failing to produce artwork costs the user an icon.
             return source;
