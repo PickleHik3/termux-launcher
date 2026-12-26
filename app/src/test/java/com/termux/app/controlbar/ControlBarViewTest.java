@@ -1365,8 +1365,8 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, x, y, 0));
     }
 
-    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), however late the lift. */
-    @Test public void homesBadgeTapOpensOverviewHoweverLateTheLift() {
+    /** Home's badge has no menu: its tap asks for Overview (2026-12-09), and so does its hold, once. */
+    @Test public void homesBadgeOpensOverviewOnATapAndOnAHold() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));

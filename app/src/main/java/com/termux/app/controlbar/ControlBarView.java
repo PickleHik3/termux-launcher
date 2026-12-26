@@ -1095,16 +1095,15 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
-        // A screen reader's long press on the bar itself. Touch holds are onTouchEvent's own
-        // (fireHold), which never reaches View's long-press detection.
-        setOnLongClickListener(v -> {
-            if (!mOverviewTap) return false;
-            mListener.onOverviewAsked();
-            return true;
-        });
+        // A screen reader's long press on the bar itself; touch holds are fireHold's. No long-click
+        // listener: a long-clickable view takes a keyboard's Enter and Space from what is over it.
         ViewCompat.replaceAccessibilityAction(this,
             AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-            context.getString(R.string.overview_title), null);
+            context.getString(R.string.overview_title), (v, arguments) -> {
+                if (!mOverviewTap) return false;
+                mListener.onOverviewAsked();
+                return true;
+            });
         // The helper makes the bar focusable: Android's own highlight would grey the whole of it.
         setDefaultFocusHighlightEnabled(false);
         setClipToOutline(true);
@@ -3902,19 +3901,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The finger moved on the reel: past the slop along its axis the reel follows it, with end resistance. */
     private void reelMove(float x, float y) {
         float along = mReelDrawer.vertical() ? y - mReelDownY : x - mReelDownX;
+        float slop = Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP));
+        // A finger that moved is no hold, across the reel too.
+        if (Math.hypot(x - mReelDownX, y - mReelDownY) >= slop) removeCallbacks(mHold);
         if (mReelDrawer.flat()) {
             // Every place in a row or column is there to tap: nothing turns, and a finger that
-            // slid is no tap and no hold.
-            if (!mReelDragged && Math.abs(along) >= Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) {
-                mReelDragged = true;
-                removeCallbacks(mHold);
-            }
+            // slid is no tap.
+            if (Math.abs(along) >= slop) mReelDragged = true;
             return;
         }
         if (!mReelDragged) {
-            if (Math.abs(along) < Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) return;
+            if (Math.abs(along) < slop) return;
             mReelDragged = true;
-            removeCallbacks(mHold);
             mReel.dragStart();
         }
         mReel.dragTo(along / mReelDrawer.alongUnit(), mReelDrawer.dir());

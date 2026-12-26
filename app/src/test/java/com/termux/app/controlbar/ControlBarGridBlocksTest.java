@@ -69,6 +69,7 @@ public class ControlBarGridBlocksTest {
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
             @Override public int placeFirst() { return 0; }
             @Override public int placeLast() { return 4; }
+            @Override public void onOverviewAsked() { heard.add("overview"); }
             @Override public boolean onPlaceLevel(int level) { heard.add("place " + level); return true; }
             @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) {
                 return dotted.contains(start);
@@ -492,6 +493,20 @@ public class ControlBarGridBlocksTest {
         // One cell, one line: the reel fills them, the item air in from each edge.
         assertEquals(32f - 2 * DockButtonRows.ITEM_AIR_DP, reel.height(), 0.5f);
         return reel;
+    }
+
+    /** Whichever way it goes, a finger that moved is no hold, however slow. */
+    @Test public void aSlowSlideAcrossTheReelIsNoHold() {
+        // A hold is only timed on a view in a window.
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 200));
+        view.setOverviewTapEnabled(true);
+        RectF reel = showSquareReel();
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, reel.centerX(), reel.centerY(), 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 100, MotionEvent.ACTION_MOVE, reel.centerX() + 60f, reel.centerY(), 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(Collections.emptyList(), heard);
     }
 
     @Test public void aReelOneCellWideAndTwoLinesTallStandsBothLinesTall() {

@@ -4784,7 +4784,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mAzRail != null) mAzRail.cancel();
     }
 
-    /** A tap on the place badge, its More, or the bar's Overview action: Overview, to stay (2026-12-09). */
+    /**
+     * A tap on the place badge or its More, a hold where nothing has one of its own, or the bar's
+     * Overview action: Overview, to stay (2026-12-09).
+     */
     @Override
     public void onOverviewAsked() {
         mHost.openOverview();

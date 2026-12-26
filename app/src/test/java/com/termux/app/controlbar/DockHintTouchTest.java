@@ -165,11 +165,14 @@ public class DockHintTouchTest {
         assertEquals("the rest of the touch does nothing", Collections.singletonList("overview"), heard);
     }
 
-    /** A screen reader's long press on the Dock itself is the same hold. */
-    @Test public void aScreenReadersLongPressOnTheDockOpensOverview() {
+    /** A screen reader's long press on the Dock itself is the same hold; a keyboard's Enter is not the Dock's. */
+    @Test public void aScreenReadersLongPressOpensOverviewAndTheDockTakesNoEnter() {
         view.setOverviewTapEnabled(true);
-        assertTrue(view.performLongClick());
+        assertTrue(view.performAccessibilityAction(
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK, null));
         assertEquals(Collections.singletonList("overview"), heard);
+        assertFalse(view.onKeyDown(android.view.KeyEvent.KEYCODE_ENTER, new android.view.KeyEvent(
+            android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER)));
     }
 
     /** The card gives up its pictures past {@link DockHintCard#room}, so the button stays in sight. */
