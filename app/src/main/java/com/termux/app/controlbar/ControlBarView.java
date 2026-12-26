@@ -4925,7 +4925,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
-    /** The layer now, for tests. */
+    /** The layer now. */
     int tint() {
         return mTint;
     }

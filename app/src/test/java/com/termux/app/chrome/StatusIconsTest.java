@@ -2,8 +2,6 @@ package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
 
-import android.graphics.Color;
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -33,17 +31,26 @@ public class StatusIconsTest {
         assertEquals(Arrays.asList(false, true, false), told);
     }
 
-    /** A pale top bar over a dark wallpaper, and the other way round; what covers the launcher covers the bar too. */
-    @Test public void theBarBehindTheIconsDecidesOverTheGround() {
+    /** A Docked top bar as see-through as Clear's shows the wallpaper under the icons, whatever the Dock below stands on. */
+    @Test public void throughAClearBarTheGroundStillDecides() {
+        icons.ground(PALE);
+        icons.bar(0x14202224);
         icons.ground(DARK);
-        icons.onBar(0xFF1B1B1F);
+        icons.bar(0x14F5F5F5);
+        assertEquals(Arrays.asList(true, false), told);
+    }
+
+    /** A pale top bar over a dark wallpaper, and the other way round; what covers the launcher covers the bar too. */
+    @Test public void aSolidBarBehindTheIconsDecidesOverTheGround() {
+        icons.ground(DARK);
+        icons.bar(SHEET);
         icons.cover(StatusIcons.Cover.EDIT_MODE, STAGE);
         icons.cover(StatusIcons.Cover.EDIT_MODE, 0);
         icons.barAway(true);
         icons.barAway(false);
-        icons.onBar(0);
+        icons.bar(0);
         icons.ground(PALE);
-        icons.onBar(Color.WHITE);
+        icons.bar(STAGE);
         assertEquals(Arrays.asList(false, true, false, true, false, true, false, true, false), told);
     }
 
@@ -67,6 +74,9 @@ public class StatusIconsTest {
 
     /** A rebuilt activity gets the window of the one before, with the icons as they were. */
     @Test public void theFirstAnswerIsAlwaysTold() {
+        icons.bar(0);
+        icons.barAway(false);
+        assertEquals("no bar is no answer", java.util.Collections.emptyList(), told);
         icons.cover(StatusIcons.Cover.SETUP, 0);
         assertEquals(Arrays.asList(false), told);
     }

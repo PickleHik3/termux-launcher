@@ -159,11 +159,6 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         if (this.mOnChromeAway != null) this.mOnChromeAway.accept(away);
     });
     @Nullable private java.util.function.Consumer<Boolean> mOnChromeAway;
-
-    /** Hears true as the chrome (the top bar, the status row) goes away under Overview, false as it comes back. */
-    public void setOnChromeAway(@NonNull java.util.function.Consumer<Boolean> listener) {
-        mOnChromeAway = listener;
-    }
     @Nullable private StackOverviewView mView;
     @Nullable private StackOverviewModel mModel;
 
@@ -199,6 +194,11 @@ public final class StackOverview implements OverlayRegistry.Overlay {
     }
 
     @Nullable private Runnable mOnClaimChanged;
+
+    /** Hears true as the chrome (the top bar, the status row) goes away under Overview, false as it comes back. */
+    public void setOnChromeAway(@NonNull java.util.function.Consumer<Boolean> listener) {
+        mOnChromeAway = listener;
+    }
 
     /**
      * A key aimed at Overview while it is up (a hardware keyboard with another view holding the

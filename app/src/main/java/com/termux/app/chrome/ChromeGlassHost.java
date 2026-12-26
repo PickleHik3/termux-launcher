@@ -5,6 +5,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -250,6 +251,16 @@ public final class ChromeGlassHost {
         return GlassStack.build(tintedGlass(TrmxGlassSpecs.hueName(worn)), spec, density(),
             new SharedFrameDrawable(frame, new Rect(mChrome.blurCache().frameRectRef()),
                 mSurfaces.wallpaperParallax(), origin));
+    }
+
+    /** What the Dock's glass lays over what it stands on: its tint, as strong as its Opacity; 0 for no glass. */
+    @ColorInt
+    public int dockCoat() {
+        TrmxLookStore looks = mSurfaces.trmxLooks();
+        if (looks == null) return 0;
+        TrmxGlass.Worn worn = looks.wear(Wearer.DOCK);
+        return OnGlass.withAlpha(tintedGlass(TrmxGlassSpecs.hueName(worn)).tintBase(worn.tintAmountPercent),
+            ChromePolicy.dockGlassBaseAlpha(worn.opacityPercent / 100f));
     }
 
     /** Whether the wallpaper scene has a published frame a sampling glass can draw now. */

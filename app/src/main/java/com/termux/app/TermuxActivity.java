@@ -25507,7 +25507,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }));
         mControlBar.setRetroCase(mRetro.skin());
-        mControlBar.setBehindStatusBar(mStatusIcons::onBar);
+        mControlBar.setBehindStatusBar(mChromeGlass::dockCoat, mStatusIcons::bar);
         mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(() -> controlBarTint(false));

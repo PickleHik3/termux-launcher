@@ -28,8 +28,8 @@ public final class StatusIcons {
     @NonNull private final Window mWindow;
     private final int[] mCovers = new int[Cover.values().length];
     @ColorInt private int mGround;
-    /** The ink that reads on the top bar behind the icons; 0 where none stands there. */
-    @ColorInt private int mBarInk;
+    /** What the top bar behind the icons lays over the ground; 0 where none stands there. */
+    @ColorInt private int mBar;
     /** The bar is out of sight, though it stands. */
     private boolean mBarAway;
     /** The app drawer's dim over the ground. */
@@ -54,14 +54,16 @@ public final class StatusIcons {
         apply();
     }
 
-    /** The ink the top bar chose to read on itself, while it stands behind the icons: they match it. 0 for no bar. */
-    public void onBar(@ColorInt int ink) {
-        mBarInk = ink;
+    /** What the top bar lays over the ground while it stands behind the icons, as see-through as it is; 0 for no bar. */
+    public void bar(@ColorInt int coat) {
+        if (coat == mBar) return;
+        mBar = coat;
         apply();
     }
 
     /** Overview put the bar away, and the ground shows under the icons again; or gave it back. */
     public void barAway(boolean away) {
+        if (away == mBarAway) return;
         mBarAway = away;
         apply();
     }
@@ -73,9 +75,10 @@ public final class StatusIcons {
     }
 
     private void apply() {
-        int ground = mBarInk == 0 || mBarAway ? mGround
-            : ColorUtils.calculateLuminance(mBarInk) < 0.5d ? Color.WHITE : Color.BLACK;
-        int on = ground == 0 ? 0 : ColorUtils.compositeColors(mDim, ColorUtils.setAlphaComponent(ground, 255));
+        int ground = mGround == 0 ? 0 : ColorUtils.setAlphaComponent(mGround, 255);
+        // A solid bar hides a ground that could not be read as well as any other.
+        if (!mBarAway && (ground != 0 || Color.alpha(mBar) == 255)) ground = ColorUtils.compositeColors(mBar, ground);
+        int on = ground == 0 ? 0 : ColorUtils.compositeColors(mDim, ground);
         for (int cover : mCovers) if (cover != 0) on = cover;
         boolean dark = on != 0 && darkOn(on);
         if (mDark != null && mDark == dark) return;

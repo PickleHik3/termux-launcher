@@ -82,21 +82,29 @@ public class ControlBarAnchorTest {
         assertEquals(8, view.deckGeometry().gapDp);
     }
 
-    /** Android's clock stands on a Docked top row, so it needs that row's ink; over a Floating one it stands on the wallpaper. */
-    @Test public void onlyADockedTopRowGivesAndroidsStatusIconsItsInk() {
-        int[] ink = {0xFF101010};
+    /** Android's clock stands on a Docked top row, so it is told what that lays over the wallpaper; never of a Floating one. */
+    @Test public void onlyADockedTopRowStandsBehindAndroidsStatusIcons() {
+        int[] glass = {0x80F0F0F0};
         int[] heard = {1};
-        bar.setTopRowSources(() -> ink[0], () -> 0);
         bar.setTopBarForm(false, 8);
-        bar.reink();
-        bar.setBehindStatusBar(told -> heard[0] = told);
+        bar.setBehindStatusBar(() -> glass[0], told -> heard[0] = told);
         assertEquals("Floating", 0, heard[0]);
 
         bar.setTopBarForm(true, 0);
-        assertEquals("Docked", 0xFF101010, heard[0]);
-        ink[0] = 0xFFF0F0F0;
+        assertEquals("Docked", 0x80F0F0F0, heard[0]);
+        glass[0] = 0xFFF0F0F0;
         bar.reink();
-        assertEquals("its glass turned dark", 0xFFF0F0F0, heard[0]);
+        assertEquals("another Opacity", 0xFFF0F0F0, heard[0]);
+
+        com.termux.app.chrome.RetroCaseSkin skin = new com.termux.app.chrome.RetroCaseSkin(1f);
+        com.termux.app.chrome.RetroCase worn = com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF1F2023, 0xFFD0BCFF);
+        bar.setRetroCase(skin);
+        skin.setCase(worn);
+        skin.setShare(1f);
+        bar.retroCaseTurned();
+        assertEquals("a CRT's plastic hides the glass", worn.bed, heard[0]);
+
         bar.topBar().topSpot().show(false);
         org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         assertEquals("gone, as on Home", 0, heard[0]);
