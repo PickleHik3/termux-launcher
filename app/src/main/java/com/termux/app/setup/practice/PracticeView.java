@@ -24,6 +24,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.AppCompatTextView;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -146,7 +147,7 @@ final class PracticeView extends FrameLayout {
 
     @NonNull
     private TextView button(int colour, @NonNull Runnable tapped) {
-        TextView view = new TextView(getContext()) {
+        TextView view = new AppCompatTextView(getContext()) {
             @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
                 info.setClassName(android.widget.Button.class.getName());
