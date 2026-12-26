@@ -113,7 +113,7 @@ final class GettingAroundSection implements SetupSection {
             FlowRows.row(rows, R.string.everyday_apps, R.string.everyday_apps_line);
         DockLayout workspace = FlowDock.layout(context, state.useAs(), DockLayoutKind.TERMINAL);
         if (hasTool(workspace, ControlBarTool.KEYBOARD))
-            FlowRows.row(rows, R.string.fl_around_keyboard_title, R.string.everyday_keyboard_line);
+            FlowRows.row(rows, R.string.everyday_keyboard, R.string.everyday_keyboard_line);
         String paneKey = paneKey();
         if (hasTool(workspace, ControlBarTool.NEW_TERMINAL))
             FlowRows.row(rows, R.string.everyday_terminal, R.string.everyday_terminal_line);

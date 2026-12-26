@@ -3106,7 +3106,6 @@
         <item quantity="other">%1$d no se pudieron añadir.</item>
     </plurals>
     <string name="setup_continue">Continuar</string>
-    <string name="setup_skip">Omitir</string>
     <string name="setup_back">Atrás</string>
     <string name="setup_rerun_title">Repetir la configuración</string>
     <string name="setup_rerun_summary">Elige de nuevo cómo usas el launcher.</string>

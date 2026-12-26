@@ -40,7 +40,7 @@ import com.termux.app.setup.film.FilmView;
 final class PracticeView extends FrameLayout {
 
     interface Listener {
-        /** Skip, or Done on the last card. */
+        /** End practice, or Done on the last card. */
         void onLeave();
 
         void onShowMe();

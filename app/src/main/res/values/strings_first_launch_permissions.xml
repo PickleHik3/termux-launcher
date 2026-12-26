@@ -8,5 +8,5 @@
     <string name="first_launch_perm_location">Local weather</string>
     <string name="first_launch_perm_location_line">Uses your approximate location. You can pick a place in Settings instead</string>
     <string name="first_launch_perm_home_app">Default home app</string>
-    <string name="first_launch_perm_home_app_line">Your Home button opens this launcher</string>
+    <string name="first_launch_perm_home_app_line">Trmx opens when you go Home.</string>
 </resources>

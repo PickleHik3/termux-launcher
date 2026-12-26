@@ -78,22 +78,22 @@ The first start shows five short pages once, then a short practice. Nothing on t
 picked: the button at the bottom goes on, and Back goes to the page before. The terminal installs
 while you read; a line at the top says when it is ready.
 
-1. **Your phone. Your terminal.** Short films of what the launcher does: tiling, floating terminals,
-   the CRT and TFT screens, pictures in the terminal, Linux apps, voice and sorting apps. Swipe
-   through them, or go on.
+1. **Your terminal, right on Home.** Short films of what the launcher does: tiled and floating
+   terminals, the CRT and TFT screen effects, images in the terminal, Linux apps, voice and app
+   sorting. Swipe through them, or go on.
 2. **Use as.** What the Home button opens. **Home screen** opens your Home page, with your terminals a
-   swipe on the Dock away. **Terminal Home screen** opens your terminals, with your Home page a swipe
+   swipe on the Dock away. **Terminal first** opens your terminals, with your Home page a swipe
    away. **Terminal only** keeps your old launcher. Later it is **Settings → System → Use as**.
 3. **Terminal text.** The font and its size, on a sample of a terminal.
-4. **AI, your way.** On this phone, with a free key from a service such as Groq, or not now. Dictation
+4. **AI options.** On this phone, with an API key from a service such as Groq, or not now. Dictation
    and Read aloud are not part of it: each asks for its own small download the first time you use it.
-5. **Ready when you are.** What you picked, and what else the launcher can wear or install: the look,
+5. **Review setup.** What you picked, and what else the launcher can wear or install: the look,
    the wallpaper, the Dock and Linux apps. Tap a row to change it.
 
-**Practice** then starts by itself, on the launcher as it is: a few made-up windows, and a card that
-says the next move. **Show me** makes the move for you and **Skip** ends the practice. When it is over
-those windows close and your own layout opens; a program you started among them stays. Left alone it
-ends by itself, and then a terminal you typed in stays too. It starts again from
+**Guided practice** then starts by itself, on the launcher as it is: a few made-up windows, and a
+card that says the next move. **Show me** makes the move for you and **End practice** leaves it. When
+it is over those windows close and your own layout opens; a program you started among them stays. Left
+alone it ends by itself, and then a terminal you typed in stays too. It starts again from
 **Settings → System → About & help → Getting around**.
 
 A new install starts with this:

@@ -3394,7 +3394,6 @@
     </plurals>
     <!-- Setup wizard -->
     <string name="setup_continue">Continue</string>
-    <string name="setup_skip">Skip</string>
     <string name="setup_back">Back</string>
     <string name="setup_rerun_title">Run setup again</string>
     <string name="setup_rerun_summary">Choose again how you use the launcher.</string>

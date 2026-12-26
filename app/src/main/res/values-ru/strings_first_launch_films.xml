@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="film_tiling">Плитка</string>
-    <string name="film_tiling_line">Откройте терминал, и он сам найдёт себе место.</string>
-    <string name="film_tiling_share_line">Потяните за промежуток, и они поделят место.</string>
-    <string name="film_tiling_push_line">Или пусть соседний сохранит свой размер.</string>
-    <string name="film_floating">Поверх всего</string>
-    <string name="film_floating_line">Поднимите один. Он останется с вами и на главном экране.</string>
-    <string name="film_screens">CRT и TFT</string>
-    <string name="film_screens_line">Пусть выглядит как старый экран.</string>
-    <string name="film_pictures">Картинки</string>
-    <string name="film_pictures_line">Смотрите картинки прямо в терминале.</string>
+    <string name="film_tiling">Терминалы плиткой</string>
+    <string name="film_tiling_line">Новые терминалы сами встраиваются в раскладку.</string>
+    <string name="film_tiling_share_line">Потяните разделитель, чтобы изменить размер обоих терминалов.</string>
+    <string name="film_tiling_push_line">Меняйте размер одного терминала, не трогая другой.</string>
+    <string name="film_floating">Плавающие терминалы</string>
+    <string name="film_floating_line">Держите терминал на виду, даже на главном экране.</string>
+    <string name="film_screens">Эффекты экрана</string>
+    <string name="film_screens_line">Придайте терминалу вид старого экрана CRT или TFT.</string>
+    <string name="film_pictures">Изображения</string>
+    <string name="film_pictures_line">Смотрите изображения прямо в терминале.</string>
     <string name="film_linux">Linux-приложения</string>
-    <string name="film_linux_line">Запускайте рядом настольные Linux-приложения.</string>
+    <string name="film_linux_line">Запускайте настольные Linux-приложения рядом с терминалом.</string>
     <string name="film_voice">Голос</string>
-    <string name="film_voice_line">Говорите, и он печатает. Выделите текст, и он прочитает.</string>
-    <string name="film_sorting">Сортировка</string>
-    <string name="film_sorting_line">ИИ на телефоне раскладывает приложения.</string>
+    <string name="film_voice_line">Диктуйте текст или слушайте выделенный.</string>
+    <string name="film_sorting">Сортировка приложений</string>
+    <string name="film_sorting_line">ИИ сгруппирует приложения по категориям.</string>
 </resources>
