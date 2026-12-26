@@ -8,6 +8,11 @@
   <a href="https://github.com/PickleHik3/termux-launcher/releases">Releases</a>
 </p>
 
+> [!TIP]
+> **Development has moved to version 2.0**, on the [`v2-redesign`](https://github.com/PickleHik3/termux-launcher/tree/v2-redesign) branch. `main` holds the current stable release.
+>
+> **[Download the latest 2.0 pre-release](https://github.com/PickleHik3/termux-launcher/releases?q=prerelease%3Atrue&expanded=true)**
+
 > [!NOTE]
 > This project is entirely vibe-coded. I daily-drive it, but if you have Android or
 > app-security experience, a review would be very welcome. Please open an issue or discussion.
