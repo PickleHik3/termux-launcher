@@ -14,120 +14,66 @@ Latest stable: v1.3.0.
 <!-- The whole Discord post: at most five short lines on what users will notice in this drop, in plain
 words, then "Performance and bug fixes" when the drop has changes or fixes. Replace at every drop;
 fact-checked with the rest. -->
-- Swipe on the Dock and the screen moves with your finger: up and down between Home and your Workspaces, sideways between windows
-- Edit Dock is simpler: drag things where you want them, and make app icons as big as your screen has room for
-- The app speaks Portuguese, French, Russian, Spanish and German
-- New Trmx edition: runs beside the Termux app, with Termux's own packages
-- Linux app users: please try Wayland Display and tell us how it goes
+- On Wayland Display, a Linux app no longer pulls you back after you go Home, and Firefox stops flickering in small windows
+- Hold an empty area of the Dock to open Overview
+- Hold an app in the drawer's search results and drag it to Home or the Dock
+- New installs open Linux apps on Wayland Display, each in its own window (Android 13 and later, not on Nix or VAJ)
+- The Guide link opens a new guide, in pictures and short clips
 - Performance and bug fixes
 
 ## New in this drop
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
-What pre.8 to pre.12 brought is still here unless a line below says otherwise, summed up under Experimental.
+What pre.8 to pre.13 brought is still here unless a line below says otherwise, summed up under Experimental.
 
 Coming from v1.3.0 or pre.7: the first start opens setup, and every Dock, the look and the layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
 
 ### Please try
-- Linux apps on Wayland Display: choose Wayland in Settings › Workspace › Linux apps › Display server (Android 10 and later). Each app opens in its own window and uses less battery. It is meant to become the default for new installs, so tell us on Discord or in an issue what works and what breaks. You can switch back to X11 any time.
+- Linux apps on Wayland Display, if you still open them on X11: choose Wayland in Settings › Workspace › Linux apps › Display server (Android 10 and later). Each app opens in its own window. Tell us on Discord or in an issue what works and what breaks. You can switch back to X11 any time.
 
 ### New
-- Swipe on the Dock and the screen moves with your finger: up and down between Home and your Workspaces, sideways between windows. The Dock's top row and a pane's title bar take the same swipes.
-- To carry a pane, press its title bar for a moment, then drag. Over an empty Workspace or past the last window it settles by itself, full size.
-- Edit Dock is a simpler page: the Dock stays at the bottom and everything it can hold is in one list above it. Drag items straight away, see them as they will look, drop one between rows for a new row, pull its top edge to make it taller, and undo anything.
-- Icon size makes the Dock's app icons as big as your screen has room for. It replaces Rows of apps.
-- Hold a Dock button to see what it does, with small pictures for Fit panes, Auto tile and others; turn the cards off with Button hints in Settings › Gestures. Button names in Settings › Keyboard & input shows a name under each icon.
-- Frequent apps is a Dock item of its own: the apps you open most, all or only Linux ones. It replaces the "Frequent apps in dock" switch; if you had that on, add the item in Edit Dock.
-- Choose the Dock's size in landscape.
-- The app is translated into Portuguese, French, Russian, Spanish and German, and follows your phone's language.
-- Setup is shorter: short films of what Trmx does, a few questions, a review of your choices, then a short practice on the launcher itself. If something fails or you leave halfway, it says what is missing and lets you finish. Settings › System has Run setup again, and About & help › Getting around starts the practice again.
-- New installs start with a ready Dock and a Home with the date, the weather or a clock, and a floating terminal. Your own stay as they are.
-- Make your own app drawer categories, rename or delete them, and let AI fill them with matching apps. Suggest categories asks an online model, or any AI chat, for ones that fit your apps. The drawer sorts far more apps correctly by itself.
-- Drop a widget on the bin to remove it, with Undo.
-- The Clock widget has a Bauhaus face, and the Calendar widget has new designs: a plain month, a month of dots or a big date at 2×2; five weeks, an almanac or your day at 4×2; this week at 4×1.
-- The Terminal widget can be Bare, with or without a thin outline, and can have its own screen effect.
-- Overview changes the order of Home pages and Workspaces: hold one and drag it. Its + after the last Home page adds one, and a cup marks the terminal that keeps the phone awake with `termux-wake-lock`. Pinching on Home opens it.
-- Screen effects are rebuilt (Android 13 and later): a CRT makes each pane an old television's screen that switches on and off as it opens and closes, and the Dock, bars and keyboard its case. Effect strength and Screen curve have sliders.
-- Any font draws properly in the terminal: symbols, emoji and Chinese, Japanese and Korean text keep their shape. Two new fonts, DotMatrix Code and its Condensed width, and one switch to join symbols like -> and !=.
-- Change the terminal's font size in Settings, with a sample at its real size.
-- Starship, Herdr, Helix and bat follow your terminal's colour scheme too.
-- Settings › System › Effects sets the glass, wallpaper and terminal effects together: Low memory, Balanced or Full. Default home app is there too.
-- Set up Linux apps says about how much your picks download, picks up where it stopped, and also offers a text editor, an image viewer and a PDF viewer. You can pick Linux apps during setup too.
-- With Wayland Display, One Linux app at a time in Settings › Workspace › Linux apps opens each Linux app full size. It is on for new installs only.
-- Opening a Linux app or desktop you installed yourself offers the parts it still needs.
-- Four new wallpapers: Ridge, Dusk, Dune and Carbon.
-- Scripts and coding agents can go to a place, open a screen or run most command palette actions with `launcherctl action`.
+- Hold an empty area of the Dock to open Overview. Tapping the Workspace number still does it too.
+- Hold an app in the app drawer's search results and move it to put it on Home or in the Dock.
+- The Guide link, in a new terminal, in Help and in Settings › System › About & help, opens a new guide in pictures and short clips.
+- Programs you install with tlstore run by name in every new terminal, with nothing to set up. One already in `~/.local/bin` now runs before Termux's program of the same name.
+- With a CRT screen effect on, the command palette in a Workspace is part of the same television set as the keyboard and Dock: its results are keys and you type on a small display.
+- With a CRT screen effect on, the keyboard's Opacity in edit mode lets some of the background through its case. If you never set an Opacity the keyboard stays solid; in the Docked style it follows the Dock's.
+- Help shows the command, to run from a computer, that stops Android 12 and 13 from ending Linux apps, ready to copy.
 
 ### Changes
-- "Mouse mode" is now Trackpad everywhere: one mouse pointer over all your panes and Linux apps, moved by your finger. To drag inside a program such as vim or tmux without it, hold for a moment first.
-- Resizing a pane takes the space from the pane beside it, so every pane stays in view. Turn off Fit panes in a Workspace's menu to push panes off the screen's edge as before.
-- Holding the Dock no longer opens Overview: tap the Workspace number, or add the Overview button to your Dock.
-- Holding a finger on a pane's edge no longer moves to the next pane: swipe on the Dock instead.
-- Full screen fills the screen to its edges, around the camera, and panes slide into it and back.
-- The permanent notification is gone unless Use as is Terminal only: it shows while a program runs in a terminal and the launcher is out of sight, or while `termux-wake-lock` is on.
-- Linux apps draw in software until a graphics driver has passed the benchmark on your phone; a driver you already use stays. If the phone freezes while a driver is at work, the launcher stops using it and tells you.
-- On Android 9 and older, Linux apps always open on X11 Display.
-- Search no longer runs a word it cannot find: tap Run “…” in the shell, or start with ! to run a command.
-- Search scrollback opens in the Dock's place, with more of the terminal in view above it, and starts at the newest match.
-- Short messages, and what a Dock button switched on or off, show in one place under the status bar.
-- Voice typing is called Dictation everywhere, and offers its download the first time you use it, as Read aloud does.
-- "Terminal Home screen" in Use as is now "Terminal first".
-- In edit mode, screen effects are under Workspace › Look, "Dim other windows" is "Dim other panes" and "Padding" is "Gap between panes". Overview adds, moves, renames and removes Home pages instead of edit mode's pinch.
-- Each Settings page is titled like the row that opens it, a pencil marks the rows that open an editor, and a search result for one of edit mode's controls opens right at it.
-- The Live windows while swiping switch, which did nothing any more, is gone.
-- Swiping, dragging, opening the app drawer and moving between Home and a Workspace drop fewer frames, Overview opens faster, and long scrollback searches and Quick select open at once.
-- Linux apps and desktops use less power, on Wayland Display and X11 Display.
-- The launcher no longer uses more memory each time its theme, wallpaper or settings reload.
+- New installs on Android 13 and later open Linux apps on Wayland Display, except on the Nix and VAJ editions. Yours stay on the display they use now.
+- On Wayland Display, a Linux app no longer pulls you back once you have gone Home while it starts, and one in a saved Workspace no longer takes you there; a notice says when one you opened is ready, and a tap goes there.
+- A new install's Dock no longer includes the Terminal icon.
+- Help, setup and the example files no longer link to the old documentation pages; the Guide replaces them.
+- The APK file names no longer say android-7. A script of yours that downloads one by its full name needs the new name.
 
 ### Fixes
-Crashes and freezes
-- Typing in the command palette no longer crashes the launcher when an accessibility service, such as a password manager or a screen reader, is on.
-- Closing a terminal as the theme or text size changes, reloading the theme after a pinch on the Display, or a pane with hundreds of Sixel or iTerm pictures no longer closes the launcher.
-- The launcher no longer closes itself on start when its theme differs from the phone's light or dark setting, and no longer freezes now and then when its look reloads with a Display open.
-- A program that sets side margins or restyles part of the terminal can no longer crash the launcher.
-- On Android 8, opening a model picker or an AI answer with code in it no longer closes the app.
-
 Home and the Dock
-- A locked Home can be unlocked again: hold an empty spot and tap Unlock Home, or use Lock Home layout in Settings › Home (#550).
-- Pinned apps no longer disappear from the Dock after you change drawer categories or pick an icon pack.
-- An updated app's new icon shows right away on the Dock, in the drawer and in notifications, and so does a new icon pack or an icon you choose on the Dock.
-- Changing Android's Display size no longer leaves the Dock and widgets at their old sizes, and app icons stay sharp.
-- The Dock no longer hops as you move between Home and a Workspace, and its lit buttons stay readable on a dark wallpaper in the light theme.
-- With the phone sideways, a Dock too short for its buttons scrolls, Home's page buttons no longer cover your apps, and the top bar no longer covers the Dock's first button.
-- The A-Z letters on Home's left side show a letter's apps beside your finger, as on the right.
-- Undo in edit mode no longer costs your other Home pages their name or Look, or puts a widget on the wrong page.
-- A widget no longer stays the wrong size after you change the Margin and undo it, and changing Margin moves widgets right away.
+- Dragging an app out of a Dock folder works again, with Undo when you put it on Home, and no longer leaves its icon stuck on the screen.
+- Icons that come in a shape of their own, as most icon packs' and Linux apps' do, keep it in the Dock instead of being cut to a circle.
+- The Media widget asks for notification access again when Android has taken it away, instead of staying on "Nothing playing", and the Dock's Now playing item leads to it.
+- In the Docked style the clock and icons at the top stay readable on a light top bar.
 
-Workspaces and panes
-- Panes move with the keyboard as it opens and closes, and no longer cover one another.
-- A physical keyboard keeps typing in a window after you float it or put it back.
-- Terminals side by side no longer change size the first time you go from Home to a Workspace.
-- Turning the phone no longer cuts off the glow round the pane in use.
-
-Terminal
-- Sixel pictures appear much faster in the Standard engine and no longer blank the text beside them.
-- Flags stay whole at the end of a line and when a pane changes width, and family emoji and emoji with skin tones stay whole in text drawn larger or smaller.
-- Making a pane wider no longer loses the last character of a full row, and changing its size with blank lines on screen no longer moves the cursor to the wrong line.
-- Copying from a long session no longer joins lines that were separate, and links keep working in sessions with thousands of them.
-- Terminals follow the phone back from dark to light, and the terminal's colours follow a wallpaper that changed while the launcher was closed.
-- A new font or contrast setting shows in terminals that are already open.
-- A program that asks to read the clipboard gets its question shown again.
-- Tapping a notification from a terminal goes to that terminal, on whichever Workspace it is.
-- `launcherctl` no longer fails on long texts, such as a big `git diff` for `pane write`; `clipboard copy` keeps the first 100 KB.
+Workspaces and the terminal
+- With Live blur on, the command palette and a floating keyboard are as dark as the rest of a Workspace that has a Wallpaper tint, not as bright as the window under them.
+- The command palette no longer cuts off its heading when an action asks for a value, such as a pane's new name.
+- Typing on a hardware keyboard goes to the terminal again after you close Overview.
+- Holding a word near the top of the screen no longer puts the Copy menu over it.
 
 Linux apps
-- Text copied in an Android app can be pasted in a Linux app again.
-- An X11 display no longer freezes after you leave the launcher and come back.
-- On Wayland Display, the screen stays on while a video plays in a Linux app.
-- On Wayland Display, opening a Linux app that is already open goes to its window.
-- Sound no longer stops working after a pause when you installed your desktop yourself.
-- Updating Termux's packages no longer turns off graphics acceleration, once the graphics add-on is updated.
+- On Wayland Display, Firefox and other Linux apps no longer flicker in a narrow or floating window.
+- On Wayland Display, a Linux app no longer opens stretched out of shape for a moment.
+- Start display works again after another app's termux-x11 command is deleted, and the message about such a command says how to switch to the launcher's own.
 
-Keyboard, AI and the rest
-- Dictated text goes into the terminal in front of you again, instead of only being copied.
-- Holding the edge of the keyboard to open its menu no longer types the letter beside it.
-- Pausing a model download while its file is being checked no longer downloads it all again.
-- A settings file exported from an older pre-release applies again, even if it names a setting that is gone.
-- Turning on the Motion log no longer crashes the launcher on Android 8 and 9.
+Text and translations
+- Long names on Dock buttons, in Edit Dock, in the command palette and in app menus are no longer cut off, apart from a very few in the command palette.
+- Edit mode's sections fit in one row in Russian, the Look names are full size in Spanish, and the Dock's Search button is whole in French with large text.
+- Choices in Settings, setting names in edit mode, notice cards and short messages are no longer cut off with large text or a long translation.
+- The terminal's search and rename fields are translated, and the Download buttons use the right word in French, Russian and Portuguese.
+- The search icon in Settings no longer covers the text beside it.
+
+Setup and AI
+- Continue on the Shizuku setup card opens Shizuku's download page when it is not installed yet.
+- The Assistant no longer stays on "Thinking" for minutes when you ask it about a setting.
 
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
@@ -135,6 +81,12 @@ and end the line with its status in an HTML comment: ready, stays: P2, P6 (the c
 or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). -->
 These may change or be dropped before they reach a stable release.
 
+- **New in v2.0.0-pre.14**:
+  - Wayland Display as the default for new installs from Android 13 up (feat/pre14-ready). <!-- stays: P1, P2 -->
+  - Late Linux windows that leave you where you are (fix/linux-window-opens). <!-- stays: P1, P2 -->
+  - Holding the Dock for Overview, and picking an app up from the drawer's search (feat/dock-hold-overview, feat/drawer-search-pickup). <!-- stays: P1, P2 -->
+  - Programs from tlstore by name in every terminal (feat/local-bin-and-apk-names). <!-- stays: P1, P2 -->
+  - The command palette and the keyboard's Opacity under a CRT (fix/palette-tint-crt-keyboard). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.13**:
   - The Dock as the way you move, with the screen under your finger (ADR 0073, feat/dock-drag, feat/pane-resize-and-carry). <!-- stays: P1, P2 -->
   - The simpler Edit Dock, Icon size to the screen's room, button hints and Frequent apps (feat/edit-dock-redesign, feat/dock-icon-size, feat/dock-hints, feat/frequent-apps-item). <!-- stays: P1, P2 -->
@@ -210,10 +162,10 @@ These may change or be dropped before they reach a stable release.
 
 ## Editions
 <!-- Only what is exclusive to the Nix, VAJ or Trmx build of this drop; say so when nothing is. -->
-- Trmx, new in this drop: the Termux edition's features and Termux's own packages, under its own name (`io.trmx.tl`), so it runs beside the Termux app. For 64-bit phones (arm64-v8a and x86_64). Take the `_trmx_` APK from the trmx-v2.0.0-pre.13 release, or in Obtainium turn on Include prereleases and filter APKs by `_trmx_`.
+- Trmx: the Termux edition's features and Termux's own packages, under its own name (`io.trmx.tl`), so it runs beside the Termux app. For 64-bit phones (arm64-v8a and x86_64). Take the `_trmx_` APK from the trmx-v2.0.0-pre.14 release, or in Obtainium turn on Include prereleases and filter APKs by `_trmx_`.
 - Trmx: most guides and scripts written for Termux work as they are. A script that names Termux's own folder runs as Termux and says so; if a command fails over it, tap Made for Termux to run it again. [Following a Termux guide](https://github.com/PickleHik3/termux-launcher/blob/trmx-edition/docs/en/Termux_Guides.md) has the details.
 - Trmx: Termux:API, Termux:Boot and Termux:Widget cannot talk to it yet, a Termux backup cannot be restored into it, and `pacman` is not supported.
 - Trmx: the store does not have Claude Code, Codex, opencode, dawn, fastfetch or terminal-browser for it yet, nor the sound and graphics add-ons for Linux apps.
-- Nix: setup does not offer Linux apps; add them with nix.
-- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of this drop's fixes. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.13.
-- VAJ: nothing exclusive in this drop.
+- Nix: setup does not offer Linux apps; add them with nix. New installs keep opening them on X11 Display.
+- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of the fixes since. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.14.
+- VAJ: new installs keep opening Linux apps on X11 Display.
