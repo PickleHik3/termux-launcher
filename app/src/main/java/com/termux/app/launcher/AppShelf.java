@@ -2315,6 +2315,14 @@ public final class AppShelf {
         detachedMenuSurface.moveToAnchor(popup, anchor);
     }
 
+    /**
+     * The open folder popup's tile left the bar: the popup closes. One an app is being dragged out
+     * of holds the finger that carries it, so it stays, unseen, until the finger lifts.
+     */
+    public void closeFolderWithoutTile() {
+        if (!sharedFolderPopup.isHiddenForDrag()) closeFolderPopup();
+    }
+
     private void dismissFolderPopup() {
         cancelFolderRename();
         if (folderPopupWindow != null) {

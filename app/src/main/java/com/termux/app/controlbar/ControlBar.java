@@ -3770,7 +3770,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * The bar moved (a ride with the keyboard, or a new layout) while a folder popup opened from
      * its deck may be open: the popup is placed again over the tile, above the bar's drawn top and
-     * clear of the keyboard, as it was opened. A tile no longer on the bar closes it.
+     * clear of the keyboard, as it was opened. A tile no longer on the bar closes it, unless an app
+     * is being dragged out of it.
      */
     void followFolder() {
         PinnedCellAnchor anchor = mFolderAnchor;

@@ -8183,6 +8183,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The lift is over, however it ended: every icon stands in its own slot again, shown. */
     void endDeckCarry() {
         mLiftSource = -1;
+        mCarriedOutOf = null;
         mFrequent.endCarry();
         endDrop();
     }
@@ -8209,8 +8210,18 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // A folder carried takes no folder; an app may go into any other pin (the store says no
         // to a folder that is full or holds it already).
         boolean app = lifted < 0 || mPinned.get(lifted).folderId == null;
-        for (int i = 0; i < n; i++) mMergeable[i] = app && i != lifted;
+        for (int i = 0; i < n; i++) {
+            mMergeable[i] = app && i != lifted && (mCarriedOutOf == null || !mCarriedOutOf.equals(pinnedKey(i)));
+        }
         return mMergeable;
+    }
+
+    /** The folder tile the carried app came out of, by its key: it makes room like any slot, and takes nothing. */
+    @Nullable private String mCarriedOutOf;
+
+    /** An app of folder {@code folderId} is being carried out of it, until {@link #endDeckCarry}. */
+    void carryOutOf(@NonNull String folderId) {
+        mCarriedOutOf = DeckPins.folderKey(folderId);
     }
 
     @NonNull private boolean[] mMergeable = new boolean[0];
