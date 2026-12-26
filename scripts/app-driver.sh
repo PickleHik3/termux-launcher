@@ -191,16 +191,16 @@ pages() {
 tab() { local at; at=$(tree | grep "text=\"$1\".*\[clickable" | grep -o '@[0-9]*,[0-9]*' | head -1 | tr -d @ | tr , ' '); [ -n "$at" ] && a tap $at >/dev/null 2>&1; }
 # The page as it opens and, where it goes on under the screen's end, its end.
 page_shots() {
-    local on="100 2250 100 1500" back="100 1600 100 2100" w h
+    local on="100 2250 100 1500" back="100 1600 100 2100" down=3 up=4 w h
     shot "$1"
-    # On its side the card is the right half of the screen.
+    # On its side the card is the right half of the screen, and half as high: twice the swipes.
     read -r w h < <(od -An -tu4 --endian=big -j16 -N8 "$OUT/$1.png")
-    [ "$w" -lt "$h" ] || { on="1500 980 1500 600"; back="1500 640 1500 960"; }
+    [ "$w" -lt "$h" ] || { on="1500 980 1500 600"; back="1500 640 1500 960" down=6 up=8; }
     # The first swipe may only raise the card; the next ones scroll it.
-    for _ in 1 2 3; do a swipe $on 300 >/dev/null 2>&1; done; shot "$1-end"
+    for _ in $(seq $down); do a swipe $on 300 >/dev/null 2>&1; done; shot "$1-end"
     if cmp -s "$OUT/$1.png" "$OUT/$1-end.png"; then rm "$OUT/$1-end.png"; return; fi
     # Back to the top until the page's own tab ($2) shows: one swipe more would put the card away.
-    for _ in 1 2 3 4; do
+    for _ in $(seq $up); do
         [ -n "${2:-}" ] && sees "text=\"$2\".*\[clickable" && break
         a swipe $back 400 >/dev/null 2>&1; sleep 1
     done
