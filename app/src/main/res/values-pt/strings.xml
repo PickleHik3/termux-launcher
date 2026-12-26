@@ -2621,7 +2621,7 @@
     <string name="termux_fonts_reapply_failed">Não foi possível gravar ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Conexão limitada</string>
     <string name="termux_fonts_metered_message">Esta conexão é limitada e o download tem %1$s. Continuar mesmo assim?</string>
-    <string name="termux_fonts_metered_continue">Download</string>
+    <string name="termux_fonts_metered_continue">Baixar</string>
     <string name="termux_fonts_manual_title">Controle manual</string>
     <string name="termux_fonts_use_font_ttf_title">Usar font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Remove a configuração do app para o terminal voltar a ~/.termux/font.ttf. As famílias instaladas continuam no disco.</string>

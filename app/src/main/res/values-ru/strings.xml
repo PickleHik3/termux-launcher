@@ -2655,7 +2655,7 @@
     <string name="termux_fonts_reapply_failed">Не удалось записать ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Лимитное подключение</string>
     <string name="termux_fonts_metered_message">Подключение лимитное, а скачать нужно %1$s. Всё равно продолжить?</string>
-    <string name="termux_fonts_metered_continue">Скачивание</string>
+    <string name="termux_fonts_metered_continue">Скачать</string>
     <string name="termux_fonts_manual_title">Ручное управление</string>
     <string name="termux_fonts_use_font_ttf_title">Использовать font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Удаляет настройку приложения, и терминал возвращается к ~/.termux/font.ttf. Установленные шрифты остаются на диске.</string>

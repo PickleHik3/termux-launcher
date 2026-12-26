@@ -2621,7 +2621,7 @@
     <string name="termux_fonts_reapply_failed">Impossible d’écrire ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Connexion limitée</string>
     <string name="termux_fonts_metered_message">Cette connexion est limitée et le téléchargement fait %1$s. Continuer quand même ?</string>
-    <string name="termux_fonts_metered_continue">Téléchargement</string>
+    <string name="termux_fonts_metered_continue">Télécharger</string>
     <string name="termux_fonts_manual_title">Contrôle manuel</string>
     <string name="termux_fonts_use_font_ttf_title">Utiliser font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Supprime la configuration de l’appli : le terminal revient à ~/.termux/font.ttf. Les familles installées restent sur le disque.</string>

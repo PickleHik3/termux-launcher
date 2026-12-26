@@ -73,7 +73,7 @@
     <string name="assistant_error_offline_body">Проверьте подключение и повторите.</string>
     <string name="assistant_use_e2b">Взять Gemma E2B</string>
     <string name="assistant_choose_model">Выбрать модель</string>
-    <string name="assistant_download">Скачивание</string>
+    <string name="assistant_download">Скачать</string>
     <string name="assistant_cancel">Отмена</string>
     <string name="assistant_listening">Слушаю</string>
     <string name="assistant_cancel_dictation">Отменить диктовку</string>
