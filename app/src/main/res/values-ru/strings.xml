@@ -383,6 +383,7 @@
     <string name="linux_app_pieces_title">Донастройте приложения Linux</string>
     <string name="linux_app_pieces_sub">Установить</string>
     <string name="sound_add_on_downloading">Загружается исправление звука для Linux</string>
+    <string name="linux_close_others_first">Закройте другие приложения Linux и откройте это снова.</string>
     <string name="linux_xwayland_missing_title">Приложениям X11 нужен ещё один компонент</string>
     <string name="linux_xwayland_missing_sub">Запустите настройку приложений Linux, чтобы открыть это приложение в Wayland Display.</string>
     <string name="linux_missing_nothing">Теперь всё на месте.</string>

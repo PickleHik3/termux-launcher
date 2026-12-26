@@ -134,6 +134,13 @@ public final class WaylandAppRunner {
      * launches after it; one that failed or went never comes back in the same host run.
      */
     private boolean xWaitExpired;
+    /**
+     * This runner started the host before Xwayland was installed: it has none to give, however long a
+     * launch waits, until it is started again ({@link #restartForXwayland}).
+     */
+    private boolean startedWithoutXwayland;
+    /** When this runner last started an app in the host ({@link #runInHost}); uptime. */
+    private long lastRunAt = -IDLE_STOP_MS;
     /** Live windows, counted from the host's callbacks; reset on every (re)attach. */
     private int windows;
     /** Which window is which launched app; see {@link LinuxAppWindowMatcher}. Main thread. */
@@ -478,6 +485,7 @@ public final class WaylandAppRunner {
         }
         long token = (System.currentTimeMillis() << 12) | (tokenCount++ & 0xFFF);
         runs.put(token, run);
+        lastRunAt = SystemClock.uptimeMillis();
         try {
             s.runApp(token, tag, command[0], command[1], TermuxConstants.TERMUX_HOME_DIR_PATH, logPath);
         } catch (RemoteException e) {
@@ -584,6 +592,13 @@ public final class WaylandAppRunner {
             if (!bound) connect();
             return;
         }
+        boolean opening = !runs.isEmpty() && SystemClock.uptimeMillis() - lastRunAt < IDLE_STOP_MS;
+        if (!idleStopAsked && restartForXwayland(running && startedWithoutXwayland, xwaylandBinary() != null,
+                windows, opening)) {
+            // The launch waits as for any stop: refused, it starts; stopped, the host starts again for it.
+            Log.i(LOG_TAG, "Xwayland was installed since the host started; starting it again");
+            askToStop(false);
+        }
         switch (launchRoute(running, idleStopAsked, stateKnown, startAsked)) {
             case DISPATCH:
                 dispatchPending();
@@ -656,6 +671,7 @@ public final class WaylandAppRunner {
         windowScales.clear();
         xDisplay = null;
         xWaitExpired = false;
+        startedWithoutXwayland = false;
         connectionWaiting = false;
         main.removeCallbacks(connectionTimeout);
         publishToSessions();
@@ -889,6 +905,7 @@ public final class WaylandAppRunner {
         startAsked = true;
         startingSeen = false;
         HostStart start = hostStart(context);
+        startedWithoutXwayland = start.xwaylandBinary == null;
         if (start.xkbConfigRoot == null && KEYMAP_NOTICED.compareAndSet(false, true)) {
             com.termux.app.notice.AppNotice.show(context,
                 com.termux.app.notice.AppNoticeItem.Kind.INFO,
@@ -923,7 +940,7 @@ public final class WaylandAppRunner {
         // again): an app whose window it replays is gone to, not started a second time.
         if (pending.isEmpty() || !replayEnded) return;
         main.removeCallbacks(startTimeout);
-        if (xDisplay == null && !xWaitExpired && xwaylandBinary() != null) {
+        if (xDisplay == null && !xWaitExpired && !startedWithoutXwayland && xwaylandBinary() != null) {
             // Xwayland was asked for and has not reported its display yet; the report runs this again.
             main.removeCallbacks(xWaitTimeout);
             main.postDelayed(xWaitTimeout, START_TIMEOUT_MS);
@@ -1034,11 +1051,29 @@ public final class WaylandAppRunner {
         Log.i(LOG_TAG, openOnly
             ? "a Linux window never opened; stopping the host unless one is open"
             : "no Linux window for " + IDLE_STOP_MS + " ms; stopping the host if no window is opening");
+        askToStop(openOnly);
+    }
+
+    private void askToStop(boolean openOnly) {
         try {
             service.stopIfIdle(openOnly);
             idleStopAsked = true;
         } catch (RemoteException ignored) {
         }
+    }
+
+    /**
+     * Whether a launch first has the host started again, for the Xwayland installed since it started
+     * ({@code without}): not while a window is open or an app is on its way to one, which the stop would end.
+     */
+    @VisibleForTesting
+    static boolean restartForXwayland(boolean without, boolean installed, int windows, boolean opening) {
+        return without && installed && windows == 0 && !opening;
+    }
+
+    /** Whether X11 apps get a display only once the open Linux apps are closed: Xwayland came after the host. */
+    public boolean xwaylandWaitsForClose() {
+        return running && startedWithoutXwayland && xwaylandBinary() != null;
     }
 
     /** The host kept running: a window is opening, or one was announced on the way here. */

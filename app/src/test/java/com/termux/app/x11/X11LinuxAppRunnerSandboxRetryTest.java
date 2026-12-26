@@ -143,6 +143,7 @@ public class X11LinuxAppRunnerSandboxRetryTest {
             assertEquals(open, ShadowToast.shownToastCount());
             assertTrue(ShadowToast.getTextOfLatestToast().startsWith(
                 context.getString(com.termux.R.string.linux_xwayland_missing_title)));
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(10, TimeUnit.SECONDS); // the notice is gone
         }
         assertTrue("not only that it did not open", host.notices.isEmpty());
     }

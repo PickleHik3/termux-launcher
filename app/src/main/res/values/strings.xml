@@ -426,6 +426,7 @@
     <string name="linux_app_pieces_title">Finish setting up Linux apps</string>
     <string name="linux_app_pieces_sub">Tap to install the rest.</string>
     <string name="sound_add_on_downloading">Downloading a sound fix for Linux apps</string>
+    <string name="linux_close_others_first">Close your other Linux apps, then open this one again.</string>
     <string name="linux_xwayland_missing_title">X11 apps need one more part</string>
     <string name="linux_xwayland_missing_sub">Run Linux apps set-up to open this app under Wayland Display.</string>
     <string name="linux_missing_nothing">Nothing is missing now.</string>
