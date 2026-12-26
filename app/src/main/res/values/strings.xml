@@ -2942,7 +2942,7 @@
     <string name="help_topic_space_action">Swipe up on the space bar for the command palette.</string>
     <string name="help_topic_space_reveal">Show the keyboard to see the space bar.</string>
     <string name="help_topic_settings_purpose">Settings hold how the launcher behaves; how it looks is changed in edit mode.</string>
-    <string name="help_topic_settings_action">Swipe down-right on Alt, or hold an empty spot on Home and tap Settings.</string>
+    <string name="help_topic_settings_action">Swipe down-right on Alt, or touch and hold an empty area of Home and tap Settings.</string>
     <string name="help_topic_settings_reveal">Show the keyboard to see the cog.</string>
     <string name="help_topic_divider_reveal">Split a pane to get a divider.</string>
     <string name="help_topic_shortcuts_purpose">The Trmx key turns the next key you press into a launcher shortcut.</string>
@@ -2958,7 +2958,7 @@
     <string name="help_topic_touchpad_reveal">Run Trackpad from the command palette to see the touchpad.</string>
     <string name="help_topic_widget_purpose">A widget shows information from an app right on Home.</string>
     <string name="help_topic_widget_action">Hold it to move or resize it.</string>
-    <string name="help_topic_widget_reveal">Hold an empty spot on Home, then tap Widgets.</string>
+    <string name="help_topic_widget_reveal">Touch and hold an empty area of Home, then tap Widgets.</string>
     <string name="help_topic_empty_action">Hold it for Edit, Widgets, Wallpaper, Float terminal or Settings.</string>
     <string name="help_topic_empty_reveal">Move a widget aside to make room.</string>
     <string name="help_show_gesture">Show gesture</string>
@@ -2998,7 +2998,7 @@
     <string name="help_topic_stats_aliases">cpu, memory, ram, gpu, weather, battery, clock, now playing, notifications, status item, status items, status bar, readings</string>
 
     <!-- Help centre: Apps and widgets. -->
-    <string name="help_topic_dock_step1">Swipe up on empty Home for all your apps.</string>
+    <string name="help_topic_dock_step1">Swipe up on an empty area of Home for all your apps.</string>
     <string name="help_topic_dock_step2">Press Home to come back from an app, if the launcher is your home app.</string>
     <string name="help_topic_dock_step3">Otherwise come back through Android\'s recent apps.</string>
     <string name="help_topic_dock_back">Press Home, or use Android\'s recent apps, to come back.</string>
@@ -3012,7 +3012,7 @@
     <string name="help_topic_organize_step2">Drag a pinned app to reorder it, or onto another app to make a folder.</string>
     <string name="help_topic_organize_aliases">pin, unpin, reorder, folder, organise, organize</string>
     <string name="help_topic_widget_title">Widgets</string>
-    <string name="help_topic_widget_step1">Hold an empty spot on Home and tap Widgets.</string>
+    <string name="help_topic_widget_step1">Touch and hold an empty area of Home and tap Widgets.</string>
     <string name="help_topic_widget_step2">Drag its edges to resize it.</string>
     <string name="help_topic_widget_step3">Tap the bin in the bar to take the selected widget off the page.</string>
     <string name="help_topic_widget_aliases">widget, add widget, resize, remove, bin, picker</string>
@@ -3116,7 +3116,7 @@
     <!-- Help centre: Make it yours. -->
     <string name="help_topic_appearance_title">Edit mode</string>
     <string name="help_topic_appearance_summary">Edit mode changes how the launcher looks, on the live screen.</string>
-    <string name="help_topic_appearance_action">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
+    <string name="help_topic_appearance_action">Touch and hold an empty area of Home and tap Edit, then tap what you want to change.</string>
     <string name="help_topic_appearance_step1">On Global, tap Clear, Frosted, Tinted, Solid, Prism or Custom.</string>
     <string name="help_topic_appearance_step2">Opacity, Blur and Tint sit under every Look.</string>
     <string name="help_topic_appearance_back">Undo steps back one change, Revert drops them all, and Done keeps them.</string>
@@ -3263,7 +3263,7 @@
     <string name="help_term_mouse_title">Trackpad</string>
     <string name="help_term_mouse_definition">Moves a mouse pointer over your panes with one finger. In the display window, the command opens a touchpad instead.</string>
     <string name="help_term_editors_title">Edit mode</string>
-    <string name="help_term_editors_definition">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
+    <string name="help_term_editors_definition">Touch and hold an empty area of Home and tap Edit, then tap what you want to change.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>
     <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; pull up the edge that peeks to bring it back.</string>
     <string name="help_term_look_title">Look</string>

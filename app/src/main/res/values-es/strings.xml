@@ -2689,7 +2689,7 @@
     <string name="help_topic_space_action">Desliza hacia arriba en la barra espaciadora para abrir la paleta de comandos.</string>
     <string name="help_topic_space_reveal">Muestra el teclado para ver la barra espaciadora.</string>
     <string name="help_topic_settings_purpose">En Ajustes se decide cómo se comporta el launcher; su aspecto se cambia en el modo de edición.</string>
-    <string name="help_topic_settings_action">Desliza hacia abajo a la derecha en Alt, o mantén pulsado un hueco de Inicio y toca Ajustes.</string>
+    <string name="help_topic_settings_action">Desliza hacia abajo a la derecha en Alt, o mantén pulsada una parte vacía de Inicio y toca Ajustes.</string>
     <string name="help_topic_settings_reveal">Muestra el teclado para ver el engranaje.</string>
     <string name="help_topic_divider_reveal">Divide un panel para tener un divisor.</string>
     <string name="help_topic_shortcuts_purpose">La tecla Trmx convierte la siguiente tecla que pulses en un atajo del launcher.</string>
@@ -2705,7 +2705,7 @@
     <string name="help_topic_touchpad_reveal">Ejecuta Panel táctil desde la paleta de comandos para verlo.</string>
     <string name="help_topic_widget_purpose">Un widget muestra información de una app en Inicio.</string>
     <string name="help_topic_widget_action">Mantenlo pulsado para moverlo o cambiar su tamaño.</string>
-    <string name="help_topic_widget_reveal">Mantén pulsado un hueco de Inicio y toca Widgets.</string>
+    <string name="help_topic_widget_reveal">Mantén pulsada una parte vacía de Inicio y toca Widgets.</string>
     <string name="help_topic_empty_action">Mantenlo pulsado para Editar, Widgets, Fondo de pantalla, Terminal flotante o Ajustes.</string>
     <string name="help_topic_empty_reveal">Aparta un widget para hacer sitio.</string>
     <string name="help_show_gesture">Mostrar gesto</string>
@@ -2740,7 +2740,7 @@
     <string name="help_topic_palette_back">Toca fuera de la paleta para cerrarla.</string>
     <string name="help_topic_palette_aliases">paleta, comandos, acciones, buscar acción, ejecutar</string>
     <string name="help_topic_stats_aliases">cpu, memoria, ram, gpu, tiempo, clima, batería, reloj, música, notificaciones, elemento de estado, elementos de estado, barra de estado, lecturas</string>
-    <string name="help_topic_dock_step1">Desliza hacia arriba en un hueco de Inicio para ver todas tus apps.</string>
+    <string name="help_topic_dock_step1">Desliza hacia arriba en una parte vacía de Inicio para ver todas tus apps.</string>
     <string name="help_topic_dock_step2">Pulsa el botón de inicio para volver de una app, si el launcher es tu app de inicio.</string>
     <string name="help_topic_dock_step3">Si no, vuelve desde las apps recientes de Android.</string>
     <string name="help_topic_dock_back">Pulsa el botón de inicio, o usa las apps recientes de Android, para volver.</string>
@@ -2754,7 +2754,7 @@
     <string name="help_topic_organize_step2">Arrastra una app fijada para cambiar su orden, o sobre otra para hacer una carpeta.</string>
     <string name="help_topic_organize_aliases">fijar, soltar, desfijar, ordenar, carpeta, organizar</string>
     <string name="help_topic_widget_title">Widgets</string>
-    <string name="help_topic_widget_step1">Mantén pulsado un hueco de Inicio y toca Widgets.</string>
+    <string name="help_topic_widget_step1">Mantén pulsada una parte vacía de Inicio y toca Widgets.</string>
     <string name="help_topic_widget_step2">Arrastra sus bordes para cambiar el tamaño.</string>
     <string name="help_topic_widget_step3">Toca la papelera de la barra para quitar el widget seleccionado de la página.</string>
     <string name="help_topic_widget_aliases">widget, añadir widget, tamaño, quitar, papelera, selector</string>
@@ -2850,7 +2850,7 @@
     <string name="help_topic_workspace_aliases">workspace, guardar workspace, workspace guardado, cargar, restaurar, disposición, vista general</string>
     <string name="help_topic_appearance_title">Modo de edición</string>
     <string name="help_topic_appearance_summary">El modo de edición cambia el aspecto del launcher sobre la propia pantalla.</string>
-    <string name="help_topic_appearance_action">Mantén pulsado un hueco de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
+    <string name="help_topic_appearance_action">Mantén pulsada una parte vacía de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
     <string name="help_topic_appearance_step1">En Global, toca Nítido, Esmerilado, Tintado, Sólido, Prisma o Personalizado.</string>
     <string name="help_topic_appearance_step2">Opacidad, Desenfoque y Tinte están debajo de cada Look.</string>
     <string name="help_topic_appearance_back">Deshacer quita un cambio, Revertir los quita todos y Listo los conserva.</string>
@@ -2987,7 +2987,7 @@
     <string name="help_term_mouse_title">Panel táctil</string>
     <string name="help_term_mouse_definition">Mueve un puntero de ratón sobre tus paneles con un dedo. En la ventana de Display, el comando pone un panel táctil en lugar del teclado.</string>
     <string name="help_term_editors_title">Modo de edición</string>
-    <string name="help_term_editors_definition">Mantén pulsado un hueco de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
+    <string name="help_term_editors_definition">Mantén pulsada una parte vacía de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
     <string name="help_term_keyboard_swipe_title">Tirador del teclado</string>
     <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; tira del borde que asoma para recuperarlo.</string>
     <string name="help_term_look_title">Look</string>

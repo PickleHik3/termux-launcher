@@ -3,7 +3,7 @@
 
 This page covers choosing a wallpaper, framing it, parallax, video and shader wallpapers, and Depth
 effects (a widget behind the subject of a photo). The wallpaper is changed on edit mode's
-**Wallpaper** card: hold an empty spot on Home and tap **Wallpaper**, or select Wallpaper in
+**Wallpaper** card: touch and hold an empty area of Home and tap **Wallpaper**, or select Wallpaper in
 [edit mode](Edit_Mode.md).
 
 ## Choose one

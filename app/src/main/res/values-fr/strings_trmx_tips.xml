@@ -6,7 +6,7 @@
     <string name="tips_home_app_action">Choisir l’appli d’accueil</string>
     <string name="tips_button_hold">Maintenez un bouton du Dock pour voir ce qu’il fait.</string>
     <string name="tips_mark_slide">Glissez le long des repères pour passer de l’un à l’autre.</string>
-    <string name="tips_home_hold">Maintenez un endroit vide de l’accueil pour son menu : modifier l’accueil, ajouter un widget, changer le fond d’écran ou ouvrir un terminal flottant.</string>
+    <string name="tips_home_hold">Maintenez une partie vide de l’accueil pour son menu : modifier l’accueil, ajouter un widget, changer le fond d’écran ou ouvrir un terminal flottant.</string>
     <string name="tips_dismiss">Masquer l’astuce</string>
     <string name="tips_settings_title">Astuces</string>
     <string name="tips_settings_summary">Réafficher les astuces sur l’accueil et dans le Dock</string>

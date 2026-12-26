@@ -100,15 +100,14 @@ visit, editions.
 A short title and one sentence saying what the user gets. No mechanism, protocol names or design
 history: "Arrange panes automatically as you open and move them", not "tiles like Hyprland".
 
-A place named in text ("Settings › Workspace") goes stale when that page moves or is renamed: search
-the whole repo for the old name in the same change (strings, Java help and error text, `assets/`,
-`docs/en`, `README.md`).
+A place named in text ("Settings › Workspace") goes stale when that page moves or is renamed: fix every
+mention in the same change. After a changed text `scripts/contract-tests.sh` lists the places that still say
+the old words and the translations that stayed. It misses short names that stand unmarked: search for those.
 
 The app is fully translated into Portuguese, French, Russian, Spanish and German. A commit that adds
 or changes a user-facing string does the same in `values-pt`, `values-fr`, `values-ru`, `values-es`
 and `values-de` (the file of the same name), and text goes in resources, counts as `plurals`.
-`scripts/check-translations.py` finds what is missing, not what is stale. Word choices are in
-[docs/agents/translations.md](docs/agents/translations.md).
+Word choices are in [docs/agents/translations.md](docs/agents/translations.md).
 
 ## Already decided
 

@@ -2689,7 +2689,7 @@
     <string name="help_topic_space_action">Balayez la barre d’espace vers le haut pour ouvrir la palette de commandes.</string>
     <string name="help_topic_space_reveal">Affichez le clavier pour voir la barre d’espace.</string>
     <string name="help_topic_settings_purpose">Les Paramètres règlent le comportement du lanceur ; son apparence se change en mode d’édition.</string>
-    <string name="help_topic_settings_action">Balayez Alt vers le bas à droite, ou maintenez un endroit vide de l’accueil et appuyez sur Paramètres.</string>
+    <string name="help_topic_settings_action">Balayez Alt vers le bas à droite, ou maintenez une partie vide de l’accueil et appuyez sur Paramètres.</string>
     <string name="help_topic_settings_reveal">Affichez le clavier pour voir l’engrenage.</string>
     <string name="help_topic_divider_reveal">Divisez un panneau pour obtenir un séparateur.</string>
     <string name="help_topic_shortcuts_purpose">La touche Trmx fait de la touche suivante un raccourci du lanceur.</string>
@@ -2705,7 +2705,7 @@
     <string name="help_topic_touchpad_reveal">Lancez Pavé tactile depuis la palette de commandes pour le voir.</string>
     <string name="help_topic_widget_purpose">Un widget affiche les informations d’une appli sur l’accueil.</string>
     <string name="help_topic_widget_action">Maintenez-le pour le déplacer ou le redimensionner.</string>
-    <string name="help_topic_widget_reveal">Maintenez un endroit vide de l’accueil, puis appuyez sur Widgets.</string>
+    <string name="help_topic_widget_reveal">Maintenez une partie vide de l’accueil, puis appuyez sur Widgets.</string>
     <string name="help_topic_empty_action">Maintenez pour Modifier, Widgets, Fond d’écran, Terminal flottant ou Paramètres.</string>
     <string name="help_topic_empty_reveal">Déplacez un widget pour faire de la place.</string>
     <string name="help_show_gesture">Montrer le geste</string>
@@ -2740,7 +2740,7 @@
     <string name="help_topic_palette_back">Appuyez hors de la palette pour la fermer.</string>
     <string name="help_topic_palette_aliases">palette, commandes, actions, trouver une action, exécuter</string>
     <string name="help_topic_stats_aliases">cpu, mémoire, ram, gpu, météo, batterie, horloge, lecture en cours, notifications, élément d’état, éléments d’état, barre d’état, mesures</string>
-    <string name="help_topic_dock_step1">Balayez vers le haut sur l’accueil vide pour toutes vos applis.</string>
+    <string name="help_topic_dock_step1">Balayez vers le haut une partie vide de l’accueil pour toutes vos applis.</string>
     <string name="help_topic_dock_step2">Appuyez sur le bouton d’accueil pour revenir d’une appli, si le lanceur est votre appli d’accueil.</string>
     <string name="help_topic_dock_step3">Sinon, revenez par les applis récentes d’Android.</string>
     <string name="help_topic_dock_back">Appuyez sur le bouton d’accueil, ou utilisez les applis récentes d’Android, pour revenir.</string>
@@ -2754,7 +2754,7 @@
     <string name="help_topic_organize_step2">Faites glisser une appli épinglée pour la déplacer, ou sur une autre pour créer un dossier.</string>
     <string name="help_topic_organize_aliases">épingler, désépingler, réordonner, dossier, organiser</string>
     <string name="help_topic_widget_title">Widgets</string>
-    <string name="help_topic_widget_step1">Maintenez un endroit vide de l’accueil et appuyez sur Widgets.</string>
+    <string name="help_topic_widget_step1">Maintenez une partie vide de l’accueil et appuyez sur Widgets.</string>
     <string name="help_topic_widget_step2">Faites glisser ses bords pour le redimensionner.</string>
     <string name="help_topic_widget_step3">Appuyez sur la corbeille de la barre pour retirer le widget sélectionné de la page.</string>
     <string name="help_topic_widget_aliases">widget, ajouter un widget, redimensionner, supprimer, corbeille, sélecteur</string>
@@ -2850,7 +2850,7 @@
     <string name="help_topic_workspace_aliases">workspace, enregistrer le workspace, workspace enregistré, charger, restaurer, disposition, vue d’ensemble</string>
     <string name="help_topic_appearance_title">Mode d’édition</string>
     <string name="help_topic_appearance_summary">Le mode d’édition change l’apparence du lanceur, directement à l’écran.</string>
-    <string name="help_topic_appearance_action">Maintenez un endroit vide de l’accueil, appuyez sur Modifier, puis sur ce que vous voulez changer.</string>
+    <string name="help_topic_appearance_action">Maintenez une partie vide de l’accueil, appuyez sur Modifier, puis sur ce que vous voulez changer.</string>
     <string name="help_topic_appearance_step1">Dans Global, appuyez sur Cristal, Givré, Teinté, Uni, Prisme ou Perso.</string>
     <string name="help_topic_appearance_step2">Opacité, Flou et Teinte se trouvent sous chaque Look.</string>
     <string name="help_topic_appearance_back">Annuler revient d’une étape, Rétablir abandonne tout, et Terminé conserve tout.</string>
@@ -2987,7 +2987,7 @@
     <string name="help_term_mouse_title">Pavé tactile</string>
     <string name="help_term_mouse_definition">Déplace un pointeur de souris sur vos panneaux avec un doigt. Dans la fenêtre d’affichage, la commande remplace le clavier par un pavé tactile.</string>
     <string name="help_term_editors_title">Mode d’édition</string>
-    <string name="help_term_editors_definition">Maintenez un endroit vide de l’accueil, appuyez sur Modifier, puis sur ce que vous voulez changer.</string>
+    <string name="help_term_editors_definition">Maintenez une partie vide de l’accueil, appuyez sur Modifier, puis sur ce que vous voulez changer.</string>
     <string name="help_term_keyboard_swipe_title">Poignée du clavier</string>
     <string name="help_term_keyboard_swipe_definition">Appuyez sur la poignée en haut du clavier ou faites-la glisser pour le ranger ; tirez le bord visible vers le haut pour le rappeler.</string>
     <string name="help_term_look_title">Look</string>

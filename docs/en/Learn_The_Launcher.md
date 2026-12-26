@@ -113,16 +113,16 @@ Everything you can see is changed where it is, in **edit mode**: the glass and c
 wallpaper, Home's pages and widgets, the Dock's rows and keys, the keyboard's size. Settings holds
 only behaviour.
 
-Open edit mode by holding an empty spot on Home and tapping **Edit**, or with **Edit** in
+Open edit mode by touching and holding an empty area of Home and tapping **Edit**, or with **Edit** in
 Overview. Then tap the thing you want to change and its card rises from the bottom. See
 [Edit mode](Edit_Mode.md).
 
 ## Try these first
 <!-- asked: how do I open the app drawer | I cannot find the Terminal app anywhere | copy terminal text -->
 
-- Hold an empty spot on Home: **Edit**, **Widgets**, **Wallpaper**, **Float terminal** and
+- Touch and hold an empty area of Home: **Edit**, **Widgets**, **Wallpaper**, **Float terminal** and
   **Settings**.
-- Swipe up on empty Home for the app drawer.
+- Swipe up on an empty area of Home for the app drawer.
 - Open a terminal: tap **Terminal** in the drawer, or go down to Workspace 1.
 - Tap Search in the Dock for the command palette: apps, actions, contacts and open windows in one
   list. See [Command palette and actions](Command_Palette_And_Actions.md).
@@ -161,7 +161,7 @@ None of these are needed for the launcher and terminal:
 <!-- asked: how do I send feedback to the team | I cannot find the help or user guide -->
 
 A few hint cards on Home each teach one gesture (hold a Dock button to see what it does, slide along the window
-marks, hold empty Home for edit mode) and leave once you have done it. **Settings → System →
+marks, touch and hold an empty area of Home for edit mode) and leave once you have done it. **Settings → System →
 Tips** brings them back.
 
 **Settings → System → About & help** has **Help** for where you are, **Getting around** (short
