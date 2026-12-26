@@ -1,6 +1,10 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.AppEdition;
 
 import org.junit.Test;
 
@@ -22,19 +26,19 @@ public class LinuxDisplayBackendTest {
         assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.resolve(null, false));
     }
 
+    @Test
+    public void onlyANewInstallOnAndroid13OfAnEditionWithXwaylandLeavesX11() {
+        assertFalse(LinuxDisplayBackend.keepsX11(true, 33, AppEdition.of("com.termux")));
+        assertFalse(LinuxDisplayBackend.keepsX11(true, 36, AppEdition.of("io.trmx.tl")));
+        assertTrue("an update", LinuxDisplayBackend.keepsX11(false, 36, AppEdition.of("com.termux")));
+        assertTrue("Android 12", LinuxDisplayBackend.keepsX11(true, 32, AppEdition.of("com.termux")));
+        assertTrue("Nix", LinuxDisplayBackend.keepsX11(true, 36, AppEdition.NIX));
+        assertTrue("VAJ", LinuxDisplayBackend.keepsX11(true, 36, AppEdition.VAJ));
+    }
+
     private static final LinuxDisplayBackend X = LinuxDisplayBackend.X11;
     private static final LinuxDisplayBackend W = LinuxDisplayBackend.WAYLAND;
     private static final LinuxDisplayBackend.Choice DEF = LinuxDisplayBackend.Choice.DEFAULT;
-
-    /** Wayland Display is in every build now; a fresh install and an update still open X11 Display. */
-    @Test
-    public void theSharedDefaultOpensX11EvenInABuildWithTheHost() {
-        String shared = com.termux.shared.termux.settings.preferences
-            .TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LINUX_DISPLAY_BACKEND;
-        assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.resolve(shared, true));
-        // An update has no stored value: the getter falls back to the default.
-        assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.resolve(null, true));
-    }
 
     /** Every combination of the six inputs, against the rules in their order. */
     @Test

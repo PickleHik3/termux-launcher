@@ -93,7 +93,7 @@ public class MotdScriptTest {
                 + "'\n").getBytes(StandardCharsets.UTF_8));
             String greeting = run(41, true);
             assertTrue(greeting.contains("https://github.com/PickleHik3/termux-launcher/issues"));
-            assertTrue(greeting.contains("https://picklehik3.github.io/termux-launcher-site/docs/"));
+            assertTrue(greeting.contains("https://picklehik3.github.io/termux-launcher-site/guide/"));
             assertTrue(greeting.contains("pkg search editor"));
             assertFalse(new File(home, "called").exists());
             StringBuilder data = new StringBuilder();

@@ -63,7 +63,7 @@ public final class SettingsRowIcons {
             "speech_model_empty", "speech_output_missing", "about", "about_support");
 
         // About & help
-        key(R.drawable.ic_ms_menu_book, "documentation", "gui_apps_nix_docs", "keyboard_docs_layouts");
+        key(R.drawable.ic_ms_menu_book, "documentation", "keyboard_docs_layouts");
         key(R.drawable.ic_ms_forum, "discord");
         key(R.drawable.ic_ms_tour, "open_guide");
         key(R.drawable.ic_ms_feedback, "report_issue");

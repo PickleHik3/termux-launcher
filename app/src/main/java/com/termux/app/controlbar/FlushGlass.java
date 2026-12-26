@@ -12,7 +12,7 @@ import androidx.annotation.NonNull;
  * rounded corners there beyond the bar's edge where the bar's outline clips them. What shows has
  * square corners on the flush edge and the card's own radius elsewhere.
  */
-final class FlushGlass extends DrawableWrapper {
+final class FlushGlass extends DrawableWrapper implements com.termux.app.chrome.GlassFoot.Footed {
 
     private final int mLeftPx;
     private final int mTopPx;
@@ -48,6 +48,12 @@ final class FlushGlass extends DrawableWrapper {
         mCutTopPx = topPx;
         mCutBottomPx = bottomPx;
         onBoundsChange(getBounds());
+    }
+
+    /** What it is laid past its bounds' bottom is the glass's foot too. */
+    @Override
+    public void setGlassFoot(int footPx, float covered) {
+        com.termux.app.chrome.GlassFoot.apply(getDrawable(), footPx + mBottomPx, covered);
     }
 
     @Override

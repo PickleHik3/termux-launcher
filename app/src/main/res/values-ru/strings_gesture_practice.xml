@@ -18,7 +18,7 @@
     <string name="practice_overview_line">Посмотрите все открытые окна.</string>
     <string name="practice_pick">Нажмите окно с календарём</string>
     <string name="practice_pick_line">Сразу перейдите к этому окну.</string>
-    <string name="practice_terminal">Нажмите «Новый терминал»</string>
+    <string name="practice_terminal">Нажмите «Терминал»</string>
     <string name="practice_terminal_line">Trmx освободит место для нового терминала.</string>
     <string name="practice_gap">Потяните разделитель между терминалами</string>
     <string name="practice_gap_line">Один терминал станет больше, другой меньше.</string>
@@ -34,7 +34,7 @@
     <string name="everyday_apps_line">Проведите вверх по пустому месту главного экрана.</string>
     <string name="everyday_keyboard_line">В терминале нажмите «Клавиатура» в Dock. Чтобы скрыть её, нажмите ручку на её верхнем крае.</string>
     <string name="everyday_terminal">Открыть ещё один терминал</string>
-    <string name="everyday_terminal_line">Нажмите «Новый терминал» в Dock.</string>
+    <string name="everyday_terminal_line">Нажмите «Терминал» в Dock.</string>
     <string name="everyday_settings">Открыть настройки</string>
     <string name="everyday_settings_line">Удерживайте пустое место главного экрана и нажмите «Настройки».</string>
     <string name="everyday_keyboard">Показать или скрыть клавиатуру</string>

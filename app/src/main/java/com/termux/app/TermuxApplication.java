@@ -138,6 +138,9 @@ public class TermuxApplication extends Application {
             surfacePreferences.foldBarAppRows();
             // An upgrade's Linux apps keep opening as they did.
             surfacePreferences.pinLinuxAppsAlone(freshInstall);
+            // They keep their display too.
+            surfacePreferences.pinLinuxDisplayBackend(com.termux.app.wayland.LinuxDisplayBackend.keepsX11(
+                freshInstall, Build.VERSION.SDK_INT, AppEdition.of(getPackageName())));
             // An upgrade starts the Drawer's Bottom search bar from its default, once.
             surfacePreferences.forgetDrawerSearchBottom(freshInstall);
             // An upgrade keeps the drawer categories it had; a newer default is offered, not added.

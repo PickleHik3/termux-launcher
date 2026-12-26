@@ -175,7 +175,7 @@
     <string name="edit_mode_effect_curve">Curvatura de la pantalla</string>
     <string name="edit_mode_font_size">Tamaño de la fuente de la terminal</string>
     <string name="edit_mode_colour_scheme">Colores de la terminal</string>
-    <string name="edit_mode_scheme_wallpaper">Colores del fondo de pantalla</string>
+    <string name="edit_mode_scheme_wallpaper">Colores del fondo</string>
     <string name="edit_mode_scheme_own">Los tuyos</string>
     <string name="edit_mode_cursor">Cursor</string>
     <string name="edit_mode_cursor_block">Bloque</string>

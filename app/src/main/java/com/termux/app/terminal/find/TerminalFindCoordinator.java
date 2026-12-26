@@ -10,6 +10,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.terminal.ClipboardText;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.terminal.ClipboardCleanup;
@@ -237,7 +238,7 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     public void onFindChanged(@NonNull TerminalFindModel model) {
         TerminalFindBarView view = bar;
         if (view != null) {
-            view.bind(model.query(), model.counter(), modeTag(model), hint(model),
+            view.bind(model.query(), model.counter(), modeTag(model), hint(view, model),
                 model.mode() == TerminalFindModel.Mode.TYPING);
         }
         TerminalView terminalView = pane;
@@ -380,7 +381,8 @@ public final class TerminalFindCoordinator implements TerminalFindController.Hos
     }
 
     @NonNull
-    private String hint(@NonNull TerminalFindModel model) {
-        return model.mode() == TerminalFindModel.Mode.TYPING ? "search scrollback" : "n/N · v · y";
+    private String hint(@NonNull TerminalFindBarView view, @NonNull TerminalFindModel model) {
+        return model.mode() == TerminalFindModel.Mode.TYPING
+            ? view.getContext().getString(R.string.terminal_find_hint) : "n/N · v · y";
     }
 }

@@ -22,8 +22,7 @@ import com.termux.app.AppEdition;
  *
  * <p>The nix edition installs that data the same way it installs everything else — named in
  * {@code home.nix} and switched in — so it gets the same two states, with a message that says it
- * in nix's own words instead of naming a {@code pkg} command that edition does not have, and the
- * guide where the other editions get a button that installs the package.
+ * in nix's own words, without the button that installs the package on the other editions.
  */
 public final class DisplayEmptyStatePolicy {
 
@@ -59,15 +58,6 @@ public final class DisplayEmptyStatePolicy {
          */
         public boolean installVisible() {
             return messageRes == R.string.termux_x11_needs_keyboard_data;
-        }
-
-        /**
-         * True while nix's message names the missing package. Nix installs it from
-         * {@code home.nix}, which the launcher does not edit, so that edition keeps the route to
-         * the guide instead of an install button.
-         */
-        public boolean guideVisible() {
-            return messageRes == R.string.termux_x11_needs_keyboard_data_nix;
         }
 
         /**

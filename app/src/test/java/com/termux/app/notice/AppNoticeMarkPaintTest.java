@@ -21,7 +21,7 @@ import org.robolectric.annotation.LooperMode;
 
 import static org.junit.Assert.assertTrue;
 
-/** The mark view has to actually paint its icon, not only take up its slot. */
+/** What a notice draws, with real letters: its mark paints its icon, and its message shows to the end. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,5 +48,20 @@ public class AppNoticeMarkPaintTest {
                 if (Color.alpha(bitmap.getPixel(x, y)) > 0) painted++;
         assertTrue("mark " + mark.getWidth() + "x" + mark.getHeight() + " title h " + ((LinearLayout) host).getChildAt(1).getHeight() + " host " + host.getMeasuredWidth() + "x" + host.getMeasuredHeight() + " painted " + painted,
             painted > 10);
+    }
+
+    /** A message has no other place to be read: in German and Russian some take three lines. */
+    @Test
+    public void aLongMessageShowsToItsEnd() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        AppNoticeHostView host = AppNotice.hostFor(activity);
+        AppNotice.show(activity, "Переключать не на что: раскладка одна. "
+            + "Добавьте другие: Настройки ▸ Клавиатура ▸ Раскладки");
+        host.measure(View.MeasureSpec.makeMeasureSpec(
+                Math.round(360 * activity.getResources().getDisplayMetrics().density), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        android.text.Layout message = ((android.widget.TextView) ((LinearLayout) host).getChildAt(1)).getLayout();
+        assertTrue("it wraps past two lines, or is cut there", message.getLineCount() >= 2);
+        org.junit.Assert.assertEquals(0, message.getEllipsisCount(message.getLineCount() - 1));
     }
 }

@@ -123,6 +123,18 @@ public class CommandPaletteGlanceTest {
         assertEquals(bare, view.chromeHeight(), 0.01f);
     }
 
+    /** Else the card stays as high as the results alone and the argument's line covers what it asks for. */
+    @Test
+    public void theLineAnActionAsksForTakesItsOwnHeightToo() {
+        CommandPaletteView view = view();
+        float d = view.getResources().getDisplayMetrics().density;
+        float bare = view.chromeHeight();
+        view.setArgumentMode(true, "name", "");
+        assertEquals(bare + 30f * d, view.chromeHeight(), 0.01f);
+        view.setArgumentMode(false, "", "");
+        assertEquals(bare, view.chromeHeight(), 0.01f);
+    }
+
     @Test
     public void aTapOnTheItemOpensItAndATapOnTheDateOpensTheCalendar() {
         CommandPaletteView view = view();

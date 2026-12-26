@@ -69,7 +69,8 @@ public class DeckDrawerCarryTest {
         DeckDrawer drawer = new DeckDrawer(new BarDrawKit(1f));
         drawer.setGeometry(g);
         AppDeckArt art = ReflectionHelpers.callConstructor(AppDeckArt.class,
-            ClassParameter.from(android.graphics.Bitmap.class, icon), ClassParameter.from(android.graphics.Bitmap.class, icon(1)));
+            ClassParameter.from(android.graphics.Bitmap.class, icon), ClassParameter.from(android.graphics.Bitmap.class, icon(1)),
+            ClassParameter.from(android.graphics.Bitmap.class, null));
         android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(200, 60, android.graphics.Bitmap.Config.ARGB_8888);
         drawer.drawContent(new android.graphics.Canvas(out), g, new DeckDrawer.Source() {
             @Override public int appCount() { return 1; }

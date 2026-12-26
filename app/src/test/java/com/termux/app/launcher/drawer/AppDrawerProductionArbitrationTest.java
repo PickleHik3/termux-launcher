@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config;
 public class AppDrawerProductionArbitrationTest {
     @Test public void contextClaimBlocksPagerAndAtomicallyRefinesToPickupDrag() {
         AppDrawerDragPolicy policy = new AppDrawerDragPolicy(new AppDrawerDragPolicy.FrozenDown(
-            AppDrawerViewType.HORIZONTAL, true, true, true, "app/Main"));
+            AppDrawerViewType.HORIZONTAL, true, true, "app/Main"));
         AppDrawerHorizontalPagerView pager = new AppDrawerHorizontalPagerView(
             RuntimeEnvironment.getApplication());
         pager.setClaimGate(policy::claim);

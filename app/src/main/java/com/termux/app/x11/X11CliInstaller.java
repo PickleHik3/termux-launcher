@@ -432,7 +432,8 @@ public final class X11CliInstaller {
         writeWindowManagerScript();
         ensureDiversions();
         String marker = MARKER_PREAMBLE + " " + release + " " + applicationId + "\n";
-        if (marker.equals(read(markerFile()))) {
+        // A command that is gone is written again: that is how the user gets rid of another app's.
+        if (marker.equals(read(markerFile())) && serverScript().exists()) {
             // The marker only says what we once wrote; a package that overwrote the script
             // after that must not go unnoticed.
             if (isForeignCommand()) {

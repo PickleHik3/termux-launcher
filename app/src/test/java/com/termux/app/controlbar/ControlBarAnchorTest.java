@@ -82,6 +82,34 @@ public class ControlBarAnchorTest {
         assertEquals(8, view.deckGeometry().gapDp);
     }
 
+    /** Android's clock stands on a Docked top row, so it is told what that lays over the wallpaper; never of a Floating one. */
+    @Test public void onlyADockedTopRowStandsBehindAndroidsStatusIcons() {
+        int[] glass = {0x80F0F0F0};
+        int[] heard = {1};
+        bar.setTopBarForm(false, 8);
+        bar.setBehindStatusBar(() -> glass[0], told -> heard[0] = told);
+        assertEquals("Floating", 0, heard[0]);
+
+        bar.setTopBarForm(true, 0);
+        assertEquals("Docked", 0x80F0F0F0, heard[0]);
+        glass[0] = 0xFFF0F0F0;
+        bar.reink();
+        assertEquals("another Opacity", 0xFFF0F0F0, heard[0]);
+
+        com.termux.app.chrome.RetroCaseSkin skin = new com.termux.app.chrome.RetroCaseSkin(1f);
+        com.termux.app.chrome.RetroCase worn = com.termux.app.chrome.RetroCase.of(
+            com.termux.app.terminal.PaneRetroStyle.CRT, 0xFF1F2023, 0xFFD0BCFF);
+        bar.setRetroCase(skin);
+        skin.setCase(worn);
+        skin.setShare(1f);
+        bar.retroCaseTurned();
+        assertEquals("a CRT's plastic hides the glass", worn.bed, heard[0]);
+
+        bar.topBar().topSpot().show(false);
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals("gone, as on Home", 0, heard[0]);
+    }
+
     /** Reflection and Background switched off reach the top row's apps too: its icons take the room they leave. */
     @Test public void theTopSpotsDeckFollowsReflectionAndOutline() {
         com.termux.app.controlbar.dock.DockLayout bare = com.termux.app.controlbar.dock.DockLayout.of(

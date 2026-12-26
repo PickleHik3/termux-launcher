@@ -25,7 +25,8 @@ public class LayersUnderOverviewTest {
     private static final float CHROME_REST = 0.8f;
 
     private View mChrome;
-    private final LayersUnderOverview mUnder = new LayersUnderOverview();
+    private final java.util.List<Boolean> mAway = new java.util.ArrayList<>();
+    private final LayersUnderOverview mUnder = new LayersUnderOverview(mAway::add);
 
     @Before public void setUp() {
         mChrome = new View(ApplicationProvider.getApplicationContext());
@@ -54,6 +55,15 @@ public class LayersUnderOverviewTest {
         mUnder.fadeBack(100L);
         settle();
         assertEquals(CHROME_REST, mChrome.getAlpha(), 0f);
+    }
+
+    /** What stands on the chrome by its colour (Android's status icons) is told at each start, not when a fade ends. */
+    @Test public void theChromeIsAwayFromTheOpeningToTheClosing() {
+        mUnder.fadeAway(mChrome, 100L);
+        assertEquals(java.util.Collections.singletonList(true), mAway);
+        mAway.clear();
+        mUnder.fadeBack(100L);
+        assertEquals(java.util.Collections.singletonList(false), mAway);
     }
 
     private static void settle() {

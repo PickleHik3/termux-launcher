@@ -3,6 +3,7 @@ package com.termux.app.launcher.popup;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.text.Layout;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -147,7 +148,6 @@ public final class AppMenuCard {
     public static AppMenuCard build(@NonNull Context context, @NonNull MenuRowFactory factory,
                                     @NonNull List<List<Item>> groups, boolean flatJoins) {
         float density = context.getResources().getDisplayMetrics().density;
-        int width = dp(density, AppMenuGeometry.ROW_WIDTH_DP);
         int height = dp(density, AppMenuGeometry.ROW_HEIGHT_DP);
         int headerHeight = dp(density, AppMenuGeometry.HEADER_HEIGHT_DP);
         int padding = dp(density, AppMenuGeometry.ROW_PADDING_DP);
@@ -190,12 +190,12 @@ public final class AppMenuCard {
                     slab.setBackground(new AppMenuRowDrawable(shade, 0, radii[0], ledRadii[1]));
                     slab.setElevation(elevation);
                     slab.addView(headerView(context, item.label, glyphInk, padding),
-                        new LinearLayout.LayoutParams(width, headerHeight));
+                        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, headerHeight));
                     TextView row = row(context, factory, led, ink, glyphInk, glyphSize, glyphGap,
                         padding, new AppMenuRowDrawable(Color.TRANSPARENT, stateLayer, 0f,
                             ledRadii[1]));
-                    slab.addView(row, new LinearLayout.LayoutParams(width, height));
-                    LinearLayout.LayoutParams slabLp = new LinearLayout.LayoutParams(width,
+                    slab.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
+                    LinearLayout.LayoutParams slabLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         headerHeight + height);
                     if (i == 0 && groupIndex > 0) slabLp.topMargin = gap;
                     column.addView(slab, slabLp);
@@ -214,7 +214,7 @@ public final class AppMenuCard {
                         : customSlab(context, item.custom, padding, vertical);
                     slab.setBackground(new AppMenuRowDrawable(shade, 0, radii[0], radii[1]));
                     slab.setElevation(elevation);
-                    LinearLayout.LayoutParams slabLp = new LinearLayout.LayoutParams(width,
+                    LinearLayout.LayoutParams slabLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         item.header ? headerHeight
                             : item.block ? ViewGroup.LayoutParams.WRAP_CONTENT : height);
                     if (i == 0 && groupIndex > 0) slabLp.topMargin = gap;
@@ -225,7 +225,7 @@ public final class AppMenuCard {
                     padding, new AppMenuRowDrawable(shade, stateLayer, radii[0], radii[1]));
                 row.setElevation(elevation);
                 Runnable action = item.action;
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width, height);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height);
                 if (i == 0 && groupIndex > 0) lp.topMargin = gap;
                 column.addView(row, lp);
                 rows.add(new MenuRow(row, action, item.opensSubmenu));
@@ -234,7 +234,26 @@ public final class AppMenuCard {
         }
         int[] groupShades = new int[usedShades.size()];
         for (int i = 0; i < groupShades.length; i++) groupShades[i] = usedShades.get(i);
-        return new AppMenuCard(new AppMenuCardView(context, column), rows, groupShades, width);
+        return new AppMenuCard(new AppMenuCardView(context, column), rows, groupShades,
+            width(context, density, rows));
+    }
+
+    /**
+     * The rows' shared width: the App menu's own, or what the longest label needs. Summed rather than
+     * measured: a row off a window has not resolved its start padding and glyph yet, and measures short.
+     */
+    private static int width(@NonNull Context context, float density, @NonNull List<MenuRow> rows) {
+        int glyph = dp(density, AppMenuGeometry.GLYPH_DP) + dp(density, AppMenuGeometry.GLYPH_GAP_DP);
+        int padding = 2 * dp(density, AppMenuGeometry.ROW_PADDING_DP);
+        int widest = 0;
+        for (MenuRow row : rows) {
+            TextView label = row.rowView;
+            widest = Math.max(widest, padding + glyph
+                + (int) Math.ceil(Layout.getDesiredWidth(label.getText(), label.getPaint())));
+        }
+        int screen = context.getResources().getDisplayMetrics().widthPixels;
+        return AppMenuGeometry.clamp(widest, dp(density, AppMenuGeometry.ROW_WIDTH_DP),
+            AnchoredMenuGeometry.maxWidth(screen, density));
     }
 
     /** One action row: its glyph and label on {@code background}, a button to screen readers. */

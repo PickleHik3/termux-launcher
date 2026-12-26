@@ -66,6 +66,56 @@ public class NameFitTest {
         assertSame("made once for a place, not per frame", cut, name.within(whole * 0.6f));
     }
 
+    /**
+     * The words under the Workspace Dock's six tools are whole, and near their full size, in every
+     * language: "Float pane" was cut in all of the translated ones, and "New terminal" shrank the rest.
+     */
+    @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h914dp-420dpi")
+    public void theWorkspaceDocksWordsAreWholeInEveryLanguage() {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        float density = app.getResources().getDisplayMetrics().density;
+        // A seventh of the bar each, less the curve and the air at a group's round end.
+        float room = (411 - 2 * 8) / 7f * density - 2 * 3 * density;
+        String[] tools = {ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL), "pane.float", "overview.toggle",
+            ControlBarToolOrder.id(ControlBarTool.NAVIGATION), ControlBarToolOrder.id(ControlBarTool.SEARCH),
+            ControlBarToolOrder.id(ControlBarTool.KEYBOARD), ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE)};
+        TextPaint paint = new TextPaint();
+        paint.setTextSize(9f * density);
+        for (String language : new String[] {"en", "de", "es", "fr", "pt", "ru"}) {
+            android.content.res.Configuration spoken =
+                new android.content.res.Configuration(app.getResources().getConfiguration());
+            spoken.setLocale(java.util.Locale.forLanguageTag(language));
+            for (String tool : tools) {
+                String word = DockActionFace.caption(app.createConfigurationContext(spoken), tool);
+                float scale = room / Layout.getDesiredWidth(word, paint);
+                assertTrue(language + ": " + word + " fits at " + scale + " of its size", scale >= 0.75f);
+            }
+        }
+    }
+
+    /**
+     * Search stands in a tenth of Home's Dock, the narrowest place a shipped word has: near its full
+     * size in every language, so it is still whole with large text (French "Recherche" was cut).
+     */
+    @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h914dp-420dpi")
+    public void homesSearchWordIsNearItsFullSizeInEveryLanguage() {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        float density = app.getResources().getDisplayMetrics().density;
+        float room = (411 - 2 * 8) / 10f * density - 2 * 3 * density;
+        TextPaint paint = new TextPaint();
+        paint.setTextSize(9f * density);
+        for (String language : new String[] {"en", "de", "es", "fr", "pt", "ru"}) {
+            android.content.res.Configuration spoken =
+                new android.content.res.Configuration(app.getResources().getConfiguration());
+            spoken.setLocale(java.util.Locale.forLanguageTag(language));
+            String word = DockActionFace.caption(app.createConfigurationContext(spoken),
+                ControlBarToolOrder.id(ControlBarTool.SEARCH));
+            float scale = room / Layout.getDesiredWidth(word, paint);
+            // Large text is 1.3 of this, and a word is cut under 0.7 of its size.
+            assertTrue(language + ": " + word + " fits at " + scale + " of its size", scale >= 0.7f * 1.3f);
+        }
+    }
+
     private static float widestIn(int column, RectF group) {
         RectF cell = new RectF(column * CELL, 0f, (column + 1) * CELL, HEIGHT);
         NameFit fit = new NameFit();

@@ -73,7 +73,7 @@
     <string name="assistant_error_offline_body">Vérifiez votre connexion et réessayez.</string>
     <string name="assistant_use_e2b">Utiliser Gemma E2B</string>
     <string name="assistant_choose_model">Choisir un modèle</string>
-    <string name="assistant_download">Téléchargement</string>
+    <string name="assistant_download">Télécharger</string>
     <string name="assistant_cancel">Annuler</string>
     <string name="assistant_listening">Écoute</string>
     <string name="assistant_cancel_dictation">Annuler la dictée</string>

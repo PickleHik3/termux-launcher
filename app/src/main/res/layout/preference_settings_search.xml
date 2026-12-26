@@ -26,16 +26,19 @@
         app:boxCornerRadiusTopEnd="28dp"
         app:boxCornerRadiusTopStart="28dp"
         app:boxStrokeWidth="0dp"
-        app:boxStrokeWidthFocused="0dp"
-        app:startIconContentDescription="@null"
-        app:startIconDrawable="@drawable/ic_symbol_search">
+        app:boxStrokeWidthFocused="0dp">
 
+        <!-- The icon is the field's own: a start icon of the layout around it gets its room only in a
+             later pass, and until that came the hint was drawn over it. -->
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/settings_search_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:drawableStart="@drawable/ic_symbol_search"
+            android:drawablePadding="16dp"
             android:gravity="center_vertical"
             android:minHeight="56dp"
+            android:paddingStart="12dp"
             android:paddingTop="16dp"
             android:paddingBottom="16dp"
             android:hint="@string/settings_search_hint"

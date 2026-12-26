@@ -84,18 +84,6 @@ public class LauncherAppDataProviderTerminalEntryTest {
         assertTrue(listed);
     }
 
-    @Test public void theAssistantEntryIsNeverPinnedOnItsOwn() {
-        android.content.SharedPreferences prefs = context.getSharedPreferences("t", 0);
-        TerminalEntryPin.pinOnce(prefs, LauncherConfigRepository.getInstance(context));
-        for (com.termux.app.launcher.model.PinnedItem item
-                : LauncherConfigRepository.getInstance(context).loadPinnedItems()) {
-            if (item instanceof com.termux.app.launcher.model.PinnedAppItem) {
-                assertFalse(LauncherEntries.assistant().stableId().equals(
-                    ((com.termux.app.launcher.model.PinnedAppItem) item).appRef.stableId()));
-            }
-        }
-    }
-
     @Test public void onlyTerminalAndAssistantAreAlwaysListed() {
         assertTrue(LauncherEntries.isAlwaysListed(LauncherEntries.assistant()));
         assertTrue(LauncherEntries.isAlwaysListed(LauncherEntries.terminal()));

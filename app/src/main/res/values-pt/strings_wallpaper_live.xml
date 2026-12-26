@@ -106,7 +106,7 @@
     <string name="shader_depth_try_again">Tentar de novo</string>
     <string name="shader_depth_confirm_title">Gerar uma imagem de profundidade?</string>
     <string name="shader_depth_confirm_body">Isto baixa %1$s uma vez. A imagem de profundidade é gerada no celular a partir da foto.</string>
-    <string name="shader_depth_confirm_download">Download</string>
+    <string name="shader_depth_confirm_download">Baixar</string>
     <string name="shader_apply">Aplicar</string>
     <string name="shader_delete">Excluir</string>
     <string name="shader_delete_confirm">Excluir este shader?</string>

@@ -8,6 +8,10 @@ tacked on; the developer had to say so twice.
 
 ## 1. Before building
 
+A new page, flow, illustration or film starts as a mock-up (a `/lavish` page, moving where motion is the
+point) the developer has said yes to, unless they handed you the design. A yes to a choice about it is not
+a yes to how it looks.
+
 Open the screen the change lands on, and its nearest sibling, and write down what they use: gutter,
 gaps, corner, text size, icon size, how selected and disabled look. Use those values and views.
 

@@ -72,6 +72,12 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
         return null;
     }
 
+    /** The equipment a CRT dresses the chrome as, which the palette's card is a piece of; null for a host without one. */
+    @Nullable
+    default com.termux.app.chrome.RetroCaseSkin retroCase() {
+        return null;
+    }
+
     /** The glass the palette wears, or null before the look is up (then the keyboard's). */
     @Nullable
     default Material material() {

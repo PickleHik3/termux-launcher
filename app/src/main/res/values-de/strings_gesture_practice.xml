@@ -18,7 +18,7 @@
     <string name="practice_overview_line">Sieh dir alle offenen Fenster an.</string>
     <string name="practice_pick">Tippe auf das Fenster mit dem Kalender</string>
     <string name="practice_pick_line">Wechsle direkt zu diesem Fenster.</string>
-    <string name="practice_terminal">Tippe auf „Neues Terminal“</string>
+    <string name="practice_terminal">Tippe auf „Terminal“</string>
     <string name="practice_terminal_line">Trmx macht Platz für das neue Terminal.</string>
     <string name="practice_gap">Zieh an der Trennlinie zwischen den Terminals</string>
     <string name="practice_gap_line">Mach ein Terminal größer und das andere kleiner.</string>
@@ -34,7 +34,7 @@
     <string name="everyday_apps_line">Wische auf einer leeren Stelle von Home nach oben.</string>
     <string name="everyday_keyboard_line">Tippe in einem Terminal im Dock auf „Tastatur“. Zum Ausblenden tippe auf den Griff an ihrem oberen Rand.</string>
     <string name="everyday_terminal">Noch ein Terminal öffnen</string>
-    <string name="everyday_terminal_line">Tippe im Dock auf „Neues Terminal“.</string>
+    <string name="everyday_terminal_line">Tippe im Dock auf „Terminal“.</string>
     <string name="everyday_settings">Einstellungen öffnen</string>
     <string name="everyday_settings_line">Halte eine leere Stelle auf Home und tippe auf „Einstellungen“.</string>
     <string name="everyday_keyboard">Tastatur ein- oder ausblenden</string>

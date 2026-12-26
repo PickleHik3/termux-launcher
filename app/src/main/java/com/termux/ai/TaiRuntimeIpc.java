@@ -19,6 +19,8 @@ final class TaiRuntimeIpc {
     static final String KEY_BODY = "body";
     static final String KEY_BODY_FILE = "bodyFile";
     static final String KEY_RESULT = "result";
+    /** Where a result too long for a message is, instead of {@link #KEY_RESULT} ({@link TaiIpcText}). */
+    static final String KEY_RESULT_FILE = "resultFile";
     static final String KEY_EVENT = "event";
     static final String KEY_ERROR = "error";
     static final String KEY_MESSAGE = "message";

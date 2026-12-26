@@ -6,4 +6,6 @@
     <string name="dock_button_lock">Bloquear</string>
     <string name="dock_next_page">Página siguiente</string>
     <string name="dock_previous_page">Página anterior</string>
+    <string name="dock_caption_new_terminal">Terminal</string>
+    <string name="dock_caption_float">Flotante</string>
 </resources>

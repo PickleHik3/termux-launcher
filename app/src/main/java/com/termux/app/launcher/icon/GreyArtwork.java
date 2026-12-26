@@ -42,7 +42,8 @@ final class GreyArtwork {
             Bitmap grey = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
             grey.setDensity(bitmap.getDensity());
             new Canvas(grey).drawBitmap(bitmap, 0f, 0f, greyPaint());
-            return new BitmapDrawable(resources, grey);
+            return MaskedArtwork.is(source)
+                ? MaskedArtwork.of(resources, grey) : new BitmapDrawable(resources, grey);
         } catch (RuntimeException | OutOfMemoryError e) {
             // The same pixels, turned grey each time they are drawn.
             return layer(resources, source);

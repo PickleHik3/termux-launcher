@@ -111,7 +111,7 @@ use crate::keymap::android_to_evdev;
 use crate::lent;
 use crate::opaque::{self, Cover, Topmost};
 use crate::in_flight::InFlight;
-use crate::paced::{tick_late_us, Paced, SETTLE_WINDOW};
+use crate::paced::{holds_first, tick_late_us, Paced, SETTLE_WINDOW};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
@@ -602,6 +602,9 @@ pub struct Toplevel {
     /// Buffer commits on the root surface and successful posts, for the trace counters.
     commits: u64,
     posts: u64,
+    /// When the window was first given somewhere to show, until its first frame is there
+    /// (`holds_first`).
+    first_since: Option<Instant>,
     /// The posts that were lent frames shown with no copy (`post_lent` succeeded).
     posts_lent: u64,
     last_log: Instant,
@@ -649,6 +652,17 @@ impl Toplevel {
             || self.parts.iter().any(|p| p.buffer == *buffer)
             || self.in_flight.holds(buffer)
             || self.part_flight.iter().any(|(_, q)| q.holds(buffer))
+    }
+
+    /// Whether a Main window's first frame waits: it was drawn before the app heard its size, and
+    /// would fill the view stretched (`paced::holds_first`).
+    fn holds_first(&mut self, now: Instant) -> bool {
+        let Some(since) = self.first_since else { return false };
+        let holds = self.class == WindowClass::Main && holds_first(self.caught_up(), now.duration_since(since));
+        if !holds {
+            self.first_since = None;
+        }
+        holds
     }
 
     /// `Shell::caught_up_with` for the frame shown.
@@ -1380,6 +1394,9 @@ impl State {
         // While the window is on its layer the view only waits: nothing is posted to it.
         let on_layer = t.presenter.on_layer();
         let fresh = t.presenter.set_view(window);
+        if fresh && t.posts == 0 {
+            t.first_since = Some(Instant::now());
+        }
         if !on_layer {
             t.handover.set_target(token, has_window);
         }
@@ -2014,6 +2031,9 @@ impl State {
             let answer = keepalive || !self.toplevels[i].announced;
             self.apply_finished(i);
             self.apply_finished_parts(i);
+            // The app is answered while its first frame waits, so it draws the next one.
+            let first = shown && self.toplevels[i].holds_first(now);
+            let (shown, answer) = (shown && !first, answer || first);
             if let Some(buffer) = self.toplevels[i].paced.tick(shown, answer, &mut releases, &mut frames) {
                 // The hash is taken before the copy: a write landing in between shows as a change
                 // on the next read, never as a missed one. A commit whose fence fired is final.
@@ -3337,6 +3357,7 @@ impl State {
             stats: CopyStats::default(),
             commits: 0,
             posts: 0,
+            first_since: None,
             posts_lent: 0,
             last_log: Instant::now(),
         });

@@ -2,7 +2,6 @@ package com.termux.app.assistant;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -14,6 +13,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.termux.app.notice.NoticeButtons;
 
 /**
  * The one notice above the composer (sheets 02.9, 02.10, 03.8 and 04): no model, downloading,
@@ -62,7 +62,7 @@ final class AssistantNoticeView extends LinearLayout {
     private final TextView title;
     private final TextView body;
     private final LinearProgressIndicator progress;
-    private final LinearLayout buttons;
+    private final NoticeButtons buttons;
     private final MaterialButton secondary;
     private final MaterialButton primary;
     @Nullable private Content shown;
@@ -90,9 +90,7 @@ final class AssistantNoticeView extends LinearLayout {
         LayoutParams progressParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         progressParams.topMargin = AssistantUi.dp(context, 8);
         addView(progress, progressParams);
-        buttons = new LinearLayout(context);
-        buttons.setOrientation(HORIZONTAL);
-        buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        buttons = new NoticeButtons(context);
         secondary = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         primary = new MaterialButton(context);
         LayoutParams btn = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -144,6 +142,9 @@ final class AssistantNoticeView extends LinearLayout {
             AssistantUi.dp(this, 20)));
         AssistantUi.label(title, ink);
         AssistantUi.bodySmall(body, inkVariant);
+        // The type's leading would part a two-line title more than the title and the text under it.
+        title.setLineSpacing(0f, 1f);
+        body.setLineSpacing(0f, 1f);
         AssistantUi.setText(title, content.title);
         AssistantUi.setVisible(body, !content.body.isEmpty());
         AssistantUi.setText(body, content.body);

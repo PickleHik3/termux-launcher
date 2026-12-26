@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
@@ -20,6 +22,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.privileged.PrivilegedBackendManager;
+import com.termux.privileged.PrivilegedChoice;
+import com.termux.privileged.PrivilegedPolicyStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.After;
@@ -29,6 +34,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -109,6 +115,41 @@ public class SetupRunTest {
         assertFalse(other.isOpen());
         first.onActivityResumed();
         assertFalse(first.isOpen());
+    }
+
+    /** Connect has nothing to connect to yet, so it leads to the app. */
+    @Test
+    public void connectingWithoutShizukuOpensItsDownloadPage() throws Exception {
+        Intent opened = connectShizuku();
+        assertNotNull("nothing happened", opened);
+        assertEquals("https://shizuku.rikka.app/download/", opened.getDataString());
+    }
+
+    @Test
+    public void connectingWithShizukuInstalledStaysHere() throws Exception {
+        PackageInfo shizuku = new PackageInfo();
+        shizuku.packageName = "moe.shizuku.privileged.api";
+        Shadows.shadowOf(RuntimeEnvironment.getApplication().getPackageManager()).installPackage(shizuku);
+        assertNull(connectShizuku());
+    }
+
+    /** Continue on the Shizuku card: what it opened once the launcher had looked for a backend. */
+    @Nullable
+    private Intent connectShizuku() throws Exception {
+        // Shizuku only: the search for root would run the build machine's own su.
+        PrivilegedPolicyStore.setChoice(RuntimeEnvironment.getApplication(), PrivilegedChoice.SHIZUKU);
+        Activity activity = dressed(Robolectric.buildActivity(Activity.class).setup().get());
+        SetupWizardController run = controller(activity);
+        run.open(true);
+        run.onContinue(SetupCards.SHIZUKU);
+        PrivilegedBackendManager.getInstance().initializeIfNeeded(activity).get(10, TimeUnit.SECONDS);
+        for (int i = 0; i < 20; i++) {
+            ShadowLooper.idleMainLooper();
+            Intent opened = Shadows.shadowOf(activity).getNextStartedActivity();
+            if (opened != null) return opened;
+            Thread.sleep(50);
+        }
+        return null;
     }
 
     /** Opened by mistake, or only to look: Back on the first step ends the run, its picks with it. */
@@ -276,7 +317,10 @@ public class SetupRunTest {
     // ---- the window ---------------------------------------------------------------------------
 
     private static Activity activity() {
-        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        return dressed(Robolectric.buildActivity(Activity.class).get());
+    }
+
+    private static Activity dressed(Activity activity) {
         activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
         FrameLayout root = new FrameLayout(activity);
         root.setId(R.id.window_layers_root);

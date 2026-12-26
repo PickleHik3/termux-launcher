@@ -1661,11 +1661,14 @@ public final class AppDrawerContentView extends FrameLayout
         if (view.getVisibility() != visibility) view.setVisibility(visibility);
     }
 
-    /** The grid's pickup follows the settled page: only the Apps page may pick an icon up. */
+    /**
+     * The grid's pickup follows the settled page: the Apps page may pick an icon up, and so may
+     * search results of any page while Home can take one, which is the only place a result goes.
+     */
     private void applyPickupEnabled() {
-        boolean enabled = !hasQuery()
-            && (presentedType() == AppDrawerViewType.VERTICAL
-                || presentedType() == AppDrawerViewType.HORIZONTAL);
+        boolean enabled = hasQuery() ? homeTakesApps()
+            : presentedType() == AppDrawerViewType.VERTICAL
+                || presentedType() == AppDrawerViewType.HORIZONTAL;
         mAdapter.setPickupEnabled(enabled);
         mHorizontalAdapter.setPickupEnabled(enabled);
     }
@@ -3159,10 +3162,12 @@ public final class AppDrawerContentView extends FrameLayout
             mGestureDragStableId = downItem == null ? null : downItem.stableId;
             // Folders join apps here: a folder tile is picked up the same way, it just travels to a
             // free position instead of merging into what it lands on.
-            mGestureDragEligible = mInteractive && !hasQuery() && downItem != null;
+            mGestureDragEligible = mInteractive && downItem != null
+                && (!hasQuery() || downItem.kind == AppDrawerItem.Kind.APP);
+            // A finger on a result has chosen it: the lone match does not open under a hold.
+            if (hasQuery() && downItem != null) removeCallbacks(mAutoOpenOnlyMatch);
             mDragPolicy = new AppDrawerDragPolicy(new AppDrawerDragPolicy.FrozenDown(
-                mGestureViewType, mInteractive, !hasQuery(), mGestureDragEligible,
-                mGestureDragStableId));
+                mGestureViewType, mInteractive, mGestureDragEligible, mGestureDragStableId));
             if (region == AppDrawerTouchRegions.Region.COLUMN || mSectionStream) {
                 // A stream the section pager caught is this view's own, like the column's: no child
                 // saw the down, so no nested scroll will ever stop it. The column owns this stream from here to its UP. onNestedPreScroll is already
@@ -3441,7 +3446,8 @@ public final class AppDrawerContentView extends FrameLayout
 
     @Nullable
     private AppDrawerItem drawerItemAt(float x, float y) {
-        if (presentedType() == AppDrawerViewType.VERTICAL) {
+        if (presentedType() == AppDrawerViewType.VERTICAL
+                || (presentedType() == AppDrawerViewType.CATEGORIES && hasQuery())) {
             View child = mGrid.findChildViewUnder(x - mGrid.getLeft(), y - mGrid.getTop());
             if (child == null) return null;
             return mAdapter.itemAt(mGrid.getChildAdapterPosition(child));
@@ -3544,6 +3550,15 @@ public final class AppDrawerContentView extends FrameLayout
 
     @Override public boolean dragMayLeaveDrawer() {
         return mEditModel.dragMayLeaveDrawer();
+    }
+
+    @Override public boolean dragOnlyGoesHome() {
+        return hasQuery();
+    }
+
+    /** Whether an app picked up here would go to Home now. */
+    private boolean homeTakesApps() {
+        return mHomeAppDropTarget != null && mHomeAppDropTarget.canTakeAppDrop() && dragMayLeaveDrawer();
     }
 
     @NonNull @Override public AppDrawerViewType frozenSourceViewType() {
