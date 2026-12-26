@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
 import android.view.inputmethod.InputMethodManager;
+import android.view.View;
 import android.widget.EditText;
 
 import androidx.fragment.app.Fragment;
@@ -87,6 +88,21 @@ public class TrmxSettingsRootLandingTest {
         assertFalse("the field waits for a tap", field.hasFocus());
         InputMethodManager ime = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
         assertFalse("no keyboard on opening", shadowOf(ime).isSoftInputVisible());
+    }
+
+    /** From its first layout on: what comes after may be late, and a hint under the icon is how it then looks. */
+    @Test
+    public void theSearchHintStartsPastTheIconAtOnce() {
+        SettingsActivity activity = open();
+        View row = activity.getLayoutInflater().inflate(R.layout.preference_settings_search, null);
+        // Stands for the window: without a direction Android leaves the icon out of the padding.
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        row.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        row.layout(0, 0, row.getMeasuredWidth(), row.getMeasuredHeight());
+        EditText field = row.findViewById(R.id.settings_search_input);
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertTrue("the text starts at " + field.getCompoundPaddingStart() / density + "dp",
+            field.getCompoundPaddingStart() >= 48 * density);
     }
 
     @Test
