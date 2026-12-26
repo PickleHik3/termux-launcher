@@ -13,9 +13,9 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
  * asks {@link #forApp} once per tap; nothing else branches on the stored value.
  */
 public enum LinuxDisplayBackend {
-    /** X11 Display: the one X screen on the Display page. The default. */
+    /** X11 Display: the one X screen on the Display page. */
     X11,
-    /** Wayland Display: each app in its own window on the Linux windows screen. */
+    /** Wayland Display: each app in its own window. A new install's, from Android 13 up. */
     WAYLAND;
 
     /** The stored values, as the preference's entry values. */

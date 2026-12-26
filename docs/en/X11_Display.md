@@ -358,7 +358,9 @@ longer on a charge.
 
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
 **X11 Display**, and installs what the one you choose needs. On Android 9 and older only
-**X11 Display** is available. Its last step offers the graphics benchmark, which installs the rest and
+**X11 Display** is available. Linux apps you install without it open on **Wayland Display** too on a
+new install with Android 13 or later (not on the Nix edition); an install from before 2.0.0-pre.14 keeps
+the display it had. Its last step offers the graphics benchmark, which installs the rest and
 finds out whether this works on your phone; on **Automatic** your apps use it from then on. You can
 also run it later: **Finish setting up**, at the top of Settings, keeps it for you. On Android 11 or
 older, or with **X11 Display**, no row is marked this way. If you switch **Display server** and the new
