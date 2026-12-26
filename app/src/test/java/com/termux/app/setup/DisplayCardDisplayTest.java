@@ -8,6 +8,7 @@ import android.os.Build;
 
 import com.termux.app.wayland.LinuxDisplayBackend;
 import com.termux.app.x11.GuiAppsSetupGuide;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.After;
 import org.junit.Test;
@@ -38,6 +39,8 @@ public class DisplayCardDisplayTest {
     @Test
     public void linuxAppsAlreadySetUpStayOnX11Display() {
         GuiAppsSetupGuide.markerPresent = () -> true;
+        // As the app's start-up leaves an install from before Wayland Display was the default.
+        TermuxAppSharedPreferences.build(context).pinLinuxDisplayBackend(true);
         assertEquals(LinuxDisplayBackend.X11, DisplayCardLogic.settleDisplay(context));
         assertEquals(LinuxDisplayBackend.X11, LinuxDisplayBackend.current(context));
     }
