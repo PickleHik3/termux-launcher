@@ -409,6 +409,8 @@
     <string name="linux_window_app">Приложение Linux</string>
     <string name="linux_window_force_close_title">Закрыть %1$s принудительно?</string>
     <string name="linux_window_force_close_hint">Оно не закрылось. Нажмите, чтобы остановить; несохранённое будет потеряно.</string>
+    <string name="linux_window_opened_title">Приложение %1$s открыто</string>
+    <string name="linux_window_opened_hint">Нажмите, чтобы перейти к нему</string>
     <string name="settings_x11_start_with_title">Запускать с</string>
     <string name="settings_x11_start_with_summary">Открывать рабочий стол или команду при каждом запуске дисплея.</string>
     <string name="settings_x11_start_with_nothing">Ничего</string>

@@ -407,6 +407,8 @@
     <string name="linux_window_app">Appli Linux</string>
     <string name="linux_window_force_close_title">Forcer la fermeture de %1$s ?</string>
     <string name="linux_window_force_close_hint">Elle ne s’est pas fermée. Appuyez pour l’arrêter ; le travail non enregistré est perdu.</string>
+    <string name="linux_window_opened_title">Appli %1$s ouverte</string>
+    <string name="linux_window_opened_hint">Appuyez pour y aller</string>
     <string name="settings_x11_start_with_title">Démarrer avec</string>
     <string name="settings_x11_start_with_summary">Ouvrez un bureau ou une commande à chaque démarrage de l’affichage.</string>
     <string name="settings_x11_start_with_nothing">Rien</string>

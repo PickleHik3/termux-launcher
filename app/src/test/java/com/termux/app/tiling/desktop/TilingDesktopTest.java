@@ -8628,6 +8628,28 @@ public class TilingDesktopTest {
         return waiting;
     }
 
+    /** The user went Home as both start: the saved one fills its tile, the other says it is open, and Home stays. */
+    @Test public void appsOpenedAsideStayOutOfSightWhileASavedOneIsAwaited() {
+        TilingDesktop desktop = start();
+        long waiting = loadWebWorkspace(desktop);
+        assertTrue(desktop.goTo(Place.home(0)));
+        List<String> told = new ArrayList<>();
+
+        desktop.linuxWindowOpenedAside(80L, "gimp", "GIMP", () -> told.add("gimp"));
+        idle();
+        assertEquals(Collections.singletonList("gimp"), told);
+        assertNotEquals("the saved tile is not GIMP's", waiting, desktop.paneOfLinux(80L));
+        assertNotNull(desktop.stack().pane(desktop.paneOfLinux(80L)));
+
+        host.saved.keys.put(90L, "firefox.desktop");
+        host.saved.started.add(90L);
+        desktop.linuxWindowOpenedAside(90L, "firefox", "Firefox", () -> told.add("firefox"));
+        idle();
+        assertEquals(waiting, desktop.paneOfLinux(90L));
+        assertEquals("a saved Workspace fills unannounced", Collections.singletonList("gimp"), told);
+        assertEquals(Place.home(0), desktop.stack().current());
+    }
+
     @Test public void onlyANewProcessIsAColdStart() {
         TilingDesktop first = start();
         assertTrue(first.startedCold());

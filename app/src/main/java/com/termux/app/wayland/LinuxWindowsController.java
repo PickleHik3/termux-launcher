@@ -35,6 +35,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.glass.GlassService;
+import com.termux.app.notice.AppNotice;
+import com.termux.app.notice.AppNoticeHostView;
 import com.termux.app.page.PageHost;
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.PaneAttention;
@@ -58,7 +60,7 @@ import com.termux.app.x11.X11AppSettings;
  * afresh and hears the next host the runner starts. When the host dies its windows leave their
  * tiles with a notice; shells are untouched. Main thread only.
  */
-public final class LinuxWindowsController implements WallLinux {
+public final class LinuxWindowsController implements WallLinux, WaylandAppRunner.WindowsSurface {
 
     private static final String LOG_TAG = "TLWayland";
     private static final int MAX_POINTS = ILinuxWindows.MAX_TOUCH_POINTERS;
@@ -67,8 +69,16 @@ public final class LinuxWindowsController implements WallLinux {
 
     /** What the controller asks of the activity: the tiling desktop and its notices. */
     public interface Host {
-        /** Window {@code id} wants a tile, if it has none; {@code goTo}: the user opened it now. */
-        void addWindow(long id, boolean goTo);
+        /** Window {@code id} of app {@code appId} wants a tile, if it has none; {@code goTo}: the user opened it now. */
+        void addWindow(long id, boolean goTo, @Nullable String appId, @Nullable String name);
+        /**
+         * Window {@code id}, whose app the user opened before they went elsewhere: it takes the tile
+         * {@link #addWindow} would give it, and the place in front stays. {@code outOfSight} runs when
+         * that tile is not in it.
+         */
+        void addWindowAside(long id, @Nullable String appId, @Nullable String name, @NonNull Runnable outOfSight);
+        /** How many times the place in front has changed. */
+        int moves();
         /** Window {@code id} is gone, and its tile with it. */
         void removeWindow(long id);
         /** Every Linux window is gone (a host met again replays its windows; a dead one has none). */
@@ -173,6 +183,8 @@ public final class LinuxWindowsController implements WallLinux {
         int overPageId;
         int width;
         int height;
+        /** When it opened while the launcher was up (uptime ms); 0 for one that was open before. */
+        long openedAt;
         /** A window of its own that no tile shows now: just opened, or its tile is out of sight. */
         boolean inRow;
         /** A tile shows it, in {@link #paneFrame}. */
@@ -193,6 +205,11 @@ public final class LinuxWindowsController implements WallLinux {
         int sentWidth;
         int sentHeight;
         float sentScale;
+        /** The scale it was fitted with in a tile of {@link #fitSlotW} x {@link #fitSlotH}, where its own is {@link #fitOwn}. */
+        float fitKept;
+        float fitOwn;
+        int fitSlotW;
+        int fitSlotH;
         /** The scale in force when it last reported its drawn size: the one that size is in px of. */
         float drawnScale;
         int mouseButton;
@@ -620,7 +637,7 @@ public final class LinuxWindowsController implements WallLinux {
         public void onActivationRequest(long id) {
             // An app asked for its window (a second `firefox URL`, a file opened in a running
             // app): the same as opening it again.
-            main.post(() -> showWindow(id));
+            main.post(() -> activationAsked(id));
         }
 
         @Override
@@ -881,8 +898,31 @@ public final class LinuxWindowsController implements WallLinux {
         windowsChanged();
     }
 
+    /** The apps the user opened whose windows are still coming up. */
+    private final LinuxOpenings openings = new LinuxOpenings();
+
+    @Override public void appOpening(@NonNull String app, @Nullable String name) {
+        openings.opened(app, name, host.moves(), SystemClock.uptimeMillis());
+    }
+
+    /**
+     * An app asked for its window. Some ask several times as they start (Firefox), for a window that
+     * was shown as it opened, or opened aside: such a request says nothing new, and would take back
+     * a user who has left it since.
+     */
+    private void activationAsked(long id) {
+        Win w = windows.get(id);
+        Win parent = w == null || w.parentId == 0 ? null : windows.get(w.parentId);
+        if (parent != null) w = parent;
+        if (w != null && w.openedAt > 0L && LinuxOpenings.isOpening(w.openedAt, SystemClock.uptimeMillis())) {
+            Log.i(LOG_TAG, "Linux window " + id + " asks to come in front as it starts: left where it is");
+            return;
+        }
+        showWindow(id);
+    }
+
     /** Opening an app that is already open goes to its window; false when it has none here. */
-    public boolean showWindow(long id) {
+    @Override public boolean showWindow(long id) {
         Win w = windows.get(id);
         if (w == null) return false;
         if (w.floating) {
@@ -1063,10 +1103,46 @@ public final class LinuxWindowsController implements WallLinux {
         // A window that was open before this launcher registered gets its place back without the
         // desktop moving to it; one that opens now is gone to, however soon after the host started.
         boolean replayed = LinuxWindowRow.replayed(flags);
+        if (!replayed) w.openedAt = SystemClock.uptimeMillis();
         w.inRow = true;
         windowsChanged();
         Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens" + (replayed ? ", replayed" : ""));
-        host.addWindow(w.id, !replayed);
+        if (replayed) addWindow(w.id, false);
+        else openWindow(w, false);
+    }
+
+    /** {@link Host#addWindow}, saying which app it is. */
+    private void addWindow(long id, boolean goTo) {
+        App app = appOf(id);
+        host.addWindow(id, goTo, app == null ? null : app.appId, app == null ? null : app.label);
+    }
+
+    /** Window {@code w} just opened: the user is taken to it, unless they went elsewhere after opening its app. */
+    private void openWindow(@NonNull Win w, boolean asked) {
+        WaylandAppRunner runner = WaylandAppRunner.shared(context);
+        String app = runner.appFor(w.id);
+        if (app == null) app = runner.appOfProcess(w.clientPid);
+        if (app == null && !asked && openings.any()) {
+            // The runner may hear of the window just after this does: ask again after it.
+            main.post(() -> {
+                if (windows.get(w.id) == w) openWindow(w, true);
+            });
+            return;
+        }
+        int before = host.moves();
+        if (!openings.wentOn(app, before, SystemClock.uptimeMillis())) {
+            addWindow(w.id, true);
+            openings.movedBy(before, host.moves());
+            return;
+        }
+        String tapped = openings.nameOf(app);
+        String name = tapped == null ? labelOf(w) : tapped;
+        host.addWindowAside(w.id, w.appId, labelOf(w), () -> {
+            attention.set((int) w.id, PaneAttention.Cause.URGENT, true);
+            AppNotice.undoable(context, context.getString(R.string.linux_window_opened_title, name),
+                context.getString(R.string.linux_window_opened_hint), () -> showWindow(w.id),
+                AppNoticeHostView.HOLD_LONG_MS, R.drawable.ic_ms_open_in_new);
+        });
     }
 
     /**
@@ -1173,7 +1249,7 @@ public final class LinuxWindowsController implements WallLinux {
                 continue;
             }
             d.inRow = true;
-            host.addWindow(d.id, false);
+            addWindow(d.id, false);
         }
         windowsChanged();
         // A dialog the user was in closes: the window it was over gets the keys back.
@@ -1694,7 +1770,14 @@ public final class LinuxWindowsController implements WallLinux {
     /** The scale {@code w} draws at in a tile of {@code slotW} x {@code slotH}, where {@code scale} is its own. */
     private float fitScale(@NonNull Win w, float scale, int slotW, int slotH) {
         int[] least = leastOf(w);
-        return least == null || !w.scales() ? scale : LinuxWindowRow.fitScale(scale, least[0], least[1], slotW, slotH);
+        if (least == null || !w.scales()) return scale;
+        if (w.fitSlotW != slotW || w.fitSlotH != slotH || w.fitOwn != scale) w.fitKept = 0f;
+        w.fitSlotW = slotW;
+        w.fitSlotH = slotH;
+        w.fitOwn = scale;
+        w.fitKept = LinuxWindowRow.settledScale(w.fitKept,
+            LinuxWindowRow.fitScale(scale, least[0], least[1], slotW, slotH));
+        return w.fitKept;
     }
 
     /**
@@ -1896,7 +1979,7 @@ public final class LinuxWindowsController implements WallLinux {
         w.paneFrame = null;
         if (focusedIsOwnedBy(id)) focus(0);
         w.inRow = true;
-        host.addWindow(id, false);
+        addWindow(id, false);
         windowsChanged();
     }
 

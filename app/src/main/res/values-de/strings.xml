@@ -405,6 +405,8 @@
     <string name="linux_window_app">Linux-App</string>
     <string name="linux_window_force_close_title">Schließen von %1$s erzwingen?</string>
     <string name="linux_window_force_close_hint">Es wurde nicht geschlossen. Tippe zum Beenden; nicht Gespeichertes geht verloren.</string>
+    <string name="linux_window_opened_title">%1$s ist geöffnet</string>
+    <string name="linux_window_opened_hint">Tippe, um dorthin zu wechseln</string>
     <string name="settings_x11_start_with_title">Starten mit</string>
     <string name="settings_x11_start_with_summary">Öffnet bei jedem Start des Displays einen Desktop oder einen Befehl.</string>
     <string name="settings_x11_start_with_nothing">Nichts</string>
