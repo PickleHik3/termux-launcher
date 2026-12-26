@@ -38,6 +38,9 @@
 #                   both "$(apk-store get v2-redesign)" in dark side -- smoke
 #   done            stock launcher back as home, app stopped, lease released
 #
+# On an emulator that only a relay reaches (omen) a run goes to that machine and its pictures come back:
+# one longer run beats many short ones there. A script of yours goes too, with the files it names.
+#
 # A smoke run checks that each screen opened and nothing crashed; judging the shots is yours.
 # Env: SLOT (required), OUT (shots, default /tmp/trmx-shots/$SLOT), PKG (default com.termux), AD (path to
 # ad), APK (the build to install, default this checkout's debug x86_64 one: gradle-slot :app:assembleDebug).
@@ -51,6 +54,17 @@ AD=${AD:-$HOME/.claude/skills/android-control/ad}
 ACT=$PKG/com.termux.app.TermuxActivity
 F=/data/data/$PKG/files
 export AD_RUNAS_PRELUDE="P=$F; export HOME=\$P/home PREFIX=\$P/usr TMPDIR=\$P/usr/tmp PATH=\$P/usr/bin:/system/bin LD_PRELOAD=\$P/usr/lib/libtermux-exec-ld-preload.so TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable; cd \$HOME"
+
+apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk}"; }
+# On an emulator only a relay reaches, the whole run goes to its host and what it writes comes back (`ad there`,
+# which runs it here for any other). Leaving stays here, with the lease.
+if [ -z "${AD_THERE:-}" ] && [ "$1" != done ]; then
+    send=()
+    case " $* " in *" fresh "*|*" update "*|*" both "*) f=$(realpath -s "$(apk)"); [ ! -f "$f" ] || send=(--with "$f") ;; esac
+    [ "$1" != both ] || rm -f "$OUT"/old/*.png "$OUT"/new/*.png
+    export SLOT PKG AD; OUT=$(realpath -ms "$OUT"); export OUT
+    exec "$AD" -s "$SLOT" there "${send[@]}" "$0" "$@"
+fi
 
 fails=0
 a() { "$AD" -s "$SLOT" "$@"; }
@@ -68,7 +82,6 @@ tshell() { a runas "$PKG" "$1"; }
 # Until the screen is still; one that never is (a video wallpaper, a program running) is said and passed.
 rest() { local o; o=$(a wait --still 6 2>&1) || echo "     $o" >&2; }
 shot() { mkdir -p "$OUT"; rest; a shot "$OUT/$1.png"; }
-apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk}"; }
 
 bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/dev/null); [[ $o == files/usr/bin/login* ]]; }
 # One move through the first run: a page's one button, Skip on the practice that follows; then the tips, which come one after another. The Dock is in the tree under the sheet, so its presence
@@ -323,7 +336,7 @@ done)
 in)     in_states "${@:2}" ;;
 both)   both "${2:?OLD.apk}" "${@:3}" ;;
 # A script of the caller's own runs in a state or on two builds, as a command here does.
-*)      [ -n "${ANY:-}" ] || usage; type -P "$1" >/dev/null || die "no command here and no script: $1"; "$@" ;;
+*)      [ -n "${ANY:-}" ] || usage; [ ! -f "$1" ] || [ -x "$1" ] || set -- bash "$@"; type -P "$1" >/dev/null || die "no command here and no script: $1"; "$@" ;;
 esac
 }
 export SLOT PKG OUT AD

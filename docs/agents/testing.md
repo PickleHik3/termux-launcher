@@ -37,6 +37,8 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
   page of every edit mode card in light, dark and large text (`smoke edit dark` for one), with a
   screenshot of each and a crash check: a quick look before a device round. `both OLD.apk CMD` answers "did I
   change this?": the same pictures on both builds, with what differs. The rest of its commands are in its header.
+- `omen` is behind a slow relay. A driver run goes to that machine by itself and its pictures come back; put steps
+  of your own in one script and run it there too, `ad -s omen there SCRIPT`, in place of single `ad` calls.
 - When you are done, force-stop the app and release the lease (`app-driver.sh done` does
   both and sets the stock home back), and stop any background monitor or logcat loop.
 
