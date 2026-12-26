@@ -83,6 +83,15 @@ pub struct Paced<B, F> {
     read_back: bool,
 }
 
+/// How long a window's first frame may wait for one of the size its app was told.
+pub const FIRST_FRAME_WAIT: Duration = Duration::from_secs(2);
+
+/// Whether a window's first frame waits: the app has not answered its size yet (`caught_up`), and
+/// the wait, `waited` long so far, is not up.
+pub fn holds_first(caught_up: bool, waited: Duration) -> bool {
+    !caught_up && waited < FIRST_FRAME_WAIT
+}
+
 /// How long after its commit the held dmabuf is read again: the client's GPU may still be
 /// writing it when the copy runs (no fence on KGSL), and it commits nothing more. Measured
 /// late writes land up to about 30 ms after the commit.
