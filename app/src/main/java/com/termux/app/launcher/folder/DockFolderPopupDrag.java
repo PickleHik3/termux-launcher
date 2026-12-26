@@ -194,6 +194,10 @@ public final class DockFolderPopupDrag {
             // Nothing to carry it: the drag is over and the app stays in the folder.
             finish();
             popup.dismissImmediate();
+        } else if (held == null) {
+            // The popup went while the deck took the app, and the finger with it: nothing would
+            // ever end the carry, so it ends here.
+            deck.drop(rawX, rawY, true);
         }
     }
 

@@ -2168,8 +2168,33 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     public void setLinuxDisplayBackend(String value) {
+        noteLinuxDisplayChosen();
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND,
             value == null ? TERMUX_APP.DEFAULT_LINUX_DISPLAY_BACKEND : value.trim(), false);
+    }
+
+    /**
+     * Once: an install that is to stay on X11 Display ({@code keepX11}: one from before Wayland Display was the
+     * default) stores it, marked as kept and not chosen ({@link #isLinuxDisplayKept}).
+     */
+    public synchronized void pinLinuxDisplayBackend(boolean keepX11) {
+        if (mSharedPreferences == null
+            || mSharedPreferences.contains(TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND_KEPT)) return;
+        boolean kept = keepX11 && !mSharedPreferences.contains(TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND);
+        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        if (kept) editor.putString(TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND, "x11");
+        editor.putBoolean(TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND_KEPT, kept).apply();
+    }
+
+    /** Whether the stored display is only what the install came with; see {@link #pinLinuxDisplayBackend}. */
+    public boolean isLinuxDisplayKept() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND_KEPT, false);
+    }
+
+    /** The display is the user's own choice from here on. */
+    public void noteLinuxDisplayChosen() {
+        if (isLinuxDisplayKept())
+            SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND_KEPT, false, false);
     }
 
     /** The command the display starts with when the choice is {@code command}. Trimmed. */

@@ -106,7 +106,7 @@
     <string name="shader_depth_try_again">Réessayer</string>
     <string name="shader_depth_confirm_title">Créer une image de profondeur ?</string>
     <string name="shader_depth_confirm_body">Télécharge %1$s une seule fois. L’image de profondeur est créée sur votre téléphone depuis la photo.</string>
-    <string name="shader_depth_confirm_download">Téléchargement</string>
+    <string name="shader_depth_confirm_download">Télécharger</string>
     <string name="shader_apply">Appliquer</string>
     <string name="shader_delete">Supprimer</string>
     <string name="shader_delete_confirm">Supprimer ce shader ?</string>

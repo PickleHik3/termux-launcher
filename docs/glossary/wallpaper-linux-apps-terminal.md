@@ -223,6 +223,7 @@ The two ways Linux apps reach the screen, chosen under Settings â€º Linux apps â
 in, where Wayland Display is offered as **Windows** and X11 Display as **Single screen**. **X11
 Display** is the embedded X server and its one pane in the **Display place**; **Wayland Display** is the
 launcher's own compositor (`wayland-host/`, its own process), which shows each app window as a
-**Linux window**. X11 Display is the default and stays until the developer says otherwise; Wayland
+**Linux window**. Wayland Display is the default for new installs from Android 13 up (the developer,
+2026-12-25); older installs, older Androids and the Nix and VAJ editions stay on X11 Display. Wayland
 Display is in every build, CI's included, unless it is made with `-Pwayland=false`.
 _Avoid_: backend (in copy), Termux:X11, compositor (in copy)

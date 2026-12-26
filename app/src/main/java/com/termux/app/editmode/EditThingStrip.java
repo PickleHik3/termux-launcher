@@ -50,8 +50,10 @@ final class EditThingStrip extends HorizontalScrollView {
         R.id.edit_strip_home, R.id.edit_strip_workspace, R.id.edit_strip_dock,
         R.id.edit_strip_keyboard};
 
-    /** A chip's least width and height, dp: with its side margins six chips stand whole across a 411 dp screen. */
+    /** A chip's width and height, dp: with its side margins six chips stand whole across a 411 dp screen. */
     static final int CHIP_WIDTH_DP = 60;
+    /** The least a chip narrows to where the names need more than the row has, dp: a finger's width. */
+    private static final int CHIP_LEAST_DP = 48;
     static final int CHIP_HEIGHT_DP = 56;
     /** The round button's diameter and the glyph in it, dp, and the name's alpha at rest. */
     private static final int CIRCLE_DP = 36;
@@ -69,7 +71,7 @@ final class EditThingStrip extends HorizontalScrollView {
         setFillViewport(false);
         setClipToPadding(false);
         float density = context.getResources().getDisplayMetrics().density;
-        LinearLayout row = new LinearLayout(context);
+        LinearLayout row = new Row(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         int gap = Math.round(4 * density);
         row.setPadding(gap, 0, gap, 0);
@@ -81,8 +83,8 @@ final class EditThingStrip extends HorizontalScrollView {
             chip.setSingleLine(true);
             chip.setEllipsize(TextUtils.TruncateAt.END);
             chip.setGravity(Gravity.CENTER);
-            chip.setMinWidth(Math.round(CHIP_WIDTH_DP * density));
-            chip.setMinimumWidth(Math.round(CHIP_WIDTH_DP * density));
+            chip.setMinWidth(Math.round(CHIP_LEAST_DP * density));
+            chip.setMinimumWidth(Math.round(CHIP_LEAST_DP * density));
             chip.setMinHeight(Math.round(CHIP_HEIGHT_DP * density));
             chip.setPadding(gap / 2, gap, gap / 2, gap);
             chip.setCompoundDrawablePadding(Math.round(4 * density));
@@ -97,6 +99,54 @@ final class EditThingStrip extends HorizontalScrollView {
             dress(chip, false);
         }
         addView(row, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    /** The chips side by side, each as wide as {@link #widths} says. */
+    private static final class Row extends LinearLayout {
+        Row(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            // A sideways scroller says its own width as the size of an unspecified measure.
+            int room = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            int[] own = new int[getChildCount()];
+            for (int i = 0; i < own.length; i++) {
+                View chip = getChildAt(i);
+                chip.measure(free, free);
+                own[i] = chip.getMeasuredWidth();
+                LayoutParams params = (LayoutParams) chip.getLayoutParams();
+                room -= params.leftMargin + params.rightMargin;
+            }
+            int full = Math.round(CHIP_WIDTH_DP * getResources().getDisplayMetrics().density);
+            int[] widths = widths(room, own, full);
+            for (int i = 0; i < widths.length; i++) getChildAt(i).getLayoutParams().width = widths[i];
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+    }
+
+    /**
+     * The chips' widths in {@code room}: {@code full} each, or its own where its name is wider. Where
+     * they do not all fit, the chips with short names give up what they have to spare, in equal
+     * measure, so a long name does not push the last chip off the edge. {@code own} is the least each
+     * takes; where that is still too much the row keeps its full widths and scrolls. Pure.
+     */
+    @NonNull
+    static int[] widths(int room, @NonNull int[] own, int full) {
+        int[] out = new int[own.length];
+        int over = -room;
+        int spare = 0;
+        for (int i = 0; i < own.length; i++) {
+            out[i] = Math.max(full, own[i]);
+            over += out[i];
+            spare += out[i] - own[i];
+        }
+        if (room <= 0 || over <= 0 || spare < over) return out;
+        float give = over / (float) spare;
+        for (int i = 0; i < own.length; i++) out[i] -= (int) Math.ceil((out[i] - own[i]) * give);
+        return out;
     }
 
     /** Lights {@code thing}'s chip (one of {@link #THINGS}), or none for null or any other id. */

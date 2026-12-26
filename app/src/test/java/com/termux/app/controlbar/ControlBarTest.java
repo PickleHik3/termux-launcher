@@ -50,6 +50,15 @@ public class ControlBarTest {
     }
 
     /** Navigation's cue teaches its button: a pane carried by its tab, which turns the mode on, leaves it unplayed. */
+    /** Without notification access nothing can show as playing: the tap goes where access is given. */
+    @Test public void nowPlayingWithoutAccessOpensTheSettingThatGrantsIt() {
+        java.util.List<String> opened = new java.util.ArrayList<>();
+        bar.setNotificationsOpener(key -> opened.add("notifications " + key));
+        bar.onReading(ReadingKind.CPU);
+        bar.onReading(ReadingKind.MEDIA);
+        assertEquals(java.util.Collections.singletonList("notifications null"), opened);
+    }
+
     @Test public void aCarriedPaneLeavesNavigationsCueForItsButton() {
         String[] kept = {null};
         bar.setCueStore(new DockCue.Store() {

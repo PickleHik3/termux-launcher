@@ -13,12 +13,14 @@ import androidx.preference.PreferenceDataStore;
 import androidx.preference.PreferenceManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.processlimit.ProcessLimitNotice;
 import com.termux.app.processlimit.ProcessLimitPolicy;
+import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.android.AndroidUtils;
@@ -223,7 +225,9 @@ public final class AdvancedDiagnosticsPreferencesFragment extends MaterialPrefer
     private String buildDiagnostics(Context context) {
         return "## Trmx Launcher diagnostics\n\n" + TermuxUtils.getAppInfoMarkdownString(context,
             TermuxUtils.AppInfoMode.TERMUX_AND_PLUGIN_PACKAGES) + "\n\n" + AndroidUtils.getDeviceInfoMarkdownString(context, true)
-            + "\n\nPrivileged backend: " + PrivilegedBackendManager.getInstance().getStatusDescription();
+            + "\n\nPrivileged backend: " + PrivilegedBackendManager.getInstance().getStatusDescription()
+            + "\n\nNotification access: " + LauncherNotificationAccess.isEnabled(context)
+            + ", listener connected: " + LauncherCtlNotificationListener.isListenerConnected();
     }
 
     private void uiToast(Context context, int message) {

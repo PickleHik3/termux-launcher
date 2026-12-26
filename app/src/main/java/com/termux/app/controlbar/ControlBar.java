@@ -40,7 +40,7 @@ import java.util.List;
  * reading opens {@link ReadingCardView}.
  *
  * <p>A hold on the place badge opens the Workspace's menu ({@link WorkspaceMenu}, #420); a held
- * button says what it does ({@link DockHintCard}); a hold on the bar's empty room does nothing.
+ * button says what it does ({@link DockHintCard}); a hold on the bar's empty room opens Overview.
  *
  * <p>A held mark opens that pane's menu ({@link PaneMenu}, {@link PaneMenuView}, #425), as
  * the Pane menu tool does for the focused pane; the pane is focused first, so the menu is
@@ -923,6 +923,37 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Its readings run until the last of it.
         if (topBarAlpha() == 0f) syncStatusOnScreen();
         if (mTopBarFades != null) mTopBarFades.run();
+        syncBehindStatusBar();
+    }
+
+    @NonNull private java.util.function.IntSupplier mGlassCoat = () -> 0;
+    @Nullable private java.util.function.IntConsumer mBehindStatusBar;
+    /** What the top bar lays over the wallpaper ({@link #recoat}). */
+    private int mTopCoat;
+
+    /**
+     * {@code listener} hears what the top bar lays over the wallpaper while it stands Docked behind Android's status
+     * bar, and 0 while none does; {@code glass} is what the Dock's glass alone lays there.
+     */
+    public void setBehindStatusBar(@NonNull java.util.function.IntSupplier glass,
+                                   @NonNull java.util.function.IntConsumer listener) {
+        mGlassCoat = glass;
+        mBehindStatusBar = listener;
+        recoat();
+    }
+
+    /** The top bar's glass, its tint layer or its plastic may be another: read again, at rest. */
+    private void recoat() {
+        com.termux.app.chrome.RetroCase plastic = mRetroCase == null ? null : mRetroCase.inFront();
+        mTopCoat = plastic != null ? plastic.bed | 0xFF000000 : mTopBar == null ? 0
+            : androidx.core.graphics.ColorUtils.compositeColors(mTopBar.tint(), mGlassCoat.getAsInt());
+        syncBehindStatusBar();
+    }
+
+    /** Midway through its fade the bar is what the icons stand on; per frame of one, allocating nothing. */
+    private void syncBehindStatusBar() {
+        if (mBehindStatusBar == null) return;
+        mBehindStatusBar.accept(mTopBarDocked && topBarAlpha() >= 0.5f ? mTopCoat : 0);
     }
 
     /** Whether a minimised pane's pill is waiting above the bar. */
@@ -2529,6 +2560,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private boolean mSheetBehind;
 
+    /** How much of the sheet behind it the launcher's keyboard covers on this frame, 0 to 1. */
+    public void setSheetCovered(float covered) {
+        mView.setFootCovered(covered);
+    }
+
     /** Told when the bar shows or hides ({@link #setOnShownChanged}). */
     @Nullable private Runnable mShownChanged;
 
@@ -3348,6 +3384,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void reink() {
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        recoat();
     }
 
     /** The ink of the bar's parts that are views of their own and blend nothing. */
@@ -3383,6 +3420,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHandle.setPillInk(partInk());
         if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
         if (mDockLine != null) mDockLine.setInk(partInk());
+        recoat();
     }
 
     /**
@@ -3502,6 +3540,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setCornerRadiusPx(radius);
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        recoat();
         if (mTopBar != null) {
             // The top bar wears Global's Corners as the Dock does.
             mTopBar.setCornerRadiusPx(radius);
@@ -3770,7 +3809,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * The bar moved (a ride with the keyboard, or a new layout) while a folder popup opened from
      * its deck may be open: the popup is placed again over the tile, above the bar's drawn top and
-     * clear of the keyboard, as it was opened. A tile no longer on the bar closes it.
+     * clear of the keyboard, as it was opened. A tile no longer on the bar closes it, unless an app
+     * is being dragged out of it.
      */
     void followFolder() {
         PinnedCellAnchor anchor = mFolderAnchor;
@@ -4457,6 +4497,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (docked == mTopBarDocked && side == mTopBarSidePx) return;
         mTopBarDocked = docked;
         mTopBarSidePx = side;
+        syncBehindStatusBar();
         ControlBarView bar = mTopBar;
         if (bar == null) return;
         bar.setFlush(ControlBarPlacement.FlushEdge.ofTopBar(docked));
@@ -4646,6 +4687,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onReading(@NonNull ControlBarView from, @Nullable ReadingKind glyph) {
+        if (glyph == ReadingKind.MEDIA && com.termux.app.statusbar.TopPaneFeed.getMedia() == null
+            && !com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(from.getContext())) {
+            // Nothing can show as playing without access: the setting that grants it, as Notifications does.
+            onNotifications(null);
+            return;
+        }
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
         // tapped, which has the exact ones.
@@ -4783,7 +4830,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mAzRail != null) mAzRail.cancel();
     }
 
-    /** A tap on the place badge, its More, or the bar's Overview action: Overview, to stay (2026-12-09). */
+    /**
+     * A tap on the place badge or its More, a hold where nothing has one of its own, or the bar's
+     * Overview action: Overview, to stay (2026-12-09).
+     */
     @Override
     public void onOverviewAsked() {
         mHost.openOverview();

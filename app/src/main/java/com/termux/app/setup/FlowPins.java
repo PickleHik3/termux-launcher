@@ -32,8 +32,7 @@ import java.util.Set;
 
 /**
  * The Dock's pins as the first launch holds them. A fresh install starts with this phone's own
- * Phone, Messages, Browser, Camera and Files apps and the Terminal; everyone else with the pins they
- * have.
+ * Phone, Messages, Browser, Camera and Files apps; everyone else with the pins they have.
  */
 final class FlowPins {
 
@@ -93,7 +92,6 @@ final class FlowPins {
             LauncherAppEntry entry = name == null ? null : apps.findDefaultByPackage(name);
             found.add(entry == null ? null : entry.appRef);
         }
-        found.add(LauncherEntries.terminal());
         return pinsOf(found);
     }
 

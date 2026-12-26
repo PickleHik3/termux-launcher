@@ -1032,6 +1032,34 @@ public class WorkspaceGroundTest {
         assertEquals("a blurrier Dock keeps its own frost", 0, alphaAt(frosted, 50, 20));
     }
 
+    /** Raised glass shows the tint whole, windows and chrome cards included, over a Live picture as over the stored frame. */
+    @Test
+    public void aRaisedGlassIsAsDarkOverTheWindowsLiveAsStored() {
+        Attached screen = new Attached();
+        View bar = screen.add(0, 130, 100, 30);
+        View card = screen.add(0, 0, 100, 160);
+        // A window that has faded 40 % of the way, and one whole, overlapping it.
+        screen.strip.setStackHoles(into -> {
+            float[] at = screen.at(screen.strip);
+            float[] holes = {10, 20, 60, 90, 8, 0.4f, 50, 60, 90, 120, 0, 0f};
+            for (int i = 0; i < holes.length; i++) into[i] = holes[i] + (i % 6 < 4 ? at[i % 2] : 0f);
+            return 2;
+        });
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setChromeCard(bar, 6f, true);
+        screen.strip.followHoles();
+        Bitmap stored = Bitmap.createBitmap(100, 160, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(stored), card, 0f, 0f, 100f, 160f, 255);
+        Bitmap live = Bitmap.createBitmap(100, 160, Bitmap.Config.ARGB_8888);
+        Canvas beneath = new Canvas(live);
+        screen.strip.draw(beneath);
+        assertEquals("the strip leaves the window out", 0, alphaAt(live, 75, 105));
+        screen.strip.drawOverWindows(beneath);
+        for (int[] at : new int[][] {{5, 10}, {75, 105}, {55, 75}, {50, 145}, {30, 40}}) {
+            assertEquals("at " + at[0] + ", " + at[1], alphaAt(stored, at[0], at[1]), alphaAt(live, at[0], at[1]), 2);
+        }
+    }
+
     /**
      * The Dock goes from its stored frame to a Live picture and back as panes pass beneath it. Over a
      * bare window's glass the two are one: the picture holds what is laid over the stored frame.

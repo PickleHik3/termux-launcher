@@ -126,8 +126,10 @@ public final class TrmxKeyBindingsFragment extends PreferenceFragmentCompat {
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         body.addView(message);
-        body.addView(shift, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams shiftParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        shiftParams.setMarginStart(dp(context, 16));
+        body.addView(shift, shiftParams);
         body.addView(grid);
         ScrollView scroll = new ScrollView(context);
         scroll.addView(body);
@@ -150,8 +152,10 @@ public final class TrmxKeyBindingsFragment extends PreferenceFragmentCompat {
             button.setInsetTop(0);
             button.setInsetBottom(0);
             button.setPadding(dp(context, 4), 0, dp(context, 4), 0);
+            // A key named by a word takes two columns, so the word stays on one line.
+            int columns = key.label.length() > 3 ? 2 : 1;
             GridLayout.LayoutParams params = new GridLayout.LayoutParams(
-                GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+                GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, columns, 1f));
             params.width = 0;
             params.height = dp(context, 44);
             grid.addView(button, params);

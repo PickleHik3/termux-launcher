@@ -180,12 +180,11 @@
     <string name="termux_x11_start_failed_help">Запуск и поддержка</string>
     <string name="termux_x11_needs_keyboard_data">Для запуска дисплея не хватает нескольких компонентов.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Добавьте xkeyboard-config в home.nix, выполните switch и вернитесь.</string>
-    <string name="termux_x11_read_guide">Открыть руководство</string>
     <string name="termux_x11_install_keyboard_data">Установить недостающее</string>
     <string name="termux_x11_start_display">Запустить дисплей</string>
     <string name="termux_x11_display_off">Дисплей Linux выключен.</string>
     <string name="termux_x11_turn_on">Включить</string>
-    <string name="termux_x11_command_taken">Установлена команда дисплея другого приложения, поэтому лаунчер не поставил свою; как переключиться, описано в руководстве по дисплею Linux.</string>
+    <string name="termux_x11_command_taken">Для дисплея лаунчера удалите $PREFIX/bin/termux-x11 и перезапустите.</string>
     <string name="distro_setup_offer">Получить графические приложения</string>
     <string name="settings_gui_apps_title">Настройка Linux</string>
     <string name="settings_gui_apps_row_summary">Ещё не настроено</string>
@@ -328,7 +327,6 @@
     <string name="settings_gui_apps_skip">Пропустить</string>
     <string name="settings_gui_apps_nix_headline">Приложения Linux через nix</string>
     <string name="settings_gui_apps_nix_card">Добавьте приложение, например xfce.mousepad, и xkeyboard-config в home.nix, выполните nix-on-droid switch — оно появится в меню приложений.</string>
-    <string name="settings_gui_apps_nix_docs">Открыть документацию</string>
     <string name="permission_x11_display_label">Запустить дисплей Linux</string>
     <string name="settings_x11_touch_mode_title">Режим касания</string>
     <string name="settings_x11_touch_mode_trackpad">Ведите пальцем, чтобы двигать указатель, касайтесь, чтобы щёлкнуть.</string>
@@ -385,9 +383,9 @@
     <string name="linux_app_pieces_title">Донастройте приложения Linux</string>
     <string name="linux_app_pieces_sub">Установить</string>
     <string name="sound_add_on_downloading">Загружается исправление звука для Linux</string>
+    <string name="linux_close_others_first">Закройте другие приложения Linux и откройте это снова.</string>
     <string name="linux_xwayland_missing_title">Приложениям X11 нужен ещё один компонент</string>
     <string name="linux_xwayland_missing_sub">Запустите настройку приложений Linux, чтобы открыть это приложение в Wayland Display.</string>
-    <string name="linux_xwayland_missing_tap_sub">Нажмите, чтобы установить его и открыть это приложение в Wayland Display.</string>
     <string name="linux_missing_nothing">Теперь всё на месте.</string>
     <string name="linux_display_switch_missing_wayland_title">Для Wayland Display не хватает нескольких компонентов</string>
     <string name="linux_display_switch_missing_x11_title">Для X11 Display не хватает нескольких компонентов</string>
@@ -409,6 +407,8 @@
     <string name="linux_window_app">Приложение Linux</string>
     <string name="linux_window_force_close_title">Закрыть %1$s принудительно?</string>
     <string name="linux_window_force_close_hint">Оно не закрылось. Нажмите, чтобы остановить; несохранённое будет потеряно.</string>
+    <string name="linux_window_opened_title">Приложение %1$s открыто</string>
+    <string name="linux_window_opened_hint">Нажмите, чтобы перейти к нему</string>
     <string name="settings_x11_start_with_title">Запускать с</string>
     <string name="settings_x11_start_with_summary">Открывать рабочий стол или команду при каждом запуске дисплея.</string>
     <string name="settings_x11_start_with_nothing">Ничего</string>
@@ -653,8 +653,8 @@
     <string name="settings_status_allowed">Разрешено</string>
     <string name="settings_fix_action">Исправить</string>
     <string name="settings_permission_fix_summary">Требуется действие · Нажмите, чтобы исправить.</string>
-    <string name="settings_documentation_title">Документация</string>
-    <string name="settings_documentation_summary">Руководства по лаунчеру и терминалу.</string>
+    <string name="settings_documentation_title">Руководство</string>
+    <string name="settings_documentation_summary">Что умеет лаунчер, в картинках и коротких роликах.</string>
     <string name="settings_discord_title">Спросить в Discord</string>
     <string name="settings_discord_summary">Помощь сообщества. Сначала отвечает бот TildeBot.</string>
     <string name="settings_send_feedback_title">Отправить отзыв</string>
@@ -937,7 +937,7 @@
         <item quantity="many">%1$d ПРИЛОЖЕНИЙ</item>
         <item quantity="other">%1$d ПРИЛОЖЕНИЯ</item>
     </plurals>
-    <string name="app_drawer_search_hint">Поиск приложений</string>
+    <string name="app_drawer_search_hint">Поиск</string>
     <string name="app_drawer_search_folded_hint">Поиск</string>
     <string name="app_drawer_section_switch_selected">%1$s, выбрано</string>
     <plurals name="app_drawer_search_result_count">
@@ -2416,6 +2416,9 @@
     <string name="tool_desc_terminal_search_scrollback">Находит текст в истории панели и переходит к совпадению.</string>
     <string name="terminal_scrollback_search_hint">Поиск текста</string>
     <string name="terminal_find_yanked">Выделение скопировано</string>
+    <string name="terminal_find_hint">поиск в истории</string>
+    <string name="terminal_rename_hint_window">окно</string>
+    <string name="terminal_rename_hint_pane">панель</string>
     <string name="terminal_scrollback_search_row">Строка %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d совпадение</item>
@@ -2652,7 +2655,7 @@
     <string name="termux_fonts_reapply_failed">Не удалось записать ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Лимитное подключение</string>
     <string name="termux_fonts_metered_message">Подключение лимитное, а скачать нужно %1$s. Всё равно продолжить?</string>
-    <string name="termux_fonts_metered_continue">Скачивание</string>
+    <string name="termux_fonts_metered_continue">Скачать</string>
     <string name="termux_fonts_manual_title">Ручное управление</string>
     <string name="termux_fonts_use_font_ttf_title">Использовать font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Удаляет настройку приложения, и терминал возвращается к ~/.termux/font.ttf. Установленные шрифты остаются на диске.</string>
@@ -2963,15 +2966,15 @@
     <string name="help_fix_display_action">Сделайте то, что просит окно дисплея, или откройте «Настройки», «Workspace», «Приложения Linux» и следуйте списку.</string>
     <string name="help_fix_display_aliases">дисплей не запускается, ошибка x11, чёрный экран, нет дисплея</string>
     <string name="help_fix_support_title">Не помогло?</string>
-    <string name="help_fix_support_summary">В полной документации и на странице поддержки есть больше, чем в этой справке.</string>
+    <string name="help_fix_support_summary">Руководство показывает в картинках, что умеет лаунчер, а с остальным помогут в Discord.</string>
     <string name="help_fix_support_action">Откройте «Настройки», «Система»: там «Диагностика» и «О приложении», где можно задать вопрос.</string>
     <string name="help_fix_support_aliases">поддержка, ошибка, баг, сообщить, диагностика, журналы, связаться</string>
     <string name="help_fix_process_limit_title">Приложения Linux или оболочки сами закрываются</string>
     <string name="help_fix_process_limit_summary">Android останавливает фоновые программы приложения, если их слишком много.</string>
     <string name="help_fix_process_limit_action">Снимите ограничение Android и снова запустите оболочки и приложения Linux.</string>
     <string name="help_fix_process_limit_step1">На Android 14 и новее откройте «Для разработчиков» и включите отключение ограничений для дочерних процессов.</string>
-    <string name="help_fix_process_limit_step2">На Android 12 и 13 выполните с компьютера команды из полной документации.</string>
-    <string name="help_fix_process_limit_step3">Или настройте Shizuku в настройках и нажмите «Исправить» в уведомлении.</string>
+    <string name="help_fix_process_limit_step2">На Android 12 и 13 настройте Shizuku в настройках и нажмите «Исправить» в уведомлении.</string>
+    <string name="help_fix_process_limit_step3">Или выполните эту команду с компьютера через adb.</string>
     <string name="help_fix_process_limit_aliases">остановлено, убито, закрылось само, signal 9, рабочий стол закрывается, xfce закрывается, лимит процессов, фантомные процессы, ограничения дочерних процессов</string>
     <string name="help_fix_running_title">Зачем нужно уведомление</string>
     <string name="help_fix_running_summary">Android останавливает программы, работающие в фоне, если их приложение не показывает уведомление.</string>
@@ -2987,7 +2990,7 @@
     <string name="process_limit_fixed_body">Android больше не останавливает их из-за числа программ.</string>
     <string name="process_limit_failed_body">Ограничение ещё действует; в руководстве есть другие способы его снять.</string>
     <string name="process_limit_action_fix">Исправить</string>
-    <string name="process_limit_action_how_to_fix">Как исправить</string>
+    <string name="process_limit_action_how_to_fix">Решение</string>
     <string name="process_limit_action_diagnostics">Диагностика</string>
     <string name="process_limit_action_dismiss">Закрыть</string>
     <string name="process_limit_action_undo">Отменить</string>
@@ -3037,7 +3040,8 @@
     <string name="help_home_browse">Открыть руководство</string>
     <string name="help_home_glossary">Словарь</string>
     <string name="help_topic_unavailable">Эта тема не относится к этому экрану.</string>
-    <string name="help_docs_link">Полная документация ↗</string>
+    <string name="help_docs_link">Руководство в картинках ↗</string>
+    <string name="help_copy_command">Скопировать команду</string>
     <string name="help_support_link">Спросить в Discord ↗</string>
     <string name="help_search_suggested">Рекомендуем</string>
     <string name="help_search_kind_guide">Руководство</string>
@@ -3172,8 +3176,7 @@
     <string name="setup_cards_step_pending">Не сделано: %s</string>
     <string name="setup_card_shizuku_name">Shizuku или root</string>
     <string name="setup_card_shizuku_description">Подключите Shizuku или root, чтобы видеть загрузку CPU в Dock и блокировать экран двойным касанием.</string>
-    <string name="setup_card_shizuku_step">Запустите Shizuku и дайте доступ или разрешите root</string>
-    <string name="setup_card_shizuku_guide">Как настроить Shizuku</string>
+    <string name="setup_card_shizuku_step">Установите и запустите Shizuku или дайте root</string>
     <string name="setup_card_accessibility_name">Служба специальных возможностей</string>
     <string name="setup_card_accessibility_description">Необязательно: ещё один способ блокировать экран двойным касанием полосы A–Z.</string>
     <string name="setup_card_accessibility_step">Включить службу блокировки экрана</string>

@@ -7,7 +7,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.Space;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -351,7 +350,7 @@ public final class ActionSheet extends CoordinatorLayout {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
-    /** One group: its rows two to a line, the last line half empty for an odd count. */
+    /** One group: its rows two to a line; the last of an odd count has its line, and its words, to itself. */
     private void fill(@NonNull View group, @NonNull LinearLayout rows,
                       @NonNull List<ActionSheetRow> all, int groupIndex) {
         List<ActionSheetRow> mine = new java.util.ArrayList<>();
@@ -362,14 +361,8 @@ public final class ActionSheet extends CoordinatorLayout {
         for (int i = 0; i < mine.size(); i += 2) {
             LinearLayout lineView = new LinearLayout(getContext());
             lineView.setOrientation(LinearLayout.HORIZONTAL);
-            for (int column = 0; column < 2; column++) {
-                if (i + column < mine.size()) {
-                    lineView.addView(row(inflater, lineView, mine.get(i + column)));
-                } else {
-                    // A Space takes no height of its own, so the row beside it sets the line's.
-                    lineView.addView(new Space(getContext()),
-                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-                }
+            for (int column = 0; column < 2 && i + column < mine.size(); column++) {
+                lineView.addView(row(inflater, lineView, mine.get(i + column)));
             }
             rows.addView(lineView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

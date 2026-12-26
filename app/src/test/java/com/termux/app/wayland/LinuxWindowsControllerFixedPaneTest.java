@@ -222,6 +222,30 @@ public class LinuxWindowsControllerFixedPaneTest {
             LinuxDisplayScale.windowScale(null, density(), slot.getWidth()), (Float) lastConfigure(6L)[3], 0f);
     }
 
+    /** Firefox needs 499 units at one scale and 506 at the next finer: it was told the two in turn, for ever. */
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    public void anAppWhoseLeastSizeMovesWithItsScaleSettles() throws Exception {
+        callback.onWindowLeastSize(6L, 506, 125);
+        FrameLayout slot = splitTileOf(6L);
+        layOut(frame, 870);
+        textureCame(slot.getChildAt(0));
+        float at499 = slot.getWidth() / 506f;
+        int changes = 0;
+        for (int i = 0; i < 10; i++) {
+            float told = (Float) lastConfigure(6L)[3];
+            callback.onWindowLeastSize(6L, told <= at499 ? 499 : 506, 125);
+            idle();
+            if ((Float) lastConfigure(6L)[3] != told) changes++;
+        }
+        assertTrue("it is told a new scale each time: " + changes, changes <= 1);
+
+        // An app that comes to need much less is drawn at a size to read again.
+        callback.onWindowLeastSize(6L, 300, 125);
+        idle();
+        assertEquals(LinuxDisplayScale.windowScale(null, density(), slot.getWidth()), (Float) lastConfigure(6L)[3], 0f);
+    }
+
     /** Where a finer scale is not enough, or not the app's to follow (X11), it is shown smaller in its true shape. */
     @Test
     public void anX11AppWiderThanItsTileFillsItInItsTrueShape() throws Exception {

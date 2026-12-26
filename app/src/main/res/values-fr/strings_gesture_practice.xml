@@ -18,7 +18,7 @@
     <string name="practice_overview_line">Voyez toutes les fenêtres ouvertes.</string>
     <string name="practice_pick">Appuyez sur la fenêtre avec le calendrier</string>
     <string name="practice_pick_line">Passez directement à cette fenêtre.</string>
-    <string name="practice_terminal">Appuyez sur Nouveau terminal</string>
+    <string name="practice_terminal">Appuyez sur Terminal</string>
     <string name="practice_terminal_line">Trmx fait de la place au nouveau terminal.</string>
     <string name="practice_gap">Faites glisser le séparateur entre les terminaux</string>
     <string name="practice_gap_line">Agrandissez un terminal et réduisez l’autre.</string>
@@ -34,7 +34,7 @@
     <string name="everyday_apps_line">Balayez vers le haut une partie vide de l’accueil.</string>
     <string name="everyday_keyboard_line">Dans un terminal, appuyez sur Clavier dans le Dock. Pour masquer le clavier, appuyez sur la poignée en haut de celui-ci.</string>
     <string name="everyday_terminal">Ouvrir un autre terminal</string>
-    <string name="everyday_terminal_line">Appuyez sur Nouveau terminal dans le Dock.</string>
+    <string name="everyday_terminal_line">Appuyez sur Terminal dans le Dock.</string>
     <string name="everyday_settings">Ouvrir les Paramètres</string>
     <string name="everyday_settings_line">Maintenez une partie vide de l’accueil, puis appuyez sur Paramètres.</string>
     <string name="everyday_keyboard">Afficher ou masquer le clavier</string>

@@ -49,9 +49,9 @@ line. `versionCode` stays **1020**; never change it.
   release type for speed comparisons (`X.Y.Z+rel.<shortsha>`):
   `gh workflow run debug_build.yml --ref <branch> -f build_type=release`. Pushes to `dev` prune
   artifacts to the newest two runs per live branch (`prune_artifacts.yml`).
-- **APK names**: `termux-app_v<versionName>_<edition>_<variant>_<abi>.apk`, edition one of `termux`,
-  `nix`, `vaj`, `trmx`, e.g. `termux-app_v1.0.0_termux_apt-android-7_arm64-v8a.apk`. Local builds keep
-  `termux-app_apt-android-7-debug_<abi>.apk`.
+- **APK names**: `termux-app_v<versionName>_<edition>_<abi>.apk`, edition one of `termux`, `nix`, `vaj`,
+  `trmx`, e.g. `termux-app_v2.0.0_termux_arm64-v8a.apk` (Obtainium links pick by `_<edition>_`; up to
+  2.0.0-pre.13 `apt-android-7` stood before the ABI). Local builds are `termux-app_apt-android-7-debug_<abi>.apk`.
 - Legacy tags (`v0.2.x-nix`, `v0.2.x-vaj`, `v0.2.37+hotfix1`, `v0.2.35-a`) stay as they are.
 
 **Each release branch owns its `versionName`; `dev`'s is not authoritative.** The last shipped version
@@ -71,6 +71,8 @@ is the one on `main`, `nix-edition`, `io-vaj-package` and `trmx-edition`, or the
    other release without the developer's say. Number 1 also covers the one-look model (ADR 0031):
    the first drop that carries it must carry 1 unreleased; if a release carrying 1 ships first,
    raise it to 2 with that drop.
+   **Also for 2.0.0 only**, the README gives the Trmx edition its first stable Obtainium link
+   (`obt-trmx`, made from `obt-nix`), in both tables, and drops the lines that call it pre-release only.
 3. Per edition (see `Release v1.0.1 (merge dev into io-vaj-package)` then `release: vaj-v1.0.1`):
    merge `dev`; set `versionName` to the plain `X.Y.Z` in a `release:` commit; push; tag;
    `gh release create <tag> --draft --notes-file <file>` (never `--prerelease` on a stable); the

@@ -63,7 +63,7 @@ public interface DeckHost {
     default void folderMoved(@NonNull android.view.View anchor) {
     }
 
-    /** The open dock folder popup's tile left the bar: the popup closes. */
+    /** The open dock folder popup's tile left the bar: the popup closes, unless an app is being dragged out of it. */
     default void closeFolder() {
     }
 

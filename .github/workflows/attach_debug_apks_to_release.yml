@@ -134,8 +134,8 @@ jobs:
           fi
 
           APK_DIR_PATH="./app/build/outputs/apk/release"
-          # termux-app_v<versionName>_<edition>_<variant>_<abi>.apk
-          APK_VERSION_TAG="v${RELEASE_VERSION_PLAIN}_${EDITION}_${PACKAGE_VARIANT}"
+          # termux-app_v<versionName>_<edition>_<abi>.apk
+          APK_VERSION_TAG="v${RELEASE_VERSION_PLAIN}_${EDITION}"
           APK_BASENAME_PREFIX="termux-app_$APK_VERSION_TAG"
 
           export TERMUX_RELEASE_STORE_FILE="${TERMUX_RELEASE_STORE_FILE}"

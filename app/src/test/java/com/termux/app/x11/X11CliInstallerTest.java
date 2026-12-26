@@ -608,6 +608,18 @@ public class X11CliInstallerTest {
         assertEquals(X11CliInstaller.Result.FOREIGN_COMMAND, installer.install());
     }
 
+    /** What the message about another command tells the user to do. */
+    @Test public void deletingTheOtherCommandBringsOursBack() throws IOException {
+        installer.install();
+        Files.write(installer.serverScript().toPath(),
+            "#!/bin/sh\necho upstream\n".getBytes(StandardCharsets.UTF_8));
+        installer.install();
+        Files.delete(installer.serverScript().toPath());
+        installer.install();
+        assertTrue("no command at all", installer.serverScript().exists());
+        assertFalse(installer.isForeignCommand());
+    }
+
     @Test
     public void a32BitLauncherWithAnAppProcess32ExecsThatBinary() {
         String path = X11CliInstaller.appProcessPath(false, "/system/bin/app_process32"::equals);

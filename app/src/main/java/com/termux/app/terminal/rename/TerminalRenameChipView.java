@@ -27,12 +27,10 @@ public final class TerminalRenameChipView extends View {
     private final Paint caretPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density;
 
-    /** The target's id, kept for the content description now that the chip no longer draws it. */
-    @NonNull private String label = "";
     @Nullable private InlineRenameModel model;
     /**
-     * Shown in place of an empty draft. This is the target — "window", "session", "pane" — so one
-     * greyed word says both what is being renamed and that nothing has been typed yet.
+     * Shown in place of an empty draft. This is the target — "window" or "pane" — so one greyed
+     * word says both what is being renamed and that nothing has been typed yet.
      */
     @NonNull private String emptyHint = "";
 
@@ -63,12 +61,10 @@ public final class TerminalRenameChipView extends View {
         invalidate();
     }
 
-    public void bind(@NonNull TerminalRenameTarget target, @NonNull InlineRenameModel model,
-                     @NonNull String emptyHint) {
-        this.label = target.id;
+    public void bind(@NonNull TerminalRenameTarget target, @NonNull InlineRenameModel model) {
         this.model = model;
-        this.emptyHint = emptyHint;
-        setContentDescription(label + " name " + model.text());
+        this.emptyHint = getContext().getString(target.hint);
+        setContentDescription(getContext().getString(target.title) + " " + model.text());
         requestLayout();
         invalidate();
     }

@@ -31,8 +31,8 @@
       tool:<registry id>:<glyph>      draws <glyph>
 
   A tool: key reaches the same dispatcher as a key binding or a palette row, so every terminal
-  action in the registry is available on any slot. Discover ids in the command palette
-  (Ctrl+Alt+Shift+P). A tool: key carries no arguments, so actions that require one — app.launch in
+  action in the registry is available on any slot. `launcherctl action list` prints
+  most of the ids. A tool: key carries no arguments, so actions that require one — app.launch in
   particular — cannot be driven from a key slot; launch apps from a chord in
   ~/.termux/termux-launcher-bindings.conf instead:
 
@@ -48,8 +48,7 @@
   Fn+q..p give F1-F12, Fn+a/s give Esc/Tab, Fn+d..l give navigation, and Fn+n / Fn+m send ^C / ^D.
 
   Editing help:
-  - Launcher guide: https://picklehik3.github.io/termux-launcher-site/docs/#wiki/keyboard-layout
-  - Action ids:     https://picklehik3.github.io/termux-launcher-site/docs/#wiki/action-reference
+  - Most action ids: run `launcherctl action list`
   - Web editor:  https://unexpected-keyboard-layout-editor.lixquid.com
   - Layout guide: https://github.com/Julow/Unexpected-Keyboard/blob/master/doc/Custom-layouts.md
 -->

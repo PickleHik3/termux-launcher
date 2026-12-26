@@ -2315,6 +2315,14 @@ public final class AppShelf {
         detachedMenuSurface.moveToAnchor(popup, anchor);
     }
 
+    /**
+     * The open folder popup's tile left the bar: the popup closes. One an app is being dragged out
+     * of holds the finger that carries it, so it stays, unseen, until the finger lifts.
+     */
+    public void closeFolderWithoutTile() {
+        if (!sharedFolderPopup.isHiddenForDrag()) closeFolderPopup();
+    }
+
     private void dismissFolderPopup() {
         cancelFolderRename();
         if (folderPopupWindow != null) {
@@ -2386,7 +2394,10 @@ public final class AppShelf {
         // view's own long-click buzz, so the open is felt exactly once and a refused press not at all.
         pressTarget.setHapticFeedbackEnabled(false);
         pressTarget.setOnLongClickListener(v -> {
-            if (drawerPickup != null && drawerPickupEntry != null
+            LongPressPickupState state = activeLongPressPickupState;
+            boolean touched = state != null && state.sourceView == pressTarget;
+            // A long click with no finger behind it (TalkBack, Voice Access) has no gesture to claim.
+            if (touched && drawerPickup != null && drawerPickupEntry != null
                 && !drawerPickup.claimContext(pressTarget, drawerPickupEntry)) return true;
             showContextPopup.run();
             Haptics.tick(host, android.view.HapticFeedbackConstants.LONG_PRESS);
@@ -2395,8 +2406,7 @@ public final class AppShelf {
             // slide for its own. Asked from the icon's own parent, so the whole chain hears it.
             ViewParent parent = pressTarget.getParent();
             if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
-            LongPressPickupState state = activeLongPressPickupState;
-            if (state == null || state.sourceView != pressTarget) {
+            if (!touched) {
                 state = new LongPressPickupState(pressTarget, 0f, 0f);
                 state.downKnown = false;
                 activeLongPressPickupState = state;

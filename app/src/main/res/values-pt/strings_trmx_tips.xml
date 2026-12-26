@@ -6,7 +6,7 @@
     <string name="tips_home_app_action">Escolher app de início</string>
     <string name="tips_button_hold">Segure um botão do Dock para ver o que ele faz.</string>
     <string name="tips_mark_slide">Deslize pelas marcas para ir de uma a outra.</string>
-    <string name="tips_home_hold">Segure um ponto vazio do Início para o menu: editar o Início, adicionar um widget, trocar o papel de parede ou abrir um terminal flutuante.</string>
+    <string name="tips_home_hold">Segure uma parte vazia do Início para o menu: editar o Início, adicionar um widget, trocar o papel de parede ou abrir um terminal flutuante.</string>
     <string name="tips_dismiss">Dispensar dica</string>
     <string name="tips_settings_title">Dicas</string>
     <string name="tips_settings_summary">Mostrar de novo as dicas no Início e no Dock</string>

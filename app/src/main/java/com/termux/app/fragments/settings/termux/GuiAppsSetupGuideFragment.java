@@ -1,14 +1,12 @@
 package com.termux.app.fragments.settings.termux;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -74,8 +72,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     /** Opens at this {@link Step} (its name), as the display switch card does. */
     static final String ARG_STEP = "step";
     private static final String STATE_STEP = "gui_apps_guide_step";
-    private static final String NIX_DOCS_URL =
-        "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/Nix_Package_Management.md";
 
     /** The Intent that opens the guide from outside Settings. */
     @NonNull
@@ -827,25 +823,12 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         });
     }
 
-    /** nix has no command to build: its own advice and the page that explains it. */
+    /** nix has no command to build: its own advice alone. */
     private void renderNix(@NonNull Context context) {
         mProgress.setVisibility(View.GONE);
         mFooter.setVisibility(View.GONE);
         mBackCallback.setEnabled(false);
         heading(context, R.string.settings_gui_apps_nix_headline, R.string.settings_gui_apps_nix_card);
-        MaterialButton docs = new MaterialButton(context);
-        docs.setText(R.string.settings_gui_apps_nix_docs);
-        docs.setOnClickListener(v -> {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(NIX_DOCS_URL));
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                v.getContext().startActivity(intent);
-            } catch (ActivityNotFoundException e) {
-                // No browser to hand this to; nothing else sensible to do.
-            }
-        });
-        mBody.addView(docs, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /**

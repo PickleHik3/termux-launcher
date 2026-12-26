@@ -124,6 +124,18 @@ public class SegmentedPillPreferenceTest {
         assertEquals(LinearLayout.VERTICAL, group.getOrientation());
     }
 
+    /** Russian's Workspaces choice shrank to letters far smaller than every other row's. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = PHONE)
+    public void twoLongLabelsStackAtFullSizeRatherThanShrink() {
+        MaterialButtonToggleGroup group = bind(1f, "Под главным экраном", "Рядом с главным экраном");
+        assertEquals(LinearLayout.VERTICAL, group.getOrientation());
+        float full = button(bind(1f, "On", "Off"), 0).getTextSize();
+        assertEquals(full, button(group, 0).getTextSize(), 0f);
+        assertEquals(0, button(group, 1).getLayout().getEllipsisCount(0));
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = PHONE)

@@ -184,6 +184,19 @@ public final class LinuxWindowRow {
         return Math.min(scale, Math.max(1f, (float) Math.floor(fit * SCALE_UNITS) / SCALE_UNITS));
     }
 
+    /** How much bigger an app must be able to draw before a scale it was made to fit with is given up. */
+    private static final float REFIT_SHARE = 1.1f;
+
+    /**
+     * {@link #fitScale} for a window that draws at {@code kept} in this slot already (0: not yet). An
+     * app's least size moves a little with its scale, as its text rounds to whole pixels (Firefox:
+     * 499 units at one step, 506 at the next), so what fits at one scale asks for the other, for
+     * ever. The finer one that fits is kept, unless the app could draw clearly bigger.
+     */
+    public static float settledScale(float kept, float fit) {
+        return kept > 0f && fit > kept && fit < kept * REFIT_SHARE ? kept : fit;
+    }
+
     /**
      * The size, into {@code out}, to lay out a Main window's view at in its slot when its app cannot
      * draw itself smaller than {@code leastW} x {@code leastH} px, and the scale to show the view at:

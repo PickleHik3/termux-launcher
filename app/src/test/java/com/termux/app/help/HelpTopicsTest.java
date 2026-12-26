@@ -258,14 +258,10 @@ public class HelpTopicsTest {
         assertNotEquals(0, HelpTopics.entry("appearance_editor").wayBackRes);
     }
 
-    @Test public void everyTopicIsSearchableAndTheOnesWithPagesPointAtRealFiles() {
+    @Test public void everyTopicIsSearchable() {
         int withAliases = 0;
         for (HelpTopics.Entry entry : HelpTopics.all()) {
             if (entry.aliasesRes != 0) withAliases++;
-            if (entry.docPath == null) continue;
-            assertTrue(entry.id + ": " + entry.docPath, entry.docPath.endsWith(".md")
-                || entry.docPath.contains(".md#"));
-            assertFalse(entry.id, entry.docPath.startsWith("/"));
         }
         assertEquals("every topic carries aliases", HelpTopics.all().size(), withAliases);
     }

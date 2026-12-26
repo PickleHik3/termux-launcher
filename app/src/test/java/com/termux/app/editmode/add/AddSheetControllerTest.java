@@ -38,6 +38,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,6 +58,20 @@ public class AddSheetControllerTest {
     private static final AddItem ESC = new AddItem(AddItem.KIND_DOCK, "key:esc", "Esc", null);
     private static final AddItem TAB = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", null);
     private static final AddItem APP = new AddItem(AddItem.KIND_APP, "pkg/Main", "Mail", null);
+
+    /** Two actions may differ only in their last word, as the panes' Workspaces do: a tile shows its whole name. */
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) public void aTileShowsItsWholeName() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ViewGroup tile = DockShelfFlow.tile(activity, activity.getDrawable(R.drawable.ic_rl_edit),
+            "Envoyer le panneau au Workspace 12");
+        int width = Math.round(78 * activity.getResources().getDisplayMetrics().density);
+        tile.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        android.text.Layout name = ((android.widget.TextView) tile.getChildAt(1)).getLayout();
+        int last = name.getLineCount() - 1;
+        assertTrue("more than two lines of words", last >= 2);
+        assertEquals(0, name.getEllipsisCount(last));
+    }
 
     /** An item this phone cannot use is no offer; a search finds it greyed, and a tap tells why instead of placing it. */
     @Test public void anUnavailableTileIsGreyAndATapPlacesNothing() {
