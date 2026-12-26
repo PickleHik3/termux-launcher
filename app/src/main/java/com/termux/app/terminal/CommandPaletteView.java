@@ -849,7 +849,7 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
     /**
      * Measures and places the chips when the list, the open width or the type scale changed;
      * else a compare. A chip is as wide as the wider of its name and its chord; a category or a
-     * notice is a label as wide as its words, no wider than the row.
+     * notice is a label as wide as its words. None is wider than the row.
      */
     private void ensureTiles() {
         float width = tileLayoutWidth();
@@ -872,8 +872,8 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                     mSans.setTextSize(sp(SIZE_META));
                     words = Math.max(words, mSans.measureText(row.detail));
                 }
-                mTileWidthDp[i] = CommandPaletteTiles.chipWidth(words / mDensity, row.icon != null,
-                    row.action != null);
+                mTileWidthDp[i] = Math.min(room, CommandPaletteTiles.chipWidth(words / mDensity, row.icon != null,
+                    row.action != null));
             } else {
                 mTileWidthDp[i] = CommandPaletteTiles.labelWidth(labelWords(row) / mDensity, room);
             }
