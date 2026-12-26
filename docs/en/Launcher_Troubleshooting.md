@@ -9,8 +9,8 @@ private Termux home directory when the app is uninstalled.
 
 Check all three identities:
 
-1. **Edition:** the Termux edition is `com.termux`, the Nix edition `com.termux.launcher.nix`, the
-   VAJ edition `io.vaj.tl`.
+1. **Edition:** the Termux edition is `com.termux`, the Trmx edition `io.trmx.tl`, the Nix
+   edition `com.termux.launcher.nix`, the VAJ edition `io.vaj.tl`.
 2. **Signing family:** Termux, its launcher build, and add-ons must use compatible signatures.
 3. **Architecture:** most current phones use `arm64-v8a`; use `universal` when unsure and available.
 
@@ -191,7 +191,7 @@ The terminal reports configuration errors and uses safe fallbacks instead of ref
 
 Shizuku is optional. Start its service, then open **Settings → System → Permissions & services → Shizuku**
 and grant the requested connection. If you use `rish`, its `RISH_APPLICATION_ID` must match the
-installed edition: `com.termux`, `com.termux.launcher.nix` or `io.vaj.tl`.
+installed edition: `com.termux`, `io.trmx.tl`, `com.termux.launcher.nix` or `io.vaj.tl`.
 
 Loss of Shizuku must not stop ordinary terminal, dock, pane, workspace, or app-launch behaviour.
 More in [Permissions and Shizuku](Shizuku.md#troubleshooting).

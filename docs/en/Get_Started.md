@@ -7,26 +7,27 @@ This page takes you from choosing an APK to a working launcher and terminal. Whe
 ## Choose the edition
 <!-- asked: how do I pick the right APK edition | which APK file matches my phone | choose edition APK -->
 
-Trmx Launcher (called Termux Launcher before 2.0) ships in three editions. They run the same launcher; they differ in Android package
+Trmx Launcher (called Termux Launcher before 2.0) ships in four editions. They run the same launcher; they differ in Android package
 name and in the package manager the shell uses. Pick one and keep its add-ons from the same family.
 
 | Edition | Android package | Use it when |
 |---|---|---|
 | Termux (recommended) | `com.termux` | You want the official Termux package repositories. It replaces a standard Termux install (see [Coming from Termux](#coming-from-termux)). |
+| Trmx | `io.trmx.tl` | You want it beside standard Termux with Termux's own packages, on a 64-bit phone. A pre-release edition from 2.0.0-pre.13 on. |
 | Nix | `com.termux.launcher.nix` | You want it beside standard Termux, with packages from Nix. See [Nix: beginner's guide](Nix_Getting_Started.md). |
 | VAJ (demo) | `io.vaj.tl` | You want it beside standard Termux with `pkg`, from a small APT repository that carries few packages. |
 
 Open the [GitHub releases page](https://github.com/PickleHik3/termux-launcher/releases). The Termux
-edition is tagged `vX.Y.Z`. From v1.0.0 the other two are tagged `nix-vX.Y.Z` and `vaj-vX.Y.Z`;
+edition is tagged `vX.Y.Z`. The others put their name in front: `trmx-vX.Y.Z`, `nix-vX.Y.Z` and `vaj-vX.Y.Z`;
 older releases used `vX.Y.Z-nix` and `vX.Y.Z-vaj`. Most phones need the `arm64-v8a` APK. Choose
-`universal` if you do not know your phone's architecture.
+`universal` if you do not know your phone's architecture (the Trmx and VAJ editions have none).
 
 Do not install one edition over another. Android treats them as different apps with separate
 home directories, and an APK signed by a different Termux distribution cannot update the
 installed app in place.
 
 Add-ons (Termux:API, Termux:Styling, Termux:Boot) must be the matching builds from this project's
-forks. The F-Droid add-ons do not pair with any edition.
+forks. The F-Droid add-ons do not pair with any edition, and the Trmx edition has none yet.
 
 ## Install or update
 <!-- asked: how do I install the APK on my phone | my update closed the running terminal | allow unknown app install -->
