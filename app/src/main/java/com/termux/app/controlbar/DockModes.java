@@ -25,11 +25,12 @@ final class DockModes {
             this.action = action;
         }
 
-        /** The mode {@code act} turns on and off, or null. */
+        /** The mode {@code act} turns on and off, or null; {@code mouse.toggle} is Trackpad's action. */
         @Nullable
         static Mode of(@NonNull com.termux.app.controlbar.dock.DockAct act) {
             if (act.kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return null;
             String id = com.termux.shared.termux.tools.ToolAliases.canonical(act.value());
+            if (com.termux.launcherctl.LauncherToolRegistry.TOOL_MOUSE_TOGGLE.equals(id)) return TRACKPAD;
             for (Mode mode : values()) if (mode.action.equals(id)) return mode;
             return null;
         }

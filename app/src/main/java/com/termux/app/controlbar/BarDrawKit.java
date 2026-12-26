@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 /**
@@ -43,6 +44,89 @@ final class BarDrawKit {
     /** The capsules' backing for the ink ({@link ReadingPill#backingColor}), worked out as the ink changes. */
     int capsuleBacking = ReadingPill.backingColor(0xFFE6E1E5);
     @NonNull ControlBarForm form = ControlBarForm.TWO_ROWS;
+    /** The equipment the bar is dressed as while a screen effect is on; null for a bar without one. */
+    @Nullable private com.termux.app.chrome.RetroCaseSkin mSkin;
+
+    void setSkin(@Nullable com.termux.app.chrome.RetroCaseSkin skin) {
+        mSkin = skin;
+        capsule.setSkin(skin);
+    }
+
+    /** Whether the bar is dressed as equipment wherever a Workspace shows, now or once it does. */
+    boolean dressed() {
+        return mSkin != null && mSkin.worn() != null;
+    }
+
+    /** The skin while its plastic shows, else null: the bar's marks are drawn as pieces of it. */
+    @Nullable
+    com.termux.app.chrome.RetroCaseSkin plastic() {
+        com.termux.app.chrome.RetroCaseSkin skin = mSkin;
+        return skin != null && skin.share() > 0f ? skin : null;
+    }
+
+    /** The ink and accent the bar was told, chosen on its glass: what it wears where it is no equipment. */
+    int ownInk = ink;
+    int ownAccent = accent;
+
+    /** {@link #ink} and {@link #accent} for this frame: the bar's own, turning into the case's print and lamp as the plastic comes in. */
+    void followCase() {
+        com.termux.app.chrome.RetroCaseSkin skin = plastic();
+        ink = skin == null ? ownInk : ColorUtils.blendARGB(ownInk, skin.worn().ink, skin.share());
+        accent = skin == null ? ownAccent : ColorUtils.blendARGB(ownAccent, skin.worn().lit, skin.share());
+    }
+
+    /** {@code glassInk} for what is kept drawn and not made again per frame: it changes over once, midway. */
+    int keptInk(int glassInk) {
+        return mSkin == null ? glassInk : mSkin.inkOn(glassInk);
+    }
+
+    /** What a mark's halo is made of, so it stands off what it lies on: the capsules' backing, or the case. */
+    int haloBacking() {
+        com.termux.app.chrome.RetroCase front = mSkin == null ? null : mSkin.inFront();
+        return ColorUtils.setAlphaComponent(front == null ? capsuleBacking : front.bed, 255);
+    }
+
+    /** The accent for what {@link #keptInk} inks; on a display, the display's. */
+    int keptAccent() {
+        if (mOnDisplay) return accent;
+        return mSkin == null ? ownAccent : mSkin.lampOn(ownAccent);
+    }
+
+    /** Whether what is drawn now stands on a display ({@link #beginDisplay}). */
+    private boolean mOnDisplay;
+
+    /** The inks the bar goes back to after {@link #beginDisplay}. */
+    private int mInkOutside;
+    private int mAccentOutside;
+    private int mTertiaryOutside;
+    private int mSecondaryOutside;
+
+    /** The colour of the display being drawn on, for what is drawn whole and never blended; 0 off a display. */
+    int glow;
+
+    /** What is drawn until {@link #endDisplay} glows on a display's glass, all of it in the display's one colour. */
+    void beginDisplay(@NonNull com.termux.app.chrome.RetroCaseSkin skin) {
+        mOnDisplay = true;
+        mInkOutside = ink;
+        mAccentOutside = accent;
+        mTertiaryOutside = tertiary;
+        mSecondaryOutside = secondary;
+        int lamp = skin.worn().displayInk;
+        glow = skin.inFront() == null ? 0 : lamp;
+        ink = ColorUtils.blendARGB(ink, lamp, skin.share());
+        // The glyphs' fills are kept drawings, made again per colour: they change over once, midway.
+        accent = glow == 0 ? ownAccent : lamp;
+        if (glow != 0) tertiary = secondary = lamp;
+    }
+
+    void endDisplay() {
+        glow = 0;
+        mOnDisplay = false;
+        ink = mInkOutside;
+        accent = mAccentOutside;
+        tertiary = mTertiaryOutside;
+        secondary = mSecondaryOutside;
+    }
 
     BarDrawKit(float density) {
         screenDensity = density;

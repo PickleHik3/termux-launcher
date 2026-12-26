@@ -218,10 +218,14 @@ final class WorkspaceCapsuleDrawer {
         }
         if (!plate.isEmpty()) {
             float corner = mPlateCorner;
-            mKit.capsule.drawFill(canvas, plate, corner, placeBacking);
-            fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
-            canvas.drawRoundRect(plate, corner, corner, fill);
-            mKit.capsule.drawFinish(canvas, plate, corner, mKit.ink, CapsuleLook.Role.PLACE);
+            com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+            if (plastic == null || !plastic.hides()) {
+                mKit.capsule.drawFill(canvas, plate, corner, placeBacking);
+                fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
+                canvas.drawRoundRect(plate, corner, corner, fill);
+                mKit.capsule.drawFinish(canvas, plate, corner, mKit.ink, CapsuleLook.Role.PLACE);
+            }
+            if (plastic != null) plastic.drawKey(canvas, plate, false, false, mKeyShape);
         }
         Paint text = mKit.text;
         if (mFrontLabel != null) drawLabel(canvas, text, mFrontLabel, mNumber, mKit.ink);
@@ -237,6 +241,9 @@ final class WorkspaceCapsuleDrawer {
             if (PaneMarkLook.draws(state)) drawMark(canvas, cell, state);
         }
     }
+
+    @NonNull private final com.termux.app.chrome.RetroCaseSkin.Shape mKeyShape =
+        (canvas, paint) -> canvas.drawRoundRect(plate, mPlateCorner, mPlateCorner, paint);
 
     private void drawLabel(@NonNull Canvas canvas, @NonNull Paint text, @NonNull String label,
                            @NonNull RectF cell, int colour) {

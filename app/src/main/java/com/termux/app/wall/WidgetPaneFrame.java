@@ -397,6 +397,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
                     mEditBar.setChanges(pane.widgetEditChanges());
                     syncEditBarSelection(pane);
                 });
+                pane.setWidgetBin(mWidgetBin);
             }
         }
         refreshEditBar();
@@ -428,6 +429,25 @@ public final class WidgetPaneFrame extends PaneContentFrame
             && bar.getPaddingBottom() == bottom && bar.getPaddingTop() == 0) return;
         bar.setPadding(left, 0, right, bottom);
     }
+
+    /** The edit bar's bin, for a widget let go on it. */
+    private final com.termux.app.launcher.widget.WidgetPaneView.WidgetBin mWidgetBin =
+        new com.termux.app.launcher.widget.WidgetPaneView.WidgetBin() {
+            @Override public boolean isOver(float rawX, float rawY) {
+                return mEditBar != null && mEditBar.isOverBin(rawX, rawY);
+            }
+
+            @Override public void light(boolean lit, boolean animate) {
+                if (mEditBar != null) mEditBar.lightBin(lit, animate);
+            }
+
+            @Override public int barTopOnScreen() {
+                if (mEditBar == null || !mEditBar.isShown()) return Integer.MAX_VALUE;
+                int[] at = new int[2];
+                mEditBar.getLocationOnScreen(at);
+                return at[1];
+            }
+        };
 
     /** The room between the edit bar and the screen's edges, dp. */
     private static final int EDIT_BAR_GAP_DP = 8;

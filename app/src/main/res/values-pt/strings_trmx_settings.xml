@@ -10,9 +10,9 @@
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Janelas, terminais e apps Linux</string>
     <string name="trmx_settings_group_ai">Recursos de IA</string>
-    <string name="trmx_settings_group_ai_summary">Modelos no aparelho, digitação por voz, leitura em voz alta e testes</string>
+    <string name="trmx_settings_group_ai_summary">Modelos no aparelho, ditado, leitura em voz alta e testes</string>
     <string name="trmx_settings_group_keyboard">Teclado e entrada</string>
-    <string name="trmx_settings_group_keyboard_summary">Teclados, teclas extras e entrada de voz</string>
+    <string name="trmx_settings_group_keyboard_summary">Teclados, teclas extras e ditado</string>
     <string name="trmx_settings_group_system">Sistema</string>
     <string name="trmx_settings_group_system_summary">Bateria, backup, permissões, sobre e atualizações</string>
     <string name="trmx_settings_heading_drawer">Gaveta e busca</string>
@@ -66,8 +66,8 @@
     <string name="trmx_settings_keyboard_size_summary">Ajuste o teclado vendo o resultado</string>
     <string-array name="trmx_settings_use_as_labels">
         <item>Tela inicial</item>
-        <item>Tela inicial com terminal</item>
-        <item>Terminal</item>
+        <item>Terminal primeiro</item>
+        <item>Só terminal</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">
         <item>Natural</item>

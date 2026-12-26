@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="screenshots/banner.webp" alt="Termux Launcher showing seven authentic Android screens: terminal home, split panes, widgets, voice dictation, Dawn notes, tlstore, and the app drawer" width="100%">
+  <img src="screenshots/banner.webp" alt="Termux Launcher showing seven authentic Android screens: terminal home, split panes, widgets, dictation, Dawn notes, tlstore, and the app drawer" width="100%">
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@ Where a feature was ported from or inspired by another project, that project is 
 - The [kitty](https://github.com/kovidgoyal/kitty) protocols, adapted from kitty's code: the kitty keyboard protocol, text sizing (OSC 66), hyperlinks (OSC 8), notifications and progress (OSC 99, OSC 9;4), clipboard read and write from programs (OSC 52 and the extended OSC 5522, pictures included), colour queries and multiple cursors; `kitten icat` and `kitten clipboard` work (kitty's remote control does not, there is no kitty to talk to)
 - Fonts the kitty way: an in-app font picker installs Nerd Fonts and writes a kitty-style `fonts.conf`, with fallback fonts, ligatures, variable axes and clean box drawing
 - Workspaces with tiled and floating panes that you can save and open again (**Ctrl + Alt** is the default keybind); tiling after [Hyprland](https://github.com/hyprwm/Hyprland), the focused pane after [focus.nvim](https://github.com/nvim-focus/focus.nvim), terminal padding after [Ghostty](https://github.com/ghostty-org/ghostty)
-- Touch that reaches desktop TUIs. Drags scroll mouse-aware programs and taps click, as in Termux; the difference is a short press-and-hold that hands the finger to the program as a held mouse button, so programs written for a desktop mouse work by touch: select in vim, click around lazygit, drag a pane edge. Mouse mode turns the whole screen into a mouse for programs that take one
+- Touch that reaches desktop TUIs. Drags scroll mouse-aware programs and taps click, as in Termux; the difference is a short press-and-hold that hands the finger to the program as a held mouse button, so programs written for a desktop mouse work by touch: select in vim, click around lazygit, drag a pane edge. Trackpad puts one mouse pointer over every pane, moved by a finger
 - A searchable command palette for actions, apps and contacts, a tmux-style leader key, modal keymaps and on-screen key hints
 - Quick select of URLs, paths and hashes on screen; scrollback search and vim-style copy mode (work in progress)
 - `launcherctl`: launch apps, open and arrange panes and windows, notify, set the wallpaper and more from the shell, for you or for an agent running in a pane
@@ -58,7 +58,7 @@ Where a feature was ported from or inspired by another project, that project is 
 
 The models run in the launcher's own runtime, on Google's [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and Alibaba's [MNN](https://github.com/alibaba/MNN), and a Model centre picks a size for your phone. Nothing in the launcher needs a model; these are the features that use one:
 
-- Voice dictation and cleanup: a [Whisper](https://github.com/futo-org/whisper-acft) or [Parakeet](https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3) model turns speech into text on the phone, with [Silero VAD](https://github.com/snakers4/silero-vad) listening for pauses; a Gemma model cleans up fillers and misheard words while you pause, and the dictation card lets you fix a word before inserting it. The audio never leaves the phone
+- Dictation and cleanup: a [Whisper](https://github.com/futo-org/whisper-acft) or [Parakeet](https://huggingface.co/litert-community/parakeet-tdt-0.6b-v3) model turns speech into text on the phone, with [Silero VAD](https://github.com/snakers4/silero-vad) listening for pauses; a Gemma model cleans up fillers and misheard words while you pause, and the dictation card lets you fix a word before inserting it. The audio never leaves the phone
 - Read aloud: text to speech from the terminal and `tai speak`, with the [KittenTTS](https://huggingface.co/litert-community/kitten-tts-nano-0.8) voice
 - Local OpenAI- and Ollama-compatible endpoints on localhost, plus the `tai` command, so aichat and other clients can talk to the phone's own models
 - The app drawer sorts itself into categories
@@ -129,7 +129,7 @@ Adding the repository URL by hand works too: set **Filter APKs by regular expres
   - [Termux:Styling](https://github.com/PickleHik3/termux-styling/releases)
   - [Termux:Boot](https://github.com/PickleHik3/termux-boot/releases), which runs the scripts in `~/.termux/boot/` after a restart
 - A Nerd Font from the in-app font picker (**Settings › Workspace › Terminal fonts**); it configures the font properly for the kitty protocol features
-- A speech model from **Settings › Keyboard & input › Voice input** if you want on-device dictation; see [Voice input](docs/en/Voice_Input.md)
+- A speech model from **Settings › Keyboard & input › Dictation** if you want on-device dictation; see [Dictation](docs/en/Voice_Input.md)
 
 The built-in terminal keyboard is enabled on fresh installs; an external keyboard app is optional.
 
@@ -151,7 +151,7 @@ See the [tlstore guide](docs/en/Tlstore.md) for the full command list.
 In-repo references:
 
 - [Get started](docs/en/Get_Started.md) and [Learn the launcher](docs/en/Learn_The_Launcher.md): install, the first launch, and the three places on screen.
-- [Voice input](docs/en/Voice_Input.md) and [Text to speech](docs/en/Text_To_Speech.md): on-device dictation, cleanup, read aloud, `tai speak`.
+- [Dictation](docs/en/Voice_Input.md) and [Text to speech](docs/en/Text_To_Speech.md): on-device dictation, cleanup, read aloud, `tai speak`.
 - [Programs and agents inside the terminal](docs/en/Programs_Inside_The_Terminal.md): **read this before assuming stock Termux behaviour** from a script or an AI agent running in a pane: the extra environment variables, the escape sequences the terminal accepts, `launcherctl`, and the one `am start` that must never be run.
 - [Local AI API](docs/en/LauncherCtl_API.md): OpenAI/Ollama-compatible localhost endpoint, app launch, model management, auth, and route tables.
 - [On-device AI](docs/en/On_Device_AI.md): local model setup, `tai`, OpenAI-compatible clients, and troubleshooting.

@@ -1,21 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_launch_permissions_line">El launcher y la terminal funcionan sin nada de esto. Puedes permitirlo más tarde en Ajustes.</string>
-    <string name="first_launch_perm_files">Los archivos del teléfono</string>
-    <string name="first_launch_perm_files_line">Abre tus fotos, descargas y documentos desde la terminal</string>
     <string name="first_launch_perm_notifications">Notificaciones</string>
     <string name="first_launch_perm_notifications_line">Muestra descargas, instalaciones y terminales en marcha</string>
     <string name="first_launch_perm_notification_access">Puntos de notificación</string>
     <string name="first_launch_perm_notification_access_line">Puntos en los iconos, respuesta rápida y controles multimedia. Lee tus notificaciones</string>
     <string name="first_launch_perm_location">El tiempo donde estás</string>
     <string name="first_launch_perm_location_line">Usa tu ubicación aproximada. También puedes elegir un lugar en Ajustes</string>
-    <string name="first_launch_perm_privileged">Datos del sistema y bloqueo de pantalla</string>
-    <string name="first_launch_perm_privileged_line">Funciona con Shizuku o root</string>
-    <string name="first_launch_perm_shizuku">Shizuku</string>
-    <string name="first_launch_perm_root">Root</string>
-    <string name="first_launch_perm_shizuku_unavailable">Shizuku no está en marcha</string>
     <string name="first_launch_perm_home_app">App de inicio predeterminada</string>
-    <string name="first_launch_perm_home_app_line">El botón de inicio abre este launcher</string>
-    <string name="first_launch_perm_microphone">Dictado por voz</string>
-    <string name="first_launch_perm_microphone_line">Usa el micrófono mientras dictas</string>
+    <string name="first_launch_perm_home_app_line">Al ir a Inicio se abre Trmx.</string>
 </resources>

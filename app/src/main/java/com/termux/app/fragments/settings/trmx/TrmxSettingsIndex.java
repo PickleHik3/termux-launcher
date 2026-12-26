@@ -21,7 +21,7 @@ import java.util.List;
 /**
  * Builds the search over Trmx's Settings from its tree: each group, each setting row (its
  * declaration's title, summary and the words people say for it), each link, and the rows of v1's
- * index that live on a page a group opens. Home's hits carry "Home is off" under Use Trmx as
+ * index that live on a page a group opens. Home's hits carry "Home is off" under Use as
  * Terminal; nothing is left out for it.
  */
 final class TrmxSettingsIndex {
@@ -55,9 +55,11 @@ final class TrmxSettingsIndex {
                         TrmxSettingWords.line(context, declaration) + " " + String.join(" ",
                         declaration.phrases), trail, group, declaration.id, null, null));
                 } else if (item.kind == TrmxSettingsTree.Item.Kind.LINK) {
+                    int words = TrmxSettingsTree.searchWords(item.page);
                     entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.LINK,
                         context.getString(item.titleRes),
-                        item.summaryRes == 0 ? null : context.getString(item.summaryRes), trail,
+                        (item.summaryRes == 0 ? "" : context.getString(item.summaryRes))
+                            + (words == 0 ? "" : " " + context.getString(words)), trail,
                         group, null, item.page, null));
                 } else if (item.kind == TrmxSettingsTree.Item.Kind.ACTION) {
                     // An action row is found like Tips: a hit lands on its row of the group.
@@ -135,7 +137,7 @@ final class TrmxSettingsIndex {
                 null, screenClass, row.key));
         }
         // Edit mode's door and controls, each opening edit mode on its card (#454). Home's card
-        // hides under Use Trmx as Terminal, and its hits say so.
+        // hides under Use as Terminal only, and its hits say so.
         for (SettingsSearchIndex.Entry control : EditModeSearch.all(context)) {
             // A setting Settings has a row for is found there once, not again as edit mode's control.
             if (control.key != null && TrmxSettings.shows(context, control.key)) continue;

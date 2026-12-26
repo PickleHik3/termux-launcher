@@ -63,7 +63,33 @@ public final class ScreenColours {
     /** The Material roles the keys' palette is built from ({@code InAppKeyboardPaletteFactory}). */
     @NonNull private final int[] mRoles;
 
+    /** The height of the foot its keys stand on, dp; 0 for flat caps. */
+    final float keyFootDp;
+
+    /** The colours of the equipment a screen effect dresses the chrome as: its plastic, keys and lamp. */
+    @NonNull
+    public static ScreenColours of(@NonNull com.termux.app.chrome.RetroCase worn) {
+        return new ScreenColours(worn);
+    }
+
+    private ScreenColours(@NonNull com.termux.app.chrome.RetroCase worn) {
+        mFill = Hct.fromInt(worn.bed);
+        mVivid = Hct.fromInt(worn.lit);
+        light = worn.light;
+        keyFootDp = 2f;
+        bed = worn.bed;
+        edge = worn.bedEdge;
+        ink = worn.ink;
+        accent = worn.lit;
+        int quiet = androidx.core.graphics.ColorUtils.blendARGB(worn.ink, worn.key, 0.3f);
+        int function = androidx.core.graphics.ColorUtils.blendARGB(worn.bed, worn.key, 0.4f);
+        mRoles = InAppKeyboardPaletteFactory.roles(worn.bed, function, worn.key, worn.key, worn.key,
+            worn.ink, quiet, worn.lit, worn.lit, worn.keyFoot, worn.well, worn.bed, worn.key,
+            worn.litInk, worn.ink);
+    }
+
     private ScreenColours(@NonNull Hct fill, @Nullable Hct vivid, boolean light) {
+        keyFootDp = 0f;
         mFill = fill;
         mVivid = vivid;
         this.light = light;
@@ -242,13 +268,13 @@ public final class ScreenColours {
     @NonNull
     InAppKeyboardPaletteFactory.GlassInputs inputs(int keyOpacityPercent, float density) {
         return new InAppKeyboardPaletteFactory.GlassInputs("system",
-            com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, keyOpacityPercent,
+            com.termux.app.chrome.GlassLook.SCHEME, new int[] {bed}, keyFootDp > 0f ? 100 : keyOpacityPercent,
             InAppKeyboardPaletteFactory.TONE_ANY, !light, density, bed, mRoles, true);
     }
 
     /** Whether {@code other} looks the same: the picture moved, the colours did not. */
     public boolean looksLike(@Nullable ScreenColours other) {
-        return other != null && light == other.light && close(bed, other.bed)
+        return other != null && light == other.light && keyFootDp == other.keyFootDp && close(bed, other.bed)
             && close(accent, other.accent);
     }
 

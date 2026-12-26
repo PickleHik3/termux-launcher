@@ -1106,50 +1106,10 @@ public class PaneWallLayoutTest {
 
     // ---- The sink ------------------------------------------------------------------------------
 
-    /** Lets the sink's spring run out while the finger is still short of the border hold's page. */
+    /** Lets the sink's spring run out while the finger is still down. */
     private static void letTheSinkSettle() {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
             .idleFor(java.time.Duration.ofMillis(500L));
-    }
-
-    @Test
-    public void aStillFingerOnASideBorderPagesTheRowOnceAfterTheBorderHold() {
-        buildWithContent();
-        layOutEveryPage();
-        wall.setReducedMotion(false);
-        assertEquals(PageKind.TERMINAL, wall.currentPage());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 4f, HEIGHT / 2f, 0L));
-        idle(BorderHold.HOLD_MS - 100L);
-        assertEquals("not yet", PageKind.TERMINAL, wall.currentPage());
-        idle(200L);
-        assertEquals("the hold paged toward the left neighbour", PageKind.HOME,
-            wall.currentPage());
-        letTheMotionSettle();
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, HEIGHT / 2f,
-            5000L));
-        letTheMotionSettle();
-        assertEquals("once per hold", PageKind.HOME, wall.currentPage());
-        assertFalse(wall.isMoving());
-    }
-
-    @Test
-    public void aFingerThatMovesBeforeTheBorderHoldIsABorderDragNotAPage() {
-        buildWithContent();
-        layOutEveryPage();
-        wall.setReducedMotion(false);
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 4f, HEIGHT / 2f, 0L));
-        letTheHoldElapse();
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 64f, HEIGHT / 2f,
-            400L));
-        idle(BorderHold.HOLD_MS + 200L);
-        assertEquals("the drag is held at the finger, not paged", PageKind.TERMINAL,
-            wall.currentPage());
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 4f, HEIGHT / 2f,
-            3000L));
-        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, HEIGHT / 2f,
-            3010L));
-        letTheMotionSettle();
-        assertEquals(PageKind.TERMINAL, wall.currentPage());
     }
 
     /** Lets every spring and slide run out. */

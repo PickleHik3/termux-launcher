@@ -296,6 +296,11 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         return mView != null;
     }
 
+    /** Where the card of pane {@code paneId}'s window stands, in window px; false while it is not in view. */
+    public boolean cardInWindow(long paneId, @NonNull android.graphics.Rect out) {
+        return mView != null && mView.cardInWindow(paneId, out);
+    }
+
     /** Opens Overview, or closes it when it is up. */
     public void toggle() {
         if (isOpen()) close();

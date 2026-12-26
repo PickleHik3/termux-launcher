@@ -82,13 +82,13 @@ public final class ConfirmCard {
     }
 
     /**
-     * Asks {@code title} and {@code message}: {@code cancel} keeps things as they are,
-     * {@code confirm} runs {@code onConfirm} once the card has gone. The card stands over
-     * {@code over}, a rect on screen (null: the screen's middle).
+     * Asks {@code title} and {@code message}: {@code cancel} runs {@code onCancel}, which leaving the
+     * card any other way does not, and {@code confirm} runs {@code onConfirm}, both once the card has
+     * gone. The card stands over {@code over}, a rect on screen (null: the screen's middle).
      */
     public void show(@NonNull CharSequence title, @NonNull CharSequence message,
-                     @NonNull CharSequence cancel, @NonNull CharSequence confirm,
-                     @Nullable Rect over, @NonNull Runnable onConfirm) {
+                     @NonNull CharSequence cancel, @NonNull Runnable onCancel,
+                     @NonNull CharSequence confirm, @Nullable Rect over, @NonNull Runnable onConfirm) {
         dismiss();
         Context context = mOwner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -124,7 +124,10 @@ public final class ConfirmCard {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actionsParams.topMargin = Math.round(14f * density);
         body.addView(actions, actionsParams);
-        TextView cancelAction = action(context, cancel, ink, density, this::dismiss);
+        TextView cancelAction = action(context, cancel, ink, density, () -> {
+            dismiss();
+            onCancel.run();
+        });
         actions.addView(cancelAction);
         actions.addView(action(context, confirm, accent, density, () -> {
             dismiss();

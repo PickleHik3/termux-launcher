@@ -177,8 +177,8 @@ left, opening one if there is none; a long press opens a new **Float** on the pa
 _Avoid_: terminal icon (in prose), Create Pane, Open Workspace
 
 **Use as**:
-Home screen (the default), Terminal Home screen or Terminal only, asked on the welcome sheet's first page and kept in
-Settings › System (`use_as`, policy in `UseAs`). Terminal Home screen
+Home screen (the default), Terminal first or Terminal only, asked on the welcome sheet's first page and kept in
+Settings › System (`use_as`, policy in `UseAs`). Terminal first
 is Home screen opening on Workspace 1 (choosing it sets Start in to Workspace; Home screen sets it
 back) with its own Workspace Dock: pinned apps, the A-Z strip, then Search, Keyboard and Trackpad
 in one centred group. Terminal only takes

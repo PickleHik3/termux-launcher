@@ -43,7 +43,7 @@
     <string name="setting_key_haptics_line">Короткая вибрация при каждом нажатии клавиши.</string>
     <string name="setting_dock_names_name">Названия кнопок</string>
     <string name="setting_dock_names_line">Показывает небольшое название под каждым значком в Dock.</string>
-    <string name="setting_use_as_name">Использовать Trmx как</string>
+    <string name="setting_use_as_name">Использовать как</string>
     <string name="setting_use_as_line">Будет ли Trmx главным экраном со страницами, главным экраном с терминалом или терминалом, который открывается на своих окнах.</string>
     <string name="setting_reduce_idle_line">Лаунчер меньше работает в фоне, пока вы им не пользуетесь.</string>
     <string name="setting_show_in_recents_line">Оставляет лаунчер на экране недавних, пока домашний экран — другое приложение.</string>

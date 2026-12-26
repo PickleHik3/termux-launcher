@@ -38,6 +38,13 @@ final class CapsuleGlass {
         mBorder.setStrokeWidth(CapsuleLook.BORDER_DP * density);
     }
 
+    /** The equipment the capsules are pieces of while a screen effect is on. */
+    @Nullable private com.termux.app.chrome.RetroCaseSkin mSkin;
+
+    void setSkin(@Nullable com.termux.app.chrome.RetroCaseSkin skin) {
+        mSkin = skin;
+    }
+
     /** Whether the sheen is drawn (off under battery saver and the system's contrast ask). */
     void setSheen(boolean on) {
         mSheenOn = on;
@@ -50,8 +57,13 @@ final class CapsuleGlass {
     /** The capsule whole: {@code backing} (already carrying its tint), the sheen and the border. */
     void draw(@NonNull Canvas canvas, @NonNull RectF rect, float radius, @ColorInt int backing,
               @ColorInt int ink, @NonNull CapsuleLook.Role role) {
-        drawFill(canvas, rect, radius, backing);
-        drawFinish(canvas, rect, radius, ink, role);
+        if (mSkin == null || !mSkin.hides()) {
+            drawFill(canvas, rect, radius, backing);
+            drawFinish(canvas, rect, radius, ink, role);
+        }
+        if (mSkin == null) return;
+        if (role == CapsuleLook.Role.STATUS) mSkin.drawDisplay(canvas, rect, radius);
+        else mSkin.drawWell(canvas, rect, radius);
     }
 
     /** The tint alone, for a caller that lays its own colour over it before {@link #drawFinish}. */

@@ -86,11 +86,13 @@ public final class TerminalCommandPalette {
     /**
      * Every user-facing tool's row, grouped by category in registration order, with the
      * terminal-only tools left out when {@code leaveOutTerminalOnly}: whenever no terminal is in
-     * front ({@link CommandPaletteDoor#offersTerminalRows}).
+     * front ({@link CommandPaletteDoor#offersTerminalRows}); and a Workspace's own left out
+     * {@code onHome}.
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> buildToolEntries(@NonNull Context activity,
-                                                             boolean leaveOutTerminalOnly) {
+                                                             boolean leaveOutTerminalOnly,
+                                                             boolean onHome) {
         LauncherToolRegistry.ActionContext context =
             TerminalActionDispatcher.getInstance().actionContext();
 
@@ -101,6 +103,7 @@ public final class TerminalCommandPalette {
             for (LauncherToolRegistry.ToolMetadata tool : group.getValue()) {
                 if (tool.titleRes == 0) continue;          // not user-facing
                 if (leaveOutTerminalOnly && tool.terminalOnly) continue;
+                if (onHome && tool.workspaceOnly) continue;
                 String argumentName = promptableArgument(tool);
                 if (hasRequiredArguments(tool) && argumentName == null) continue;
 

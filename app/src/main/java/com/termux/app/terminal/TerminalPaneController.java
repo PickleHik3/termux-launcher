@@ -625,15 +625,6 @@ public class TerminalPaneController {
             ? focusedFloat.active.session : null;
     }
 
-    /** Whether every pane treats touch as the mouse; see {@link TerminalView#setTouchMouseMode}. */
-    private boolean mTouchMouseMode;
-
-    /** Turn mouse mode on or off for every pane there is and every pane to come. */
-    public void setTouchMouseMode(boolean enabled) {
-        mTouchMouseMode = enabled;
-        for (TerminalView view : mPaneViews.values()) view.setTouchMouseMode(enabled);
-    }
-
     @Nullable public TerminalView getActivePaneView() {
         TerminalSession s = getActiveSession();
         return s == null ? null : mPaneViews.get(s);
@@ -723,8 +714,6 @@ public class TerminalPaneController {
         if (geometry != null) geometry.settle(hold, false);
     }
 
-    /** The tiled panes ride the keyboard ({@link #holdGridForRide}): each is moved by that alone. */
-    private boolean mPanesRide;
     /** The grid's hold while the panes ride the keyboard, or null. */
     @Nullable private GeometryScheduler.Transition mRideHold;
 
@@ -734,7 +723,6 @@ public class TerminalPaneController {
      * long a finger holds the keyboard part way.
      */
     public void holdGridForRide() {
-        mPanesRide = true;
         GeometryScheduler geometry = mGeometry;
         if (geometry != null && mRideHold == null)
             mRideHold = geometry.begin(GeometryScheduler.Reason.LAYOUT);
@@ -742,7 +730,6 @@ public class TerminalPaneController {
 
     /** The ride ended: the grid takes its one size after the layout that lands the panes. */
     public void releaseGridForRide() {
-        mPanesRide = false;
         GeometryScheduler.Transition hold = mRideHold;
         mRideHold = null;
         if (mGeometry != null) mGeometry.settle(hold, false);
@@ -1354,10 +1341,10 @@ public class TerminalPaneController {
             View target = mSlot != null && isInSlot() ? mSlot.liftTarget() : null;
             if (mLifted != null && mLifted != target) putLiftBack();
             if (target == null) return;
-            // A tiled pane riding the keyboard ends above it. Lifted as well, for where it is still
-            // laid out, it stood half a screen too high for a frame (pong, 12-24).
-            if (mPanesRide && mSlot.tiled()) return;
-            int lift = focused ? liftPx(target) : 0;
+            // A Workspace gives its tiles the room above the keyboard: they end over it by themselves,
+            // on the way there too. The edge here is Home's, and stays as Home left it where there is
+            // no Home, so a tile lifted for it stood over the pane above with no keyboard up.
+            int lift = focused && !mSlot.tiled() ? liftPx(target) : 0;
             if (lift == 0) {
                 // Only a lift of this float's own is undone: the grid moves its cells too.
                 if (mLifted == target) putLiftBack();
@@ -1730,7 +1717,6 @@ public class TerminalPaneController {
             mPaneViews.put(session, view);
             PaneGlassBackdropView glass = frame.findViewById(R.id.terminal_pane_glass);
             if (glass != null) mPaneGlassViews.put(session, glass);
-            (view).setTouchMouseMode(mTouchMouseMode);
             PaneGlass.followLayout(glass);
             applyPaneGlass();
         } else {

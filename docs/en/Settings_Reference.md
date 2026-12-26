@@ -102,7 +102,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Dock clock face | `dock.clock_face` | analog, slab, flip, lcd, led, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |
 | Navigation button look | `dock.navigation_look` | arrows, line | arrows | Whether the navigation button in the dock is four arrows or a line; both point the way you are heading as you swipe. |
 | App search prefix | `drawer.search_prefix` | any characters; the first one starts the search | % | Type this character in the terminal to start app search. |
-| Use Trmx as | `home.use_as` | home, terminal_home, terminal | home | Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows. |
+| Use as | `home.use_as` | home, terminal_home, terminal | home | Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows. |
 | Home | `home.start_in` | home, workspace | home | Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. |
 | Home Dock row 1 | `bar.home.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Home Dock, left to right. |
 | Home Dock row 1 shown | `bar.home.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Home Dock shows. |

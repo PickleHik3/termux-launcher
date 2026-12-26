@@ -144,4 +144,16 @@ public class CommandPaletteAccessibilityTest {
         assertFalse("a row that is gone has nothing to click",
             provider.performAction(ROW_BASE + 1, AccessibilityNodeInfo.ACTION_CLICK, null));
     }
+
+    @Test
+    public void readingARowThatTypingRemoved_doesNotCrash() {
+        CommandPaletteView view = palette();
+        view.setRows(Arrays.asList(
+            CommandPaletteView.Row.entry("Camera", null, "", true)), 0);
+
+        // The reader asks for the nodes it saw before the list got shorter.
+        assertFalse(node(view, ROW_BASE + 3).isClickable());
+        assertFalse(node(view, CHIP_BASE + 2).isClickable());
+        assertFalse("the row is there, its call chip is not", node(view, CHIP_BASE).isClickable());
+    }
 }

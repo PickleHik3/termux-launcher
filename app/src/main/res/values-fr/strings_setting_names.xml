@@ -43,7 +43,7 @@
     <string name="setting_key_haptics_line">Donne une courte vibration à chaque touche.</string>
     <string name="setting_dock_names_name">Noms des boutons</string>
     <string name="setting_dock_names_line">Affiche un petit nom sous chaque icône du Dock.</string>
-    <string name="setting_use_as_name">Utiliser Trmx comme</string>
+    <string name="setting_use_as_name">Utiliser comme</string>
     <string name="setting_use_as_line">Si Trmx est votre écran d’accueil avec des pages d’accueil, votre écran d’accueil ouvert sur un terminal, ou un terminal ouvert sur ses fenêtres.</string>
     <string name="setting_reduce_idle_line">Le lanceur en fait moins en arrière-plan quand vous ne l’utilisez pas.</string>
     <string name="setting_show_in_recents_line">Garde le lanceur dans l’écran des applis récentes quand une autre appli est votre écran d’accueil.</string>

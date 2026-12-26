@@ -343,6 +343,28 @@ public class CommandPaletteControlBarTest {
         palette.dismissImmediately();
     }
 
+    /** Emulator 12-26: typing "mouse" over the Display found nothing, though Trackpad works there. */
+    @Test
+    public void trackpadIsListedOverEveryWindowOfAWorkspaceAndNotOnHome() {
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(hostWithViews(), () -> "");
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        palette.setTrmxHost(trmx);
+        for (CommandPaletteDoor.Front front : CommandPaletteDoor.Front.values()) {
+            trmx.front = front;
+            assertTrue(front.name(), listsTrackpad(palette));
+        }
+        trmx.home = true;
+        assertFalse("it does nothing on Home", listsTrackpad(palette));
+    }
+
+    private static boolean listsTrackpad(TerminalCommandPaletteController palette) {
+        palette.toggle();
+        List<CommandPaletteFilter.Entry> entries = ReflectionHelpers.getField(palette, "mEntries");
+        boolean listed = entries.stream().anyMatch(entry -> "mouse.toggle".equals(entry.toolName));
+        palette.dismissImmediately();
+        return listed;
+    }
+
     private static int terminalOnlyRows(TerminalCommandPaletteController palette) {
         List<CommandPaletteFilter.Entry> entries = ReflectionHelpers.getField(palette, "mEntries");
         int count = 0;
@@ -375,6 +397,7 @@ public class CommandPaletteControlBarTest {
 
     private static final class RecordingTrmxHost implements CommandPaletteTrmxHost {
         CommandPaletteDoor.Front front = CommandPaletteDoor.Front.OTHER;
+        boolean home;
         boolean raises;
         int lowers;
         int drawers;
@@ -385,6 +408,8 @@ public class CommandPaletteControlBarTest {
         @Override public boolean raiseKeyboard() { return raises; }
 
         @NonNull @Override public CommandPaletteDoor.Front front() { return front; }
+
+        @Override public boolean homeInFront() { return home; }
 
         @Override public void lowerKeyboard() { lowers++; }
 

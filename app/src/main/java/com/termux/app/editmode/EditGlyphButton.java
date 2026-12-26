@@ -118,6 +118,16 @@ final class EditGlyphButton extends FrameLayout {
         setAlpha(enabled ? 1f : 0.38f);
     }
 
+    /** Something is held over it that letting go hands it: filled with {@code fill}, the glyph in {@code ink}. */
+    void hot(int fill, int ink) {
+        mDisc.setColor(fill);
+        mShownFill = fill;
+        mDisc.setStroke(0, 0);
+        mGlyph.setColorFilter(ink);
+        setEnabled(true);
+        setAlpha(1f);
+    }
+
     /** An empty ring: nothing to do yet. */
     void ring(boolean unused) {
         mDisc.setColor(0);

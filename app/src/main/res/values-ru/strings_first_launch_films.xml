@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="film_tiling">Терминалы плиткой</string>
+    <string name="film_tiling_line">Новые терминалы сами встраиваются в раскладку.</string>
+    <string name="film_tiling_share_line">Потяните разделитель, чтобы изменить размер обоих терминалов.</string>
+    <string name="film_tiling_push_line">Меняйте размер одного терминала, не трогая другой.</string>
+    <string name="film_floating">Плавающие терминалы</string>
+    <string name="film_floating_line">Держите терминал на виду, даже на главном экране.</string>
+    <string name="film_screens">Эффекты экрана</string>
+    <string name="film_screens_line">Придайте терминалу вид старого экрана CRT или TFT.</string>
+    <string name="film_pictures">Изображения</string>
+    <string name="film_pictures_line">Смотрите изображения прямо в терминале.</string>
+    <string name="film_linux">Linux-приложения</string>
+    <string name="film_linux_line">Запускайте настольные Linux-приложения рядом с терминалом.</string>
+    <string name="film_voice">Голос</string>
+    <string name="film_voice_line">Диктуйте текст или слушайте выделенный.</string>
+    <string name="film_sorting">Сортировка приложений</string>
+    <string name="film_sorting_line">ИИ сгруппирует приложения по категориям.</string>
+</resources>

@@ -122,6 +122,14 @@ public class DisplayTouchpadKeyboardTest {
         return new DisplayTouchpad(activity, host, server, null, seat);
     }
 
+    /** Emulator 12-26: Mouse mode over a terminal was the display's to take, so Trackpad never came on. */
+    @Test
+    public void withNoDisplayInFrontTheMouseKeyIsTheWorkspaces() {
+        DisplayFrameContentPolicy policy = new DisplayFrameContentPolicy();
+        assertFalse(touchpadDeciding(policy).onMouseKey());
+        assertFalse(policy.isMouseMode());
+    }
+
     /** Round 9 (Codex) #1: mouse mode's end lowers its keyboard even with the keys in front for a field. */
     @Test
     public void mouseModeExitLowersItsKeyboardAfterTextFocus() {

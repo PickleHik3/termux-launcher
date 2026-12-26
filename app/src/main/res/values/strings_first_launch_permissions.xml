@@ -1,21 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="first_launch_permissions_line">The launcher and the terminal work without any of these. You can allow them later in Settings.</string>
-    <string name="first_launch_perm_files">Your phone\'s files</string>
-    <string name="first_launch_perm_files_line">Open your photos, downloads and documents from the terminal</string>
     <string name="first_launch_perm_notifications">Notifications</string>
     <string name="first_launch_perm_notifications_line">Shows downloads, installs and running terminals</string>
     <string name="first_launch_perm_notification_access">Notification dots</string>
     <string name="first_launch_perm_notification_access_line">Dots on app icons, quick reply and media controls. Reads your notifications</string>
     <string name="first_launch_perm_location">Local weather</string>
     <string name="first_launch_perm_location_line">Uses your approximate location. You can pick a place in Settings instead</string>
-    <string name="first_launch_perm_privileged">System stats and screen lock</string>
-    <string name="first_launch_perm_privileged_line">Works through Shizuku or root</string>
-    <string name="first_launch_perm_shizuku">Shizuku</string>
-    <string name="first_launch_perm_root">Root</string>
-    <string name="first_launch_perm_shizuku_unavailable">Shizuku is not running</string>
     <string name="first_launch_perm_home_app">Default home app</string>
-    <string name="first_launch_perm_home_app_line">Your Home button opens this launcher</string>
-    <string name="first_launch_perm_microphone">Voice dictation</string>
-    <string name="first_launch_perm_microphone_line">Uses the microphone while you dictate</string>
+    <string name="first_launch_perm_home_app_line">Trmx opens when you go Home.</string>
 </resources>

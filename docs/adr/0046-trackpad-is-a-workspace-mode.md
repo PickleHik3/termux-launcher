@@ -18,10 +18,13 @@ one pointer over the whole screen.
 
 1. **Workspace Trackpad mode** is one mode for the whole Workspace, turned on and off from the control
    bar, the `mouse.toggle` command, or Esc. Off when the launcher starts; Home stays touch.
+   `mouse.toggle` turned on the terminal's older mouse mode until 2026-12-26, when that mode went;
+   with the Display in front it still opens the Display's touchpad.
 2. **One cursor** is drawn above every window, in the chrome window layer. A finger anywhere in the
    Workspace moves it; the window under it gets clicks, drags and scrolls: Linux windows as pointer
    events, terminals as mouse events (focus, selection, scroll, mouse reporting to programs).
 3. **Direct touch stays** for the control bar, the keyboard, the border holds and the gaps.
+   The border holds retired with ADR 0073 (2026-12-25).
 4. Holding the cursor on a window's top bar picks the window up; it drops by Auto's rule (ADR 0045).
 5. **The per-app choice is Touch or Direct.** Trackpad is no longer a per-app value.
 

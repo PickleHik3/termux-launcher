@@ -52,7 +52,7 @@
     <string name="settings_keyboard_sub_layout_summary">Доп. клавиши и документация</string>
     <string name="settings_keyboard_sub_typing_title">Набор и отклик</string>
     <string name="settings_keyboard_sub_typing_summary">Точность нажатий, звук и показ клавиш</string>
-    <string name="settings_keyboard_sub_voice_title">Голосовой ввод</string>
+    <string name="settings_keyboard_sub_voice_title">Диктовка</string>
     <string name="settings_keyboard_sub_voice_summary">Речь и чистка диктовки</string>
     <string name="settings_keyboard_sub_hardware_title">Внешняя клавиатура</string>
     <string name="settings_keyboard_sub_hardware_summary">Видимость и смена языка</string>

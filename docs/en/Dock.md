@@ -22,7 +22,7 @@ The Dock has three layouts you arrange yourself:
 
 Terminal and Display start linked as one arrangement; turn off **Same as
 Terminal** on Edit Dock's **Display** page to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
-use the launcher (**Home screen**, **Terminal Home screen** or **Terminal only**), replacing a Dock saved by an older build.
+use the launcher (**Home screen**, **Terminal first** or **Terminal only**), replacing a Dock saved by an older build.
 
 A layout is rows on a grid of cells. Each row says when it shows (**always**, **keyboard down** or
 **typing**) and whether it stays the same on every page. At most four rows show with the keyboard

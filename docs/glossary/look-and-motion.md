@@ -44,6 +44,12 @@ Wallpaper tint, as the windows are; Docked, the joined frame is the margin and k
 (`WorkspaceGround.chromeAlpha`).
 _Avoid_: bars layer, lower chrome
 
+**Case**:
+The solid plastic the Dock, bars, keyboard and pane frames are made of on a Workspace while a CRT
+effect is on, so the panes read as the screens of a television set (`RetroCase`, painted by
+`RetroCaseSkin`). Its pieces are the slab, the well, the key, the display and the cabinet. _ADR 0074._
+_Avoid_: deck look, bezel, skin (the painter, not the look)
+
 **Content layer**:
 The tier of glass the chrome stands on or beside: tiled panes, the bare window, Display and Linux
 windows, Home widgets, the AI page's cards. It wears the Look, or the Windows' own values, as they
@@ -224,8 +230,8 @@ _Avoid_: elevated (v1's rule), floating (that is a dock Style)
 **Screen veil**:
 The one layer that lays a screen effect's lines and tint over the whole Workspace, Dock and keyboard
 included, and behind its clear parts (`RetroVeilView`). It fades out on the way Home. The bend and the
-glow are each pane's own. _ADR 0070._
-_Avoid_: overlay, scanline layer, deck look (removed)
+glow are each pane's own. Under a CRT it lays nothing: the chrome wears a **Case**. _ADR 0070._
+_Avoid_: overlay, scanline layer
 
 **Shared frame**:
 The one wallpaper picture, blurred once per radius into a frame wider than the screen (1.5 times),

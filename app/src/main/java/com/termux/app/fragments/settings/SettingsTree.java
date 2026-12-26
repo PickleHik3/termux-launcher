@@ -236,7 +236,7 @@ public final class SettingsTree {
         page(general, SETTINGS + "AboutSupportPreferencesFragment", R.string.settings_destination_about_support,
             R.xml.about_support_preferences);
 
-        // The Speech model screen folded into Voice input; its Voice output rows became Read aloud.
+        // The Speech model screen folded into Dictation; its Voice output rows became Read aloud.
         ALIASES.put(PAGES + "SpeechModelPreferencesFragment", voice);
         ALIASES.put(PAGES + "AppBehaviorPreferencesFragment", general);
         // Battery & performance is a section of System; its rows are there or in edit mode.
@@ -325,7 +325,7 @@ public final class SettingsTree {
     /** The Appearance door: a row the editor holds lands here, and the editor opens. */
     private static final String APPEARANCE = "TermuxStylePreferencesFragment";
 
-    /** The Voice input rows that moved onto its Fine-tuning page. */
+    /** The Dictation rows that moved onto its Fine-tuning page. */
     private static final java.util.Set<String> VOICE_FINE_TUNING_KEYS = new java.util.HashSet<>(
         java.util.Arrays.asList("keyboard_voice_pause_ms", "keyboard_voice_mic_sensitivity",
             "keyboard_voice_silence_timeout_ms"));

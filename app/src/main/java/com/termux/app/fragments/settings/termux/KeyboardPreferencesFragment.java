@@ -53,7 +53,7 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_TAP_CORRECTION_STATUS = "in_app_keyboard_tap_correction_status";
     private static final String KEY_TAP_CORRECTION_RESET = "in_app_keyboard_tap_correction_reset";
     private static final String KEY_VOICE_ENGINE = "keyboard_voice_engine";
-    /** The Voice input page's Speech model rows; null on every other keyboard page. */
+    /** The Dictation page's Speech model rows; null on every other keyboard page. */
     @Nullable private VoiceSpeechModelRows voiceSpeechModelRows;
     @Nullable private VoiceCleanupRows voiceCleanupRows;
 
@@ -165,13 +165,13 @@ public class KeyboardPreferencesFragment extends MaterialPreferenceFragment {
                 return true;
             });
         }
-        // The Voice input page holds the speech model rows; the other keyboard pages do not.
+        // The Dictation page holds the speech model rows; the other keyboard pages do not.
         if (findPreference(VoiceSpeechModelRows.KEY_PICK) != null) {
             voiceSpeechModelRows = new VoiceSpeechModelRows(this);
             voiceSpeechModelRows.bind(context);
         }
 
-        // The Voice input page holds the cleanup model rows too.
+        // The Dictation page holds the cleanup model rows too.
         if (findPreference(VoiceCleanupRows.KEY_MODEL) != null) {
             voiceCleanupRows = new VoiceCleanupRows(this);
             voiceCleanupRows.bind(context);

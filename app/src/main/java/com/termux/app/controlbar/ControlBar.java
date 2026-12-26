@@ -629,6 +629,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** A sheet of the bar (quick reply, a pane's menu, a reading's card) came up. */
         default void onSheetOpened() {
         }
+
+        /** {@link ControlBar#isRoomAboveTaken} changed. */
+        default void onRoomAboveChanged() {
+        }
     }
 
     private void sheetOpened() {
@@ -806,7 +810,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.navigationLook.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_NAVIGATION_LOOK);
         mFeed.notes.keep(DockNotes.EMPTY);
         mFeed.dockWeather.keep(DockWeather.NONE);
-        mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
+        mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps, mDropTargetPlace);
         mView.setFrequentTiles(this::frequentTile);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
         // A pill brings its pane back: focusing a minimised pane shows it, on Home's page too.
@@ -854,6 +858,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     public View view() {
         return mView;
+    }
+
+    /** Where the Dock's button for {@code act} stands, in window px; false when it shows none. */
+    public boolean buttonInWindow(@NonNull com.termux.app.controlbar.dock.DockAct act, @NonNull android.graphics.Rect out) {
+        return mView.buttonInWindow(act, out);
     }
 
     /** The top status bar, or null before {@link #attachTopBar}; edit mode asks whether it shows. */
@@ -919,6 +928,53 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether a minimised pane's pill is waiting above the bar. */
     public boolean pillsShown() {
         return mPills.hasPills();
+    }
+
+    /**
+     * Where an icon's Remove and Uninstall stand: just above the Dock as it is drawn now, and the
+     * minimised panes' pills over it.
+     */
+    private final com.termux.app.launcher.widget.LiftOverlay.Place mDropTargetPlace =
+        new com.termux.app.launcher.widget.LiftOverlay.Place() {
+            @Nullable @Override public android.graphics.Rect onScreen() {
+                android.graphics.Rect box = mView.drawnOnScreen();
+                if (box == null || !mPills.isShown() || mView.form().isRail()) return box;
+                int[] at = new int[2];
+                mPills.getLocationOnScreen(at);
+                box.top = Math.min(box.top, at[1]);
+                return box;
+            }
+
+            @Override public void onTargets(boolean up) {
+                if (mDropTargetsUp == up) return;
+                mDropTargetsUp = up;
+                if (mWatch != null) mWatch.onRoomAboveChanged();
+            }
+        };
+
+    private boolean mDropTargetsUp;
+
+    @NonNull
+    public com.termux.app.launcher.widget.LiftOverlay.Place dropTargetPlace() {
+        return mDropTargetPlace;
+    }
+
+    private boolean mWidgetEditing;
+
+    /** A Home widget is being edited: the Dock stays, dimmed, as the widgets are the subject. */
+    public void setWidgetEditing(boolean editing) {
+        mView.setAlpha(editing ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
+        if (mWidgetEditing == editing) return;
+        mWidgetEditing = editing;
+        if (mWatch != null) mWatch.onRoomAboveChanged();
+    }
+
+    /**
+     * Whether an icon or a widget is being carried where a hint would stand over the Dock: Remove
+     * and Uninstall are up there, or a widget is on its way to the edit bar's bin.
+     */
+    public boolean isRoomAboveTaken() {
+        return mDropTargetsUp || mWidgetEditing;
     }
 
     /** Runs when {@link #pillsShown} changed. */
@@ -1259,7 +1315,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int peek = handle && draws ? View.VISIBLE
             : !handle && mKeyboardPeek.getVisibility() == View.GONE ? View.GONE : View.INVISIBLE;
         if (mKeyboardPeek.getVisibility() == peek) return;
-        if (peek == View.VISIBLE) mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
+        if (peek == View.VISIBLE) mKeyboardPeek.setInks(partInk(), lampAccent());
         mKeyboardPeek.setVisibility(peek);
     }
 
@@ -2893,7 +2949,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int fullHandle = mFull.handleShown() && !mRaised && !mGoingDown && !mSearchShown ? View.VISIBLE : View.GONE;
         if (mHandle.getVisibility() != fullHandle) {
             // Dressed before it first shows: the scheme's ink now, the look's glass once it has a size.
-            if (fullHandle == View.VISIBLE) mHandle.setPillInk(mHost.ink());
+            if (fullHandle == View.VISIBLE) mHandle.setPillInk(partInk());
             mHandle.setVisibility(fullHandle);
         }
     }
@@ -3294,6 +3350,41 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.tint.refresh();
     }
 
+    /** The ink of the bar's parts that are views of their own and blend nothing. */
+    private int partInk() {
+        return mRetroCase == null ? mHost.ink() : mRetroCase.inkOn(mHost.ink());
+    }
+
+    /** What they light in: the lamp of the equipment the bar is dressed as, else the accent. */
+    private int lampAccent() {
+        return mRetroCase == null ? mHost.accent() : mRetroCase.lampOn(mHost.accent());
+    }
+
+    @Nullable private com.termux.app.chrome.RetroCaseSkin mRetroCase;
+
+    /** The equipment the bar is dressed as while a CRT is on. Not on the Host: the host sets it once. */
+    public void setRetroCase(@NonNull com.termux.app.chrome.RetroCaseSkin skin) {
+        mRetroCase = skin;
+        mView.setRetroCase(skin);
+        if (mTopBar != null) mTopBar.setRetroCase(skin);
+    }
+
+    /** What {@link #setRetroCase} gave put on or took off its case. */
+    public void retroCaseChanged() {
+        mView.retroCaseChanged();
+        if (mTopBar != null) mTopBar.retroCaseChanged();
+        reink();
+        retroCaseTurned();
+    }
+
+    /** The case came to the front of a slide or left it: the parts that blend nothing change over ({@link #partInk}). */
+    public void retroCaseTurned() {
+        mKeyboardPeek.setInks(partInk(), lampAccent());
+        mHandle.setPillInk(partInk());
+        if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
+        if (mDockLine != null) mDockLine.setInk(partInk());
+    }
+
     /**
      * Where the tint correction layer over the glass is read at rest (the page under the bar's;
      * alpha 0 for none). Not on the Host: a source the host sets once, none until then.
@@ -3402,7 +3493,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
         } else {
             // Not laid out yet: its first layout cuts the glass, and it shows in ink until then.
-            mHandle.undressPill(mHost.ink());
+            mHandle.undressPill(partInk());
         }
     }
 
@@ -3419,7 +3510,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
         dressHandle();
-        mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
+        mKeyboardPeek.setInks(partInk(), lampAccent());
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
             if (keyboardHandleShown() && mPeekRides && !mSheetBehind) {
@@ -3803,6 +3894,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mTopBar != null) return;
         // The same Dock, standing in the top spot: its taps run what the Dock's run.
         ControlBarView bar = ControlBarView.topSpot(mView.getContext(), this);
+        bar.setRetroCase(mRetroCase);
         float density = mView.getResources().getDisplayMetrics().density;
         android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, StatusPlacement.topBarHeightPx(mFrontTopDp, density),
@@ -4141,7 +4233,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /**
      * Stands the Dock's line on the Dock's outline at rest while the Dock shows over a Workspace
      * and its palette is shut; tells the listener where it stands, or that none does (the pane
-     * then wears its own bar). The line is made behind the Dock, in its parent, on first need.
+     * then wears its own bar). None stands on a side Dock, which has no top edge along the panes, nor
+     * under the folded tabs, which stand on that edge. The line is made behind the Dock, in its
+     * parent, on first need.
      */
     private void placeDockLine() {
         View dock = mView;
@@ -4174,14 +4268,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return;
         }
         boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
-            && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged();
+            && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged()
+            && !mView.form().isRail() && !mView.foldRowStands();
         TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
             dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() - raiseDownPx() + mView.outlineTopPx()),
             mTitleLineHeightPx, mView.outlineCornerPx());
         boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
         if (place != null) {
             line.setPlace(place);
-            line.setInk(mHost.ink());
+            line.setInk(partInk());
             if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
             line.setTranslationY(place.top + raiseDownPx());
             sizeLine(line, place);

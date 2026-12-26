@@ -282,7 +282,7 @@ public class PaneWallPolicyTest {
         // Workspaces moving, pager idle.
         assertTrue(PaneWallPolicy.pagesAreMoving(true, false));
         assertTrue(PaneWallPolicy.pagesAreMoving(true, true));
-        // Idle, or no wall at all (Terminal Home screen): nothing holds the trail.
+        // Idle, or no wall at all (Terminal first): nothing holds the trail.
         assertFalse(PaneWallPolicy.pagesAreMoving(false, false));
     }
 }

@@ -179,7 +179,7 @@ public final class HelpTopics {
                 R.string.help_topic_places_summary, R.string.help_topic_places_action)
             .steps(R.string.help_topic_places_step1, R.string.help_topic_places_step2)
             .wayBack(R.string.help_topic_places_back)
-            .related("hierarchy", "windows", "workspaces").terms("place", "border_drag")
+            .related("hierarchy", "windows", "workspaces").terms("place")
             .aliases(R.string.help_topic_places_aliases)
             .doc("Learn_The_Launcher.md#home-and-workspaces"));
         b.add(topic("corners", Group.FIND_YOUR_WAY, R.string.help_topic_corners_title,
@@ -259,7 +259,7 @@ public final class HelpTopics {
             .wayBack(R.string.help_topic_mouse_back)
             .related("keys", "touchpad").terms("mouse_mode", "extra_keys")
             .aliases(R.string.help_topic_mouse_aliases)
-            .doc("Touch_Links_And_Clipboard.md#touch-works-like-a-mouse"));
+            .doc("Touch_Links_And_Clipboard.md#trackpad"));
         b.add(topic("find_text", Group.TERMINAL, R.string.help_topic_find_title,
                 R.string.help_topic_find_summary, R.string.help_topic_find_action)
             .steps(R.string.help_topic_find_step1, R.string.help_topic_find_step2)

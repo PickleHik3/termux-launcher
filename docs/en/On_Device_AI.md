@@ -2,7 +2,7 @@
 <!-- asked: how do i run tai commands | the ai process crashed my launcher | local ai models -->
 
 On-device AI runs AI models on the phone itself and serves them to the launcher's own features
-(voice typing, tidy dictation, read aloud, app categories) and to any app or command-line tool that
+(dictation, tidy dictation, read aloud, app categories) and to any app or command-line tool that
 speaks the OpenAI or Ollama API. This page covers the settings, the Model centre and the `tai`
 command. The models themselves are on [On-device AI models](On_Device_AI_Models.md).
 
@@ -36,13 +36,15 @@ nothing more is sent anywhere than the chat's own request.
 ## Models for this phone
 <!-- asked: how do i download models for this phone | the models card never showed up | phone models -->
 
-The **Models for this phone** card shows what fits this phone and downloads it in one go. It
-appears once on the home screen, after the tour or on a later quiet moment; reopen it any time from
-the **Models for this phone** row.
+Setup asks how the Assistant should run. Dictation, Read aloud, Depth effects and sorting apps each ask
+for their own model the first time you use them.
+
+The **Models for this phone** row opens a card that shows what fits this phone and downloads it in
+one go.
 
 - The header names the phone: "Tier 2 · 12 GB · chip · Android 15" (see
   [Device tiers](#device-tiers-and-what-automatic-picks)).
-- Each row is a feature with a tick: **Voice typing**, **Read aloud**, **Assistant and tidy
+- Each row is a feature with a tick: **Dictation**, **Read aloud**, **Assistant and tidy
   dictation** and **Dawn notes integration**, as far as they fit.
 - **Download selected** starts the ticked downloads. **Wi-Fi only** holds them until you are on
   Wi-Fi. **Later** closes the card.
@@ -56,7 +58,7 @@ header repeats the phone's tier line. Three segments sit under it:
 - **Functions**: what each launcher feature uses. See [Functions](#functions).
 - **Installed**: every model on the phone. Each row shows a backend pill (**LiteRT** or **MNN**),
   a "Used by:" line naming the functions it serves, and an overflow menu.
-- **Get models**: the catalogue, grouped under **Assistants**, **Speech**, **Voice output** and
+- **Get models**: the catalogue, grouped under **Assistants**, **Speech**, **Read aloud** and
   **Search**. The import bar sits at the top.
 
 The import bar takes a Hugging Face link: paste it into **Paste a Hugging Face link…** and tap
@@ -77,7 +79,7 @@ The **Functions** segment has one row per launcher feature:
 | Function | What it does |
 | --- | --- |
 | **Default model** | The chat model for the Assistant page, Dawn chat and any program that names no model |
-| **Voice typing** | Turns speech into text for [voice input](Voice_Input.md) |
+| **Dictation** | Turns speech into text for [dictation](Voice_Input.md) |
 | **Tidy dictation** | Cleans up a dictation once you stop |
 | **Read aloud** | Speaks text for [text to speech](Text_To_Speech.md) |
 | **App categories** | Sorts the app drawer into categories |
@@ -92,7 +94,7 @@ Tap a row to open its picker. It has up to six sections:
 - **Get a model**: catalogue models that would serve it, with a **Get** button.
 - **Settings**: extras for that function. **Runs on** chooses **GPU** or **CPU**, with **Answers
   look wrong? Use the CPU** and **Try the GPU again**. Tidy dictation has **Cleanup level**. Read
-  aloud has **Voice** and **Speed**. Voice typing has **Voice typing window**.
+  aloud has **Voice** and **Speed**. Dictation has **Dictation window**.
 
 From the Installed segment, **Use for…** on a model does the same from the other side: it lists the
 functions that model can serve.
@@ -105,7 +107,7 @@ The launcher puts the phone in a tier by its RAM. Swap and "virtual RAM" do not 
 | | Tier 1 (6 GB or less) | Tier 2 (8 to 12 GB) | Tier 3 (16 GB or more) |
 | --- | --- | --- | --- |
 | Default model | none | Gemma 4 E2B | Gemma 4 E4B (E2B when there is no GPU path) |
-| Voice typing | Whisper Base | Whisper Small | Whisper Small |
+| Dictation | Whisper Base | Whisper Small | Whisper Small |
 | Tidy dictation | Raw text | Gemma 4 E2B | Gemma 4 E2B |
 | Read aloud | KittenTTS Nano 0.8 | KittenTTS Nano 0.8 | KittenTTS Nano 0.8 |
 | App categories | Off | Gemma 4 E2B | Gemma 4 E4B |
@@ -158,7 +160,7 @@ The first request loads the model if it is installed and not yet loaded.
 
 **Settings → AI features → On-device AI → Remote model** connects a model on another server, with your own key.
 Functions can then pick it ("Remote · model name"), dictation cleanup included
-([Voice input](Voice_Input.md#cleanup) says when cleanup uses it).
+([Dictation](Voice_Input.md#cleanup) says when cleanup uses it).
 
 - **Server address**: presets for **OpenAI**, **OpenRouter** and **Server on this phone or LAN**.
   Plain `http://` is allowed only for this phone and your own network.
@@ -228,14 +230,14 @@ tai keep-warm [model] [--minutes N] [--auto|--cpu|--gpu]
 tai cancel                         stop the running generation or benchmark
 tai benchmark [model...] [--preset quick|standard] [--cpu|--gpu] [--compare]
 tai benchmark --results | --clear [model] | --skip-wait
-tai transcribe <file.wav>          see Voice input
+tai transcribe <file.wav>          see Dictation
 tai speak [text] | tai speak --stop   see Text to speech
 tai image "prompt" | tai image --stop see On-device AI models
 tai doctor                         check the whole setup
 ```
 
 `tai --help` prints every option. `tai transcribe` is described in
-[Voice input](Voice_Input.md#from-the-terminal-tai-transcribe), `tai speak` in
+[Dictation](Voice_Input.md#from-the-terminal-tai-transcribe), `tai speak` in
 [Text to speech](Text_To_Speech.md#tai-speak), and `tai benchmark` and `tai image` in
 [On-device AI models](On_Device_AI_Models.md#benchmark).
 

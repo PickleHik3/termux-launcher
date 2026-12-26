@@ -574,6 +574,19 @@ public class TerminalActionDispatcherTest {
         }
     }
 
+    /** The Trackpad action answers where it left the mode, and on Home that it did nothing. */
+    @Test
+    public void trackpadSaysWhereItIsLeftAndRefusesOnHome() throws Exception {
+        FakeTerminalHost host = attach();
+        host.trackpad = true;
+        assertTrue(dispatcher.execute("mouse.toggle", new JSONObject()).getBoolean("mouseMode"));
+
+        host.trackpad = null;
+        JSONObject home = dispatcher.execute("mouse.toggle", new JSONObject());
+        assertFalse(home.getBoolean("ok"));
+        assertEquals("not_applicable", home.getString("error"));
+    }
+
     /** With Home in front the desktop declines these; the dispatcher says so instead of acting on a hidden row. */
     @Test
     public void paneAndWorkspaceKeysOnHomeRefuseAsNotApplicable() throws Exception {

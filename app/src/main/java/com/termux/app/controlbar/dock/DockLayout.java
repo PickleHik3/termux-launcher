@@ -120,6 +120,15 @@ public final class DockLayout {
         return false;
     }
 
+    /** Whether a tap on one of its buttons, on any page, does {@code act}; the top bar's count too when {@code top}. */
+    public boolean taps(@NonNull DockAct act, boolean top) {
+        for (DockRow row : mRows)
+            if (top || !row.isTop()) for (int page = 0; page < row.pageCount(); page++)
+                for (DockItem item : row.itemsOf(page))
+                    if (!item.isBlock() && item.button().tap().equals(act)) return true;
+        return false;
+    }
+
     /**
      * This layout as the Dock shows it outside the editor: itself, or for a steady layout the rows
      * shown with the keyboard down standing in both states (a typing row stays hidden). The

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_use_dictation_title">Ditar neste celular?</string>
+    <string name="first_use_dictation_body">Um download de %1$s, uma só vez. Depois, o que você fala fica neste celular.</string>
+    <string name="first_use_dictation_google">Usar o do Google</string>
+    <string name="first_use_dictation_other">Usar o do celular</string>
+    <string name="first_use_dictation_never">O ditado não funciona neste celular.</string>
+    <string name="first_use_read_aloud_title">Ler em voz alta neste celular?</string>
+    <string name="first_use_read_aloud_body">Um download de %1$s, uma só vez. Depois, funciona sem internet.</string>
+    <string name="first_use_sorting_name">Organização de apps</string>
+    <string name="first_use_sorting_download">Privado e grátis. Baixa %1$s uma só vez.</string>
+    <string name="first_use_sorting_key_line">Nada para baixar. Sua lista de apps vai para esse serviço.</string>
+    <string name="first_use_mobile_data">Você está usando dados móveis.</string>
+    <string name="first_use_coming">%1$s: baixando · %2$d%%</string>
+    <string name="first_use_ready">%1$s: tudo pronto</string>
+</resources>

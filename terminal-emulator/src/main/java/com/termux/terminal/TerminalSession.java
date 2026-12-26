@@ -107,6 +107,12 @@ public class TerminalSession extends TerminalOutput {
      */
     private volatile long mLastWriteUptimeMs;
 
+    /** The same without the terminal's own answers to what its programs ask it, such as its size or colours. */
+    private volatile long mLastTypedUptimeMs;
+
+    /** The thread that is feeding output to the emulator now: what it writes meanwhile are answers. */
+    private volatile Thread mAnswering;
+
     /**
      * Whether to show bold text with bright colors.
      */
@@ -294,6 +300,7 @@ public class TerminalSession extends TerminalOutput {
             try {
                 synchronized (mWriteLock) {
                     mLastWriteUptimeMs = android.os.SystemClock.uptimeMillis();
+                    if (mAnswering != Thread.currentThread()) mLastTypedUptimeMs = mLastWriteUptimeMs;
                     mTerminalToProcessIOQueue.write(data, offset, count);
                 }
             } finally {
@@ -308,6 +315,11 @@ public class TerminalSession extends TerminalOutput {
      */
     public long getLastWriteUptimeMs() {
         return mLastWriteUptimeMs;
+    }
+
+    /** {@link #getLastWriteUptimeMs}, but for what the terminal answered its programs by itself. */
+    public long getLastTypedUptimeMs() {
+        return mLastTypedUptimeMs;
     }
 
     /**
@@ -945,7 +957,14 @@ public class TerminalSession extends TerminalOutput {
     /** One {@link #MSG_NEW_INPUT} turn on the main thread. */
     void handleNewInput() {
         mNewInputPending.set(false);
-        if (drainProcessOutputTurn()) {
+        boolean more;
+        mAnswering = Thread.currentThread();
+        try {
+            more = drainProcessOutputTurn();
+        } finally {
+            mAnswering = null;
+        }
+        if (more) {
             // More of the burst is waiting: let the frame clock and input run before the next turn.
             requestNewInputTurn();
         }

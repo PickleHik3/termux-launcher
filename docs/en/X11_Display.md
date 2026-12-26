@@ -61,7 +61,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 ## Every day
 <!-- asked: how do I copy text from a Linux app to my phone | shortcuts go to the Linux app not the launcher | switch windows -->
 
-- **Get to it** like any window: its mark in the Dock, a swipe across windows, or its card in
+- **Get to it** like any window: its mark in the Dock, a swipe on the Dock, or its card in
   Overview. Opening a Linux app or **Display** again brings it in front. **Go to Display** is an
   action like any other: put it on the in-app keyboard as a `tool:wall.display` key, or bind it in
   your keybinds file (`map ctrl+alt+d wall.display`, the leader then `D`); see
@@ -109,9 +109,9 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   the pointer goes where you touch, a touch clicks, a slide drags, two fingers scroll and two
   fingers tapped together right-click. **Trackpad** works as it does on the display, with a
   pointer drawn over the window; a tap then a slide drags.
-- **Mouse mode.** The **Mouse mode** action (a Dock button, the in-app keyboard as a
+- **Touchpad.** The **Trackpad** action (from the command palette, the in-app keyboard as a
   `tool:mouse.toggle` key, or a chord) swaps the keyboard for a touchpad of the same size while
-  the display is showing. Its gestures are a laptop's: a finger moves the pointer and a tap
+  the display is in front. Its gestures are a laptop's: a finger moves the pointer and a tap
   clicks; hold, or tap and touch again, then move, to drag. Two fingers scroll, keep going after a
   fast lift, and pinch to zoom; two fingers tapping together click the right button. Three fingers
   tapping click the middle button, swiping left or right switch windows, and swiping down bring
@@ -119,14 +119,11 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   scrolls with one thumb alone, no second finger needed, and coasts on after a flick the same way
   the two-finger scroll does. The keyboard is never far while the touchpad is up: tap a text
   field on the display and it comes to the front, and the touchpad is back the moment the field
-  lets go. The keyboard key brings it forward by hand, and the mouse key sends it away again
-  without leaving mouse mode. In the terminal the same action makes every touch the mouse
-  for programs that take one: a finger is the left button, two fingers are the wheel, and a fast
-  lift keeps it turning. A program that has not asked for the mouse gets nothing typed at it;
-  two fingers scroll the transcript there instead. The **Mouse mode** button lights while the mode
-  is on; tap it again to switch it off.
+  lets go. The keyboard key brings it forward by hand, and the action sends it away again and
+  keeps the touchpad. With the touchpad up, the action closes it. The **Trackpad** button in the
+  Dock is the [pointer over every pane](Touch_Links_And_Clipboard.md#trackpad), the display included.
 - **Back** puts the keyboard down when the display was the one that raised it: for a text field,
-  or in front of mouse mode's touchpad. With no such keyboard up it goes back inside the app on
+  or in front of the touchpad. With no such keyboard up it goes back inside the app on
   the display instead, the way the button does everywhere else on the phone. A keyboard you opened
   yourself stays where it is.
 - **Stop** from the long-press menu on the display, or close the display window from its window
@@ -173,9 +170,9 @@ Direct, at the pointer in Trackpad.
 A keyboard you opened yourself is yours: it stays until you close it, and taps on the desktop
 never take it away. Only a keyboard that came up for a text field is put away for one.
 
-With mouse mode on, the keyboard and the touchpad share one frame, so the field brings the keyboard
+With the touchpad open, it and the keyboard share one frame, so the field brings the keyboard
 to the front of it and the touchpad waits behind rather than going away. Tap somewhere that is not
-text, or press the mouse key, and the touchpad is back where it was. A tap on the touchpad counts as
+text, or run **Trackpad** again, and the touchpad is back where it was. A tap on the touchpad counts as
 a tap on whatever the pointer is standing on.
 
 Two signals tell the launcher that a text field is under your finger.

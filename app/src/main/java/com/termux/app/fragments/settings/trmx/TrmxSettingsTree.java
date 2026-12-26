@@ -147,6 +147,12 @@ public final class TrmxSettingsTree {
         }
     }
 
+    /** Words people type for a linked page beside its title and summary, old names of it among them, or 0. */
+    @StringRes
+    static int searchWords(@Nullable String page) {
+        return (PAGES + "KeyboardVoicePreferencesFragment").equals(page) ? R.string.help_topic_voice_aliases : 0;
+    }
+
     /** A card row's key: this, then the card's name. */
     public static final String CARD_KEY_PREFIX = "terl_card_";
 

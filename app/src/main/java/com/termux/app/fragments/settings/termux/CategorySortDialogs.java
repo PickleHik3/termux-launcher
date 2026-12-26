@@ -27,6 +27,8 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.trmx.TrmxFreeAssistantFragment;
 import com.termux.app.material.M3;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
@@ -48,6 +50,7 @@ import com.termux.app.launcher.data.LauncherCategorySortPlan;
 import com.termux.app.launcher.data.LauncherCategoryListStore;
 import com.termux.app.launcher.data.LauncherCategorySortPrompt;
 import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.ai.FirstUse;
 import com.termux.shared.interact.ShareUtils;
 
 import java.util.ArrayList;
@@ -108,10 +111,13 @@ final class CategorySortDialogs {
         @NonNull final LauncherCategorySortPlan onDevicePlan;
         /** The tier or the RAM advises against an on-device run: copy row first, with notes. */
         final boolean advisesAgainstOnDevice;
+        /** What the on-device row needs while its model is not on the phone; null when it has one. */
+        @Nullable final FirstUse.Need need;
 
         Preview(@NonNull List<LauncherCategorySortPrompt.AppEntry> apps, int pending,
                 @NonNull LauncherCategorySortPlan plan, @Nullable TaiModelSpec model, @Nullable String unavailable,
-                @NonNull LauncherCategorySortPlan onDevicePlan, boolean advisesAgainstOnDevice) {
+                @NonNull LauncherCategorySortPlan onDevicePlan, boolean advisesAgainstOnDevice,
+                @Nullable FirstUse.Need need) {
             this.apps = apps;
             this.pending = pending;
             this.plan = plan;
@@ -119,6 +125,7 @@ final class CategorySortDialogs {
             this.unavailable = unavailable;
             this.onDevicePlan = onDevicePlan;
             this.advisesAgainstOnDevice = advisesAgainstOnDevice;
+            this.need = need;
         }
     }
 
@@ -145,8 +152,10 @@ final class CategorySortDialogs {
             onDevicePlan = LauncherCategorySortPlan.explicit(choice.onDeviceModel, accelerator,
                 spec != null && TaiTierPolicy.warnsBackground(env, spec.sizeBytes));
         }
-        return new Preview(appEntries(catalogue), pending, plan, specFor(context, onDevicePlan),
-            unavailableReason(context, onDevicePlan), onDevicePlan, choice.advisesAgainstOnDevice);
+        TaiModelSpec model = specFor(context, onDevicePlan);
+        return new Preview(appEntries(catalogue), pending, plan, model,
+            unavailableReason(context, onDevicePlan), onDevicePlan, choice.advisesAgainstOnDevice,
+            onDevicePlan.remote || model != null ? null : FirstUse.need(context, TaiFunction.APP_CATEGORIES));
     }
 
     /**
@@ -270,9 +279,15 @@ final class CategorySortDialogs {
             onDeviceNote = context.getString(R.string.settings_app_drawer_category_sort_on_device_slow)
                 + "\n" + onDeviceNote;
         }
-        // The row's one way forward, when it has one: the Model centre when there is no model to
-        // run. A device that cannot run the model gets none.
-        boolean missingModel = !plan.remote && model == null;
+        // The row's one way forward, when it has one: with no model to run the row downloads the one
+        // this phone sorts with, or shows how far that is; a phone with no such model is sent to the
+        // Model centre. A device that cannot run the model it has gets none.
+        FirstUse.Need need = preview.need;
+        boolean downloads = need != null && need.stand == FirstUse.Stand.ASK;
+        if (downloads) onDeviceSummary = context.getString(R.string.first_use_sorting_download, need.size);
+        else if (need != null && need.stand == FirstUse.Stand.COMING)
+            onDeviceSummary = FirstUse.coming(context, TaiFunction.APP_CATEGORIES, need);
+        boolean missingModel = need != null && need.stand == FirstUse.Stand.NEVER;
         String suggestion = null;
         String link = null;
         Runnable onSuggestion = null;
@@ -289,10 +304,11 @@ final class CategorySortDialogs {
             context.getString(R.string.settings_app_drawer_category_sort_on_device),
             onDeviceSummary,
             onDeviceNote,
-            onDeviceEnabled,
+            onDeviceEnabled || downloads,
             () -> {
                 dialog.dismiss();
-                onDeviceChosen.run();
+                if (downloads) FirstUse.download(context, TaiFunction.APP_CATEGORIES);
+                else onDeviceChosen.run();
             },
             suggestion, link, onSuggestion);
 
@@ -313,6 +329,15 @@ final class CategorySortDialogs {
             });
         if (advises) container.addView(pasteRow);
         container.addView(onDeviceRow);
+        // Nothing on the phone to sort with: a key does it too.
+        if (need != null) {
+            container.addView(buildRow(context, R.drawable.ic_ms_key,
+                context.getString(R.string.flow_ai_key),
+                context.getString(R.string.first_use_sorting_key_line), null, true, () -> {
+                    dialog.dismiss();
+                    openFreeKey(context);
+                }));
+        }
 
         if (onChangeModel != null) {
             container.addView(buildRow(context,
@@ -341,6 +366,14 @@ final class CategorySortDialogs {
             }));
 
         dialog.show();
+    }
+
+    /** The page a free service's key goes in; with one, sorting runs there. */
+    private static void openFreeKey(@NonNull Context context) {
+        Activity activity = activityOf(context);
+        if (activity instanceof SettingsActivity)
+            ((SettingsActivity) activity).openScreen(TrmxFreeAssistantFragment.class,
+                R.string.trmx_free_assistant_title, null);
     }
 
     /**

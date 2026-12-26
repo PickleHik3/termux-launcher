@@ -26,7 +26,7 @@ them.
 Add, move, rename and remove Home pages in [Overview](Panes_Windows_And_Sessions.md#overview): tap
 **+** after the last page, hold a page and drag it, or hold it for its menu.
 
-With **Settings → System → Use Trmx as → Terminal**, Home leaves the stack and its settings are
+With **Settings → System → Use as → Terminal only**, Home leaves the stack and its settings are
 hidden.
 
 ## Lock Home
@@ -50,6 +50,8 @@ off.
   another page. Several apps can be picked at once.
 - **Make a folder**: in edit mode, rest one icon on another. Folders can be carried between Home
   and the Dock.
+- **Remove an icon**: hold it, then drag it onto **Remove**, just above the Dock. The notice that
+  follows brings it back with a tap. **Uninstall** stands beside it for apps you installed.
 - An app you uninstall leaves Home by itself.
 
 **Settings → Home → Icons and labels** holds **Labels**, **Label size**, **Two-line labels**,
@@ -91,11 +93,13 @@ app order without changing your pinned apps.
 <!-- asked: how do I sort apps into categories | on-device AI sorting won't start | sort app categories -->
 
 Well-known apps, and apps whose name says what they are ("VPN", "Bank", "Camera"), are placed for
-you. **Sort apps into categories** is for the rest, and offers two ways:
+you. **Sort apps into categories** is for the rest, and offers these ways:
 
-- **On this device**: a local model sorts your apps, and nothing leaves your phone. It takes a few
-  minutes; keep the phone plugged in. On phones that cannot run the model it says why. See
-  [On-device AI](On_Device_AI.md).
+- **On this device**: a local model sorts your apps, and nothing leaves your phone. The first time, a
+  tap downloads the model. Sorting takes a few minutes; keep the phone plugged in. On phones that
+  cannot run the model it says why. See [On-device AI](On_Device_AI.md).
+- **Use an API key**: a free online service sorts them, with nothing to download. This sends your app
+  list to that service.
 - **Copy a prompt for an AI chat**: copies a prompt with your installed-app list to paste into any
   AI chat, then you paste its answer back. This sends your app list to that service.
 

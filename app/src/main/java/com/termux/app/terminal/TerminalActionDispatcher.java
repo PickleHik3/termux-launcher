@@ -553,8 +553,12 @@ public final class TerminalActionDispatcher {
                     }
                     return ok().put("page", page);
                 }
-                case TOOL_MOUSE_TOGGLE:
-                    return ok().put("mouseMode", host.toggleMouseMode());
+                case TOOL_MOUSE_TOGGLE: {
+                    Boolean on = host.toggleMouseMode();
+                    return on == null
+                        ? error(409, "not_applicable", "Nothing to do: Trackpad works in a Workspace")
+                        : ok().put("mouseMode", on.booleanValue());
+                }
                 case TOOL_PANE_OPEN: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     List<String> command = new java.util.ArrayList<>();

@@ -68,6 +68,8 @@ final class DeckCarry implements DockFolderDeck {
     @NonNull private final ControlBarView mView;
     @NonNull private DeckHost mHost = DeckHost.NONE;
     @NonNull private final Runnable mRefresh;
+    /** What a lifted app's Remove and Uninstall stand above; null for the window's foot. */
+    @Nullable private final LiftOverlay.Place mPlace;
     @Nullable private IconCarry mCarry;
     @Nullable private HomeAppDrop mDrop;
     /** The lifted pin's key ({@link DeckPins#key}), as the deck showed it when it was lifted. */
@@ -86,9 +88,11 @@ final class DeckCarry implements DockFolderDeck {
     @Nullable private String mMemberFolder;
     @Nullable private ItemWriter mWriter;
 
-    DeckCarry(@NonNull ControlBarView view, @NonNull Runnable refresh) {
+    DeckCarry(@NonNull ControlBarView view, @NonNull Runnable refresh,
+              @Nullable LiftOverlay.Place place) {
         mView = view;
         mRefresh = refresh;
+        mPlace = place;
     }
 
     void setHost(@NonNull DeckHost host) {
@@ -335,6 +339,10 @@ final class DeckCarry implements DockFolderDeck {
 
         @Nullable @Override public TerminalDress.Source targetDress() {
             return mHost.dropTargetDress();
+        }
+
+        @Nullable @Override public LiftOverlay.Place targetPlace() {
+            return mPlace;
         }
 
         @Override public void onTarget(@NonNull HomeDropTargets.Target target) {

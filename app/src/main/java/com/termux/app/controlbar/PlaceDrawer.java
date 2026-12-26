@@ -148,6 +148,13 @@ final class PlaceDrawer {
         return label;
     }
 
+    @NonNull private final com.termux.app.chrome.RetroCaseSkin.Shape mKeyShape = this::drawBadgeShape;
+
+    private void drawBadgeShape(@NonNull Canvas canvas, @NonNull Paint paint) {
+        float corner = badgeCornerPx();
+        canvas.drawRoundRect(mBadge, corner, corner, paint);
+    }
+
     /** The badge's corner, px; negative for a pill (the rail's). */
     void setCornerPx(float cornerPx) {
         mCornerPx = cornerPx;
@@ -167,10 +174,14 @@ final class PlaceDrawer {
     void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows, int placeBacking) {
         if (mBadge.isEmpty()) return;
         float corner = badgeCornerPx();
-        mKit.capsule.drawFill(canvas, mBadge, corner, placeBacking);
-        mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
-        canvas.drawRoundRect(mBadge, corner, corner, mFill);
-        mKit.capsule.drawFinish(canvas, mBadge, corner, mKit.ink, CapsuleLook.Role.PLACE);
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        if (plastic == null || !plastic.hides()) {
+            mKit.capsule.drawFill(canvas, mBadge, corner, placeBacking);
+            mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
+            canvas.drawRoundRect(mBadge, corner, corner, mFill);
+            mKit.capsule.drawFinish(canvas, mBadge, corner, mKit.ink, CapsuleLook.Role.PLACE);
+        }
+        if (plastic != null) plastic.drawKey(canvas, mBadge, false, false, mKeyShape);
         float iconSize = dp(BADGE_ICON_DP);
         float x = mBadge.left + dp(8f);
         Drawable icon = rows.home ? mHomeIcon : rows.badgeKind == null ? null : mKindIcons.get(rows.badgeKind);

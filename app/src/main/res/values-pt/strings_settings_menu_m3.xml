@@ -52,7 +52,7 @@
     <string name="settings_keyboard_sub_layout_summary">Teclas extras e documentação</string>
     <string name="settings_keyboard_sub_typing_title">Digitação e resposta</string>
     <string name="settings_keyboard_sub_typing_summary">Precisão do toque, som e prévia das teclas</string>
-    <string name="settings_keyboard_sub_voice_title">Entrada de voz</string>
+    <string name="settings_keyboard_sub_voice_title">Ditado</string>
     <string name="settings_keyboard_sub_voice_summary">Fala e limpeza do ditado</string>
     <string name="settings_keyboard_sub_hardware_title">Teclado físico</string>
     <string name="settings_keyboard_sub_hardware_summary">Visibilidade e atalho de idioma</string>

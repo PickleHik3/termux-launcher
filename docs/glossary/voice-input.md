@@ -1,4 +1,4 @@
-# Glossary: Voice input
+# Glossary: Dictation
 
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
@@ -20,15 +20,17 @@ The fixed, model-free rules that write a dictation starting with a command name 
 whether cleanup is on or off. The panel shows it like a cleanup, and undo takes it back.
 _Avoid_: command cleanup, command rule (the model prompt's old rule)
 
-**Dictate key**:
-`tool:voice.dictate` on the extra-keys row: starts or stops a dictation on any page, with the
-keyboard up, down or not the launcher's.
-
 **Dictation**:
-One stretch of speech-to-text, from the voice key or the Dictate key until it pauses (a second tap,
+One stretch of speech-to-text, from the voice key or the Dictation key until it pauses (a second tap,
 the pill's pause, the silence timeout). What is said collects in the panel as heard; nothing is typed
 while the user speaks.
-_Avoid_: voice typing (the Android recognizer's path), voice session
+The feature, its Settings page and its button carry the same name.
+_Avoid_: voice typing, voice input, voice dictation (the names it had in different places until
+2026-12-25), voice session
+
+**Dictation key** (renamed 2026-12-25 from "Dictate key"):
+`tool:voice.dictate` on the extra-keys row: starts or stops a dictation on any page, with the
+keyboard up, down or not the launcher's.
 
 **Dictation pill** (renamed 2026-11-30 from plain "Pill"; "pill" alone is now only a shape word):
 The dictation card at the top right of the page viewport while a dictation is up: a strip (state,
@@ -67,7 +69,7 @@ _Avoid_: transcript view, preview
 **Pause / resume**:
 Pause stops listening: the phrases still transcribing arrive, then the cleanup runs on its own.
 Resume listens again and carries on the same text; the next pause cleans all of it. The voice key
-and the Dictate key do the same (start, pause, resume).
+and the Dictation key do the same (start, pause, resume).
 _Avoid_: stop (the × is not a stop)
 
 **Undo**:

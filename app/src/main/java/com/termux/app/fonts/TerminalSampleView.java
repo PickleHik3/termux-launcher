@@ -39,25 +39,17 @@ public final class TerminalSampleView extends AppCompatTextView {
         setTypeface(Typeface.MONOSPACE);
     }
 
-    private boolean mStock;
-    private boolean mPlain;
+    private boolean mCode;
 
-    /** Shows the same folder in the shell the edition comes with, or in the Trmx setup's Fish. */
-    public void showStock(boolean stock) {
-        if (stock == mStock) return;
-        mStock = stock;
-        setText(sample());
-    }
-
-    /** Leaves out the line that shows how a font joins code symbols: nothing here is about the font. */
-    public void showPlain() {
-        mPlain = true;
+    /** Shows a stock shell and a few lines of code, where letters, signs and numbers are all judged. */
+    public void showCode() {
+        mCode = true;
         setText(sample());
     }
 
     @NonNull
     private CharSequence sample() {
-        if (mStock) return stockSample();
+        if (mCode) return codeSample();
         int accent = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary);
         int ink = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
         SpannableStringBuilder text = new SpannableStringBuilder();
@@ -67,17 +59,30 @@ public final class TerminalSampleView extends AppCompatTextView {
         add(text, "\uf07b live  \uf07b demos", new ForegroundColorSpan(accent));
         text.append("  \uf001 set.flac\n");
         add(text, "❯", new ForegroundColorSpan(accent));
-        text.append(mPlain ? " " : " a -> b != c ");
+        text.append(" a -> b != c ");
         add(text, " ", new BackgroundColorSpan(ink));
         return NerdFontSpans.span(getContext(), text);
     }
 
     @NonNull
-    private CharSequence stockSample() {
-        SpannableStringBuilder text = new SpannableStringBuilder("~/Music $ ls\ndemos  live  set.flac\n~/Music $ ");
-        add(text, " ", new BackgroundColorSpan(MaterialColors.getColor(this,
-            com.google.android.material.R.attr.colorOnSurface)));
+    private CharSequence codeSample() {
+        int accent = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary);
+        int ink = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
+        SpannableStringBuilder text = new SpannableStringBuilder();
+        prompt(text, accent, "ls");
+        add(text, "app  docs", new ForegroundColorSpan(accent));
+        text.append("  notes.md\n");
+        prompt(text, accent, "cat hi.rs");
+        add(text, "fn", new ForegroundColorSpan(accent));
+        text.append(" hi(n: i32) -> bool {\n  n != 0 && n >= 10\n}\n");
+        prompt(text, accent, "");
+        add(text, " ", new BackgroundColorSpan(ink));
         return text;
+    }
+
+    private static void prompt(@NonNull SpannableStringBuilder text, int accent, @NonNull String command) {
+        add(text, "~/code $ ", new ForegroundColorSpan(accent));
+        if (!command.isEmpty()) text.append(command).append('\n');
     }
 
     private static void add(@NonNull SpannableStringBuilder text, @NonNull String part, @NonNull Object span) {

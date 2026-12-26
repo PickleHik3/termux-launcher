@@ -46,12 +46,6 @@ Dock layout says where it stands; the old `home.az_edge` setting is read once in
 not read again (ADR 0051, 2026-12-10 and 2026-12-11). Code: `AzEngine`, `AzFold`.
 _Avoid_: A-Z strip, alphabet bar (the old whole-row form), side Alphabets row
 
-**Border hold**:
-A finger held still on any of a **pane**'s four edges, the gap between two tiles included, moves the
-user one step that way (the neighbouring pane, or the **Workspace** above or below); holding on
-steps again. A drag that starts on a gap at once still resizes. Always on, with no delay, width or
-haptic settings.
-
 **Display**:
 The X11 Display is a **pane**, held full size in the **Display place** (ADR 0055); there is no
 Display page kind. The Assistant is no pane either: it is the **AI page** (ADR 0043).
@@ -161,9 +155,10 @@ A clearly sideways swipe on a terminal **pane**'s text in a **Workspace**: the r
 that way and the pane focused last in the window that lands takes focus (finger left, the window to the
 right). Clearly sideways means 1.5 times as far across as up or down at the touch slop; it steps on a lift past 64 dp or a flick of 400 dp/s the way it travelled. Nothing past
 the first or last window. The terminal keeps taps, the long press, vertical scrolls, pinches, and every
-drag while it is selecting text, a program tracks the mouse or asked for touch reports, or mouse mode
-is on. Terminals only: a Linux app's pane, the Display and a **Float** keep their own swipes and use
-the **border hold**. A screen reader gets Next window and Previous window on the terminal instead.
+drag while it is selecting text, or a program tracks the mouse or asked for touch reports.
+Terminals only, and an extra: the **control bar** moves between windows over everything, and a
+Linux app's pane, the Display and a **Float** keep their own swipes. A screen reader gets Next window
+and Previous window on the terminal instead.
 Code: `RowSwipePolicy`, `Windows.windowStep`.
 _Avoid_: body swipe, page swipe
 
@@ -229,6 +224,7 @@ A mode of the whole **Workspace**, turned on from the **control bar** or `mouse.
 way or by Esc (ADR 0046): one cursor drawn over every pane, moved by a finger anywhere in the
 Workspace; the pane under it gets clicks, drags and scrolls (Linux apps as pointer events,
 terminals as mouse events), and holding it on a pane's titlebar picks the pane up. The bar, the
-keyboard, the border holds and the gaps stay direct touch; Home stays touch. Off when the launcher
-starts. Per app, Linux apps choose only Touch or Direct. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
-_Avoid_: mouse mode (the retired per-pane toggle), touchpad, Trackpad (as a per-app value)
+keyboard and the gaps stay direct touch; Home stays touch. Off when the launcher
+starts. Per app, Linux apps choose only Touch or Direct. With the Display in front `mouse.toggle`
+opens its touchpad in the keyboard's place instead (`DisplayTouchpad`). Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+_Avoid_: mouse mode (the terminal's own, retired 2026-12-26), touchpad, Trackpad (as a per-app value)

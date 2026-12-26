@@ -19,6 +19,8 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.ai.AiModelDownloads;
+import com.termux.ai.ModelSize;
 import com.termux.ai.TaiDownloadHub;
 import com.termux.ai.TaiPlatformCaps;
 import com.termux.ai.TaiTierPolicy;
@@ -42,7 +44,7 @@ final class AiCardPage implements SetupCardPage {
     private Host mHost;
     private LinearLayout mRoot;
     private TaiTierPolicy.Env mEnv;
-    private AiModelRows.Sizes mSizes;
+    private ModelSize.Of mSizes;
     private List<AiModelRows.Row> mRows = new ArrayList<>();
     private final Set<String> mTicked = new LinkedHashSet<>();
     private boolean mWifiOnly = true;
@@ -109,7 +111,7 @@ final class AiCardPage implements SetupCardPage {
         mUserTicked = false;
         mGeneration++;
         mEnv = sEnvSource.apply(context);
-        mSizes = AiModelDownloads.catalogSizes();
+        mSizes = ModelSize.catalog();
         mWifiOnly = AiModelDownloads.wifiOnly(context);
         mRows = AiModelRows.rows(mEnv, AiModelDownloads.installedIds(context), mSizes);
         mTicked.clear();
@@ -204,13 +206,13 @@ final class AiCardPage implements SetupCardPage {
             e.getValue().setProgress(Math.round(p.fraction() * 1000f));
             TextView of = mOfs.get(e.getKey());
             if (of != null) of.setText(mContext.getString(R.string.setup_ai_row_progress,
-                AiModelRows.formatSize(p.doneBytes), AiModelRows.formatSize(p.totalBytes)));
+                ModelSize.text(p.doneBytes), ModelSize.text(p.totalBytes)));
         }
         if (mFooterView != null) {
             AiModelDownloads.Progress p =
                 AiModelDownloads.progress(snapshots, mQueued, installed, mSizes);
             mFooterView.setText(mContext.getString(R.string.setup_ai_footer_progress,
-                AiModelRows.formatSize(p.doneBytes), AiModelRows.formatSize(p.totalBytes)));
+                ModelSize.text(p.doneBytes), ModelSize.text(p.totalBytes)));
         }
     }
 
@@ -261,7 +263,7 @@ final class AiCardPage implements SetupCardPage {
             AiModelDownloads.Progress p =
                 AiModelDownloads.progress(snapshots, mQueued, installed, mSizes);
             footer.setText(context.getString(R.string.setup_ai_footer_progress,
-                AiModelRows.formatSize(p.doneBytes), AiModelRows.formatSize(p.totalBytes)));
+                ModelSize.text(p.doneBytes), ModelSize.text(p.totalBytes)));
         } else {
             footer.setText(context.getString(R.string.tai_welcome_footer, foot.selectedText,
                 foot.freeText));
@@ -385,7 +387,7 @@ final class AiCardPage implements SetupCardPage {
                 mRowMissing.put(row.id, row.missingIds);
                 TextView of = SetupUi.text(context, 12f, false, SetupUi.onSurfaceVariant(mRoot));
                 of.setText(context.getString(R.string.setup_ai_row_progress,
-                    AiModelRows.formatSize(p.doneBytes), AiModelRows.formatSize(p.totalBytes)));
+                    ModelSize.text(p.doneBytes), ModelSize.text(p.totalBytes)));
                 mOfs.put(row.id, of);
                 words.addView(of, SetupUi.matchWrap(SetupUi.dp(context, 2)));
             }

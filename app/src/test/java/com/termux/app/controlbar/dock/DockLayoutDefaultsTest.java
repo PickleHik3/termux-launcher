@@ -83,7 +83,7 @@ public class DockLayoutDefaultsTest {
         }
     }
 
-    /** Terminal Home screen's set is built apart from the others, so the store takes every later edit only if it is checked apart. */
+    /** Terminal first's set is built apart from the others, so the store takes every later edit only if it is checked apart. */
     @Test
     public void terminalHomeScreensSetIsWithinTheLimitsWhereverStatusStands() {
         for (String at : Arrays.asList(StatusPlacement.TOP, StatusPlacement.DOCK, StatusPlacement.HIDDEN)) {

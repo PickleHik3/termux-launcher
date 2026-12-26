@@ -962,9 +962,21 @@ public final class TrmxGlassWear {
             GlassCorner.apply(getDrawable(), radiusPx);
         }
 
+        /** The equipment this surface is dressed as while a screen effect is on, over its glass. */
+        @Nullable private RetroCaseSkin mCase;
+        private float mCaseCornerPx;
+
+        /** Wears {@code skin}'s plastic over the glass, as far as it has come in, in a corner of {@code radiusPx}. */
+        void setCase(@NonNull RetroCaseSkin skin, float radiusPx) {
+            mCase = skin;
+            mCaseCornerPx = radiusPx;
+        }
+
         @Override
         public void draw(@NonNull Canvas canvas) {
-            if (getDrawable() != null) super.draw(canvas);
+            RetroCaseSkin skin = mCase;
+            if (getDrawable() != null && (skin == null || !skin.hides())) super.draw(canvas);
+            if (skin != null) skin.drawSlab(canvas, getBounds(), mCornerPx >= 0f ? mCornerPx : mCaseCornerPx, mTopPx);
         }
 
         @Override

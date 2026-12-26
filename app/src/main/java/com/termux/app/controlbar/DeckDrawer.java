@@ -195,6 +195,14 @@ final class DeckDrawer {
     }
 
     private void drawPlane(@NonNull Canvas canvas, float l, float t, float r, float b, float radius) {
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
+        if (plastic == null || !plastic.hides()) drawGlassPlane(canvas, l, t, r, b, radius);
+        if (plastic == null) return;
+        mRect.set(l, t, r, b);
+        plastic.drawWell(canvas, mRect, radius);
+    }
+
+    private void drawGlassPlane(@NonNull Canvas canvas, float l, float t, float r, float b, float radius) {
         mPlane.setStyle(Paint.Style.FILL);
         mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * AppDeckLayout.TINT_INK)));
         mRect.set(l, t, r, b);
@@ -471,7 +479,7 @@ final class DeckDrawer {
         }
         // The plain dot while the bead renders, or over a plain icon.
         NotificationDots.centre(ox, oy, ox + d, oy + d, mDotXY);
-        mDot.setColor(mKit.accent);
+        mDot.setColor(mKit.keptAccent());
         canvas.drawCircle(mDotXY[0], mDotXY[1], NotificationDots.radiusPx(d, density), mDot);
     }
 

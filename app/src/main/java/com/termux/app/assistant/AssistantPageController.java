@@ -27,6 +27,9 @@ import com.google.android.material.snackbar.BaseTransientBottomBar;
 import com.google.android.material.snackbar.Snackbar;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 import com.termux.R;
+import com.termux.ai.TaiFunction;
+import com.termux.app.notice.AppNotice;
+import com.termux.ai.FirstUse;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
@@ -39,7 +42,6 @@ import com.termux.app.assistant.mood.MoodEngine;
 import com.termux.app.assistant.mood.MoodRecipes;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
-import com.termux.app.fragments.settings.termux.TaiModelCentreFragment;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -1164,24 +1166,27 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         }
     }
 
+    /** No speech model on the phone: the question Dictation asks everywhere, on the page's notice. */
     private void showSpeechNotice() {
-        composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_speech_title),
-            context.getString(R.string.assistant_speech_body), -1, false,
-            context.getString(R.string.assistant_not_now), () -> {
-                composerNotice = null;
-                updateNotice();
-            },
-            context.getString(R.string.assistant_speech_get), () -> {
-                Intent intent = SettingsActivity.createFragmentIntent(context, TaiModelCentreFragment.class,
-                    R.string.tai_model_centre_title);
-                if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    context.startActivity(intent);
-                } catch (RuntimeException ignored) {
-                }
-                composerNotice = null;
-                updateNotice();
-            }, false);
+        FirstUse.Need need = FirstUse.need(context, TaiFunction.VOICE_TYPING);
+        Runnable close = () -> {
+            composerNotice = null;
+            updateNotice();
+        };
+        if (need.stand == FirstUse.Stand.COMING) {
+            AppNotice.show(context, R.drawable.ic_rl_mic,
+                FirstUse.coming(context, TaiFunction.VOICE_TYPING, need), false);
+            return;
+        }
+        boolean never = need.stand == FirstUse.Stand.NEVER;
+        composerNotice = new AssistantNoticeView.Content(context.getString(never
+                ? R.string.first_use_dictation_never : R.string.first_use_dictation_title),
+            never ? "" : FirstUse.dictationBody(context, need), -1, false,
+            context.getString(R.string.assistant_not_now), close,
+            never ? null : context.getString(R.string.assistant_download), never ? null : () -> {
+                close.run();
+                FirstUse.download(context, TaiFunction.VOICE_TYPING);
+            }, true);
     }
 
     private void hideKeyboard() {

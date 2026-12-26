@@ -46,6 +46,7 @@ public class ControlBarFullScreenTest {
     private int leaveCalls;
     private boolean surface;
     private List<TilingPane> frontPanes = Collections.emptyList();
+    private List<ControlBarFront.FoldTab> foldTabs = Collections.emptyList();
     private Place front = Place.workspace(1);
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
@@ -339,6 +340,132 @@ public class ControlBarFullScreenTest {
             assertEquals(0f, dock.getTranslationY(), 0f);
             assertNull(dock.getClipBounds());
             assertFalse(aside[0] || bar.steppedAside());
+        }
+    }
+
+    /**
+     * Emulator 12-26, the title bar at the bottom: turned sideways the line was drawn over the side
+     * Dock's top, across Android's status icons, and the window's own bar stayed blank.
+     */
+    @Config(qualifiers = "land")
+    @Test public void aSideDockCarriesNoTitleLine() {
+        Runnable settle = dockInItsWindow(800, 360);
+        settle.run();
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals("the window wears its own bar", Collections.singletonList(null), dockLines);
+    }
+
+    /** Emulator 12-26: folded, the tabs stood over the line on the Dock, and the window's own bar stayed blank. */
+    @Test public void theFoldedTabsTakeTheTitleLinesPlaceOnTheDock() {
+        Runnable settle = dockInItsWindow(1080, 2340);
+        settle.run();
+        android.graphics.Rect line = dockLines.get(dockLines.size() - 1);
+        org.junit.Assert.assertNotNull("a Dock under one window carries its line", line);
+
+        foldTabs = java.util.Arrays.asList(
+            new ControlBarFront.FoldTab(1, 1, com.termux.app.tiling.PaneKind.SHELL, "", com.termux.app.terminal.WindowStateMark.NONE, true),
+            new ControlBarFront.FoldTab(2, 2, com.termux.app.tiling.PaneKind.SHELL, "", com.termux.app.terminal.WindowStateMark.NONE));
+        settle.run();
+        assertNull("the window wears its own bar", dockLines.get(dockLines.size() - 1));
+
+        foldTabs = Collections.emptyList();
+        settle.run();
+        assertEquals("unfolded, the line is back", line, dockLines.get(dockLines.size() - 1));
+    }
+
+    /** Where the Dock said a title line stands, in the order told; null for nowhere. */
+    private final List<android.graphics.Rect> dockLines = new java.util.ArrayList<>();
+
+    /** The bar in a window of {@code width} by {@code height}, the title bar at the bottom; run it to settle a change. */
+    @NonNull private Runnable dockInItsWindow(int width, int height) {
+        RelativeLayout host = new RelativeLayout(activity);
+        activity.setContentView(host);
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {});
+        host.addView(bar.view(), layout.firstParams());
+        bar.setTitleLineHeightPx(40);
+        bar.setTitleLineListener((band, corner, atBottom) -> { if (atBottom) dockLines.add(band); });
+        View decor = activity.getWindow().getDecorView();
+        return () -> {
+            bar.onFrontChanged();
+            for (int i = 0; i < 3; i++) {
+                layout.sync();
+                bar.setTitleLine(Collections.<TitleLine.Content>emptyList(), true, true);
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+                lay(decor, width, height);
+            }
+            bar.setTitleLine(Collections.<TitleLine.Content>emptyList(), true, true);
+        };
+    }
+
+    private void railLaid(ControlBarLayout layout, View decor) {
+        bar.onFrontChanged();
+        for (int i = 0; i < 3; i++) {
+            layout.sync();
+            shadowOf(Looper.getMainLooper()).idle();
+            lay(decor, 800, 360);
+            decor.getViewTreeObserver().dispatchOnGlobalLayout();
+        }
+    }
+
+    private static TitleLine.Content plainTitle() {
+        return new TitleLine.Content() {
+            @Override public void drawLine(@androidx.annotation.NonNull android.graphics.Canvas canvas,
+                                           @androidx.annotation.NonNull View on, int bandTopPx, int ink) { }
+            @Override public boolean wantsAttention() { return false; }
+            @Override public void watchLine(@androidx.annotation.Nullable View on) { }
+        };
+    }
+
+    /** Emulator, 12-26: sideways the first capsule stood behind the top bar, and the title line over the second. */
+    @Config(qualifiers = "land")
+    @Test public void aRailsCapsulesStartUnderTheTopBarWithTheTitleLineBesideThem() {
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP,
+            false, false));
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        RelativeLayout host = new RelativeLayout(activity);
+        root.addView(host);
+        android.widget.FrameLayout layer = new android.widget.FrameLayout(activity);
+        root.addView(layer);
+        bar.attachTopBar(layer);
+        bar.setTitleLineHeightPx(40);
+        View stack = new View(activity);
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 0));
+        ControlBarPlacement.RailSide[] side = new ControlBarPlacement.RailSide[1];
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public ControlBarPlacement.RailSide railSide() { return side[0]; }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        bar.view().setId(View.generateViewId());
+        host.addView(bar.foldRowView(), layout.foldRowParams());
+        View decor = activity.getWindow().getDecorView();
+        bar.onFrontChanged();
+        layout.setWorkspaceTopPx(90);
+        // Where the line under the top row stands, across the window.
+        android.graphics.Rect[] line = new android.graphics.Rect[1];
+        bar.setTitleLineListener((band, corner, atBottom) -> { if (!atBottom) line[0] = band; });
+        bar.setTitleLine(java.util.Collections.singletonList(plainTitle()), false, true);
+        bar.followTitleLine(1f, true);
+        for (ControlBarPlacement.RailSide at : ControlBarPlacement.RailSide.values()) {
+            side[0] = at;
+            foldTabs = Collections.emptyList();
+            railLaid(layout, decor);
+            int alone = line[0].width();
+            foldTabs = java.util.Arrays.asList(
+                new ControlBarFront.FoldTab(1, 1, com.termux.app.tiling.PaneKind.SHELL, "~",
+                    com.termux.app.terminal.WindowStateMark.NONE, true),
+                new ControlBarFront.FoldTab(2, 2, com.termux.app.tiling.PaneKind.SHELL, "~",
+                    com.termux.app.terminal.WindowStateMark.NONE));
+            railLaid(layout, decor);
+            View column = bar.foldRowView();
+            assertTrue("a rail in landscape", bar.form().isRail());
+            assertTrue("the capsules stand", column.isShown() && column.getWidth() > 0);
+            assertEquals("level with the windows", 90, column.getTop());
+            if (at == ControlBarPlacement.RailSide.LEFT) assertTrue(line[0] + "", line[0].left >= column.getRight());
+            else assertTrue(line[0] + "", line[0].right <= column.getLeft());
+            assertTrue("one pane has the column's room too", alone > line[0].width());
         }
     }
 
@@ -1692,6 +1819,7 @@ public class ControlBarFullScreenTest {
         @NonNull @Override public List<TilingPane> frontPanes() { return frontPanes; }
         @Nullable @Override public TilingPane frontMainPane() { return null; }
         @Override public long frontFocusedPaneId() { return -1; }
+        @NonNull @Override public List<ControlBarFront.FoldTab> frontFoldTabs() { return foldTabs; }
         @Override public boolean focusPane(long paneId) { return true; }
         @Override public void split() { }
         @Override public void newTerminal() { }

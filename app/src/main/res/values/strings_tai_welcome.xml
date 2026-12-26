@@ -8,7 +8,7 @@
     <!-- 1: tier number, 2: RAM in GB, 3: Android version -->
     <string name="tai_welcome_header_no_chip">Tier %1$d · %2$d GB · Android %3$s</string>
 
-    <string name="tai_welcome_row_voice_title">Voice typing</string>
+    <string name="tai_welcome_row_voice_title">Dictation</string>
     <string name="tai_welcome_row_voice_line">Turns what you say into text, offline.</string>
     <string name="tai_welcome_row_read_aloud_title">Read aloud</string>
     <string name="tai_welcome_row_read_aloud_line">Reads text out loud, offline.</string>
