@@ -203,7 +203,7 @@ android {
     applicationVariants.all { variant ->
         variant.outputs.all { output ->
             def abi = output.getFilter(com.android.build.OutputFile.ABI)
-            // CI passes termux-app_v<versionName>_<edition>_<variant>; local builds keep the variant-buildType name.
+            // CI passes termux-app_v<versionName>_<edition>; local builds keep the variant-buildType name.
             outputFileName = new File("termux-app_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + variant.buildType.name) + "_" + (abi ? abi : "universal") + ".apk")
         }
     }
