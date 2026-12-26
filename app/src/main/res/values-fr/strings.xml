@@ -2447,7 +2447,7 @@
     <string name="settings_keyboard_voice_silence_timeout_title">Arrêter après un silence</string>
     <string name="settings_keyboard_voice_mic_sensitivity_title">Sensibilité du micro</string>
     <string name="settings_keyboard_voice_mic_sensitivity_normal">Normale : ignore les conversations autour</string>
-    <string name="settings_keyboard_voice_mic_sensitivity_high">Élevée : pour une voix douce ; peut entendre d’autres personnes</string>
+    <string name="settings_keyboard_voice_mic_sensitivity_high">Élevée : pour une voix douce ; peut entendre les autres</string>
     <string name="settings_keyboard_voice_silence_timeout_until_tap">Jusqu’à l’appui</string>
     <string name="settings_keyboard_voice_sounds_title">Sons d’écoute</string>
     <string name="settings_keyboard_voice_sounds_summary">Joue un son au début et à la fin de l’écoute.</string>
