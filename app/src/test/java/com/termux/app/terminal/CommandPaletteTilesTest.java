@@ -33,6 +33,14 @@ public class CommandPaletteTilesTest {
         assertEquals(CommandPaletteTiles.TILE_MAX_DP, CommandPaletteTiles.chipWidth(900f, true, true), 0f);
     }
 
+    /** "Send pane to Workspace 3" lost its number, and Russian's move up and move down read alike. */
+    @Test
+    public void anActionsWholeNameFitsItsChip() {
+        float russianMovePaneUp = 263f;
+        assertEquals(2f * CommandPaletteTiles.TILE_PAD_DP + russianMovePaneUp,
+            CommandPaletteTiles.chipWidth(russianMovePaneUp, false, false), 0f);
+    }
+
     @Test
     public void aLabelIsNoWiderThanTheRow() {
         assertEquals(24f + 50f, CommandPaletteTiles.labelWidth(50f, 300f), 0.01f);

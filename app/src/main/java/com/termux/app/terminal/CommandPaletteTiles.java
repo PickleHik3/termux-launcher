@@ -28,9 +28,12 @@ final class CommandPaletteTiles {
     /** The call chip a contact carries at its end, and the gap before it. */
     static final float ACTION_DP = 22f;
     static final float ACTION_GAP_DP = 6f;
-    /** The narrowest and widest a chip is: a short name stays a target, a long one is cut. */
+    /**
+     * The narrowest and widest a chip is: a short name stays a target, and an action's name is whole
+     * in every language, as many differ only in their last word. Past a phone's width a name is cut.
+     */
     static final float TILE_MIN_DP = 64f;
-    static final float TILE_MAX_DP = 184f;
+    static final float TILE_MAX_DP = 320f;
 
     /**
      * A chip's corner, px: concentric with the card the palette is drawn in, whose corner is
