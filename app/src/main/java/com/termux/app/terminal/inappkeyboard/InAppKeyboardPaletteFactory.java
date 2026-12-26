@@ -381,7 +381,7 @@ public final class InAppKeyboardPaletteFactory {
 
         // Glass keeps the Material tiers legible: letters are the most solid chip, function keys
         // let more glass through so they sit one tone lower, and Enter stays a filled accent button.
-        // On a flat colour nothing shows through them: they are solid, in the tones they were given.
+        // On a flat colour they are solid, in the tones they were given, until a key opacity thins them below.
         boolean flat = in.flat;
         int key = ColorUtils.setAlphaComponent(baseKey, flat ? 255 : night ? 150 : 180);
         int action = ColorUtils.setAlphaComponent(base.actionKeyBackground, flat ? 255 : night ? 228 : 236);
@@ -912,7 +912,7 @@ public final class InAppKeyboardPaletteFactory {
         final float density;
         @ColorInt final int glassBase;
         @NonNull final int[] roles;
-        /** Whether the keys lie on a flat colour rather than glass: their caps are solid and unshaded. */
+        /** Whether the keys lie on a flat colour rather than glass: their caps are unshaded, and solid but at a key opacity. */
         final boolean flat;
         private final int mHash;
 
