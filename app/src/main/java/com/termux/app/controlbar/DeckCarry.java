@@ -86,6 +86,8 @@ final class DeckCarry implements DockFolderDeck {
     private boolean mCopied;
     /** The dock folder the carried app was dragged out of, or null for a pin lifted off the deck. */
     @Nullable private String mMemberFolder;
+    /** Filled when that app goes to Home: what puts it back in its folder, for the move's Undo there. */
+    @Nullable private ItemCommand.Restore[] mMemberWayBack;
     @Nullable private ItemWriter mWriter;
 
     DeckCarry(@NonNull ControlBarView view, @NonNull Runnable refresh,
@@ -106,10 +108,7 @@ final class DeckCarry implements DockFolderDeck {
      */
     boolean lift(int index, @NonNull Drawable picture, int sizePx, float dx, float dy, float rawX,
                  float rawY) {
-        IconCarry previous = mCarry;
-        // One carry at a time: one still flying back lands now, one still held goes back.
-        if (previous != null && previous.isEnded()) previous.land();
-        else if (previous != null) end(rawX, rawY, true);
+        endPrevious(rawX, rawY);
         String key = mView.pinnedKey(index);
         if (key == null) return false;
         Context context = mView.getContext();
@@ -161,6 +160,17 @@ final class DeckCarry implements DockFolderDeck {
         carry.move(rawX, rawY);
         HomeAppDrop drop = mDrop;
         mHomeHad = drop != null && drop.follower() != null;
+    }
+
+    /**
+     * One carry at a time: one still held goes back, and its picture lands now. Landing later, it
+     * would clear the carry that has begun since, which nothing could then move or end.
+     */
+    private void endPrevious(float rawX, float rawY) {
+        IconCarry previous = mCarry;
+        if (previous == null) return;
+        if (!previous.isEnded()) end(rawX, rawY, true);
+        previous.land();
     }
 
     /** The lifting finger let go at ({@code rawX}, {@code rawY}), or its stream was cancelled. */
@@ -257,9 +267,7 @@ final class DeckCarry implements DockFolderDeck {
      */
     boolean liftFrequent(int index, @NonNull Drawable picture, int sizePx, float dx, float dy,
                          float rawX, float rawY) {
-        IconCarry previous = mCarry;
-        if (previous != null && previous.isEnded()) previous.land();
-        else if (previous != null) end(rawX, rawY, true);
+        endPrevious(rawX, rawY);
         LauncherAppEntry entry = mView.frequentEntry(index);
         if (entry == null) return false;
         HomeAppDrop drop = new HomeAppDrop(entry.appRef, entry.label == null ? "" : entry.label, picture, sizePx);
@@ -285,6 +293,7 @@ final class DeckCarry implements DockFolderDeck {
 
     private void clear() {
         mMemberFolder = null;
+        mMemberWayBack = null;
         mCopied = false;
         mCarry = null;
         mDrop = null;
@@ -368,7 +377,8 @@ final class DeckCarry implements DockFolderDeck {
             String folder = mMemberFolder;
             AppRef member = mLiftedApp;
             if (folder != null && member != null) {
-                takeOut(folder, member, false);
+                ItemCommand.Restore back = takeOut(folder, member, false);
+                if (mMemberWayBack != null) mMemberWayBack[0] = back;
                 return;
             }
             String lifted = mLifted;
@@ -539,9 +549,10 @@ final class DeckCarry implements DockFolderDeck {
     public boolean liftOut(@NonNull String folderId, @NonNull AppRef app, @NonNull String label,
                            @NonNull Drawable picture, int sizePx, float dx, float dy, float rawX,
                            float rawY) {
-        if (mCarry != null) end(rawX, rawY, true);
+        endPrevious(rawX, rawY);
         Context context = mView.getContext();
-        HomeAppDrop drop = new HomeAppDrop(app, label, picture, sizePx);
+        ItemCommand.Restore[] way = new ItemCommand.Restore[1];
+        HomeAppDrop drop = new HomeAppDrop(app, label, picture, sizePx).fromDock(() -> backInFolder(way[0]));
         // The app's menu went as the popup lifted it. dismissAppMenu would close the folder popup
         // too, and the finger that carries the app is in that popup's window.
         List<HomeDropTargets.Target> targets = LiftDropPolicy.targetsFor(LiftDropPolicy.Item.DOCK_APP,
@@ -552,6 +563,8 @@ final class DeckCarry implements DockFolderDeck {
         mLifted = null;
         mLiftedApp = app;
         mMemberFolder = folderId;
+        mMemberWayBack = way;
+        mView.carryOutOf(folderId);
         mCanceled = false;
         mBackOnDeck = false;
         mHomeHad = false;
@@ -595,16 +608,34 @@ final class DeckCarry implements DockFolderDeck {
 
     /**
      * Takes {@code app} out of dock folder {@code folderId} (put on Home, or onto Remove), offering
-     * it back into the folder at its slot when {@code undo}.
+     * it back into the folder at its slot when {@code undo}. What puts it back, or null when it was
+     * not taken out.
      */
-    private void takeOut(@NonNull String folderId, @NonNull AppRef app, boolean undo) {
+    @Nullable
+    private ItemCommand.Restore takeOut(@NonNull String folderId, @NonNull AppRef app, boolean undo) {
         ItemWriter writer = writer();
         writer.snapshot();
         int member = backend().idOf(memberKey(folderId, app));
-        if (member == 0) return;
+        if (member == 0) return null;
         ItemCommand command = new ItemCommand.Remove(member);
-        done(undo ? writer.commit(command, string(R.string.dock_item_removed))
-            : writer.commitQuiet(command));
+        ItemWriter.Result result = undo ? writer.commit(command, string(R.string.dock_item_removed))
+            : writer.commitQuiet(command);
+        return done(result) ? result.inverse : null;
+    }
+
+    /**
+     * The dock's side of undoing an app's move from a folder to Home: {@code wayBack} ({@link #takeOut})
+     * puts it back in its slot, the folder made again if it dissolved, and what Home is given back
+     * takes it out again. Null when the dock has changed there since.
+     */
+    @Nullable
+    private Runnable backInFolder(@Nullable ItemCommand.Restore wayBack) {
+        if (wayBack == null) return null;
+        ItemWriter writer = writer();
+        ItemWriter.Result result = writer.commitQuiet(wayBack);
+        ItemCommand.Restore inverse = result.inverse;
+        if (!done(result) || inverse == null) return null;
+        return () -> done(writer.commitQuiet(inverse));
     }
 
     // ---- the writer ----------------------------------------------------------------------------------

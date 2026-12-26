@@ -16430,7 +16430,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void closeFolder() {
-            if (mAppShelf != null) mAppShelf.closeFolderPopup();
+            if (mAppShelf != null) mAppShelf.closeFolderWithoutTile();
         }
 
         @Override public void holdFolder(@NonNull String folderId, @NonNull View anchor,
