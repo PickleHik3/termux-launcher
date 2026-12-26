@@ -31,12 +31,8 @@ import com.termux.R;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -301,7 +297,7 @@ public final class TaiRuntimeService extends Service {
                 // and a chat request left waiting behind it would only time out on the client.
                 sendResponse(replyTo, requestId, error(409, "benchmark_running",
                     "A benchmark is running; wait for it to finish or stop it with tai cancel."));
-                deleteBodyFile(bodyFile);
+                TaiIpcText.delete(bodyFile);
                 inFlight.decrementAndGet();
                 return;
             }
@@ -393,7 +389,7 @@ public final class TaiRuntimeService extends Service {
         } catch (Throwable throwable) {
             sendResponse(replyTo, requestId, error(500, "tai_runtime_service_error", message(throwable)));
         } finally {
-            deleteBodyFile(bodyFile);
+            TaiIpcText.delete(bodyFile);
             inFlight.decrementAndGet();
         }
     }
@@ -417,7 +413,7 @@ public final class TaiRuntimeService extends Service {
         } catch (IOException ignored) {
             // The client is gone; nothing is waiting for the answer.
         } finally {
-            deleteBodyFile(bodyFile);
+            TaiIpcText.delete(bodyFile);
             lastActivityMs = System.currentTimeMillis();
             inFlight.decrementAndGet();
             updateForegroundAfterOperation();
@@ -501,7 +497,7 @@ public final class TaiRuntimeService extends Service {
         if (image) imageInFlight.incrementAndGet();
         if (depth) depthInFlight.incrementAndGet();
         try {
-            String payload = body != null ? body : readBodyFile(bodyFile);
+            String payload = body != null ? body : TaiIpcText.read(bodyFile);
             // The deadline runs from here, the start of the load, not from the caller's request.
             trackMomentaryLoad(operation, payload);
             if (TaiRuntimeIpc.OP_UNLOAD_MODEL.equals(operation)) clearMomentaryDeadline();
@@ -535,7 +531,7 @@ public final class TaiRuntimeService extends Service {
             if (speech) ttsInFlight.decrementAndGet();
             if (image) imageInFlight.decrementAndGet();
             if (depth) depthInFlight.decrementAndGet();
-            deleteBodyFile(bodyFile);
+            TaiIpcText.delete(bodyFile);
             // The GPU probe request is work: a process that only ever ran it has nothing else to
             // wait for, and leaves under the same idle rule (see onDestroy).
             if (!isStatusOperation(operation)) lastActivityMs = System.currentTimeMillis();
@@ -1221,11 +1217,30 @@ public final class TaiRuntimeService extends Service {
         manager.createNotificationChannel(channel);
     }
 
+    /** Answers a request. One whose answer cannot be sent is told so: the app waits minutes for a lost one. */
     private void sendResponse(@NonNull Messenger replyTo, @NonNull String requestId, @NonNull JSONObject result) {
+        String resultFile = null;
+        try {
+            Bundle data = responseData(getCacheDir(), requestId, result);
+            resultFile = data.getString(TaiRuntimeIpc.KEY_RESULT_FILE, null);
+            sendOrThrow(replyTo, TaiRuntimeIpc.MSG_RESPONSE, data);
+        } catch (IOException e) {
+            TaiIpcText.delete(resultFile);
+            Bundle data = new Bundle();
+            data.putString(TaiRuntimeIpc.KEY_REQUEST_ID, requestId);
+            data.putString(TaiRuntimeIpc.KEY_RESULT, error(500, "tai_runtime_reply_failed", message(e)).toString());
+            send(replyTo, TaiRuntimeIpc.MSG_RESPONSE, data);
+        }
+    }
+
+    /** The message that carries {@code result} back to the app process. */
+    @NonNull
+    static Bundle responseData(@NonNull File cacheDir, @NonNull String requestId, @NonNull JSONObject result) throws IOException {
         Bundle data = new Bundle();
         data.putString(TaiRuntimeIpc.KEY_REQUEST_ID, requestId);
-        data.putString(TaiRuntimeIpc.KEY_RESULT, result.toString());
-        send(replyTo, TaiRuntimeIpc.MSG_RESPONSE, data);
+        TaiIpcText.put(data, TaiRuntimeIpc.KEY_RESULT, TaiRuntimeIpc.KEY_RESULT_FILE, result.toString(),
+            cacheDir, requestId + "-result.json");
+        return data;
     }
 
     private void sendStreamEvent(@NonNull Messenger replyTo, @NonNull String requestId, @NonNull JSONObject event) throws IOException {
@@ -1262,28 +1277,6 @@ public final class TaiRuntimeService extends Service {
             replyTo.send(message);
         } catch (RemoteException e) {
             throw new IOException(e);
-        }
-    }
-
-    @NonNull
-    private String readBodyFile(@Nullable String path) throws IOException {
-        if (path == null || path.trim().isEmpty()) return "";
-        File file = new File(path);
-        try (InputStream stream = new FileInputStream(file);
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = stream.read(buffer)) != -1) output.write(buffer, 0, read);
-            return output.toString(StandardCharsets.UTF_8.name());
-        }
-    }
-
-    private void deleteBodyFile(@Nullable String path) {
-        if (path == null || path.trim().isEmpty()) return;
-        try {
-            //noinspection ResultOfMethodCallIgnored
-            new File(path).delete();
-        } catch (Exception ignored) {
         }
     }
 
