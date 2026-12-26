@@ -78,6 +78,18 @@ public final class WaylandAppRunner {
         default String key() {
             return null;
         }
+
+        /** The app's catalogue id, set for a launch without a {@link #key} too; null when it has none. */
+        @Nullable
+        default String app() {
+            return key();
+        }
+
+        /** What the app is called. */
+        @Nullable
+        default String name() {
+            return null;
+        }
     }
 
     @Nullable private static WaylandAppRunner sShared;
@@ -561,6 +573,8 @@ public final class WaylandAppRunner {
                 return;
             }
         }
+        String app = launch.app();
+        if (app != null && windowsSurface != null) windowsSurface.appOpening(app, launch.name());
         pending.add(launch);
         main.removeCallbacks(idleStop);
         main.removeCallbacks(startTimeout);
@@ -1108,6 +1122,9 @@ public final class WaylandAppRunner {
     public interface WindowsSurface {
         /** Goes to window {@code id}; false when it is not open there. */
         boolean showWindow(long id);
+
+        /** The user opened {@code app}, called {@code name}: its window comes up in a while. */
+        void appOpening(@NonNull String app, @Nullable String name);
     }
 
     @Nullable private WindowsSurface windowsSurface;

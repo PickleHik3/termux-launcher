@@ -35,6 +35,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.glass.GlassService;
+import com.termux.app.notice.AppNotice;
+import com.termux.app.notice.AppNoticeHostView;
 import com.termux.app.page.PageHost;
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.PaneAttention;
@@ -58,7 +60,7 @@ import com.termux.app.x11.X11AppSettings;
  * afresh and hears the next host the runner starts. When the host dies its windows leave their
  * tiles with a notice; shells are untouched. Main thread only.
  */
-public final class LinuxWindowsController implements WallLinux {
+public final class LinuxWindowsController implements WallLinux, WaylandAppRunner.WindowsSurface {
 
     private static final String LOG_TAG = "TLWayland";
     private static final int MAX_POINTS = ILinuxWindows.MAX_TOUCH_POINTERS;
@@ -67,8 +69,16 @@ public final class LinuxWindowsController implements WallLinux {
 
     /** What the controller asks of the activity: the tiling desktop and its notices. */
     public interface Host {
-        /** Window {@code id} wants a tile, if it has none; {@code goTo}: the user opened it now. */
-        void addWindow(long id, boolean goTo);
+        /** Window {@code id} of app {@code appId} wants a tile, if it has none; {@code goTo}: the user opened it now. */
+        void addWindow(long id, boolean goTo, @Nullable String appId, @Nullable String name);
+        /**
+         * Window {@code id}, whose app the user opened before they went elsewhere: it takes the tile
+         * {@link #addWindow} would give it, and the place in front stays. True when that tile is out
+         * of sight.
+         */
+        boolean addWindowAside(long id, @Nullable String appId, @Nullable String name);
+        /** How many times the place in front has changed. */
+        int moves();
         /** Window {@code id} is gone, and its tile with it. */
         void removeWindow(long id);
         /** Every Linux window is gone (a host met again replays its windows; a dead one has none). */
@@ -173,6 +183,10 @@ public final class LinuxWindowsController implements WallLinux {
         int overPageId;
         int width;
         int height;
+        /** When it opened while the launcher was up (uptime ms); 0 for one that was open before. */
+        long openedAt;
+        /** {@link Host#moves} as it opened with the user there; -1 when it opened out of their sight. */
+        int openedMoves = -1;
         /** A window of its own that no tile shows now: just opened, or its tile is out of sight. */
         boolean inRow;
         /** A tile shows it, in {@link #paneFrame}. */
@@ -625,7 +639,7 @@ public final class LinuxWindowsController implements WallLinux {
         public void onActivationRequest(long id) {
             // An app asked for its window (a second `firefox URL`, a file opened in a running
             // app): the same as opening it again.
-            main.post(() -> showWindow(id));
+            main.post(() -> activationAsked(id));
         }
 
         @Override
@@ -886,8 +900,29 @@ public final class LinuxWindowsController implements WallLinux {
         windowsChanged();
     }
 
+    /** The apps the user opened whose windows are still coming up. */
+    private final LinuxOpenings openings = new LinuxOpenings();
+
+    @Override public void appOpening(@NonNull String app, @Nullable String name) {
+        openings.opened(app, name, host.moves(), SystemClock.uptimeMillis());
+    }
+
+    /**
+     * An app asked for its window. Some ask several times as they start (Firefox): the window was
+     * shown as it opened, and a user who has left it since, or was not there, is not taken back.
+     */
+    private void activationAsked(long id) {
+        Win w = windows.get(id);
+        if (w != null && w.openedAt > 0L && w.openedMoves != host.moves()
+            && LinuxOpenings.isOpening(w.openedAt, SystemClock.uptimeMillis())) {
+            Log.i(LOG_TAG, "Linux window " + id + " asks to come in front as it starts; the user went elsewhere");
+            return;
+        }
+        showWindow(id);
+    }
+
     /** Opening an app that is already open goes to its window; false when it has none here. */
-    public boolean showWindow(long id) {
+    @Override public boolean showWindow(long id) {
         Win w = windows.get(id);
         if (w == null) return false;
         if (w.floating) {
@@ -1071,7 +1106,45 @@ public final class LinuxWindowsController implements WallLinux {
         w.inRow = true;
         windowsChanged();
         Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens" + (replayed ? ", replayed" : ""));
-        host.addWindow(w.id, !replayed);
+        if (replayed) addWindow(w.id, false);
+        else openWindow(w, false);
+    }
+
+    /** {@link Host#addWindow}, saying which app it is. */
+    private void addWindow(long id, boolean goTo) {
+        App app = appOf(id);
+        host.addWindow(id, goTo, app == null ? null : app.appId, app == null ? null : app.label);
+    }
+
+    /** Window {@code w} just opened: the user is taken to it, unless they went elsewhere after opening its app. */
+    private void openWindow(@NonNull Win w, boolean asked) {
+        WaylandAppRunner runner = WaylandAppRunner.shared(context);
+        String app = runner.appFor(w.id);
+        if (app == null) app = runner.appOfProcess(w.clientPid);
+        if (app == null && !asked && openings.any()) {
+            // The runner may hear of the window just after this does: ask again after it.
+            main.post(() -> {
+                if (windows.get(w.id) == w) openWindow(w, true);
+            });
+            return;
+        }
+        w.openedAt = SystemClock.uptimeMillis();
+        if (openings.wentOn(app, host.moves(), w.openedAt)) {
+            App named = appOf(w.id);
+            if (host.addWindowAside(w.id, named == null ? null : named.appId, named == null ? null : named.label)) {
+                attention.set((int) w.id, PaneAttention.Cause.URGENT, true);
+                String name = openings.nameOf(app);
+                AppNotice.undoable(context,
+                    context.getString(R.string.linux_window_opened_title, name == null ? labelOf(w) : name),
+                    context.getString(R.string.linux_window_opened_hint), () -> showWindow(w.id),
+                    AppNoticeHostView.HOLD_LONG_MS, R.drawable.ic_ms_open_in_new);
+                return;
+            }
+        } else {
+            addWindow(w.id, true);
+        }
+        w.openedMoves = host.moves();
+        openings.tookThere(app, w.openedMoves);
     }
 
     /**
@@ -1178,7 +1251,7 @@ public final class LinuxWindowsController implements WallLinux {
                 continue;
             }
             d.inRow = true;
-            host.addWindow(d.id, false);
+            addWindow(d.id, false);
         }
         windowsChanged();
         // A dialog the user was in closes: the window it was over gets the keys back.
@@ -1908,7 +1981,7 @@ public final class LinuxWindowsController implements WallLinux {
         w.paneFrame = null;
         if (focusedIsOwnedBy(id)) focus(0);
         w.inRow = true;
-        host.addWindow(id, false);
+        addWindow(id, false);
         windowsChanged();
     }
 

@@ -849,6 +849,16 @@ public final class X11LinuxAppRunner {
                 // No key: the launch is never matched to a window already open.
                 return newWindow ? null : app.id;
             }
+
+            @Override
+            public String app() {
+                return app.id;
+            }
+
+            @Override
+            public String name() {
+                return app.name;
+            }
         });
         return true;
     }

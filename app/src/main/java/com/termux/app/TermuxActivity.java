@@ -23354,13 +23354,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         wallPagesStore().transform(com.termux.app.wall.WallPages::withoutLinuxWindows);
         mLinuxWindows = new com.termux.app.wayland.LinuxWindowsController(this,
             new com.termux.app.wayland.LinuxWindowsController.Host() {
-                @Override public void addWindow(long id, boolean goTo) {
-                    if (mTilingDesktop == null) return;
-                    com.termux.app.wayland.LinuxWindowsController.App app =
-                        mLinuxWindows == null ? null : mLinuxWindows.appOf(id);
-                    mTilingDesktop.linuxWindowOpened(id, app == null ? null : app.appId,
-                        app == null ? null : app.label, !goTo);
+                @Override public void addWindow(long id, boolean goTo, @Nullable String appId, @Nullable String name) {
+                    if (mTilingDesktop != null) mTilingDesktop.linuxWindowOpened(id, appId, name, !goTo);
                 }
+                @Override public boolean addWindowAside(long id, @Nullable String appId, @Nullable String name) {
+                    return mTilingDesktop != null && mTilingDesktop.linuxWindowOpenedAside(id, appId, name);
+                }
+                @Override public int moves() { return mTilingDesktop == null ? 0 : mTilingDesktop.moves(); }
                 @Override public void removeWindow(long id) {
                     if (mTilingDesktop != null) mTilingDesktop.linuxWindowGone(id);
                 }
@@ -23442,7 +23442,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         mLinuxWindows.setPasteShortcuts(appId -> linuxPasteShortcuts().withShift(appId));
         mPaneWallController.setLinuxWindows(mLinuxWindows);
-        com.termux.app.wayland.WaylandAppRunner.shared(this).setWindowsSurface(mLinuxWindows::showWindow);
+        com.termux.app.wayland.WaylandAppRunner.shared(this).setWindowsSurface(mLinuxWindows);
         mLinuxWindows.start();
     }
 

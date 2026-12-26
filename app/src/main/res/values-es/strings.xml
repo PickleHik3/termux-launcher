@@ -407,6 +407,8 @@
     <string name="linux_window_app">App de Linux</string>
     <string name="linux_window_force_close_title">¿Forzar el cierre de %1$s?</string>
     <string name="linux_window_force_close_hint">No se cerró. Toca para detenerla; se perderá lo que no hayas guardado.</string>
+    <string name="linux_window_opened_title">La app %1$s está abierta</string>
+    <string name="linux_window_opened_hint">Toca para ir a ella</string>
     <string name="settings_x11_start_with_title">Iniciar con</string>
     <string name="settings_x11_start_with_summary">Abre un escritorio o un comando cada vez que se inicia la pantalla.</string>
     <string name="settings_x11_start_with_nothing">Nada</string>

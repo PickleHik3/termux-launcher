@@ -454,6 +454,8 @@
     <string name="linux_window_app">Linux app</string>
     <string name="linux_window_force_close_title">Force close %1$s?</string>
     <string name="linux_window_force_close_hint">It did not close. Tap to stop it; unsaved work is lost.</string>
+    <string name="linux_window_opened_title">%1$s is open</string>
+    <string name="linux_window_opened_hint">Tap to go to it</string>
     <!-- Linux apps › Start with (#166): what opens on the display each time it starts. -->
     <string name="settings_x11_start_with_title">Start with</string>
     <string name="settings_x11_start_with_summary">Open a desktop or a command each time the display starts.</string>

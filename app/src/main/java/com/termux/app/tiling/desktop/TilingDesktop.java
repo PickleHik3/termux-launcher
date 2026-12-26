@@ -2382,6 +2382,28 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
+     * As {@link #linuxWindowOpened}, for a user who went elsewhere after they opened the app: its
+     * pane goes where it would have gone, and the place in front stays. True when it is out of sight.
+     */
+    public boolean linuxWindowOpenedAside(long linuxId, @Nullable String appId, @Nullable String name) {
+        if (mDestroyed || paneOfLinux(linuxId) != TilingStack.NO_PANE) return false;
+        if (!mRelaunch.isEmpty()) {
+            // A saved Workspace's app goes into its saved tile, wherever the user is.
+            linuxWindowOpened(linuxId, appId, name, false);
+            return false;
+        }
+        long id = mStack.openAsWindowAside(PaneSpec.linuxApp(appId == null ? "" : appId, name));
+        mLinux.put(id, linuxId);
+        focusChanged();
+        return !mStack.current().equals(mStack.placeOf(id));
+    }
+
+    /** How many times the place in front has changed ({@link TilingStack#moves}). */
+    public int moves() {
+        return mStack.moves();
+    }
+
+    /**
      * The host's replay ended (or there is no host, so nothing will replay): each running app
      * slots back into its saved pane, a saved pane whose app is no longer running closes, and
      * an app no saved pane takes joins as a new window.
