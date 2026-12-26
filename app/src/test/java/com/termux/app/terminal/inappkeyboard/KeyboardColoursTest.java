@@ -146,6 +146,10 @@ public class KeyboardColoursTest {
         assertTrue("some of it stays at the slider's end: " + bed, bed >= 90 && bed < 200);
         int keys = desk.worn.inputs(20, 1f).keyOpacityPercent;
         assertTrue("its keys keep more: " + keys, keys * 255 / 100 > bed && keys < 100);
+        juloo.keyboard2.Theme.Palette drawn = InAppKeyboardPaletteFactory.createGlass(desk.worn.inputs(20, 1f));
+        int[] caps = {drawn.keyBackground, drawn.spaceBarBackground, drawn.actionKeyBackground,
+            drawn.functionKeyBackground};
+        for (int cap : caps) assertEquals("every key alike", Math.round(2.55f * keys), cap >>> 24, 1);
     }
 
     @Test

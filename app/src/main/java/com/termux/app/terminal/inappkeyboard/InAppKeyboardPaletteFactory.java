@@ -413,6 +413,12 @@ public final class InAppKeyboardPaletteFactory {
             actionOn = drawnChipsOn(ColorUtils.setAlphaComponent(action, alpha), gradientTop,
                 gradientBottom, under);
             function = ColorUtils.setAlphaComponent(function, alpha);
+            if (flat) {
+                // No opacity is set on the view for these: the palette is all that thins them.
+                key = ColorUtils.setAlphaComponent(key, alpha);
+                action = ColorUtils.setAlphaComponent(action, alpha);
+                space = ColorUtils.setAlphaComponent(space, alpha);
+            }
         }
         int label = legibleOnTone(baseLabel, keyOn, tone);
         int subLabel = ensureContrastOnAll(baseSubLabel, keyOn);

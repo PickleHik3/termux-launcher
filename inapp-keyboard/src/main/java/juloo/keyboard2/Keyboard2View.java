@@ -2440,7 +2440,6 @@ public class Keyboard2View extends View
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 
-  /** Draw borders and background of the key. */
   private final RectF _thinRect = new RectF();
 
   /** {@link #drawRaisedKey} in a see-through fill: its three parts beside each other, never one over another. */
@@ -2462,6 +2461,7 @@ public class Keyboard2View extends View
     canvas.drawRoundRect(_tmpRect, r, r, _raisedPaint);
   }
 
+  /** Draw borders and background of the key. */
   void drawKeyFrame(Canvas canvas, float x, float y, float keyW, float keyH,
       Theme.Computed.Key tc, boolean hasBackgroundOverride, int backgroundOverride,
       boolean hasBorderOverride, int borderOverride)
