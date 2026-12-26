@@ -49,19 +49,27 @@ public final class RetroCaseSkin {
         mSeam.setStyle(Paint.Style.STROKE);
     }
 
+    /** A view that chooses its inks ahead of its draws, from {@link #inFront}. */
+    public interface Inked {
+        /** The case in front is another, or none. */
+        void onCaseTurned();
+    }
+
     /** The case worn on a Workspace, null for none; whether that changed it. */
     public boolean setCase(@Nullable RetroCase worn) {
         if (Objects.equals(worn, mCase)) return false;
+        RetroCase before = inFront();
         mCase = worn;
-        redraw();
+        redraw(before);
         return true;
     }
 
     /** How far the stack stands from Home toward a Workspace ({@link WorkspaceGround#share}); per frame of a move. */
     public void setShare(float share) {
         if (share == mShare) return;
+        RetroCase before = inFront();
         mShare = share;
-        if (mCase != null) redraw();
+        if (mCase != null) redraw(before);
     }
 
     /** The case, however far it has come in; null for none. */
@@ -103,16 +111,18 @@ public final class RetroCaseSkin {
         mWearers.add(view);
     }
 
-    private void redraw() {
-        for (View view : mWearers) view.invalidate();
+    private void redraw(@Nullable RetroCase before) {
+        boolean turned = inFront() != before;
+        for (View view : mWearers) {
+            if (turned && view instanceof Inked) ((Inked) view).onCaseTurned();
+            view.invalidate();
+        }
     }
 
-    /** A slab of the case, {@code topPx} cut from its top: what a bar or a card is made of. */
-    public void drawSlab(@NonNull Canvas canvas, @NonNull Rect bounds, float radiusPx, int topPx) {
-        drawSlab(canvas, bounds, radiusPx, topPx, 1f);
-    }
-
-    /** {@link #drawSlab}, {@code solid} of the way to hiding what is under it (the keyboard's, {@link RetroCase#keyboardBed}). */
+    /**
+     * A slab of the case, {@code topPx} cut from its top: what a bar or a card is made of; {@code solid} of the way to
+     * hiding what is under it, 1 but for the keyboard's ({@link RetroCase#keyboardBed}).
+     */
     public void drawSlab(@NonNull Canvas canvas, @NonNull Rect bounds, float radiusPx, int topPx, float solid) {
         RetroCase c = mCase;
         if (c == null || mShare <= 0f) return;

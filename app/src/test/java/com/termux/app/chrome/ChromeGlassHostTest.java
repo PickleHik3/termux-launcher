@@ -73,6 +73,32 @@ public class ChromeGlassHostTest {
     }
 
     /**
+     * Under a CRT the palette's card is plastic as the Dock and the keyboard are; the other sheets keep their glass,
+     * and the keyboard's plastic lets some through where its own Opacity is set.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void underACrtThePaletteIsAPieceOfTheSet() {
+        RetroCaseSkin skin = new RetroCaseSkin(1f);
+        RetroCase worn = RetroCase.of(PaneRetroStyle.CRT, 0xFF1F2023, 0xFFD0BCFF);
+        skin.setCase(worn);
+        mSurfaces.retroCase = skin;
+        mSurfaces.dockedForm = false;
+        View anchor = new View(mContext);
+        Drawable palette = mHost.paletteCard(8f, anchor);
+        skin.setShare(1f);
+        assertEquals(worn.bed, middleOf(palette));
+        assertEquals("the keyboard's", worn.bed, middleOf(mHost.glass(Wearer.DOCKED_KEYBOARD, 8f, anchor)));
+        assertNotEquals("a sheet's glass", worn.bed, middleOf(mHost.glass(Wearer.SHEET, 8f, anchor)));
+        skin.setShare(0f);
+        assertNotEquals("on Home", worn.bed, middleOf(palette));
+        skin.setShare(1f);
+        mSurfaces.trmxLooks.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 0);
+        assertNotEquals("its own Opacity set", worn.bed, middleOf(mHost.glass(Wearer.DOCKED_KEYBOARD, 8f, anchor)));
+        assertEquals("the Dock keeps its own", worn.bed, middleOf(mHost.glass(Wearer.DOCK, 8f, anchor)));
+    }
+
+    /**
      * The Docked sheet runs on behind the keyboard. Where its Opacity is set the keyboard's see-through bed is the
      * plastic there, so the sheet's own gives way as the keyboard covers it; not set, the sheet is whole.
      */

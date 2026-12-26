@@ -45,9 +45,10 @@ Wallpaper tint, as the windows are; Docked, the joined frame is the margin and k
 _Avoid_: bars layer, lower chrome
 
 **Case**:
-The solid plastic the Dock, bars, keyboard and pane frames are made of on a Workspace while a CRT
-effect is on, so the panes read as the screens of a television set (`RetroCase`, painted by
-`RetroCaseSkin`). Its pieces are the slab, the well, the key, the display and the cabinet. _ADR 0074._
+The solid plastic the Dock, bars, keyboard, command palette and pane frames are made of on a
+Workspace while a CRT effect is on, so the panes read as the screens of a television set
+(`RetroCase`, painted by `RetroCaseSkin`). Only the keyboard's lets anything through, and only at an
+Opacity the person set. Its pieces are the slab, the well, the key, the display and the cabinet. _ADR 0074._
 _Avoid_: deck look, bezel, skin (the painter, not the look)
 
 **Content layer**:

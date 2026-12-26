@@ -32,6 +32,8 @@ import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.R;
 import com.termux.app.chrome.GlassTokens;
+import com.termux.app.chrome.RetroCase;
+import com.termux.app.chrome.RetroCaseSkin;
 import com.termux.app.launcher.icon.FocusOutlineRenderer;
 import com.termux.app.launcher.widget.builtin.GlanceReading;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
@@ -57,7 +59,7 @@ import java.util.List;
  * composited glass with {@link InAppKeyboardPaletteFactory#ensureContrast}, because the live
  * wallpaper shows through the blur.
  */
-public final class CommandPaletteView extends View {
+public final class CommandPaletteView extends View implements RetroCaseSkin.Inked {
 
     public interface Callbacks {
         /** A tap landed on the row at {@code index} in the current row list. */
@@ -467,6 +469,81 @@ public final class CommandPaletteView extends View {
         refreshPalette();
     }
 
+    /** The equipment a CRT dresses the chrome as ({@link #setRetroCase}); null where there is none. */
+    @Nullable private RetroCaseSkin mCaseSkin;
+    /** The case the card is a piece of now, as the words are inked for it; null while it is glass. */
+    @Nullable private RetroCase mCase;
+    /** What glows on the case's display, and its quieter words there. */
+    private int mDisplayInk;
+    private int mDisplayMeta;
+    @NonNull private final RectF mKeyRect = new RectF();
+    private float mKeyRadius;
+    /** A key of the case, {@link #mKeyRect} in a corner of {@link #mKeyRadius}. */
+    @NonNull private final RetroCaseSkin.Shape mKeyShape =
+        (canvas, paint) -> canvas.drawRoundRect(mKeyRect, mKeyRadius, mKeyRadius, paint);
+    /** How far the case's display stands in from the card's sides, in line with the chips, and from its foot, dp. */
+    private static final float DISPLAY_SIDE = CommandPaletteTiles.SIDE_PAD_DP;
+    private static final float DISPLAY_FOOT = 8f;
+    private static final float DISPLAY_TOP = 2f;
+    /** How far the words on the display stand in from its ends, dp. */
+    private static final float DISPLAY_PAD = 10f;
+
+    /**
+     * The equipment the card's host lays under it on a Workspace while a CRT is on, for the next
+     * {@link #refreshPalette()}: the query line is then its display and the chips its keys, as the Dock's readings
+     * and the keyboard's keys are ({@link RetroCaseSkin}).
+     */
+    public void setRetroCase(@Nullable RetroCaseSkin skin) {
+        if (skin == mCaseSkin) return;
+        mCaseSkin = skin;
+        if (skin != null) skin.follow(this);
+    }
+
+    /** The case came under the card or left it. Shut, the next opening inks the words. */
+    @Override
+    public void onCaseTurned() {
+        if (mProgress > 0f) refreshPalette();
+    }
+
+    /** The words and fills of the case, over the ones chosen for glass. */
+    private void inkForCase(@NonNull RetroCase worn, double target) {
+        mOnSurface = worn.ink;
+        mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(
+            ColorUtils.blendARGB(worn.ink, worn.key, 0.3f), worn.key, target);
+        mMeta = mOnSurfaceVariant;
+        mPrimary = InAppKeyboardPaletteFactory.ensureContrast(worn.lit, worn.bed, target);
+        mSelectedFill = worn.lit;
+        mSelectedInk = worn.litInk;
+        mSelectedMeta = worn.litInk;
+        mChipFill = worn.well;
+        mDisplayInk = worn.displayInk;
+        mDisplayMeta = InAppKeyboardPaletteFactory.ensureContrast(
+            ColorUtils.blendARGB(worn.displayInk, worn.display, 0.35f), worn.display, target);
+    }
+
+    /** The case's display, from {@code top} to the card's foot: the query's line, and the argument's under it. */
+    private void drawDisplayLines(@NonNull Canvas canvas, @NonNull RetroCaseSkin skin, float top) {
+        float side = dp(DISPLAY_SIDE);
+        float foot = dp(DISPLAY_FOOT);
+        mRect.set(mFrame.left + side, top + dp(DISPLAY_TOP), mFrame.right - side, mFrame.bottom - foot);
+        // Concentric with the card it stands in, no rounder than a pill.
+        float radius = Math.min(dp(FILTER_ROW_H) - foot, mRect.height()) / 2f;
+        skin.drawDisplay(canvas, mRect, Math.min(radius, Math.max(dp(4f), mRadius - foot)));
+    }
+
+    /** Where the query's and the argument's lines start and end, and how far they stand up from the card's foot. */
+    private float lineLeft() {
+        return mFrame.left + dp(mCase != null ? DISPLAY_SIDE + DISPLAY_PAD : ROW_PAD_LEFT);
+    }
+
+    private float lineRight() {
+        return mFrame.right - dp(mCase != null ? DISPLAY_SIDE + DISPLAY_PAD : ROW_PAD_RIGHT);
+    }
+
+    private float lineLift() {
+        return mCase != null ? dp(DISPLAY_FOOT - DISPLAY_TOP) : 0f;
+    }
+
     /** The glass base's alpha over the backdrop, the dock's own tint alpha. */
     static final int DEFAULT_GLASS_ALPHA = 158;
     private int mGlassAlpha = DEFAULT_GLASS_ALPHA;
@@ -528,6 +605,15 @@ public final class CommandPaletteView extends View {
         // The sun and a caution wear the widgets' warm accent, checked like the other inks.
         mWarm = InAppKeyboardPaletteFactory.ensureContrast(
             ContextCompat.getColor(context, R.color.termux_place_display), overGlass, target);
+        RetroCase was = mCase;
+        mCase = mCaseSkin == null || !mOverHostGlass ? null : mCaseSkin.inFront();
+        // The display has less room for the hint: it is fitted again.
+        if ((was == null) != (mCase == null)) mPlaceholderFitWidth = -1f;
+        if (mCase != null) {
+            inkForCase(mCase, target);
+            mWarm = InAppKeyboardPaletteFactory.ensureContrast(
+                ContextCompat.getColor(context, R.color.termux_place_display), mCase.bed, target);
+        }
         mGlanceIconsStale = true;
         invalidate();
     }
@@ -745,6 +831,8 @@ public final class CommandPaletteView extends View {
     public void setOverHostGlass(boolean over) {
         if (mOverHostGlass == over) return;
         mOverHostGlass = over;
+        // The case is under the host's glass alone: the words follow.
+        if (mCaseSkin != null) refreshPalette();
         invalidate();
     }
 
@@ -989,9 +1077,14 @@ public final class CommandPaletteView extends View {
     }
 
     private void drawBody(@NonNull Canvas canvas) {
-        int save = canvas.save();
-        clipToFrame(canvas);
         int alpha = Math.round(255f * mBodyAlpha);
+        RetroCase worn = mCase;
+        RetroCaseSkin skin = worn == null ? null : mCaseSkin;
+        // The case's pieces are drawn whole: with their words they fade as one, while the card opens or shuts.
+        int save = skin != null && alpha < 255
+            ? canvas.saveLayerAlpha(mFrame.left, mFrame.top, mFrame.right, mFrame.bottom, alpha) : canvas.save();
+        if (skin != null) alpha = 255;
+        clipToFrame(canvas);
         // The query line is the system sans.
         TextPaint t = mSans;
 
@@ -999,40 +1092,45 @@ public final class CommandPaletteView extends View {
         // the crumb and result meta right-aligned inside it instead of on a row of their own. The
         // row of chips stands on it, the best match first.
         float filterTop = filterTop();
-        drawHairline(canvas, filterTop, ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26), alpha);
+        if (skin != null) drawDisplayLines(canvas, skin, filterTop);
+        else drawHairline(canvas, filterTop, ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26), alpha);
+        int lineInk = skin != null ? mDisplayInk : mOnSurface;
+        int lineMeta = skin != null ? mDisplayMeta : mMeta;
+        int lineAccent = skin != null ? mDisplayInk : mPrimary;
         t.setTextSize(sp(SIZE_FILTER));
         t.setLetterSpacing(0f);
-        t.setColor(withBodyAlpha(mPrimary, alpha));
-        float promptBaseline = baseline(filterTop, dp(FILTER_ROW_H), t);
-        canvas.drawText("❯", mFrame.left + dp(ROW_PAD_LEFT), promptBaseline, t);
-        float queryStart = mFrame.left + dp(ROW_PAD_LEFT) + t.measureText("❯ ");
+        t.setColor(withBodyAlpha(lineAccent, alpha));
+        float promptBaseline = baseline(filterTop, dp(FILTER_ROW_H) - lineLift(), t);
+        canvas.drawText("❯", lineLeft(), promptBaseline, t);
+        float queryStart = lineLeft() + t.measureText("❯ ");
 
         t.setTextSize(sp(SIZE_META));
-        t.setColor(withBodyAlpha(mMeta, alpha));
+        t.setColor(withBodyAlpha(lineMeta, alpha));
         float metaWidth = t.measureText(mMetaText);
         if (metaWidth > 0f) {
-            // The count reads as a small chip at the line's end.
-            float chipPad = dp(8f);
+            // The count reads as a small chip at the line's end; on a display it is a word like the others.
+            float chipPad = skin == null ? dp(8f) : 0f;
             float chipH = lineHeightOf(t) + dp(6f);
-            float chipRight = mFrame.right - dp(ROW_PAD_RIGHT);
+            float chipRight = lineRight();
             float chipMid = filterTop + dp(FILTER_ROW_H) / 2f;
             mRect.set(chipRight - metaWidth - 2f * chipPad, chipMid - chipH / 2f, chipRight,
                 chipMid + chipH / 2f);
-            mFill.setShader(null);
-            mFill.setColor(withBodyAlpha(mChipTint, alpha));
-            canvas.drawRoundRect(mRect, chipH / 2f, chipH / 2f, mFill);
+            if (skin == null) {
+                mFill.setShader(null);
+                mFill.setColor(withBodyAlpha(mChipTint, alpha));
+                canvas.drawRoundRect(mRect, chipH / 2f, chipH / 2f, mFill);
+            }
             canvas.drawText(mMetaText, mRect.left + chipPad, promptBaseline, t);
             metaWidth += 2f * chipPad;
         } else {
-            canvas.drawText(mMetaText, mFrame.right - dp(ROW_PAD_RIGHT) - metaWidth,
-                promptBaseline, t);
+            canvas.drawText(mMetaText, lineRight() - metaWidth, promptBaseline, t);
         }
-        float queryEnd = mFrame.right - dp(ROW_PAD_RIGHT)
+        float queryEnd = lineRight()
             - (metaWidth > 0f ? metaWidth + dp(8f) : 0f);
 
         if (!mCrumb.isEmpty()) {
             t.setTextSize(sp(SIZE_CRUMB));
-            t.setColor(withBodyAlpha(mOnSurfaceVariant, alpha));
+            t.setColor(withBodyAlpha(skin != null ? mDisplayMeta : mOnSurfaceVariant, alpha));
             String crumb = ellipsize(t, "/ " + mCrumb, (queryEnd - queryStart) * 0.5f);
             float crumbWidth = t.measureText(crumb);
             canvas.drawText(crumb, queryEnd - crumbWidth, promptBaseline, t);
@@ -1047,19 +1145,19 @@ public final class CommandPaletteView extends View {
             // The hint reads from its start, so it shortens at its end; typed text keeps its end.
             t.setTextSize(placeholderTextSize(t, textStart - mFrame.left,
                 metaWidth > 0f ? metaWidth + dp(8f) : 0f));
-            t.setColor(withBodyAlpha(mMeta, alpha));
+            t.setColor(withBodyAlpha(lineMeta, alpha));
             canvas.drawText(ellipsize(t, mQueryPlaceholder, queryEnd - textStart),
                 textStart, promptBaseline, t);
             t.setTextSize(sp(SIZE_FILTER));
         } else {
             t.setTextSize(sp(SIZE_FILTER));
-            t.setColor(withBodyAlpha(mOnSurface, alpha));
+            t.setColor(withBodyAlpha(lineInk, alpha));
             canvas.drawText(ellipsizeStart(t, mQuery, queryEnd - textStart),
                 textStart, promptBaseline, t);
         }
         drawCaret(canvas, showPlaceholder ? queryStart
             : queryStart + Math.min(measureToCursor(t, mQuery), queryEnd - queryStart),
-            promptBaseline, t, alpha);
+            promptBaseline, t, lineAccent, alpha);
 
         if (mGlance != null) drawGlance(canvas, mGlance, mFrame.top, alpha);
         drawList(canvas, listTop(), listBottom(), alpha);
@@ -1081,7 +1179,7 @@ public final class CommandPaletteView extends View {
         float frameWidth = mOpenFrameWidth > 0f ? mOpenFrameWidth : mFrame.width();
         if (frameWidth == mPlaceholderFitWidth && mQueryPlaceholder.equals(mPlaceholderFitText))
             return mPlaceholderSize;
-        float available = frameWidth - lead - dp(ROW_PAD_RIGHT) - trailing;
+        float available = frameWidth - lead - (mFrame.right - lineRight()) - trailing;
         float full = sp(SIZE_FILTER);
         paint.setTextSize(full);
         float natural = paint.measureText(mQueryPlaceholder);
@@ -1253,17 +1351,27 @@ public final class CommandPaletteView extends View {
         int rowAlpha = row.enabled ? alpha : alpha / 2;
         // Concentric with the card the chips stand in.
         float radius = CommandPaletteTiles.tileRadiusPx(mRadius, 0f, tile.height(), dp(1f));
-        mFill.setShader(null);
-        mFill.setColor(withBodyAlpha(focused ? mTileFocusFill : mTileFill, alpha));
-        canvas.drawRoundRect(tile, radius, radius, mFill);
-        mStroke.setColor(withBodyAlpha(focused ? mTileFocusBorder : mTileBorder, alpha));
-        float inset = mStroke.getStrokeWidth() / 2f;
+        RetroCaseSkin skin = mCase == null ? null : mCaseSkin;
+        boolean lit = focused && skin != null;
+        if (skin != null) {
+            mKeyRect.set(tile);
+            mKeyRadius = radius;
+            skin.drawKey(canvas, mKeyRect, focused, false, mKeyShape);
+            // What is printed stands on the key's face, over its foot.
+            tile.offset(0f, skin.printShiftPx(false));
+        } else {
+            mFill.setShader(null);
+            mFill.setColor(withBodyAlpha(focused ? mTileFocusFill : mTileFill, alpha));
+            canvas.drawRoundRect(tile, radius, radius, mFill);
+            mStroke.setColor(withBodyAlpha(focused ? mTileFocusBorder : mTileBorder, alpha));
+            float inset = mStroke.getStrokeWidth() / 2f;
+            mRect.set(tile.left + inset, tile.top + inset, tile.right - inset, tile.bottom - inset);
+            canvas.drawRoundRect(mRect, radius - inset, radius - inset, mStroke);
+        }
         float tileLeft = tile.left;
         float right = tile.right;
         float tileTop = tile.top;
         float tileBottom = tile.bottom;
-        mRect.set(tileLeft + inset, tileTop + inset, right - inset, tileBottom - inset);
-        canvas.drawRoundRect(mRect, radius - inset, radius - inset, mStroke);
 
         float pad = dp(CommandPaletteTiles.TILE_PAD_DP);
         float textLeft = tileLeft + pad;
@@ -1293,12 +1401,12 @@ public final class CommandPaletteView extends View {
         // The name and the chord under it stand as one block in the chip's middle.
         float blockTop = tileTop + (height - nameHeight - detailHeight) / 2f;
         mSans.setTextSize(sp(SIZE_ROW));
-        mSans.setColor(withBodyAlpha(row.enabled ? mOnSurface : mMeta, rowAlpha));
+        mSans.setColor(withBodyAlpha(lit ? mSelectedInk : row.enabled ? mOnSurface : mMeta, rowAlpha));
         canvas.drawText(ellipsize(mSans, row.primary, textRight - textLeft), textLeft,
             baseline(blockTop, nameHeight, mSans), mSans);
         if (!row.detail.isEmpty()) {
             mSans.setTextSize(sp(SIZE_META));
-            mSans.setColor(withBodyAlpha(focused ? mOnSurfaceVariant : mMeta, rowAlpha));
+            mSans.setColor(withBodyAlpha(lit ? mSelectedMeta : focused ? mOnSurfaceVariant : mMeta, rowAlpha));
             canvas.drawText(ellipsize(mSans, row.detail, textRight - textLeft), textLeft,
                 baseline(blockTop + nameHeight, detailHeight, mSans), mSans);
         }
@@ -1374,30 +1482,35 @@ public final class CommandPaletteView extends View {
     }
 
     private void drawArgumentRow(@NonNull Canvas canvas, float top, int alpha) {
-        mFill.setShader(null);
-        mFill.setColor(withBodyAlpha(ColorUtils.setAlphaComponent(mPrimary, 26), alpha));
-        canvas.drawRect(mFrame.left, top, mFrame.right, mFrame.bottom, mFill);
-        drawHairline(canvas, top, ColorUtils.setAlphaComponent(mPrimary, 56), alpha);
+        boolean onDisplay = mCase != null;
+        int accent = onDisplay ? mDisplayInk : mPrimary;
+        if (!onDisplay) {
+            mFill.setShader(null);
+            mFill.setColor(withBodyAlpha(ColorUtils.setAlphaComponent(mPrimary, 26), alpha));
+            canvas.drawRect(mFrame.left, top, mFrame.right, mFrame.bottom, mFill);
+            drawHairline(canvas, top, ColorUtils.setAlphaComponent(mPrimary, 56), alpha);
+        }
 
         mMono.setTextSize(sp(SIZE_FILTER));
         mMono.setLetterSpacing(0f);
-        float argBaseline = baseline(top, dp(ARG_ROW_H), mMono);
-        mMono.setColor(withBodyAlpha(mPrimary, alpha));
-        canvas.drawText(mArgumentPrompt, mFrame.left + dp(ROW_PAD_LEFT), argBaseline, mMono);
-        float valueStart = mFrame.left + dp(ROW_PAD_LEFT) + mMono.measureText(mArgumentPrompt + " ");
+        // As far from the display's foot as the query is from its top.
+        float argBaseline = baseline(top - 2f * lineLift(), dp(ARG_ROW_H), mMono);
+        mMono.setColor(withBodyAlpha(accent, alpha));
+        canvas.drawText(mArgumentPrompt, lineLeft(), argBaseline, mMono);
+        float valueStart = lineLeft() + mMono.measureText(mArgumentPrompt + " ");
         boolean empty = mArgumentValue.isEmpty();
-        mMono.setColor(withBodyAlpha(empty ? mMeta : mOnSurface, alpha));
+        mMono.setColor(withBodyAlpha(onDisplay ? (empty ? mDisplayMeta : mDisplayInk) : empty ? mMeta : mOnSurface, alpha));
         float enterWidth = mMono.measureText("⏎") + dp(8f);
-        float valueWidth = mFrame.right - dp(ROW_PAD_RIGHT) - enterWidth - valueStart;
+        float valueWidth = lineRight() - enterWidth - valueStart;
         canvas.drawText(ellipsizeStart(mMono, empty ? mArgumentPlaceholder : mArgumentValue,
             valueWidth), valueStart, argBaseline, mMono);
         if (!empty) {
             drawCaret(canvas, valueStart
                 + Math.min(measureToCursor(mMono, mArgumentValue), valueWidth), argBaseline, mMono,
-                alpha);
+                accent, alpha);
         }
-        mMono.setColor(withBodyAlpha(mPrimary, alpha));
-        canvas.drawText("⏎", mFrame.right - dp(ROW_PAD_RIGHT) - mMono.measureText("⏎"),
+        mMono.setColor(withBodyAlpha(accent, alpha));
+        canvas.drawText("⏎", lineRight() - mMono.measureText("⏎"),
             argBaseline, mMono);
     }
 
@@ -1668,10 +1781,10 @@ public final class CommandPaletteView extends View {
      * whatever size a shared paint last held (a section header's, a quarter of the query's).
      */
     private void drawCaret(@NonNull Canvas canvas, float caretX, float baseline,
-                           @NonNull Paint line, int alpha) {
+                           @NonNull Paint line, @ColorInt int ink, int alpha) {
         if (!mCaretOn) return;
         mFill.setShader(null);
-        mFill.setColor(withBodyAlpha(mPrimary, alpha));
+        mFill.setColor(withBodyAlpha(ink, alpha));
         canvas.drawRect(caretX + dp(1f), baseline - lineHeightOf(line) * 0.78f,
             caretX + dp(1f) + dp(CARET_W), baseline + dp(2f), mFill);
     }

@@ -861,6 +861,7 @@ public final class TerminalCommandPaletteController
     private void applyGlassSource() {
         CommandPaletteTrmxHost.Material material = trmxMaterial();
         mView.setInkGround(material == null ? null : mTrmxHost.inkGround());
+        mView.setRetroCase(material == null ? null : mTrmxHost.retroCase());
         mView.setGlassBaseSource(material == null ? mKeyboardGlass
             : new CommandPaletteView.GlassBaseSource() {
                 @Override public int glassBaseColor() { return material.tintColor; }

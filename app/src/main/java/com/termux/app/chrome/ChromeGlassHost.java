@@ -80,6 +80,15 @@ public final class ChromeGlassHost {
         return glass(wearer, radiusPx, anchor, false);
     }
 
+    /**
+     * The command palette's card: the sheets' glass, and under a CRT on a Workspace a piece of the same equipment as
+     * the Dock it grows from and the keyboard it is typed on ({@link RetroCaseSkin}).
+     */
+    @Nullable
+    public Drawable paletteCard(float radiusPx, @NonNull View anchor) {
+        return inCase(glass(Wearer.SHEET, radiusPx, anchor, false), radiusPx, anchor, 1f, false);
+    }
+
     /** {@code dressed}, {@code anchor}'s glass, wearing the equipment's plastic over it while a CRT is on. */
     @Nullable
     private Drawable inCase(@Nullable Drawable dressed, float radiusPx, @NonNull View anchor, float solid,

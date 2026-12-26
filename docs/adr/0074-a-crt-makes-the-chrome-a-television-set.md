@@ -50,6 +50,10 @@ for the CRT effects. TFT grid and Starfield keep 0070 whole.
    (`RetroCase#keyboardBed`, `keyboardKey`). A thin Look or Global leaves it solid
    (`TrmxKeyboardLook#plasticPercent`), and the Dock is always solid. In the Docked style the Dock's
    slab runs on behind the keyboard, and gives way to the keyboard's bed as it rises (`GlassFoot`).
+7. **The command palette is a piece of the set** (2026-12-26). It grows out of the Dock and is typed
+   on the keyboard, so over a Workspace it is a slab too: its search line is a display, its chips are
+   keys and the picked one is lit. On Home it is glass, as everything there is. The other sheets
+   (drawer, menus) stay glass: they are not part of what one types on.
 
 ## Considered
 
