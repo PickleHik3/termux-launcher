@@ -113,10 +113,9 @@ final class PracticeView extends FrameLayout {
         ViewCompat.setAccessibilityLiveRegion(mWords, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
         mCard.addView(mWords);
 
-        LinearLayout foot = new LinearLayout(context);
-        foot.setGravity(Gravity.CENTER_VERTICAL);
+        PracticeFoot foot = new PracticeFoot(context);
         mCount = text(13f, quiet);
-        foot.addView(mCount, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        foot.addView(mCount);
         mLeave = button(quiet, listener::onLeave);
         mShow = button(mInk, listener::onShowMe);
         foot.addView(mLeave);
