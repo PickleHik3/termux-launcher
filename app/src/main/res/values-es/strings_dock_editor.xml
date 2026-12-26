@@ -224,6 +224,6 @@
     <string name="dock_board_railed">Pon el teléfono en vertical para editar el Dock.</string>
     <string name="dock_table_widgets_apps">Apps y multimedia</string>
     <string name="dock_table_widgets_system">Sistema e información</string>
-    <string name="dock_sample_song">Título de la canción</string>
+    <string name="dock_sample_song">Una canción</string>
     <string name="dock_sample_artist">Artista</string>
 </resources>
