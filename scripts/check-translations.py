@@ -9,8 +9,8 @@ too. Texts nothing refers to are skipped, as are ones without a word in them ("%
     scripts/check-translations.py --since REF   lists what the changes since REF may have left behind
 
 The list is for reading, not a pass or a fail: English texts whose words changed while a translation
-stayed as it was, and places in the code, the guide and the agents' docs that still say a text's old
-words. Old words of three words or fewer turn up everywhere, so those are looked for only where they are
+stayed as it was, and places in the app's texts, the code, the guide and the agents' docs that still say
+a text's old words. Old words of three words or fewer turn up everywhere, so those are looked for only where they are
 marked as a label (**Skip**, "Skip", `Skip`, Settings › Skip); an unmarked one is yours to find.
 """
 import re
@@ -32,6 +32,7 @@ LANGUAGES = {
 KINDS = ("string", "plurals", "string-array")
 # Where the app's own words are quoted. Not project-docs, docs/adr and docs/research: records keep the words of their day.
 QUOTING = ("docs/en", "docs/agents", "scripts", "*.md", "app/src/main/assets", ":(glob)*/src/main/java/**",
+           ":(glob)*/src/main/res/values/*.xml",
            ":!project-docs", ":!docs/adr", ":!docs/research")
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-.\d]*[a-zA-Z]|%%")
 REFERENCE = re.compile(r"@(?:\w+:)?string/[\w.]+")
@@ -129,7 +130,7 @@ def texts_at(ref, paths):
         for e in root:
             if e.tag in KINDS and e.get("translatable") != "false":
                 words = [text(i) for i in e] if len(e) and e.tag != "string" else [text(e)]
-                out[(e.tag, e.get("name"))] = [re.sub(r"\\(['\"@?])", r"\1", w).strip() for w in words]
+                out[(e.tag, e.get("name"))] = [" ".join(re.sub(r"\\(['\"@?])", r"\1", w).split()) for w in words]
     return out
 
 
@@ -138,9 +139,14 @@ def bare(words):
     return [re.sub(r"[^\w%]+", " ", w).strip().lower() for w in words]
 
 
+def as_written(words):
+    """A pattern for these words in prose, or in a resource file with its escapes."""
+    return re.escape(words).replace("'", r"\\?'").replace('"', r'\\?"').replace(r"\&", "&(?:amp;)?")
+
+
 def old_words_pattern(old):
     """Finds these words where they stand for the text, or None for a text too short to look for."""
-    words = re.escape(old)
+    words = as_written(old)
     if len(old.split()) > 3:
         return re.compile(rf"\b{words}(?!\w)", re.I)
     if not re.search(r"[A-Za-z]{3}", old):
@@ -181,10 +187,14 @@ def left_behind(ref):
     find = {w: p for w in old if (p := old_words_pattern(w))}
     stand = []
     if find:
-        wanted = "|".join(re.escape(w) for w in find)  # one pattern: git takes seconds for many
-        lines = git("grep", "-nIiP", "--untracked", wanted, "--", *QUOTING).split("\n")
-        for path, n, said in (line.split(":", 2) for line in lines if line):
-            stand += [f"  {path}:{n}: {m[0]!r} ({old[w]})" for w, p in find.items() if (m := p.search(said))]
+        wanted = "|".join(as_written(w) for w in find)  # one pattern: git takes seconds for many
+        grep = subprocess.run(["git", "-C", str(ROOT), "grep", "-nIiP", "--untracked", wanted, "--", *QUOTING],
+                              capture_output=True, text=True)
+        if grep.returncode > 1:
+            print(f"wording: could not look for the old words: {grep.stderr.strip()}")
+        for path, n, said in (line.split(":", 2) for line in grep.stdout.split("\n") if line):
+            stand += [f"  {path}:{n}: {m[0]!r} ({old[w]})" for w, p in find.items()
+                      if (m := p.search(said)) and f'name="{old[w]}"' not in said]
     if stand:
         print("wording: these places still say a text's old words", *stand, sep="\n")
 

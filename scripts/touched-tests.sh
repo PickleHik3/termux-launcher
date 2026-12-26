@@ -46,10 +46,12 @@ classes=()
 for f in "${!tests[@]}"; do
     # A class that runs no test itself matches no filter, which fails the run: a helper is left out,
     # and an abstract base stands for the classes that extend it.
-    grep -q '@Test' "$f" || continue
-    runs=("$f")
     if grep -qE '^(public )?abstract class' "$f"; then
         mapfile -t runs < <(grep -rlE --include='*.java' "extends $(basename "$f" .java)\\b" -- */src/test/java || true)
+    elif grep -q '@Test' "$f"; then
+        runs=("$f")
+    else
+        continue
     fi
     for r in "${runs[@]}"; do c="${r#*/src/test/java/}"; c="${c%.java}"; classes+=("${c//\//.}"); done
 done
