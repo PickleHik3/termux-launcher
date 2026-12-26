@@ -25180,6 +25180,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         overview.setDisplayPlaceEdit(mTilingDesktop);
         // The keyboard types into Overview while it is up and hands the keys back as it closes.
         overview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
+        overview.setOnChromeAway(mStatusIcons::barAway);
         // A row the finger rests on is made ready ahead of the go (live window residency).
         final com.termux.app.tiling.desktop.TilingDesktop landingDesktop = mTilingDesktop;
         overview.setLandingListener(place -> {
@@ -25506,6 +25507,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }));
         mControlBar.setRetroCase(mRetro.skin());
+        mControlBar.setBehindStatusBar(mChromeGlass::dockCoat, mStatusIcons::bar);
         mControlBar.setFrequentHost(new FrequentAppsHost());
         mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(() -> controlBarTint(false));

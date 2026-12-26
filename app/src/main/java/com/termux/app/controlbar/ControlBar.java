@@ -923,6 +923,37 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Its readings run until the last of it.
         if (topBarAlpha() == 0f) syncStatusOnScreen();
         if (mTopBarFades != null) mTopBarFades.run();
+        syncBehindStatusBar();
+    }
+
+    @NonNull private java.util.function.IntSupplier mGlassCoat = () -> 0;
+    @Nullable private java.util.function.IntConsumer mBehindStatusBar;
+    /** What the top bar lays over the wallpaper ({@link #recoat}). */
+    private int mTopCoat;
+
+    /**
+     * {@code listener} hears what the top bar lays over the wallpaper while it stands Docked behind Android's status
+     * bar, and 0 while none does; {@code glass} is what the Dock's glass alone lays there.
+     */
+    public void setBehindStatusBar(@NonNull java.util.function.IntSupplier glass,
+                                   @NonNull java.util.function.IntConsumer listener) {
+        mGlassCoat = glass;
+        mBehindStatusBar = listener;
+        recoat();
+    }
+
+    /** The top bar's glass, its tint layer or its plastic may be another: read again, at rest. */
+    private void recoat() {
+        com.termux.app.chrome.RetroCase plastic = mRetroCase == null ? null : mRetroCase.inFront();
+        mTopCoat = plastic != null ? plastic.bed | 0xFF000000 : mTopBar == null ? 0
+            : androidx.core.graphics.ColorUtils.compositeColors(mTopBar.tint(), mGlassCoat.getAsInt());
+        syncBehindStatusBar();
+    }
+
+    /** Midway through its fade the bar is what the icons stand on; per frame of one, allocating nothing. */
+    private void syncBehindStatusBar() {
+        if (mBehindStatusBar == null) return;
+        mBehindStatusBar.accept(mTopBarDocked && topBarAlpha() >= 0.5f ? mTopCoat : 0);
     }
 
     /** Whether a minimised pane's pill is waiting above the bar. */
@@ -3353,6 +3384,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void reink() {
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        recoat();
     }
 
     /** The ink of the bar's parts that are views of their own and blend nothing. */
@@ -3388,6 +3420,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHandle.setPillInk(partInk());
         if (mTitleLine != null && mTopBar != null) mTitleLine.setInk(mTopBar.inkColour());
         if (mDockLine != null) mDockLine.setInk(partInk());
+        recoat();
     }
 
     /**
@@ -3507,6 +3540,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setCornerRadiusPx(radius);
         mFeed.inks.refresh();
         mFeed.tint.refresh();
+        recoat();
         if (mTopBar != null) {
             // The top bar wears Global's Corners as the Dock does.
             mTopBar.setCornerRadiusPx(radius);
@@ -4463,6 +4497,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (docked == mTopBarDocked && side == mTopBarSidePx) return;
         mTopBarDocked = docked;
         mTopBarSidePx = side;
+        syncBehindStatusBar();
         ControlBarView bar = mTopBar;
         if (bar == null) return;
         bar.setFlush(ControlBarPlacement.FlushEdge.ofTopBar(docked));
