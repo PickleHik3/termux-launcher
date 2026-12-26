@@ -144,6 +144,8 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         @NonNull OverviewLook look();
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
+        /** Overview closed with the keys still its own: they go to what stands in front now. */
+        void handKeysBack();
         /** Opens edit mode (#442), Overview having closed. */
         void openEditMode();
         /** The camera's keep-out where Android's cutout reaches {@code cutoutPx} in, by the cutout settings. */
@@ -836,8 +838,11 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         mModel = null;
         view.release();
         com.termux.app.chrome.GlassMotion motion = sheetMotion();
+        boolean heldKeys = view.hasFocus();
         if (view.leave(motion)) mUnder.fadeBack(motion.exitAlphaMs);
         else mUnder.restore();
+        // Left with nobody, the next typed key goes to whatever view Android finds first.
+        if (heldKeys) mHost.handKeysBack();
         if (mOnClaimChanged != null) mOnClaimChanged.run();
     }
 

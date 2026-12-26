@@ -24139,6 +24139,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             String handle = mTermuxService == null ? null : mTermuxService.wakeLockPane();
             return handle == null ? com.termux.app.tiling.TilingStack.NO_PANE : mDesktop.paneOfHandle(handle);
         }
+        @Override public void handKeysBack() {
+            if (mDisplayKeys.holdDisplayKeyboardFocus() || returnFocusToDisplayWindow()) return;
+            returnKeysToTerminal();
+        }
         @Override public void openEditMode() {
             TermuxActivity.this.openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
         }
