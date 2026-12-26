@@ -322,7 +322,7 @@ public class TextSelectionCursorController implements CursorController {
 
             @Override
             public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
-                // The points the handles stand on, so the menu keeps clear of the text as it is drawn.
+                // Measured as the handles' points are, from where the text is drawn (before a picture bends it).
                 int x1 = terminalView.getPointX(Math.min(mSelX1, mSelX2 + 1));
                 int x2 = terminalView.getPointX(Math.max(mSelX1, mSelX2 + 1));
                 int[] span = clampToView(

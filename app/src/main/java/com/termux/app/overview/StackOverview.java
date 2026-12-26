@@ -144,7 +144,7 @@ public final class StackOverview implements OverlayRegistry.Overlay {
         @NonNull OverviewLook look();
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
-        /** Overview closed with the keys still its own: they go to what stands in front now. */
+        /** Overview closed with the keys still its own: they go to the terminal or display in front, if any. */
         void handKeysBack();
         /** Opens edit mode (#442), Overview having closed. */
         void openEditMode();
