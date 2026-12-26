@@ -11,7 +11,7 @@ the key toward them. The port is built into the app as a view, so there is nothi
 your system keyboard in other apps is unchanged.
 
 ## Show, hide or switch it off
-<!-- asked: how do I hide the keyboard? | keyboard will not go away | show hide keyboard -->
+<!-- asked: how do I hide the keyboard? | keyboard will not go away | show hide keyboard | the keyboard stopped coming up when I tap the terminal | how do I turn the keyboard back on -->
 
 - **Tap a terminal** to bring the keyboard up. A text field in a Linux app raises it too, and a
   program can raise and lower it with `launcherctl`.
@@ -21,6 +21,12 @@ your system keyboard in other apps is unchanged.
   it, or pull it up, to bring the keyboard back.
 - Whatever raised the keyboard lowers it: leaving a page puts away the keyboard its search, palette
   or text field raised.
+- **Keyboard on/off** in the [command palette](Command_Palette_And_Actions.md) keeps the keyboard
+  shut until you turn it back on.
+
+**Tapping a terminal no longer brings the keyboard up?** It is switched off. Pull the keyboard's
+edge up from the bottom of the screen, tap that edge, or tap the Dock's **Keyboard** button: each
+turns it back on.
 
 **Settings → Keyboard & input → Keyboard** chooses **Trmx's** (the default), **Your phone's** or
 **None**. On the Display its keys go to the Linux program.
@@ -103,8 +109,9 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
   **Use system default** goes back. With a custom font the space bar's icons keep the bundled
   symbols font.
 
-**Form**, on the card's Layout tab, docks the keyboard along the bottom or lets it float. The split
-keyboard of 1.x is gone.
+The card's Layout tab also holds **Key spacing**, **Key corners** and **Bottom padding**, the room
+under the last row of keys. **Form** docks the keyboard along the bottom or lets it float; a floating
+keyboard has its own **Width** and **Floating height**. The split keyboard of 1.x is gone.
 
 ## Typing and feedback
 <!-- asked: how do I turn off key vibration? | keyboard clicks are driving me crazy | key sound vibrate -->
@@ -120,7 +127,7 @@ keyboard of 1.x is gone.
 - **Android language shortcut**: "Ctrl+Space switches Android keyboard languages. Off sends it to
   the terminal." Off by default.
 
-If your phone's keyboard covers terminal content, try **Settings → Workspace → Clipboard →
+If your phone's keyboard covers terminal content, try **Settings → Workspace → Clipboard & compatibility →
 Keyboard resize workaround**; turn it off if it causes gaps or jumpy resizing.
 
 ## Your own layout

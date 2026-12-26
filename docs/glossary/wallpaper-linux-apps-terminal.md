@@ -163,11 +163,11 @@ _Avoid_: panel, layer, widget (for the Home widgets' glass say "the Widgets surf
 _ADR 0031: no look value is held per kind of page. Every element can still store its own Tint, Grain, Depth, Corners and Rim (`LookGrid`'s per-element cells), though the Dock and Keyboard cards offer only Opacity and Frost._
 
 **Terminal engine**:
-What reads a pane's output and keeps its screen and history: **Standard** (the Java core Termux
-has always had) or **Fast** (libghostty-vt, Ghostty's terminal library, about 20 times quicker at
-reading heavy output). Chosen on Settings › Terminal › Clipboard & compatibility for panes opened after the
-change; offered only in builds that carry the library. A native crash with a Fast pane open turns
-Fast off for new panes until the app is updated. In code a `TerminalContent` behind
+What reads a pane's output and keeps its screen and history: **Termux** (the Java core Termux
+has always had) or **libghostty** (libghostty-vt, Ghostty's terminal library, about 20 times quicker at
+reading heavy output). Chosen on Settings › Workspace › Terminal core for panes opened after the
+change; offered only in builds that carry the library. A native crash with a libghostty pane open turns
+it off for new panes until the app is updated. In code a `TerminalContent` behind
 `TerminalSession.chooseEngine` (ADR 0026); `debug.tl.terminal_core` overrides it for testing.
 _Avoid_: core (in prose), backend, Ghostty mode, renderer (drawing is the same for both)
 

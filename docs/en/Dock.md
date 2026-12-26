@@ -105,11 +105,13 @@ instead, and a tap opens one.
   [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## Status items and the popover
-<!-- asked: how do I see battery time left on the dock | dock weather shows no place selected | dock status popover -->
+<!-- asked: how do I see battery time left on the dock | dock weather shows no place selected | dock status popover | the CPU on my dock is blank or a dash -->
 
 Tap a status item for one popover with a tab per reading, opening on the one you tapped:
 
-- **CPU** and **Memory** show the last minute and end on **More**, which lists the busiest apps.
+- **CPU** and **Memory** show the last minute and end on **More**, which lists the busiest apps. CPU
+  needs Shizuku or root connected (**Settings → System → Permissions & services**); without them it
+  shows a dash.
 - **Battery** estimates the time left.
 - **Weather** shows the next hours. Tap the Weather widget to pick a place when it has none.
 - **Notifications** lists who is waiting.
@@ -119,8 +121,9 @@ it needs; see [Permissions and Shizuku](Shizuku.md). The readings describe the w
 only your shells.
 
 ## Apps
-<!-- asked: how do I remove an app from the dock | pinned app will not open from dock | dock pinned apps | bigger icons in the dock -->
+<!-- asked: how do I remove an app from the dock | pinned app will not open from dock | dock pinned apps | bigger icons in the dock | how do I add an app to the dock | how do I pin an app -->
 
+- **Pin** an app: hold it in the app drawer and tap **Pin**. **Unpin** in the same menu takes it off.
 - **Tap** an app to open it.
 - **Hold** an app for its menu: its notifications, its shortcuts, **Widgets**, **App info**, **Add
   to home**, **Unpin**, **Change icon** and **Uninstall**.
@@ -178,7 +181,8 @@ edit.
 - **New row.** The dashed lines with a **+** over, between and under the rows each make one. Drag an
   item there, or tap the item and then the line. A row left empty goes away, and a Dock that holds all
   the rows it can shows no lines.
-- **Remove.** Drag an item up onto the list. The notice that follows brings it back with a tap.
+- **Remove.** Tap an item, then the bin at the top of its card, or drag the item up onto the list. The
+  notice that follows brings it back with a tap.
 - **Resize.** Tap an item, then drag the bars at its sides, or pull the one at its top edge up to make
   it taller.
 - **Change.** Tap an item for its card. A button has **Tap**, **Swipe up** and **Label**. **Group
