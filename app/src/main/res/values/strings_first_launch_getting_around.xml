@@ -20,7 +20,7 @@
     <string name="fl_around_hold_line">Touch and hold an empty area to change the wallpaper, add widgets or open a floating terminal</string>
     <string name="fl_around_hold_edit_pill">Edit</string>
     <string name="fl_around_hold_float_pill">Float terminal</string>
-    <string name="fl_around_hold_edit_1">Hold an empty spot on Home for Edit, Widgets, Wallpaper, Float terminal and Settings.</string>
+    <string name="fl_around_hold_edit_1">Touch and hold an empty area of Home for Edit, Widgets, Wallpaper, Float terminal and Settings.</string>
     <string name="fl_around_hold_edit_2">Edit: tap anything to change its look or place.</string>
     <string name="fl_around_hold_float_1">Float terminal: a shell in a window over that Home page.</string>
 

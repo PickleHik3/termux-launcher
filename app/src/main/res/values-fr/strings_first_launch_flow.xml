@@ -58,7 +58,7 @@
     <string name="flow_extras_line">Rien de tout cela n’est nécessaire pour commencer. Tout reste dans les Paramètres.</string>
     <string name="flow_extras_none">Aucun</string>
     <string name="flow_extras_sleep">Double appui pour éteindre l’écran</string>
-    <string name="flow_extras_sleep_line">Appuyez deux fois sur une zone vide de l’accueil pour éteindre l’écran.</string>
+    <string name="flow_extras_sleep_line">Appuyez deux fois sur une partie vide de l’accueil pour éteindre l’écran.</string>
     <string name="flow_access_sleep_line">Activez Trmx dans Accessibilité. Cela sert seulement à éteindre l’écran et à ouvrir les notifications.</string>
 
     <string name="flow_review_title">Vérifiez la <i>configuration</i></string>

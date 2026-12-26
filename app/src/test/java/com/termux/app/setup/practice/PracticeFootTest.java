@@ -33,9 +33,10 @@ public final class PracticeFootTest {
     public void theCountTakesALineOfItsOwnBeforeItIsSqueezed() {
         lay(319);
         assertEquals(60, mCount.getWidth());
+        assertTrue(mCount.getTop() > 0);
         assertTrue(mCount.getBottom() <= mLeave.getTop());
         assertEquals(mLeave.getTop(), mShow.getTop());
-        assertEquals(68, mFoot.getHeight());
+        assertEquals(mFoot.getHeight(), mShow.getBottom());
     }
 
     @Test

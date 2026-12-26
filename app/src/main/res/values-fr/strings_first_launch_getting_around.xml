@@ -13,10 +13,10 @@
     <string name="fl_around_keyboard_1">Ranger : appuyez sur la poignée en haut du clavier.</string>
     <string name="fl_around_keyboard_2">Rappeler : tirez vers le haut le bord visible au bas de l’écran.</string>
     <string name="fl_around_hold_title">Personnaliser l’accueil</string>
-    <string name="fl_around_hold_line">Maintenez un endroit vide pour changer le fond d’écran, ajouter des widgets ou ouvrir un terminal flottant</string>
+    <string name="fl_around_hold_line">Maintenez une partie vide pour changer le fond d’écran, ajouter des widgets ou ouvrir un terminal flottant</string>
     <string name="fl_around_hold_edit_pill">Modifier</string>
     <string name="fl_around_hold_float_pill">Terminal flottant</string>
-    <string name="fl_around_hold_edit_1">Maintenez un endroit vide de l’accueil pour Modifier, Widgets, Fond d’écran, Terminal flottant et Paramètres.</string>
+    <string name="fl_around_hold_edit_1">Maintenez une partie vide de l’accueil pour Modifier, Widgets, Fond d’écran, Terminal flottant et Paramètres.</string>
     <string name="fl_around_hold_edit_2">Modifier : appuyez sur n’importe quoi pour changer son aspect ou sa place.</string>
     <string name="fl_around_hold_float_1">Terminal flottant : un shell dans une fenêtre sur cette page d’accueil.</string>
     <string name="fl_around_places_title">Panneaux, fenêtres, Workspaces</string>

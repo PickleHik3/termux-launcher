@@ -14,6 +14,10 @@ import androidx.annotation.NonNull;
  */
 final class PracticeFoot extends ViewGroup {
 
+    /** The air over a count on its own line, so it is not read as one more line of the words above. */
+    private static final float APART_DP = 6f;
+
+    private final int mApart;
     /** The first child stands on a line of its own. */
     private boolean mCountApart;
     /** Every button stands on a line of its own. */
@@ -21,6 +25,7 @@ final class PracticeFoot extends ViewGroup {
 
     PracticeFoot(@NonNull Context context) {
         super(context);
+        mApart = Math.round(APART_DP * context.getResources().getDisplayMetrics().density);
     }
 
     @Override
@@ -46,7 +51,7 @@ final class PracticeFoot extends ViewGroup {
         int first = count == 0 ? 0 : getChildAt(0).getMeasuredHeight();
         int rest = mStacked ? stack : tallest;
         setMeasuredDimension(MeasureSpec.getSize(widthSpec),
-            getPaddingTop() + getPaddingBottom() + (mCountApart ? first + rest : Math.max(first, rest)));
+            getPaddingTop() + getPaddingBottom() + (mCountApart ? mApart + first + rest : Math.max(first, rest)));
     }
 
     @Override
@@ -56,6 +61,7 @@ final class PracticeFoot extends ViewGroup {
         View count = getChildAt(0);
         if (count != null && count.getVisibility() != GONE) {
             int height = count.getMeasuredHeight();
+            if (mCountApart) top += mApart;
             put(count, Gravity.START, start, end, mCountApart ? top : top + (bottom - top - height) / 2);
             if (mCountApart) top += height;
         }

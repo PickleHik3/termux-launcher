@@ -13,10 +13,10 @@
     <string name="fl_around_keyboard_1">Guardar: toca el tirador del borde superior del teclado.</string>
     <string name="fl_around_keyboard_2">Sacar: tira del borde que asoma abajo.</string>
     <string name="fl_around_hold_title">Personalizar Inicio</string>
-    <string name="fl_around_hold_line">Mantén pulsada una zona vacía para cambiar el fondo de pantalla, añadir widgets o abrir una terminal flotante</string>
+    <string name="fl_around_hold_line">Mantén pulsada una parte vacía para cambiar el fondo de pantalla, añadir widgets o abrir una terminal flotante</string>
     <string name="fl_around_hold_edit_pill">Editar</string>
     <string name="fl_around_hold_float_pill">Terminal flotante</string>
-    <string name="fl_around_hold_edit_1">Mantén pulsado un hueco de Inicio para Editar, Widgets, Fondo de pantalla, Terminal flotante y Ajustes.</string>
+    <string name="fl_around_hold_edit_1">Mantén pulsada una parte vacía de Inicio para Editar, Widgets, Fondo de pantalla, Terminal flotante y Ajustes.</string>
     <string name="fl_around_hold_edit_2">Editar: toca cualquier cosa para cambiar su aspecto o su lugar.</string>
     <string name="fl_around_hold_float_1">Terminal flotante: una shell en una ventana sobre esa página de Inicio.</string>
     <string name="fl_around_places_title">Paneles, ventanas, Workspaces</string>

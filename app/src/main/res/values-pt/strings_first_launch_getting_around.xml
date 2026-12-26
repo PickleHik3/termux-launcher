@@ -13,10 +13,10 @@
     <string name="fl_around_keyboard_1">Fechar: toque na alça na borda superior do teclado.</string>
     <string name="fl_around_keyboard_2">Abrir: puxe para cima a borda visível na parte de baixo da tela.</string>
     <string name="fl_around_hold_title">Personalizar o Início</string>
-    <string name="fl_around_hold_line">Segure uma área vazia para trocar o papel de parede, adicionar widgets ou abrir um terminal flutuante</string>
+    <string name="fl_around_hold_line">Segure uma parte vazia para trocar o papel de parede, adicionar widgets ou abrir um terminal flutuante</string>
     <string name="fl_around_hold_edit_pill">Editar</string>
     <string name="fl_around_hold_float_pill">Terminal flutuante</string>
-    <string name="fl_around_hold_edit_1">Segure um ponto vazio do Início para Editar, Widgets, Papel de parede, Terminal flutuante e Configurações.</string>
+    <string name="fl_around_hold_edit_1">Segure uma parte vazia do Início para Editar, Widgets, Papel de parede, Terminal flutuante e Configurações.</string>
     <string name="fl_around_hold_edit_2">Editar: toque em qualquer coisa para mudar a aparência ou o lugar.</string>
     <string name="fl_around_hold_float_1">Terminal flutuante: um shell em uma janela sobre essa página do Início.</string>
     <string name="fl_around_places_title">Painéis, janelas, Workspaces</string>
