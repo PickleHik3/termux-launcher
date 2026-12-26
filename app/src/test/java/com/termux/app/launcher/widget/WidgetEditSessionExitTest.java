@@ -327,6 +327,25 @@ public class WidgetEditSessionExitTest {
         assertTrue("still selected", fixture.pane.widgetEditActive());
     }
 
+    /** The first move can come before the bar is laid out, when its bin answers for nothing yet. */
+    @Test public void aMoveReadBeforeTheBarIsLaidOutDoesNotPutTheBinOnOffer() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        Rect at = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, at.centerX(), at.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_MOVE, at.centerX() + 3, at.centerY(), 20L);
+        fixture.binTop = at.top;
+        fixture.dispatch(MotionEvent.ACTION_MOVE, at.centerX() + 4, at.centerY(), 40L);
+        fixture.dispatch(MotionEvent.ACTION_UP, at.centerX() + 4, at.centerY(), 60L);
+        fixture.idle(0);
+
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+    }
+
     /** A second finger's swipe turns the page while the widget is over the bin. */
     @Test public void aPageTurnedOverTheBinBringsTheWidgetBackWhole() {
         Fixture fixture = new Fixture();

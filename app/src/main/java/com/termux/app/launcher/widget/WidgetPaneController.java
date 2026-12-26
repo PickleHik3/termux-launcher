@@ -4443,7 +4443,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         boolean over = bin != null && bin.isOver(rawX, rawY);
         if (over && !edit.clearOfBin) {
             over = edit.clearOfBin = !bin.isOver(edit.dragStartRawX, edit.dragStartRawY);
-        } else if (bin != null && !over) {
+        } else if (bin != null && !over && HomeIconLift.pastLiftDistance(
+                rawX - edit.dragStartRawX, rawY - edit.dragStartRawY,
+                ViewConfiguration.get(pane.getContext()).getScaledTouchSlop())) {
+            // Not from a finger still where it held: the bar may only be laid out after that move.
             edit.clearOfBin = true;
         }
         if (over == edit.overBin) return over;
