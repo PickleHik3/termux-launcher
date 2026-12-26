@@ -868,7 +868,7 @@
     <string name="folder_already_contains_app">L’appli est déjà dans ce dossier</string>
     <string name="app_drawer_category_suggestions">Suggestions</string>
     <string name="app_drawer_category_recently_added">Ajoutées récemment</string>
-    <string name="app_drawer_category_social">Communication et réseaux sociaux</string>
+    <string name="app_drawer_category_social">Communication et réseaux</string>
     <string name="app_drawer_category_productivity">Travail et études</string>
     <string name="app_drawer_category_ai">IA</string>
     <string name="app_drawer_category_utilities">Utilitaires</string>
@@ -1069,7 +1069,7 @@
     <string name="control_bar_tool_window_menu">Menu de la fenêtre</string>
     <string name="control_bar_tool_mouse_mode">Pavé tactile</string>
     <string name="control_bar_tool_navigation">Navigation</string>
-    <string name="control_bar_tool_search">Recherche</string>
+    <string name="control_bar_tool_search">Chercher</string>
     <string name="control_bar_tool_drawer">Tiroir</string>
     <string name="control_bar_reading_cpu">CPU</string>
     <string name="control_bar_reading_ram">Mémoire</string>
@@ -2385,6 +2385,9 @@
     <string name="tool_desc_terminal_search_scrollback">Recherche du texte dans l’historique de ce panneau et y saute.</string>
     <string name="terminal_scrollback_search_hint">Rechercher du texte</string>
     <string name="terminal_find_yanked">Sélection copiée</string>
+    <string name="terminal_find_hint">rechercher dans l’historique</string>
+    <string name="terminal_rename_hint_window">fenêtre</string>
+    <string name="terminal_rename_hint_pane">panneau</string>
     <string name="terminal_scrollback_search_row">Ligne %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d résultat</item>
@@ -2444,7 +2447,7 @@
     <string name="settings_keyboard_voice_silence_timeout_title">Arrêter après un silence</string>
     <string name="settings_keyboard_voice_mic_sensitivity_title">Sensibilité du micro</string>
     <string name="settings_keyboard_voice_mic_sensitivity_normal">Normale : ignore les conversations autour</string>
-    <string name="settings_keyboard_voice_mic_sensitivity_high">Élevée : pour une voix douce ; peut entendre d’autres personnes</string>
+    <string name="settings_keyboard_voice_mic_sensitivity_high">Élevée : pour une voix douce ; peut entendre les autres</string>
     <string name="settings_keyboard_voice_silence_timeout_until_tap">Jusqu’à l’appui</string>
     <string name="settings_keyboard_voice_sounds_title">Sons d’écoute</string>
     <string name="settings_keyboard_voice_sounds_summary">Joue un son au début et à la fin de l’écoute.</string>
@@ -2618,7 +2621,7 @@
     <string name="termux_fonts_reapply_failed">Impossible d’écrire ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Connexion limitée</string>
     <string name="termux_fonts_metered_message">Cette connexion est limitée et le téléchargement fait %1$s. Continuer quand même ?</string>
-    <string name="termux_fonts_metered_continue">Téléchargement</string>
+    <string name="termux_fonts_metered_continue">Télécharger</string>
     <string name="termux_fonts_manual_title">Contrôle manuel</string>
     <string name="termux_fonts_use_font_ttf_title">Utiliser font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Supprime la configuration de l’appli : le terminal revient à ~/.termux/font.ttf. Les familles installées restent sur le disque.</string>

@@ -22038,7 +22038,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The launcher's own drawer entries (ADR 0008): Terminal goes to the Terminal, Display opens
-     * the bare display. Terminal is pinned to the dock the first time a build with it runs.
+     * the bare display.
      */
     private void installLauncherEntryRunner() {
         mEntryRunnerHook = new com.termux.app.launcher.LauncherAppLauncher.EntryRunner() {
@@ -22066,11 +22066,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         };
         com.termux.app.launcher.LauncherAppLauncher.setEntryRunner(mEntryRunnerHook);
-        if (mPreferences != null) {
-            com.termux.app.launcher.data.TerminalEntryPin.pinOnce(
-                mPreferences.getSharedPreferences(),
-                com.termux.app.launcher.data.LauncherConfigRepository.getInstance(this));
-        }
     }
 
     /**

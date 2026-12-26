@@ -937,7 +937,7 @@
         <item quantity="many">%1$d ПРИЛОЖЕНИЙ</item>
         <item quantity="other">%1$d ПРИЛОЖЕНИЯ</item>
     </plurals>
-    <string name="app_drawer_search_hint">Поиск приложений</string>
+    <string name="app_drawer_search_hint">Поиск</string>
     <string name="app_drawer_search_folded_hint">Поиск</string>
     <string name="app_drawer_section_switch_selected">%1$s, выбрано</string>
     <plurals name="app_drawer_search_result_count">
@@ -2416,6 +2416,9 @@
     <string name="tool_desc_terminal_search_scrollback">Находит текст в истории панели и переходит к совпадению.</string>
     <string name="terminal_scrollback_search_hint">Поиск текста</string>
     <string name="terminal_find_yanked">Выделение скопировано</string>
+    <string name="terminal_find_hint">поиск в истории</string>
+    <string name="terminal_rename_hint_window">окно</string>
+    <string name="terminal_rename_hint_pane">панель</string>
     <string name="terminal_scrollback_search_row">Строка %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d совпадение</item>
@@ -2652,7 +2655,7 @@
     <string name="termux_fonts_reapply_failed">Не удалось записать ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Лимитное подключение</string>
     <string name="termux_fonts_metered_message">Подключение лимитное, а скачать нужно %1$s. Всё равно продолжить?</string>
-    <string name="termux_fonts_metered_continue">Скачивание</string>
+    <string name="termux_fonts_metered_continue">Скачать</string>
     <string name="termux_fonts_manual_title">Ручное управление</string>
     <string name="termux_fonts_use_font_ttf_title">Использовать font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Удаляет настройку приложения, и терминал возвращается к ~/.termux/font.ttf. Установленные шрифты остаются на диске.</string>
@@ -2987,7 +2990,7 @@
     <string name="process_limit_fixed_body">Android больше не останавливает их из-за числа программ.</string>
     <string name="process_limit_failed_body">Ограничение ещё действует; в руководстве есть другие способы его снять.</string>
     <string name="process_limit_action_fix">Исправить</string>
-    <string name="process_limit_action_how_to_fix">Как исправить</string>
+    <string name="process_limit_action_how_to_fix">Решение</string>
     <string name="process_limit_action_diagnostics">Диагностика</string>
     <string name="process_limit_action_dismiss">Закрыть</string>
     <string name="process_limit_action_undo">Отменить</string>

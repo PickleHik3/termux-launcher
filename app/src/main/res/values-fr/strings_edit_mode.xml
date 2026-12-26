@@ -173,7 +173,7 @@
     <string name="edit_mode_effect">Effet d’écran</string>
     <string name="edit_mode_font_size">Taille de police du terminal</string>
     <string name="edit_mode_colour_scheme">Couleurs du terminal</string>
-    <string name="edit_mode_scheme_wallpaper">Couleurs du fond d’écran</string>
+    <string name="edit_mode_scheme_wallpaper">Fond d’écran</string>
     <string name="edit_mode_scheme_own">Les vôtres</string>
     <string name="edit_mode_cursor">Curseur</string>
     <string name="edit_mode_cursor_block">Bloc</string>

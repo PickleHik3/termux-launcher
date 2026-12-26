@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Dock's buttons (ADR 0051): what a screen reader says on them. -->
+<!-- The Dock's buttons (ADR 0051): what a screen reader says on them, and the short words under their icons. -->
 <resources>
     <!-- A screen reader's name for the Text field button, which types one line with the phone's keyboard. -->
     <string name="dock_button_text_field">Text field</string>
@@ -13,4 +13,8 @@
     <string name="dock_next_page">Next page</string>
     <!-- A screen reader's action on the Dock: shows the previous page of its button rows. -->
     <string name="dock_previous_page">Previous page</string>
+    <!-- The word under the New terminal button's icon, a plus: about ten letters fit. -->
+    <string name="dock_caption_new_terminal">New terminal</string>
+    <!-- The word under the Float pane button's icon: about ten letters fit. -->
+    <string name="dock_caption_float">Float pane</string>
 </resources>

@@ -3605,7 +3605,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mToolLabels.put(each, mButtonDrawer.toolLabel(button, label,
                     Math.max(1, Math.round(cell.width() - dp(INNER_GAP_DP)))));
             } else if (mNames && !down) {
-                mToolNames.put(each, mButtonDrawer.nameLine(getContext().getString(toolLabel(each))));
+                mToolNames.put(each, mButtonDrawer.nameLine(DockActionFace.caption(getContext(), each)));
             }
             mButtonItems.remove(k);
         }

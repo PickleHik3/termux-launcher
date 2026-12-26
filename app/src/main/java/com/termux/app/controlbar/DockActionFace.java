@@ -74,6 +74,31 @@ public final class DockActionFace {
         return colon < 0 || colon == id.length() - 1 ? label : label + ARGUMENT_SEPARATOR + id.substring(colon + 1);
     }
 
+    /**
+     * The word under action {@code id}'s icon: a short one where its name is too long to stand there
+     * in some language, else its name. Hints, the editor and a screen reader say the name.
+     */
+    @Nullable
+    static String caption(@NonNull Context context, @NonNull String id) {
+        int brief = briefOf(baseOf(id));
+        return brief != 0 ? context.getString(brief) : name(context, id);
+    }
+
+    /** The word under {@code tool}'s icon, as {@link #caption(Context, String)}. */
+    @NonNull
+    static String caption(@NonNull Context context, @NonNull ControlBarTool tool) {
+        int brief = briefOf(ControlBarToolOrder.id(tool));
+        return context.getString(brief != 0 ? brief : ControlBarView.toolLabel(tool));
+    }
+
+    @androidx.annotation.StringRes
+    private static int briefOf(@NonNull String base) {
+        if (base.equals(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL))) {
+            return com.termux.R.string.dock_caption_new_terminal;
+        }
+        return base.equals("pane.float") ? com.termux.R.string.dock_caption_float : 0;
+    }
+
     /** A carried value as the button's card says it: the layout's name, the keyboard type's word. */
     @NonNull
     public static String valueName(@NonNull Context context, @NonNull com.termux.app.controlbar.dock.DockCatalogue.Button listed,

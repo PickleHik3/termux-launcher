@@ -116,7 +116,7 @@ public class TaiOverridesPreference extends Preference {
         Item item = mItems.get(index);
         View cell = inflater.inflate(R.layout.preference_tai_override_cell, row, false);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-            LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams.MATCH_PARENT, 1f);
         cell.setLayoutParams(params);
         TextView key = cell.findViewById(R.id.tai_override_key);
         if (key != null) key.setText(item.label);

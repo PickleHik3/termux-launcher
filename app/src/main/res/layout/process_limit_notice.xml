@@ -38,20 +38,17 @@
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSecondaryContainer" />
 
-            <LinearLayout
+            <com.termux.app.notice.NoticeButtons
+                android:id="@+id/process_limit_buttons"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="end|center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginTop="8dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/process_limit_action_1"
                     style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="start|center_vertical"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:minWidth="0dp" />
@@ -74,7 +71,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:minWidth="0dp" />
-            </LinearLayout>
+            </com.termux.app.notice.NoticeButtons>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </merge>

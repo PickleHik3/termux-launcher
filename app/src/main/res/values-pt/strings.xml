@@ -715,7 +715,7 @@
     <string name="settings_drawer_icon_size_title">Tamanho dos ícones</string>
     <string name="settings_drawer_columns_title">Colunas</string>
     <string name="settings_drawer_rows_title">Linhas</string>
-    <string name="settings_drawer_grid_auto">Automático</string>
+    <string name="settings_drawer_grid_auto">Auto</string>
     <string name="settings_drawer_icon_size_small">Pequeno</string>
     <string name="settings_drawer_icon_size_medium">Médio</string>
     <string name="settings_drawer_icon_size_large">Grande</string>
@@ -868,7 +868,7 @@
     <string name="folder_already_contains_app">O app já está nesta pasta</string>
     <string name="app_drawer_category_suggestions">Sugestões</string>
     <string name="app_drawer_category_recently_added">Adicionados recentemente</string>
-    <string name="app_drawer_category_social">Comunicação e redes sociais</string>
+    <string name="app_drawer_category_social">Comunicação e redes</string>
     <string name="app_drawer_category_productivity">Trabalho e estudos</string>
     <string name="app_drawer_category_ai">IA</string>
     <string name="app_drawer_category_utilities">Utilitários</string>
@@ -2385,6 +2385,9 @@
     <string name="tool_desc_terminal_search_scrollback">Busca texto no histórico deste painel e vai até o resultado.</string>
     <string name="terminal_scrollback_search_hint">Buscar texto</string>
     <string name="terminal_find_yanked">Seleção copiada</string>
+    <string name="terminal_find_hint">buscar no histórico</string>
+    <string name="terminal_rename_hint_window">janela</string>
+    <string name="terminal_rename_hint_pane">painel</string>
     <string name="terminal_scrollback_search_row">Linha %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d resultado</item>
@@ -2618,7 +2621,7 @@
     <string name="termux_fonts_reapply_failed">Não foi possível gravar ~/.termux/fonts.d/10-launcher.conf</string>
     <string name="termux_fonts_metered_title">Conexão limitada</string>
     <string name="termux_fonts_metered_message">Esta conexão é limitada e o download tem %1$s. Continuar mesmo assim?</string>
-    <string name="termux_fonts_metered_continue">Download</string>
+    <string name="termux_fonts_metered_continue">Baixar</string>
     <string name="termux_fonts_manual_title">Controle manual</string>
     <string name="termux_fonts_use_font_ttf_title">Usar font.ttf / Termux:Styling</string>
     <string name="termux_fonts_use_font_ttf_summary">Remove a configuração do app para o terminal voltar a ~/.termux/font.ttf. As famílias instaladas continuam no disco.</string>

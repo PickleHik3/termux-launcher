@@ -173,7 +173,7 @@
     <string name="edit_mode_effect">Efeito de tela</string>
     <string name="edit_mode_font_size">Tamanho da fonte do terminal</string>
     <string name="edit_mode_colour_scheme">Cores do terminal</string>
-    <string name="edit_mode_scheme_wallpaper">Cores do papel de parede</string>
+    <string name="edit_mode_scheme_wallpaper">Papel de parede</string>
     <string name="edit_mode_scheme_own">Suas</string>
     <string name="edit_mode_cursor">Cursor</string>
     <string name="edit_mode_cursor_block">Bloco</string>

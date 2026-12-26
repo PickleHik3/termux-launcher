@@ -69,6 +69,7 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
         label.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
         label.setMaxLines(2);
+        label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return label;
     }

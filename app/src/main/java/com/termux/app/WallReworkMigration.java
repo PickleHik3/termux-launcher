@@ -33,10 +33,8 @@ import java.util.Set;
  * </ul>
  *
  * <p>Not here, on purpose: the normal and minimal layouts are the Terminal layouts as they are,
- * the Home layout seeds itself from the normal one on its first read (after {@code
- * PlaceLayoutStore} has migrated, which its constructor does first), and the Terminal entry's dock
- * pin is {@code TerminalEntryPin}'s, guarded by its own once-flag so it can neither pin twice nor
- * put back an entry the user took off.
+ * and the Home layout seeds itself from the normal one on its first read (after {@code
+ * PlaceLayoutStore} has migrated, which its constructor does first).
  */
 public final class WallReworkMigration {
 
