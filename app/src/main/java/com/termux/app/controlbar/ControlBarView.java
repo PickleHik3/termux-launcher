@@ -373,7 +373,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
-        /** A tap on the place badge or its More, or the bar's Overview action: Overview opens and stays. */
+        /**
+         * A tap on the place badge or its More, a hold where nothing has a hold of its own, or the
+         * bar's Overview action: Overview opens and stays.
+         */
         default void onOverviewAsked() {
         }
 
@@ -956,16 +959,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The time of the settle's last drawn frame (-1 before the first): the draw advances the reel by it. */
     private long mReelLastMs = -1L;
     @NonNull private final RectF mReelBlock = new RectF();
-    /** The bar's free room: neither a tap nor a hold does anything. */
+    /** The bar's free room: a tap does nothing, a hold opens Overview. */
     private static final int TOUCH_BAR = 6;
     /**
      * The marks' row beside the marks: a sideways swipe goes to the pane before or after the
-     * focused one (developer decision, pong round 4); neither a tap nor a hold does anything.
+     * focused one (developer decision, pong round 4); a tap does nothing, a hold opens Overview.
      */
     private static final int TOUCH_MARK_ROW = 7;
     /** The run's next-apps cell (one row or the rail, with more pins than fit). */
     private static final int TOUCH_RUN_MORE = 8;
-    /** Another Workspace's number in the Workspaces capsule: a tap goes there. */
+    /** Another Workspace's number in the Workspaces capsule: a tap goes there, a hold opens Overview. */
     private static final int TOUCH_WORKSPACE = 9;
     /** The "+n" after a Dock item's window marks. */
     private static final int TOUCH_MARKS_MORE = 10;
@@ -1092,6 +1095,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
+        // A screen reader's long press on the bar itself. Touch holds are onTouchEvent's own
+        // (fireHold), which never reaches View's long-press detection.
+        setOnLongClickListener(v -> {
+            if (!mOverviewTap) return false;
+            mListener.onOverviewAsked();
+            return true;
+        });
+        ViewCompat.replaceAccessibilityAction(this,
+            AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+            context.getString(R.string.overview_title), null);
         // The helper makes the bar focusable: Android's own highlight would grey the whole of it.
         setDefaultFocusHighlightEnabled(false);
         setClipToOutline(true);
@@ -5068,8 +5081,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * Whether the badge's tap and its More open Overview. The bar's own long-press action already
-     * reads "Overview", so the bar takes no second action of that name.
+     * Whether the badge's tap, its More and the bar's hold open Overview. The bar's own long-press
+     * action already reads "Overview", so the bar takes no second action of that name.
      */
     public void setOverviewTapEnabled(boolean enabled) {
         mOverviewTap = enabled;
@@ -7621,17 +7634,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             syncToolPress();
             return;
         }
-        // The Dock's empty room, the marks' and a Workspace's number have no hold of their own.
-        if (mTouch == TOUCH_BAR || mTouch == TOUCH_MARK_ROW || mTouch == TOUCH_WORKSPACE) {
-            mDownHeld = false;
-            return;
-        }
-        if (mTouch == TOUCH_BADGE) {
-            // Home's badge has no menu, so no hold: a late lift is still its tap.
-            if (!badgeHoldable()) {
+        // The Dock's empty room, the marks', another Workspace's number and Home's badge have no hold
+        // of their own: theirs is the Dock's, Overview.
+        if (mTouch == TOUCH_BAR || mTouch == TOUCH_MARK_ROW || mTouch == TOUCH_WORKSPACE
+                || (mTouch == TOUCH_BADGE && !badgeHoldable())) {
+            if (!mOverviewTap) {
                 mDownHeld = false;
                 return;
             }
+            mTouch = TOUCH_NONE;
+            mReelTouch = false;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            mListener.onOverviewAsked();
+            return;
+        }
+        if (mTouch == TOUCH_BADGE) {
             mTouch = TOUCH_NONE;
             mReelTouch = false;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);

@@ -1347,6 +1347,7 @@ public class ControlBarViewTest {
     @Test public void aSlideFromTheFreeRoomIsNoHold() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.layout(0, 0, 388, room());
+        view.setOverviewTapEnabled(true);
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 6f + 20f, 70f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 6f + 20f, 30f, 0));

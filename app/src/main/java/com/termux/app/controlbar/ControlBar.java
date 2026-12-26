@@ -40,7 +40,7 @@ import java.util.List;
  * reading opens {@link ReadingCardView}.
  *
  * <p>A hold on the place badge opens the Workspace's menu ({@link WorkspaceMenu}, #420); a held
- * button says what it does ({@link DockHintCard}); a hold on the bar's empty room does nothing.
+ * button says what it does ({@link DockHintCard}); a hold on the bar's empty room opens Overview.
  *
  * <p>A held mark opens that pane's menu ({@link PaneMenu}, {@link PaneMenuView}, #425), as
  * the Pane menu tool does for the focused pane; the pane is focused first, so the menu is
