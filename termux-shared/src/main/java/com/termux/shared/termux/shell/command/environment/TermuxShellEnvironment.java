@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.shared.errors.Error;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.shell.command.ExecutionCommand;
 import com.termux.shared.shell.command.environment.AndroidShellEnvironment;
 import com.termux.shared.shell.command.environment.ShellEnvironmentUtils;
 import com.termux.shared.shell.command.environment.TerminalTerm;
@@ -40,6 +41,9 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
      * lets a process in a shell talk about its own pane without being told which one it is.
      */
     public static final String ENV_LAUNCHER_PANE = "TERMUX_LAUNCHER_PANE";
+
+    /** Where {@code tlstore} and other tools put the programs the user adds in their home folder. */
+    private static final String USER_BIN_DIR_PATH = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin";
 
     public TermuxShellEnvironment() {
         super();
@@ -169,6 +173,21 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
                 environment.remove(ENV_LD_LIBRARY_PATH);
             }
         }
+        return environment;
+    }
+
+    /**
+     * As {@link #getEnvironment}, and what the user runs (a terminal, a task, a Linux app, a theme's
+     * hook: {@link ExecutionCommand#setShellCommandShellEnvironment}) finds the programs in
+     * {@link #USER_BIN_DIR_PATH} first. The launcher's own jobs keep to Termux's, and so does
+     * failsafe, which has to start when something in the home folder is broken.
+     */
+    @NonNull
+    @Override
+    public HashMap<String, String> setupShellCommandEnvironment(@NonNull Context currentPackageContext, @NonNull ExecutionCommand executionCommand) {
+        HashMap<String, String> environment = super.setupShellCommandEnvironment(currentPackageContext, executionCommand);
+        if (executionCommand.setShellCommandShellEnvironment && !executionCommand.isFailsafe)
+            environment.put(ENV_PATH, USER_BIN_DIR_PATH + ":" + environment.get(ENV_PATH));
         return environment;
     }
 

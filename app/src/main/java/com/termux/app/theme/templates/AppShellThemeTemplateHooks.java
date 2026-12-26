@@ -3,6 +3,7 @@ package com.termux.app.theme.templates;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.shared.logger.Logger;
 import com.termux.shared.shell.command.ExecutionCommand;
@@ -47,10 +48,7 @@ public final class AppShellThemeTemplateHooks implements ThemeTemplateApplier.Ho
         environment.put("TERMUX_THEME_DIR", directory.getAbsolutePath());
         environment.put("TERMUX_THEME_OUTPUT", template.output);
         environment.put("TERMUX_THEME_MODE", mode);
-        ExecutionCommand command = new ExecutionCommand(-1,
-            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash",
-            new String[]{script.getAbsolutePath()}, null, directory.getAbsolutePath(),
-            ExecutionCommand.Runner.APP_SHELL.getName(), false);
+        ExecutionCommand command = command(script, directory);
         command.commandLabel = "Theme template " + template.id + " " + hook;
         command.backgroundCustomLogLevel = Logger.LOG_LEVEL_OFF;
         CountDownLatch finished = new CountDownLatch(1);
@@ -79,5 +77,16 @@ public final class AppShellThemeTemplateHooks implements ThemeTemplateApplier.Ho
             return false;
         }
         return true;
+    }
+
+    /** The hook's command, which finds the user's own programs as their terminals do. */
+    @VisibleForTesting
+    static ExecutionCommand command(File script, File directory) {
+        ExecutionCommand command = new ExecutionCommand(-1,
+            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash",
+            new String[]{script.getAbsolutePath()}, null, directory.getAbsolutePath(),
+            ExecutionCommand.Runner.APP_SHELL.getName(), false);
+        command.setShellCommandShellEnvironment = true;
+        return command;
     }
 }

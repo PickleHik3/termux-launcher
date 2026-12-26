@@ -129,6 +129,7 @@ command.
 
 The programs tlstore brings itself live under `~/.local` (in `~/.local/bin`, larger tools in
 `~/.local/lib`), never in Termux's own `bin`, so a bootstrap reinstall never takes them with it.
+New terminals find them by name, before a Termux program of the same name.
 Codex, `fish`, `eza` and `zoxide` are Termux packages, and go where `pkg` puts them. Configs go where
 the program that reads them expects, under `~/.config`. The list of items is signed, and tlstore only
 accepts a newer list whose signature checks out.
