@@ -2990,7 +2990,7 @@
     <string name="process_limit_fixed_body">Android больше не останавливает их из-за числа программ.</string>
     <string name="process_limit_failed_body">Ограничение ещё действует; в руководстве есть другие способы его снять.</string>
     <string name="process_limit_action_fix">Исправить</string>
-    <string name="process_limit_action_how_to_fix">Как исправить</string>
+    <string name="process_limit_action_how_to_fix">Решение</string>
     <string name="process_limit_action_diagnostics">Диагностика</string>
     <string name="process_limit_action_dismiss">Закрыть</string>
     <string name="process_limit_action_undo">Отменить</string>

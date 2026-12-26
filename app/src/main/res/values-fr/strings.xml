@@ -868,7 +868,7 @@
     <string name="folder_already_contains_app">L’appli est déjà dans ce dossier</string>
     <string name="app_drawer_category_suggestions">Suggestions</string>
     <string name="app_drawer_category_recently_added">Ajoutées récemment</string>
-    <string name="app_drawer_category_social">Communication et réseaux sociaux</string>
+    <string name="app_drawer_category_social">Communication et réseaux</string>
     <string name="app_drawer_category_productivity">Travail et études</string>
     <string name="app_drawer_category_ai">IA</string>
     <string name="app_drawer_category_utilities">Utilitaires</string>
