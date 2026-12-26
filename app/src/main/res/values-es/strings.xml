@@ -3127,7 +3127,7 @@
     <string name="setup_cards_step_pending">Pendiente: %s</string>
     <string name="setup_card_shizuku_name">Shizuku o root</string>
     <string name="setup_card_shizuku_description">Conecta Shizuku o root para ver el uso de la CPU en el Dock y bloquear la pantalla con un doble toque.</string>
-    <string name="setup_card_shizuku_step">Instala Shizuku, inícialo y concede el acceso, o permite root</string>
+    <string name="setup_card_shizuku_step">Instala e inicia Shizuku, o permite root</string>
     <string name="setup_card_accessibility_name">Servicio de accesibilidad</string>
     <string name="setup_card_accessibility_description">Opcional: otra forma de bloquear la pantalla con un doble toque en la fila A–Z.</string>
     <string name="setup_card_accessibility_step">Activar el servicio de bloqueo de pantalla</string>

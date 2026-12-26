@@ -31,8 +31,8 @@
       tool:<registry id>:<glyph>      draws <glyph>
 
   A tool: key reaches the same dispatcher as a key binding or a palette row, so every terminal
-  action in the registry is available on any slot. Discover ids in the command palette
-  (Ctrl+Alt+Shift+P). A tool: key carries no arguments, so actions that require one — app.launch in
+  action in the registry is available on any slot. `launcherctl action list` prints
+  most of the ids. A tool: key carries no arguments, so actions that require one — app.launch in
   particular — cannot be driven from a key slot; launch apps from a chord in
   ~/.termux/termux-launcher-bindings.conf instead:
 

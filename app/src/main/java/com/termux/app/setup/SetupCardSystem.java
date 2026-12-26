@@ -31,6 +31,7 @@ import java.util.Set;
 public final class SetupCardSystem {
 
     private static final String SHIZUKU_PACKAGE = "moe.shizuku.privileged.api";
+
     private SetupCardSystem() {}
 
     @Nullable
