@@ -242,7 +242,7 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         TerminalRenameChipView view = chip;
         TerminalRenameTarget current = target;
         if (view == null || current == null) return;
-        view.bind(current, model, emptyHintFor(current));
+        view.bind(current, model);
         reposition();
     }
 
@@ -466,14 +466,5 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         int left = anchorLocation[0] - containerLocation[0];
         int top = anchorLocation[1] - containerLocation[1];
         return new Rect(left, top, left + anchor.getWidth(), top + anchor.getHeight());
-    }
-
-    @NonNull
-    private String emptyHintFor(@NonNull TerminalRenameTarget target) {
-        // The chip used to carry two texts: a bold "window" tag and a greyed "auto label" saying
-        // what an emptied draft falls back to. Two labels in a chip that has to fit beside a tab is
-        // one too many, and the fallback wording was the less useful of the two — so the hint is now
-        // the target itself and the tag is gone.
-        return target.id;
     }
 }

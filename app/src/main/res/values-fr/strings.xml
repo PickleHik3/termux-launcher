@@ -2385,6 +2385,9 @@
     <string name="tool_desc_terminal_search_scrollback">Recherche du texte dans l’historique de ce panneau et y saute.</string>
     <string name="terminal_scrollback_search_hint">Rechercher du texte</string>
     <string name="terminal_find_yanked">Sélection copiée</string>
+    <string name="terminal_find_hint">rechercher dans l’historique</string>
+    <string name="terminal_rename_hint_window">fenêtre</string>
+    <string name="terminal_rename_hint_pane">panneau</string>
     <string name="terminal_scrollback_search_row">Ligne %1$s %2$s</string>
     <plurals name="terminal_scrollback_search_results">
         <item quantity="one">%1$d résultat</item>
