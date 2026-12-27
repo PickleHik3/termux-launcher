@@ -101,9 +101,10 @@ view for the whole drag, so the drag never changes which window it is working on
 | Rest | 2 x 32 dp, in the gap, 44 dp touch area |
 | Touched or dragged | 4 x 40 dp, the focus colour; white when a drag comes back to home |
 
-A handle stands on the middle of its gap and moves only as the gap does (2026-12-22): a finger
-anywhere along the gap lights it where it stands, over 120 ms, and it dims over 180 ms when let go.
-During a drag every other handle stays, on its own gap. The gap starts from where it stood: the
+A gap has a handle for every two panes that face each other over it, on the middle of the stretch
+they share (2026-12-27), and it moves only as they do: a finger anywhere along the gap lights all of
+the gap's handles where they stand, over 120 ms, and they dim over 180 ms when let go.
+During a drag the handles of every other gap stay, on their own gaps. The gap starts from where it stood: the
 finger's touch slop is not travel.
 
 ## Navigation

@@ -6126,7 +6126,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         int[] at = inRoot(frame(desktop, 2));
         float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
-        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).handleY();
+        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).middleY();
         float[] from = new float[] {at[0] + 40f, at[1] - 2f};
         long now = android.os.SystemClock.uptimeMillis();
         touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
