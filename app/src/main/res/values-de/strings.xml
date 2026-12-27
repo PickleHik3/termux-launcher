@@ -2034,8 +2034,6 @@
     <string name="termux_app_launcher_notification_access_message">Die Punkte nutzen den Benachrichtigungszugriff von Android, um zu erkennen, welche Apps gerade löschbare Benachrichtigungen haben. Der Inhalt wird für die Punkte nicht verwendet.</string>
     <string name="termux_app_launcher_notification_access_enable">Einstellungen öffnen</string>
     <string name="termux_app_launcher_notification_access_unavailable">Die Einstellungen für den Benachrichtigungszugriff sind auf diesem Gerät nicht verfügbar.</string>
-    <string name="termux_app_launcher_access_status_on">Erlaubt</string>
-    <string name="termux_app_launcher_access_status_off">Aktion nötig</string>
     <string name="termux_app_launcher_notification_access_settings_title">Benachrichtigungszugriff</string>
     <string name="termux_app_launcher_permission_settings_unavailable">Die Berechtigungseinstellungen sind auf diesem Gerät nicht verfügbar.</string>
     <string name="termux_app_launcher_az_lock_method_off">Aus</string>

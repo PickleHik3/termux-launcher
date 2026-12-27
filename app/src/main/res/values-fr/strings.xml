@@ -2064,8 +2064,6 @@
     <string name="termux_app_launcher_notification_access_message">Les points utilisent l’accès aux notifications d’Android pour savoir quelles applis en ont d’effaçables. Leur contenu n’est pas utilisé pour cela.</string>
     <string name="termux_app_launcher_notification_access_enable">Ouvrir les paramètres</string>
     <string name="termux_app_launcher_notification_access_unavailable">Les paramètres d’accès aux notifications sont indisponibles sur cet appareil.</string>
-    <string name="termux_app_launcher_access_status_on">Autorisé</string>
-    <string name="termux_app_launcher_access_status_off">Action requise</string>
     <string name="termux_app_launcher_notification_access_settings_title">Accès aux notifications</string>
     <string name="termux_app_launcher_permission_settings_unavailable">Les paramètres d’autorisation sont indisponibles sur cet appareil.</string>
     <string name="termux_app_launcher_az_lock_method_off">Désactivé</string>
