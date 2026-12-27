@@ -11,9 +11,13 @@ import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.shared.termux.settings.registry.InMemorySettingStore;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -41,9 +45,15 @@ public class AssistantTerminalLoopTest {
     private AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
     private AssistantTerminal.Result result = new AssistantTerminal.Result("ok", 0, false);
     private Runnable whileRunning = () -> { };
+    private Runnable whileAsked = () -> this.engine.stop();
     private String model = "remote/openai/gpt-oss-120b";
     private File file;
     private AssistantChatStore store;
+    private final InMemorySettingStore memory =
+        new InMemorySettingStore();
+    private final SettingsRegistry registry =
+        new SettingsRegistry(which -> memory,
+            SettingDeclarations.ALL);
     private AssistantEngine engine;
     private long chat;
 
@@ -73,7 +83,7 @@ public class AssistantTerminalLoopTest {
             };
         };
         engine = new AssistantEngine(store, transport, () -> 8192, Runnable::run, Runnable::run, Runnable::run,
-            new AtomicLong(1000)::get, null, new AssistantCards(), () -> model);
+            new AtomicLong(1000)::get, () -> registry, new AssistantCards(), () -> model);
         engine.setTerminal(new AssistantTerminal() {
             @NonNull @Override public Result run(long id, @NonNull String command, long ms, @NonNull BooleanSupplier cancelled) {
                 typed.add(command);
@@ -109,7 +119,7 @@ public class AssistantTerminalLoopTest {
                 boolean asks = job != null && !job.isEmpty() && job.last().state == AssistantJob.State.ASKING;
                 if (asks) {
                     asked.add(true);
-                    if (word == null) engine.stop();
+                    if (word == null) whileAsked.run();
                     else approvals.answer(messageId, job.steps.size(), word);
                 }
             }
@@ -231,13 +241,24 @@ public class AssistantTerminalLoopTest {
     }
 
     @Test
+    public void stopLeavesWhatAnEarlierAnswerStarted() throws Exception {
+        approvalsForAll();
+        typed.clear();
+        result = new AssistantTerminal.Result("serving", null, true);
+        ask("serve it", run("npm start"), "It serves.");
+        ask("thanks", (Runnable) engine::stop);
+        assertFalse(typed.contains("interrupt"));
+    }
+
+    @Test
     public void whatTheCardCannotShowIsNeverTyped() throws Exception {
         approvalsForAll();
         typed.clear();
         ask("tidy up", run("echo \u202Egpj.exe"), new String[]{"type_in_terminal", new JSONObject().put("text", "\u0012rm").toString()},
-            run("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), "Done.");
-        assertTrue(lastToolResult(bodies.size() - 3).contains("U+202E"));
-        assertTrue(lastToolResult(bodies.size() - 2).contains("U+0012"));
+            new String[]{"type_in_terminal", new JSONObject().put("text", "rm n\t").toString()}, run("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), "Done.");
+        assertTrue(lastToolResult(bodies.size() - 4).contains("U+202E"));
+        assertTrue(lastToolResult(bodies.size() - 3).contains("U+0012"));
+        assertTrue(lastToolResult(bodies.size() - 2).contains("a tab"));
         assertEquals(java.util.Collections.singletonList("echo a\tb \uD83D\uDC69\u200D\uD83D\uDCBB\npwd"), typed);
     }
 
@@ -262,10 +283,11 @@ public class AssistantTerminalLoopTest {
     @Test
     public void allChatsDeletedWhileACommandWaitsLeavesTheAssistantFree() throws Exception {
         word = null;
-        ask("clean up", run("rm -r notes"), "never sent");
-        engine.deleteAllChats();
+        whileAsked = engine::deleteAllChats;
+        replies.addAll(java.util.Arrays.asList(run("rm -r notes"), "never sent"));
+        assertTrue(engine.send(chat, "clean up"));
         assertFalse(engine.isGenerating());
-        assertTrue(typed.contains("end all"));
+        assertEquals(java.util.Collections.singletonList("end all"), typed);
         assertTrue(store.listChats(null).isEmpty());
     }
 
@@ -288,7 +310,8 @@ public class AssistantTerminalLoopTest {
         typed.clear();
         answers = new Object[AssistantTerminalTurn.MAX_ROUNDS + 9];
         java.util.Arrays.fill(answers, run("ls"));
-        ask("loop on", answers);
+        AssistantMessage unfinished = ask("loop on", answers);
+        assertNull("and no card says that no setting fits", unfinished.card);
         assertEquals("Calls that come with no tools offered are not done", AssistantTerminalTurn.MAX_ROUNDS, typed.size());
     }
 

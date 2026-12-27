@@ -818,11 +818,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ terminal job
 
-    /**
-     * What an answer does in the terminal: the command it asks about with the user's three answers,
-     * then Stop and Open in Workspace while it works, and afterwards how many commands ran, with
-     * each one and its output on Show.
-     */
     /** The command asked about last, and since when. */
     private static final class Asked {
         /** The next command's card comes in the last one's place: taps meant for that one do nothing yet. */
@@ -838,6 +833,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
+    /**
+     * What an answer does in the terminal: the command it asks about with the user's three answers,
+     * then Stop and Open in Workspace while it works, and afterwards how many commands ran, with
+     * each one and its output on Show.
+     */
     private static final class JobHolder extends Holder {
         private static final int OUTPUT_LINES = 12;
 

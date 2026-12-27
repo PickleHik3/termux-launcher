@@ -47,7 +47,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     }
 
     private static final long LOOK_MS = 100L;
-    private static final long READY_MS = 8_000L;
+    /** How long a new shell gets for its start-up files, which may be slow, and the first line after them. */
+    private static final long READY_MS = 20_000L;
     private static final long MAIN_MS = 5_000L;
     /** What a program gets to answer typed keys before the screen is read. */
     private static final long KEYS_MS = 700L;
@@ -56,18 +57,21 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     /**
      * The first line of a shell of its own: loads the app's prompt marks, which tell where a command
-     * ends and how, and wipes the welcome and this line. The user's own shells load the marks only
-     * when their rc file asks for them. Leading space: shells set to leave such lines out of their
-     * history do.
+     * ends and how, stops the shell from reading "!" as a word from its history, which the card could
+     * not show, and wipes the welcome and this line. The user's own shells load the marks only when
+     * their rc file asks for them. Leading space: shells set to leave such lines out of their history do.
      */
-    private static final String FIRST_LINE = " [ -n \"$BASH_VERSION\" ] && . ~/.termux/shell-integration/termux-launcher.bash; "
-        + "[ -n \"$ZSH_VERSION\" ] && . ~/.termux/shell-integration/termux-launcher.zsh; printf '\\033[H\\033[2J\\033[3J'\r";
+    private static final String FIRST_LINE = " [ -n \"$BASH_VERSION\" ] && set +H && . ~/.termux/shell-integration/termux-launcher.bash; "
+        + "[ -n \"$ZSH_VERSION\" ] && setopt no_bang_hist && . ~/.termux/shell-integration/termux-launcher.zsh; printf '\\033[H\\033[2J\\033[3J'\r";
     /** On the screen from the moment it is typed until it has run. */
     private static final String FIRST_LINE_WORDS = "[ -n \"$BASH_VERSION\" ]";
     /** A shell that never shows it is ready once it sat at its prompt this long. */
     private static final long SETTLED_MS = 1_200L;
+    /** One that shows it but never runs it, not knowing the words, is ready once it stood at a prompt this long. */
+    private static final long UNREAD_MS = 6_000L;
 
     static final String NOT_READY = "The terminal cannot be opened right now. Nothing ran.";
+    static final String STARTING = "The terminal is still starting. Nothing ran. Try again.";
     static final String BUSY = "A program is still running in the terminal. Nothing ran. Use read_terminal to look, or "
         + "type_in_terminal with ctrl+c to stop it.";
     static final String NONE_OPEN = "Your terminal is not open. run_command opens it.";
@@ -91,6 +95,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         /** The shell before the chat's last command, until that has ended; null for none. */
         @Nullable AssistantCommandEnd.Look going;
         boolean interrupted;
+        /** The prompts counted when a shell without marks took this one's place ("exec bash"); -1 for never. */
+        int unmarkedSince = -1;
 
         Shell(@NonNull TerminalSession session) {
             this.session = session;
@@ -183,7 +189,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     public Result run(long chatId, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled) {
         Shell shell = open(chatId, cancelled);
         AssistantCommandEnd.Look before = shell == null ? null : look(shell);
-        if (before == null) return Result.problem(NOT_READY);
+        if (before == null) {
+            return Result.problem(onMain(() -> running(chatId)) == null || cancelled.getAsBoolean() ? NOT_READY : STARTING);
+        }
         if (before.busy()) return Result.problem(BUSY);
         if (!before.line.equals(shell.atPrompt)) {
             // Something may stand on the line, and the command would be added to it.
@@ -209,10 +217,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (is == null || !is.alive) return Result.closed();
             switch (end.at(is, now())) {
                 case ENDED:
+                    if (is.marks && !is.endedSince(before)) unmarked(shell, is.prompts);
                     settle(shell);
                     return output(shell, command, before, false);
                 case UNFINISHED:
-                    if (freshPrompt(shell, is) == null) return output(shell, command, before, false);
+                    freshPrompt(shell, is);
                     ended(shell);
                     return Result.problem(UNFINISHED);
                 case RUNNING:
@@ -228,15 +237,26 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     public Result type(long chatId, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
         Shell shell = onMain(() -> running(chatId));
         if (shell == null) return Result.problem(NONE_OPEN);
-        Long row = onMain(() -> {
-            long at = AssistantShellText.cursorRow(shell.session.getEmulator());
+        AssistantShellText.Place from = onMain(() -> {
+            AssistantShellText.Place at = AssistantShellText.cursor(shell.session.getEmulator());
+            AssistantCommandEnd.Look is = lookNow(shell);
+            if (shell.going == null && !is.busy()) {
+                // At the prompt it may start a program, which is the chat's as well.
+                shell.going = is;
+                shell.interrupted = false;
+            }
             shell.session.write(keys);
             return at;
         });
-        if (row == null) return Result.closed();
+        if (from == null) return Result.closed();
         long until = now() + KEYS_MS;
         while (now() < until && !cancelled.getAsBoolean() && sleep(LOOK_MS)) { }
-        return screen(shell, emulator -> AssistantShellText.since(emulator, row, AssistantTerminalTurn.READ_LINES));
+        AssistantCommandEnd.Look is = look(shell);
+        if (keys.equals("\u0003") && is != null && is.marks && is.running && Boolean.TRUE.equals(is.idle)) {
+            // A shell that marks its prompts gives one after ctrl+c: this is another, started in its place.
+            unmarked(shell, is.prompts);
+        }
+        return screen(shell, emulator -> AssistantShellText.since(emulator, from, AssistantTerminalTurn.READ_LINES));
     }
 
     @NonNull
@@ -297,7 +317,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         while (now() < until && sleep(LOOK_MS)) {
             AssistantCommandEnd.Look is = look(shell);
             if (is == null || !is.alive) return null;
-            if (is.busy() || (is.marks ? is.prompts <= at.prompts : is.place.equals(at.place))) continue;
+            if (is.busy()) continue;
+            // Some shells draw the clean prompt again without a mark (fish).
+            boolean clean = is.line.equals(shell.atPrompt);
+            // Without marks the echoed ctrl+c is no prompt yet.
+            if (!clean && (is.marks ? is.prompts <= at.prompts
+                : !is.midLine || is.place.equals(at.place) || is.line.endsWith("^C"))) continue;
             settle(shell);
             return look(shell);
         }
@@ -322,6 +347,13 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (!sleep(LOOK_MS)) return;
         }
         ended(shell);
+    }
+
+    private void unmarked(@NonNull Shell shell, int prompts) {
+        onMain(() -> {
+            shell.unmarkedSince = prompts;
+            return true;
+        });
     }
 
     private void ended(@NonNull Shell shell) {
@@ -354,12 +386,14 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             seen |= typed;
             if (is.busy()) idleSince = -1L;
             else if (idleSince < 0L) idleSince = now();
-            // Its end is told by its words being gone: marks also come from the user's own rc file.
-            boolean sits = idleSince >= 0L && now() - idleSince >= (seen && !typed && is.midLine ? LOOK_MS : SETTLED_MS);
-            if (sits || now() >= until) {
+            // Its end is told by its words being gone: marks also come from the user's own rc file. While
+            // they stand, that file still runs, and looks like a shell at its prompt but for the cursor.
+            long enough = !seen ? SETTLED_MS : !typed ? is.midLine ? LOOK_MS : SETTLED_MS
+                : is.midLine ? UNREAD_MS : Long.MAX_VALUE;
+            if (idleSince >= 0L && now() - idleSince >= enough) {
                 settle(opened);
                 opened.ready = true;
-            } else if (!sleep(LOOK_MS)) {
+            } else if (now() >= until || !sleep(LOOK_MS)) {
                 return null;
             }
         }
@@ -413,10 +447,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             TerminalEmulator emulator = shell.session.getEmulator();
             if (emulator == null) return Result.closed();
             // It may have ended since it was looked at: a Stop interrupts it on its own.
-            boolean said = lookNow(shell).endedSince(before);
+            AssistantCommandEnd.Look is = lookNow(shell);
+            boolean said = is.endedSince(before);
             boolean runs = running && !said;
             int exit = emulator.getLastCommandExitCode();
-            return new Result(AssistantShellText.output(emulator, command, !runs),
+            return new Result(AssistantShellText.output(emulator, command, !runs, is.marks, before.words()),
                 said && exit != TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN ? exit : null, runs);
         });
         return result == null ? Result.closed() : result;
@@ -439,9 +474,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         is.running = emulator.isShellIntegrationCommandRunning();
         is.ended = emulator.getCommandsEnded();
         is.prompts = emulator.getPromptsBegun();
+        if (is.prompts == shell.unmarkedSince) is.marks = is.running = false;
         is.midLine = emulator.getCursorCol() > 0;
         is.line = emulator.getCursorCol() + " " + AssistantShellText.tail(emulator, 1);
-        is.place = AssistantShellText.cursorRow(emulator) + " " + is.line;
+        is.place = AssistantShellText.cursor(emulator).row + " " + is.line;
         return is;
     }
 

@@ -18,15 +18,16 @@ final class AssistantShellText {
 
     /**
      * What {@code command}, the last one typed, printed. {@code ended}: the shell is at a new
-     * prompt, which is left out. A shell that marks no prompts gives its last lines, from the
-     * command on where it is found.
+     * prompt, which is left out. A shell that marks no prompts ({@code marks}) gives its last lines,
+     * from the command on where it is found behind {@code prompt}, the line it was typed on.
      */
     @NonNull
-    static String output(@NonNull TerminalEmulator emulator, @NonNull String command, boolean ended) {
+    static String output(@NonNull TerminalEmulator emulator, @NonNull String command, boolean ended,
+                         boolean marks, @NonNull String prompt) {
         TerminalContent content = emulator.getContent();
         int bottom = content.screenRows() - 1;
         int until = bottom;
-        int from = emulator.findPromptRow(bottom + 1, true);
+        int from = marks ? emulator.findPromptRow(bottom + 1, true) : Integer.MIN_VALUE;
         if (ended && from != Integer.MIN_VALUE) {
             until = from - 1;
             from = emulator.findPromptRow(from, true);
@@ -38,12 +39,13 @@ final class AssistantShellText {
         if (until < from) return "";
         String text = content.text(0, from, content.columns(), until, true, false);
         // Its own line went out at the top: all that is left is output.
-        return cut ? trimmed(text) : withoutCommand(text, command, marked, ended);
+        return cut ? trimmed(text) : withoutCommand(text, command, marked, ended, prompt);
     }
 
     /** {@code text} after the line {@code command} was typed on; a command of several lines takes as many. */
     @NonNull
-    private static String withoutCommand(@NonNull String text, @NonNull String command, boolean atTop, boolean ended) {
+    private static String withoutCommand(@NonNull String text, @NonNull String command, boolean atTop, boolean ended,
+                                         @NonNull String prompt) {
         String[] lines = text.split("\n", -1);
         String[] typed = command.trim().split("\n");
         String start = typed[0].trim();
@@ -55,33 +57,55 @@ final class AssistantShellText {
             }
             if (at < 0) at = 0;
         } else {
-            for (int i = lines.length - 1; i >= 0 && at < 0; i--) if (lines[i].contains(start)) at = i;
+            // What it printed may hold the command's words as well.
+            for (int i = lines.length - 1; i >= 0 && at < 0; i--) {
+                if (lines[i].startsWith(prompt) && lines[i].indexOf(start, prompt.length()) >= 0) at = i;
+            }
             if (at < 0) return trimmed(text);
         }
         int next = Math.min(lines.length, at + typed.length), end = lines.length;
         if (!atTop && ended) {
             // No mark says where the new prompt is: it is the last line, and reads as the one before the command did.
             while (end > next && lines[end - 1].trim().isEmpty()) end--;
-            String prompt = lines[at].substring(0, lines[at].indexOf(start)).trim();
-            if (end > next && !prompt.isEmpty() && lines[end - 1].trim().equals(prompt)) end--;
+            String again = lines[at].substring(0, lines[at].indexOf(start)).trim();
+            if (end > next && !again.isEmpty() && lines[end - 1].trim().equals(again)) end--;
         }
         return trimmed(String.join("\n", java.util.Arrays.asList(lines).subList(next, end)));
     }
 
-    /** The cursor's row, counted from the first line kept. */
-    static long cursorRow(@NonNull TerminalEmulator emulator) {
-        return emulator.getContent().historyRows() + (long) emulator.getCursorRow();
+    /** Where the cursor stands: its row, counted from the first line kept, and the text of that line. */
+    static final class Place {
+        final long row;
+        @NonNull final String line;
+
+        Place(long row, @NonNull String line) {
+            this.row = row;
+            this.line = line;
+        }
     }
 
-    /** What stands from {@code row} ({@link #cursorRow}) on, {@code most} lines of it; a full-screen program's whole screen. */
     @NonNull
-    static String since(@NonNull TerminalEmulator emulator, long row, int most) {
+    static Place cursor(@NonNull TerminalEmulator emulator) {
         TerminalContent content = emulator.getContent();
+        return new Place(content.historyRows() + (long) emulator.getCursorRow(), row(content, emulator.getCursorRow()));
+    }
+
+    @NonNull
+    private static String row(@NonNull TerminalContent content, int row) {
+        return content.text(0, row, content.columns(), row, false, false).trim();
+    }
+
+    /** What stands from {@code place} on, {@code most} lines of it; a full-screen program's whole screen. */
+    @NonNull
+    static String since(@NonNull TerminalEmulator emulator, @NonNull Place place, int most) {
+        TerminalContent content = emulator.getContent();
+        if (emulator.isAlternateBufferActive()) return tail(emulator, most);
         int bottom = content.screenRows() - 1;
-        long from = row - content.historyRows();
-        if (emulator.isAlternateBufferActive() || from > emulator.getCursorRow()) return tail(emulator, most);
-        int first = (int) Math.max(from, Math.max(-content.historyRows(), bottom - most + 1));
-        return trimmed(content.text(0, first, content.columns(), bottom, true, false));
+        int least = Math.max(-content.historyRows(), bottom - most + 1);
+        int from = (int) Math.min(place.row - content.historyRows(), emulator.getCursorRow());
+        // With the history full its first line moves too, and the place is further up than counted.
+        while (from >= least && !row(content, from).startsWith(place.line)) from--;
+        return trimmed(content.text(0, Math.max(from, least), content.columns(), bottom, true, false));
     }
 
     /** The last {@code count} lines with something under them. */
