@@ -466,6 +466,8 @@ final class AssistantChatView extends LinearLayout {
         if (cutPx <= 0) {
             if (!riding) return;
             riding = false;
+            // A phone turned with the keyboard up has no height at rest yet, and nothing may measure it before the next ride.
+            if (!keyboardUp && downHeightPx == 0) downHeightPx = roomPx;
             float landed = faceUp;
             settleFace(roomPx);
             if (faceUp != landed) easeFace(landed);

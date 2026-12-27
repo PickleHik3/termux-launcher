@@ -266,6 +266,26 @@ public class AssistantChatViewTest {
         assertEquals(chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
     }
 
+    /** The phone was turned with the keyboard up, so no measure at rest has told the page's height yet. */
+    @Test
+    public void aRideDownTellsThePageItsHeightForTheNextRideUp() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(411 * d), tall = Math.round(700 * d), low = Math.round(400 * d);
+        chat.setKeyboardUp(true);
+        layout(chat, w, low);
+        chat.setRideCutPx(tall - low);
+        chat.setKeyboardUp(false);
+        layout(chat, w, tall);
+        float cell = chat.sheet().cellPx();
+        chat.setRideCutPx(0);
+        chat.setKeyboardUp(true);
+        layout(chat, w, low);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        assertEquals("half the face of the whole page", chat.botCellDp() * d, chat.sheet().cellPx(), 0.01f);
+        assertTrue(cell + " " + chat.sheet().cellPx(), chat.sheet().cellPx() > 0.4f * cell);
+    }
+
     @Test
     public void aKeyboardThatDoesNotRideMovesTheFaceThoughTheAnswerKeepsGrowing() {
         AssistantChatView chat = attached();

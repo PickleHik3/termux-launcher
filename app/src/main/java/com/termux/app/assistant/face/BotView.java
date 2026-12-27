@@ -19,7 +19,7 @@ import androidx.annotation.Nullable;
  * look like the sheet round them. The dots move too: they lean the way the face looks and draw
  * together in a blink, so the face is the sheet's own and not a picture on it.
  *
- * <p>It covers the page but redraws alone, and only when the director delivers a frame or the sheet
+ * <p>It covers the page down to just under the face and redraws alone, and only when the director delivers a frame or the sheet
  * moves. Lit dots are drawn by strength in {@link #STEPS} runs of points; {@link #onDraw}
  * allocates nothing.
  */
