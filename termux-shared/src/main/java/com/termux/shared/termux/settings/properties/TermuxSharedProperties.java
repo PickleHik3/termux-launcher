@@ -661,6 +661,15 @@ public abstract class TermuxSharedProperties {
         return (int) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_BLINK_RATE, true);
     }
 
+    /** The cursor's animation as written, null when there is none; {@link com.termux.view.CursorAnimation#fromId} reads it. */
+    public String getTerminalCursorAnimation() {
+        return (String) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION, true);
+    }
+
+    public boolean isTerminalCursorShowingCommands() {
+        return (boolean) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_COMMANDS, true);
+    }
+
     public int getTerminalCursorStyle() {
         return (int) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_STYLE, true);
     }

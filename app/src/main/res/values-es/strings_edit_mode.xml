@@ -181,7 +181,7 @@
     <string name="edit_mode_cursor_block">Bloque</string>
     <string name="edit_mode_cursor_bar">Barra</string>
     <string name="edit_mode_cursor_underline">Subrayado</string>
-    <string name="edit_mode_cursor_blink">Cursor parpadeante</string>
+    <string name="edit_mode_cursor_animation">Animación del cursor</string>
     <string name="edit_mode_effects">Efectos</string>
     <string name="edit_mode_effects_show">Mostrar efectos</string>
     <string name="edit_mode_effects_hide">Ocultar efectos</string>

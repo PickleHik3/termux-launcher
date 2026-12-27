@@ -23,6 +23,8 @@
     <string name="setting_scrollback_name">История прокрутки</string>
     <string name="setting_scrollback_line">Сколько строк терминал хранит для прокрутки назад.</string>
     <string name="setting_bell_line">Что делает терминал, когда программа подаёт сигнал.</string>
+    <string name="setting_cursor_commands_name">Состояние команды на курсоре</string>
+    <string name="setting_cursor_commands_line">Показывает, когда команда выполняется, завершилась или не удалась. Для bash и zsh сначала нужна одна строка из руководства.</string>
     <string name="setting_terminal_core_name">Ядро терминала</string>
     <string name="setting_terminal_core_line">На каком движке работают новые терминалы.</string>
     <string name="setting_display_server_line">Открываются ли приложения Linux в X11 или в Wayland, каждое в своём окне.</string>

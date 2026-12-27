@@ -103,8 +103,9 @@ The windows, in tabs:
 - **Shape**: **Frame a single terminal** and **Frame a single Display** (a pane alone on the screen
   keeps its border), **Corner radius**, **Gap between panes**, **Title bar position**, where the
   **Workspaces** stand and **Fold panes into tabs**.
-- **Terminal**: **Terminal font size**, **Font**, **Cursor**, **Blinking cursor** and **Cursor trail**,
-  for every terminal. See [Terminal fonts](Terminal_Fonts.md).
+- **Terminal**: **Terminal font size**, **Font**, **Cursor**, **Cursor animation** and **Cursor
+  trail**, for every terminal. See [Terminal fonts](Terminal_Fonts.md) and
+  [The terminal's look](Look_And_Themes.md#the-terminals-look).
 - **Display**: **Display scaling** for Linux apps' screen, from 30% to 300%, **Touch mode** and the
   keyboard over it. See [The Linux display](X11_Display.md).
 

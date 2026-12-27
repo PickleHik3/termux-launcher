@@ -188,7 +188,7 @@
     <string name="edit_mode_cursor_block">Block</string>
     <string name="edit_mode_cursor_bar">Bar</string>
     <string name="edit_mode_cursor_underline">Underline</string>
-    <string name="edit_mode_cursor_blink">Blinking cursor</string>
+    <string name="edit_mode_cursor_animation">Cursor animation</string>
     <string name="edit_mode_effect_strength">Effect strength</string>
     <string name="edit_mode_effect_curve">Screen curve</string>
     <string name="edit_mode_effects">Effects</string>

@@ -332,6 +332,7 @@ public final class TrmxSettingsTree {
         heading(R.string.trmx_settings_heading_terminals);
         row(SettingDeclarations.TERMINAL_SCROLLBACK.id);
         row(SettingDeclarations.TERMINAL_BELL.id, R.array.trmx_settings_bell_labels);
+        row(SettingDeclarations.TERMINAL_CURSOR_COMMANDS.id);
         link(PAGES + "TermuxFontsPreferencesFragment", R.string.trmx_settings_fonts_summary);
         link(PAGES + "TuiAppThemesPreferencesFragment", R.string.trmx_settings_tool_colours_summary);
         link(PAGES + "TerminalClipboardPreferencesFragment", R.string.settings_terminal_sub_clipboard_title,

@@ -279,6 +279,48 @@ public class TermuxTerminalViewClientTest {
         assertFalse(host.calls.contains("finishActivityIfNotFinishing"));
     }
 
+    // ---- The blinking cursor --------------------------------------------------------------------
+
+    @Test
+    public void theBlinkGoesWithTheFocusToAnotherPane() throws Exception {
+        FakeTerminalHost host = host("terminal-cursor-blink-rate=600");
+        TerminalView first = paneWithEmulator(), second = paneWithEmulator();
+        host.focusedView = first;
+        TermuxTerminalViewClient client = client(host);
+        client.setTerminalCursorBlinkerState(true);
+        assertTrue(first.mEmulator.isCursorBlinkingEnabled());
+
+        host.focusedView = second;
+        client.onFocusedPaneChanged();
+
+        assertTrue("the pane typed in blinks", second.mEmulator.isCursorBlinkingEnabled());
+        assertFalse("the one left does not", first.mEmulator.isCursorBlinkingEnabled());
+    }
+
+    @Test
+    public void anAnimationMovesWithTheBlinkOff() throws Exception {
+        FakeTerminalHost host = host("terminal-cursor-animation=comet");
+        host.focusedView = paneWithEmulator();
+        client(host).setTerminalCursorBlinkerState(true);
+        assertTrue(host.focusedView.hasCursorBlinker());
+    }
+
+    @Test
+    public void outOfSightNothingBlinksWhateverHappensToThePanes() throws Exception {
+        FakeTerminalHost host = host("terminal-cursor-blink-rate=600");
+        host.focusedView = paneWithEmulator();
+        host.visible = false;
+        client(host).onFocusedPaneChanged();
+        assertFalse(host.focusedView.hasCursorBlinker());
+    }
+
+    private static TerminalView paneWithEmulator() {
+        TerminalView pane = new TerminalView(FakeTerminalHost.testContext(), null);
+        pane.setTerminalViewClient(new com.termux.shared.termux.terminal.TermuxTerminalViewClientBase());
+        pane.mEmulator = shellWithEmulator().getEmulator();
+        return pane;
+    }
+
     // ---- A tap on a terminal raises the in-app keyboard ----------------------------------------
 
     /**

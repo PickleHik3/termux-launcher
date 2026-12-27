@@ -68,6 +68,14 @@
         <item>Фиксированный размер</item>
         <item>Свой размер</item>
     </string-array>
+    <string-array name="appearance_editor_cursor_animation_entries">
+        <item>Выкл.</item>
+        <item>Мигание</item>
+        <item>Дыхание</item>
+        <item>Комета</item>
+        <item>Стопка пикселей</item>
+        <item>Эхо</item>
+    </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Выкл.</item>
         <item>По умолчанию</item>
