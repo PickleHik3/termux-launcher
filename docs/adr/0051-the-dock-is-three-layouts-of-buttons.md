@@ -93,6 +93,12 @@ terminal and others only on Home), and each answer was wrong for someone.
   `bar.<kind>.top` carries whatever the row holds. The top row is drawn by the Dock's own view
   standing in the top spot, so nothing is drawn twice
   (`project-docs/active/top-row-is-a-dock-row-2026-12-10.md`).
+- **The top row holds up to three lines (2026-12-27).** It is still one row of the layout, one to three
+  lines tall (`bar.<kind>.top`, `.top.line.2`, `.top.line.3`), so an item can stand across two of
+  them. Each line is drawn as a row of its own height, 24 dp for readings. A row dragged onto it, or
+  given Shows On top, goes under the lines there in place of the swap, and is refused with no lines
+  left; the top row comes down as a row for each line nothing stands across. A line left empty goes away.
+  On a phone turned on its side two one-line rows share a line, since height is what it lacks.
 - **The A-Z strip stands where the layout says (2026-12-10).** The Dock layout is the one truth for
   where Home's A-Z strip stands. A row's Show may be `left` or `right` (beside the top row's `top`):
   the strip's row stands on Home's left or right edge, never in the Dock grid; only the strip's row
@@ -174,3 +180,20 @@ terminal and others only on Home), and each answer was wrong for someone.
   shows no places. They replace the New row slot, which showed above the Dock during a drag only. The board's
   page line stands only while there are pages. In edit mode's miniature a tap on a Dock item opens it here;
   anywhere else on the Dock it opens the Dock's card, as before.
+- **Now playing on one line (2026-12-27).** What is placed from now on shows the cover in a circle and
+  "Title · Artist" in a pill as tall as the readings beside it. A title longer than its room goes round at
+  23 dp a second, 30 frames a second, with 3 s of rest at its start: the one thing in the launcher that
+  moves on its own, asked for by the developer, so it draws into a node of its own and stops whenever
+  nobody can see it move (`MediaTitleItem`). A tap opens the player's card, and the cover and the bars leave
+  the pill while it is up; a hold plays or pauses. The card adds the sound's bars behind the title, off at
+  first since they need the microphone permission. The look belongs to the item, written after its name
+  (`media:title+bars+hide*40%`), so it goes wherever the item goes; a plain `media`, all that was stored
+  before, keeps its buttons.
+- **A player that hides while nothing plays (2026-12-27).** The item's own switch, off at first. Only the
+  drawn Dock leaves it out (`PlayerAway`): the stored layout never changes, and Edit Dock always shows it.
+  Its room goes to the apps beside it, else to what touches its left, else its right; a gap stays a gap,
+  and a row it had to itself goes. Music brings it at once, a pause keeps it a minute and a closed app a
+  second, so a gap between two songs moves nothing (`PlayerPresence`), its own open card keeps it. The two
+  arrangements fade where they differ, since the apps re-lay themselves at the new width and a slide would
+  show them cut. When the Dock's height changes with it, the rows above ride on its top edge, those below
+  stand, and only that row fades (`DockRowMove`); the top bar changes in one step.

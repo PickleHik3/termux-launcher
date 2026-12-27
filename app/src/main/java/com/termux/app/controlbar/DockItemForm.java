@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.MediaLook;
 
 /**
  * Which drawing a sized Dock item wears at its size (spec dock-item-sizes-and-forms-2026-12-12):
@@ -44,6 +45,8 @@ final class DockItemForm {
         CLOCK_FACE_DATE,
         /** The clock, five cells and three lines: the face over the date and the next alarm. */
         CLOCK_FULL,
+        /** Now playing, one line of any width: the cover and a title that scrolls ({@link MediaTitleLayout}). */
+        MEDIA_TITLE,
         /** Now playing, one line and three cells: the title, then play or pause. */
         MEDIA_LINE,
         /** Now playing, one line and five cells: the title, then previous, play or pause, and next. */
@@ -105,6 +108,12 @@ final class DockItemForm {
     static boolean listsNotes(float widthDp, int lines) {
         Form form = of(DockBlock.NOTIFICATIONS, widthDp, lines);
         return form == Form.NOTE_APPS || form == Form.NOTE_LIST;
+    }
+
+    /** {@link #of(DockBlock, float, int)} for an item that looks as {@code media}: Now playing on one line may scroll its title. */
+    @NonNull
+    static Form of(@NonNull DockBlock block, float widthDp, int lines, @NonNull MediaLook media) {
+        return block == DockBlock.MEDIA && lines <= 1 && media.title() ? Form.MEDIA_TITLE : of(block, widthDp, lines);
     }
 
     /** The form {@code block} wears {@code widthDp} wide and {@code lines} tall. */

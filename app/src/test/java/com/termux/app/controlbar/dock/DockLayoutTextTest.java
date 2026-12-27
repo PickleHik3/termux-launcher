@@ -908,4 +908,19 @@ public class DockLayoutTextTest {
         DockLayouts twice = parsed(lines("bar.home.top", "text_size", "bar.home.row.1", "esc text_size tab"));
         assertFalse(DockLimits.all(twice).toString(), DockLimits.check(twice).isProblem());
     }
+
+    /** A player stored before its look could be picked keeps its buttons; every look reads back as written. */
+    @Test
+    public void nowPlayingsLookIsWrittenAfterItsName() {
+        DockLayouts old = parsed(lines("bar.terminal.row.1", "media*4"));
+        assertEquals(MediaLook.BUTTONS, old.of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0).media());
+        for (MediaLook look : Arrays.asList(MediaLook.BUTTONS, MediaLook.ADDED, MediaLook.ADDED.withBars(true).withHides(true),
+            MediaLook.BUTTONS.withHides(true))) {
+            DockItem player = DockItem.block(DockBlock.MEDIA, 0, 4 * DockTestKit.C).withMedia(look);
+            DockLayouts layouts = DockTestKit.linked(DockTestKit.layout(DockTestKit.always(player)),
+                DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 0))));
+            assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
+        }
+        assertFalse(parse(lines("bar.terminal.row.1", "media:titel*4")).ok());
+    }
 }

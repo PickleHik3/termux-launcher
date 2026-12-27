@@ -55,7 +55,7 @@ public class DockItemMoveTest {
     @Test
     public void theRestPartOnScreenAndTheStoredRowChanges() {
         DockLayouts stored = steady();
-        DockItemMove move = DockItemMove.lift(stored, T, stored.of(T).atRest(), ON_SCREEN, item(0), 20);
+        DockItemMove move = DockItemMove.lift(stored, T, stored.of(T).atRest(), stored.of(T).atRest(), ON_SCREEN, item(0), 20);
         assertNotNull(move);
         assertTrue(move.to(100, 120));
         DockRow shown = move.shown().rows().get(1);
@@ -70,7 +70,7 @@ public class DockItemMoveTest {
     public void aLinkedDisplayDockChangesTerminals() {
         DockLayouts stored = steady();
         DockLayoutKind linked = DockLayoutKind.LINUX_APPS;
-        DockItemMove move = DockItemMove.lift(stored, linked, stored.of(linked).atRest(), ON_SCREEN, item(0), 20);
+        DockItemMove move = DockItemMove.lift(stored, linked, stored.of(linked).atRest(), stored.of(linked).atRest(), ON_SCREEN, item(0), 20);
         move.to(100, 120);
         assertTrue(move.result().message(), move.result().isOk());
         assertEquals(Arrays.asList(key("b", 0), key("c", 1), key("a", 2)),
@@ -81,7 +81,7 @@ public class DockItemMoveTest {
     @Test
     public void offTheDockItGoesBack() {
         DockLayouts stored = steady();
-        DockItemMove move = DockItemMove.lift(stored, T, stored.of(T).atRest(), ON_SCREEN, item(0), 20);
+        DockItemMove move = DockItemMove.lift(stored, T, stored.of(T).atRest(), stored.of(T).atRest(), ON_SCREEN, item(0), 20);
         move.to(100, 120);
         assertTrue(move.to(100, 20));
         assertNull(move.result());
@@ -92,6 +92,26 @@ public class DockItemMoveTest {
     public void aDockShownOtherThanItIsStoredMovesNothing() {
         DockLayouts stored = steady();
         DockLayout other = DockLayout.of(Collections.singletonList(row(DockRow.Show.ALWAYS, key("a", 0))));
-        assertNull(DockItemMove.lift(stored, T, other, ON_SCREEN, item(0), 20));
+        assertNull(DockItemMove.lift(stored, T, other, other, ON_SCREEN, item(0), 20));
+    }
+
+    /** b stands to the right of a player that is away and widened over its room: b is what the finger lifts. */
+    @Test
+    public void aButtonWidenedOverAPlayerThatIsAwayIsLiftedFromItsOwnPlace() {
+        DockItem player = DockItem.block(com.termux.app.controlbar.dock.DockBlock.MEDIA, 0, 2 * C)
+            .withMedia(com.termux.app.controlbar.dock.MediaLook.ADDED.withHides(true));
+        DockLayout terminal = DockLayout.of(Collections.singletonList(row(DockRow.Show.ALWAYS, player, key("b", 2), key("c", 3))));
+        DockLayouts stored = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()), terminal);
+        DockLayout drawn = com.termux.app.controlbar.dock.PlayerAway.without(terminal);
+        Item wide = new Item(DockEdit.Spot.of(0, 0, 0), new Box(0, 100, 120, 150), 3 * C);
+        Geometry geometry = new Geometry(new Box(0, 100, 400, 150), Collections.singletonList(
+            new Row(0, new Box(0, 100, 400, 150), 0, 1, Arrays.asList(wide, item(3)))));
+        DockItemMove move = DockItemMove.lift(stored, T, terminal, drawn, geometry, wide, 20);
+        assertNotNull(move);
+        assertTrue(move.to(300, 120));
+        assertTrue(move.result().isOk());
+        DockRow after = move.result().layouts().of(T).rows().get(0);
+        assertEquals("the player is kept", player.block(), after.itemsOf(0).get(0).block());
+        assertEquals("b was carried past c", key("b", 7), after.itemsOf(0).get(2));
     }
 }

@@ -324,17 +324,27 @@ public class ControlBarEditorStageTest {
             com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry geometry = stage.geometry();
             assertFalse(geometry.isEmpty());
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row top = geometry.rows.get(0);
+            // A top row that holds something has the place for another under it; an empty one is that place.
+            int own = empty ? 0 : 1;
+            float under = empty ? 0f : (DockButtonRows.NEW_ROW_DP + 2f * DockButtonRows.NEW_ROW_AIR_DP) * density;
+            assertEquals(empty ? 0 : com.termux.app.controlbar.dock.edit.DockEdit.UNDER_TOP, geometry.newRows.get(0).before);
+            if (!empty) {
+                assertEquals("right under the top row", DockButtonRows.NEW_ROW_AIR_DP * density,
+                    geometry.newRows.get(0).bounds.top - top.bounds.bottom, 1.5f);
+            }
             if (empty || twoShapes) {
-                assertEquals("room between them", (DockButtonRows.TOP_APART_DP - ControlBarPlacement.PAD_DP) * density,
+                assertEquals("room between them",
+                    (DockButtonRows.TOP_APART_DP - ControlBarPlacement.PAD_DP) * density + under,
                     geometry.dock.top - top.bounds.bottom, 1.5f);
                 assertEquals("the Dock's own padding over its first place for a row",
                     (ControlBarPlacement.PAD_DP + DockButtonRows.NEW_ROW_AIR_DP) * density,
-                    geometry.newRows.get(0).bounds.top - geometry.dock.top, 1.5f);
+                    geometry.newRows.get(own).bounds.top - geometry.dock.top, 1.5f);
             } else {
                 // One card over both: the Dock's box is that card, its grip on the card's top edge.
                 assertEquals("the Dock's box is the shared card", geometry.card.top, geometry.dock.top, 0.5f);
-                assertEquals("room between them", (DockButtonRows.TOP_APART_DP - ControlBarPlacement.PAD_DP) * density,
-                    geometry.newRows.get(0).bounds.top
+                assertEquals("room between them",
+                    (DockButtonRows.TOP_APART_DP - ControlBarPlacement.PAD_DP) * density + under,
+                    geometry.newRows.get(own).bounds.top
                         - (ControlBarPlacement.PAD_DP + DockButtonRows.NEW_ROW_AIR_DP) * density - top.bounds.bottom, 1.5f);
             }
             android.graphics.RectF cut = new android.graphics.RectF();

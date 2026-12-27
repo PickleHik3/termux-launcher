@@ -34,13 +34,19 @@ final class DockItemMove {
     private boolean mAsked;
 
     private DockItemMove(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull Geometry geometry,
-                         @NonNull Item item, @NonNull int[] storedRows, float x) {
+                         @NonNull Item item, @NonNull int[] storedRows, boolean playerAway, float x) {
         mLayouts = layouts;
         mKind = kind;
         mGeometry = geometry;
         mItem = item;
         mStoredRows = storedRows;
-        mSpot = stored(item.spot.row, item.spot.page, item.spot.first, item.spot.line);
+        DockEdit.Spot spot = stored(item.spot.row, item.spot.page, item.spot.first, item.spot.line);
+        DockItem there = playerAway ? DockEdit.itemAt(layouts.of(kind), spot) : null;
+        // It widened to the left over a player that is away: its own place starts where the player's ends.
+        if (there != null && there.isBlock() && there.media().hides()) {
+            spot = stored(item.spot.row, item.spot.page, there.end(), item.spot.line);
+        }
+        mSpot = spot;
         Row row = geometry.row(item.spot.row);
         int cell = row == null ? item.spot.first : row.unitAt(x);
         mGrabCell = Math.max(item.spot.first, Math.min(item.end() - 1, cell));
@@ -49,11 +55,12 @@ final class DockItemMove {
     /**
      * Lifts {@code item} of {@code geometry}, the Dock showing {@code shown} of {@code layouts}, with
      * the finger at {@code x}; null when what is shown is not what is stored, row for row (Minimal's
-     * Dock), so nothing here can be moved.
+     * Dock), so nothing here can be moved. {@code drawn} is {@code shown} as the geometry has it: with
+     * nothing playing, less a player that is away then ({@link com.termux.app.controlbar.dock.PlayerAway}).
      */
     @Nullable
     static DockItemMove lift(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout shown,
-                             @NonNull Geometry geometry, @NonNull Item item, float x) {
+                             @NonNull DockLayout drawn, @NonNull Geometry geometry, @NonNull Item item, float x) {
         // Linux apps while linked is Terminal's layout, and is changed there (as Edit Dock does).
         if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) kind = DockLayoutKind.TERMINAL;
         java.util.List<DockRow> stored = layouts.of(kind).rows();
@@ -67,9 +74,11 @@ final class DockItemMove {
                 && !(layouts.of(kind).steady() && stored.get(at).show() == DockRow.Show.TYPING))) at++;
             if (at >= stored.size()) return null;
             rows[i] = at++;
+            // A line closed with the player gone: the lines of the geometry are not the stored ones.
+            if (drawn.rows().get(i).lines() != shown.rows().get(i).lines()) return null;
         }
         if (item.spot.row < 0 || item.spot.row >= rows.length) return null;
-        DockItemMove move = new DockItemMove(layouts, kind, geometry, item, rows, x);
+        DockItemMove move = new DockItemMove(layouts, kind, geometry, item, rows, !drawn.equals(shown), x);
         DockItem carried = DockEdit.itemAt(layouts.of(kind), move.mSpot);
         return carried == null || carried.isBlock() ? null : move;
     }
