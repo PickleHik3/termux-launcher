@@ -214,6 +214,12 @@ floating keyboard, which has its own; only a Workspace leaves the **peek card**.
 `KeyboardHandle`, `KeyboardGrip` (`com.termux.app.controlbar`).
 _Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
 
+**Keyboard mark** (2026-12-27):
+The long, low keyboard with an arrow up among its keys, drawn on the **peek card** where the keyboard's
+hairline was: it says what the card brings back. A tap anywhere on it shows the keyboard. Its lower part
+stands in the room where a swipe is Android's, so only a tap counts there. Code: `KeyboardMark`.
+_Avoid_: dash, pill, keyboard icon (the Dock button's)
+
 **Navigation item** (its look and its lean, 2026-12-22):
 The **Dock**'s button for **navigation mode**, drawn as four arrows or, by its card's Look, as one
 line whose ends are as round as the Dock's pieces. It leans towards where the user is heading: as
@@ -223,9 +229,9 @@ _Avoid_: joystick, d-pad, four-arrow widget
 
 **Peek card** (2026-12-03):
 With the keyboard down on a **Workspace**, the keyboard's top border peeking from the screen's
-bottom, above Android's home gesture: the keyboard's glass with the same **keyboard handle** in the
-middle. A tap shows the keyboard, a pull up brings it out under the finger; as the keyboard rises the
-card rides on its top, so the two are one surface. The control bar stands on it. Code:
+bottom, above Android's home gesture: the keyboard's glass with the **keyboard mark** in the
+middle. A tap shows the keyboard, a pull up on its band brings it out under the finger; as the keyboard rises the
+card rides on its top, so the two are one surface, and the **keyboard handle** takes the mark's place. The control bar stands on it. Code:
 `KeyboardPeekView`.
 _Avoid_: keyboard pill, drawer, tab
 

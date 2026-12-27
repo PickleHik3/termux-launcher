@@ -2272,10 +2272,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // cutout place (#492); posted out of the dispatch, and the wall sets it only when it moved.
             v.post(this::applyHomeTopInset);
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
-            int mandatory = com.termux.app.controlbar.KeyboardHandle.gestureBottomPx(
-                insetsCompat, getResources().getDisplayMetrics().density);
-            if (mandatory != mGestureBottomPx) {
-                mGestureBottomPx = mandatory;
+            com.termux.app.controlbar.KeyboardHandle.Navigation navigation = com.termux.app.controlbar.KeyboardHandle
+                .Navigation.of(insetsCompat, getResources().getDisplayMetrics().density, mNavigation);
+            if (navigation != mNavigation) {
+                mNavigation = navigation;
                 syncControlBarPlacement();
             }
             mImeLiftPx = computeDockImeLiftPx(insetsCompat);
@@ -26107,8 +26107,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences.getTrmxBarTools(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX));
     }
 
-    /** Android's mandatory bottom gesture inset, from the root's insets: the full-screen handle stands above it. */
-    private int mGestureBottomPx;
+    /** What Android holds of the screen's bottom, from the root's insets. */
+    @NonNull private com.termux.app.controlbar.KeyboardHandle.Navigation mNavigation =
+        com.termux.app.controlbar.KeyboardHandle.Navigation.NONE;
 
     /** Lays the control bar out for its form (#427); null with the bar. */
     @Nullable private com.termux.app.controlbar.ControlBarLayout mControlBarLayout;
@@ -26128,8 +26129,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mBottomKeptPx;
         }
 
-        @Override public int gestureBottomPx() {
-            return mGestureBottomPx;
+        @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Navigation navigation() {
+            return mNavigation;
         }
 
         @Override public int keyboardDownLaidOutPx() {

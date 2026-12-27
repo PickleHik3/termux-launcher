@@ -14,7 +14,7 @@
     <string name="fl_around_keyboard_title">Keyboard</string>
     <string name="fl_around_keyboard_line">Learn how to hide and reopen the keyboard</string>
     <string name="fl_around_keyboard_1">Away: tap the handle on the keyboard\'s top edge.</string>
-    <string name="fl_around_keyboard_2">Back: pull up the edge that peeks at the bottom of the screen.</string>
+    <string name="fl_around_keyboard_2">Back: tap the keyboard mark at the bottom of the screen.</string>
 
     <string name="fl_around_hold_title">Customize Home</string>
     <string name="fl_around_hold_line">Touch and hold an empty area to change the wallpaper, add widgets or open a floating terminal</string>

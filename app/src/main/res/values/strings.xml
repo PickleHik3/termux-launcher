@@ -1210,7 +1210,7 @@
     <string name="notice_program_done">%1$s is done</string>
     <string name="notice_program_error">%1$s stopped with an error</string>
     <string name="notice_keyboard_turned_off">Keyboard off. The keyboard key turns it back on.</string>
-    <string name="notice_keyboard_turned_off_dash">Keyboard off. Pull up the dash to bring it back.</string>
+    <string name="notice_keyboard_turned_off_mark">Keyboard off. Tap the keyboard mark to bring it back.</string>
     <string name="notice_keyboard_turned_on">Keyboard on</string>
     <string name="shell_notification_channel">Program messages</string>
     <string name="shell_notification_channel_description">Messages a program running in the terminal sends you.</string>
@@ -3081,7 +3081,7 @@
     <string name="help_topic_keyboard_action">Tap a terminal to bring the keyboard up; tap its handle to put it away.</string>
     <string name="help_topic_keyboard_step1">Choose which keyboard opens in Settings, Keyboard &amp; input, Keyboard.</string>
     <string name="help_topic_keyboard_step2">Run Keyboard on/off from the command palette to keep it shut until you turn it back on.</string>
-    <string name="help_topic_keyboard_back">Pull up the edge that peeks at the bottom of the screen to bring it back.</string>
+    <string name="help_topic_keyboard_back">Tap the keyboard mark at the bottom of the screen to bring it back.</string>
     <string name="help_topic_keyboard_aliases">keyboard, show keyboard, hide keyboard, keyboard on off, input method, typing</string>
     <string name="help_topic_keys_step1">A key can send a key, arm Ctrl or Alt, type text or run an action.</string>
     <string name="help_topic_keys_step2">Hold a key to repeat it, or to lock Ctrl or Alt.</string>
@@ -3152,10 +3152,10 @@
     <!-- Help centre: the keyboard swipe, voice, clipboard, tools, GUI apps. -->
     <string name="help_topic_kswipe_title">Keyboard handle</string>
     <string name="help_topic_kswipe_summary">Put the keyboard away and bring it back with one move.</string>
-    <string name="help_topic_kswipe_action">Tap or drag the handle at the keyboard\'s top to put it away; tap or pull up the edge that peeks to bring it back.</string>
-    <string name="help_topic_kswipe_step1">The handle and the peeking edge are on Workspaces.</string>
-    <string name="help_topic_kswipe_back">Pull the peeking edge up again to bring the keyboard back.</string>
-    <string name="help_topic_kswipe_aliases">keyboard handle, handle, peek, hide keyboard, show keyboard, put away keyboard, bring back keyboard, open keyboard, close keyboard, swipe</string>
+    <string name="help_topic_kswipe_action">Tap or drag the handle at the keyboard\'s top to put it away; tap the keyboard mark at the bottom of the screen to bring it back.</string>
+    <string name="help_topic_kswipe_step1">The handle and the keyboard mark are on Workspaces.</string>
+    <string name="help_topic_kswipe_back">Tap the keyboard mark to bring the keyboard back.</string>
+    <string name="help_topic_kswipe_aliases">keyboard handle, handle, keyboard mark, peek, hide keyboard, show keyboard, put away keyboard, bring back keyboard, open keyboard, close keyboard, swipe</string>
     <string name="help_topic_voice_title">Dictation</string>
     <string name="help_topic_voice_summary">Dictate instead of typing; your speech is turned into text on the phone.</string>
     <string name="help_topic_voice_action">Swipe up on Enter, or tap Dictation on the Dock, and speak.</string>
@@ -3191,8 +3191,8 @@
     <!-- Help centre: Something missing? Each one names a symptom in the user's words. -->
     <string name="help_fix_keyboard_title">I cannot type</string>
     <string name="help_fix_keyboard_summary">The keyboard may be put away or switched off, or another keyboard may be set to open.</string>
-    <string name="help_fix_keyboard_action">Tap the keyboard\'s peek edge at the bottom of the screen. If the wrong keyboard opens, check Settings, Keyboard &amp; input, Keyboard.</string>
-    <string name="help_fix_keyboard_aliases">can\'t type, cannot type, no keyboard, keyboard missing, keyboard handle, peek, typing</string>
+    <string name="help_fix_keyboard_action">Tap the keyboard mark at the bottom of the screen. If the wrong keyboard opens, check Settings, Keyboard &amp; input, Keyboard.</string>
+    <string name="help_fix_keyboard_aliases">can\'t type, cannot type, no keyboard, keyboard missing, keyboard handle, keyboard mark, peek, typing</string>
     <string name="help_fix_dock_title">The Dock is missing something</string>
     <string name="help_fix_dock_summary">A Dock row may show only with the keyboard down or while typing, or the item may have been removed.</string>
     <string name="help_fix_dock_action">Open edit mode, tap the Dock, then Edit Dock; check the row, or tap Reset this Dock.</string>
@@ -3278,7 +3278,7 @@
     <string name="help_term_editors_title">Edit mode</string>
     <string name="help_term_editors_definition">Touch and hold an empty area of Home and tap Edit, then tap what you want to change.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>
-    <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; pull up the edge that peeks to bring it back.</string>
+    <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; tap the keyboard mark at the bottom of the screen to bring it back.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">How the glass reads: Clear, Frosted, Tinted, Solid, Prism, or your own Custom.</string>
     <string name="help_term_style_title">Docked or Floating</string>
