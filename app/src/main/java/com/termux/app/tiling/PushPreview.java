@@ -20,8 +20,9 @@ public final class PushPreview {
 
     /** Numbers per pane: left, top, width, height, then where it may show (left, top, right, bottom). */
     private static final int PANE = 8;
-    /** Numbers per gap: the middle of what shows of it (x, y) and how long that is. */
+    /** Numbers per gap: the middle of what shows of it (along it, across it) and how long that is. */
     private static final int GAP = 3;
+    private static final int ACROSS = 1;
     /** Each gap's two sides, as rows of this plan's panes; reused by every move ({@link GapFaces}). */
     @NonNull private final int[][] mFirsts;
     @NonNull private final int[][] mSeconds;
@@ -144,7 +145,10 @@ public final class PushPreview {
         // Two points inside: a bend symmetrical about the middle would pass at the middle alone.
         float third = from + (to - from) / 3f;
         float[] other = row(drag, state, metrics, ids, window, gaps, third);
+        int panes = ids.length * PANE;
         for (int i = 0; i < row.length && straight; i++) {
+            // On whole pixels, so never quite straight; the panes beside the gap show its bends.
+            if (i >= panes && (i - panes) % GAP == ACROSS) continue;
             straight = Math.abs((start[i] + end[i]) / 2f - row[i]) <= SLACK_PX
                 && Math.abs(start[i] + (end[i] - start[i]) / 3f - other[i]) <= SLACK_PX;
         }
@@ -178,8 +182,8 @@ public final class PushPreview {
         int at = ids.length * PANE;
         for (Windows.Edge e : arranged.edges) {
             if (e.window != window || at + GAP > row.length) continue;
-            row[at] = e.middleX();
-            row[at + 1] = e.middleY();
+            row[at] = e.horizontal ? e.middleX() : e.middleY();
+            row[at + ACROSS] = e.horizontal ? e.middleY() : e.middleX();
             row[at + 2] = e.shownLength();
             at += GAP;
         }
@@ -252,11 +256,11 @@ public final class PushPreview {
 
     /** The middle of what shows of gap {@code gap} after a travel of {@code d}. */
     public float middleXAt(int gap, float d) {
-        return at(ids.length * PANE + gap * GAP, d);
+        return at(ids.length * PANE + gap * GAP + (mFlat[gap] ? 0 : ACROSS), d);
     }
 
     public float middleYAt(int gap, float d) {
-        return at(ids.length * PANE + gap * GAP + 1, d);
+        return at(ids.length * PANE + gap * GAP + (mFlat[gap] ? ACROSS : 0), d);
     }
 
     /**
@@ -267,7 +271,7 @@ public final class PushPreview {
     public float[] facesAt(int gap, float d) {
         shownAt(mFirsts[gap], d, mFirstShown[gap]);
         shownAt(mSeconds[gap], d, mSecondShown[gap]);
-        float middle = mFlat[gap] ? middleXAt(gap, d) : middleYAt(gap, d);
+        float middle = at(ids.length * PANE + gap * GAP, d);
         float half = at(ids.length * PANE + gap * GAP + 2, d) / 2f;
         GapFaces.between(mFlat[gap], mFirstShown[gap], mSecondShown[gap], middle - half, middle + half, mFaces[gap]);
         return mFaces[gap];

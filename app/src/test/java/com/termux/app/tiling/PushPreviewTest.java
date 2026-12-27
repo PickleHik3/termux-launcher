@@ -29,7 +29,25 @@ public class PushPreviewTest {
         }
     }
 
-    private static void assertShows(String what, PushPreview plan, Windows.Arranged laid, float d) {
+    /** A drag that moves many gaps at once was planned from too few places: a pane stood 3.7 px off. */
+    @Test
+    public void aDragThatMovesManyGapsShowsEveryPaneWhereTheLayoutWould() {
+        for (float height : new float[] {1718f, 1742f}) {
+            Windows.Metrics room = new Windows.Metrics(height, height, 21f, 1f, 0f, 0f);
+            Windows.State state = Windows.sync(WindowsTest.tiles(1), null, 1, room);
+            for (int id = 2; id <= 6; id++) state = Windows.split(state, id / 2, id, false, room);
+            for (Windows.Edge edge : Windows.arrange(state, room).edges) {
+                Windows.Drag drag = Windows.beginDrag(state, edge, -1, room);
+                PushPreview plan = PushPreview.of(drag, state, room);
+                for (int i = 0; i <= 200; i++) {
+                    float d = drag.minTravel() + (drag.maxTravel() - drag.minTravel()) * i / 200f;
+                    assertShowsPanes(height + " at " + d, plan, Windows.arrange(drag.to(d), room), d);
+                }
+            }
+        }
+    }
+
+    private static void assertShowsPanes(String what, PushPreview plan, Windows.Arranged laid, float d) {
         for (int i = 0; i < plan.count(); i++) {
             Windows.Placed p = WindowsTest.at(laid, plan.ids[i]);
             String pane = what + ", pane " + p.id;
@@ -39,6 +57,10 @@ public class PushPreviewTest {
             assertEquals(pane + " cut at the top", p.clip.top, plan.clipTopAt(i, d), 1f);
             assertEquals(pane + " cut at the bottom", p.clip.bottom, plan.clipBottomAt(i, d), 1f);
         }
+    }
+
+    private static void assertShows(String what, PushPreview plan, Windows.Arranged laid, float d) {
+        assertShowsPanes(what, plan, laid, d);
         List<Windows.Edge> edges = laid.edges;
         for (int i = 0; i < edges.size(); i++) {
             int gap = plan.gapOf(i);

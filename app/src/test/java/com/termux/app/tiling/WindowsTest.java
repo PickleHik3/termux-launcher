@@ -27,7 +27,7 @@ public class WindowsTest {
     private static final float GAP = 8f;
     private static final Windows.Metrics PHONE = new Windows.Metrics(W, H, GAP, 1f, 0f, 0f);
 
-    private static List<long[]> tiles(long... ids) {
+    static List<long[]> tiles(long... ids) {
         List<long[]> out = new ArrayList<>();
         for (long id : ids) out.add(new long[] {id});
         return out;
