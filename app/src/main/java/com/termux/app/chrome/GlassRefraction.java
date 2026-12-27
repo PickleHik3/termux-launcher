@@ -798,6 +798,11 @@ public final class GlassRefraction {
         "    float2 q = abs(p) - b + float2(r, r);\n" +
         "    return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0, 0.0))) - r;\n" +
         "}\n" +
+        // The way the slab is turned, a unit vector; 0 at rest. Not normalize(): at rest uPose is a
+        // constant 0 (restValues), and Android 13's compiler refuses the division it folds to.
+        "float2 turnDir() {\n" +
+        "    return uPose.xy / max(length(uPose.xy), 1.0e-5);\n" +
+        "}\n" +
         // The outward normal of the rounded rect: round the corner arc, straight out along an edge,
         // and on the inner rect, where no arc reaches, the axis of the nearer edge.
         "float2 rectNormal(float2 p, float2 b, float r) {\n" +
@@ -962,7 +967,7 @@ public final class GlassRefraction {
         // for the whole slab, so it takes no colour split of its own.
         "    if (turned) {\n" +
         "        float faceT = min(uDepth * sizeK * sizeShare, hs * kSlabHold);\n" +
-        "        sampleCoord = sampleCoord - normalize(uPose.xy) * min(faceT * uPose.w, uPoseLight.w);\n" +
+        "        sampleCoord = sampleCoord - turnDir() * min(faceT * uPose.w, uPoseLight.w);\n" +
         "    }\n" +
         // The scaled page (GlassPoseOptics.magnify): the picture through the glass a little
         // larger or smaller about the slab's centre as the page rises or recedes.
@@ -1135,7 +1140,7 @@ public final class GlassRefraction {
         "            lin = lin * keep + float3(white);\n" +
         "        }\n" +
         "        if (turned && uGlint.w > 0.0) {\n" +
-        "            float2 gd = normalize(uPose.xy);\n" +
+        "            float2 gd = turnDir();\n" +
         "            float2 gq = p - uGlint.xy;\n" +
         "            float ga = dot(gq, gd) / uGlint.z;\n" +
         "            float gc = dot(gq, float2(-gd.y, gd.x)) / (3.0 * uGlint.z);\n" +
