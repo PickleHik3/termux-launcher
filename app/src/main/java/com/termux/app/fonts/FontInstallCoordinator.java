@@ -174,6 +174,8 @@ public final class FontInstallCoordinator {
             Map<FontCatalog.FaceSlot, File> staged =
                 downloader.stageFamily(family, staging, this::publish);
 
+            // The download only looks while bytes arrive; a stop since then still counts.
+            if (cancelled.get()) throw new FontDownloader.CancelledException();
             publish(new FontDownloader.Progress(family.id, FontDownloader.State.INSTALLING,
                 family.downloadBytes, family.downloadBytes, "", ""));
             installer.install(family, staged, symbolFont, effective);
