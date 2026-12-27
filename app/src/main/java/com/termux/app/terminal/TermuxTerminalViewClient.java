@@ -45,6 +45,7 @@ import com.termux.terminal.TerminalLinks;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.UrlDetector;
 import com.termux.app.ReducedMotion;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.view.CursorAnimation;
 import com.termux.view.TerminalView;
 import com.termux.app.terminal.inappkeyboard.EditKeyPolicy;
@@ -86,8 +87,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     /** The pane whose cursor blinks: the focused one, once it shows a terminal. */
     @Nullable private TerminalView mBlinkingPane;
-    /** The terminal it showed when the blinker started: another one in the same pane starts it again. */
-    @Nullable private TerminalEmulator mBlinkingTerminal;
 
     private List<KeyboardShortcut> mSessionShortcuts;
 
@@ -285,7 +284,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     /** The focus went to another pane: its cursor blinks, and the one left stops drawing a hidden one. */
     public void onFocusedPaneChanged() {
         TerminalView pane = mHost.focusedView();
-        if (mBlinkingPane != pane || mBlinkingTerminal != pane.mEmulator) setTerminalCursorBlinkerState(true);
+        if (mBlinkingPane != pane || !pane.hasCursorBlinker()) setTerminalCursorBlinkerState(true);
     }
 
     @Override
@@ -1416,25 +1415,25 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     public void setTerminalCursorBlinkerState(boolean start) {
         TerminalView pane = mHost.focusedView();
-        if (mBlinkingPane != null && mBlinkingPane != pane) mBlinkingPane.setTerminalCursorBlinkerState(false, true);
-        mBlinkingPane = null;
-        if (start) {
-            if (pane.mEmulator == null) return;
-            mBlinkingPane = pane;
-            mBlinkingTerminal = pane.mEmulator;
-            CursorAnimation animation = CursorAnimation.fromId(mHost.properties().getTerminalCursorAnimation());
-            pane.setCursorAnimation(animation);
-            // With the phone's animations turned down an animated cursor stands still.
-            boolean still = animation != null && ReducedMotion.isEnabled(mContext);
-            // If set/update the cursor blinking rate is successful, then enable cursor blinker
-            if (pane.setTerminalCursorBlinkerRate(still ? 0 : mHost.properties().getTerminalCursorBlinkRate()))
-                pane.setTerminalCursorBlinkerState(true, true);
-            else
-                Logger.logError(LOG_TAG, "Failed to start cursor blinker");
-        } else {
-            // Disable cursor blinker
-            pane.setTerminalCursorBlinkerState(false, true);
+        if (mBlinkingPane != null && mBlinkingPane != pane) mBlinkingPane.setTerminalCursorBlinkerState(false);
+        // Out of sight nothing blinks, whoever asks; onResume() starts it.
+        mBlinkingPane = start && mHost.isVisible() && pane.mEmulator != null ? pane : null;
+        if (mBlinkingPane == null) {
+            pane.setTerminalCursorBlinkerState(false);
+            return;
         }
+        CursorAnimation animation = CursorAnimation.fromId(mHost.properties().getTerminalCursorAnimation());
+        int rate = mHost.properties().getTerminalCursorBlinkRate();
+        // An animation moves with the blink off too; over a character it then blinks at the usual rate.
+        // With the phone's animations turned down it stands still.
+        if (animation != null) rate = ReducedMotion.isEnabled(mContext) ? 0
+            : rate > 0 ? rate : SettingDeclarations.CURSOR_BLINK_ON_RATE;
+        pane.setCursorAnimation(animation);
+        // If set/update the cursor blinking rate is successful, then enable cursor blinker
+        if (pane.setTerminalCursorBlinkerRate(rate))
+            pane.setTerminalCursorBlinkerState(true);
+        else
+            Logger.logError(LOG_TAG, "Failed to start cursor blinker");
     }
 
     public void shareSessionTranscript() {

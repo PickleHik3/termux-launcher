@@ -298,16 +298,20 @@ public class TermuxTerminalViewClientTest {
     }
 
     @Test
-    public void aProgramInAnotherPaneLeavesTheBlinkAlone() throws Exception {
-        FakeTerminalHost host = host("terminal-cursor-blink-rate=600");
-        TerminalView typedIn = paneWithEmulator();
-        host.focusedView = typedIn;
+    public void anAnimationMovesWithTheBlinkOff() throws Exception {
+        FakeTerminalHost host = host("terminal-cursor-animation=dots");
+        host.focusedView = paneWithEmulator();
         client(host).setTerminalCursorBlinkerState(true);
+        assertTrue(host.focusedView.hasCursorBlinker());
+    }
 
-        // It hides its cursor; the report does not say which pane it came from.
-        new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host).onTerminalCursorStateChange(false);
-
-        assertTrue(typedIn.mEmulator.isCursorBlinkingEnabled());
+    @Test
+    public void outOfSightNothingBlinksWhateverHappensToThePanes() throws Exception {
+        FakeTerminalHost host = host("terminal-cursor-blink-rate=600");
+        host.focusedView = paneWithEmulator();
+        host.visible = false;
+        client(host).onFocusedPaneChanged();
+        assertFalse(host.focusedView.hasCursorBlinker());
     }
 
     private static TerminalView paneWithEmulator() {

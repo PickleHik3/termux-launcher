@@ -2229,11 +2229,6 @@ public final class TerminalEmulator {
 
     private Clock mClock = TerminalEmulator::monotonicMillis;
 
-    /** The time now on the clock {@link #getCursorPositionChangedAtMillis()} is told on. */
-    public long nowMillis() {
-        return mClock.nowMillis();
-    }
-
     /** For tests only: makes {@link #getCursorPositionChangedAtMillis()} deterministic. */
     void setClockForTests(Clock clock) {
         mClock = clock;
