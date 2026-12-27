@@ -178,6 +178,13 @@ public final class AppDrawerCategoryList {
         return builtIn == null || builtIn.standIn == null || has(builtIn) ? null : place(builtIn);
     }
 
+    /** True when {@code name} means, in English, a built-in this phone is still to be offered. */
+    public boolean pendingNamed(@NonNull String name) {
+        String words = slugFor(name);
+        String shown = SHOWN_LABEL_SLUGS.get(words);
+        return pending.contains(shown == null ? words : shown);
+    }
+
     /** The category with exactly this slug, as this list names it, or null. */
     @Nullable
     public AppDrawerCategory fromSlug(@Nullable String slug) {

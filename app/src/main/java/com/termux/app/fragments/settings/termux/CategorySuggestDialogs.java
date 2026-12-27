@@ -227,6 +227,10 @@ final class CategorySuggestDialogs {
         Map<String, String> labelBySlug = new HashMap<>();
         Resources resources = context.getResources();
         for (AppDrawerCategory category : list.all()) labelBySlug.put(category.slug, category.label(resources));
+        for (String slug : list.pending()) {
+            AppDrawerCategory pending = AppDrawerCategory.builtInFromSlug(slug);
+            if (pending != null) labelBySlug.put(slug, pending.label(resources));
+        }
         String language = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH);
         return new Snapshot(list, appsBySlug, labelBySlug, LauncherCategorySuggestions.prompt(list, appsBySlug, labelBySlug,
             language.isEmpty() ? "English" : language));

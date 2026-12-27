@@ -166,8 +166,8 @@ public final class LauncherCategorySortPrompt {
         int bestIndex = Integer.MAX_VALUE;
         for (String slug : categorySlugs(list)) {
             int at = indexOfWord(reply, slug);
-            // Small models write the US spelling back.
-            if (at < 0 && slug.equals(AppDrawerCategory.PERSONALISATION.slug))
+            // Small models write the US spelling back, unless a category of the person's has it.
+            if (at < 0 && slug.equals(AppDrawerCategory.PERSONALISATION.slug) && list.fromSlug("personalization") == null)
                 at = indexOfWord(reply, "personalization");
             if (at >= 0 && at < bestIndex) {
                 bestIndex = at;

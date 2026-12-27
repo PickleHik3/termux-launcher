@@ -56,6 +56,21 @@ public class LauncherCategorySuggestionsTest {
         assertEquals("finance", changes.get(2).into);
     }
 
+    @Test public void aDefaultThePhoneIsStillToBeOfferedIsNotSuggestedASecondTime() {
+        AppDrawerCategoryList before = AppDrawerCategoryList.restore(
+            Collections.singletonList(com.termux.app.launcher.drawer.AppDrawerCategory.UTILITIES),
+            Collections.emptyMap(), Collections.emptyList(), Collections.emptyList());
+        Map<String, String> labels = Collections.singletonMap("devices_home", "Dispositivos e casa");
+
+        List<Change> changes = LauncherCategorySuggestions.parse("{\"changes\": ["
+            + "{\"type\": \"add\", \"name\": \"Personalization\"},"
+            + "{\"type\": \"add\", \"name\": \"Dispositivos e casa\"},"
+            + "{\"type\": \"add\", \"name\": \"Audio\"}]}", before, APPS, labels);
+
+        assertEquals(1, changes.size());
+        assertEquals("Audio", changes.get(0).name);
+    }
+
     @Test public void changesToFixedCategoriesUnknownIdsAndExistingNamesAreDropped() {
         String reply = "{\"changes\": ["
             + "{\"type\": \"rename\", \"id\": \"other\", \"name\": \"Misc\"},"

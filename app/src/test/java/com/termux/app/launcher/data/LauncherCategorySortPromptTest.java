@@ -83,6 +83,8 @@ public class LauncherCategorySortPromptTest {
         assertEquals("utilities", pasted.get("com.example.buds"));
         assertEquals("utilities", pasted.get("com.example.nova"));
         assertEquals("personalisation", LauncherCategorySortPrompt.parseCategory(LIST, "personalization"));
+        AppDrawerCategoryList own = LIST.withCategory("Personalization", null, null).list;
+        assertEquals("personalization", LauncherCategorySortPrompt.parseCategory(own, "personalization"));
     }
 
     /** A phone whose list is from before Devices &amp; Home and Personalisation. */

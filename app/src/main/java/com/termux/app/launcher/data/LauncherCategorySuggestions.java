@@ -162,7 +162,7 @@ public final class LauncherCategorySuggestions {
      * apps. Junk around the JSON is ignored.
      *
      * @param appsBySlug app names per category slug, as in the prompt
-     * @param labelBySlug the name each category shows, in the phone's language
+     * @param labelBySlug the name each category shows, in the phone's language, pending defaults included
      * @return null when the reply cannot be read: cut short, or no JSON at all
      */
     @Nullable
@@ -194,7 +194,7 @@ public final class LauncherCategorySuggestions {
             switch (type) {
                 case "add": {
                     String name = item.optString("name", "").trim();
-                    if (name.isEmpty() || named(list, slugByLabel, name) != null || addedNames.contains(key(name))
+                    if (name.isEmpty() || taken(list, slugByLabel, name) || addedNames.contains(key(name))
                         || !groups(item, appsBySlug, null)) continue;
                     if (count + 1 > MAX_CATEGORIES) continue;
                     AppDrawerCategory after = list.resolveName(item.optString("after", ""));
@@ -214,7 +214,7 @@ public final class LauncherCategorySuggestions {
                                 : part.optString("name", "").trim();
                             // A part named like a category the phone has is a move, not a new category.
                             if (name.isEmpty() || addedNames.contains(key(name))
-                                || named(list, slugByLabel, name) != null
+                                || taken(list, slugByLabel, name)
                                 || part != null && !groups(part, appsBySlug, target.slug)) continue;
                             parts.add(new Part(name, part == null ? null : text(part, "description")));
                         }
@@ -232,7 +232,8 @@ public final class LauncherCategorySuggestions {
                     // The name it has already, or another's, is no change to offer.
                     if (key(name).equals(key(labelBySlug.get(target.slug)))) continue;
                     AppDrawerCategory clash = named(list, slugByLabel, name);
-                    if (clash != null && !clash.equals(target) || addedNames.contains(key(name))) continue;
+                    if (clash != null ? !clash.equals(target) : taken(list, slugByLabel, name)) continue;
+                    if (addedNames.contains(key(name))) continue;
                     changes.add(Change.rename(target.slug, name));
                     touched.add(target.slug);
                     break;
@@ -271,6 +272,13 @@ public final class LauncherCategorySuggestions {
         if (category != null) return category;
         String slug = slugByLabel.get(key(name));
         return slug == null ? null : list.fromSlug(slug);
+    }
+
+    /** Whether a category has {@code name}, or a default still to be offered: the review lists that one itself. */
+    private static boolean taken(@NonNull AppDrawerCategoryList list, @NonNull Map<String, String> slugByLabel,
+                                 @NonNull String name) {
+        return named(list, slugByLabel, name) != null || list.pendingNamed(name)
+            || list.pending().contains(slugByLabel.get(key(name)));
     }
 
     /**
