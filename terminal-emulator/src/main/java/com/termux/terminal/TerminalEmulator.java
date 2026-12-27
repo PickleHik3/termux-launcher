@@ -1376,6 +1376,7 @@ public final class TerminalEmulator {
         else
             mCursorStyle = cursorStyle;
         mUserCursorStyle = mCursorStyle;
+        if (mGhostty != null) mGhostty.setDefaultCursorStyle(mUserCursorStyle);
     }
 
     /** Whether a program has given the cursor another shape than the user's. */
@@ -1905,6 +1906,7 @@ public final class TerminalEmulator {
         mLibraryButtonsDown = 0;
         core.setColorScheme(isDefaultBackgroundDark());
         core.setTerminfoName(mSession.getTerminfoName());
+        core.setDefaultCursorStyle(mUserCursorStyle);
         mGhosttyLinks = new GhosttyLinks(mHyperlinks, new GhosttyLinks.UsedIds() {
             @Override
             public void markUsed(boolean[] used) {
@@ -2724,8 +2726,11 @@ public final class TerminalEmulator {
                             case // "${CSI}${STYLE} q" - set cursor style (http://www.vt100.net/docs/vt510-rm/DECSCUSR).
                             'q':
                                 switch(arg) {
-                                    // Blinking block.
+                                    // Back to the user's own shape, as kitty, foot and Ghostty take it.
                                     case 0:
+                                        mCursorStyle = mUserCursorStyle;
+                                        setCursorBlinkingEnabled(true);
+                                        break;
                                     // Blinking block.
                                     case 1:
                                     case // Steady block.

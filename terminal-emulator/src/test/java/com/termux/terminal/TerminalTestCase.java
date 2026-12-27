@@ -230,6 +230,13 @@ public abstract class TerminalTestCase extends TestCase {
 		return this;
 	}
 
+	/** The cursor shape in the user's settings, as the app hands it to a terminal. */
+	void userPicksCursorStyle(int style) {
+		mTerminal.updateTerminalSessionClient((TerminalSessionClient) java.lang.reflect.Proxy.newProxyInstance(
+			TerminalSessionClient.class.getClassLoader(), new Class<?>[] {TerminalSessionClient.class},
+			(proxy, method, args) -> method.getName().equals("getTerminalCursorStyle") ? style : null));
+	}
+
 	public void assertHistoryStartsWith(String... rows) {
 		assertTrue("About to check " + rows.length + " lines, but only " + mTerminal.getContent().historyRows() + " in history",
 				mTerminal.getContent().historyRows() >= rows.length);
