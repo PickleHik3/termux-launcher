@@ -147,7 +147,8 @@ public class AppDrawerLaidOutKeyboardTest {
     private void capture() {
         ReflectionHelpers.callInstanceMethod(controller, "captureBands",
             ReflectionHelpers.ClassParameter.from(Frame.class,
-                new Frame(0f, HEIGHT - KEYBOARD - 40f, WIDTH, HEIGHT - KEYBOARD)));
+                new Frame(0f, HEIGHT - KEYBOARD - 40f, WIDTH, HEIGHT - KEYBOARD)),
+            ReflectionHelpers.ClassParameter.from(boolean.class, false));
     }
 
     private void applyBands(float p) {

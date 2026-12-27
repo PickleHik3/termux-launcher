@@ -1897,7 +1897,8 @@ public final class AppDrawerContentView extends FrameLayout
         mSectionSwitch.setLayoutParams(params);
     }
 
-    private void applyChromeForWidth() {
+    /** The search bar and what hangs on it, for the width the content has now. */
+    void applyChromeForWidth() {
         applySectionSwitchLayout();
         applyListTop();
     }

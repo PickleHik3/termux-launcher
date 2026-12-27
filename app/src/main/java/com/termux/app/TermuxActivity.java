@@ -9968,6 +9968,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // backdrop away rather than let it show a shifted crop until the new capture lands.
         updateWallpaperBackdrop();
         updateWindowBackgroundForCurrentSession();
+        // Last: an open drawer measures the Dock and the keyboard where this pass has put them.
+        mSheets.finishAppDrawerTurn();
     }
 
     /** True while a rotation's geometry pass is waiting for the new layout. */
@@ -16993,7 +16995,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mSheets.isFolderRenameActive() || isAppDrawerOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                mSheets.closeAppDrawerImmediate(reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME);
+                if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.ROTATION) mSheets.beginAppDrawerTurn();
+                else mSheets.closeAppDrawerImmediate(reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME);
             }
             @Override public void exitViews(@NonNull java.util.List<View> out) {
                 View plane = mSheets.appDrawerExitView();
