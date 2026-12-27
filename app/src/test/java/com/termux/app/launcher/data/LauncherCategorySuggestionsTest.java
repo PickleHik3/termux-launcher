@@ -99,6 +99,11 @@ public class LauncherCategorySuggestionsTest {
         List<Change> changes = parse(reply.toString());
 
         assertEquals(LauncherCategorySuggestions.MAX_CATEGORIES - before, changes.size());
+        // A default on offer is listed beside them and takes a place of its own.
+        AppDrawerCategoryList older = AppDrawerCategoryList.restore(LIST.without("ai").all(),
+            Collections.emptyMap(), Collections.singletonList("ai"), Collections.emptyList());
+        assertEquals(changes.size(),
+            LauncherCategorySuggestions.parse(reply.toString(), older, APPS, LABELS).size());
     }
 
     @Test public void aSplitReplacesItsCategoryAndAMergeCanJoinACategoryAddedAlongsideIt() {
