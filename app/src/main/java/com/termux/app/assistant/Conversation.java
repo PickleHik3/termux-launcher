@@ -170,11 +170,6 @@ final class Conversation {
             this.phase = phase;
         }
 
-        /** The open chat holds something to show: the one fact the page's screen reads. */
-        boolean hasThread() {
-            return !messages.isEmpty() || !pending.isEmpty();
-        }
-
         /** No text of the answer has arrived yet (or none runs): the request is still waiting. */
         boolean liveEmpty() {
             return liveText == null || liveText.isEmpty();

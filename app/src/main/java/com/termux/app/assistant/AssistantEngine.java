@@ -10,7 +10,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiCallerRequests;
-import com.termux.ai.TaiFeaturePlan;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiRemoteClient;
@@ -146,8 +145,8 @@ public final class AssistantEngine implements Conversation.Runner {
         @Nullable String shown;
         /** The notifications this answer sums up, its lines not in it yet; null for any other answer. */
         @Nullable volatile AssistantMissed missed;
-        /** The model it was written for ({@link #bodyObject}). */
-        @Nullable String modelId;
+        /** What is sent holds words of the user's notifications, from a summary earlier in the chat. */
+        boolean tellsNotifications;
         /** The server refused the request for the tools in it. */
         boolean toolsRefused;
         boolean finishSeen;
@@ -235,7 +234,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance = new AssistantEngine(AssistantChatStore.getInstance(app), new TaiChatTransport(app),
                 new AssistantContextWindow(app), stream, control, main::post, System::currentTimeMillis,
                 () -> deviceRegistry(app), AssistantCards.shared(),
-                () -> requestModel(app));
+                () -> TaiFeaturePlans.modelOf(app, TaiFunction.ASSISTANT));
             sInstance.settingsLookup = new AssistantSettingsLookup(new TaiEmbedder(app),
                 () -> SettingsCorpusAsset.read(app),
                 new java.io.File(app.getFilesDir(), "assistant/settings-vectors.bin"));
@@ -246,16 +245,6 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.setMissed(new AssistantMissedSource(app));
         }
         return sInstance;
-    }
-
-    /**
-     * The model a request of the Assistant goes to, by the plan it is routed by: with online second, that
-     * falls back to it where the function's own pick says nothing. Null while there is none.
-     */
-    @Nullable
-    static String requestModel(@NonNull Context app) {
-        TaiFeaturePlan plan = TaiFeaturePlans.forContext(app).plan(TaiFunction.ASSISTANT);
-        return plan.isRemote() || plan.where == TaiFeaturePlan.Where.ON_DEVICE ? plan.requestModel() : null;
     }
 
     void setMissed(@Nullable AssistantMissedSource source) {
@@ -569,8 +558,9 @@ public final class AssistantEngine implements Conversation.Runner {
         String modelId = modelId();
         boolean remote = TaiCallerRequests.isRemoteModel(modelId);
         AssistantMissedSource notifications = missedSource;
-        List<AssistantMessage> history = withoutCards(stored,
-            !remote || notifications != null && Boolean.TRUE.equals(notifications.sends()));
+        boolean tells = !remote || notifications != null && Boolean.TRUE.equals(notifications.sends());
+        List<AssistantMessage> history = withoutCards(stored, tells);
+        if (tells) for (AssistantMessage m : stored) g.tellsNotifications |= AssistantMissed.isCard(m.card);
         String request = lastUserText(history);
         if (notifications != null && AssistantMissed.asks(request)) {
             sumUp(g, notifications, modelId, window);
@@ -631,7 +621,6 @@ public final class AssistantEngine implements Conversation.Runner {
             String says = AssistantTerminalTurn.SHARED_INSTRUCTIONS + (cloud ? AssistantTerminalTurn.SHARED_WORK : "");
             system = system == null ? says : system + "\n\n" + says;
         }
-        g.modelId = modelId;
         g.answerSystem = system;
         g.answerTools = tools;
         if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
@@ -692,10 +681,17 @@ public final class AssistantEngine implements Conversation.Runner {
             try {
                 next = nextJobRound(g, body);
                 if (next == null && g.help != null && !worked(g)) next = nextHelpRound(g, body, request, round);
+                if (next != null) {
+                    // A command can wait long for the user's word, and another service may have been chosen meanwhile.
+                    String asked = modelId();
+                    next.put("model", asked);
+                    if (g.tellsNotifications && TaiCallerRequests.isRemoteModel(asked)
+                        && (notifications == null || !Boolean.TRUE.equals(notifications.sends()))) g.stopped = true;
+                }
             } catch (JSONException e) {
                 next = null;
             }
-            if (next == null) break;
+            if (next == null || g.stopped) break;
             body = next;
         }
         if (g.stopped) {
@@ -1063,7 +1059,7 @@ public final class AssistantEngine implements Conversation.Runner {
         ContextFitter.Result fit = g.fit;
         if (fit == null) throw new JSONException("no chat");
         JSONObject body = bodyObject(fit, g.answerSystem, g.answerTools,
-            help.answerExcerpts(question, AssistantHelpTurn.ANSWER_BUDGET_TOKENS), g.modelId);
+            help.answerExcerpts(question, AssistantHelpTurn.ANSWER_BUDGET_TOKENS), null);
         resetRound(g);
         g.help = null;
         return body;

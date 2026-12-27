@@ -79,6 +79,7 @@ final class AssistantMissed {
 
     static final int MAX_APPS = 8;
     private static final int MAX_MESSAGES = 5;
+    private static final int READ_CHARS = 1000;
     private static final int MESSAGE_CHARS = 140;
 
     @NonNull final Kind kind;
@@ -204,13 +205,19 @@ final class AssistantMissed {
     /** Login codes are hidden whatever the user chose for the history: this goes to a model, and into the chat. */
     @NonNull
     private static String words(@NonNull NotificationsWidgetData.Item item) {
-        String who = item.who, text = item.text;
-        if (AssistantLoginCodes.speaks(who + "\n" + text)) {
+        String who = start(item.who), text = start(item.text);
+        if (AssistantLoginCodes.mayHold(who, text)) {
             text = AssistantLoginCodes.hide(text);
             // A title may be the code. A sender is who it came from, often a number.
             if (!item.person || AssistantLoginCodes.speaks(who)) who = AssistantLoginCodes.hide(who);
         }
         return who.isEmpty() || who.equals(item.app) ? text : text.isEmpty() ? who : who + ": " + text;
+    }
+
+    /** As much of a message as anyone is told of it; a mail can be a book. */
+    @NonNull
+    private static String start(@NonNull String text) {
+        return text.length() <= READ_CHARS ? text : text.substring(0, READ_CHARS);
     }
 
     /** The notifications, a line for each app, in at most about {@code tokens}. */

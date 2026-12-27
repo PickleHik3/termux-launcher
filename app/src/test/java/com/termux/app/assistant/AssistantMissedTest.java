@@ -128,6 +128,12 @@ public class AssistantMissedTest {
             {"5XK2P is your login code", "5XK2P"},
             {"Slack confirmation code: XJ4-K9L", "K9L"},
             {"Your code: a7f3k2", "a7f3k2"},
+            {"Code: 123", "123"},
+            {"Use code 12345678901", "12345678901"},
+            {"code 4829AB12CD34", "AB12"},
+            {"code 4 8 2 9 1 3", "9 1"},
+            {"Your OTP is QWERTY", "QWERTY"},
+            {"482913", "482913"},
             {"Sign in with https://example.com/in?t=s3cr3t", "s3cr3t"},
         };
         for (String[] secret : secrets) {
@@ -141,6 +147,20 @@ public class AssistantMissedTest {
         shade.clear();
         came("Mail", "482913", "is your code", false);
         assertFalse(pick().apps.get(0).newest.contains("482913"));
+    }
+
+    /** Counted anew with every notification: one long text must not hold up the page. */
+    @Test(timeout = 5_000)
+    public void aLongTextIsReadInNoTime() {
+        for (String part : new String[]{"a", "A", "字", "A-", "1 ", "1", "a1", "passwort"}) {
+            StringBuilder text = new StringBuilder("code ");
+            while (text.length() < 40_000) text.append(part);
+            AssistantLoginCodes.speaks(text.toString());
+            AssistantLoginCodes.hide(text + "!");
+            shade.clear();
+            came("Spam", "Spam", text + "!", false);
+            assertTrue(pick().apps.get(0).newest.length() <= 1_000);
+        }
     }
 
     @Test

@@ -26,6 +26,8 @@ class AssistantMissedSource {
     private final Context context;
     private final SharedPreferences prefs;
     private final TaiRemoteSettings online;
+    /** Held here: the preferences keep only a weak hold on it. */
+    @Nullable private SharedPreferences.OnSharedPreferenceChangeListener told;
 
     AssistantMissedSource(@NonNull Context context) {
         this.context = context.getApplicationContext();
@@ -61,6 +63,15 @@ class AssistantMissedSource {
     /** A summary was written: {@code seen} is no longer new. */
     void told(@NonNull Set<String> seen) {
         prefs.edit().putStringSet(KEY_TOLD, seen).apply();
+    }
+
+    /** {@code then} runs on the main thread after each summary, whichever chat asked for it; null to stop. */
+    void onTold(@Nullable Runnable then) {
+        if (told != null) prefs.unregisterOnSharedPreferenceChangeListener(told);
+        told = then == null ? null : (changed, key) -> {
+            if (KEY_TOLD.equals(key)) then.run();
+        };
+        if (told != null) prefs.registerOnSharedPreferenceChangeListener(told);
     }
 
     /** The app's language, as its model is told it. */

@@ -127,8 +127,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantMissedSource notifications;
     private final AssistantMissedOffer missedOffer;
     private final AssistantAppIcons appIcons;
-    /** Whether a summary was being written at the last drawing. */
-    private boolean summed;
     /** The answer whose summary needs something the user went to allow; 0 for none. */
     private long allowsFor;
     /** The page as last drawn had a command waiting for the user's word. */
@@ -383,10 +381,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         boolean follow = forceFollow || chatView.followsEnd();
         forceFollow = false;
         chatView.adapter().submit(rows);
-        // What a summary told is no longer new, before the empty chat shows again.
-        boolean sums = snap.missed != null;
-        if (summed && !sums) missedOffer.count();
-        summed = sums;
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();

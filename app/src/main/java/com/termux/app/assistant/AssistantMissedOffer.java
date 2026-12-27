@@ -45,12 +45,14 @@ final class AssistantMissedOffer {
     void onShown() {
         shown = true;
         LauncherNotificationBadgeStore.addListener(changed);
+        source.onTold(count);
         count();
     }
 
     void onHidden() {
         shown = false;
         LauncherNotificationBadgeStore.removeListener(changed);
+        source.onTold(null);
         main.removeCallbacks(count);
     }
 
@@ -61,7 +63,7 @@ final class AssistantMissedOffer {
     }
 
     @MainThread
-    void count() {
+    private void count() {
         main.removeCallbacks(count);
         if (!shown) return;
         io.execute(() -> {

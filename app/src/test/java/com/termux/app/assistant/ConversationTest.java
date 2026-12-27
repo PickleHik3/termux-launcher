@@ -113,7 +113,6 @@ public class ConversationTest {
         assertTrue("no ghost bubble", s.pending.isEmpty());
         assertEquals(-1, s.cutIndex);
         assertEquals("", s.title);
-        assertFalse(s.hasThread());
     }
 
     @Test public void newChatLeavesNothingOfTheLastOne() {

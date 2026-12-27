@@ -31,13 +31,22 @@ final class AssistantAppIcons {
 
     /** {@code packageName}'s icon in {@code view}: the one held at once, then as it is now. */
     void show(@NonNull ImageView view, @NonNull String packageName) {
+        // A summary being written is bound again with each of its lines.
+        if (packageName.equals(view.getTag()) && view.getDrawable() != null) return;
+        read(view, packageName);
+        // Right after a start the drawer has no apps yet, and an icon is the app's own.
+        PackageIcons.readAgainOnceListed(view.getContext(), () -> {
+            if (packageName.equals(view.getTag())) read(view, packageName);
+        });
+    }
+
+    private void read(@NonNull ImageView view, @NonNull String packageName) {
         BitmapDrawable held = icons.peek(packageName);
         view.setTag(packageName);
         view.setImageDrawable(held);
         Context context = view.getContext().getApplicationContext();
         io.execute(() -> {
             BitmapDrawable read = icons.read(context, packageName, px);
-            // As held already, or drawn anew: before the drawer's apps are listed an icon is the app's own.
             // An app removed since has the system's stand-in.
             Drawable shown = read != null ? read : context.getPackageManager().getDefaultActivityIcon();
             main.post(() -> {

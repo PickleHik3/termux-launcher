@@ -12,6 +12,8 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiCallerRequests;
+import com.termux.ai.TaiFeaturePlans;
+import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.launcher.widget.builtin.NotificationsWidgetData;
 
@@ -185,7 +187,7 @@ public class AssistantMissedLoopTest {
         online.setBaseUrl("https://api.example.com/v1");
         online.setModelId("big");
         online.setRouting(TaiRemoteSettings.ROUTING_LOCAL_FIRST);
-        assertTrue(TaiCallerRequests.isRemoteModel(AssistantEngine.requestModel(context)));
+        assertTrue(TaiCallerRequests.isRemoteModel(TaiFeaturePlans.modelOf(context, TaiFunction.ASSISTANT)));
     }
 
     @Test
