@@ -1529,7 +1529,6 @@
         <string name="termux_ai_huggingface_token_gated_hint">Gated model? A token alone is not enough — open the model\'s huggingface.co page and accept its terms (tap \"Acknowledge access\") before retrying the download.</string>
         <string name="termux_ai_huggingface_token_permissions_hint">Minimal token scope: a classic \"Read\" token, or a fine-grained token with \"Contents: Read\" on the repo, is enough.</string>
         <string name="termux_ai_huggingface_token_get_action">Get token</string>
-        <string name="termux_ai_huggingface_token_saved">Hugging Face token saved</string>
         <string name="termux_ai_import_link_next">Next</string>
         <string name="termux_ai_import_link_invalid">Paste a link to a model page, like huggingface.co/google/gemma-3-1b-it.</string>
         <!-- Step 2: the app works it out. -->
@@ -2705,7 +2704,6 @@
     <string name="speech_model_accelerator_hint_gpu_model">Built for the GPU: uses less battery and CPU</string>
     <string name="speech_model_get_more_models">Get more models</string>
     <string name="read_aloud_title">Read aloud</string>
-    <string name="read_aloud_summary">The voice and speed for spoken answers</string>
     <string name="speech_model_accelerator_auto">Auto</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>

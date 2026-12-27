@@ -6,6 +6,7 @@ import android.graphics.RectF;
 import android.graphics.RenderNode;
 import android.os.Build;
 
+import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -37,6 +38,7 @@ final class DockItemsFade {
         return mLeaving != null;
     }
 
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
     static boolean can() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
     }

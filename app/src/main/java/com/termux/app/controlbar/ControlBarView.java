@@ -2062,10 +2062,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     void fadeButtonRows(@NonNull DockButtonRows rows) {
         ControlBarRows shown = placedRows();
         boolean sameHeight = rows.sameHeights(mButtonRows, mTyping);
-        boolean fades = DockItemsFade.can() && shown != null && getWidth() > 0 && isAttachedToWindow() && isShown()
+        boolean fades = shown != null && getWidth() > 0 && isAttachedToWindow() && isShown()
             && !mKit.form.isRail() && !morphing() && !ReducedMotion.isEnabled(getContext())
             && ValueAnimator.areAnimatorsEnabled() && (sameHeight || mTopSpot == null);
-        if (!fades || rows.equals(mButtonRows)) {
+        if (!DockItemsFade.can() || !fades || rows.equals(mButtonRows)) {
             setButtonRows(rows, false);
             return;
         }
