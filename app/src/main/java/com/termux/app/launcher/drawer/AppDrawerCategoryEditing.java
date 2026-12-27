@@ -334,7 +334,8 @@ final class AppDrawerCategoryEditing {
         boolean[] ticked = AppDrawerCategoryMovesDialog.firstTicks(shown.moves);
         AppDrawerCategoryList with = list.current();
         for (AppDrawerCategory category : shown.categories) with = with.adopting(category.slug);
-        AppDrawerCategoryMovesDialog.moves(context, with, offerTitle(shown.categories), shown.moves, ticked)
+        AlertDialog dialog = AppDrawerCategoryMovesDialog
+            .moves(context, with, offerTitle(shown.categories), shown.moves, ticked)
             .setPositiveButton(R.string.app_drawer_category_offer_add, (d, which) -> accept(shown, ticked))
             .setNegativeButton(R.string.app_drawer_category_offer_decline, (d, which) -> {
                 LauncherCategoryPendingApps.decline(context.getApplicationContext(), shown);
@@ -343,6 +344,7 @@ final class AppDrawerCategoryEditing {
             })
             .setNeutralButton(R.string.app_drawer_category_review_later, null)
             .show();
+        AppDrawerCategoryMovesDialog.keepButtonsWhole(dialog);
     }
 
     @NonNull
