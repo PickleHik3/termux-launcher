@@ -18,7 +18,7 @@ fact-checked with the rest. -->
 - With an online model, the Assistant can run commands in a terminal and set up a Workspace for you, asking you first
 - The top bar holds up to three rows, and Now playing can show a scrolling title and hide while nothing plays
 - The cursor can move while it waits: Breathe, Comet, Pixel stack or Echo
-- Search finds actions, settings and help by the words you would use, such as "text too small"
+- Search finds actions, settings and help by the words you would use, such as "battery drain"
 - Performance and bug fixes
 
 ## New in this drop
@@ -49,7 +49,7 @@ The Dock and Home
 The terminal and search
 - The cursor can move while it waits: Breathe, Comet, Pixel stack or Echo, in edit mode under Workspace, Terminal.
 - The cursor can show when a command runs, finishes or fails: Settings › Workspace › Command status on the cursor. Bash and zsh need one line from the guide first.
-- The command palette's search finds actions, settings and help by the words you would use, such as "side by side" or "text too small".
+- The command palette's search finds actions, settings and help by the words you would use, such as "side by side" or "battery drain".
 
 The app drawer
 - Two new categories, Devices & Home and Personalisation. A drawer you already have is offered them, with every move shown first.
