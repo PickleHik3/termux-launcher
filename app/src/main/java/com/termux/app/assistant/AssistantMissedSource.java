@@ -15,7 +15,6 @@ import com.termux.app.launcher.widget.builtin.NotificationsWidgetView;
 import com.termux.launcherctl.LauncherCtlNotificationListener;
 
 import java.util.Collections;
-import java.util.Locale;
 
 /** The phone's side of "What did I miss?": its notifications, what was summed up before, and what may be sent online. */
 class AssistantMissedSource {
@@ -68,8 +67,8 @@ class AssistantMissedSource {
 
     /** The app's language, as its model is told it. */
     @NonNull
-    String language() {
-        return context.getResources().getConfiguration().getLocales().get(0).getDisplayLanguage(Locale.ENGLISH);
+    AssistantMissedPrompt prompt() {
+        return new AssistantMissedPrompt(context.getResources().getConfiguration().getLocales().get(0));
     }
 
     /** The launcher's own answer. */

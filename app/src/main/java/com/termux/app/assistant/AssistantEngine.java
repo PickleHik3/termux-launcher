@@ -736,8 +736,9 @@ public final class AssistantEngine implements Conversation.Runner {
         }
         AssistantMissed missed = new AssistantMissed(AssistantMissed.Kind.SUMMARY, picked.apps, picked.others, after);
         g.missed = missed;
-        String system = AssistantMissed.instructions(source.language());
-        String body = AssistantMissed.body(picked, window / 2 - ContextFitter.estimateTokens(system));
+        AssistantMissedPrompt prompt = source.prompt();
+        String system = prompt.system();
+        String body = prompt.user(AssistantMissed.body(picked, window / 2 - ContextFitter.estimateTokens(system)));
         long now = clock.getAsLong();
         ContextFitter.Result fit = ContextFitter.fit(java.util.Collections.singletonList(new AssistantMessage(0L, g.chatId,
             AssistantMessage.ROLE_USER, body, AssistantMessage.STATE_COMPLETE, null, now)), window);

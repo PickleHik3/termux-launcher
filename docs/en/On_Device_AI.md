@@ -194,7 +194,7 @@ Ask the Assistant "What did I miss?", or tap **Summarise** on an empty chat, whi
 notifications came since the last summary. It says in one line what waits for you, then has a line for
 each app. Tap an app's line to open its notification.
 
-- **It reads what is in the notification shade**, and needs
+- **It reads what came in the last day and is still in the notification shade**, and needs
   [notification access](Notifications.md#notification-access). Silent notifications and lasting ones,
   such as a running timer, are left out.
 - **A local model reads them on the phone.** Before the first summary by an online model the Assistant

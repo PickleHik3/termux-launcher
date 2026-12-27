@@ -21,6 +21,7 @@ import org.robolectric.annotation.Config;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /** Which questions sum up the notifications, what a model is given of them, and what is made of its answer. */
 @RunWith(RobolectricTestRunner.class)
@@ -45,6 +46,20 @@ public class AssistantMissedTest {
             RuntimeEnvironment.setQualifiers(language);
             String asks = ApplicationProvider.getApplicationContext().getString(R.string.assistant_missed_question);
             assertTrue(asks, AssistantMissed.asks(asks));
+        }
+    }
+
+    /** A small model copies the example's language, and its word for "nothing" must be read as that. */
+    @Test
+    public void theModelsExampleIsInTheUsersLanguage() {
+        String english = new AssistantMissedPrompt(Locale.ENGLISH).system();
+        String example = english.substring(english.indexOf("Example:"));
+        for (String language : new String[]{"de", "es", "fr", "pt", "ru", "ar"}) {
+            String system = new AssistantMissedPrompt(new Locale(language)).system();
+            assertFalse(language, system.contains(example));
+            shade.clear();
+            String nothing = system.substring(system.indexOf("write \"") + 7);
+            assertEquals(nothing, "", read(nothing.substring(0, nothing.indexOf('"')), true).now);
         }
     }
 
