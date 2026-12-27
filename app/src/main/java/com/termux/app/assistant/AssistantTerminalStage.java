@@ -176,6 +176,7 @@ final class AssistantTerminalStage {
         main.removeCallbacks(look);
         main.removeCallbacks(close);
         bot.setBearing(null);
+        watch.forget();
         if (window.shell() == null) return;
         sheet.closeWindow(moving);
         changed.run();
@@ -190,6 +191,7 @@ final class AssistantTerminalStage {
         if (open || sheet.isWindowOpen()) return;
         // Also with no room left for it, the phone on its side: the large face watches nothing.
         bot.setBearing(null);
+        watch.forget();
         TerminalSession shell = window.shell();
         window.setShell(null);
         if (shell != null) shells.hide(shell, window);

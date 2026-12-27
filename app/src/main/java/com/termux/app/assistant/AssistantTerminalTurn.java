@@ -53,6 +53,8 @@ final class AssistantTerminalTurn {
     @NonNull private final BooleanSupplier stopped;
     @NonNull private final Consumer<AssistantJob> onChange;
     @NonNull private volatile AssistantJob job = AssistantJob.NONE;
+    /** This answer ran or typed something. */
+    private volatile boolean worked;
 
     AssistantTerminalTurn(@NonNull AssistantTerminal terminal, @NonNull AssistantApprovals approvals,
                           long chatId, long messageId, @NonNull BooleanSupplier stopped,
@@ -131,7 +133,8 @@ final class AssistantTerminalTurn {
         if (!types) wanted = wanted.trim();
         if (wanted.isEmpty()) return "Nothing to run: the " + (types ? "text" : "command") + " was empty.";
         wanted = wanted.replace("\r\n", "\n");
-        String hidden = hiddenCharacter(wanted);
+        // Typed, a tab completes what stands on the line: more would run than was read.
+        String hidden = types && wanted.indexOf('\t') >= 0 ? "a tab" : hiddenCharacter(wanted);
         if (hidden != null) return "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out.";
         // Ctrl+C stops something the user already let run; it needs no word of its own.
         boolean asks = !approvals.isAllowed(chatId) && !(types && isInterrupt(wanted));
@@ -147,8 +150,9 @@ final class AssistantTerminalTurn {
         }
         AssistantTerminal.Result result = types ? terminal.type(chatId, keys(wanted), stopped)
             : terminal.run(chatId, wanted, COMMAND_WAIT_MS, stopped);
+        worked |= result.problem == null;
         if (stopped.getAsBoolean()) {
-            terminal.interrupt(chatId);
+            onStopped();
             become(job.lastBecame(AssistantJob.State.STOPPED, result.exitCode, result.output));
             return "Stopped by the user.";
         }
@@ -158,9 +162,9 @@ final class AssistantTerminalTurn {
         return told(result);
     }
 
-    /** The answer was stopped: what it left running stops too. */
+    /** The answer was stopped: what it left running stops too. A program an earlier one started runs on. */
     void onStopped() {
-        terminal.interrupt(chatId);
+        if (worked) terminal.interrupt(chatId);
     }
 
     /**

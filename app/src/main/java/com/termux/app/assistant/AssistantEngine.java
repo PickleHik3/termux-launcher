@@ -311,11 +311,12 @@ public final class AssistantEngine implements Conversation.Runner {
 
     /** Deletes every chat, with the answer being written, what it runs and what was allowed. Main thread. */
     public void deleteAllChats() {
+        // The chats first: a question that waits behind the answer finds none to be asked in.
+        store.deleteAllChats();
         stop();
         approvals.forgetAllChats();
         AssistantTerminal shell = terminal;
         if (shell != null) shell.endAllChats();
-        store.deleteAllChats();
         notifyChats();
     }
 
@@ -637,6 +638,7 @@ public final class AssistantEngine implements Conversation.Runner {
         } else {
             // The held tag is read and dropped before anything below sees the text.
             MoodTag mood = flushMoodTag(g);
+            if (g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) dropCalls(g);
             if ((!worked(g) || hasCalls(g)) && settleSettingsTurn(g)) {
                 deliverMood(g, mood);
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
@@ -752,6 +754,14 @@ public final class AssistantEngine implements Conversation.Runner {
      * again, twice at most. Null: this reply is no terminal work.
      */
     @Nullable
+    /** At the round limit: what is still called for is not done, and the answer is what was said. */
+    private static void dropCalls(Generation g) {
+        synchronized (g) {
+            g.toolCalls.clear();
+            g.refusedCall = null;
+        }
+    }
+
     private JSONObject nextJobRound(Generation g, @NonNull JSONObject body) throws JSONException {
         AssistantTerminalTurn turn = g.terminal;
         if (turn == null) return null;

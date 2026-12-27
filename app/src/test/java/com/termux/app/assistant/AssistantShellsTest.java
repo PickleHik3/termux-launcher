@@ -33,11 +33,23 @@ public class AssistantShellsTest {
         final List<String> ran = new ArrayList<>();
         private final StringBuilder line = new StringBuilder();
         private boolean loaded, inFront;
+        /** Its start-up file runs until then; what is typed meanwhile is echoed and waits. */
+        private long startsAt;
+        private final StringBuilder waiting = new StringBuilder();
 
-        Bash(boolean ownMarks) {
+        Bash(boolean ownMarks, long startMs) {
             super("/bin/bash", "/", new String[0], new String[0], 2000, null);
             loaded = ownMarks;
+            startsAt = System.nanoTime() + startMs * 1_000_000L;
+            started();
+        }
+
+        private void started() {
+            if (startsAt == 0L || System.nanoTime() < startsAt) return;
+            startsAt = 0L;
             prompt(0);
+            byte[] typed = waiting.toString().getBytes(StandardCharsets.UTF_8);
+            if (typed.length > 0) write(typed, 0, typed.length);
         }
 
         private void print(String text) {
@@ -51,7 +63,11 @@ public class AssistantShellsTest {
 
         @Override public void write(byte[] data, int offset, int count) {
             for (char c : new String(data, offset, count, StandardCharsets.UTF_8).toCharArray()) {
-                if (c == 3) {
+                if (startsAt != 0L) {
+                    if (c == 3) waiting.setLength(0);
+                    else waiting.append(c);
+                    print(c == 3 ? "^C" : c == '\r' ? "\r\n" : String.valueOf(c));
+                } else if (c == 3) {
                     line.setLength(0);
                     inFront = false;
                     print("^C\r\n");
@@ -76,6 +92,7 @@ public class AssistantShellsTest {
                 print("\033[H\033[2J\033[3J");
             } else {
                 ran.add(command);
+                if (command.equals("exec bash")) loaded = false;
                 if (command.startsWith("serve")) {
                     inFront = true;
                     print("serving on 3000\r\n");
@@ -89,6 +106,7 @@ public class AssistantShellsTest {
         @Override public void onColorsChanged() { }
 
         @Override public TerminalEmulator getEmulator() {
+            if (emulator != null) started();
             return emulator;
         }
 
@@ -120,7 +138,11 @@ public class AssistantShellsTest {
     }
 
     private void open(boolean ownMarks) {
-        bash = new Bash(ownMarks);
+        open(ownMarks, 0L);
+    }
+
+    private void open(boolean ownMarks, long startMs) {
+        bash = new Bash(ownMarks, startMs);
         shells.attach(host);
     }
 
@@ -143,6 +165,34 @@ public class AssistantShellsTest {
         AssistantTerminal.Result first = run("make");
         assertEquals("ran make", first.output);
         assertEquals(Integer.valueOf(0), first.exitCode);
+    }
+
+    /** With nvm or conda in it, the rc file runs for seconds, and the shell looks idle all the while. */
+    @Test
+    public void aSlowStartIsWaitedForNotInterrupted() {
+        open(false, 2_000L);
+        AssistantTerminal.Result first = run("make");
+        assertEquals("ran make", first.output);
+        assertEquals(Integer.valueOf(0), first.exitCode);
+    }
+
+    @Test
+    public void aShellThatTookItsPlaceWithoutMarksIsNotBusyForGood() {
+        open(false);
+        run("ls");
+        assertFalse(shells.run(1, "exec bash", 5_000, () -> false).running);
+        AssistantTerminal.Result next = shells.run(1, "pwd", 5_000, () -> false);
+        assertEquals("ran pwd", next.output);
+        assertFalse(next.running);
+    }
+
+    @Test
+    public void stopReachesAProgramThatWasTypedAtThePrompt() {
+        open(false);
+        run("ls");
+        assertTrue(shells.type(1, "serve\r", () -> false).running);
+        shells.interrupt(1);
+        assertFalse(bash.inFront);
     }
 
     @Test

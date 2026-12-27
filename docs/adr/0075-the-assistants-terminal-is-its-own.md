@@ -13,7 +13,8 @@ printed, try again. An on-device model gets none of this: help and settings are 
 1. **One shell a chat, its own.** The first command starts it in the terminal service
    (`AssistantShells`). It is never a pane of a Workspace and never one of the user's shells, so a
    job cannot type into what somebody is doing. "Open in Workspace" hands it over: from then on it
-   is the user's to close. A new chat's shell ends the others that sit at their prompt.
+   is the user's to close. A new chat's shell ends the others that sit at their prompt with nothing
+   running behind it.
 2. **Every command asks.** The card shows the whole command, and says that what it prints is sent to
    the model. "Allow for this chat" holds for that chat until the launcher's process ends, and is
    never written down. Text typed at a running program asks the same way.

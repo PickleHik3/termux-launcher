@@ -38,8 +38,9 @@ final class AssistantCommandEnd {
             return running || Boolean.FALSE.equals(idle);
         }
 
+        /** The last line alone. */
         @NonNull
-        private String words() {
+        String words() {
             return line.substring(line.indexOf(' ') + 1).trim();
         }
 
@@ -77,11 +78,13 @@ final class AssistantCommandEnd {
             place = is.place;
             placeSince = now;
         }
-        boolean quiet = Boolean.TRUE.equals(is.idle) && !is.running;
+        // At the very prompt it was typed at, with no mark to say so: another shell took this one's place.
+        boolean back = Boolean.TRUE.equals(is.idle) && is.line.equals(before.line) && !is.place.equals(before.place);
+        boolean quiet = back || Boolean.TRUE.equals(is.idle) && !is.running;
         if (!quiet) quietSince = -1L;
         else if (quietSince < 0L) quietSince = now;
         else if (now - quietSince >= (is.marks ? UNSAID_MS : QUIET_MS)) {
-            return is.marks || asksForMore(is) ? Verdict.UNFINISHED : Verdict.ENDED;
+            return !back && (is.marks || asksForMore(is)) ? Verdict.UNFINISHED : Verdict.ENDED;
         }
         return now - placeSince >= (is.midLine ? ASKS_MS : SILENT_MS) ? Verdict.RUNNING : Verdict.GOING;
     }

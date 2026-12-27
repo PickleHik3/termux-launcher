@@ -32,14 +32,29 @@ public class AssistantShellTextTest {
         terminal.append(bytes, bytes.length);
     }
 
+    private String output(String command, boolean ended) {
+        return AssistantShellText.output(terminal, command, ended, terminal.hasShellIntegration(), "$");
+    }
+
     private static String ended(int exit) {
         return "\033]133;D;" + exit + "\007" + PROMPT;
+    }
+
+    /** The first line kept moves as well then, and a row counted from it names a later line. */
+    @Test
+    public void whatCameAfterAnAnswerIsFoundInAFullHistory() {
+        StringBuilder much = new StringBuilder(PROMPT + "make" + RUN);
+        for (int i = 0; i < 2100; i++) much.append("step ").append(i).append("\r\n");
+        print(much + "Install? [y/N] ");
+        AssistantShellText.Place place = AssistantShellText.cursor(terminal);
+        print("y\r\none\r\ntwo\r\nthree\r\n" + ended(0));
+        assertEquals("Install? [y/N] y\none\ntwo\nthree\n~/site $", AssistantShellText.since(terminal, place, 60));
     }
 
     @Test
     public void onlyTheLastCommandsOutputIsRead() {
         print(PROMPT + "ls" + RUN + "keys.md\r\n" + ended(0) + "npm run links" + RUN + "keys.md: broken link\r\n" + ended(1));
-        assertEquals("keys.md: broken link", AssistantShellText.output(terminal, "npm run links", true));
+        assertEquals("keys.md: broken link", output("npm run links", true));
         assertEquals(2, terminal.getCommandsEnded());
         assertEquals(3, terminal.getPromptsBegun());
     }
@@ -47,27 +62,27 @@ public class AssistantShellTextTest {
     @Test
     public void aRunningCommandGivesWhatItPrintedSoFar() {
         print(PROMPT + "npm start" + RUN + "serving on 3000\r\n");
-        assertEquals("serving on 3000", AssistantShellText.output(terminal, "npm start", false));
+        assertEquals("serving on 3000", output("npm start", false));
     }
 
     @Test
     public void aCommandWiderThanTheScreenIsNotOutput() {
         String command = "grep -rn 'keyboard shortcuts' docs/en docs/de docs/fr docs/es";
         print(PROMPT + command + RUN + "one\r\ntwo\r\n" + ended(0));
-        assertEquals("one\ntwo", AssistantShellText.output(terminal, command, true));
+        assertEquals("one\ntwo", output(command, true));
     }
 
     @Test
     public void aPromptOfTwoLinesAndACommandOfTwoLines() {
         String prompt = "\033]133;A\007~/site on main\r\n> ";
         print(prompt + "for f in a b\r\n> do echo $f; done" + RUN + "a\r\nb\r\n\033]133;D;0\007" + prompt);
-        assertEquals("a\nb", AssistantShellText.output(terminal, "for f in a b\ndo echo $f; done", true));
+        assertEquals("a\nb", output("for f in a b\ndo echo $f; done", true));
     }
 
     @Test
     public void noOutputIsNone() {
         print(PROMPT + "mkdir site" + RUN + ended(0));
-        assertEquals("", AssistantShellText.output(terminal, "mkdir site", true));
+        assertEquals("", output("mkdir site", true));
     }
 
     @Test
@@ -75,7 +90,7 @@ public class AssistantShellTextTest {
         StringBuilder lines = new StringBuilder();
         for (int i = 1; i <= 1000; i++) lines.append("line ").append(i).append("\r\n");
         print(PROMPT + "seq" + RUN + lines + ended(0));
-        String read = AssistantShellText.output(terminal, "seq", true);
+        String read = output("seq", true);
         assertEquals(AssistantShellText.ROWS_MOST, read.split("\n").length);
         assertEquals("line 1000", read.substring(read.lastIndexOf('\n') + 1));
     }
@@ -83,6 +98,12 @@ public class AssistantShellTextTest {
     @Test
     public void aShellThatMarksNothingIsReadFromTheCommandOn() {
         print("$ ls\r\nold\r\n$ pwd\r\n/home\r\n$ ");
-        assertEquals("/home", AssistantShellText.output(terminal, "pwd", true));
+        assertEquals("/home", output("pwd", true));
+    }
+
+    @Test
+    public void aFileNamedLikeTheCommandDoesNotHideWhatStandsAboveIt() {
+        print("$ ls\r\nold\r\n$ ls\r\nkeys.md\r\ntools.txt\r\n$ ");
+        assertEquals("keys.md\ntools.txt", output("ls", true));
     }
 }

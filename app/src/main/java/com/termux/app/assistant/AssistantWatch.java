@@ -85,6 +85,13 @@ final class AssistantWatch {
         faulted = false;
     }
 
+    /** The window went: when it comes back, what stands there is new to it. */
+    void forget() {
+        last = null;
+        heldText = null;
+        ponderUntil = 0L;
+    }
+
     /** Looks at the screen again. */
     void look(@NonNull TerminalEmulator screen, long now) {
         if (ponderUntil != 0L && now >= ponderUntil) {
