@@ -936,8 +936,8 @@ final class ReadingDrawer {
                 break;
             case MEDIA: {
                 float pad = dp(ITEM_PAD_DP);
-                String title = glyphs == null ? "" : glyphs.mediaTitle();
-                if (title.isEmpty() && mSampleMedia != null) title = mSampleMedia.title;
+                com.termux.app.statusbar.TopPaneMediaState media = mediaShown(glyphs);
+                String title = media != null ? media.title : glyphs == null ? "" : glyphs.mediaTitle();
                 // Nothing plays: the item draws nothing, but for its note on the Layout board.
                 if (title.isEmpty()) {
                     if (mBoard) drawIdleNote(canvas, cell);

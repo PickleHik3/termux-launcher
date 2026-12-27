@@ -75,7 +75,9 @@ public class PlayerPresenceTest {
         media(false);
         passMs(10_000L);
         TopPaneFeed.setMedia(null);
-        assertFalse("paused before: at once", mPresence.here());
+        assertTrue("the next song may follow a pause too", mPresence.here());
+        passMs(PlayerPresence.CLOSED_MS + 50L);
+        assertFalse(mPresence.here());
     }
 
     @Test

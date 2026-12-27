@@ -33,6 +33,8 @@ final class PlayerPresence implements TopPaneFeed.Observer {
     /** Whether something played when last looked, and when it stopped; the clock runs on while the phone sleeps. */
     private boolean mPlayed;
     private long mStoppedAt;
+    /** When its app was first found closed; -1 while it is there. */
+    private long mClosedAt = -1L;
 
     PlayerPresence(@NonNull Runnable changed, @NonNull BooleanSupplier inUse) {
         mChanged = changed;
@@ -83,9 +85,11 @@ final class PlayerPresence implements TopPaneFeed.Observer {
         long now = SystemClock.elapsedRealtime();
         if (mPlayed && !plays) mStoppedAt = now;
         mPlayed = plays;
+        if (state != null) mClosedAt = -1L;
+        else if (mClosedAt < 0L) mClosedAt = now;
         if (plays) mHere = true;
         if (plays || !mHere) return;
-        long left = mStoppedAt + (state == null ? CLOSED_MS : PAUSED_MS) - now;
+        long left = (state == null ? mClosedAt + CLOSED_MS : mStoppedAt + PAUSED_MS) - now;
         if (left > 0L) mHandler.postDelayed(mLook, left);
         else if (!mInUse.getAsBoolean()) mHere = false;
     }
