@@ -195,4 +195,5 @@ terminal and others only on Home), and each answer was wrong for someone.
   and a row it had to itself goes. Music brings it at once, a pause keeps it a minute and a closed app a
   second, so a gap between two songs moves nothing (`PlayerPresence`), its own open card keeps it. The two
   arrangements fade where they differ, since the apps re-lay themselves at the new width and a slide would
-  show them cut.
+  show them cut. When the Dock's height changes with it, the rows above ride on its top edge, those below
+  stand, and only that row fades (`DockRowMove`); the top bar changes in one step.

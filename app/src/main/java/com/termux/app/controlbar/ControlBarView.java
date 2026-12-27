@@ -2034,6 +2034,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         List<RectF> rules = glide ? copies(mButtonDividers) : null;
         endGlide();
         endFade();
+        mRowMove.end();
         if (before != null) before.addAll(mLanding);
         mLanding.clear();
         // What is under a finger may be gone or another: every gesture ends with nothing run.
@@ -2055,19 +2056,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * As {@link #setButtonRows}, for a change nobody's finger made: what stood where the two differ
-     * fades into what stands there now. With a row more or less the Dock grows or shrinks under its
-     * items, so they slide to their places as on any change of rows.
+     * fades into what stands there now. With a row more or less the Dock's height moves too
+     * ({@link DockRowMove}); the top bar's height is the layout's, which changes in one step, and its rows with it.
      */
     void fadeButtonRows(@NonNull DockButtonRows rows) {
         ControlBarRows shown = placedRows();
+        boolean sameHeight = rows.sameHeights(mButtonRows, mTyping);
         boolean fades = DockItemsFade.can() && shown != null && getWidth() > 0 && isAttachedToWindow() && isShown()
             && !mKit.form.isRail() && !morphing() && !ReducedMotion.isEnabled(getContext())
-            && ValueAnimator.areAnimatorsEnabled() && rows.sameHeights(mButtonRows, mTyping);
+            && ValueAnimator.areAnimatorsEnabled() && (sameHeight || mTopSpot == null);
         if (!fades || rows.equals(mButtonRows)) {
-            setButtonRows(rows, true);
+            setButtonRows(rows, false);
             return;
         }
         List<DockGlide.Piece> before = gridPieces();
+        int room = contentHeightPx();
         Object leaving;
         mLeaves = true;
         mReadingDrawer.keepCover(true);
@@ -2076,6 +2079,23 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } finally {
             mLeaves = false;
             mReadingDrawer.keepCover(false);
+        }
+        if (!sameHeight) {
+            int row = leavingRow();
+            List<RectF> bands = new ArrayList<>();
+            for (RectF band : mStageRowRects) bands.add(new RectF(band));
+            mRowMoves = true;
+            setButtonRows(rows, false);
+            mRowMoves = false;
+            int now = contentHeightPx();
+            if (!morphing() || now == room) return;
+            // The rows as they stand with the item, which has none to look for without it.
+            boolean gone = row >= 0;
+            if (!gone) row = leavingRow();
+            List<RectF> with = gone ? bands : mStageRowRects;
+            mRowMove.begin(leaving, room, row < 0 ? 0f : DockRowMove.above(with, row),
+                row < 0 ? 0f : DockRowMove.below(with, row, gone ? room : now));
+            return;
         }
         setButtonRows(rows, false);
         if (!mFade.begin(leaving, before, gridPieces())) return;
@@ -2095,6 +2115,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     @NonNull private final DockItemsFade mFade = new DockItemsFade();
     @Nullable private ValueAnimator mFadeAnimator;
+    /** The Dock gets or loses a row on its own: its height moves there, on Home too. */
+    private boolean mRowMoves;
+    @NonNull private final DockRowMove mRowMove = new DockRowMove();
+
+    /** The row that holds the item that comes and goes on its own; -1 without one. */
+    private int leavingRow() {
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(placedTyping());
+        if (mStageRowRects.size() != grid.size()) return -1;
+        for (int i = 0; i < grid.size(); i++) {
+            if (com.termux.app.controlbar.dock.PlayerAway.asked(grid.get(i))) return i;
+        }
+        return -1;
+    }
+
     /** The items are being kept as they last stood, for the fade that takes them away. */
     private boolean mLeaves;
 
@@ -5304,7 +5338,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // Home's two rows and its keyboard row are the fold's, which rides the keyboard: the
             // morph lands at once. A morph out of the fold (the palette) starts where it is drawn.
             // Coming from a Workspace, whose dock is one row too, is neither.
-            boolean fromFold = wasHome && !moving && foldState(before);
+            // A row that comes or goes by itself is no fold: the height moves there from where it stands.
+            boolean fromFold = wasHome && !moving && !mRowMoves && foldState(before);
             boolean fold = fromFold && foldState(state);
             if (!fold && fromFold && mMorph.doneAt(now)) {
                 mMorph = new ControlBarMorph.Run(ControlBarFold.heightPx(twoRowsRoomPx(),
@@ -5523,6 +5558,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     private void endMorphDrawing() {
+        mRowMove.end();
         // A place move keeps its leaving parts to its own end (its fade outlasts a jumped height).
         if (placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) return;
         mSnapShown = false;
@@ -6508,6 +6544,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         int save = canvas.save();
         canvas.translate(0f, top);
+        if (mRowMove.on() && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+                && canvas instanceof android.graphics.RecordingCanvas) {
+            float shown = ControlBarMorph.ease(mMorph.fractionAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+            mRowMove.draw((android.graphics.RecordingCanvas) canvas, getWidth(), contentHeightPx(), shown, this::drawContent);
+            canvas.restoreToCount(save);
+            return;
+        }
         mFade.draw(canvas, getWidth(), contentHeightPx(), this::drawContent);
         canvas.restoreToCount(save);
     }
