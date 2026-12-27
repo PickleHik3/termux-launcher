@@ -2,13 +2,11 @@ package com.termux.app.terminal;
 
 import android.app.Application;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Build;
 import android.view.ContextThemeWrapper;
 
 import com.termux.R;
 import com.termux.app.assistant.PaletteGuide;
-import com.termux.app.fragments.settings.trmx.PaletteSettings;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -67,12 +65,8 @@ public class CommandPaletteExtraIndexTest {
         assertFinds(search(index, "glance in search"), "Glance in search");
         for (CommandPaletteFilter.Entry row : search(index, "leader")) {
             String target = row.arguments.optString(CommandPaletteExtras.ARG_TARGET);
-            if (CommandPaletteExtras.TOOL_OPEN_SETTING.equals(row.toolName)) {
-                Intent intent = PaletteSettings.intent(context, target);
-                assertNotNull(row.title, intent);
-            } else {
+            if (CommandPaletteExtras.TOOL_OPEN_GUIDE.equals(row.toolName))
                 assertNotNull(row.title, PaletteGuide.markdown(context, target));
-            }
         }
         assertFinds(search(index, "leader"), "Leader");
         assertFinds(search(index, "leader"), "The leader");

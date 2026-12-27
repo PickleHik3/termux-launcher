@@ -79,8 +79,8 @@ public final class SettingsSearchIndex {
 
     /**
      * The index, built on the first query and kept: every search box of the process shares it, so
-     * a keystroke never inflates anything. Built on the main thread, where the rows' own
-     * constructors expect to run; a language change builds it anew.
+     * a keystroke never inflates anything. Built on whichever thread asks first, the command
+     * palette's own among them; a language change builds it anew.
      */
     @NonNull
     public static synchronized SettingsSearchIndex get(@NonNull Context context) {
