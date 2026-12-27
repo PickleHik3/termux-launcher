@@ -130,9 +130,12 @@ final class AssistantTerminalTurn {
         String wanted = args.optString(types ? "text" : "command", "");
         if (!types) wanted = wanted.trim();
         if (wanted.isEmpty()) return "Nothing to run: the " + (types ? "text" : "command") + " was empty.";
+        wanted = wanted.replace("\r\n", "\n");
+        String hidden = hiddenCharacter(wanted);
+        if (hidden != null) return "Nothing ran: " + hidden + " cannot be shown to the user. Leave it out.";
         // Ctrl+C stops something the user already let run; it needs no word of its own.
         boolean asks = !approvals.isAllowed(chatId) && !(types && isInterrupt(wanted));
-        if (asks) approvals.open(messageId);
+        if (asks) approvals.open(messageId, job.steps.size() + 1);
         become(job.with(wanted, asks ? AssistantJob.State.ASKING : AssistantJob.State.RUNNING));
         if (asks) {
             if (!approvals.await(chatId, messageId, stopped)) {
@@ -145,13 +148,38 @@ final class AssistantTerminalTurn {
         AssistantTerminal.Result result = types ? terminal.type(chatId, keys(wanted), stopped)
             : terminal.run(chatId, wanted, COMMAND_WAIT_MS, stopped);
         if (stopped.getAsBoolean()) {
-            if (result.running) terminal.interrupt(chatId);
+            terminal.interrupt(chatId);
             become(job.lastBecame(AssistantJob.State.STOPPED, result.exitCode, result.output));
             return "Stopped by the user.";
         }
-        become(job.lastBecame(AssistantJob.State.DONE, result.problem != null ? Integer.valueOf(1) : result.exitCode,
-            result.problem != null ? result.problem : result.output));
+        // A problem is told to the model in its own words; the card says the user's.
+        become(job.lastBecame(result.problem == null ? AssistantJob.State.DONE
+            : result.closed ? AssistantJob.State.STOPPED : AssistantJob.State.REFUSED, result.exitCode, result.output));
         return told(result);
+    }
+
+    /** The answer was stopped: what it left running stops too. */
+    void onStopped() {
+        terminal.interrupt(chatId);
+    }
+
+    /**
+     * The first character of {@code text} the card would not show for what it is (a control character,
+     * one that turns the text's direction), by name; null for none. What the user reads is what is typed.
+     */
+    @Nullable
+    static String hiddenCharacter(@NonNull String text) {
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
+            int type = Character.getType(c);
+            boolean hidden = type == Character.CONTROL ? c != '\n' && c != '\t'
+                // Joiners stand inside emoji and words of several scripts, and move nothing.
+                : type == Character.FORMAT ? c != 0x200C && c != 0x200D
+                : type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR || type == Character.SURROGATE;
+            if (hidden) return String.format(java.util.Locale.ROOT, "the character U+%04X", c);
+        }
+        return null;
     }
 
     private void become(@NonNull AssistantJob next) {

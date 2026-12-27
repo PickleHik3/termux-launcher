@@ -55,8 +55,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void declineCard(long messageId) {
         }
 
-        /** The user's word on the command the answer asks about. */
-        default void answerCommand(long messageId, @NonNull AssistantApprovals.Answer answer) {
+        /** The user's word on the command the answer asks about, its {@code step}th. */
+        default void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
         }
 
         /** Goes to the chat whose answer waits for the user's word. */
@@ -77,6 +77,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     private static final int ANSWER_INSET_DP = 8;
 
     private final Actions actions;
+    private final Asked asked = new Asked();
     private AssistantUi.Palette palette;
     private List<AssistantRows.Row> rows = new ArrayList<>();
     /** Answers whose thinking is open; not saved, so a chat opens with every one closed. */
@@ -148,7 +149,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
-            case JOB: return new JobHolder(context, actions, expandedJobs);
+            case JOB: return new JobHolder(context, actions, expandedJobs, asked);
             default: return new CutoffHolder(context);
         }
     }
@@ -822,6 +823,21 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
      * then Stop and Open in Workspace while it works, and afterwards how many commands ran, with
      * each one and its output on Show.
      */
+    /** The command asked about last, and since when. */
+    private static final class Asked {
+        /** The next command's card comes in the last one's place: taps meant for that one do nothing yet. */
+        static final long READ_MS = 700L;
+        private String command = "";
+        private long since;
+
+        void on(@NonNull AssistantRows.Row row, int step) {
+            String next = row.messageId + " " + step;
+            if (next.equals(command)) return;
+            command = next;
+            since = android.os.SystemClock.uptimeMillis();
+        }
+    }
+
     private static final class JobHolder extends Holder {
         private static final int OUTPUT_LINES = 12;
 
@@ -839,12 +855,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final LinearLayout working;
         private final MaterialButton open;
         private final Set<Long> expanded;
+        private final Asked asked;
         private AssistantRows.Row row;
         private AssistantUi.Palette palette;
 
-        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded) {
+        JobHolder(@NonNull Context context, @NonNull Actions actions, @NonNull Set<Long> expanded, @NonNull Asked asked) {
             super(new FrameLayout(context));
             this.expanded = expanded;
+            this.asked = asked;
             card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
             heading = AssistantUi.text(context);
@@ -896,7 +914,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
 
         private void answer(@NonNull Actions actions, @NonNull AssistantApprovals.Answer answer) {
-            if (row != null) actions.answerCommand(row.messageId, answer);
+            if (row == null || row.job == null || android.os.SystemClock.uptimeMillis() - asked.since < Asked.READ_MS) return;
+            actions.answerCommand(row.messageId, row.job.steps.size(), answer);
         }
 
         private static LinearLayout.LayoutParams wide() {
@@ -932,6 +951,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantJob.Step last = job == null ? null : job.last();
             if (last == null) return;
             boolean asking = r.jobLive && last.state == AssistantJob.State.ASKING;
+            if (asking) asked.on(r, job.steps.size());
             boolean whole = !r.jobLive && expanded.contains(r.messageId);
             boolean plainRow = r.jobLive && !asking;
             int side = plainRow ? 0 : AssistantUi.dp(context, 14);

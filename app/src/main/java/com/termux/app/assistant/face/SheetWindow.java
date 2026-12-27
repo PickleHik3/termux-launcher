@@ -68,11 +68,23 @@ public class SheetWindow extends FrameLayout {
         shown.set(left, top, left + s.w, top + s.h);
         outline.rewind();
         outline.addRoundRect(shown, s.r, s.r, Path.Direction.CW);
-        slide = Math.max(0f, Math.min(contentBottom(), getHeight()) - shown.bottom);
+        slide = slideNow();
         faceX = face.cx - getLeft();
         faceY = face.cy - getTop();
         faceCell = face.cell;
         this.gathered = gathered;
+        invalidate();
+    }
+
+    private float slideNow() {
+        return Math.max(0f, Math.min(contentBottom(), getHeight()) - shown.bottom);
+    }
+
+    /** The child has more to show than when it was placed. */
+    void follow() {
+        float next = slideNow();
+        if (next == slide) return;
+        slide = next;
         invalidate();
     }
 

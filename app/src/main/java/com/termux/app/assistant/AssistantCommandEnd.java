@@ -1,0 +1,93 @@
+package com.termux.app.assistant;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * Tells from looks at a shell how the command typed at it stands. The shell's own prompt marks
+ * decide where it has them; one that has none is judged by sitting at its prompt.
+ */
+final class AssistantCommandEnd {
+
+    enum Verdict {
+        /** Look again. */
+        GOING,
+        ENDED,
+        /** It runs on: it asks something, says nothing, or is a server. */
+        RUNNING,
+        /** The shell waits for the rest of the line (an open quote, a heredoc without its end): nothing ran. */
+        UNFINISHED
+    }
+
+    /** What a shell says about itself at one moment. */
+    static final class Look {
+        boolean alive = true;
+        /** It marks its prompts and commands; one of them runs. */
+        boolean marks, running;
+        int ended, prompts;
+        /** Whether the shell itself is in front; null when that cannot be read. */
+        @Nullable Boolean idle;
+        /** The cursor stands after words. */
+        boolean midLine;
+        /** The cursor's column, a space, and the last line: the same again at an untouched prompt. */
+        @NonNull String line = "";
+        /** Where on the screen that is, so that anything printed changes it. */
+        @NonNull String place = "";
+
+        boolean busy() {
+            return running || Boolean.FALSE.equals(idle);
+        }
+
+        @NonNull
+        private String words() {
+            return line.substring(line.indexOf(' ') + 1).trim();
+        }
+
+        /** Its command has ended and the next prompt stands, going by the marks. */
+        boolean endedSince(@NonNull Look before) {
+            return ended > before.ended && prompts > before.prompts;
+        }
+    }
+
+    /** How long a shell without marks sits at its prompt before the command counts as ended. */
+    static final long QUIET_MS = 600L;
+    /** How long one with marks sits there, saying nothing, before the line counts as unfinished. */
+    static final long UNSAID_MS = 2_500L;
+    /** A screen that stands still this long with the cursor after some words is a program's question. */
+    static final long ASKS_MS = 4_000L;
+    /** A command that prints nothing for this long is reported as running. */
+    static final long SILENT_MS = 15_000L;
+
+    @NonNull private final Look before;
+    @NonNull private String place;
+    private long placeSince;
+    private long quietSince = -1L;
+
+    /** {@code before}: the shell at its prompt, just before the command was typed. */
+    AssistantCommandEnd(@NonNull Look before, long now) {
+        this.before = before;
+        place = before.place;
+        placeSince = now;
+    }
+
+    @NonNull
+    Verdict at(@NonNull Look is, long now) {
+        if (is.endedSince(before)) return Verdict.ENDED;
+        if (!is.place.equals(place)) {
+            place = is.place;
+            placeSince = now;
+        }
+        boolean quiet = Boolean.TRUE.equals(is.idle) && !is.running;
+        if (!quiet) quietSince = -1L;
+        else if (quietSince < 0L) quietSince = now;
+        else if (now - quietSince >= (is.marks ? UNSAID_MS : QUIET_MS)) {
+            return is.marks || asksForMore(is) ? Verdict.UNFINISHED : Verdict.ENDED;
+        }
+        return now - placeSince >= (is.midLine ? ASKS_MS : SILENT_MS) ? Verdict.RUNNING : Verdict.GOING;
+    }
+
+    /** The second prompt of a plain shell, where its first is another. */
+    private boolean asksForMore(@NonNull Look is) {
+        return ">".equals(is.words()) && !">".equals(before.words());
+    }
+}

@@ -908,6 +908,11 @@ final class AssistantChatView extends LinearLayout {
         return !thread.canScrollVertically(1);
     }
 
+    /** Whether new rows are followed: the thread is at its end, or stands at a tall command there that is being read. */
+    boolean followsEnd() {
+        return atBottom() || readsCommand();
+    }
+
     /** To the end after new rows, unless a command there is still being read. */
     void followEnd() {
         if (readsCommand()) updateJump();

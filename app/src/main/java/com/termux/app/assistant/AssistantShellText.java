@@ -68,6 +68,22 @@ final class AssistantShellText {
         return trimmed(String.join("\n", java.util.Arrays.asList(lines).subList(next, end)));
     }
 
+    /** The cursor's row, counted from the first line kept. */
+    static long cursorRow(@NonNull TerminalEmulator emulator) {
+        return emulator.getContent().historyRows() + (long) emulator.getCursorRow();
+    }
+
+    /** What stands from {@code row} ({@link #cursorRow}) on, {@code most} lines of it; a full-screen program's whole screen. */
+    @NonNull
+    static String since(@NonNull TerminalEmulator emulator, long row, int most) {
+        TerminalContent content = emulator.getContent();
+        int bottom = content.screenRows() - 1;
+        long from = row - content.historyRows();
+        if (emulator.isAlternateBufferActive() || from > emulator.getCursorRow()) return tail(emulator, most);
+        int first = (int) Math.max(from, Math.max(-content.historyRows(), bottom - most + 1));
+        return trimmed(content.text(0, first, content.columns(), bottom, true, false));
+    }
+
     /** The last {@code count} lines with something under them. */
     @NonNull
     static String tail(@NonNull TerminalEmulator emulator, int count) {

@@ -22,22 +22,30 @@ interface AssistantTerminal {
         final boolean running;
         /** Why nothing could be done, in words for the model; null when it was. */
         @Nullable final String problem;
+        /** The terminal closed under the command: it ran, unlike with every other {@link #problem}. */
+        final boolean closed;
 
         Result(@NonNull String output, @Nullable Integer exitCode, boolean running) {
-            this(output, exitCode, running, null);
+            this(output, exitCode, running, null, false);
         }
 
         private Result(@NonNull String output, @Nullable Integer exitCode, boolean running,
-                       @Nullable String problem) {
+                       @Nullable String problem, boolean closed) {
             this.output = output;
             this.exitCode = exitCode;
             this.running = running;
             this.problem = problem;
+            this.closed = closed;
         }
 
         @NonNull
         static Result problem(@NonNull String problem) {
-            return new Result("", null, false, problem);
+            return new Result("", null, false, problem, false);
+        }
+
+        @NonNull
+        static Result closed() {
+            return new Result("", null, false, "The terminal closed.", true);
         }
     }
 
@@ -56,9 +64,12 @@ interface AssistantTerminal {
     @NonNull
     Result read(long chatId, int lines, long waitMs, @NonNull BooleanSupplier cancelled);
 
-    /** Ctrl+C for what the chat's shell runs now; nothing when it runs nothing. */
+    /** Ctrl+C for the chat's own command, once; nothing when that has ended. */
     void interrupt(long chatId);
 
     /** The chat was deleted: its shell ends. Called on the main thread. */
     void endChat(long chatId);
+
+    /** Every chat was deleted. Called on the main thread. */
+    void endAllChats();
 }

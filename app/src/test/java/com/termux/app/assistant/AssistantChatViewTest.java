@@ -318,6 +318,7 @@ public class AssistantChatViewTest {
         View card = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 1);
         assertTrue("its top is in view: " + card.getTop(), card.getTop() >= 0);
         assertFalse("the buttons are further down", chat.atBottom());
+        assertTrue("what the word on it leads to is followed", chat.followsEnd());
         // Less room, as over a keyboard, keeps the command there.
         layout(chat, w, h - Math.round(60 * d));
         assertTrue(card.getTop() >= 0);
