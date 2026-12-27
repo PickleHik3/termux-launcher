@@ -27,58 +27,93 @@ public class BotRasterTest {
     public void restFaceHasRoundEyesNoBrowsAndASlightSmile() {
         raster.render(rest(), 0f, 0f, 0f, out);
         assertEquals(0f, raster.browStrength, 0f);
-        assertEquals(2.8027f, raster.eyeHalfHeight, 1e-3f);
+        assertEquals(2.8517f, raster.eyeHalfHeight, 1e-3f);
         assertTrue("the corners stand above the middle", raster.mouthPointY(0) < raster.mouthPointY(8));
         assertEquals(raster.mouthPointY(0), raster.mouthPointY(16), 1e-3f);
-        assertEquals(1f, at(10, 10), 0f);
-        assertEquals(1f, at(25, 10), 0f);
+        assertEquals(1f, at(13, 12), 0f);
+        assertEquals(1f, at(22, 12), 0f);
         assertEquals(0f, at(0, 0), 0f);
         assertEquals(0f, at(35, 29), 0f);
-        assertEquals(1f, at(17, 21), 0f);
+        assertEquals(1f, at(17, 19), 0f);
     }
 
     @Test
     public void gazeDownMovesTheEyesDown() {
         raster.render(rest(), 0f, 0f, 0f, out);
-        assertEquals(1f, at(10, 8), 0f);
-        assertTrue(at(10, 13) < 1f);
+        float top = at(13, 10), bottom = at(13, 15);
         raster.render(rest(), 0f, 0f, 1f, out);
-        assertTrue(at(10, 8) < 1f);
-        assertEquals(1f, at(10, 13), 0f);
+        assertTrue(at(13, 10) < top);
+        assertTrue(at(13, 15) > bottom);
     }
 
     @Test
     public void gazeSidewaysMovesBothEyes() {
         raster.render(rest(), 0f, 0f, 0f, out);
-        float left = at(7, 10);
+        float left = at(11, 12);
         raster.render(rest(), 0f, 1.1f, 0f, out);
-        assertTrue(at(7, 10) < left);
-        assertEquals(1f, at(12, 10), 0f);
+        assertTrue(at(11, 12) < left);
+        assertEquals(1f, at(15, 12), 0f);
     }
 
     @Test
     public void aSmileLiftsTheLowerLidAndTheEyeStaysAnEye() {
         raster.render(rest(), 0f, 0f, 0f, out);
-        float open = at(10, 12);
+        float open = at(13, 15);
         float[] m = rest();
         m[MoodProjection.LIP_CORNER_PULL] = 0.6f;
         raster.render(m, 0f, 0f, 0f, out);
-        assertTrue(at(10, 12) < open);
-        assertEquals(1f, at(10, 9), 0f);
+        assertTrue(at(13, 15) < open);
+        assertEquals(1f, at(13, 11), 0f);
+    }
+
+    /** The upper edge of what is lit in a column, from {@code from} down. */
+    private float top(int col, int from) {
+        int row = from;
+        while (row < BotRaster.ROWS - 1 && at(col, row) == 0f) row++;
+        return row + 1f - at(col, row);
+    }
+
+    /** A shut eye was a bar, which read as a face with its eyes crossed out. */
+    @Test
+    public void aShutEyeIsACurveWithItsEndsUp() {
+        raster.render(rest(), 1f, 0f, 0f, out);
+        assertEquals(0f, at(13, 12), 0f);
+        float middle = top(13, 10);
+        assertTrue("outer end", top(11, 10) < middle - 0.5f);
+        assertTrue("inner end", top(15, 10) < middle - 0.5f);
+        assertTrue("it lies over the mouth", middle < 16f);
+    }
+
+    /** The lids fall over the eye: no dot of it lights up on the way but where the curve ends. */
+    @Test
+    public void nothingSwitchesInABlink() {
+        float[] last = new float[BotRaster.CELLS];
+        for (int step = 0; step <= 100; step++) {
+            raster.render(rest(), step / 100f, 0f, 0f, out);
+            for (int c = 0; step > 0 && c < out.length; c++) {
+                assertTrue("at " + step + " dot " + c, Math.abs(out[c] - last[c]) <= 0.4f);
+            }
+            System.arraycopy(out, 0, last, 0, out.length);
+        }
     }
 
     @Test
-    public void blinkShutsTheEyeToItsMinimumHeight() {
-        raster.render(rest(), 1f, 0f, 0f, out);
-        assertEquals(1.0f, raster.eyeHalfHeight, 1e-6f);
-        assertEquals(0f, at(10, 8), 0f);
-        assertEquals(1f, at(10, 10), 0f);
+    public void theHeadHoldsTheWholeFaceAndTurnsWithALook() {
+        float[] head = new float[BotRaster.CELLS];
+        BotRaster.head(0f, 0f, head);
+        raster.render(rest(), 0f, 0f, 0.8f, out);
+        for (int c = 0; c < out.length; c++) {
+            if (out[c] > 0f) assertTrue("a lit dot off the head: " + c, head[c] > 0.5f);
+        }
+        assertEquals("it ends before the grid does", 0f, head[15 * BotRaster.COLS], 0f);
+        int rim = 15 * BotRaster.COLS + 7;
+        float still = head[rim];
+        BotRaster.head(-2f, 0f, head);
+        assertTrue(head[rim] > still);
     }
 
-    /** The row of a brow's upper edge at a column, above the eyes. */
     private float browTop(int col) {
-        for (int row = 0; row < 7; row++) if (at(col, row) > 0f) return row + 1f - at(col, row);
-        return 7f;
+        return Math.min(10f, top(col, 0));
     }
 
     /** Kindalive has the two ends of a brow swapped: its sad face looked angry and its angry one sad. */
@@ -87,13 +122,13 @@ public class BotRasterTest {
         float[] m = rest();
         m[MoodProjection.BROW_INNER_RAISE] = 0.5f;
         raster.render(m, 0f, 0f, 0f, out);
-        assertTrue("right eye", browTop(23) < browTop(28));
-        assertTrue("left eye", browTop(12) < browTop(7));
+        assertTrue("right eye", browTop(21) < browTop(24));
+        assertTrue("left eye", browTop(14) < browTop(11));
         m = rest();
         m[MoodProjection.BROW_LOWER] = 0.5f;
         raster.render(m, 0f, 0f, 0f, out);
-        assertTrue("right eye", browTop(23) > browTop(28));
-        assertTrue("left eye", browTop(12) > browTop(7));
+        assertTrue("right eye", browTop(21) > browTop(24));
+        assertTrue("left eye", browTop(14) > browTop(11));
     }
 
     @Test

@@ -38,7 +38,8 @@ public class BotDirectorTest {
         }
 
         @Override
-        public void onBotFrame(float[] coverage, float lookX, float lookY, float shut) {
+        public void onBotFrame(float[] coverage, float[] head) {
+            float shut = director.shut();
             frames++;
             widestLidStep = Math.max(widestLidStep, lids - shut);
             lids = shut;
@@ -272,13 +273,13 @@ public class BotDirectorTest {
         r.clock.advance(500);
         assertEquals(0, r.clock.pending());
         // Eyes shut: the height is the blink-1 minimum, so the row above the closed eye is dark.
-        assertEquals(0f, r.director.coverage()[9 * BotRaster.COLS + 10], 0f);
+        assertEquals(0f, r.director.coverage()[11 * BotRaster.COLS + 13], 0f);
         int draws = r.frames;
         r.director.setAsleep(false);
         r.clock.advance(500);
         assertTrue(r.frames > draws);
         assertEquals(0, r.clock.pending());
-        assertEquals(1f, r.director.coverage()[9 * BotRaster.COLS + 10], 0f);
+        assertEquals(1f, r.director.coverage()[11 * BotRaster.COLS + 13], 0f);
     }
 
     @Test

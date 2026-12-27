@@ -17,11 +17,11 @@ public class DotWaterTest {
     @Before
     public void setUp() {
         float cell = 7f * D;
-        down.set(W / 2, 168 * D, cell, DotSheet.bendPx(cell, D));
-        up.set(W / 2, 110 * D, cell / 2, down.bend);
+        down.set(W / 2, 168 * D, cell);
+        up.set(W / 2, 110 * D, cell / 2);
         window.set(14 * D, 66 * D, W - 28 * D, 198 * D, 20 * D);
-        corner.set(W - 72 * D, 118 * D, 2.55f * D, 0f);
-        water = new DotWater(DotSheet.build(W, H, down, up), W, H, window.length(), D);
+        corner.set(W - 72 * D, 118 * D, 2.55f * D);
+        water = new DotWater(DotSheet.build(W, H, down, up, true), W, H, window.length(), D);
         water.setPlaces(down, window, corner);
         water.settle(false);
     }

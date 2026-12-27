@@ -26,8 +26,8 @@ public final class DotSheetView extends FrameLayout {
     private static final float NEAR_RADIUS_DP = 1.6f;
     private static final float FAR_RADIUS_DP = 1.15f;
     private static final float NEAR_RADIUS_CELLS = 0.21f;
-    /** Room under the face's cells for a look down and the glow, in cells. */
-    private static final float FACE_ROOM_CELLS = 5f;
+    /** Room under the face's cells for a dot's glow, in cells. */
+    private static final float FACE_ROOM_CELLS = 1f;
 
     private final float density;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -50,6 +50,8 @@ public final class DotSheetView extends FrameLayout {
     private static final float WINDOW_LEAST_DP = 80f;
     /** The small face: its pitch at most, and how far it stands from the window's side and top, dp. */
     private static final float SMALL_CELL_DP = 2.55f, SMALL_SIDE_DP = 12f, SMALL_TOP_DP = 14f;
+    /** The middle of the head: its dots' radius in cells, how much brighter than the sheet they are, and the accent's share. */
+    private static final float HEAD_RADIUS_CELLS = .29f, HEAD_ALPHA = 3.1f, HEAD_TINT = .55f;
     /** How bright the small face's unlit dots are, and the outline's and the mist's. */
     private static final float SMALL_ALPHA = .24f, RIM_LEAST = .12f, RIM_ALPHA = .55f, MIST_ALPHA = .22f;
 
@@ -127,10 +129,9 @@ public final class DotSheetView extends FrameLayout {
         if (isLaidOut()) layWindow();
         boolean shown = downCell > 0f, over = shown && upCell > 0f;
         float cell = shown ? downCell : DotSheet.FLAT_PITCH_DP * density;
-        float bend = shown ? DotSheet.bendPx(downCell, density) : 0f;
         DotSheet.Place d = new DotSheet.Place(), u = new DotSheet.Place();
-        d.set(width / 2f, shown ? downY : height / 2f, cell, bend);
-        u.set(width / 2f, over ? upY : d.cy, over ? upCell : cell, bend);
+        d.set(width / 2f, shown ? downY : height / 2f, cell);
+        u.set(width / 2f, over ? upY : d.cy, over ? upCell : cell);
         if (sheet != null && width == pageWidth && height == pageHeight && d.same(down) && u.same(up)
             && shown == face && over == faceUp) return;
         pageWidth = width;
@@ -139,7 +140,7 @@ public final class DotSheetView extends FrameLayout {
         faceUp = over;
         down.set(d);
         up.set(u);
-        sheet = DotSheet.build(width, height, down, up);
+        sheet = DotSheet.build(width, height, down, up, shown);
         points = new float[2 * Math.max(sheet.rest.count, BotRaster.CELLS)];
         if (water != null) {
             // Another page: its own dots stand as the old ones were going to.
@@ -164,10 +165,10 @@ public final class DotSheetView extends FrameLayout {
     /** Stands the face between its place with the keyboard down (0) and with it up (1). */
     public void standAt(float keyboardUp) {
         stoodAt = keyboardUp;
-        float x = now.cx, y = now.cy, c = now.cell, b = now.bend;
+        float x = now.cx, y = now.cy, c = now.cell;
         now.between(down, up, keyboardUp);
         shade();
-        boolean moved = x != now.cx || y != now.cy || c != now.cell || b != now.bend;
+        boolean moved = x != now.cx || y != now.cy || c != now.cell;
         if (water != null) {
             float wh = window.h, ww = window.w, wy = window.y;
             placeWindow();
@@ -340,7 +341,7 @@ public final class DotSheetView extends FrameLayout {
         window.between(windowDown, windowUp, stoodAt);
         float cell = Math.min(SMALL_CELL_DP * density, (window.h - 1.3f * SMALL_TOP_DP * density) / BotRaster.ROWS);
         small.set(window.x + window.w - SMALL_SIDE_DP * density - cell * BotRaster.COLS / 2f,
-            window.y + SMALL_TOP_DP * density + cell * BotRaster.ROWS / 2f, cell, 0f);
+            window.y + SMALL_TOP_DP * density + cell * BotRaster.ROWS / 2f, cell);
     }
 
     private void showWindow() {
@@ -403,16 +404,47 @@ public final class DotSheetView extends FrameLayout {
 
     /** The sheet's own faintness and size of a dot, before the water changes them. */
     float restAlpha(DotSheet.Dots dots, int k) {
-        return (off >>> 24) / 255f * DotSheet.levelAlpha(dots.level[k]);
+        return (off >>> 24) / 255f * (face ? DotSheet.alphaOf(dots.run[k], thinned()) : 1f);
     }
 
     float restRadius(DotSheet.Dots dots, int k) {
-        float near = Math.min(NEAR_RADIUS_DP * density, NEAR_RADIUS_CELLS * now.cell);
-        return near + (FAR_RADIUS_DP * density - near) * dots.far[k];
+        return mix(nearRadius(), FAR_RADIUS_DP * density, dots.far[k]);
+    }
+
+    /** The radius of the sheet's dots round the face. */
+    float nearRadius() {
+        return Math.min(NEAR_RADIUS_DP * density, NEAR_RADIUS_CELLS * now.cell);
+    }
+
+    /** How far the sheet has thinned out for the face as small as it is now. */
+    private float thinned() {
+        return face ? DotSheet.thinned(now.cell, down.cell) : 0f;
     }
 
     static float mix(float a, float b, float t) {
         return a + (b - a) * t;
+    }
+
+    /** The alpha of a dot in the middle of the head, on a sheet of the colour {@code off}. */
+    static float headAlpha(int off) {
+        return Math.min(.6f, HEAD_ALPHA * (off >>> 24) / 255f);
+    }
+
+    /** The radius of a dot in the middle of the head of a face with this pitch. */
+    static float headRadius(float cell) {
+        return HEAD_RADIUS_CELLS * cell;
+    }
+
+    /** How much of a dot that is {@code head} part of the head is the accent. */
+    static float headTint(float head) {
+        return HEAD_TINT * head;
+    }
+
+    /** An unlit dot of a face, {@code head} part of its head: in the two colours laid over each other. */
+    static void addUnlit(DotBatch to, float x, float y, float radius, float alpha, float head) {
+        float accent = headTint(head) * alpha;
+        to.add(x, y, radius, (alpha - accent) / (1f - accent), false);
+        if (accent > 0f) to.add(x, y, radius, accent, true);
     }
 
     /** Every dot but the ones that go with the face, wherever the water has them. */
@@ -515,44 +547,42 @@ public final class DotSheetView extends FrameLayout {
             return;
         }
         // With no room for a face its cells are dots like any other.
-        if (!face) drawRun(canvas, sheet.face, null, null, null);
-        drawRun(canvas, sheet.rest, null, null, null);
+        if (!face) drawRuns(canvas, sheet.face, null);
+        drawRuns(canvas, sheet.rest, null);
     }
 
-    /** The face's dots that are not lit, at {@code xs}, {@code ys}; {@code lit} is below 0 where one is not. */
-    void drawUnlit(Canvas canvas, DotSheet.Dots dots, float[] xs, float[] ys, byte[] lit) {
-        drawRun(canvas, dots, xs, ys, lit);
+    /** The dots of the face's cells with {@code skip} below 0. */
+    void drawPlain(Canvas canvas, DotSheet.Dots dots, byte[] skip) {
+        drawRuns(canvas, dots, skip);
     }
 
-    /** One {@code drawPoints} per faintness; {@code sheet.rest} stands in that order, the face's cells do not. */
-    private void drawRun(Canvas canvas, DotSheet.Dots dots, @Nullable float[] xs, @Nullable float[] ys,
-                         @Nullable byte[] lit) {
-        float w = getWidth(), h = getHeight();
+    /** One {@code drawPoints} per run; {@code sheet.rest} stands in that order, the face's cells do not. */
+    private void drawRuns(Canvas canvas, DotSheet.Dots dots, @Nullable byte[] skip) {
+        float w = getWidth(), h = getHeight(), thinned = thinned();
         boolean ordered = dots == sheet.rest;
         int i = 0;
-        for (int level = 0; level < DotSheet.LEVELS; level++) {
+        // The face's cells are too near it to go.
+        for (int run = 0; run < DotSheet.RUNS; run += ordered ? 1 : DotSheet.GOES) {
             int n = 0;
-            float far = 0f;
+            float far = 0f, alpha = face ? DotSheet.alphaOf(run, thinned) : 1f;
             for (int k = ordered ? i : 0; k < dots.count; k++) {
-                if (dots.level[k] != level) {
+                if (dots.run[k] != run) {
                     if (ordered) break;
                     continue;
                 }
                 i = k + 1;
-                if (lit != null && lit[k] >= 0) continue;
-                float x = xs == null ? dots.x(k, now) : xs[k];
-                float y = ys == null ? dots.y(k, now) : ys[k];
+                if (alpha <= 0f || skip != null && skip[k] >= 0) continue;
+                float x = dots.x(k, now), y = dots.y(k, now);
                 if (x < 0f || y < 0f || x > w || y > h) continue;
                 far = Math.max(far, dots.far[k]);
                 points[n++] = x;
                 points[n++] = y;
             }
             if (n == 0) continue;
-            float near = Math.min(NEAR_RADIUS_DP * density, NEAR_RADIUS_CELLS * now.cell);
-            if (!face) near = FAR_RADIUS_DP * density;
-            paint.setStrokeWidth(2f * (near + (FAR_RADIUS_DP * density - near) * far));
+            float least = FAR_RADIUS_DP * density;
+            paint.setStrokeWidth(2f * mix(face ? nearRadius() : least, least, far));
             paint.setColor(off);
-            paint.setAlpha(Math.min(255, Math.round((off >>> 24) * (face ? DotSheet.levelAlpha(level) : 1f))));
+            paint.setAlpha(Math.min(255, Math.round((off >>> 24) * alpha)));
             canvas.drawPoints(points, 0, n, paint);
         }
     }

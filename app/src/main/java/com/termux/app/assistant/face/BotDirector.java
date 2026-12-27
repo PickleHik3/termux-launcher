@@ -35,14 +35,13 @@ import java.util.function.BooleanSupplier;
  */
 public final class BotDirector {
 
-    /** Receives the coverage after it changes. Read the array; do not keep it. */
+    /** Receives the face after it changes. The arrays are the director's own: read them, never write. */
     public interface Sink {
         /**
-         * @param lookX where the face looks from its rest, cells to the right
-         * @param lookY the same, down
-         * @param shut how far a blink is, 0 open to 1 shut
+         * @param coverage how strongly each cell of the face is lit ({@link BotRaster#render})
+         * @param head how far each cell is part of the head behind it ({@link BotRaster#head})
          */
-        void onBotFrame(float[] coverage, float lookX, float lookY, float shut);
+        void onBotFrame(float[] coverage, float[] head);
 
         /** Told before a frame: how far the head has turned after the eyes, cells; 0 unless it watches. */
         default void onBotHead(float x, float y) {
@@ -120,7 +119,7 @@ public final class BotDirector {
     private final Random rng;
     private final MoodEngine engine;
     private final BotRaster raster = new BotRaster();
-    private final float[] coverage = new float[BotRaster.CELLS];
+    private final float[] coverage = new float[BotRaster.CELLS], head = new float[BotRaster.CELLS];
     private final float[] cur = new float[MoodProjection.MUSCLE_COUNT];
     private final float[] tgt = new float[MoodProjection.MUSCLE_COUNT];
     private final float[] rest = new float[MoodProjection.MUSCLE_COUNT];
@@ -411,6 +410,12 @@ public final class BotDirector {
         return gy;
     }
 
+    /** How far a blink, or sleep, has the eyes shut: 0 to 1. */
+    @androidx.annotation.VisibleForTesting
+    float shut() {
+        return shut;
+    }
+
     float speechJaw() {
         return speechJaw;
     }
@@ -581,9 +586,9 @@ public final class BotDirector {
         System.arraycopy(cur, 0, eff, 0, eff.length);
         eff[MoodProjection.JAW_OPEN] = Math.min(1f, cur[MoodProjection.JAW_OPEN] + speechJaw);
         shut = asleep ? 1f : blinkPhase >= 0f ? lids(blinkPhase) : 0f;
-        // The dots carry their share of a look themselves (BotView); the light moves over them for the rest.
-        float light = 1f - BotView.LEAN;
-        raster.render(eff, shut, light * gx, REST_GAZE_Y + light * (gy - REST_GAZE_Y), coverage);
+        // The dots stand still; the light moves over them.
+        raster.render(eff, shut, gx, gy, coverage);
+        BotRaster.head(gx, gy - REST_GAZE_Y, head);
     }
 
     /** What a spring of rate {@code w} keeps of its distance after {@code dt}, near enough to exp(-w dt). */
@@ -605,7 +610,7 @@ public final class BotDirector {
 
     private void deliver(Sink s) {
         s.onBotHead(hx, hy);
-        s.onBotFrame(coverage, gx, gy - REST_GAZE_Y, shut);
+        s.onBotFrame(coverage, head);
     }
 
     private void draw() {

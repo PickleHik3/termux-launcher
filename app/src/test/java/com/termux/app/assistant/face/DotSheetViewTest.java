@@ -70,12 +70,18 @@ public class DotSheetViewTest {
         return cov;
     }
 
+    private static float[] round() {
+        float[] head = new float[BotRaster.CELLS];
+        BotRaster.head(0f, 0f, head);
+        return head;
+    }
+
     @Test
     public void lightingADotAddsItsGlowAndTakesNoDotAway() {
         DotSheetView v = sheet();
         int dark = drawn(v);
         assertTrue("the face's grid and a page round it: " + dark, dark > BotRaster.CELLS + 500);
-        bot(v).onBotFrame(block(), 0f, 0f, 0f);
+        bot(v).onBotFrame(block(), new float[BotRaster.CELLS]);
         assertEquals(dark + 25, drawn(v));
     }
 
@@ -83,7 +89,7 @@ public class DotSheetViewTest {
     public void aLitFeatureReadsAsOneSoftShapeThatEndsNearIt() {
         DotSheetView v = sheet();
         v.setColors(0, Color.WHITE);
-        bot(v).onBotFrame(block(), 0f, 0f, 0f);
+        bot(v).onBotFrame(block(), new float[BotRaster.CELLS]);
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(b);
         canvas.drawColor(Color.BLACK);
@@ -109,7 +115,7 @@ public class DotSheetViewTest {
         v.layout(0, 0, H, W);
         int flat = drawn(v);
         assertTrue("dots on the page: " + flat, flat > 1000);
-        bot(v).onBotFrame(block(), 0f, 0f, 0f);
+        bot(v).onBotFrame(block(), new float[BotRaster.CELLS]);
         assertEquals(flat, drawn(v));
         assertEquals(0f, v.cellPx(), 0f);
     }
@@ -117,7 +123,7 @@ public class DotSheetViewTest {
     @Test
     public void drawingAllocatesNothing() {
         DotSheetView v = sheet();
-        bot(v).onBotFrame(block(), 0.4f, 0.2f, 0.5f);
+        bot(v).onBotFrame(block(), round());
         CountingCanvas c = new CountingCanvas(Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888));
         for (int i = 0; i < 200; i++) bot(v).onDraw(c);
         long before = AllocProbe.bytes();

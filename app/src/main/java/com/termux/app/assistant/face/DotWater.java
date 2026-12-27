@@ -46,6 +46,9 @@ final class DotWater {
     /** Where each dot belongs on the sheet, and with the window open. */
     final float[] homeX, homeY;
     private final float[] openX, openY;
+    /** The dots that stand off the page as it is now, where no stroke is felt: they are left out. */
+    private final boolean[] outside;
+    private final float width, height;
     /** The face's dots that go with it; the others stay and thin out like the sheet's. */
     final boolean[] goes;
     private final float[] hash;
@@ -82,6 +85,8 @@ final class DotWater {
     DotWater(DotSheet sheet, float width, float height, float outline, float density) {
         this.sheet = sheet;
         this.density = density;
+        this.width = width;
+        this.height = height;
         count = BotRaster.CELLS + sheet.rest.count;
         x = new float[count];
         y = new float[count];
@@ -98,6 +103,7 @@ final class DotWater {
         openY = new float[count];
         hash = new float[count];
         goes = new boolean[count];
+        outside = new boolean[count];
         under = new boolean[count];
         melts = new boolean[count];
         slotOf = new short[count];
@@ -143,9 +149,9 @@ final class DotWater {
         div = new float[gw * gh];
     }
 
-    /** The cells that can light up go with the face, and fewer and fewer of the rest: it has no edge of its own. */
+    /** The cells that can light up and the head's go with the face, and fewer and fewer of the rest: it has no edge of its own. */
     private boolean goesWithFace(int i, float gx, float gy) {
-        boolean part = Math.abs(gx) < 14.5f && gy > -12.5f && gy < 1.5f || Math.abs(gx) < 9.5f && gy > 2.5f && gy < 11f;
+        boolean part = Math.abs(gx) < 11f && Math.abs(gy) < 10.5f || Math.hypot(gx / 13.5f, gy / 13f) < 1f;
         // Outside the window a dot that left would leave a hole.
         return part || window.distance(homeX[i], homeY[i]) < 0f && hash[i] > clamp((outFrom(gx, gy) - .5f) / .45f);
     }
@@ -196,9 +202,15 @@ final class DotWater {
             int k = f ? i : i - BotRaster.CELLS;
             homeX[i] = dots.x(k, home);
             homeY[i] = dots.y(k, home);
+            outside[i] = isOutside(homeX[i], homeY[i]);
             if (f && !open && !moving()) goes[i] = goesWithFace(i, dots.gx[k], dots.gy[k]);
             aim(i, k);
         }
+    }
+
+    private boolean isOutside(float px, float py) {
+        float m = 24f * density;
+        return px < -m || py < -m || px > width + m || py > height + m;
     }
 
     /** Where dot {@code i} belongs with the window open. */
@@ -373,6 +385,11 @@ final class DotWater {
         stroke(q);
         flow(dt);
         for (int i = 0; i < count; i++) {
+            if (outside[i]) {
+                x[i] = wasX[i] = open ? openX[i] : homeX[i];
+                y[i] = wasY[i] = open ? openY[i] : homeY[i];
+                continue;
+            }
             boolean face = goes[i], slot = slotOf[i] >= 0;
             float late = hash[i] * .22f;
             boolean home = back || !face && !placed;
