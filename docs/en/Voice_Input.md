@@ -18,7 +18,7 @@ launcher asks which one you want.
 2. The first time, the launcher asks **Dictate on this phone?** **Download** gets the speech model that
    fits your phone (97 MB, or 273 MB for the more accurate one) and says when dictation is ready.
    **Use Google's** (or **Use the phone's**) dictates with the phone's own recognizer from then on.
-   Other models are in the Model centre; see [Speech models](#speech-models).
+   Other models are under **Settings → AI features → Local model**; see [Speech models](#speech-models).
 3. Swipe up on Enter again and speak. Allow the microphone the first time.
 4. Tap **Pause** on the card, or just stop talking; after **Stop after silence** (5 s by default)
    the dictation stops by itself.
@@ -118,18 +118,18 @@ The settings are in the **Dictation cleanup** group of **Settings → Keyboard &
 | Setting | Choices | Default |
 | --- | --- | --- |
 | **Clean up dictation** | on or off | on |
-| **Cleanup model** | Opens the **Tidy dictation** picker: **Automatic**, an installed model, a **Remote** model, or **Raw text** (no model) | Automatic |
+| **Cleanup model** | Opens the **Tidy dictation** picker: **Automatic**, an installed model, the **Online** model, or **Raw text** (no model) | Automatic |
 | **Cleanup level** | **Light**: one cleaned-up paragraph. **Polished**: also paragraphs and lists | Polished |
 | **Cleanup details** | What cleanup does, and shell commands | |
 
 **Automatic** uses Gemma 4 E2B, then E4B, then raw text. On a phone with 6 GB of RAM or less it
 means **Raw text**. The model loads while you speak, so the pass at the end does not wait for it.
-When cleanup runs on the phone's graphics chip or a remote model, it also tidies your words at
+When cleanup runs on the phone's graphics chip or an online model, it also tidies your words at
 natural pauses while you talk, so your cleaned text is ready a moment after you stop. The card
 shows what you said until then.
-Both levels use the cleanup model. That is the [remote model](On_Device_AI.md#remote-model) when
-you pick it, when **Automatic** meets a remote model set to **Prefer remote**, or when a remote
-model set to **Only when no local model fits** steps in for a local model with no room. A Polished
+Both levels use the cleanup model. That is the [online model](On_Device_AI.md#online-model) when
+you pick it, when **Automatic** meets **Use first** set to **Online**, or when the online model
+steps in for a local model with no room. A Polished
 result's line breaks are pasted only into programs that accept bracketed paste; elsewhere they are
 joined with spaces.
 
@@ -180,7 +180,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   quietest moment and carries on as the next.
 - Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
   is. The first speech model to finish becomes the one in use. With several installed, choose with
-  **Use for…** in the Model centre, or **Settings → Keyboard & input → Dictation → Speech model**, which
+  **Use for…** under **Local model**, or **Settings → Keyboard & input → Dictation → Speech model**, which
   also offers **Change window** and **Unload after idle** (2 minutes by default).
 - **Voice language** (Speech group) applies to the multilingual Whisper models only.
   **Auto-detect** listens to your first phrase and keeps that language for the rest of the

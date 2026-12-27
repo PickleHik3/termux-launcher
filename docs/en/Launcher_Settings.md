@@ -160,7 +160,7 @@ an export that was cut short.
 **Import AI models** adds them back, on this phone or a new one: pick the `Termux Launcher models`
 folder (or one model's folder inside it). Each model returns under its own name with its
 settings, so the features that used it pick it up again. A model already on the phone is left as
-it is. The same folder import is in the Model centre, under the link bar's menu.
+it is. The same folder import is under **AI features → Local model**, in the link bar's menu.
 
 Import your settings first, then your models.
 

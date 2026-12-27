@@ -3,14 +3,14 @@
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
 **Default model**:
-The model On-device AI answers with when a program, or the Assistant page, names none, chosen in the
-launcher's AI settings. In code it is the `tai_role_default_assistant` role (ADR 0027).
+The model On-device AI answers with when a program, or the Assistant page, names none: AI features'
+**Assistant** row chooses it. In code it is the `tai_role_default_assistant` role (ADR 0027).
 _Avoid_: default assistant model (its old name), current model, loaded model (a model can be the
 default without being loaded)
 
 **Feature** (AI feature):
 A launcher task that uses a model: the assistant, cleanup, app sorting, Dawn search, Dawn chat, voice
-typing, read aloud. Each has its own model picker in the Model Centre. In code it is a `TaiFunction`.
+typing, read aloud. Each has its own row under AI features › What uses it. In code it is a `TaiFunction`.
 _Avoid_: function (in prose), role, task
 
 **Feature check**:
@@ -27,7 +27,7 @@ _Avoid_: session, bundle
 The one answer to "how does this feature run on this phone": on-device or remote, the model, CPU or
 GPU, speculative decoding, the context window and how long the model stays loaded, each with the
 reason it was chosen (your pick, measured on this phone, or the phone's default). Requests name the
-feature and the runtime follows the plan; the Model Centre shows the same plan.
+feature and the runtime follows the plan; the feature's picker shows the same plan.
 _Avoid_: load policy, load options (those are what one load was given, not the plan)
 
 **Feature request**:
@@ -36,12 +36,6 @@ goes, and gets back events (Waiting, Loading, Text, Done, Error) and a handle th
 request alone. It follows the Feature load plan, chooses on-device or remote and loads the model.
 Launcherctl's chat routes, the Assistant page and Cleanup all go through it (ADR 0027).
 _Avoid_: chat call, request pipeline, transport
-
-**Free online assistant**:
-A service with a free plan whose key the user gets in the browser and pastes in Settings › AI; it
-becomes the remote provider the Assistant's requests use. The services are data
-(`FreeAssistantProviders`); the app never ships a key.
-_Avoid_: cloud key, shared key
 
 **GPU verdict**:
 Whether the phone's GPU gives fast, correct answers. It starts from a rule by GPU family and becomes a
@@ -66,6 +60,11 @@ is the client for everything but AI, and `tai` is the client for the model route
 `~/.launcherctl/endpoint` and `~/.launcherctl/token`. See `docs/en/LauncherCtl_API.md`.
 _Avoid_: the API server, the launcher daemon
 
+**Local model**:
+A model on this phone, and the AI features page that gets, lists and deletes them all. In code the page
+is still `TaiModelCentreFragment`.
+_Avoid_: Model centre (the page's old name), offline model
+
 **Model availability**:
 Which models are on this phone and, for a Feature, which model serves it and that model's state:
 missing, downloading, on the phone, loading, loaded, remote ready, remote not set up. Every screen
@@ -77,6 +76,12 @@ The launcher's on-device AI: the models it holds and the local endpoint programs
 talk to. Programs reach it the way they reach any OpenAI-compatible service. Its runtime and
 command are **TAI**.
 _Avoid_: the AI backend, the internal AI, the model server, TAI (as a product name in prose)
+
+**Online model**:
+The one model outside this phone, reached with the user's own key or at their own address, and the AI
+features page that sets it up. The services offered are `TaiRemotePresets`; the app never ships a key.
+"Use first" says whether it or the local model answers when both can. In code it is `remote`.
+_Avoid_: remote model, free online assistant, cloud key
 
 **Speculative decoding**:
 Generating several tokens per step from a draft the model checks, so replies come faster. Only some

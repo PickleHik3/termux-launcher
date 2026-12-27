@@ -209,8 +209,8 @@ More in [Permissions and Shizuku](Shizuku.md#troubleshooting).
 ## On-device AI does not start or a client cannot connect
 <!-- asked: how do I fix the ai connection refused error | on device ai says connection refused | tai status endpoint -->
 
-Open **Settings → AI features → On-device AI** and check **Runtime status**, the **Server** group and the model a
-function uses. Then run:
+Open **Settings → AI features** and check what each feature uses, the model in memory under **Local model**, and
+**Local API**. Then run:
 
 ```sh
 tai doctor
@@ -238,7 +238,7 @@ tai models
 - **A gated download fails with "needs a token".** Accept the model's terms on huggingface.co, then
   tap **Add token**.
 
-To report a problem, use **Settings → AI features → On-device AI → Share diagnostics log**: loads, evictions,
+To report a problem, use **Settings → AI features → Advanced → Share diagnostics log**: loads, evictions,
 failures, the runtime history and the last crash, with no prompts or replies. More in
 [On-device AI](On_Device_AI.md) and [LauncherCtl API](LauncherCtl_API.md).
 
@@ -248,7 +248,7 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
   system**: you chose it, there or when the first dictation asked. Choose **On-device** in
   **Settings → Keyboard & input → Dictation**.
-- **"No speech model installed".** Install one from **Settings → AI features → On-device AI → Model centre → Get
+- **"No speech model installed".** Install one from **Settings → AI features → Local model → Get
   models → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
   the Android recognizer instead. To allow it later, open Android's app settings for Termux
@@ -277,14 +277,14 @@ More in [Dictation](Voice_Input.md).
 
 - **No Read aloud in the selection toolbar.** This phone cannot run the voice model. Where it can,
   Read aloud is always there, and offers the download the first time.
-- **`tts_model_not_installed`.** No voice model is installed. Get it from **Model centre → Get models
+- **`tts_model_not_installed`.** No voice model is installed. Get it from **Local model → Get models
   → Read aloud**.
 - **`tts_audio_busy`.** A call or another app holds the phone's audio. Try again in a moment.
 - **`tts_voice_not_found`.** Use one of the four voices or an OpenAI voice name.
 - **`tts_input_too_long`.** `/v1/audio/speech` takes up to 4,096 characters; split the text, or use
   `tai speak`, which takes up to 20,000.
 - **`tts_files_missing` or `tts_load_failed`.** The download is incomplete or damaged. Delete the
-  voice model in the Model centre and download it again.
+  voice model under **Local model** and download it again.
 - **Nothing is heard.** Check the media volume; the voice follows it, not the ringer volume.
 - **Non-English text sounds wrong.** The voice model reads English only.
 
@@ -411,6 +411,6 @@ Open **Settings → System → Diagnostics**:
 3. review the output for private paths, commands, or other sensitive information; and
 4. attach only the relevant material to a GitHub issue.
 
-For On-device AI problems, **Settings → AI features → On-device AI → Share diagnostics log** adds the runtime's
+For On-device AI problems, **Settings → AI features → Advanced → Share diagnostics log** adds the runtime's
 own log. Include the Trmx Launcher version, edition, Android version, device architecture, and
 exact steps. The version is under **Settings → System → About & help → Version and build**.

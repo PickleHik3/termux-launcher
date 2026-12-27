@@ -3,13 +3,13 @@
 
 This page is about the models themselves: which ones the catalogue offers, how to add others, how a
 model gets loaded and what it costs in memory, how to measure one with the benchmark, and how to
-make pictures with an image model. The settings and the Model centre are on
+make pictures with an image model. The settings are on
 [On-device AI](On_Device_AI.md).
 
 ## The catalogue
 <!-- asked: how do I get more AI models | the AI model list is too short | model list -->
 
-**Settings → AI features → On-device AI → Model centre → Get models** lists the catalogue in four groups. The
+**Settings → AI features → Local model → Get models** lists the catalogue in four groups. The
 catalogue is kept short on purpose; any other LiteRT-LM or MNN model (Qwen, DeepSeek, FunctionGemma,
 other embedders) still runs when you add it by link or file.
 
@@ -28,9 +28,9 @@ other embedders) still runs when you add it by link or file.
 
 Every catalogue row shows **License: <id>** before you download. **Gemma** links to Google's
 Gemma terms and **CC-BY-4.0** to the Creative Commons page. There is no separate accept dialog in
-the Model centre; only `tai download` asks for `--accept-terms`.
+the Local model page; only `tai download` asks for `--accept-terms`.
 
-The embedders serve search, not chat. The **Dawn notes integration** function uses EmbeddingGemma 2
+The embedders serve search, not chat. The **Dawn notes** feature uses EmbeddingGemma 2
 so Dawn notes can find notes by meaning. The EmbeddingGemma 2 files are single `.litertlm` files
 with the tokenizer inside, read up to 2048 tokens, take text only for now, and only one LiteRT
 embedder is loaded at a time.
@@ -88,7 +88,7 @@ to carry out; On-device AI never runs Android actions or shell commands itself.
 
 ## Importing and downloading
 
-### From the Model centre
+### From the Local model page
 <!-- asked: how do I add a model from the internet | my model file will not import | add model file -->
 
 - **A catalogue model**: tap it under **Get models**. Whisper opens a sheet where you choose the
@@ -111,7 +111,7 @@ runtime in the app.
 
 Some models need you to accept their terms on Hugging Face and sign in. Open the model's page on
 huggingface.co, accept its terms, then create a token: a classic **Read** token, or a fine-grained
-token with `Contents: Read`, is enough. Save it in **Settings → AI features → On-device AI → Hugging Face token**.
+token with `Contents: Read`, is enough. Save it in **Settings → AI features → Local model → Get models → Hugging Face token**.
 The token is sent only to Hugging Face download addresses.
 
 You rarely have to go looking for that row. A gated catalogue row, and a download Hugging Face
@@ -121,7 +121,7 @@ refused, show **Add token**. A link import that needs signing in shows **Sign in
 ### Downloads
 <!-- asked: how do I speed up my downloads | my download stopped and will not resume | resume download -->
 
-- **Simultaneous downloads** in the Model centre sets how many run at once, 1 to 3, two by default
+- **Simultaneous downloads**, under **Get models**, sets how many run at once, 1 to 3, two by default
   ("Two usually fill a home connection; more only split it"). The rest wait in line; **Start now**
   moves one to the front.
 - **Pause** keeps the partial file and **Resume** carries on from it. A download interrupted by the
@@ -212,7 +212,7 @@ and the apps you are using.
 ## Benchmark
 <!-- asked: how do I test my AI model speed | the speed test will not start because my phone is warm | ai speed test -->
 
-**Settings → AI features → On-device AI → Benchmark** ("Which models this phone runs well") measures how chat
+**Settings → AI features → Benchmark** ("Which models this phone runs well") measures how chat
 models actually run on this phone: choose models, check the battery, heat and screen, run, with a
 cool-down between models and a result for each. An installed chat model also has **Benchmark** in
 its overflow menu, which picks it for you. Once you have run one, installed chat rows show a speed

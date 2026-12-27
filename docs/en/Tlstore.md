@@ -46,8 +46,8 @@ Ten items; each brings whatever it needs along with it. Ask about any of them fi
 
 The coding agents' own updaters are switched off; `tlstore upgrade` is how they get new versions.
 **dawn** asks the launcher's AI with `Ctrl+/`, using the model picked for **Assistant and
-endpoint** in the [Model centre](On_Device_AI.md#functions), and finds notes by meaning through the
-**Dawn notes integration** function.
+endpoint** in the [AI features](On_Device_AI.md#what-uses-it), and finds notes by meaning through the
+**Dawn notes** feature.
 
 The wallpaper-matching prompt theme and the Neovim colour scheme are not tlstore items: they are
 set up from **Settings → Workspace → TUI app themes** (or run
