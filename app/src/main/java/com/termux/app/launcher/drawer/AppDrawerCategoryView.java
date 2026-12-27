@@ -1451,12 +1451,24 @@ public final class AppDrawerCategoryView extends ViewGroup
         float listHeight = 0f;
         if (current != null) {
             int count = selectedBucket == null ? detailAdapter.getItemCount() : selectedBucket.size();
-            listHeight = current.resolveDetail(count, Math.max(0, height - topInset),
-                headerBandPx()).listHeightPx;
+            listHeight = solveDetail(current, count, height).listHeightPx
+                + detailList.getPaddingBottom();
         }
         detailList.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(Math.max(0, Math.round(listHeight)), MeasureSpec.EXACTLY));
         setMeasuredDimension(resolveSize(width, widthMeasureSpec), resolveSize(height, heightMeasureSpec));
+    }
+
+    /**
+     * The opened category stands clear of the floating search chrome, whichever edge that is at:
+     * solved in what is left between the two. The list itself runs on to the card's bottom, the
+     * band there its end padding, so scrolled rows pass under the bar.
+     */
+    @NonNull
+    private AppDrawerCategoryGridMetrics.DetailLayout solveDetail(
+        @NonNull AppDrawerCategoryGridMetrics current, int count, int height) {
+        return current.resolveDetail(count,
+            Math.max(0, height - topInset - detailList.getPaddingBottom()), headerBandPx());
     }
 
     private int chevronSizePx() {
@@ -1528,9 +1540,7 @@ public final class AppDrawerCategoryView extends ViewGroup
             return;
         }
         int count = selectedBucket == null ? detailAdapter.getItemCount() : selectedBucket.size();
-        // The opened category stands below the floating chrome's band: solved in what is left.
-        AppDrawerCategoryGridMetrics.DetailLayout layout = current.resolveDetail(count,
-            Math.max(0, height - topInset), headerBandPx());
+        AppDrawerCategoryGridMetrics.DetailLayout layout = solveDetail(current, count, height);
         int headerTop = topInset + Math.round(layout.headerTopPx);
         int headerBottom = topInset + Math.round(layout.headerBottomPx);
         int listTop = topInset + Math.round(layout.listTopPx);
