@@ -885,6 +885,20 @@ public class TilingStackTest {
     // ---- a Float's box (#421) --------------------------------------------------------------------
 
     @Test
+    public void floatsStandInTheOrderTheyTookTheFocusAlsoAfterARestart() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/data/home");
+        long a = stack.openIn(Place.home(0), PaneSpec.shell(null), true);
+        long b = stack.openIn(Place.home(0), PaneSpec.shell(null), true);
+        stack.focusPane(a);
+
+        TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
+        assertEquals("listed as they opened", Arrays.asList(a, b), ids(back.homeFloats(0)));
+        assertEquals(Arrays.asList(b, a), ids(TilingStack.stacked(back.homeFloats(0))));
+        back.focusPane(b);
+        assertEquals("a later focus still counts", Arrays.asList(a, b), ids(TilingStack.stacked(back.homeFloats(0))));
+    }
+
+    @Test
     public void aFloatsBoxIsKeptWithItsPaneAndSurvivesTheSavedForm() throws Exception {
         TilingStack stack = TilingStack.empty(1);
         long tile = openInto(stack, 1);

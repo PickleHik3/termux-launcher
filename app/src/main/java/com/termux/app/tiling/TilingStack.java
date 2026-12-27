@@ -349,6 +349,31 @@ public final class TilingStack {
         return false;
     }
 
+    /** The last {@link TilingPane#raised} given out. */
+    private long lastRaised;
+
+    /** Makes {@code pane}, which takes the focus, the front one of its place's Floats when it is one. */
+    private void raise(@Nullable TilingPane pane) {
+        if (pane != null && pane.floating) pane.raised = ++lastRaised;
+    }
+
+    /** The Floats {@code floats} as they stand over each other, the front one last: each came over the others as it took the focus. */
+    @NonNull
+    public static List<TilingPane> stacked(@NonNull List<TilingPane> floats) {
+        List<TilingPane> stacked = new ArrayList<>(floats);
+        // Stable: those never raised keep the order they opened in.
+        Collections.sort(stacked, (a, b) -> Long.compare(a.raised, b.raised));
+        return stacked;
+    }
+
+    /** The front one of {@code floats} that shows, or null: what is seen next as the Float over it goes. */
+    @Nullable
+    private static TilingPane frontOf(@NonNull List<TilingPane> floats) {
+        List<TilingPane> stacked = stacked(floats);
+        for (int i = stacked.size() - 1; i >= 0; i--) if (!stacked.get(i).minimised) return stacked.get(i);
+        return null;
+    }
+
     /** Every pinned Float: Home page by Home page, then Workspace by Workspace. */
     @NonNull
     public List<TilingPane> pinnedFloats() {
@@ -684,8 +709,9 @@ public final class TilingStack {
         }
         if (going.contains(workspace.focused)) {
             List<TilingPane> shown = units(workspace);
-            if (named != null) {
-                focusIn(workspace, named);
+            TilingPane front = named == null && pane.floating ? frontOf(workspace.floats) : named;
+            if (front != null) {
+                focusIn(workspace, front);
             } else if (!shown.isEmpty()) {
                 // The next shown unit after it, else the one before.
                 int next = at < 0 ? 0 : Math.min(at, shown.size() - 1);
@@ -833,7 +859,7 @@ public final class TilingStack {
             pane = tabs.active();
         }
         pane.minimised = false;
-        if (place.isHome()) homeFocus.set(place.homePage(), pane);
+        if (place.isHome()) focusOnHome(place.homePage(), pane);
         else focusIn(workspaces.get(current), pane);
         return true;
     }
@@ -1197,7 +1223,11 @@ public final class TilingStack {
                 stack.homeFocus.set(i, findIn(stack.homeFloats.get(i), page.optLong("focused", NO_PANE)));
                 stack.homePageIds.set(i, page.optInt("id", NO_PAGE_ID));
             }
-            for (long id : seen) maxId = Math.max(maxId, id);
+            for (long id : seen) {
+                maxId = Math.max(maxId, id);
+                TilingPane pane = stack.pane(id);
+                if (pane != null) stack.lastRaised = Math.max(stack.lastRaised, pane.raised);
+            }
             stack.nextId = Math.max(json.optLong("nextId", 1), maxId + 1);
             JSONObject at = json.optJSONObject("current");
             int lastPage = Math.max(0, stack.homeFloats.size() - 1);
@@ -1258,6 +1288,7 @@ public final class TilingStack {
             return ids;
         }
         if (workspace.isEmpty()) return ids;
+        for (TilingPane pane : workspace.floats) lastRaised = Math.max(lastRaised, pane.raised);
         // A copy of a Workspace is a Workspace of its own, whatever the saved form named.
         workspace.uid = TilingWorkspace.nextUid();
         workspace.display = false;
@@ -1351,7 +1382,7 @@ public final class TilingStack {
             pane.floating = true;
             pane.pinned = false;
             homeFloats.get(place.homePage()).add(pane);
-            homeFocus.set(place.homePage(), pane);
+            focusOnHome(place.homePage(), pane);
             return;
         }
         int number = place.isHome() ? workspaces.size() : place.workspaceNumber();
@@ -1383,8 +1414,10 @@ public final class TilingStack {
             int index = page.indexOf(pane);
             if (index < 0) continue;
             page.remove(index);
-            if (homeFocus.get(i) == pane)
-                homeFocus.set(i, page.isEmpty() ? null : page.get(Math.min(index, page.size() - 1)));
+            if (homeFocus.get(i) == pane) {
+                TilingPane front = frontOf(page);
+                focusOnHome(i, front != null || page.isEmpty() ? front : page.get(Math.min(index, page.size() - 1)));
+            }
             return;
         }
         for (TilingWorkspace workspace : workspaces) {
@@ -1444,6 +1477,7 @@ public final class TilingStack {
         pane.pinned = pane.pinned && pane.floating;
         if (!hadFocus) return;
         if (named != null) next = named;
+        if (next == null && floatIndex >= 0) next = frontOf(workspace.floats);
         if (next == null) {
             List<TilingPane> unitsAfter = units(workspace);
             if (!unitsAfter.isEmpty() && unit >= 0)
@@ -1506,10 +1540,17 @@ public final class TilingStack {
         return true;
     }
 
-    private static void focusIn(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
+    /** Gives Home page {@code page}'s focus to its Float {@code pane}, over its others; null for none. */
+    private void focusOnHome(int page, @Nullable TilingPane pane) {
+        homeFocus.set(page, pane);
+        raise(pane);
+    }
+
+    private void focusIn(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
         // Full screen belongs to the pane in focus: focus moving on ends it.
         if (workspace.focused != null && workspace.focused != pane) workspace.focused.fullScreen = false;
         workspace.focused = pane;
+        raise(pane);
         int g = groupIndexOf(workspace, pane);
         if (g >= 0) {
             TileGroup group = workspace.groups.get(g);
@@ -1658,6 +1699,7 @@ public final class TilingStack {
             if (pane.maximised) json.put("maximised", true);
             if (pane.floatBox != null) json.put("box", pane.floatBox.toJson());
             if (pane.fullScreen) json.put("fullScreen", true);
+            if (pane.raised > 0) json.put("raised", pane.raised);
             if (pane.hue >= 0) json.put("hue", pane.hue);
             if (pane.program != null) json.put("program", pane.program.toJson());
             array.put(json);
@@ -1741,6 +1783,7 @@ public final class TilingStack {
             pane.maximised = !floating && !pane.minimised && json.optBoolean("maximised", false);
             pane.floatBox = FloatGeometry.Box.fromJson(json.optJSONArray("box"));
             pane.fullScreen = json.optBoolean("fullScreen", false);
+            pane.raised = floating ? Math.max(0, json.optLong("raised", 0)) : 0;
             int hue = json.optInt("hue", -1);
             pane.hue = hue >= 0 && hue < PaneHues.COUNT ? hue : -1;
             if (kind == PaneKind.SHELL) pane.program = PaneProgram.fromJson(json.optJSONObject("program"));

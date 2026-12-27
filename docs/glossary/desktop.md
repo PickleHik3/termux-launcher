@@ -77,7 +77,7 @@ _Avoid_: search bar (the stacked drawer's), toggle
 
 **Float**:
 A **pane** floating above the tiles of one **Workspace** or one **Home page**; Pin keeps it showing
-on every Workspace.
+on every Workspace. The one that takes the focus comes over the others.
 _Avoid_: Home float, floating pane
 
 **Full screen**:

@@ -137,12 +137,13 @@ neighbour's group.
   under the shown tab.
 
 ## Floating panes
-<!-- asked: how do I float a terminal over the home screen | my floating pane got hidden behind the dock | floating pane -->
+<!-- asked: how do I float a terminal over the home screen | my floating pane got hidden behind the dock | how do I bring a covered floating terminal to the front | floating pane -->
 
 Any pane can float above its Workspace or above a Home page: **Floating** on its card, the pill's
 float button, or leader+`V`.
 
 - Drag its titlebar to move it; resize it from its corner.
+- Tap one that lies behind another to bring it to the front.
 - **Pin to all** keeps it showing on every Workspace. Leader+`O` (**Pop out pane**) floats the
   focused pane and pins it in one go.
 - **Float terminal** in Home's hold menu opens a new terminal floating on that Home page. A hold on

@@ -4602,22 +4602,26 @@ public class TilingDesktopTest {
         assertTrue(other.isShown());
     }
 
-    /** One that stands behind another goes and comes back there: neither jumps over the other. */
-    @Test public void aFloatBehindAnotherComesBackFromFullScreenBehindIt() {
+    /** The one behind another comes over it as it takes the focus, and stays there to full screen and back. */
+    @Test public void aFloatBehindAnotherComesOverItWithTheFocusAndStaysThroughFullScreen() {
         host.motion = true;
         TilingDesktop desktop = twoFloats();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         TilingDesktopView.FloatFrame other = view.floatFrameOf(desktop.stack().focusedPaneId());
-        assertTrue(desktop.focusPane(1));
+        TilingDesktopView.FloatFrame behind = view.floatFrameOf(1);
+        assertTrue(drawnOver(other, behind));
+        desktop.onPanePressed(1, TilingDesktop.NO_TOUCH);
+        idle();
+        assertTrue(drawnOver(behind, other));
         for (boolean full : new boolean[] {true, false}) {
             assertTrue(desktop.setFrontFullScreen(full));
             holdAt(desktop, full ? 0f : 1f);
             idle();
-            assertTrue("behind it on its way", drawnOver(other, frame(desktop, 1)));
+            assertTrue("over it on its way", drawnOver(frame(desktop, 1), other));
             landSlides();
             idle();
         }
-        assertTrue("behind it again", drawnOver(other, view.floatFrameOf(1)));
+        assertTrue("over it again", drawnOver(view.floatFrameOf(1), other));
         assertEquals(1f, other.getAlpha(), 0f);
     }
 
@@ -4651,10 +4655,10 @@ public class TilingDesktopTest {
             assertTrue(desktop.setFrontFullScreen(false));
             holdAt(desktop, 1f);
             idle();
-            assertEquals("on its way back", id == second, drawnOver(frame(desktop, id), view.floatFrameOf(other)));
+            assertTrue("on its way back", drawnOver(frame(desktop, id), view.floatFrameOf(other)));
             landSlides();
             idle();
-            assertEquals("and there", id == second, drawnOver(view.floatFrameOf(id), view.floatFrameOf(other)));
+            assertTrue("and there", drawnOver(view.floatFrameOf(id), view.floatFrameOf(other)));
         }
     }
 
@@ -11202,6 +11206,49 @@ public class TilingDesktopTest {
         idle();
         assertEquals(id, desktop.stack().focusedPaneId());
         assertFalse("nothing was focused to switch from", desktop.touchMovedFocus(100L));
+    }
+
+    /** The Workspaces keep a room cut short by a keyboard while Home is in front; its Floats stood in it too. */
+    @Test public void aHomeFloatUsesHomesWholeRoomWhateverTheWorkspacesHave() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 900));
+        idle();
+        float density = activity.getResources().getDisplayMetrics().density;
+        float edge = TilingDesktopView.EDGE_DP * density;
+
+        desktop.onFloatBoxChanged(id, new com.termux.app.tiling.FloatGeometry.Box(0f, 9000f, 300f, 300f));
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, id);
+        assertEquals("down to Home's foot", 2000f - edge, top(floating) + floating.getHeight(), 2f);
+
+        host.homeLayer.setLayoutParams(new FrameLayout.LayoutParams(1000, 1500));
+        idle();
+        assertEquals("Home's own room changed", 1500f - edge, top(floating) + floating.getHeight(), 2f);
+    }
+
+    @Test public void aPressedHomeFloatComesOverTheOthersAndTheNextOneIsInFrontAsItCloses() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11));
+        TilingDesktop desktop = start();
+        long first = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        long second = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        long third = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        assertTrue(drawnOver(floatFrame(desktop, third), floatFrame(desktop, first)));
+
+        desktop.onPanePressed(first, TilingDesktop.NO_TOUCH);
+        idle();
+        assertTrue(drawnOver(floatFrame(desktop, first), floatFrame(desktop, third)));
+        assertTrue(drawnOver(floatFrame(desktop, third), floatFrame(desktop, second)));
+
+        desktop.stack().close(first);
+        assertEquals(third, desktop.stack().focusedPaneId());
     }
 
     /** The AI page in front slides Home's page aside: what holds the float layer moves, not the layer. */
