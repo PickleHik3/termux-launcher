@@ -391,8 +391,6 @@ final class AssistantChatView extends LinearLayout {
         BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
         BotBand.compute(widthPx / density, downPx / density, !keyboardUp, bandOther);
         BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
-        sheet.setPage(widthPx + getPaddingLeft() + getPaddingRight(), downPx, faceYPx(down),
-            down.cellDp * density, faceYPx(up), up.cellDp * density);
         bandMorePx = down.visible() && keyboardUp ? Math.round((down.bandDp - up.bandDp) * density) : 0;
         if (!bandWanted.sameAs(bandApplied)) {
             bandApplied.set(bandWanted);
@@ -401,6 +399,18 @@ final class AssistantChatView extends LinearLayout {
         }
         if (riding || (ease != null && ease.isRunning())) standFace(faceUp);
         else settleFace(heightPx);
+    }
+
+    /**
+     * Tells the sheet its page and the face's places in it. When laid out, not when measured: one
+     * pass may measure the page at two heights, and each new page makes the sheet's dots anew.
+     */
+    private void placeSheet() {
+        if (facePx == 0) return;
+        BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
+        sheet.setPage(getWidth(), facePx, faceYPx(down), down.cellDp * density, faceYPx(up), up.cellDp * density,
+            BotBand.HEADER_DP * density, down.bandDp * density, up.bandDp * density, keyboardUp);
+        sheet.standAt(faceUp);
     }
 
     private float faceYPx(@NonNull BotBand.Result r) {
@@ -570,6 +580,7 @@ final class AssistantChatView extends LinearLayout {
         // that is the question, and the answer read to its end would go out of sight.
         int before = thread.getHeight();
         super.onLayout(changed, l, t, r, b);
+        placeSheet();
         if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
         cutThread();
         if (footLiftPx != 0) fadeStrips();
@@ -610,9 +621,13 @@ final class AssistantChatView extends LinearLayout {
             case LOADING_MODEL: line = c.getString(R.string.assistant_status_loading, modelName); break;
             case WAITING: line = c.getString(R.string.assistant_status_waiting); break;
             case THINKING: line = c.getString(R.string.assistant_status_thinking); break;
+            case ASKING: line = c.getString(R.string.assistant_status_asking); break;
+            case WORKING: line = c.getString(R.string.assistant_status_working); break;
             default: line = c.getString(R.string.assistant_status_responding); break;
         }
         AssistantUi.setText(answerStatusText, line);
+        // While it waits for the user nothing goes round.
+        AssistantUi.setVisible(answerSpinner, stage != AssistantModelPresenter.Stage.ASKING);
         AssistantUi.setVisible(answerStatus, true);
     }
 

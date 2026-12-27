@@ -61,6 +61,20 @@ public interface PageHost {
      */
     default boolean fieldsRaiseKeyboard() { return true; }
 
+    /**
+     * Draws a shell of the terminal service in {@code slot}, at the slot's size; false when another
+     * place shows it, or there is nothing to draw it with yet.
+     */
+    default boolean showShell(@NonNull com.termux.terminal.TerminalSession shell,
+                              @NonNull com.termux.app.terminal.HostedFloatSlot slot) { return false; }
+
+    /** Takes the shell out of {@code slot}; it keeps running. */
+    default void hideShell(@NonNull com.termux.terminal.TerminalSession shell,
+                           @NonNull com.termux.app.terminal.HostedFloatSlot slot) { }
+
+    /** Goes to the Workspace that has the shell, or gives it a pane in one; false when it cannot. */
+    default boolean openShellInWorkspace(@NonNull com.termux.terminal.TerminalSession shell) { return false; }
+
     /** A host that does nothing. */
     PageHost NONE = focused -> { };
 }

@@ -42,6 +42,36 @@ public class AssistantRowsTest {
         assertEquals(before.get(1).key, after.get(1).key);
     }
 
+    private static AssistantMessage worked(String text, String state, AssistantJob job) {
+        return new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, text, state, null, 2,
+            null, null, null, null, null, null, null, null, job.toJson());
+    }
+
+    @Test
+    public void whatAnAnswerDidInTheTerminalIsARowOfItsOwn() {
+        AssistantJob job = AssistantJob.NONE.with("ls", AssistantJob.State.RUNNING).lastBecame(AssistantJob.State.DONE, 0, "a");
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "look"),
+            worked("Done.", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
+        assertEquals(AssistantRows.Type.ANSWER, rows.get(1).type);
+        assertEquals(AssistantRows.Type.JOB, rows.get(2).type);
+        assertFalse(rows.get(2).jobLive);
+        // Commands without a word are an answer too, not an empty bubble.
+        rows = build(Arrays.asList(user(1, "look"), worked("", AssistantMessage.STATE_COMPLETE, job)), -1, new AssistantRows.Context());
+        assertEquals(2, rows.size());
+        assertEquals(AssistantRows.Type.JOB, rows.get(1).type);
+    }
+
+    @Test
+    public void aJobCutOffByARestartNoLongerAsks() {
+        AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING);
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "clean up"),
+            worked("", AssistantMessage.STATE_STOPPED, job)), -1, new AssistantRows.Context());
+        AssistantRows.Row row = rows.stream().filter(r -> r.type == AssistantRows.Type.JOB).findFirst().get();
+        assertFalse(row.jobLive);
+        assertEquals(AssistantJob.State.REFUSED, row.job.last().state);
+        assertEquals(0, row.job.ran());
+    }
+
     @Test
     public void aFinishedAnswerOffersCopyShareAndTryAgainOnlyWhenNewest() {
         List<AssistantMessage> messages = Arrays.asList(

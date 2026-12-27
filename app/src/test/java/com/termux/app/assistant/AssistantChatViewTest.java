@@ -286,6 +286,37 @@ public class AssistantChatViewTest {
         assertTrue(cell + " " + chat.sheet().cellPx(), chat.sheet().cellPx() > 0.4f * cell);
     }
 
+    /** Seen on an emulator: one layout pass measured the page at two heights, and the opening was cut to its end. */
+    @Test
+    public void aPageMeasuredTwiceInOnePassLetsAnOpeningWindowMove() {
+        AssistantChatView chat = attached();
+        android.widget.FrameLayout page = new android.widget.FrameLayout(chat.getContext());
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        activity.setContentView(page);
+        ((android.view.ViewGroup) chat.getParent()).removeView(chat);
+        page.addView(chat.sheet());
+        page.addView(chat);
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(392 * d), h = Math.round(692 * d);
+        layout(page, w, h);
+        boolean[] settled = {false};
+        chat.sheet().setWindowView(new com.termux.app.assistant.face.SheetWindow(chat.getContext()));
+        chat.sheet().setWindowListener(open -> settled[0] = true);
+        layout(page, w, h);
+        assertTrue(chat.sheet().openWindow(true));
+        chat.forceLayout();
+        page.forceLayout();
+        for (int tall : new int[] {h - Math.round(24 * d), h}) {
+            page.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(tall, View.MeasureSpec.EXACTLY));
+        }
+        page.layout(0, 0, w, h);
+        assertFalse("it opens still", settled[0]);
+        ShadowLooper.idleMainLooper(6, TimeUnit.SECONDS);
+        assertTrue(settled[0]);
+        assertTrue(chat.sheet().isWindowOpen());
+    }
+
     @Test
     public void aKeyboardThatDoesNotRideMovesTheFaceThoughTheAnswerKeepsGrowing() {
         AssistantChatView chat = attached();

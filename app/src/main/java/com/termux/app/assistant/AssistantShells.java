@@ -11,9 +11,12 @@ import com.termux.terminal.TerminalSession;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -25,7 +28,7 @@ import java.util.function.BooleanSupplier;
  * at their prompt, so chats leave no row of shells behind. The activity lends what it alone can do
  * ({@link Host}); a call waits a moment for one to be there. State is the main thread's.
  */
-public final class AssistantShells implements AssistantTerminal {
+public final class AssistantShells implements AssistantTerminal, AssistantTerminalStage.Shells {
 
     /** What the shells need from the activity. All on the main thread. */
     public interface Host {
@@ -48,6 +51,17 @@ public final class AssistantShells implements AssistantTerminal {
     /** What a program gets to answer typed keys before the screen is read. */
     private static final long KEYS_MS = 700L;
 
+    /**
+     * The first line of a shell of its own: loads the app's prompt marks, which tell where a command
+     * ends and how, and wipes the welcome and this line. The user's own shells load the marks only
+     * when their rc file asks for them. Leading space: shells set to leave such lines out of their
+     * history do.
+     */
+    private static final String FIRST_LINE = " [ -n \"$BASH_VERSION\" ] && . ~/.termux/shell-integration/termux-launcher.bash; "
+        + "[ -n \"$ZSH_VERSION\" ] && . ~/.termux/shell-integration/termux-launcher.zsh; printf '\\033[H\\033[2J\\033[3J'\r";
+    /** A shell that can load no marks is ready once it sat at its prompt this long. */
+    private static final long SETTLED_MS = 1_200L;
+
     static final String NOT_READY = "The terminal cannot be opened right now. Nothing ran.";
     static final String BUSY = "A program is still running in the terminal. Nothing ran. Use read_terminal to look, or "
         + "type_in_terminal with ctrl+c to stop it.";
@@ -58,7 +72,10 @@ public final class AssistantShells implements AssistantTerminal {
 
     private final Handler main;
     private final Map<Long, TerminalSession> shells = new HashMap<>();
+    /** Shells the user took to a Workspace: a chat still types in its own, but they are the user's to close. */
+    private final Set<TerminalSession> moved = Collections.newSetFromMap(new WeakHashMap<>());
     private WeakReference<Host> hostRef = new WeakReference<>(null);
+    @Nullable private Runnable opened;
 
     AssistantShells(@NonNull Handler main) {
         this.main = main;
@@ -80,7 +97,7 @@ public final class AssistantShells implements AssistantTerminal {
     }
 
     /** The shell of {@code chatId}, running, or null. Main thread. */
-    @Nullable
+    @Override @Nullable
     public TerminalSession shellOf(long chatId) {
         TerminalSession shell = shells.get(chatId);
         return shell != null && shell.isRunning() ? shell : null;
@@ -88,14 +105,24 @@ public final class AssistantShells implements AssistantTerminal {
 
     /** Whether {@code shell} is the Assistant's: such a shell is never adopted as a window. Main thread. */
     public boolean owns(@Nullable TerminalSession shell) {
-        return shell != null && shells.containsValue(shell);
+        return shell != null && shells.containsValue(shell) && !moved.contains(shell);
+    }
+
+    /** The user took {@code shell} to a Workspace. Main thread. */
+    public void onMovedOut(@NonNull TerminalSession shell) {
+        moved.add(shell);
+    }
+
+    @Override
+    public void setOpened(@Nullable Runnable opened) {
+        this.opened = opened;
     }
 
     @Override
     public void endChat(long chatId) {
         TerminalSession shell = shells.remove(chatId);
         Host host = hostRef.get();
-        if (shell != null && host != null) host.killShell(shell);
+        if (shell != null && host != null && !moved.contains(shell)) host.killShell(shell);
     }
 
     @NonNull
@@ -169,10 +196,14 @@ public final class AssistantShells implements AssistantTerminal {
             if (shell == null && (cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) return null;
         }
         // The first prompt: what is typed before it is shown twice.
+        long idleSince = -1L;
         while (!cancelled.getAsBoolean() && now() < until) {
             Look is = look(shell);
             if (is == null || !is.alive) return null;
-            if (is.prompts > 0 || (now() > until - READY_MS / 2 && !is.busy())) return shell;
+            if (is.prompts > 0) return shell;
+            if (is.busy()) idleSince = -1L;
+            else if (idleSince < 0L) idleSince = now();
+            else if (now() - idleSince >= SETTLED_MS) return shell;
             if (!sleep(LOOK_MS)) return null;
         }
         return cancelled.getAsBoolean() ? null : shell;
@@ -193,6 +224,8 @@ public final class AssistantShells implements AssistantTerminal {
         shell = host.createShell();
         if (shell == null) return null;
         shells.put(chatId, shell);
+        shell.write(FIRST_LINE);
+        if (opened != null) opened.run();
         return shell;
     }
 

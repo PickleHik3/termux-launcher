@@ -117,6 +117,8 @@ public final class AssistantEngine implements Conversation.Runner {
         final long retryMessageId;
         volatile long messageId;
         final StringBuilder text = new StringBuilder();
+        /** What the answer said before each round of its work in the terminal; {@link #text} is the current round's. */
+        final StringBuilder said = new StringBuilder();
         /** Strips a trailing mood tag from the streamed text; guarded by the generation. */
         MoodTagFilter moodFilter = new MoodTagFilter();
         /** What the filter released for one chunk; guarded by the generation. */
@@ -332,7 +334,7 @@ public final class AssistantEngine implements Conversation.Runner {
             Generation g = current;
             if (g == null || g.messageId != messageId) return null;
             synchronized (g) {
-                return g.done ? null : g.text.toString();
+                return g.done ? null : whole(g);
             }
         }
     }
@@ -603,7 +605,7 @@ public final class AssistantEngine implements Conversation.Runner {
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             } else if (g.refusedCall != null) {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
-            } else if (textOf(g).isEmpty()) {
+            } else if (textOf(g).isEmpty() && !worked(g)) {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
             } else {
                 deliverMood(g, mood);
@@ -748,6 +750,13 @@ public final class AssistantEngine implements Conversation.Runner {
         for (int i = 0; i < results.length(); i++) messages.put(results.get(i));
         AssistantTerminalTurn.trimOldOutput(messages);
         if (g.jobRounds >= AssistantTerminalTurn.MAX_ROUNDS) body.remove("tools");
+        synchronized (g) {
+            String words = g.text.toString().trim();
+            if (!words.isEmpty() && !AssistantHelpTurn.isLeakedCall(words)) {
+                if (g.said.length() > 0) g.said.append("\n\n");
+                g.said.append(words);
+            }
+        }
         resetRound(g);
         return body;
     }
@@ -1076,7 +1085,7 @@ public final class AssistantEngine implements Conversation.Runner {
             notify = now - g.lastNotifyMs >= NOTIFY_INTERVAL_MS;
             if (persist) {
                 g.lastPersistMs = now;
-                snapshot = g.text.toString();
+                snapshot = whole(g);
             }
             if (notify) g.lastNotifyMs = now;
         }
@@ -1118,6 +1127,13 @@ public final class AssistantEngine implements Conversation.Runner {
         store.setThinking(g.messageId, snapshot, ms);
     }
 
+    /** All of the answer: what it said before its work, and what it says now. Called with {@code g} held. */
+    @NonNull
+    private static String whole(Generation g) {
+        if (g.said.length() == 0) return g.text.toString();
+        return g.text.length() == 0 ? g.said.toString() : g.said + "\n\n" + g.text;
+    }
+
     private static String textOf(Generation g) {
         synchronized (g) {
             return g.text.toString();
@@ -1133,7 +1149,7 @@ public final class AssistantEngine implements Conversation.Runner {
         synchronized (g) {
             if (g.done || g.messageId <= 0L) return;
             g.done = true;
-            text = g.text.toString();
+            text = whole(g);
             if (g.thinkStartMs >= 0L) {
                 if (g.thinkEndMs < 0L) g.thinkEndMs = now;
                 thinking = g.thinking.toString();

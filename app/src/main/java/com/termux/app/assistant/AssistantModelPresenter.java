@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
@@ -18,7 +19,7 @@ public final class AssistantModelPresenter {
     public enum Failure { NONE, DOWNLOAD_FAILED, NO_SPACE, NO_MEMORY }
 
     /** Where an answer in progress is: the stage the status line above the composer names. */
-    public enum Stage { NONE, WAITING, LOADING_MODEL, THINKING, RESPONDING }
+    public enum Stage { NONE, WAITING, LOADING_MODEL, THINKING, RESPONDING, ASKING, WORKING }
 
     private AssistantModelPresenter() {
     }
@@ -33,6 +34,18 @@ public final class AssistantModelPresenter {
         if (phase == AssistantEngine.AnswerPhase.STARTED) return Stage.THINKING;
         return kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.REMOTE_READY
             ? Stage.THINKING : Stage.LOADING_MODEL;
+    }
+
+    /** {@link #stage}, or what the answer does in the terminal: it waits for the user's word, or a command runs. */
+    @NonNull
+    static Stage stage(@NonNull Stage answering, @Nullable AssistantJob job) {
+        AssistantJob.Step step = answering == Stage.NONE || job == null ? null : job.last();
+        if (step == null) return answering;
+        switch (step.state) {
+            case ASKING: return Stage.ASKING;
+            case RUNNING: return Stage.WORKING;
+            default: return answering;
+        }
     }
 
     @NonNull

@@ -69,6 +69,13 @@ public final class AssistantJob {
         return n;
     }
 
+    /** What the page shows of it, so that a change reads as one. */
+    @NonNull
+    String signature() {
+        Step last = last();
+        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode;
+    }
+
     @NonNull
     AssistantJob with(@NonNull String command, @NonNull State state) {
         List<Step> next = new ArrayList<>(steps);

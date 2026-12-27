@@ -1,0 +1,179 @@
+package com.termux.app.assistant;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.assistant.face.BotDirector;
+import com.termux.app.assistant.face.DotSheetView;
+import com.termux.app.page.PageHost;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
+
+/**
+ * Opens the window in the AI page's sheet while the running answer works in its terminal, and has
+ * the small face watch it: the sheet opens with the first command, stays while the job goes on, and
+ * closes a moment after it. Main thread.
+ */
+final class AssistantTerminalStage {
+
+    /** What a page without a terminal has. */
+    interface Shells {
+        @Nullable TerminalSession shellOf(long chatId);
+
+        /** Told when a chat's shell has just been started; null to stop. */
+        void setOpened(@Nullable Runnable opened);
+    }
+
+    /** The finished job stays in view this long. */
+    static final long LINGER_MS = 2400L;
+    /** How often the face looks at the screen again while a command runs. */
+    static final long LOOK_MS = 300L;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final DotSheetView sheet;
+    private final AssistantTerminalWindow window;
+    private final BotDirector bot;
+    private final PageHost host;
+    private final Shells shells;
+    private final AssistantWatch watch;
+    private final float[] gaze = new float[2];
+    private final Runnable look = this::look;
+    private final Runnable close = () -> close(true);
+
+    private boolean shown, wasShown;
+    private long chatId, messageId;
+    private boolean working;
+    @Nullable private AssistantJob job;
+
+    AssistantTerminalStage(@NonNull DotSheetView sheet, @NonNull AssistantTerminalWindow window, @NonNull BotDirector bot,
+                           @NonNull PageHost host, @NonNull Shells shells) {
+        this.sheet = sheet;
+        this.window = window;
+        this.bot = bot;
+        this.host = host;
+        this.shells = shells;
+        watch = new AssistantWatch(new AssistantWatch.Face() {
+            @Override public void lookAt(float col, float row) {
+                TerminalEmulator screen = screen();
+                if (screen == null) return;
+                AssistantTerminalStage.this.sheet.lookTo(window.textX(screen, col), window.textY(screen, row), gaze);
+                bot.lookAt(gaze[0], gaze[1]);
+            }
+
+            @Override public void lookUp() {
+                bot.lookUp();
+            }
+
+            @Override public void show(@NonNull BotDirector.Bearing bearing) {
+                bot.setBearing(bearing);
+            }
+        });
+        sheet.setWindowView(window);
+        sheet.setWindowListener(this::onSettled);
+    }
+
+    @Nullable
+    private TerminalEmulator screen() {
+        TerminalSession shell = window.shell();
+        return shell == null ? null : shell.getEmulator();
+    }
+
+    void onShown() {
+        shown = true;
+        // What the page finds running when it comes is shown as it is: it began while nobody looked.
+        wasShown = false;
+        shells.setOpened(() -> main.post(() -> {
+            if (working) render(chatId, messageId, job);
+        }));
+    }
+
+    void onHidden() {
+        shown = false;
+        shells.setOpened(null);
+        main.removeCallbacks(close);
+        close(false);
+    }
+
+    /** The open chat, and the answer being written in it with what it has done in the terminal; 0 and null for none. */
+    void render(long openChat, long answer, @Nullable AssistantJob job) {
+        if (!shown) return;
+        boolean first = !wasShown;
+        wasShown = true;
+        if (openChat != chatId) {
+            chatId = openChat;
+            if (sheet.isWindowOpen()) close(!first);
+        }
+        AssistantJob.Step step = answer == 0L || job == null ? null : job.last();
+        if (step == null) {
+            if (working) end();
+            return;
+        }
+        messageId = answer;
+        this.job = job;
+        working = true;
+        main.removeCallbacks(close);
+        if (job.ran() > 0 && !sheet.isWindowOpen()) open(!first);
+        if (!sheet.isWindowOpen()) return;
+        watch.onStep(step, screen(), now());
+        main.removeCallbacks(look);
+        if (step.state == AssistantJob.State.RUNNING) main.postDelayed(look, LOOK_MS);
+    }
+
+    /** Whether the window shows the job of this answer. */
+    boolean shows(long answer) {
+        return working && messageId == answer && sheet.isWindowOpen();
+    }
+
+    private void open(boolean moving) {
+        TerminalSession shell = shells.shellOf(chatId);
+        // The step is told of a moment before its shell is started: that is told as well.
+        if (shell == null || !sheet.hasWindowRoom() || !host.showShell(shell, window)) return;
+        window.setShell(shell);
+        sheet.openWindow(moving);
+    }
+
+    private void end() {
+        working = false;
+        messageId = 0L;
+        main.removeCallbacks(look);
+        if (!sheet.isWindowOpen()) return;
+        watch.onEnd();
+        main.postDelayed(close, LINGER_MS);
+    }
+
+    private void close(boolean moving) {
+        working = false;
+        messageId = 0L;
+        main.removeCallbacks(look);
+        main.removeCallbacks(close);
+        bot.setBearing(null);
+        if (window.shell() == null) return;
+        sheet.closeWindow(moving);
+    }
+
+    /** The shell went to a Workspace: the page lets go of it at once. */
+    void letGo() {
+        close(false);
+    }
+
+    private void onSettled(boolean open) {
+        if (open || sheet.isWindowOpen()) return;
+        TerminalSession shell = window.shell();
+        window.setShell(null);
+        if (shell != null) host.hideShell(shell, window);
+    }
+
+    private void look() {
+        TerminalEmulator screen = screen();
+        if (screen == null || !shown || !working) return;
+        if (watch.look(screen, now())) main.postDelayed(look, LOOK_MS);
+    }
+
+    private static long now() {
+        return SystemClock.uptimeMillis();
+    }
+}

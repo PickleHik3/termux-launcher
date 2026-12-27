@@ -38,12 +38,12 @@ final class AssistantShellText {
         if (until < from) return "";
         String text = content.text(0, from, content.columns(), until, true, false);
         // Its own line went out at the top: all that is left is output.
-        return cut ? trimmed(text) : withoutCommand(text, command, marked);
+        return cut ? trimmed(text) : withoutCommand(text, command, marked, ended);
     }
 
     /** {@code text} after the line {@code command} was typed on; a command of several lines takes as many. */
     @NonNull
-    static String withoutCommand(@NonNull String text, @NonNull String command, boolean atTop) {
+    private static String withoutCommand(@NonNull String text, @NonNull String command, boolean atTop, boolean ended) {
         String[] lines = text.split("\n", -1);
         String[] typed = command.trim().split("\n");
         String start = typed[0].trim();
@@ -58,8 +58,14 @@ final class AssistantShellText {
             for (int i = lines.length - 1; i >= 0 && at < 0; i--) if (lines[i].contains(start)) at = i;
             if (at < 0) return trimmed(text);
         }
-        int next = Math.min(lines.length, at + typed.length);
-        return trimmed(String.join("\n", java.util.Arrays.asList(lines).subList(next, lines.length)));
+        int next = Math.min(lines.length, at + typed.length), end = lines.length;
+        if (!atTop && ended) {
+            // No mark says where the new prompt is: it is the last line, and reads as the one before the command did.
+            while (end > next && lines[end - 1].trim().isEmpty()) end--;
+            String prompt = lines[at].substring(0, lines[at].indexOf(start)).trim();
+            if (end > next && !prompt.isEmpty() && lines[end - 1].trim().equals(prompt)) end--;
+        }
+        return trimmed(String.join("\n", java.util.Arrays.asList(lines).subList(next, end)));
     }
 
     /** The last {@code count} lines with something under them. */

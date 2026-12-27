@@ -58,6 +58,9 @@ public class AssistantTerminalLoopTest {
                 @Override public void cancel() { }
 
                 @Override public void await() throws Exception {
+                    if (reply instanceof String[] && ((String[]) reply).length > 2) {
+                        sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", ((String[]) reply)[2]))));
+                    }
                     sink.onEvent(reply instanceof String ? FeatureRequest.Event.of(delta(new JSONObject().put("content", reply)))
                         : call((String[]) reply));
                     sink.onEvent(FeatureRequest.Event.done());
@@ -141,6 +144,16 @@ public class AssistantTerminalLoopTest {
         JSONObject last = messages.getJSONObject(messages.length() - 1);
         assertEquals("tool", last.getString("role"));
         return last.getString("content");
+    }
+
+    @Test
+    public void whatItSaysBeforeACommandStaysInTheAnswer() throws Exception {
+        String[] first = run("npm run links");
+        AssistantMessage answer = ask("fix the links", new String[]{first[0], first[1], "Let me look."},
+            run("sed -i s/a/b/ keys.md"), "Fixed.");
+        assertEquals("Let me look.\n\nFixed.", answer.text);
+        assertEquals("Let me look.", bodies.get(1).getJSONArray("messages")
+            .getJSONObject(bodies.get(1).getJSONArray("messages").length() - 2).getString("content"));
     }
 
     @Test

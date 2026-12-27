@@ -1537,6 +1537,36 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void hidePhoneKeyboard(@NonNull View view) {
             KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, view);
         }
+        @Override public boolean showShell(@NonNull TerminalSession shell,
+                                           @NonNull com.termux.app.terminal.HostedFloatSlot slot) {
+            if (mPaneController == null || mTilingDesktop != null && mTilingDesktop.claimsShell(shell)) return false;
+            com.termux.app.terminal.HostedOwner owner = com.termux.app.terminal.HostedOwner.assistant();
+            com.termux.app.terminal.TerminalPaneController.Window window = mPaneController.hostedFloatFor(owner);
+            // One window for the page: another chat's shell lets go of it and runs on.
+            if (window != null && mPaneController.windowActiveSession(window) != shell) {
+                mPaneController.removeWindow(window);
+                window = null;
+            }
+            if (window == null) window = mPaneController.openHostedFloat(shell, owner);
+            mPaneController.attachHostedFloat(window, slot);
+            return true;
+        }
+        @Override public void hideShell(@NonNull TerminalSession shell,
+                                        @NonNull com.termux.app.terminal.HostedFloatSlot slot) {
+            com.termux.app.terminal.TerminalPaneController.Window window = mPaneController == null ? null : mPaneController.hostedFloatOf(shell);
+            if (window != null && window.isAssistantFloat()) mPaneController.detachHostedFloat(window, slot);
+        }
+        @Override public boolean openShellInWorkspace(@NonNull TerminalSession shell) {
+            if (mPaneController == null || mTilingDesktop == null) return false;
+            if (!mTilingDesktop.claimsShell(shell)) {
+                com.termux.app.terminal.TerminalPaneController.Window window = mPaneController.hostedFloatOf(shell);
+                if (window != null) mPaneController.removeWindow(window);
+                com.termux.app.assistant.AssistantShells.shared().onMovedOut(shell);
+                if (!adoptShellIntoTile(shell, false)) return false;
+                rebuildDrawerSessions();
+            }
+            return terminalHost().goToShell(shell);
+        }
     };
 
     /**

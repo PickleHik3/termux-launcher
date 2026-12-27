@@ -127,6 +127,16 @@ public final class AssistantMessage {
 
     /** What this answer did in the Assistant's terminal, as stored JSON ({@link AssistantJob#fromJson}); null for nothing. */
     @Nullable public final String job;
+    @Nullable private AssistantJob jobRead;
+
+    /** {@link #job}, read once. */
+    @NonNull
+    AssistantJob job() {
+        AssistantJob read = jobRead;
+        if (read == null) jobRead = read = AssistantJob.fromJson(job);
+        return read;
+    }
+
 
     public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
                             @NonNull String state, @Nullable String errorCode, long createdMs,

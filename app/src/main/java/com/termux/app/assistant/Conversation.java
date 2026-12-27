@@ -140,6 +140,8 @@ final class Conversation {
         /** The running answer's text so far; null when none runs. */
         @Nullable final String liveText;
         @NonNull final AssistantEngine.AnswerPhase phase;
+        /** What the running answer of this chat has done in the terminal so far; null for nothing. */
+        @Nullable AssistantJob job;
 
         Snapshot(long chatId, @NonNull String title, @NonNull List<AssistantMessage> messages, int cutIndex,
                  @NonNull List<String> pending, long generatingId, boolean generatingHere,
@@ -307,8 +309,10 @@ final class Conversation {
         long generating = runner.generatingMessageId();
         String live = generating == 0L ? null : runner.liveText(generating);
         boolean here = chatId > 0 && runner.isGenerating() && runner.generatingChatId() == chatId;
-        return new Snapshot(chatId, title, messages, cutIndex, pending, generating, here, live,
+        Snapshot now = new Snapshot(chatId, title, messages, cutIndex, pending, generating, here, live,
             runner.answerPhase());
+        if (here) now.job = runner.liveJob(generating);
+        return now;
     }
 
     /** The open chat's id, or -1 for none. */

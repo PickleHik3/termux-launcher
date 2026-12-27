@@ -83,6 +83,6 @@ public class AssistantShellTextTest {
     @Test
     public void aShellThatMarksNothingIsReadFromTheCommandOn() {
         print("$ ls\r\nold\r\n$ pwd\r\n/home\r\n$ ");
-        assertEquals("/home\n$", AssistantShellText.output(terminal, "pwd", true));
+        assertEquals("/home", AssistantShellText.output(terminal, "pwd", true));
     }
 }
