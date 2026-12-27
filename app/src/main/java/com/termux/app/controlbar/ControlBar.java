@@ -4957,6 +4957,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 mFeed.notes.set(notes);
             });
             mNotesFeed.refresh(mView.notesIconPx());
+            com.termux.app.launcher.icon.PackageIcons.readAgainOnceListed(mView.getContext(), () -> {
+                if (mNotesFeed != null) mNotesFeed.refresh(mView.notesIconPx());
+            });
         } else if (!wanted && mNotesFeed != null) {
             mNotesFeed.release();
             mNotesFeed = null;

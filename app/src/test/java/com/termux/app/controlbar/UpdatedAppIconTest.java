@@ -212,7 +212,6 @@ public class UpdatedAppIconTest {
         FrameLayout root = new FrameLayout(activity);
         activity.setContentView(root);
         ReadingCardView card = new ReadingCardView(activity, () -> { });
-        packages.setApplicationIcon(PKG, new ColorDrawable(Color.RED));
         TopPaneFeed.setListenerConnected(true);
         TopPaneFeed.setMedia(new TopPaneMediaState(PKG, "Song", "Artist", PKG, null, 0L, 100L, true));
         try {
@@ -221,7 +220,9 @@ public class UpdatedAppIconTest {
             card.tabAt(4).performClick();
             assertHue("before", Color.RED, ReflectionHelpers.<Drawable>getField(card, "mMediaIcon"));
             root.removeView(card);
-            packages.setApplicationIcon(PKG, new ColorDrawable(Color.BLUE));
+            install(PKG, Color.BLUE, 2L);
+            provider.refreshAfterPackageChange(Collections.singleton(PKG), null);
+            land();
             root.addView(card);
             assertHue("opened again", Color.BLUE, ReflectionHelpers.<Drawable>getField(card, "mMediaIcon"));
         } finally {

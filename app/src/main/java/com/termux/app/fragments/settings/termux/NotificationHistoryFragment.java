@@ -141,6 +141,9 @@ public class NotificationHistoryFragment extends Fragment implements TaiBenchLis
         rebuild();
         // Again on every return: an app may have been updated, installed or removed meanwhile.
         load();
+        PackageIcons.readAgainOnceListed(requireContext(), () -> {
+            if (isAdded()) adapter.notifyItemRangeChanged(0, adapter.getItemCount());
+        });
     }
 
     @Override

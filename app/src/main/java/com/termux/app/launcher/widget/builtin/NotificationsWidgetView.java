@@ -150,6 +150,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         generation++;
         LauncherNotificationBadgeStore.addListener(badgeListener);
         LauncherAppDataProvider.getInstance(getContext()).addIconArtworkListener(iconsChanged);
+        PackageIcons.readAgainOnceListed(getContext(), reload);
         reload();
     }
 

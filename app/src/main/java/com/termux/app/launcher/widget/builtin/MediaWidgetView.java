@@ -133,6 +133,7 @@ public class MediaWidgetView extends BuiltinWidgetView {
     @Override protected void onStart() {
         TopPaneFeed.addObserver(feedObserver);
         LauncherAppDataProvider.getInstance(getContext()).addIconArtworkListener(iconsUpdated);
+        PackageIcons.readAgainOnceListed(getContext(), iconsUpdated::onIconArtworkInvalidated);
         // Whatever changed while the card was off screen; onStop let go of the session.
         syncFeed(true);
         scheduleTick();

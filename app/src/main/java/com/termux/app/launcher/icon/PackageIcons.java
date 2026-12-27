@@ -85,13 +85,23 @@ public final class PackageIcons {
         }
     }
 
+    /**
+     * Calls {@code again} on the main thread once the apps are listed, if they are not yet: until then
+     * an icon read is the app's own, since the drawer has none for it, and the first listing tells no
+     * artwork listener. For every place that reads icons as it comes up.
+     */
+    public static void readAgainOnceListed(@NonNull Context context, @NonNull Runnable again) {
+        LauncherAppDataProvider apps = LauncherAppDataProvider.getInstance(context);
+        if (!apps.hasLoadedApps()) apps.warmAsync(again);
+    }
+
     /** {@code packageName}'s icon as the Dock and the drawer show it, for one place that draws it at its own size; null for none. */
     @Nullable
     public static Drawable artwork(@NonNull Context context, @NonNull String packageName) {
         LauncherAppDataProvider apps = LauncherAppDataProvider.getInstance(context);
         try {
             return drawable(context, apps, apps.icons().artworkDetailed(apps.findDefaultByPackage(packageName)), packageName);
-        } catch (PackageManager.NameNotFoundException e) {
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
             return null;
         }
     }

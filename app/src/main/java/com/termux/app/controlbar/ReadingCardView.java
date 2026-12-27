@@ -1717,11 +1717,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         if (packageName.isEmpty()) return null;
         if (!packageName.equals(mMediaIconPackage)) {
             mMediaIconPackage = packageName;
-            try {
-                mMediaIcon = getContext().getPackageManager().getApplicationIcon(packageName);
-            } catch (Exception e) {
-                mMediaIcon = null;
-            }
+            mMediaIcon = com.termux.app.launcher.icon.PackageIcons.artwork(getContext(), packageName);
         }
         return mMediaIcon;
     }
