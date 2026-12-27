@@ -205,7 +205,8 @@ needs Android 11 or newer; below that only the terminal follows the scheme.
 
 The scheme is the anchor: `background` becomes the surface, `foreground` the text, `color4` (or a
 distinct `cursor`) the accent, `color1` the error colour and `color8` the dividers. The remaining
-tones are derived from the background, with contrast repaired afterwards.
+tones are derived from the background, with contrast repaired afterwards. A scheme that names neither
+`background` nor `foreground` stands on the terminal's own black and white.
 
 Override any colour in `~/.termux/launcher-theme.properties`, one token per line:
 
