@@ -1069,9 +1069,9 @@ public final class TaiRemoteClient {
     /**
      * Whether a server refused a request because this model, or the server as it was started, takes no
      * tools: OpenRouter's 404 "No endpoints found that support tool use", Ollama's 400 "... does not
-     * support tools", Groq's 400 "tool calling is not supported with this model", llama.cpp's 500
-     * "tools param requires --jinja flag". A call the model wrote badly ({@link #FAILED_GENERATION})
-     * is no such refusal.
+     * support tools", Groq's 400 "tool calling is not supported with this model", Google's 400
+     * "Function calling is not enabled for models/...", llama.cpp's 500 "tools param requires --jinja
+     * flag". A call the model wrote badly ({@link #FAILED_GENERATION}) is no such refusal.
      */
     static boolean refusesTools(int status, @Nullable String body) {
         if (body == null || status < 400 || status == 401 || status == 403 || status == 429) return false;
@@ -1080,7 +1080,7 @@ public final class TaiRemoteClient {
     }
 
     private static final Pattern TOOLS_REFUSED = Pattern.compile(
-        "support tool use|not support (?:\\w+ ){0,2}(?:tools?|function)\\b|(?:tools?|tool calling|function calling)\\W{0,3} (?:is|are) not supported"
+        "support tool use|(?:not|n['’]t) support (?:\\w+ ){0,2}(?:tools?|function)\\b|(?:tools?|tool calling|function calling)\\W{0,3} (?:is|are) not (?:supported|enabled)"
             + "|tools param requires|tool choice requires");
 
     @NonNull

@@ -475,7 +475,13 @@ final class AssistantSettingsTurn {
         String[] lines = text.split("\n", -1);
         boolean found = false;
         for (int i = 0; i < lines.length; i++) {
-            String[] words = lines[i].trim().split("\\s+");
+            String line = unquote(lines[i]);
+            String[] words = line.split("\\s+");
+            if (words[0].equals(TOOL_SET_ONE) && !line.equals(lines[i].trim())) {
+                // The whole line in backticks.
+                lines[i] = line;
+                found = true;
+            }
             if (words.length != 2) continue;
             for (Candidate c : shortlist.offered) {
                 if (!c.declaration.id.equals(unquote(words[0]))) continue;
@@ -484,6 +490,20 @@ final class AssistantSettingsTurn {
             }
         }
         return found ? String.join("\n", lines) : text;
+    }
+
+    /** Whether {@code text}, as far as it has come, is a change written on a line and no sentence. */
+    static boolean beginsCallLine(@NonNull Shortlist shortlist, @NonNull CharSequence text) {
+        String t = text.toString().trim();
+        while (!t.isEmpty() && "`'\"-* ".indexOf(t.charAt(0)) >= 0) t = t.substring(1);
+        if (t.isEmpty()) return false;
+        String word = t.split("\\s", 2)[0];
+        boolean whole = word.length() < t.length();
+        if (whole ? word.equals(TOOL_SET_ONE) : TOOL_SET_ONE.startsWith(word)) return true;
+        for (Candidate c : shortlist.offered) {
+            if (whole ? word.equals(c.declaration.id) : c.declaration.id.startsWith(word)) return true;
+        }
+        return false;
     }
 
     // ---- loose text: what a model that does not return a proper call writes instead

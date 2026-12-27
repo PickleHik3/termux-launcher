@@ -45,6 +45,7 @@ public class AssistantTerminalLoopTest {
     private final List<Boolean> asked = new ArrayList<>();
     private AssistantApprovals.Answer word = AssistantApprovals.Answer.RUN;
     private AssistantTerminal.Result result = new AssistantTerminal.Result("ok", 0, false);
+    private final AtomicLong clock = new AtomicLong(1000);
     private Runnable whileRunning = () -> { };
     private Runnable whileAsked = () -> this.engine.stop();
     private String model = "remote/openai/gpt-oss-120b";
@@ -89,7 +90,7 @@ public class AssistantTerminalLoopTest {
             };
         };
         engine = new AssistantEngine(store, transport, () -> 8192, Runnable::run, Runnable::run, Runnable::run,
-            new AtomicLong(1000)::get, () -> registry, new AssistantCards(), () -> model);
+            clock::get, () -> registry, new AssistantCards(), () -> model);
         engine.setTerminal(new AssistantTerminal() {
             @NonNull @Override public Result run(long id, @NonNull String command, long ms, @NonNull BooleanSupplier cancelled) {
                 typed.add(command);
@@ -185,6 +186,24 @@ public class AssistantTerminalLoopTest {
         assertFalse(bodies.get(1).has("tools"));
         assertEquals("It is known from then on", "Yes.", ask("still there?", "Yes.").text);
         assertFalse(bodies.get(2).has("tools"));
+        // The server may have been started again with tools since.
+        clock.addAndGet(AssistantEngine.REFUSAL_HOLDS_MS);
+        ask("and now?", "Yes.");
+        assertTrue(bodies.get(3).has("tools"));
+    }
+
+    /** Asked again from the start, the answer would not know what the commands did. */
+    @Test
+    public void aRefusalInTheMiddleOfTheWorkKeepsWhatWasDone() throws Exception {
+        FeatureRequest.Event refused = FeatureRequest.Event.of(new JSONObject()
+            .put("error", new JSONObject().put("code", TaiRemoteClient.NO_TOOLS).put("message", "no tools"))
+            .put("tai", new JSONObject().put(TaiRemoteClient.REMOTE, true).put("_statusCode", 404)));
+        AssistantMessage answer = ask("fix the links", run("npm run links"), refused);
+        assertEquals(AssistantMessage.STATE_ERROR, answer.state);
+        assertEquals(1, AssistantJob.fromJson(answer.job).ran());
+        assertEquals(2, bodies.size());
+        ask("go on", "Yes.");
+        assertTrue(bodies.get(2).has("tools"));
     }
 
     @Test

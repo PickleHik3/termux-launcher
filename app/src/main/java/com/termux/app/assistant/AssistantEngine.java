@@ -110,10 +110,13 @@ public final class AssistantEngine implements Conversation.Runner {
     public enum AnswerPhase { NONE, WAITING, LOADING, STARTED }
 
     /**
-     * Online models whose server refused tools. Learnt again in each process: the server may be
-     * started another way tomorrow, and a refusal costs one short request.
+     * Online models whose server refused tools, by address and model, and when. Tried again after
+     * {@link #REFUSAL_HOLDS_MS}: the server may have been started another way, and a refusal costs one short request.
      */
-    private final java.util.Set<String> withoutTools = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final java.util.Map<String, Long> withoutTools = new java.util.concurrent.ConcurrentHashMap<>();
+    static final long REFUSAL_HOLDS_MS = 10 * 60_000L;
+    /** The online models' address; null when nobody says. */
+    @Nullable private volatile Supplier<String> serverAddress;
 
     private static final class Generation {
         final long chatId;
@@ -228,6 +231,8 @@ public final class AssistantEngine implements Conversation.Runner {
                 () -> SettingsCorpusAsset.read(app),
                 new java.io.File(app.getFilesDir(), "assistant/settings-vectors.bin"));
             sInstance.helpSupplier = () -> loadHelp(app);
+            com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(app);
+            sInstance.serverAddress = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
         }
         return sInstance;
@@ -353,7 +358,9 @@ public final class AssistantEngine implements Conversation.Runner {
             Generation g = current;
             if (g == null || g.messageId != messageId) return null;
             synchronized (g) {
-                return g.done ? null : whole(g);
+                if (g.done) return null;
+                // A settings change written as a line becomes a card; the line itself is not for the user.
+                return g.shortlist != null && AssistantSettingsTurn.beginsCallLine(g.shortlist, g.text) ? g.said.toString() : whole(g);
             }
         }
     }
@@ -503,18 +510,20 @@ public final class AssistantEngine implements Conversation.Runner {
             finish(g, AssistantMessage.STATE_STOPPED, null);
             return;
         }
-        history = store.messages(g.chatId);
-        for (int i = history.size() - 1; i >= 0; i--) {
-            if (history.get(i).id == g.messageId) {
-                history = history.subList(0, i);
-                break;
-            }
-        }
-        answer(g, history);
+        answer(g);
     }
 
-    /** Asks the model for the answer to {@code history}, and ends it. */
-    private void answer(Generation g, @NonNull List<AssistantMessage> stored) {
+    /** What stands in the chat before the answer. */
+    @NonNull
+    private List<AssistantMessage> before(Generation g) {
+        List<AssistantMessage> all = store.messages(g.chatId);
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).id == g.messageId) return all.subList(0, i);
+        return all;
+    }
+
+    /** Asks the model for the answer to what stands before it, and ends it. */
+    private void answer(Generation g) {
+        List<AssistantMessage> stored = before(g);
         String ranEarlier = AssistantTerminalTurn.earlier(stored);
         List<AssistantMessage> history = withoutCards(stored);
         int window = windowSource.servingWindowTokens();
@@ -613,11 +622,12 @@ public final class AssistantEngine implements Conversation.Runner {
         g.startMs = clock.getAsLong();
         for (int round = 1; ; round++) {
             if (!request(g, body.toString())) return;
-            if (g.toolsRefused && !toolless && modelId != null && !g.stopped) {
+            // Refused later, the work is done and stands on the card; and the user may have chosen another model.
+            if (round == 1 && g.toolsRefused && !toolless && modelId != null && modelId.equals(modelId()) && !g.stopped) {
                 Log.i(LOG_TAG, "The model takes no tools; asking again without");
-                withoutTools.add(modelId);
+                withoutTools.put(served(modelId), clock.getAsLong());
                 forgetTurn(g);
-                answer(g, stored);
+                answer(g);
                 return;
             }
             if (g.stopped || g.errorCode != null) break;
@@ -655,7 +665,16 @@ public final class AssistantEngine implements Conversation.Runner {
     }
 
     private boolean toolless(@Nullable String modelId) {
-        return modelId != null && withoutTools.contains(modelId);
+        Long refused = modelId == null ? null : withoutTools.get(served(modelId));
+        long ago = refused == null ? -1L : clock.getAsLong() - refused;
+        return ago >= 0L && ago < REFUSAL_HOLDS_MS;
+    }
+
+    /** The same model id may be another one at another address. */
+    @NonNull
+    private String served(@NonNull String modelId) {
+        Supplier<String> address = serverAddress;
+        return (address == null ? "" : address.get()) + " " + modelId;
     }
 
     /** Forgets what an answer was set up with, to set it up again. */
