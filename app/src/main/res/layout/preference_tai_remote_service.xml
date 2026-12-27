@@ -22,8 +22,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/settings_space_xs"
-        android:paddingStart="@dimen/settings_gutter"
-        android:paddingEnd="@dimen/settings_gutter"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

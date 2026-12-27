@@ -4,9 +4,9 @@
     android:id="@android:id/summary"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="32dp"
+    android:paddingStart="@dimen/settings_gutter"
     android:paddingTop="@dimen/settings_space_m"
-    android:paddingEnd="32dp"
+    android:paddingEnd="@dimen/settings_gutter"
     android:paddingBottom="@dimen/settings_space_m"
     android:textAppearance="?attr/textAppearanceBodyMedium"
     android:textColor="?attr/colorOnSurfaceVariant" />
