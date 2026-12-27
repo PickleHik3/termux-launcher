@@ -1145,7 +1145,7 @@
     <string name="notice_program_done">%1$s: готово</string>
     <string name="notice_program_error">%1$s: остановлено с ошибкой</string>
     <string name="notice_keyboard_turned_off">Клавиатура выключена. Кнопка клавиатуры включит её снова.</string>
-    <string name="notice_keyboard_turned_off_dash">Клавиатура выключена. Потяните чёрточку вверх, чтобы вернуть её.</string>
+    <string name="notice_keyboard_turned_off_mark">Клавиатура выключена. Нажмите на значок клавиатуры, чтобы вернуть её.</string>
     <string name="notice_keyboard_turned_on">Клавиатура включена</string>
     <string name="shell_notification_channel">Сообщения программ</string>
     <string name="shell_notification_channel_description">Сообщения от программ, работающих в терминале.</string>
@@ -2094,8 +2094,6 @@
     <string name="termux_app_launcher_notification_access_message">Точки используют доступ Android к уведомлениям, чтобы узнать, у каких приложений они есть. Содержимое для точек не используется.</string>
     <string name="termux_app_launcher_notification_access_enable">Открыть настройки</string>
     <string name="termux_app_launcher_notification_access_unavailable">На этом устройстве нет настроек доступа к уведомлениям.</string>
-    <string name="termux_app_launcher_access_status_on">Разрешено</string>
-    <string name="termux_app_launcher_access_status_off">Требуется действие</string>
     <string name="termux_app_launcher_notification_access_settings_title">Доступ к уведомлениям</string>
     <string name="termux_app_launcher_permission_settings_unavailable">На этом устройстве нет настроек разрешений.</string>
     <string name="termux_app_launcher_az_lock_method_off">Выкл.</string>
@@ -2855,7 +2853,7 @@
     <string name="help_topic_keyboard_action">Нажмите на терминал, чтобы открыть клавиатуру; нажмите на её ручку, чтобы убрать.</string>
     <string name="help_topic_keyboard_step1">Какая клавиатура открывается, задаётся в разделе «Настройки», «Клавиатура и ввод», «Клавиатура».</string>
     <string name="help_topic_keyboard_step2">Выполните «Включить/выключить клавиатуру» из палитры команд, чтобы она не открывалась, пока вы её не включите.</string>
-    <string name="help_topic_keyboard_back">Потяните вверх край, выглядывающий внизу экрана, чтобы вернуть её.</string>
+    <string name="help_topic_keyboard_back">Нажмите на значок клавиатуры внизу экрана, чтобы вернуть её.</string>
     <string name="help_topic_keyboard_aliases">клавиатура, показать клавиатуру, скрыть клавиатуру, включить выключить клавиатуру, способ ввода, набор</string>
     <string name="help_topic_keys_step1">Кнопка может послать клавишу, включить Ctrl или Alt, ввести текст или выполнить действие.</string>
     <string name="help_topic_keys_step2">Удерживайте клавишу для повтора или чтобы зафиксировать Ctrl или Alt.</string>
@@ -2918,10 +2916,10 @@
     <string name="help_topic_display_keys_aliases">ввод с клавиатуры, фокус, вернуться, застрял, сочетания</string>
     <string name="help_topic_kswipe_title">Ручка клавиатуры</string>
     <string name="help_topic_kswipe_summary">Убирайте и возвращайте клавиатуру одним движением.</string>
-    <string name="help_topic_kswipe_action">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; нажмите или потяните вверх выглядывающий край, чтобы вернуть.</string>
-    <string name="help_topic_kswipe_step1">Ручка и выглядывающий край есть в Workspace.</string>
-    <string name="help_topic_kswipe_back">Снова потяните выглядывающий край вверх, чтобы вернуть клавиатуру.</string>
-    <string name="help_topic_kswipe_aliases">ручка клавиатуры, ручка, край, скрыть клавиатуру, показать клавиатуру, убрать клавиатуру, вернуть клавиатуру, открыть клавиатуру, закрыть клавиатуру, свайп</string>
+    <string name="help_topic_kswipe_action">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; нажмите на значок клавиатуры внизу экрана, чтобы вернуть.</string>
+    <string name="help_topic_kswipe_step1">Ручка и значок клавиатуры есть в Workspace.</string>
+    <string name="help_topic_kswipe_back">Нажмите на значок клавиатуры, чтобы вернуть её.</string>
+    <string name="help_topic_kswipe_aliases">ручка клавиатуры, ручка, значок клавиатуры, край, скрыть клавиатуру, показать клавиатуру, убрать клавиатуру, вернуть клавиатуру, открыть клавиатуру, закрыть клавиатуру, свайп</string>
     <string name="help_topic_voice_title">Диктовка</string>
     <string name="help_topic_voice_summary">Диктуйте вместо набора: речь превращается в текст прямо на телефоне.</string>
     <string name="help_topic_voice_action">Проведите вверх по Enter или нажмите «Диктовка» на Dock и говорите.</string>
@@ -2955,8 +2953,8 @@
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, настольное приложение, приложение linux, установить приложение, графический</string>
     <string name="help_fix_keyboard_title">Не получается печатать</string>
     <string name="help_fix_keyboard_summary">Возможно, клавиатура убрана или выключена либо выбрана другая.</string>
-    <string name="help_fix_keyboard_action">Нажмите на край клавиатуры внизу экрана. Если открылась не та, проверьте «Настройки», «Клавиатура и ввод», «Клавиатура».</string>
-    <string name="help_fix_keyboard_aliases">не могу печатать, нет клавиатуры, клавиатура пропала, ручка клавиатуры, край, набор</string>
+    <string name="help_fix_keyboard_action">Нажмите на значок клавиатуры внизу экрана. Если открылась не та, проверьте «Настройки», «Клавиатура и ввод», «Клавиатура».</string>
+    <string name="help_fix_keyboard_aliases">не могу печатать, нет клавиатуры, клавиатура пропала, ручка клавиатуры, значок клавиатуры, край, набор</string>
     <string name="help_fix_dock_title">На Dock чего-то не хватает</string>
     <string name="help_fix_dock_summary">Ряд Dock может быть виден, только когда клавиатура убрана или когда вы печатаете, либо элемент удалён.</string>
     <string name="help_fix_dock_action">Откройте режим правки, нажмите Dock, затем «Изменить Dock»; проверьте ряд или нажмите «Сбросить этот Dock».</string>
@@ -3038,7 +3036,7 @@
     <string name="help_term_editors_title">Режим правки</string>
     <string name="help_term_editors_definition">Удерживайте пустое место на главном экране, нажмите «Изменить», затем то, что хотите поменять.</string>
     <string name="help_term_keyboard_swipe_title">Ручка клавиатуры</string>
-    <string name="help_term_keyboard_swipe_definition">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; потяните вверх выглядывающий край, чтобы вернуть.</string>
+    <string name="help_term_keyboard_swipe_definition">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; нажмите на значок клавиатуры внизу экрана, чтобы вернуть.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">Как выглядит стекло: «Чистый», «Матовый», «Цветной», «Плотный», «Призма» или «Своё».</string>
     <string name="help_term_style_title">Закреплённый или плавающий</string>

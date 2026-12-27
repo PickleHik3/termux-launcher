@@ -11,7 +11,8 @@ import androidx.core.view.WindowInsetsCompat;
  * The keyboard's grab handle and its peek card (spec "The tiling wall", The keyboard; ADR 0048
  * §6), pure. On a Workspace the launcher keyboard wears a short glass bar at the top centre of its
  * own glass, in a thin band above its keys; with the keyboard down the same band peeks from the
- * screen's bottom as a card, above Android's home gesture. A tap on the handle hides the keyboard,
+ * screen's bottom as a card, above Android's home gesture, with a small keyboard drawn on it in
+ * the bar's place ({@link KeyboardMark}). A tap on the handle hides the keyboard,
  * a tap on the card shows it; a drag on either moves the keyboard with the finger (#490). On Home
  * the keyboard has the same handle and leaves no card: a tap on a terminal or a field raises it.
  *
@@ -112,6 +113,14 @@ public final class KeyboardHandle {
      */
     public static final float BAND_DP = 8f;
 
+    /** The keyboard's mark on the peek card ({@link KeyboardMark}), in dp. */
+    public static final float MARK_WIDTH_DP = 68f;
+    public static final float MARK_HEIGHT_DP = 13f;
+    /** The least room over and under the mark, in dp. */
+    static final float MARK_AIR_DP = 3f;
+    /** How high Android's gesture pill reaches over the screen's bottom, in dp. */
+    static final float ANDROID_PILL_TOP_DP = 14f;
+
     /**
      * The swipe a release asks for, {@code dy} px travelled (positive down) at {@code vy} px per
      * second: one that went far enough, or was flicked on the same way; a flick back cancels.
@@ -170,6 +179,71 @@ public final class KeyboardHandle {
     public static int gestureBottomPx(int mandatoryPx, int tappablePx, boolean navigationShown, float density) {
         if (navigationShown || tappablePx <= 0) return Math.max(0, mandatoryPx);
         return Math.min(Math.max(0, mandatoryPx), Math.round(ANDROID_SWIPE_DP * density));
+    }
+
+    /** What Android holds of the screen's bottom, px. */
+    public static final class Navigation {
+        public static final Navigation NONE = new Navigation(0, 0);
+
+        /** How far its own gesture reaches up, which no app can claim ({@link #gestureBottomPx}). */
+        public final int gesturePx;
+        /** How high it draws there ({@link #navigationDrawnPx}). */
+        public final int drawnPx;
+
+        public Navigation(int gesturePx, int drawnPx) {
+            this.gesturePx = gesturePx;
+            this.drawnPx = drawnPx;
+        }
+
+        /** Read from a window's {@code insets}; {@code before} itself while nothing changed. */
+        @NonNull
+        public static Navigation of(@NonNull WindowInsetsCompat insets, float density, @NonNull Navigation before) {
+            int gesture = gestureBottomPx(insets, density);
+            int drawn = navigationDrawnPx(insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+                insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom,
+                insets.isVisible(WindowInsetsCompat.Type.navigationBars()), density);
+            return gesture == before.gesturePx && drawn == before.drawnPx ? before : new Navigation(gesture, drawn);
+        }
+    }
+
+    /**
+     * How high Android draws at the screen's bottom: its buttons ({@code tappablePx}), else its
+     * gesture pill inside {@code navigationPx}; 0 while the navigation is hidden.
+     */
+    public static int navigationDrawnPx(int navigationPx, int tappablePx, boolean navigationShown, float density) {
+        if (!navigationShown) return 0;
+        if (tappablePx > 0) return tappablePx;
+        return Math.min(Math.max(0, navigationPx), Math.round(ANDROID_PILL_TOP_DP * density));
+    }
+
+    /**
+     * The least foot ({@link #peekBottomPx}) that leaves the mark its room between the card's top
+     * and what Android draws ({@code drawnPx}): under a gesture pill the foot has it already, over
+     * buttons the card grows by it.
+     */
+    public static int markFootPx(int drawnPx, float density) {
+        return Math.max(0, drawnPx) + Math.round((MARK_HEIGHT_DP + 2f * MARK_AIR_DP - BAND_DP) * density);
+    }
+
+    /**
+     * The mark's middle above the screen's bottom: halfway between what Android draws and the
+     * card's top. Over Android's buttons it stands on their bar's edge: they are drawn well below
+     * it, so halfway would look pushed up against the card's top.
+     */
+    static float markCenterPx(int drawnPx, int peekTopPx, float density) {
+        int drawn = Math.max(0, drawnPx);
+        if (drawn > Math.round(ANDROID_PILL_TOP_DP * density)) return drawn + (MARK_HEIGHT_DP / 2f + 1f) * density;
+        return drawn + Math.max(0, peekTopPx - drawn) / 2f;
+    }
+
+    /**
+     * How much of the hairline the card shows in place of the mark: none until the keyboard's top
+     * ({@code keyboardTopAbovePx}, negative for none) reaches the card's band, all of it at the
+     * band's top, where the keyboard's own hairline takes over.
+     */
+    static float lineShare(float keyboardTopAbovePx, int peekBottomPx, int bandPx) {
+        if (bandPx <= 0) return 0f;
+        return Math.max(0f, Math.min(1f, (keyboardTopAbovePx - Math.max(0, peekBottomPx)) / bandPx));
     }
 
     /**

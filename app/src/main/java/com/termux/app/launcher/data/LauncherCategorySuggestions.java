@@ -127,10 +127,12 @@ public final class LauncherCategorySuggestions {
             builder.append(apps == null || apps.isEmpty() ? "(no apps)" : String.join(", ", apps))
                 .append("\n\n");
         }
+        // Never fewer than the person has: that would ask for a merge to make room.
+        int most = Math.max(list.editable().size(), MAX_CATEGORIES - onOffer(list, labelBySlug));
         builder.append("Suggest changes that group these apps the way this person would think of them, ")
             .append("not the way an app store shelves them. Keep a category that already fits.\n\n")
             .append("Rules:\n")
-            .append("- At most ").append(MAX_CATEGORIES).append(" categories in total after your changes, ")
+            .append("- At most ").append(most).append(" categories in total after your changes, ")
             .append("not counting \"other\".\n")
             .append("- A new category must hold at least ").append(MIN_APPS)
             .append(" of these apps; fold smaller groups into a neighbour. List them in \"apps\", ")
@@ -157,7 +159,7 @@ public final class LauncherCategorySuggestions {
     /**
      * The changes a reply proposes that this list can take: ids it holds and may change, names that
      * are new to the person, no change twice to one category, and no more categories than
-     * {@link #MAX_CATEGORIES} (later adds and splits are dropped first). A new group that names its
+     * {@link #MAX_CATEGORIES} (defaults on offer included; later adds and splits are dropped first). A new group that names its
      * apps needs {@link #MIN_APPS} the phone has, and more than a second name for one category's
      * apps. Junk around the JSON is ignored.
      *
@@ -185,7 +187,7 @@ public final class LauncherCategorySuggestions {
         for (Map.Entry<String, String> shown : labelBySlug.entrySet()) slugByLabel.put(key(shown.getValue()), shown.getKey());
         List<String> touched = new ArrayList<>();
         List<String> addedNames = new ArrayList<>();
-        int count = list.editable().size();
+        int count = list.editable().size() + onOffer(list, labelBySlug);
         for (int i = 0; i < array.length(); i++) {
             JSONObject item = array.optJSONObject(i);
             if (item == null) continue;
@@ -272,6 +274,11 @@ public final class LauncherCategorySuggestions {
         if (category != null) return category;
         String slug = slugByLabel.get(key(name));
         return slug == null ? null : list.fromSlug(slug);
+    }
+
+    /** How many defaults the review lists beside the suggestion: they count towards the limit. */
+    private static int onOffer(@NonNull AppDrawerCategoryList list, @NonNull Map<String, String> labelBySlug) {
+        return list.onOffer(category -> labelBySlug.get(category.slug)).size();
     }
 
     /** Whether a category has {@code name}, or a default still to be offered: the review lists that one itself. */

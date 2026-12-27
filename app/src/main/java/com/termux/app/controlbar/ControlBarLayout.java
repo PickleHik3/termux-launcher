@@ -30,11 +30,12 @@ public final class ControlBarLayout {
         int keptBottomPx();
 
         /**
-         * How far Android's own bottom gesture reaches up the screen (its mandatory gesture inset),
-         * which no app can claim: the full-screen handle stands above it. 0 with buttons.
+         * What Android holds of the screen's bottom: the full-screen handle and the keyboard's peek
+         * card stand above its gesture, the keyboard's mark above what it draws.
          */
-        default int gestureBottomPx() {
-            return 0;
+        @NonNull
+        default KeyboardHandle.Navigation navigation() {
+            return KeyboardHandle.Navigation.NONE;
         }
 
         /** The launcher keyboard's keys' height while it stands laid out but down, else 0. */
@@ -464,17 +465,29 @@ public final class ControlBarLayout {
         params.leftMargin = side;
         params.rightMargin = side;
         params.bottomMargin = 0;
-        mBar.setKeyboardPeekFoot(keyboardPeekBottomPx(), px(KeyboardHandle.BAND_DP));
+        sendKeyboardPeekFoot();
         return params;
     }
 
+    private void sendKeyboardPeekFoot() {
+        mBar.setKeyboardPeekFoot(keyboardPeekBottomPx(), px(KeyboardHandle.BAND_DP),
+            KeyboardHandle.peekBottomPx(mLauncher.keptBottomPx(), mLauncher.navigation().gesturePx),
+            mLauncher.navigation().drawnPx);
+    }
+
+    /** What the card's band stands over: Android's own gesture, and the room its mark needs. */
+    private int peekClearPx() {
+        KeyboardHandle.Navigation navigation = mLauncher.navigation();
+        return Math.max(navigation.gesturePx, KeyboardHandle.markFootPx(navigation.drawnPx,
+            mHost.getResources().getDisplayMetrics().density));
+    }
+
     private int keyboardPeekBottomPx() {
-        return KeyboardHandle.peekBottomPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx());
+        return KeyboardHandle.peekBottomPx(mLauncher.keptBottomPx(), peekClearPx());
     }
 
     private int keyboardPeekHeightPx() {
-        return KeyboardHandle.peekCardHeightPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
-            px(KeyboardHandle.BAND_DP));
+        return KeyboardHandle.peekCardHeightPx(mLauncher.keptBottomPx(), peekClearPx(), px(KeyboardHandle.BAND_DP));
     }
 
     /** Moves the peek card to the screen's edge, its height and sides where it is not; only what changed. */
@@ -482,7 +495,7 @@ public final class ControlBarLayout {
         View peek = mBar.keyboardPeekView();
         if (!(peek.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) peek.getLayoutParams();
-        mBar.setKeyboardPeekFoot(keyboardPeekBottomPx(), px(KeyboardHandle.BAND_DP));
+        sendKeyboardPeekFoot();
         int side = mLauncher.stack().keyboardSidePx();
         int height = keyboardPeekHeightPx();
         if (params.bottomMargin == 0 && params.leftMargin == side && params.rightMargin == side
@@ -514,8 +527,7 @@ public final class ControlBarLayout {
         float below = 0f;
         int band = px(KeyboardHandle.BAND_DP);
         int peekBottom = keyboardPeekBottomPx();
-        int peekTop = KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
-            band);
+        int peekTop = peekTopPx();
         Stack stack = rides ? mLauncher.stack() : NO_STACK;
         int keyboardTop = stack.keyboardTopPx();
         if (keyboardTop >= 0 && mStack.getVisibility() == View.VISIBLE) {
@@ -533,13 +545,14 @@ public final class ControlBarLayout {
         int from = KeyboardHandle.peekBandFromPx(owns, above, below, foot, peekBottom, peekTop);
         float corner = stack.keyboardTopRadiusPx();
         mBar.ridePeekCorners(KeyboardHandle.peekCornersTopPx(owns, above, below, corner, peekBottom), corner);
+        mBar.ridePeekLine(KeyboardHandle.lineShare(above, peekBottom, band));
         mBar.ridePeek(owns, rides, ty, KeyboardHandle.glassCutPx(owns, above, peekBottom, band),
             foot, from);
     }
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */
     private int handleBottomPx() {
-        return FullScreenHandle.bottomClearOfGesturesPx(settledBottomPx(marginPx()), mLauncher.gestureBottomPx());
+        return FullScreenHandle.bottomClearOfGesturesPx(settledBottomPx(marginPx()), mLauncher.navigation().gesturePx);
     }
 
     /** Moves the handle to the bar's bottom where it is not; only what changed. */
@@ -1049,7 +1062,7 @@ public final class ControlBarLayout {
         mBar.ride(mRideTyPx);
         View handle = mBar.handleView();
         // It keeps clear of Android's gesture, and as far above Android's keyboard wherever that is drawn.
-        int clear = mLauncher.gestureBottomPx() + Math.round(Math.max(0f, lift) - below);
+        int clear = mLauncher.navigation().gesturePx + Math.round(Math.max(0f, lift) - below);
         mBar.rideHandle(handle.getHeight() <= 0 ? 0f : FullScreenHandle.rideTyPx(hostBottom() - handle.getBottom(),
             mDrawnBottomAbovePx, clear));
         rideSearch(drawn);
@@ -1788,8 +1801,7 @@ public final class ControlBarLayout {
     }
 
     private int peekTopPx() {
-        return KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
-            px(KEYBOARD_PEEK_DP));
+        return KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), peekClearPx(), px(KEYBOARD_PEEK_DP));
     }
 
     /**

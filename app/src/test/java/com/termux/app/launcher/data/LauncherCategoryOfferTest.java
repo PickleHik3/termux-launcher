@@ -99,6 +99,18 @@ public class LauncherCategoryOfferTest {
             LauncherCategoryPendingApps.categoryNow(context, catalogue).get("com.example.nova"));
     }
 
+    @Test public void aDefaultWhoseNameThePersonAlreadyUsesIsNotOffered() {
+        LauncherCategoryListStore store = new LauncherCategoryListStore(context);
+        store.write(store.current().declining("ai").withCategory("Personalization", null, null).list);
+
+        assertEquals(Collections.singletonList(AppDrawerCategory.DEVICES_HOME),
+            LauncherCategoryPendingApps.offer(context, catalogue).categories);
+        // The same for the name it shows in the phone's language.
+        assertEquals(Collections.singletonList(AppDrawerCategory.PERSONALISATION),
+            store.current().without("personalization").withCategory("Geräte & Zuhause", null, null).list
+                .onOffer(category -> category.equals(AppDrawerCategory.DEVICES_HOME) ? "Geräte & Zuhause" : null));
+    }
+
     @Test public void anAppFiledInACategoryThePersonMadeIsNotOfferedOutOfIt() {
         AppDrawerCategoryList list = AppDrawerCategoryList.defaults().without("devices_home")
             .withCategory("Audio", null, null).list;

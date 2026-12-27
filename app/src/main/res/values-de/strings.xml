@@ -1109,7 +1109,7 @@
     <string name="notice_program_done">%1$s ist fertig</string>
     <string name="notice_program_error">%1$s wurde mit einem Fehler beendet</string>
     <string name="notice_keyboard_turned_off">Tastatur aus. Die Tastaturtaste schaltet sie wieder ein.</string>
-    <string name="notice_keyboard_turned_off_dash">Tastatur aus. Zieh den Strich nach oben, um sie zurückzuholen.</string>
+    <string name="notice_keyboard_turned_off_mark">Tastatur aus. Tippe auf das Tastatursymbol, um sie zurückzuholen.</string>
     <string name="notice_keyboard_turned_on">Tastatur an</string>
     <string name="shell_notification_channel">Programmnachrichten</string>
     <string name="shell_notification_channel_description">Nachrichten, die dir ein Programm im Terminal sendet.</string>
@@ -2034,8 +2034,6 @@
     <string name="termux_app_launcher_notification_access_message">Die Punkte nutzen den Benachrichtigungszugriff von Android, um zu erkennen, welche Apps gerade löschbare Benachrichtigungen haben. Der Inhalt wird für die Punkte nicht verwendet.</string>
     <string name="termux_app_launcher_notification_access_enable">Einstellungen öffnen</string>
     <string name="termux_app_launcher_notification_access_unavailable">Die Einstellungen für den Benachrichtigungszugriff sind auf diesem Gerät nicht verfügbar.</string>
-    <string name="termux_app_launcher_access_status_on">Erlaubt</string>
-    <string name="termux_app_launcher_access_status_off">Aktion nötig</string>
     <string name="termux_app_launcher_notification_access_settings_title">Benachrichtigungszugriff</string>
     <string name="termux_app_launcher_permission_settings_unavailable">Die Berechtigungseinstellungen sind auf diesem Gerät nicht verfügbar.</string>
     <string name="termux_app_launcher_az_lock_method_off">Aus</string>
@@ -2785,7 +2783,7 @@
     <string name="help_topic_keyboard_action">Tippe auf ein Terminal, um die Tastatur zu holen; tippe auf ihren Griff, um sie wegzuräumen.</string>
     <string name="help_topic_keyboard_step1">Wähle unter Einstellungen, Tastatur &amp; Eingabe, Tastatur, welche Tastatur öffnet.</string>
     <string name="help_topic_keyboard_step2">Führe „Tastatur an/aus“ aus der Befehlspalette aus, damit sie zu bleibt, bis du sie wieder einschaltest.</string>
-    <string name="help_topic_keyboard_back">Ziehe den Rand hoch, der unten am Bildschirm hervorschaut, um sie zurückzuholen.</string>
+    <string name="help_topic_keyboard_back">Tippe auf das Tastatursymbol unten am Bildschirm, um sie zurückzuholen.</string>
     <string name="help_topic_keyboard_aliases">tastatur, tastatur zeigen, tastatur ausblenden, tastatur an aus, eingabemethode, tippen</string>
     <string name="help_topic_keys_step1">Eine Taste kann eine Taste senden, Ctrl oder Alt vormerken, Text tippen oder eine Aktion ausführen.</string>
     <string name="help_topic_keys_step2">Halte eine Taste, um sie zu wiederholen oder Ctrl oder Alt zu sperren.</string>
@@ -2848,10 +2846,10 @@
     <string name="help_topic_display_keys_aliases">tastatur, fokus, zurück, festhängen, kürzel</string>
     <string name="help_topic_kswipe_title">Tastaturgriff</string>
     <string name="help_topic_kswipe_summary">Räume die Tastatur weg und hol sie mit einer Bewegung zurück.</string>
-    <string name="help_topic_kswipe_action">Tippe auf den Griff oben an der Tastatur oder ziehe ihn, um sie wegzuräumen; tippe auf den hervorschauenden Rand oder ziehe ihn hoch, um sie zurückzuholen.</string>
-    <string name="help_topic_kswipe_step1">Den Griff und den hervorschauenden Rand gibt es auf Workspaces.</string>
-    <string name="help_topic_kswipe_back">Ziehe den hervorschauenden Rand wieder hoch, um die Tastatur zurückzuholen.</string>
-    <string name="help_topic_kswipe_aliases">tastaturgriff, griff, rand, tastatur ausblenden, tastatur zeigen, tastatur wegräumen, tastatur zurückholen, tastatur öffnen, tastatur schließen, wischen</string>
+    <string name="help_topic_kswipe_action">Tippe auf den Griff oben an der Tastatur oder ziehe ihn, um sie wegzuräumen; tippe auf das Tastatursymbol unten am Bildschirm, um sie zurückzuholen.</string>
+    <string name="help_topic_kswipe_step1">Den Griff und das Tastatursymbol gibt es auf Workspaces.</string>
+    <string name="help_topic_kswipe_back">Tippe auf das Tastatursymbol, um die Tastatur zurückzuholen.</string>
+    <string name="help_topic_kswipe_aliases">tastaturgriff, griff, tastatursymbol, rand, tastatur ausblenden, tastatur zeigen, tastatur wegräumen, tastatur zurückholen, tastatur öffnen, tastatur schließen, wischen</string>
     <string name="help_topic_voice_title">Diktat</string>
     <string name="help_topic_voice_summary">Diktiere statt zu tippen; deine Sprache wird auf dem Handy in Text umgewandelt.</string>
     <string name="help_topic_voice_action">Wische auf der Eingabetaste nach oben oder tippe im Dock auf „Diktat“ und sprich.</string>
@@ -2885,8 +2883,8 @@
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, desktop-app, linux-app, app installieren, grafisch</string>
     <string name="help_fix_keyboard_title">Ich kann nicht tippen</string>
     <string name="help_fix_keyboard_summary">Vielleicht ist die Tastatur weggeräumt oder ausgeschaltet, oder es öffnet eine andere Tastatur.</string>
-    <string name="help_fix_keyboard_action">Tippe auf den Tastaturrand, der unten hervorschaut. Öffnet die falsche Tastatur, prüfe Einstellungen, Tastatur &amp; Eingabe, Tastatur.</string>
-    <string name="help_fix_keyboard_aliases">kann nicht tippen, keine tastatur, tastatur fehlt, tastaturgriff, rand, tippen</string>
+    <string name="help_fix_keyboard_action">Tippe auf das Tastatursymbol unten am Bildschirm. Öffnet die falsche Tastatur, prüfe Einstellungen, Tastatur &amp; Eingabe, Tastatur.</string>
+    <string name="help_fix_keyboard_aliases">kann nicht tippen, keine tastatur, tastatur fehlt, tastaturgriff, tastatursymbol, rand, tippen</string>
     <string name="help_fix_dock_title">Im Dock fehlt etwas</string>
     <string name="help_fix_dock_summary">Eine Dock-Reihe erscheint vielleicht nur bei geschlossener Tastatur oder beim Tippen, oder das Element wurde entfernt.</string>
     <string name="help_fix_dock_action">Öffne den Bearbeitungsmodus, tippe auf das Dock und dann auf „Dock bearbeiten“; prüfe die Reihe oder tippe auf „Dieses Dock zurücksetzen“.</string>
@@ -2968,7 +2966,7 @@
     <string name="help_term_editors_title">Bearbeitungsmodus</string>
     <string name="help_term_editors_definition">Halte eine leere Stelle auf Home, tippe auf „Bearbeiten“ und dann auf das, was du ändern willst.</string>
     <string name="help_term_keyboard_swipe_title">Tastaturgriff</string>
-    <string name="help_term_keyboard_swipe_definition">Tippe auf den Griff oben an der Tastatur oder ziehe ihn, um sie wegzuräumen; ziehe den hervorschauenden Rand hoch, um sie zurückzuholen.</string>
+    <string name="help_term_keyboard_swipe_definition">Tippe auf den Griff oben an der Tastatur oder ziehe ihn, um sie wegzuräumen; tippe auf das Tastatursymbol unten am Bildschirm, um sie zurückzuholen.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">Wie das Glas wirkt: Klar, Mattiert, Getönt, Deckend, Prisma oder dein Eigener.</string>
     <string name="help_term_style_title">Angedockt oder schwebend</string>

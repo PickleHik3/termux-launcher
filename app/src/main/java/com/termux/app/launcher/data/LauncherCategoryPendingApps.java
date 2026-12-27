@@ -210,11 +210,12 @@ public final class LauncherCategoryPendingApps {
     public static Offer offer(@NonNull Context context, @NonNull List<LauncherAppEntry> catalogue) {
         AppDrawerCategoryList current = new LauncherCategoryListStore(context).current();
         LauncherCategoryOverrideStore overrides = new LauncherCategoryOverrideStore(context);
+        List<AppDrawerCategory> open = current.onOffer(category -> category.label(context.getResources()));
         for (List<AppDrawerCategory> group : OFFERS) {
             List<AppDrawerCategory> pending = new ArrayList<>();
             AppDrawerCategoryList with = current;
             for (AppDrawerCategory category : group) {
-                if (!current.pending().contains(category.slug)) continue;
+                if (!open.contains(category)) continue;
                 pending.add(category);
                 with = with.adopting(category.slug);
             }

@@ -34,6 +34,12 @@ final class TrmxSettingsIndex {
 
     @NonNull
     static TrmxSettingsSearch build(@NonNull Context context) {
+        return build(context, SettingsSearchIndex.get(context));
+    }
+
+    /** As {@link #build(Context)}, over v1's {@code rows}, so a caller may keep none of them. */
+    @NonNull
+    static TrmxSettingsSearch build(@NonNull Context context, @NonNull SettingsSearchIndex rows) {
         SettingsRegistry registry = TrmxSettings.registry(context);
         boolean homeOff = TrmxSettings.homeIsOff(context);
         List<TrmxSettingsSearch.Entry> entries = new ArrayList<>();
@@ -104,7 +110,7 @@ final class TrmxSettingsIndex {
             }
         }
         // The rows of the v1 pages the groups open, found where Trmx opens them.
-        for (SettingsSearchIndex.Entry row : SettingsSearchIndex.get(context).entries()) {
+        for (SettingsSearchIndex.Entry row : rows.entries()) {
             // A page a group links or hosts is found as that link or group already.
             if (row.key == null && TrmxSettingsTree.groupLinking(row.screenClass) != null) continue;
             // v1's Home rows a group builds (Home's gestures, the terminal swipe) are found on

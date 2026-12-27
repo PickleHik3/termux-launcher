@@ -378,6 +378,18 @@ public class AppDrawerCategoryClassifierTest {
         assertName("Remote Desktop", AppDrawerCategory.UTILITIES, Source.NAME);
     }
 
+    /** "AI" in a name moves nothing on a phone that has not taken that category. */
+    @Test public void withoutTheAiCategoryAnAppNamedAiStaysWhereItsOtherWordsPutIt() {
+        AppDrawerCategoryList before = AppDrawerCategoryList.defaults().without("ai");
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            AppDrawerCuratedCategoryMap.empty(), null, () -> before);
+
+        assertEquals(AppDrawerCategory.OTHER, classifier.assign(
+            app("com.example.nova", "Nova AI", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28, NO_ROLES).category);
+        assertEquals(AppDrawerCategory.ENTERTAINMENT, classifier.assign(
+            app("com.example.clips", "AI Video", ApplicationInfo.CATEGORY_UNDEFINED, 0), 28, NO_ROLES).category);
+    }
+
     /** Known-apps rows, declared roles and telling names alike, on a phone that has not taken them. */
     @Test public void untilThePhoneTakesThemTheNewCategoriesAppsStayInUtilities() throws Exception {
         AppDrawerCategoryList before = AppDrawerCategoryList.defaults()

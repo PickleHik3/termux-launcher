@@ -1897,7 +1897,8 @@ public final class AppDrawerContentView extends FrameLayout
         mSectionSwitch.setLayoutParams(params);
     }
 
-    private void applyChromeForWidth() {
+    /** The search bar and what hangs on it, for the width the content has now. */
+    void applyChromeForWidth() {
         applySectionSwitchLayout();
         applyListTop();
     }
@@ -4558,6 +4559,8 @@ public final class AppDrawerContentView extends FrameLayout
             && mPill.getVisibility() == VISIBLE) {
             searchGlass.layout(mPill.getLeft(), mPill.getTop(), mPill.getRight(),
                 mPill.getBottom());
+            // The whole bar's edge is the pill's width, which only this layout has settled.
+            applySearchGlassMorph();
             solveSearchInk();
         }
         applyCapsuleFadeGaps();

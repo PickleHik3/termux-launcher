@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="palette_words_pane_split">côte à côte|écran partagé|diviser l’écran|deux terminaux</string>
+    <string name="palette_words_pane_new">côte à côte|nouveau terminal|autre terminal|autre shell</string>
+    <string name="palette_words_pane_close_focused">fermer le terminal|tuer le shell|quitter le terminal</string>
+    <string name="palette_words_window_new">nouvel onglet|autre onglet|nouvel écran</string>
+    <string name="palette_words_overview_toggle">tous les Workspaces|changer de tâche|fenêtres récentes</string>
+    <string name="palette_words_workspace_next">bureau suivant|changer de bureau</string>
+    <string name="palette_words_workspace_auto_tile">ranger les panneaux|disposition automatique</string>
+    <string name="palette_words_terminal_font_size_increase">texte plus grand|police plus grande|zoom avant|texte trop petit</string>
+    <string name="palette_words_terminal_font_size_decrease">texte plus petit|police plus petite|zoom arrière|texte trop grand</string>
+    <string name="palette_words_terminal_search_scrollback">chercher dans la sortie|trouver du texte|chercher dans l’historique</string>
+    <string name="palette_words_terminal_hints">ouvrir un lien|copier un chemin|choisir un lien</string>
+    <string name="palette_words_terminal_select_url">copier un lien|adresse web</string>
+    <string name="palette_words_terminal_select_all">tout surligner|tout marquer</string>
+    <string name="palette_words_terminal_share_transcript">exporter la sortie|enregistrer le journal|envoyer la sortie</string>
+    <string name="palette_words_terminal_reset">effacer l’écran|terminal cassé|texte illisible</string>
+    <string name="palette_words_terminal_jump_previous_prompt">commande précédente|dernière commande</string>
+    <string name="palette_words_clipboard_paste">insérer le presse-papiers</string>
+    <string name="palette_words_keyboard_clipboard">historique de copie|éléments copiés</string>
+    <string name="palette_words_terminal_toggle_soft_keyboard">masquer le clavier|ouvrir le clavier</string>
+    <string name="palette_words_voice_dictate">parole en texte|saisie vocale|parler pour écrire</string>
+    <string name="palette_words_mouse_toggle">pavé tactile|pointeur de souris|curseur de souris</string>
+    <string name="palette_words_appearance_set_wallpaper">changer l’arrière-plan|changer le fond d’écran|image de fond</string>
+    <string name="palette_words_appearance_toggle_wallpaper">masquer le fond d’écran|fond noir</string>
+    <string name="palette_words_appearance_surface_editor">changer le thème|changer les couleurs|personnaliser l’apparence</string>
+    <string name="palette_words_fonts_pick">changer de police|typographie</string>
+    <string name="palette_words_app_open_settings">préférences|options|configuration</string>
+    <string name="palette_words_app_open_help">guide d’utilisation|manuel|mode d’emploi</string>
+    <string name="palette_words_app_open_app_drawer">toutes les applis|liste des applis|applis installées</string>
+    <string name="palette_words_wall_widgets">écran d’accueil|page des widgets</string>
+    <string name="palette_words_wall_terminal">ligne de commande|console</string>
+    <string name="palette_words_wall_display">bureau linux|applis graphiques</string>
+    <string name="palette_words_wall_assistant">robot conversationnel|demander à l’IA</string>
+    <string name="palette_words_pane_rename_prompt">nommer le terminal|changer le titre</string>
+    <string name="palette_words_extra_keys_edit">personnaliser les touches|boutons raccourcis</string>
+    <string name="palette_words_app_key_inspector">tester les touches|quelle touche appuyée</string>
+    <string name="palette_hint_settings">Paramètres</string>
+    <string name="palette_hint_edit_mode">Mode d’édition</string>
+    <string name="palette_hint_guide">Guide</string>
+</resources>
