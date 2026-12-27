@@ -1204,8 +1204,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     }
 
     /**
-     * The pages' frame: as tall as the tallest overview (or Media). Every overview and the More page
-     * are then made that tall, so each page's foot stands at the same place.
+     * The pages' frame: as tall as the tallest overview (or Media). Every page is then made that tall,
+     * so each page's foot stands at the same place; Media no taller than the card shows without
+     * scrolling (a phone on its side), so its buttons stay in sight.
      */
     private final class Pages extends FrameLayout {
         Pages(@NonNull Context context) {
@@ -1218,6 +1219,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             int childWidth = MeasureSpec.makeMeasureSpec(Math.max(0, width - getPaddingLeft()
                 - getPaddingRight()), MeasureSpec.EXACTLY);
             int unbounded = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            // The card scrolls, so the spec is unbounded; its size is still what the scroller shows of this.
+            int shown = MeasureSpec.getSize(heightMeasureSpec) - getPaddingTop() - getPaddingBottom();
             int tallest = 0;
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
@@ -1228,8 +1231,13 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             int exact = MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.EXACTLY);
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
-                if (child == mMedia || child.getVisibility() == GONE) continue;
-                if (child == mMore.root || child.getMeasuredHeight() != tallest) child.measure(childWidth, exact);
+                if (child.getVisibility() == GONE) continue;
+                if (child == mMedia) {
+                    int height = Math.max(child.getMeasuredHeight(), Math.min(tallest, shown));
+                    child.measure(childWidth, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+                } else if (child == mMore.root || child.getMeasuredHeight() != tallest) {
+                    child.measure(childWidth, exact);
+                }
             }
             setMeasuredDimension(width, tallest + getPaddingTop() + getPaddingBottom());
         }

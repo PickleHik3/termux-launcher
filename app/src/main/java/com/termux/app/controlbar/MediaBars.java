@@ -6,8 +6,9 @@ import com.termux.app.chrome.LazyCadence;
 
 /**
  * The Media tab's bars, pure: an FFT capture of the output mix ({@code Visualizer}) bucketed into
- * {@link #COUNT} bars on a log scale, each a level from 0 (resting) to 1, and how a shown bar eases
- * toward its next level (it jumps up and falls back slowly). Allocates nothing.
+ * {@link #COUNT} bars on a log scale, each a level from 0 (resting) to 1, how those levels spread over
+ * the bars' height ({@link Range}), and how a shown bar eases toward its next level (it jumps up and
+ * falls back slowly). Allocates nothing.
  */
 public final class MediaBars {
 
@@ -69,6 +70,48 @@ public final class MediaBars {
             out[b] = peak <= 0 ? 0f
                 : (float) Math.max(0.0, Math.min(1.0, Math.log1p(Math.sqrt(peak)) / FULL));
             lo = hi;
+        }
+    }
+
+    /**
+     * How far each bar has gone lately, so it moves over its whole height: music keeps every band
+     * within about a third of the scale, and drawn as they are the bars stand nearly still. A band's
+     * floor and ceiling take a new extreme at once (the floor in halves) and drift back over a few seconds.
+     */
+    public static final class Range {
+        /** How much of the way to the present level the floor rises, and the ceiling sinks, per capture. */
+        static final float FLOOR_RISE = 0.04f;
+        static final float CEILING_SINK = 0.02f;
+        /** The narrowest range spread over a bar: less than this is a steady sound, not a beat. */
+        static final float NARROWEST = 0.25f;
+        /** The share of the height a band has however quiet it is beside the others. */
+        private static final float QUIET_SHARE = 0.35f;
+
+        private final float[] mFloor = new float[COUNT];
+        private final float[] mCeiling = new float[COUNT];
+        private boolean mStarted;
+
+        /** Forgets what was heard: the next capture starts every bar in its middle. */
+        public void reset() {
+            mStarted = false;
+        }
+
+        /** Turns {@code levels} ({@link MediaBars#levels}) into how high each bar stands, 0 to 1, in place. */
+        public void spread(@NonNull float[] levels) {
+            for (int i = 0; i < levels.length; i++) {
+                float level = levels[i];
+                if (!mStarted) {
+                    mFloor[i] = Math.max(0f, level - NARROWEST);
+                    mCeiling[i] = level <= 0f ? 0f : Math.min(1f, level + NARROWEST);
+                }
+                float floor = mFloor[i] += (level - mFloor[i]) * (level < mFloor[i] ? 0.5f : FLOOR_RISE);
+                float ceiling = mCeiling[i] = level > mCeiling[i] ? level
+                    : mCeiling[i] + (level - mCeiling[i]) * CEILING_SINK;
+                float at = Math.max(0f, Math.min(1f, (level - floor) / Math.max(NARROWEST, ceiling - floor)));
+                // Bent a little, so the beats stand out from what lies between them.
+                levels[i] = at * (0.5f + 0.5f * at) * Math.min(1f, QUIET_SHARE + ceiling);
+            }
+            mStarted = true;
         }
     }
 

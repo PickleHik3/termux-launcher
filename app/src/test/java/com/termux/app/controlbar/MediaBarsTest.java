@@ -80,6 +80,36 @@ public class MediaBarsTest {
         for (float level : out) assertTrue(level >= 0f && level <= 1f);
     }
 
+    /** Music that keeps a band between 0.6 and 0.8 of the scale moves its bar over most of its height. */
+    @Test public void aBeatMovesABarOverMostOfItsHeightAndASteadyNoiseDoesNot() {
+        MediaBars.Range range = new MediaBars.Range();
+        float low = 1f, high = 0f, noiseLow = 1f, noiseHigh = 0f;
+        for (int capture = 0; capture < 200; capture++) {
+            float[] levels = new float[MediaBars.COUNT];
+            levels[0] = capture % 10 < 3 ? 0.8f : 0.6f;
+            levels[1] = capture % 2 == 0 ? 0.6f : 0.62f;
+            range.spread(levels);
+            for (float level : levels) assertTrue(level >= 0f && level <= 1f);
+            if (capture < 100) continue;
+            low = Math.min(low, levels[0]);
+            high = Math.max(high, levels[0]);
+            noiseLow = Math.min(noiseLow, levels[1]);
+            noiseHigh = Math.max(noiseHigh, levels[1]);
+        }
+        assertTrue("moved " + (high - low), high - low > 0.5f);
+        assertTrue("a steady sound moved " + (noiseHigh - noiseLow), noiseHigh - noiseLow < 0.15f);
+    }
+
+    @Test public void silenceRestsTheBarsAfterMusicToo() {
+        MediaBars.Range range = new MediaBars.Range();
+        float[] levels = new float[MediaBars.COUNT];
+        java.util.Arrays.fill(levels, 0.7f);
+        range.spread(levels);
+        java.util.Arrays.fill(levels, 0f);
+        range.spread(levels);
+        for (float level : levels) assertEquals(0f, level, 0f);
+    }
+
     @Test public void aBarJumpsUpAndFallsBackSlowly() {
         assertEquals(0.9f, MediaBars.ease(0.2f, 0.9f), 0f);
         float fallen = MediaBars.ease(0.9f, 0f);
