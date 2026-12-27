@@ -5085,6 +5085,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public void setFlush(@NonNull ControlBarPlacement.FlushEdge flush) {
         if (mFlush == flush) return;
         mFlush = flush;
+        // A Docked top spot's ends keep clear of the screen's corners (topEndPadPx).
+        if (mTopSpot != null) place();
         updateCapsuleRadii();
         invalidateOutline();
     }
@@ -5111,6 +5113,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     public void setCornerRadiusPx(float radiusPx) {
         if (mCornerPx == radiusPx) return;
         mCornerPx = radiusPx;
+        if (mTopSpot != null) place();
         updateCapsuleRadii();
         invalidateOutline();
         // The Workspaces capsule and the folded tabs nest their corners in the card's.
