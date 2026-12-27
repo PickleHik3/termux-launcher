@@ -336,7 +336,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.thread().post(chatView::scrollToEnd);
+        if (follow) chatView.thread().post(chatView::followEnd);
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(snap.generatingHere);

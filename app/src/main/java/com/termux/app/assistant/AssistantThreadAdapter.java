@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
@@ -105,6 +106,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         for (int i = 0; i < next.size(); i++) {
             if (!old.get(i).equals(next.get(i))) notifyItemChanged(i);
         }
+    }
+
+    /** The command the last row asks the user about, as a mark of its own; null when it asks nothing. */
+    @Nullable
+    String askedAtEnd() {
+        AssistantRows.Row last = rows.isEmpty() ? null : rows.get(rows.size() - 1);
+        if (last == null || last.job == null || !last.jobLive || last.job.last() == null
+            || last.job.last().state != AssistantJob.State.ASKING) return null;
+        return last.messageId + " " + last.job.steps.size();
     }
 
     @Override
@@ -814,7 +824,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView heading;
         private final LinearLayout steps;
         private final TextView note;
-        private final ButtonRow buttons;
+        private final AssistantAnswerRow answers;
         private final MaterialButton run;
         private final MaterialButton refuse;
         private final MaterialButton allow;
@@ -854,23 +864,20 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             LinearLayout.LayoutParams np = wide();
             np.topMargin = AssistantUi.dp(context, 10);
             card.addView(note, np);
-            buttons = new ButtonRow(context);
+            answers = new AssistantAnswerRow(context);
             run = CardHolder.pill(context);
             run.setText(R.string.assistant_job_run);
             run.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.RUN));
             refuse = CardHolder.pill(context);
             refuse.setText(R.string.assistant_job_refuse);
             refuse.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.REFUSE));
-            buttons.addView(run);
-            buttons.addView(refuse);
-            buttons.arrange(false);
-            card.addView(buttons, CardHolder.rowParams(context));
+            answers.addView(run);
+            answers.addView(refuse);
+            card.addView(answers, CardHolder.rowParams(context));
             allow = CardHolder.pill(context);
             allow.setText(R.string.assistant_job_allow_chat);
             allow.setOnClickListener(v -> answer(actions, AssistantApprovals.Answer.ALLOW_CHAT));
-            LinearLayout.LayoutParams ap = wide();
-            ap.topMargin = AssistantUi.dp(context, 8);
-            card.addView(allow, ap);
+            answers.addView(allow);
             working = new LinearLayout(context);
             working.setOrientation(LinearLayout.HORIZONTAL);
             open = plain(context);
@@ -935,8 +942,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
             AssistantUi.setVisible(heading, asking);
             AssistantUi.setVisible(note, asking && !r.text.isEmpty());
-            AssistantUi.setVisible(buttons, asking);
-            AssistantUi.setVisible(allow, asking);
+            AssistantUi.setVisible(answers, asking);
             if (asking) {
                 AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
                 heading.setText(R.string.assistant_job_ask);
@@ -948,7 +954,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 run.setTextSize(15f);
                 CardHolder.outline(refuse, p);
                 CardHolder.outline(allow, p);
-                buttons.arrange(buttons.needsStack(AssistantUi.dp(context, 8)));
             }
 
             AssistantUi.setVisible(summary, !r.jobLive);
