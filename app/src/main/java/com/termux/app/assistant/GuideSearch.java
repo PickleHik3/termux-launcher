@@ -29,7 +29,7 @@ final class GuideSearch {
             + "you your we our they them he she how what which who whom where when why do does did can "
             + "could would should will shall may might there here so if then than from by as about into "
             + "up down out just not no yes s t m ve re ll d want make get let like some any all more "
-            + "most very too also am have has had tell please way thing things").split(" ")));
+            + "most very too also am have has had tell please way thing things hey hi hello ok okay oh well btw").split(" ")));
 
     /** One section a search found, by its place in the index. */
     static final class Hit {

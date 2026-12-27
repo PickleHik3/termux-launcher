@@ -73,6 +73,7 @@ public class GuideIndexCoverageTest {
             {"what is tlstore?", "Tlstore"},
             {"how do I set this as my default launcher", "Make it your home app"},
             {"split the terminal", "Open and close panes"},
+            {"hey how do I hide an app", "App drawer"},
         };
         for (int window : new int[] {4096, 2048}) for (String[] q : questions) {
             String excerpts = help.excerpts(q[0], AssistantHelpTurn.excerptBudget(window * 9 / 10));

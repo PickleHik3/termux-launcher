@@ -14,6 +14,10 @@ import java.util.regex.Pattern;
 final class AssistantAsk {
     /** Where one thing said ends and the next begins: "it's too bright, could you turn on dark mode?" */
     private static final Pattern CLAUSES = Pattern.compile("[,.;:!?\\n]+\\s*|\\s+(?:and|but|so)\\s+");
+    /** What comes before the asking: "hey how do I…", "please, how do I…". */
+    private static final Pattern OPENER = Pattern.compile(
+        "^(?:(?:hey|hi|hello|ok|okay|so|and|but|also|well|oh|btw|by the way)\\b[ ,.!]*"
+            + "|please\\b[ ,]*(?=(?:how|what|why|where|which|who|when)\\b))+");
     private static final Pattern REQUEST = Pattern.compile(
         "^(please|(can|could|would|will) you|(can|could|may) i (have|get)|i('d| would) like|i want|i need|let's)\\b.*");
     /** "Can you tell me how…" and "I want to know why…" ask all the same. */
@@ -29,7 +33,8 @@ final class AssistantAsk {
     static boolean isQuestion(@NonNull String message) {
         String text = message.trim().toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("[ \\t]+", " ");
         boolean asks = false;
-        for (String clause : CLAUSES.split(text)) {
+        for (String part : CLAUSES.split(OPENER.matcher(text).replaceFirst(""))) {
+            String clause = OPENER.matcher(part).replaceFirst("");
             if (ASKS_TO_BE_TOLD.matcher(clause).matches()) asks = true;
             else if (REQUEST.matcher(clause).matches()) return false;
             else if (QUESTION.matcher(clause).matches()) asks = true;
