@@ -141,6 +141,11 @@ public class AssistantShellsTest {
         @Override public boolean shellsReady() { return true; }
 
         @Nullable @Override public TerminalSession createShell() {
+            if (room == 0) {
+                refused++;
+                return null;
+            }
+            room--;
             if (next.isEmpty()) return bash;
             started.add(next.remove(0));
             return started.get(started.size() - 1);
@@ -176,6 +181,8 @@ public class AssistantShellsTest {
     private final List<String> placed = new ArrayList<>();
     private Runnable whenPlaced = () -> { };
     private boolean closed;
+    /** How many more terminals may be opened, and how often one was refused. */
+    private int room = 99, refused;
 
     private AssistantTerminal.Result run(String command) {
         return shells.run(1, 0, command, 300, () -> false);
@@ -358,6 +365,54 @@ public class AssistantShellsTest {
         shells.endChat(1);
         assertFalse(started.get(0).killed);
         assertNull(shells.workspaceOf(1, 1));
+    }
+
+    /** Another chat's first command ends this one's idle shell, and its own next command opens a new one. */
+    @Test
+    public void aChatKeepsItsWorkspaceWhenItsOwnShellIsEnded() {
+        open(false);
+        run("ls");
+        next.add(new Bash(false, 0L));
+        shells.build(1, "Show", java.util.Collections.singletonList("serve"), () -> false);
+        Bash own = bash;
+        bash = new Bash(false, 0L);
+        shells.run(2, 0, "ls", 5_000, () -> false);
+        assertTrue(own.killed);
+        assertEquals("Show", shells.workspaceOf(1, 1));
+        bash = new Bash(false, 0L);
+        run("ls");
+        assertEquals("Show", shells.workspaceOf(1, 0));
+
+        // A closed one keeps its number.
+        started.get(0).killed = true;
+        assertNull(shells.workspaceOf(1, 0));
+        next.add(new Bash(false, 0L));
+        assertTrue(shells.build(1, "More", java.util.Collections.singletonList("ls"), () -> false).output.contains("Pane 2 ("));
+        assertEquals("More", shells.workspaceOf(1, 2));
+    }
+
+    @Test
+    public void aStopWhileItIsSetUpEndsWhatItStartedAndLaterOnesDoNot() {
+        panes(2);
+        java.util.function.BooleanSupplier stop = () -> !started.isEmpty() && started.get(0).inFront;
+        assertTrue(shells.build(1, "Show", java.util.Arrays.asList("serve", "serve 2"), stop).output.contains("The user stopped it"));
+        shells.interrupt(1);
+        assertFalse(started.get(0).inFront);
+
+        assertTrue(shells.type(1, 1, "serve\r", () -> false).running);
+        shells.interrupt(1);
+        assertTrue(started.get(0).inFront);
+    }
+
+    @Test
+    public void withNoRoomForMoreTerminalsItSaysSoAtOnce() {
+        panes(3);
+        room = 2;
+        assertEquals(AssistantShells.FULL, shells.build(1, "Show", java.util.Arrays.asList("a", "b", "c"), () -> false).problem);
+        assertEquals(1, refused);
+        assertTrue(started.get(0).killed && started.get(1).killed);
+        assertEquals(AssistantShells.FULL, run("ls").problem);
+        assertEquals(2, refused);
     }
 
     /** What fish does not take, it leaves on the line: the next command would be typed behind it. */
