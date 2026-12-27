@@ -3,6 +3,7 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.json.JSONException;
@@ -32,11 +33,16 @@ final class CommandPaletteStrip {
     /**
      * Tools the tiles never offer. A "search" tile under a search box reads as the box itself;
      * scrollback search stays one query away in the palette. A window's jump row names it by its
-     * index or id, which no longer means the same window by the next show.
+     * index or id, which no longer means the same window by the next show. Going to Terminal is no
+     * tile either, nor is its app ({@link LauncherEntries#isOfferedByUse}).
      */
     static final Set<String> EXCLUDED_TOOLS = Collections.unmodifiableSet(new HashSet<>(
         java.util.Arrays.asList(LauncherToolRegistry.TOOL_TERMINAL_SEARCH_SCROLLBACK,
-            LauncherToolRegistry.TOOL_WINDOW_SELECT, CommandPalettePlaceRows.TOOL_FOCUS_WINDOW)));
+            LauncherToolRegistry.TOOL_WINDOW_SELECT, CommandPalettePlaceRows.TOOL_FOCUS_WINDOW,
+            LauncherToolRegistry.TOOL_WALL_TERMINAL)));
+
+    /** The row key of the Terminal app, which the tiles never offer. */
+    private static final String TERMINAL_APP_KEY = appKey(LauncherEntries.terminal().stableId());
 
     private CommandPaletteStrip() {
     }
@@ -77,7 +83,7 @@ final class CommandPaletteStrip {
      * The usage the tiles rank by: the palette's own runs ({@code rowUsage}), with each app at the
      * higher of its runs here and its launches anywhere ({@code appUsage}, the launcher's decayed
      * scores by stable id), so an app opened from the Dock, the drawer or Home ranks as one opened
-     * from the palette. Both are {@link com.termux.app.launcher.data.LauncherUsageStatsStore#decayedScore}s.
+     * from the palette. Both are {@link com.termux.app.launcher.data.LauncherUsageStatsStore#faded faded} uses.
      */
     @NonNull
     static Map<String, Double> tileUsage(@NonNull Map<String, Double> rowUsage,
@@ -124,7 +130,7 @@ final class CommandPaletteStrip {
 
     private static void offer(@NonNull String key, @NonNull Predicate<String> resolvable,
                               @NonNull List<String> keys, @NonNull Set<String> identities) {
-        if (EXCLUDED_TOOLS.contains(toolOf(key))) return;
+        if (EXCLUDED_TOOLS.contains(toolOf(key)) || TERMINAL_APP_KEY.equals(key)) return;
         String identity = identityOf(key);
         if (identities.contains(identity) || !resolvable.test(key)) return;
         identities.add(identity);

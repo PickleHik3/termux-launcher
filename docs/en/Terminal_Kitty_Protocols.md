@@ -45,7 +45,7 @@ Properties are read from the app's cached copy, so editing the file is not enoug
 with. Verified on device: a session opened straight after the file edit still reported
 `xterm-256color`, while one opened after `termux-reload-settings` reported `xterm-kitty`.
 
-XTVERSION reports `termux-launcher(version)`; with the Fast [terminal engine](#terminal-engine) it
+XTVERSION reports `termux-launcher(version)`; with the libghostty [terminal engine](#terminal-engine) it
 reports `termux-launcher(version) (libghostty-vt 1.1)`. XTSMGRAPHICS reports the Sixel color-register count and
 geometry for the current screen. Capability detectors such as chafa and notcurses can therefore pick
 a supported renderer instead of relying on a conservative terminal-name fallback.
@@ -204,7 +204,7 @@ The terminal supports:
 - acknowledgements, quiet modes, and delete forms;
 - feature queries (`a=q` with `e=`), so a program can ask what is supported instead of guessing
   from the terminal's name: `ESC _ G a=q,i=31,e=T,U=1 ESC \` is answered `i=31,e=T,U=1;OK` (Standard
-  engine; the Fast engine answers a plain `OK` until its library adds them); and
+  engine; the libghostty engine answers a plain `OK` until its library adds them); and
 - text-safe negative-z placement: text remains visible while the image occupies surrounding blanks.
 
 Examples that work without extra launcher configuration include:
@@ -315,7 +315,7 @@ the scrollback.
 - **OSC 9;4;state;pct** reports a command's progress. An error marks the pane as needing you; 2.0
   draws no ring for the percentage.
 - **OSC 52** writes the Android clipboard, and with `?` reads it. A write from a pane needs the
-  launcher on screen; a read also needs **Settings → Workspace → Clipboard → Let programs read the
+  launcher on screen; a read also needs **Settings → Workspace → Clipboard & compatibility → Let programs read the
   clipboard**.
 
 Each escape shares one implementation with `launcherctl`, for a process that has no terminal to
@@ -331,7 +331,7 @@ writes even while the launcher is off screen. See [LauncherCtl](LauncherCtl.md) 
 `kitten clipboard` works. The terminal implements kitty's
 [clipboard protocol](https://sw.kovidgoyal.net/kitty/clipboard/) for text and pictures, on the same
 Android clipboard `OSC 52` uses and under the same rules: a write needs the launcher on screen, and
-a read needs it on screen and *Settings → Workspace → Clipboard → Let programs read the clipboard* on. A refused
+a read needs it on screen and *Settings → Workspace → Clipboard & compatibility → Let programs read the clipboard* on. A refused
 read is answered `status=EPERM`. `CSI ? 5522 $ p` answers `CSI ? 5522 ; 2 $ y` (supported, paste
 events off) or `; 1 $ y` (on), so a program can tell the protocol is there before it uses it.
 
@@ -418,19 +418,19 @@ the binding that claimed it, the active kitty keyboard flags, and the exact byte
 shell. It has no shortcut of its own, so it can inspect any key.
 
 ## Terminal engine
-<!-- asked: how do I switch to Fast terminal engine | Fast engine makes emoji take two cells | terminal engine setting -->
+<!-- asked: how do I switch to the fast terminal engine | how do I turn on libghostty | the ghostty engine makes emoji take two cells | terminal engine setting -->
 
 Builds that carry libghostty-vt (Ghostty's terminal library) offer **Settings → Workspace →
 Terminal core**:
 
-- **Standard (Termux)**, the default, is the Java engine Termux has always used.
-- **Fast (LibGhostty)** reads output with libghostty-vt. It handles heavy output much faster,
+- **Termux**, the default, is the Java engine Termux has always used.
+- **libghostty** reads output with libghostty-vt. It handles heavy output much faster,
   keeps scrollback compressed when idle, and holds the screen still while a program draws a frame
   (synchronized output, mode 2026).
 
 Measured on a Nothing Phone 2 (120 Hz):
 
-| | Standard | Fast |
+| | Termux | libghostty |
 |---|---|---|
 | Reading output (13 MB of mixed text, nothing drawn) | 14–18 MB/s | 300–340 MB/s |
 | `cat` of 200,000 lines on screen | about 5 s | about 1 s |
@@ -438,11 +438,11 @@ Measured on a Nothing Phone 2 (120 Hz):
 | Full-screen redraw, btop, typing while output streams | same | same |
 | An animated kitty image: frames over twice the budget in 10 s | 15 | 30 |
 
-Drawing is shared, so screens that redraw everything cost the same on both; Fast pays off when
+Drawing is shared, so screens that redraw everything cost the same on both; libghostty pays off when
 programs print a lot.
 
 The choice applies to panes you open after changing it; open panes keep their engine. Drawing,
-fonts, links, copy, prompt jumps, kitty images, sixel and keyboard are the same on both. Where Fast differs:
+fonts, links, copy, prompt jumps, kitty images, sixel and keyboard are the same on both. Where libghostty differs:
 
 - Emoji follow Ghostty's widths: an emoji with VS16 (❤️) and a flag take two cells, and programs can
   see this through mode 2027.
@@ -451,7 +451,7 @@ fonts, links, copy, prompt jumps, kitty images, sixel and keyboard are the same 
 - A kitty temporary-file transfer (`t=t`) is read only from the app's temporary folder; tools such
   as `kitten icat` notice and send the pixels directly instead.
 
-If the app crashes in native code while a Fast pane is open, new panes use Standard until the app
+If the app crashes in native code while a libghostty pane is open, new panes use Termux until the app
 is updated, so a fault cannot bring the home screen down twice; force-stopping the app does not
 count as a crash.
 

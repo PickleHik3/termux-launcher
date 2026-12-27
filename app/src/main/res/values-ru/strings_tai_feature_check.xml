@@ -30,5 +30,4 @@
     </plurals>
     <string name="tai_check_phase_feature">реальное использование</string>
     <string name="tai_fn_check_offer">Проверить работу на телефоне</string>
-    <string name="tai_fn_check_offer_dismiss">Не сейчас</string>
 </resources>

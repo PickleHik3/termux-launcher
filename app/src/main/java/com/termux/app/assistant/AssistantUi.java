@@ -104,10 +104,11 @@ final class AssistantUi {
     /** Type tokens: size in sp, line height in sp, medium or regular. */
     static void type(@NonNull TextView view, float sizeSp, float lineSp, boolean medium, int color) {
         view.setTextSize(sizeSp);
-        view.setLineSpacing(0f, lineSp / sizeSp);
         view.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
         view.setTextColor(color);
         view.setIncludeFontPadding(false);
+        // After the size and the face: the height is met by adding to what the font takes by itself.
+        androidx.core.widget.TextViewCompat.setLineHeight(view, android.util.TypedValue.COMPLEX_UNIT_SP, lineSp);
     }
 
     /** {@link #type} at an exact weight (600 for the semibold titles); medium before API 28. */

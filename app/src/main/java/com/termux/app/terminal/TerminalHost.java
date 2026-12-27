@@ -109,6 +109,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Whether the launcher's embedded keyboard — not the system IME — is the input method. */
     boolean isInAppKeyboardEnabled();
 
+    /** Whether the launcher keyboard's handle stands on this page, to pull it back up by. */
+    default boolean keyboardHandleShown() { return false; }
+
     /** Whether a Terminal widget on Home holds the focus (a tap on its terminal put it there). */
     default boolean isHomeTerminalWidgetFocused() { return false; }
 
@@ -418,6 +421,12 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** A shell a plug-in or script started opens as a tile without taking the focus ("keep current session"). */
     default void adoptShellQuietly(TerminalSession session) {}
+
+    /** Starts one of {@code shells} in the pane of {@code ended}; false when it is in no tile. */
+    default boolean restartPane(@NonNull TerminalSession ended,
+                                @NonNull com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells shells) {
+        return false;
+    }
 
     boolean resetCurrentSession();
 

@@ -20,7 +20,7 @@ public final class StatusPlacement {
     public static final String HIDDEN = "hidden";
 
     /**
-     * The top bar's least and most height, dp: as tall as its tallest item's least height
+     * The top bar's least height, dp, and the most one of its rows takes: a row is as tall as its tallest item's least height
      * ({@link #topBarDp}), so status alone stands at {@link DockBands#STATUS_DP}.
      */
     public static final float MIN_TOP_BAR_DP = DockBands.STATUS_DP;
@@ -75,16 +75,52 @@ public final class StatusPlacement {
     }
 
     /**
-     * The top bar's height for the items of a top row, dp: the tallest least height among them
-     * ({@link DockBands#leastDp}; the row is one line), held to {@link #MIN_TOP_BAR_DP} to
-     * {@link #MAX_TOP_BAR_DP}; the least with none.
+     * The height of one row the top bar draws ({@link com.termux.app.controlbar.dock.StatusItems#topRows}), dp:
+     * the tallest least height among its items ({@link DockBands#leastDp}), held to
+     * {@link #MIN_TOP_BAR_DP} to {@link #MAX_TOP_BAR_DP}. A row of several lines, which something
+     * stands across, is as tall as that many rows of its one-line items, or its tall item's least.
      */
-    public static float topBarDp(@Nullable java.util.List<com.termux.app.controlbar.dock.DockItem> top) {
-        float tallest = MIN_TOP_BAR_DP;
-        if (top != null) {
-            for (com.termux.app.controlbar.dock.DockItem item : top) tallest = Math.max(tallest, DockBands.leastDp(item));
+    static float topRowDp(@NonNull com.termux.app.controlbar.dock.DockRow row) {
+        float line = MIN_TOP_BAR_DP;
+        float across = 0f;
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+            if (item.height() <= 1) line = Math.max(line, DockBands.leastDp(item));
+            else across = Math.max(across, DockBands.leastDp(item));
         }
-        return Math.min(MAX_TOP_BAR_DP, tallest);
+        line = Math.min(MAX_TOP_BAR_DP, line);
+        float air = 2f * ControlBarPlacement.INSIDE_AIR_DP;
+        return Math.max(Math.min(MAX_TOP_BAR_DP, across), row.lines() * (line - air) + air);
+    }
+
+    /** How tall Edit Dock's board shows a top row of several lines, dp: its lines' least heights together. */
+    static float boardTopDp(@NonNull com.termux.app.controlbar.dock.DockRow row) {
+        float dp = 0f;
+        for (int line = 0; line < row.lines(); line++) {
+            float tallest = MIN_TOP_BAR_DP;
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+                if (item.line() == line && item.height() == 1) tallest = Math.max(tallest, DockBands.leastDp(item));
+            }
+            dp += tallest;
+        }
+        return dp;
+    }
+
+    /**
+     * The top bar's height for the rows it draws, dp: theirs together, each less the inside air the bar
+     * drops ({@link #topBarHeightPx}); the least with none.
+     */
+    public static float topBarDp(@NonNull java.util.List<com.termux.app.controlbar.dock.DockRow> rows) {
+        if (rows.isEmpty()) return MIN_TOP_BAR_DP;
+        float air = 2f * ControlBarPlacement.INSIDE_AIR_DP;
+        float dp = air;
+        for (com.termux.app.controlbar.dock.DockRow row : rows) dp += topRowDp(row) - air;
+        return dp;
+    }
+
+    /** The height the top bar's corners round, dp: its one row's, or the lower of the first and the last. */
+    static float topEndRowDp(@NonNull java.util.List<com.termux.app.controlbar.dock.DockRow> rows) {
+        if (rows.isEmpty()) return MIN_TOP_BAR_DP;
+        return Math.min(topRowDp(rows.get(0)), topRowDp(rows.get(rows.size() - 1)));
     }
 
     /**

@@ -28,7 +28,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.termux.app.activities.SettingsActivity;
-import com.termux.app.fragments.settings.trmx.TrmxFreeAssistantFragment;
 import com.termux.app.material.M3;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
@@ -372,8 +371,8 @@ final class CategorySortDialogs {
     private static void openFreeKey(@NonNull Context context) {
         Activity activity = activityOf(context);
         if (activity instanceof SettingsActivity)
-            ((SettingsActivity) activity).openScreen(TrmxFreeAssistantFragment.class,
-                R.string.trmx_free_assistant_title, null);
+            ((SettingsActivity) activity).openScreen(TaiRemotePreferencesFragment.class,
+                R.string.tai_remote_screen_title, null);
     }
 
     /**

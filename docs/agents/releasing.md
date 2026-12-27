@@ -32,7 +32,18 @@ released on their own cadence and not part of a launcher cut (Nix ones via
 `github_release_build.yml` with `nix-v*` tags). Each is signed with the shared
 `testkey_untrusted.jks`, the same key as the launcher's published APKs; that is what lets it join the
 edition's `sharedUserId`. Both publish the release build type. `targetSdk` stays 28 (AGENTS.md). In
-termux-boot the edition is three values at the top of `app/build.gradle`. The Trmx edition has none yet.
+termux-boot the edition is three values at the top of `app/build.gradle`.
+
+**The next pre-release drop also releases the Trmx edition's three add-ons, for the first time** (built
+2026-12-27, branch `trmx-edition` in each repository): their API needs a Trmx app newer than 2.0.0-pre.14,
+so they follow the drop's own releases, the same day: the card on the Nix and VAJ editions opens
+`docs/en/Moving_To_Trmx.md`, which links to them. For termux-api `trmx-v0.53.2`, termux-styling `trmx-v0.32.3` and
+termux-boot `trmx-v0.8.2`: push the tag on that branch first (without it GitHub would tag `master`, another
+edition's code), then
+`gh workflow run github_release_build.yml --repo PickleHik3/<repo> --ref trmx-edition -f release_tag=<tag>`;
+`-f dry_run=true` builds and checks without publishing. Then fill in the README ("none yet" in the editions
+table, "there are none for `io.trmx.tl` yet") and `docs/en/Get_Started.md` ("the Trmx edition has none yet"),
+and shorten this paragraph to the branch and the tag form.
 
 ## Versioning and tags
 
@@ -72,7 +83,8 @@ is the one on `main`, `nix-edition`, `io-vaj-package` and `trmx-edition`, or the
    the first drop that carries it must carry 1 unreleased; if a release carrying 1 ships first,
    raise it to 2 with that drop.
    **Also for 2.0.0 only**, the README gives the Trmx edition its first stable Obtainium link
-   (`obt-trmx`, made from `obt-nix`), in both tables, and drops the lines that call it pre-release only.
+   (`obt-trmx`, made from `obt-nix`), in both tables, and drops the lines that call it pre-release only;
+   `docs/en/Moving_To_Trmx.md` changes with it (the card on the Nix and VAJ editions opens the copy at their own tag).
 3. Per edition (see `Release v1.0.1 (merge dev into io-vaj-package)` then `release: vaj-v1.0.1`):
    merge `dev`; set `versionName` to the plain `X.Y.Z` in a `release:` commit; push; tag;
    `gh release create <tag> --draft --notes-file <file>` (never `--prerelease` on a stable); the

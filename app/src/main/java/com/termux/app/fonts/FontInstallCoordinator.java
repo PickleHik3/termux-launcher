@@ -135,10 +135,24 @@ public final class FontInstallCoordinator {
 
     /** Removes the managed config and forgets the active family. Cheap, so it runs inline. */
     public boolean uninstallManagedConfig() {
-        FontInstaller installer = new FontInstaller();
-        boolean removed = installer.uninstallManagedConfig();
-        new FontSettings(appContext).clearActive();
+        boolean removed = removeManagedConfig();
         requestTerminalReload(appContext);
+        return removed;
+    }
+
+    /**
+     * Termux:Styling has just written {@code ~/.termux/font.ttf}: the managed config, which
+     * outranks that file, gives way, and a family still downloading is not put over the pick when
+     * it lands. Asks for no reload: the broadcast that tells of the pick is one.
+     */
+    public void yieldToFontFile() {
+        cancel();
+        removeManagedConfig();
+    }
+
+    private boolean removeManagedConfig() {
+        boolean removed = new FontInstaller().uninstallManagedConfig();
+        new FontSettings(appContext).clearActive();
         return removed;
     }
 
@@ -160,6 +174,8 @@ public final class FontInstallCoordinator {
             Map<FontCatalog.FaceSlot, File> staged =
                 downloader.stageFamily(family, staging, this::publish);
 
+            // The download only looks while bytes arrive; a stop since then still counts.
+            if (cancelled.get()) throw new FontDownloader.CancelledException();
             publish(new FontDownloader.Progress(family.id, FontDownloader.State.INSTALLING,
                 family.downloadBytes, family.downloadBytes, "", ""));
             installer.install(family, staged, symbolFont, effective);

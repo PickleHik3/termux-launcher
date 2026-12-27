@@ -18,7 +18,7 @@ pieces your Linux apps are missing. Tap it to finish, or to stop being told.
 reset.
 
 ## Home
-<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax -->
+<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax | how do I turn off the AI page | how do I turn on the AI page -->
 
 "Home pages, icons, drawer, notifications and AI page".
 
@@ -59,8 +59,8 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
   See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
 - **Terminals**: **Scrollback**, **Bell**, **Terminal fonts** ([Terminal fonts](Terminal_Fonts.md)),
   **TUI app themes** ([Tools that follow the terminal colours](Look_And_Themes.md#tools-that-follow-the-terminal-colours)),
-  **Clipboard** (what programs may read, and the keyboard resize workaround) and **Terminal core**
-  (Standard or Fast, for builds that have it; see
+  **Clipboard & compatibility** (what programs may read, and the keyboard resize workaround) and **Terminal core**
+  (**Termux** or **libghostty**, for builds that have it; see
   [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md)).
 - **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **One Linux app
   at a time**, **Desktops**,
@@ -76,8 +76,10 @@ While **Use as** is **Terminal only**, Home's settings are hidden and one line s
 ## AI features
 <!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings -->
 
-**On-device AI** (models, runtime, the local API and read aloud) and **Use a free online
-assistant**. See [On-device AI](On_Device_AI.md).
+**Where answers come from**: an **Online model**, a **Local model**, and which goes first.
+**What uses it**: the Assistant, dictation, Read aloud and the other features, each with where it runs.
+See [On-device AI](On_Device_AI.md). With an online model the Assistant can also
+[run commands for you](On_Device_AI.md#let-the-assistant-run-commands).
 
 ## Keyboard & input
 <!-- asked: how do i change keyboard layout | keyboard wont show up | key sound -->
@@ -113,8 +115,16 @@ assistant**. See [On-device AI](On_Device_AI.md).
 - **Restart launcher**, under **Diagnostics**, reloads the launcher's screens; terminal sessions keep
   running.
 
+### Language
+<!-- asked: how do i change the app language | the launcher is in the wrong language | is there a german or russian translation | what languages does it support -->
+
+Trmx is in English, German, Spanish, French, Portuguese and Russian, and follows your phone's
+language. To give the launcher a language of its own, on Android 13 or newer, open Android's own
+settings for the app (**App info**) and tap **Language**. Settings here has no language row. On an
+older Android it always follows the phone. Any other language shows English.
+
 ### Backup & restore
-<!-- asked: how do i backup settings | import settings wont work | export settings -->
+<!-- asked: how do i backup settings | how do I back up my settings | import settings wont work | export settings -->
 
 "Move your setup to another phone": **Export settings** saves your launcher setup to one `.zip`
 file (it suggests Downloads), and **Import settings** restores it, on this phone or a new one, on
@@ -152,7 +162,7 @@ an export that was cut short.
 **Import AI models** adds them back, on this phone or a new one: pick the `Termux Launcher models`
 folder (or one model's folder inside it). Each model returns under its own name with its
 settings, so the features that used it pick it up again. A model already on the phone is left as
-it is. The same folder import is in the Model centre, under the link bar's menu.
+it is. The same folder import is under **AI features → Local model**, in the link bar's menu.
 
 Import your settings first, then your models.
 

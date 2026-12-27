@@ -19,8 +19,8 @@ import java.util.List;
 /**
  * The user guide as the Assistant reads it: {@link #ASSET}, which the build packs from
  * {@code docs/en} (the {@code bundleGuideIndex} task). One {@link Section} a heading of a page,
- * with the "asked as" lines written under it and its text. Loaded when a help turn needs it and
- * dropped with the turn: nothing keeps it.
+ * with the "asked as" lines written under it and its text. Loaded when a help turn or the command
+ * palette needs it and dropped after: nothing keeps it.
  */
 final class GuideIndex {
     /** Where the build puts the index among the app's assets. */
@@ -64,6 +64,12 @@ final class GuideIndex {
 
     private GuideIndex(@NonNull List<Section> sections) {
         this.sections = sections;
+    }
+
+    /** An index over {@code sections} already read. */
+    @NonNull
+    static GuideIndex of(@NonNull List<Section> sections) {
+        return new GuideIndex(Collections.unmodifiableList(sections));
     }
 
     @NonNull

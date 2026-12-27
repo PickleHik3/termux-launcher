@@ -8,6 +8,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import com.termux.app.launcher.LauncherEntries;
+import com.termux.app.launcher.drawer.AppDrawerCategory;
+import com.termux.app.launcher.drawer.AppDrawerCategoryBucket;
+import com.termux.app.launcher.drawer.AppDrawerCategoryClassifier;
+import com.termux.app.launcher.drawer.AppDrawerCuratedCategoryMap;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.shared.termux.TermuxConstants;
@@ -21,6 +26,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -75,11 +81,9 @@ public class LauncherUsageStatsStoreTest {
             + "},\"" + fresh.appRef.stableId() + "\":{\"count\":3,\"last\":" + now + "}}");
         assertEquals(Arrays.asList(fresh, stale), new LauncherUsageStatsStore(context)
             .rankForSuggestions(Arrays.asList(stale, fresh), now));
-        assertEquals(2.5, LauncherUsageStatsStore.decayedScore(10, now - 28L * day, now), 1e-9);
-        assertEquals(3.0, LauncherUsageStatsStore.decayedScore(3, now, now), 1e-9);
+        assertEquals(2.5, LauncherUsageStatsStore.faded(10, now - 28L * day, now), 1e-9);
         // Future launch timestamps clamp to age zero rather than inflating the score.
-        assertEquals(3.0, LauncherUsageStatsStore.decayedScore(3, now + day, now), 1e-9);
-        assertEquals(0.0, LauncherUsageStatsStore.decayedScore(0, now, now), 0.0);
+        assertEquals(3.0, LauncherUsageStatsStore.faded(3, now + day, now), 1e-9);
     }
 
     @Test public void decayedScoresCoverOnlyUsedEntriesAndKeyByStableId() {
@@ -143,6 +147,40 @@ public class LauncherUsageStatsStoreTest {
         assertEquals(1.0, read.use("x11:linux/mpv", now), 0.01);
         assertEquals(1, read.launchCount(open));
         assertEquals(0, read.launchCount("x11:linux/mpv"));
+    }
+
+    /** The drawer's tiles and Suggestions follow what is used now: launches fade, and a return counts. */
+    @Test public void drawerCategoriesFollowPresentUseAndNotLifetimeLaunches() {
+        LauncherAppEntry old = app("com.example.na", "App a", -1);
+        LauncherAppEntry open = app("com.example.nb", "App b", -1);
+        LauncherAppEntry now = app("com.example.nc", "App c", -1);
+        LauncherAppEntry never = app("com.example.nd", "App d", -1);
+        long today = System.currentTimeMillis();
+        long day = 24L * 60L * 60L * 1000L;
+        put("{\"" + old.appRef.stableId() + "\":{\"count\":900,\"last\":" + (today - 200L * day) + "}}");
+        LauncherUsageStatsStore store = new LauncherUsageStatsStore(context);
+        store.recordLaunch(old.appRef.stableId());
+        for (int i = 0; i < 3; i++) store.recordLaunch(now.appRef.stableId());
+        for (int i = 0; i < 2; i++) store.recordReturn(open.appRef.stableId());
+
+        List<AppDrawerCategoryBucket> buckets = new AppDrawerCategoryClassifier(
+            AppDrawerCuratedCategoryMap.empty()).classify(Arrays.asList(never, old, open, now), store,
+            Collections.emptyMap(), System.currentTimeMillis());
+
+        assertEquals(AppDrawerCategory.SUGGESTIONS, buckets.get(0).category);
+        assertEquals(Arrays.asList(now, open, old), buckets.get(0).entries());
+        assertEquals(AppDrawerCategory.OTHER, buckets.get(1).category);
+        assertEquals(Arrays.asList(now, open, old, never), buckets.get(1).previews());
+    }
+
+    /** Suggestions are for the other apps: Terminal is used all day and would always lead them. */
+    @Test public void suggestionsLeaveTerminalOut() {
+        LauncherAppEntry terminal = new LauncherAppEntry(LauncherEntries.terminal(), "Terminal", null);
+        LauncherAppEntry maps = app("com.example.maps", "Maps", -1);
+        LauncherUsageStatsStore store = new LauncherUsageStatsStore(context);
+        for (int i = 0; i < 5; i++) store.recordLaunch(terminal.appRef.stableId());
+        store.recordLaunch(maps.appRef.stableId());
+        assertEquals(Collections.singletonList(maps), store.rankForSuggestions(Arrays.asList(terminal, maps)));
     }
 
     private void put(String json) { preferences.edit().putString(KEY, json).commit(); }

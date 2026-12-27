@@ -95,6 +95,29 @@ public class MediaWidgetIconTest {
         services.destroy();
     }
 
+    /** After a cold start the card is up before the apps are listed: it takes the drawer's icon once they are. */
+    @Test public void aCardUpBeforeTheAppsAreListedTakesTheDrawersIcon() {
+        packages.setApplicationIcon(PKG, new ColorDrawable(Color.GREEN));
+        LauncherAppDataProvider.resetForTest();
+        provider = LauncherAppDataProvider.getInstance(activity);
+        BuiltinWidgetServices services = new BuiltinWidgetServices(activity, HOST);
+        BuiltinWidgetView card = BuiltinWidgetFactory.create(activity, BuiltinWidgetKind.MEDIA, services,
+            BuiltinWidgetStyle.resolve(activity, BuiltinWidgetStyle.Numerals.values()[0], false, null));
+        card.setCells(4, 2);
+        card.bind(null);
+        FrameLayout home = new FrameLayout(activity);
+        home.addView(card, new FrameLayout.LayoutParams(376, 208));
+        activity.setContentView(home);
+        // The first layout draws the card, with no app listed unless the card asked for the list.
+        shadowOf(Looper.getMainLooper()).idle();
+
+        provider.loadBlockingForTest();
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals("the drawer's, not the app's own", Color.RED, shown(card));
+        services.destroy();
+    }
+
     private static int shown(View card) {
         ImageView art = ReflectionHelpers.getField(card, "art");
         assertEquals("the app is offered again", View.VISIBLE, art.getVisibility());
@@ -115,5 +138,6 @@ public class MediaWidgetIconTest {
         IntentFilter launcher = new IntentFilter(Intent.ACTION_MAIN);
         launcher.addCategory(Intent.CATEGORY_LAUNCHER);
         packages.addIntentFilterForActivity(main, launcher);
+        packages.addActivityIcon(main, new ColorDrawable(color));
     }
 }

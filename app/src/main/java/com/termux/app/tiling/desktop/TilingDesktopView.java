@@ -2211,15 +2211,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mHandles.dim(mMotionKind != StackMotion.Kind.FADE);
     }
 
-    /** Where the handle stands now, for tests: its middle in this view, or null when no drag shows it. */
+    /** Where the dragged gap stands now, for tests: its middle in this view, or null when no drag shows it. */
     @Nullable
     float[] gapHandleCentre() {
         PushPreview plan = mGapPlan;
         Page page = mGapPage;
         if (!mGapResizing || plan == null || page == null) return null;
         Rect room = roomOf(page);
-        return new float[] {room.left + page.mStrip.getTranslationX() + plan.handleXAt(plan.dragged(), mGapDelta),
-            room.top + plan.handleYAt(plan.dragged(), mGapDelta) * mGapScaleY};
+        return new float[] {room.left + page.mStrip.getTranslationX() + plan.middleXAt(plan.dragged(), mGapDelta),
+            room.top + plan.middleYAt(plan.dragged(), mGapDelta) * mGapScaleY};
     }
 
     /** Whether a gap drag runs now (for tests): the handle shows. */
@@ -3828,6 +3828,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             frame.setAlpha(carriedAlpha());
             frame.animate().alpha(1f).setDuration(duration).withEndAction(() -> {
                 if (mUnfading == carried) mUnfading = NavigationDrop.NO_PANE;
+                frame.haloMoved();
             }).start();
         }
         if (home != null) mLanding.flyHome(pill, home, mMotionKind == StackMotion.Kind.FADE);
@@ -4024,6 +4025,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether the viewport lies over a bare window's room ({@link #setViewport}). */
         private boolean mBareRoom;
         @NonNull private final FrameLayout mViewport;
+        /**
+         * The focused pane's halo ({@link FocusHalo}) in a layer of its own behind the panes, standing and
+         * scrolling as they do ({@link #syncHalo}): the viewport's cut, which keeps the next window out of
+         * sight, would leave of it only bits in the round corners of a pane at the room's edge.
+         */
+        @NonNull private final FrameLayout mHaloViewport;
+        @NonNull final View mHaloLayer;
+        @NonNull private final Rect mHaloClip = new Rect();
         /** The panes' strip; it also draws the handles between them, so they move with it. */
         @NonNull final FrameLayout mStrip;
         /** The page's own Floats, over its tiles and its New terminal. */
@@ -4067,7 +4076,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // pushed pane dissolves into, not the strip to the room: the page lets it reach that air.
             mViewport.setClipChildren(false);
             setClipChildren(false);
-            mStrip = new HaloStrip(context) {
+            mHaloViewport = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
+            mHaloViewport.setClipChildren(false);
+            mHaloLayer = new View(context) {
+                @Override
+                protected void onDraw(@NonNull Canvas canvas) {
+                    drawHaloRings(canvas, mStrip, FocusHalo.ringPx(mDensity), FocusHalo.reachPx(mDensity));
+                }
+            };
+            mHaloViewport.addView(mHaloLayer, new LayoutParams(0, 0));
+            addView(mHaloViewport, new LayoutParams(0, 0));
+            mStrip = new Strip(context) {
                 @Override
                 protected void dispatchDraw(Canvas canvas) {
                     super.dispatchDraw(canvas);
@@ -4090,12 +4109,41 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mFloats = new FloatLayer(mFloatHost);
         }
 
-        /** A strip of panes, their halos beneath them, that scrolls by translation. */
-        private class HaloStrip extends com.termux.app.chrome.LiveBackdropFrameLayout {
-            HaloStrip(@NonNull Context context) {
+        /** A strip of panes that scrolls by translation. */
+        private class Strip extends com.termux.app.chrome.LiveBackdropFrameLayout {
+            Strip(@NonNull Context context) {
                 super(context);
                 setClipChildren(false);
                 GlassAnchor.markCarrier(this);
+            }
+
+            /** A lit pane's halo is drawn anew: it moved, or its light changed. */
+            void haloMoved() {
+                mHaloLayer.invalidate();
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                super.onLayout(changed, left, top, right, bottom);
+                haloMoved();
+            }
+
+            @Override
+            public void onViewRemoved(View child) {
+                super.onViewRemoved(child);
+                haloMoved();
+            }
+        }
+
+        /** The strip over the Floats: its panes' halos are drawn in it, beneath them. */
+        private class HaloStrip extends Strip {
+            HaloStrip(@NonNull Context context) {
+                super(context);
+            }
+
+            @Override
+            void haloMoved() {
+                invalidate();
             }
 
             @Override
@@ -4171,8 +4219,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mOverStrip;
         }
 
-        /** The strip over the Floats stands, is cut and scrolls as the tiles' does. */
+        /** The halo's layer stands and scrolls as the tiles' does, cut where a halo at the room's edge ends. */
+        private void syncHalo() {
+            standAs(mHaloViewport, mViewport);
+            standAs(mHaloLayer, mStrip);
+            LayoutParams room = (LayoutParams) mViewport.getLayoutParams();
+            int reach = (int) Math.ceil(FocusHalo.reachPx(mDensity));
+            if (mHaloClip.right != room.width + reach || mHaloClip.bottom != room.height + reach) {
+                mHaloClip.set(-reach, -reach, room.width + reach, room.height + reach);
+                mHaloViewport.setClipBounds(mHaloClip);
+            }
+            if (mHaloLayer.getTranslationX() != mStrip.getTranslationX()) mHaloLayer.setTranslationX(mStrip.getTranslationX());
+        }
+
+        /** The strip over the Floats stands, is cut and scrolls as the tiles' does, and so does the halo's layer. */
         private void syncOver() {
+            syncHalo();
             if (mOverViewport == null || mOverStrip == null) return;
             standAs(mOverViewport, mViewport);
             standAs(mOverStrip, mStrip);
@@ -4574,8 +4636,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /**
          * The focus halo (FocusHalo) of each lit pane in {@code strip}, beneath them all: rings
          * hugging the outline where the frame stands now (its place, translation, scale and alpha),
-         * so a neighbour's glass stays over it. Drawn only when the strip records, which a lit frame
-         * asks for when it moves; nothing at rest.
+         * so a neighbour's glass stays over it. Drawn only when the strip or the halo's layer records,
+         * which a lit frame asks for when it moves; nothing at rest.
          */
         private void drawHalos(@NonNull Canvas canvas, @NonNull ViewGroup strip) {
             float ring = FocusHalo.ringPx(mDensity);
@@ -4626,9 +4688,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The handle on each gap between panes, on the gap's middle: at rest a thin pill, lit while a
-         * finger is on it ({@link GapHandles}). During a gap drag each stands where the drag has
-         * taken its gap.
+         * The handles on the gaps, one on the middle of each stretch where two panes face each other:
+         * at rest a thin pill, lit while a finger is on its gap ({@link GapHandles}). During a gap drag
+         * each stands where the drag has taken its panes.
          */
         private void drawHandles(@NonNull Canvas canvas) {
             if (!mHandlesShown || mShownEdges.isEmpty() || mFullScreen) return;
@@ -4636,13 +4698,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (int i = 0; i < mShownEdges.size(); i++) {
                 Windows.Edge e = mShownEdges.get(i);
                 int gap = plan == null ? -1 : plan.gapOf(i);
-                if (plan == null || gap < 0) {
-                    mHandles.draw(canvas, mStrip, i, e.handleX(), e.handleY(), e.horizontal, e.shownLength());
+                if (gap < 0) {
+                    for (int h = 0; h < e.handles(); h++) {
+                        mHandles.draw(canvas, mStrip, i, e.handleX(h), e.handleY(h), e.horizontal, e.handleRoom(h));
+                    }
                     continue;
                 }
-                mHandles.draw(canvas, mStrip, i, plan.handleXAt(gap, mGapDelta),
-                    plan.handleYAt(gap, mGapDelta) * mGapScaleY, e.horizontal,
-                    plan.shownLengthAt(gap, mGapDelta) * (e.horizontal ? 1f : mGapScaleY));
+                float[] faces = plan.facesAt(gap, mGapDelta);
+                float x = plan.middleXAt(gap, mGapDelta);
+                float y = plan.middleYAt(gap, mGapDelta) * mGapScaleY;
+                float k = e.horizontal ? 1f : mGapScaleY;
+                for (int h = 0; h < faces.length; h += 2) {
+                    float middle = (faces[h] + faces[h + 1]) / 2f * k;
+                    mHandles.draw(canvas, mStrip, i, e.horizontal ? middle : x, e.horizontal ? y : middle,
+                        e.horizontal, (faces[h + 1] - faces[h]) * k);
+                }
             }
         }
 
@@ -4820,6 +4890,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
                     mStrip.setAlpha(StackMotion.FADE_FROM);
+                    mHaloLayer.setAlpha(StackMotion.FADE_FROM);
+                    mHaloLayer.animate().alpha(1f).setDuration(StackMotion.fadeMs(getContext())).start();
                     mStrip.animate().alpha(1f).setDuration(StackMotion.fadeMs(getContext()))
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
                 } else if (animate && isShown() && !Float.isNaN(mSettleStripVelocity)
@@ -4878,6 +4950,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mSwipeActive = true;
             // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
             if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
+            mHaloLayer.animate().cancel();
+            if (mHaloLayer.getAlpha() != 1f) mHaloLayer.setAlpha(1f);
             mSwipeStartScroll = -mStrip.getTranslationX();
             float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
             mDragFoldShift = mSwipeStartScroll - rest;
@@ -5962,6 +6036,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
+            haloMoved();
             invalidate();
         }
 
@@ -6080,7 +6155,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The strip draws the halo: it records again (a property of this frame alone would not). */
         private void invalidateHalo() {
             android.view.ViewParent parent = getParent();
-            if (parent instanceof View) ((View) parent).invalidate();
+            if (parent instanceof Page.Strip) ((Page.Strip) parent).haloMoved();
         }
 
         /** The frame moved, scaled, faded or was cut: a lit halo follows it. Nothing while unlit. */

@@ -8,6 +8,8 @@ import android.app.Application;
 import android.os.Build;
 import android.view.View;
 
+import androidx.recyclerview.widget.RecyclerView;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -31,6 +33,23 @@ public class AppDrawerCategoryDetailViewTest {
                 view.getDetailHeader().getBottom(), 1);
             assertTrue(view.getDetailHeader().getTop() >= 0);
             assertTrue(view.getDetailHeader().getBottom() <= view.getDetailList().getTop());
+        }
+    }
+
+    /** The search bar floats over the card's bottom: a short category used to rest behind it. */
+    @Test public void theLastRowRestsAboveTheSearchBar() {
+        for (int count : new int[] {1, 8}) {
+            AppDrawerCategoryView view = expanded(count, 640);
+            view.setBottomInsetPx(150);
+            AppDrawerCategoryTileAdapterTest.layout(view, 360, 640);
+
+            RecyclerView list = view.getDetailList();
+            assertEquals("scrolled rows still pass under the bar", 640, list.getBottom());
+            View last = list.getChildAt(list.getChildCount() - 1);
+            assertEquals(count - 1, list.getChildAdapterPosition(last));
+            assertTrue(list.getTop() + last.getBottom() <= 640 - list.getPaddingBottom());
+            assertFalse(list.canScrollVertically(1));
+            assertTrue(view.getDetailHeader().getBottom() <= list.getTop());
         }
     }
 

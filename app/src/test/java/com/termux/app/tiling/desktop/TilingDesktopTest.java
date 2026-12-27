@@ -5771,13 +5771,36 @@ public class TilingDesktopTest {
 
         page.mStrip.setTranslationX(-page.mStrip.getWidth());
         assertEquals("drawn off to the side, it is whole for when the row slides back", whole, haloPixels(page, focused));
+        assertEquals("and it went along", page.mStrip.getTranslationX(), page.mHaloLayer.getTranslationX(), 0f);
     }
 
-    /** Lit pixels in the band just outside {@code frame}'s laid-out box, as the strip draws them. */
+    /** A framed terminal alone on its Workspace is ringed on every side, not only in the round corners the room's cut left. */
+    @Test public void theHaloRunsAllRoundALonePane() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(solidLook(20, false));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TilingDesktopView.PaneFrame lone = view.frameOf(desktop.stack().workspace(1).panes().get(0).id());
+        TilingDesktopView.Page page = pageOf(lone);
+        assertNotNull(page);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(page.getWidth(), page.getHeight(),
+            android.graphics.Bitmap.Config.ARGB_8888);
+        page.draw(new android.graphics.Canvas(bitmap));
+        int[] room = page.viewportBounds();
+        int l = room[0] + lone.getLeft(), t = room[1] + lone.getTop();
+        int r = l + lone.getWidth(), b = t + lone.getHeight();
+        assertTrue("left", android.graphics.Color.alpha(bitmap.getPixel(l - 1, (t + b) / 2)) > 0);
+        assertTrue("top", android.graphics.Color.alpha(bitmap.getPixel((l + r) / 2, t - 1)) > 0);
+        assertTrue("right", android.graphics.Color.alpha(bitmap.getPixel(r, (t + b) / 2)) > 0);
+        assertTrue("bottom", android.graphics.Color.alpha(bitmap.getPixel((l + r) / 2, b)) > 0);
+    }
+
+    /** Lit pixels in the band just outside {@code frame}'s laid-out box, as the halo's layer draws them. */
     private static int haloPixels(@NonNull TilingDesktopView.Page page, @NonNull TilingDesktopView.PaneFrame frame) {
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
             page.mStrip.getWidth(), page.mStrip.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        page.mHaloLayer.draw(new android.graphics.Canvas(bitmap));
         int reach = (int) Math.ceil(FocusHalo.reachPx(frame.getResources().getDisplayMetrics().density));
         int l = frame.getLeft();
         int t = frame.getTop();
@@ -6103,7 +6126,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         int[] at = inRoot(frame(desktop, 2));
         float slop = android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
-        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).handleY();
+        float gap = pageOf(frame(desktop, 2)).mEdges.get(0).middleY();
         float[] from = new float[] {at[0] + 40f, at[1] - 2f};
         long now = android.os.SystemClock.uptimeMillis();
         touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
@@ -11378,6 +11401,38 @@ public class TilingDesktopTest {
         assertEquals("and is the user's from now on", panesIn(desktop).size(), store.load().stack.workspaceCount());
     }
 
+    /** The Assistant sets a Workspace up while the user may be anywhere, and typing. */
+    @Test public void aWorkspaceIsSetUpPaneByPaneWithoutTakingThePlaceOrTheFocus() throws Exception {
+        TilingDesktop desktop = start();
+        com.termux.app.tiling.Place front = desktop.front();
+        TerminalSession first = newShell(), second = newShell(), third = newShell();
+        long show = desktop.addTo(0L, first, "Show");
+        assertEquals(show, desktop.addTo(show, second, "Show"));
+        assertEquals(show, desktop.addTo(show, third, "Show"));
+        idle();
+        int number = desktop.numberOf(show);
+        assertEquals(Arrays.asList(1, 3, 0), panesIn(desktop));
+        assertEquals("Show", desktop.stack().workspace(number).name());
+        assertEquals(front, desktop.front());
+
+        assertTrue(desktop.goToShell(first));
+        idle();
+        List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
+        for (TilingPane pane : desktop.stack().workspace(number).panes()) {
+            TilingDesktopView.PaneFrame frame = ((TilingDesktopView) desktop.view()).frameOf(pane.id());
+            assertTrue("in one window, each in view", frame.getLeft() >= 0 && frame.getRight() <= 1000);
+            for (TilingDesktopView.PaneFrame other : frames) {
+                assertFalse(android.graphics.Rect.intersects(new android.graphics.Rect(frame.getLeft(), frame.getTop(), frame.getRight(), frame.getBottom()),
+                    new android.graphics.Rect(other.getLeft(), other.getTop(), other.getRight(), other.getBottom())));
+            }
+            frames.add(frame);
+        }
+
+        for (TilingPane pane : new ArrayList<>(desktop.stack().workspace(number).panes())) desktop.closeShellPaneNow(pane.id());
+        idle();
+        assertEquals("closed by the user meanwhile", 0L, desktop.addTo(show, newShell(), "Show"));
+    }
+
     /** Practice's own end asked nobody: it closed a terminal somebody had worked in, and one brought from elsewhere. */
     @Test public void whatIsMadeUpEndsByItselfWithoutTheTerminalsThatWereUsed() throws Exception {
         TilingDesktop desktop = start();
@@ -13161,6 +13216,25 @@ public class TilingDesktopTest {
         assertSame(host.failsafe.get(0), desktop.paneShell(desktop.stack().focusedPaneId()));
         assertNotNull(notReady(desktop.view()));
         assertEquals(0, host.explained);
+    }
+
+    /** Bash after a login shell that could not start takes that pane, not a new one beside it. */
+    @Test
+    public void anotherShellTakesThePaneOfOneThatCouldNotStart() {
+        TilingDesktop desktop = start();
+        desktop.newTerminalHere();
+        desktop.newTerminalHere();
+        idle();
+        long pane = desktop.stack().focusedPaneId();
+        TerminalSession broken = desktop.paneShell(pane);
+        int panes = host.live.size();
+
+        assertTrue(desktop.restartPane(broken, host.failsafeShells));
+        idle();
+        assertEquals(pane, desktop.stack().focusedPaneId());
+        assertSame(host.failsafe.get(0), desktop.paneShell(pane));
+        assertEquals("the broken one is gone", panes, host.live.size());
+        assertFalse("no longer shown", desktop.restartPane(broken, host.failsafeShells));
     }
 
     /** A failsafe shell that could not start is its pane's when it can, whatever starts before it. */

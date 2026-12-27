@@ -335,4 +335,23 @@ public class ControlBarGridPlacementTest {
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
     }
+
+    /** Everything the feed tells outlives the activity: a bar still told keeps its activity for good. */
+    @Test public void aReleasedBarNoLongerFollowsWhatPlays() {
+        java.util.Collection<?> told = org.robolectric.util.ReflectionHelpers.getStaticField(
+            com.termux.app.statusbar.TopPaneFeed.class, "OBSERVERS");
+        int before = told.size();
+        DockItem player = DockItem.block(com.termux.app.controlbar.dock.DockBlock.MEDIA, 0, 5 * C)
+            .withMedia(com.termux.app.controlbar.dock.MediaLook.ADDED.withHides(true));
+        DockLayout home = DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(player))));
+        DockLayouts layouts = new DockLayouts(home, home, home, Collections.<String, DockButton>emptyMap());
+        bar.setDockLayouts(layouts);
+        assertEquals("it follows while the item may go", before + 1, told.size());
+        bar.releaseReadings();
+        assertEquals(before, told.size());
+        // A change of settings may still be on its way.
+        bar.setDockLayouts(layouts);
+        assertEquals(before, told.size());
+    }
 }

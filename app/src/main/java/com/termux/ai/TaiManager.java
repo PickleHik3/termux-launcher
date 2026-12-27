@@ -1450,7 +1450,7 @@ public final class TaiManager {
         // instead of failing deep in the runtime.
         if (spec.localPath == null || spec.localPath.trim().isEmpty()) {
             return openAiRequestError(404, "model_not_installed",
-                "Model '" + modelId + "' is not downloaded. Download it in the Model centre first.", "model");
+                "Model '" + modelId + "' is not downloaded. Download it in Settings > AI features > Local model first.", "model");
         }
         // Matryoshka quality holds only at the trained sizes, so a model that lists them takes no other.
         int[] matryoshka = TaiModelSpec.embeddingMatryoshkaDimsFor(spec.id, spec.localPath);
@@ -1615,7 +1615,7 @@ public final class TaiManager {
         if (!explicit && !settings.isOpenAiAutoLoadEnabled()) {
             if (resident) return residentAnswer(explicit, spec);
             JSONObject data = error(409, "model_not_loaded",
-                "Model is not loaded. Load it explicitly with tai load or from On-device AI settings.");
+                "Model is not loaded. Load it explicitly with tai load or from Settings > AI features > Local model.");
             data.put("autoLoadEnabled", false);
             return data;
         }

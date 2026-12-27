@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A line under a page's rows, outside every card: what the page does with what it is given. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/summary"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/settings_gutter"
+    android:paddingTop="@dimen/settings_space_m"
+    android:paddingEnd="@dimen/settings_gutter"
+    android:paddingBottom="@dimen/settings_space_m"
+    android:textAppearance="?attr/textAppearanceBodyMedium"
+    android:textColor="?attr/colorOnSurfaceVariant" />

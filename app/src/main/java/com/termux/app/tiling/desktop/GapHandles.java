@@ -11,10 +11,11 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 /**
- * The handles on the gaps between panes (spec "The tiling wall", Handles). Each stands on its gap's
- * middle and moves only as the gap does; the one a finger is on lights up where it stands, growing
- * into the accent, and dims back when let go. One handle is lit at a time. The page's strip draws
- * them, so they slide with the panes; a gap too short to hold its handle shows none.
+ * The handles on the gaps between panes (spec "The tiling wall", Handles). Each stands between two
+ * panes, on the middle of the stretch they face each other over, and moves only as they do. Those of
+ * the gap a finger is on light up where they stand, growing into the accent, and dim back when let
+ * go: they are all that the drag moves. One gap is lit at a time. The page's strip draws them, so
+ * they slide with the panes; a stretch too short to hold its handle shows none.
  */
 final class GapHandles {
 
@@ -31,7 +32,7 @@ final class GapHandles {
 
     private final float mDensity;
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** The strip whose handle is lit (it draws it), and which of its gaps. */
+    /** The strip whose handles are lit (it draws them), and which of its gaps they are on. */
     @Nullable private View mStrip;
     private int mGap = -1;
     private float mLit;
@@ -118,18 +119,26 @@ final class GapHandles {
     }
 
     /**
-     * Gap {@code gap}'s handle on {@code strip}, its middle at ({@code x}, {@code y}), lying along a
-     * {@code horizontal} gap or standing along an upright one, of which {@code shownPx} shows.
+     * A handle of gap {@code gap} on {@code strip}, its middle at ({@code x}, {@code y}), lying along
+     * a {@code horizontal} gap or standing along an upright one, with {@code roomPx} to stand in. At
+     * rest it lies on whole pixels, so the upright and the flat ones look the same.
      */
     void draw(@NonNull Canvas canvas, @NonNull View strip, int gap, float x, float y, boolean horizontal,
-              float shownPx) {
+              float roomPx) {
         float lit = litOf(strip, gap);
         float length = (REST_LENGTH_DP + (LIT_LENGTH_DP - REST_LENGTH_DP) * lit) * mDensity;
-        if (shownPx < length) return;
+        if (roomPx < REST_LENGTH_DP * mDensity) return;
+        length = Math.min(length, roomPx);
         float breadth = (REST_BREADTH_DP + (LIT_BREADTH_DP - REST_BREADTH_DP) * lit) * mDensity;
         mPaint.setColor(lit <= 0f ? REST_COLOUR : ColorUtils.blendARGB(REST_COLOUR, mLitColour, Math.min(1f, lit)));
-        float hw = (horizontal ? length : breadth) / 2f;
-        float hh = (horizontal ? breadth : length) / 2f;
-        canvas.drawRoundRect(x - hw, y - hh, x + hw, y + hh, breadth / 2f, breadth / 2f, mPaint);
+        if (lit <= 0f) {
+            length = Math.round(length);
+            breadth = Math.max(1, Math.round(breadth));
+        }
+        float w = horizontal ? length : breadth;
+        float h = horizontal ? breadth : length;
+        float left = lit <= 0f ? Math.round(x - w / 2f) : x - w / 2f;
+        float top = lit <= 0f ? Math.round(y - h / 2f) : y - h / 2f;
+        canvas.drawRoundRect(left, top, left + w, top + h, breadth / 2f, breadth / 2f, mPaint);
     }
 }

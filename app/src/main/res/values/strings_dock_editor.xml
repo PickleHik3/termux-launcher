@@ -192,9 +192,9 @@
     <string name="dock_refusal_not_saved">The Dock could not be saved. Nothing was changed.</string>
     <string name="dock_refusal_nothing_to_undo">There is nothing to undo.</string>
     <string name="dock_refusal_block_twice">That block would show twice at once. Keep it in one row.</string>
-    <string name="dock_refusal_top_row">The top row is one line on one page.</string>
+    <string name="dock_refusal_top_row">The top bar holds up to three rows on one page.</string>
     <string name="dock_refusal_top_one_page">The top row shows one page.</string>
-    <string name="dock_refusal_too_big_for_top">Only a row one line tall on one page fits on top.</string>
+    <string name="dock_refusal_too_big_for_top">Only up to three rows on one page fit on top.</string>
     <string name="dock_refusal_button_twice">That button already stands in the Dock.</string>
 
     <!-- The Dock edited in edit mode, like widgets. -->
@@ -212,6 +212,13 @@
     <string name="dock_frequent_show_again">Show %s again</string>
     <string name="dock_frequent_menu">App menu</string>
     <string name="dock_frequent_hidden_notice">%s hidden from frequent apps</string>
+    <!-- Now playing's card: how it looks on one line, the bars behind its title, and whether it goes away. -->
+    <string name="dock_media_title">Scrolling title</string>
+    <string name="dock_media_buttons">Buttons</string>
+    <string name="dock_media_bars">Sound bars</string>
+    <string name="dock_media_bars_note">Move with the music behind the title. Needs the microphone permission.</string>
+    <string name="dock_media_hides">Hide when nothing plays</string>
+    <string name="dock_media_hides_note">The item beside it takes its room.</string>
     <string name="dock_apps_reflection">Reflection</string>
     <string name="dock_apps_background">Background</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
@@ -233,6 +240,8 @@
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Top bar</string>
+    <!-- A row just added to the top bar, still empty. -->
+    <string name="dock_board_top_fill">Tap an item to fill this row</string>
     <string name="dock_card_group_with">Group with</string>
     <string name="dock_card_divider">Divider</string>
     <string name="dock_card_left">Left</string>

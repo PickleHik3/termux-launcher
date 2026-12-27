@@ -82,7 +82,7 @@ Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper beh
 AI page; it is off until you set it. The Dock, bars and keyboard show either through their glass.
 
 ## Shape and colour
-<!-- asked: how do I make terminal text sharper | the text is too faint to read | harder contrast -->
+<!-- asked: how do I turn on dark mode | switch between the light and dark theme | how do I make terminal text sharper | the text is too faint to read | harder contrast -->
 
 On the Global card:
 
@@ -104,14 +104,31 @@ To make the launcher's text larger, use Android's own **Font size**; the launche
 of its own. A pinch zooms a terminal.
 
 ## The terminal's look
-<!-- asked: how do I add a cursor trail | change cursor trail -->
+<!-- asked: how do I add a cursor trail | change cursor trail | animate the cursor | show on the cursor when a command is done or failed -->
 
 On the Workspace card's **Terminal** tab, for every terminal: the font, its size and the cursor.
 Their colours are on the Global card's **Colour** tab.
 
+- **Cursor animation**: what the cursor does while it waits. **Off**, **Blink**, **Breathe** (your
+  cursor fades out and in), **Comet** (a light runs along an underline), **Pixel stack** (four blocks
+  light up from the bottom) or **Echo** (a thin bar sends out a wave). It stops after 15 seconds until
+  the next key, and gives way when a program such as vim sets its own cursor.
 - **Cursor trail**: **Off**, **Default**, **Motion blur**, **Railgun**, **Torpedo**, **Pixie dust**,
   **Comet**, each shown on a small terminal; tap one to use it. The trail follows you into another
   pane after a pause.
+
+**Settings → Workspace → Command status on the cursor**, off by default, shows how a command is doing
+in the terminal you type in: a line moves in a frame while it runs, the cursor grows once when it has
+worked, and shakes in red when it has failed. The line rests too once the terminal has stood still for
+15 seconds. The shell has to say when a command starts and ends. fish 4 does so by itself; for bash or zsh
+add one line, then open a new shell:
+
+```sh
+# in ~/.bashrc
+source ~/.termux/shell-integration/termux-launcher.bash
+# or in ~/.zshrc
+source ~/.termux/shell-integration/termux-launcher.zsh
+```
 
 Fonts are on [Terminal fonts](Terminal_Fonts.md).
 
@@ -205,7 +222,8 @@ needs Android 11 or newer; below that only the terminal follows the scheme.
 
 The scheme is the anchor: `background` becomes the surface, `foreground` the text, `color4` (or a
 distinct `cursor`) the accent, `color1` the error colour and `color8` the dividers. The remaining
-tones are derived from the background, with contrast repaired afterwards.
+tones are derived from the background, with contrast repaired afterwards. A scheme that names neither
+`background` nor `foreground` stands on the terminal's own black and white.
 
 Override any colour in `~/.termux/launcher-theme.properties`, one token per line:
 

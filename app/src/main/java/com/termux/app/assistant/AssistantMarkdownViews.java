@@ -30,7 +30,8 @@ final class AssistantMarkdownViews {
     }
 
     private static final int GAP_BLOCK_DP = 12;
-    private static final int GAP_ITEM_DP = 4;
+    /** Between two items: more than between an item's own lines, less than between paragraphs. */
+    private static final int GAP_ITEM_DP = 9;
     private static final int INDENT_DP = 24;
     private static final long COPIED_MS = 2000L;
 
@@ -159,7 +160,10 @@ final class AssistantMarkdownViews {
         TextView copy = AssistantUi.text(context);
         AssistantUi.labelSmall(copy, p.onSurface);
         copy.setGravity(Gravity.CENTER_VERTICAL);
-        copy.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_assistant_copy, 0, 0, 0);
+        android.graphics.drawable.Drawable icon = androidx.appcompat.content.res.AppCompatResources
+            .getDrawable(context, R.drawable.ic_assistant_copy);
+        if (icon != null) icon.setBounds(0, 0, AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
+        copy.setCompoundDrawablesRelative(icon, null, null, null);
         copy.setCompoundDrawablePadding(AssistantUi.dp(context, 6));
         copy.setMinHeight(AssistantUi.dp(context, 48));
         copy.setPaddingRelative(AssistantUi.dp(context, 8), 0, AssistantUi.dp(context, 8), 0);
@@ -198,6 +202,8 @@ final class AssistantMarkdownViews {
         AssistantUi.setText(lang, block.lang.isEmpty() ? context.getString(R.string.assistant_code) : block.lang);
         TextView copy = (TextView) header.getChildAt(1);
         copy.setTextColor(p.onSurface);
+        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(copy,
+            android.content.res.ColorStateList.valueOf(p.onSurface));
         state.code = block.text;
         if (copy.getTag(R.id.assistant_code_state) == null) {
             copy.setTag(R.id.assistant_code_state, state);

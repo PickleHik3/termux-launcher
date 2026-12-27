@@ -23,6 +23,8 @@
     <string name="setting_scrollback_name">Historial de la terminal</string>
     <string name="setting_scrollback_line">Cuántas líneas guarda una terminal para volver atrás.</string>
     <string name="setting_bell_line">Qué hace una terminal cuando un programa toca su campana.</string>
+    <string name="setting_cursor_commands_name">Estado del comando en el cursor</string>
+    <string name="setting_cursor_commands_line">Muestra cuándo un comando se ejecuta, termina o falla. Bash y zsh necesitan antes una línea de la guía.</string>
     <string name="setting_terminal_core_name">Motor de la terminal</string>
     <string name="setting_terminal_core_line">El motor con el que funcionan las terminales nuevas.</string>
     <string name="setting_display_server_line">Si las apps de Linux se abren en X11 o en Wayland, cada una en su ventana.</string>

@@ -85,6 +85,7 @@ final class ConversationFakes {
         boolean generating;
         long generatingChat = -1L;
         long generatingMessage;
+        AssistantJob job;
         boolean ready = true;
         /** What {@link #calls} held when stop was asked, to show what came before it. */
         List<String> beforeStop;
@@ -144,6 +145,8 @@ final class ConversationFakes {
         @Override public void removeListener(@NonNull AssistantEngine.Listener l) { listeners.remove(l); }
 
         @Override public boolean isGenerating() { return generating; }
+
+        @Override public AssistantJob liveJob(long messageId) { return generating && messageId == generatingMessage ? job : null; }
 
         @Override public long generatingMessageId() { return generating ? generatingMessage : 0L; }
 

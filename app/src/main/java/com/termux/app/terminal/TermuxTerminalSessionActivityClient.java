@@ -425,6 +425,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // The chips do care: an agent's title is how it says its turn started or ended, so the bar
         // is repainted on the same coalesced beat as output rather than at the next label poll.
         mHost.scheduleHeaderRefresh();
+        com.termux.app.assistant.AssistantShells.shared().onChanged(updatedSession);
         termuxSessionListNotifyUpdated();
     }
 
@@ -433,8 +434,48 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public boolean showsExitLine(@NonNull TerminalSession session) {
         com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
         return panes == null || panes.windowOf(session) == null
-            || KilledShellNotice.keepsPane(session.getExitStatus(), session.isFinishRequested());
+            || KilledShellNotice.keepsPane(session.getExitStatus(), session.isFinishRequested())
+            || shellNeverStarted(session);
     }
+
+    @Nullable
+    @Override
+    public String exitLine(@NonNull TerminalSession session) {
+        return shellNeverStarted(session) ? mContext.getString(R.string.terminal_shell_never_started) : null;
+    }
+
+    /** Whether {@code session} was a pane's own shell that could not start ({@link FailedShellStart}). */
+    private boolean shellNeverStarted(@NonNull TerminalSession session) {
+        TermuxService service = mHost.service();
+        com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
+        com.termux.app.terminal.TerminalPaneController.Window window = panes == null ? null : panes.windowOf(session);
+        // A Terminal widget says itself that its shell is gone; Bash takes the place of a pane.
+        if (service == null || session.isRunning() || window == null || !window.isWorkspacePaneFloat()) return false;
+        TermuxSession started = service.getTermuxSessionForTerminalSession(session);
+        String[] arguments = started == null ? null : started.getExecutionCommand().arguments;
+        // TermuxSession.execute marks the shell it chose itself the way login(1) does.
+        boolean login = arguments != null && arguments.length > 0 && arguments[0].startsWith("-");
+        return FailedShellStart.failed(login, session.getExitStatus(), session.isFinishRequested(),
+            session.getLastTypedUptimeMs() != 0L, session.getLifetimeMs());
+    }
+
+    /** What opens Bash in the pane of a shell that never started. */
+    private final com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells mBash =
+            new com.termux.app.tiling.desktop.TilingDesktop.FailsafeShells() {
+        @Override public boolean ready() {
+            return mHost.service() != null;
+        }
+
+        @Override @Nullable public TerminalSession create(@Nullable String cwd) {
+            TermuxService service = mHost.service();
+            if (service == null) return null;
+            String bin = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
+            TermuxSession bash = service.createTermuxSession("/system/bin/sh",
+                FailedShellStart.bashArguments(bin + "/bash", bin + "/login", TermuxConstants.TERMUX_HOME_DIR_PATH),
+                null, cwd, false, null);
+            return bash == null ? null : bash.getTerminalSession();
+        }
+    };
 
     @Override
     public void onSessionFinished(@NonNull TerminalSession finishedSession) {
@@ -448,6 +489,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // Before anything below drops its pane: the host reads its status and whether it is the
         // shell on screen.
         mHost.onShellFinished(finishedSession);
+        com.termux.app.assistant.AssistantShells.shared().onChanged(finishedSession);
         // Nothing to paint for a shell that has ended, and no reason to hold it here until the
         // wall next moves.
         // A shell closed just before the activity was built again still tells the old one. Finishing
@@ -470,6 +512,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // The snow plays on the pane as it is; nothing waits for it.
             panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW, false);
             showKilledShellNotice(finishedSession);
+            mHost.scheduleHeaderRefresh();
+            mHost.rebuildDrawerSessions();
+            termuxSessionListNotifyUpdated();
+            return;
+        }
+        if (inWindow && shellNeverStarted(finishedSession)) {
+            // The pane stays with what the shell said on its way out; Enter opens Bash.
             mHost.scheduleHeaderRefresh();
             mHost.rebuildDrawerSessions();
             termuxSessionListNotifyUpdated();
@@ -848,23 +897,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     @Override
-    public void onTerminalCursorStateChange(boolean enabled) {
-        // A program running in a hidden pane (a TUI spinner, an agent) can toggle the cursor twice a
-        // second, and each toggle used to log and stop/restart the blinker. While the activity is not
-        // visible there is nothing to blink and the blinker is already stopped (TermuxTerminalViewClient
-        // .onStop), and onStart starts it again from the emulator's current cursor state.
-        if (!shouldApplyCursorStateChange(mHost.isVisible())) return;
-        // If cursor is to enabled now, then start cursor blinking if blinking is enabled
-        // otherwise stop cursor blinking
-        mHost.focusedView().setTerminalCursorBlinkerState(enabled, false);
-    }
-
-    /** Whether a cursor show/hide from the emulator should touch the blinker: only while the activity is visible. */
-    static boolean shouldApplyCursorStateChange(boolean activityVisible) {
-        return activityVisible;
-    }
-
-    @Override
     public void setTerminalShellPid(@NonNull TerminalSession terminalSession, int pid) {
         TermuxService service = mHost.service();
         if (service == null)
@@ -872,15 +904,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TermuxSession termuxSession = service.getTermuxSessionForTerminalSession(terminalSession);
         if (termuxSession != null)
             termuxSession.getExecutionCommand().mPid = pid;
-    }
-
-    /**
-     * Should be called when onResetTerminalSession() is called
-     */
-    public void onResetTerminalSession() {
-        // Ensure blinker starts again after reset if cursor blinking was disabled before reset like
-        // with "tput civis" which would have called onTerminalCursorStateChange()
-        mHost.focusedView().setTerminalCursorBlinkerState(true, true);
     }
 
     @Override
@@ -1131,6 +1154,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         // A pane kept after a kill (onSessionFinished) closes the way an exited pane does.
         com.termux.app.terminal.TerminalPaneController panes = mHost.paneController();
+        if (shellNeverStarted(finishedSession) && mHost.restartPane(finishedSession, mBash)) {
+            mHost.rebuildDrawerSessions();
+            termuxSessionListNotifyUpdated();
+            return;
+        }
         if (panes != null && closeFinishedPane(panes, service, finishedSession)) return;
         int index = service.killTermuxSession(finishedSession);
         int size = service.getTermuxSessionsSize();

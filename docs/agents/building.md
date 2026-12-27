@@ -42,7 +42,9 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
   CI's nightly and the release workflow install that toolchain (`dtolnay/rust-toolchain`, a cache
   of cargo and `wayland-host/target`) and pass no flag. Locally the library is built once and then
   restored from Gradle's build cache (`buildWaylandHost` is cacheable), so a new worktree runs no
-  Rust until `wayland-host/` changes. X11 Display stays the stored default.
+  Rust until `wayland-host/` changes. New installs open Linux apps on
+  Wayland Display from Android 13, except Nix and VAJ; updates keep theirs
+  (`LinuxDisplayBackend.keepsX11`).
 - A `libtlwayland.so` tombstone: the build keeps an unstripped copy per ABI in
   `app/build/wayland/symbols/<abi>/`; symbolize with
   `$ANDROID_NDK_HOME/ndk-stack -sym app/build/wayland/symbols/<abi> -i tombstone.txt`.

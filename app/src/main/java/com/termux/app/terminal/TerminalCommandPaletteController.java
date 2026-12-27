@@ -324,6 +324,15 @@ public final class TerminalCommandPaletteController
     @NonNull private Map<String, Double> mAppUsage = java.util.Collections.emptyMap();
     @NonNull private Map<String, Double> mRowUsage = java.util.Collections.emptyMap();
     /**
+     * Where the synonyms, settings and guide sections are found. Loaded off the main thread at the
+     * first typed search and dropped when the palette closes.
+     */
+    @Nullable private CommandPaletteExtras.Index mExtras;
+    @NonNull private CommandPaletteSources mSources = CommandPaletteSources.NONE;
+    private boolean mExtrasAsked;
+    /** Bumped at each drop, so a load that lands late is not kept. */
+    private int mExtrasShow;
+    /**
      * The list row last picked from a search, and the query that found it. Query memory learns the
      * pair only once the row actually runs, which for a submenu, an argument row or a confirmed
      * action is a step or two later.
@@ -354,8 +363,13 @@ public final class TerminalCommandPaletteController
     private String mQuery = "";
     /** Caret position inside {@link #mQuery}, clamped to [0, length]. */
     private int mQueryCursor;
-    /** The arrows put the selection on the shell's row, for this query. */
-    private boolean mShellPicked;
+    /** Whether the arrows put the selection on a row Enter does not take by itself. */
+    private boolean mHeldRowPicked;
+    /**
+     * Rows this list added under the direct matches that Enter never takes by itself
+     * ({@link CommandPaletteExtras#needsTap}).
+     */
+    private final java.util.Set<CommandPaletteFilter.Entry> mTapOnly = new java.util.HashSet<>();
     private int mFocus = 0;
     @Nullable private CommandPaletteFilter.Entry mPendingEntry;
     private String mCrumb = "";
@@ -374,6 +388,12 @@ public final class TerminalCommandPaletteController
     /** The open glass's sides in host coordinates; NaN for the full width less the side insets. */
     private float mOpenLeft = Float.NaN;
     private float mOpenRight = Float.NaN;
+
+    public TerminalCommandPaletteController(@NonNull Host host,
+                                            @NonNull CommandPaletteSources sources) {
+        this(host);
+        mSources = sources;
+    }
 
     public TerminalCommandPaletteController(@NonNull Host host) {
         this(host, ClipboardText.forContext(host.context()));
@@ -618,6 +638,7 @@ public final class TerminalCommandPaletteController
         mCaptureConflict = null;
         mPendingEntry = null;
         mCrumb = "";
+        dropExtras();
         stopGlance();
         mPaletteHost.setCommandPaletteInterceptorActive(false);
         mTrmxHost.paletteShown(false);
@@ -644,6 +665,7 @@ public final class TerminalCommandPaletteController
         // Every way shut gives the reading back: a reading left started is held by the battery
         // source for the life of the process, and holds the activity with it.
         stopGlance();
+        dropExtras();
         mPaletteHost.setCommandPaletteInterceptorActive(false);
         mTrmxHost.paletteShown(false);
         if (mView != null) mView.setCaretBlinking(false);
@@ -1331,6 +1353,7 @@ public final class TerminalCommandPaletteController
     private void rebuildRows() {
         List<CommandPaletteView.Row> rows = new ArrayList<>();
         mRowEntries.clear();
+        mTapOnly.clear();
         mRowIcons.clear();
         switch (mMode) {
             case ARGUMENT:
@@ -1396,7 +1419,7 @@ public final class TerminalCommandPaletteController
             return;
         }
         boolean searching = !query.text.isEmpty();
-        List<CommandPaletteFilter.Entry> ranked = searching ? rankRest(query)
+        List<CommandPaletteFilter.Entry> ranked = searching ? extend(rankRest(query), query)
             : new ArrayList<>(mEntries);
         if (ranked.isEmpty()) {
             rows.add(CommandPaletteView.Row.notice(
@@ -1444,6 +1467,8 @@ public final class TerminalCommandPaletteController
             mAppProvider.getAllApps(), query.text, restCandidates(query),
             mAppUsage, mRowUsage, mQueryMemory.picksFor(mQuery, System.currentTimeMillis()),
             mTrmxHost::windowOpen, mAppShortcuts, TerminalCommandPalette.SEARCH_ROWS, appsByKey);
+        boolean direct = !found.isEmpty();
+        found = extend(found, query);
         for (CommandPaletteFilter.Entry entry : found) {
             com.termux.app.launcher.model.LauncherAppEntry app = appsByKey.get(entry.iconKey);
             if (app != null) {
@@ -1452,11 +1477,13 @@ public final class TerminalCommandPaletteController
             }
             addEntryRow(rows, entry);
         }
-        if (found.isEmpty()) {
-            // Nothing matched: the shell is offered, never taken. Enter alone runs nothing.
+        if (!direct) {
+            // No name matched: the shell is offered, never taken.
             if (offersShell()) {
-                addEntryRow(rows, TerminalCommandPalette.buildShellEntry(mUiContext, query.text, "↓ ⏎"));
-            } else {
+                // With nothing else listed the keys reach it at once; under other rows, a tap.
+                addEntryRow(rows, TerminalCommandPalette.buildShellEntry(mUiContext, query.text,
+                    found.isEmpty() ? "↓ ⏎" : ""));
+            } else if (found.isEmpty()) {
                 rows.add(CommandPaletteView.Row.notice(
                     mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
                 mRowEntries.add(null);
@@ -1464,6 +1491,63 @@ public final class TerminalCommandPaletteController
         }
         if (!mContactsAccess && !mContactsRequested)
             addEntryRow(rows, TerminalCommandPalette.buildContactsAllowEntry(mUiContext));
+    }
+
+    /**
+     * {@code direct} with the synonym, settings and guide rows under it
+     * ({@link CommandPaletteExtras}), once their index is in; alone until then.
+     */
+    @NonNull
+    private List<CommandPaletteFilter.Entry> extend(
+        @NonNull List<CommandPaletteFilter.Entry> direct,
+        @NonNull CommandPaletteRanking.Query query) {
+        CommandPaletteExtras.Index index = mExtras;
+        if (index == null) {
+            loadExtras();
+            return direct;
+        }
+        List<CommandPaletteFilter.Entry> rows = CommandPaletteExtras.extend(direct, mEntries,
+            index, query.text, query.actionsOnly, new CommandPaletteExtras.Labels(
+                mUiContext.getString(R.string.palette_hint_settings),
+                mUiContext.getString(R.string.palette_hint_edit_mode),
+                mUiContext.getString(R.string.palette_hint_guide)),
+            mQueryMemory.picksFor(mQuery, System.currentTimeMillis()));
+        for (CommandPaletteFilter.Entry row : rows)
+            if (!direct.contains(row) && CommandPaletteExtras.needsTap(row)) mTapOnly.add(row);
+        return rows;
+    }
+
+    private void loadExtras() {
+        if (mExtrasAsked || !mOpen) return;
+        mExtrasAsked = true;
+        int show = mExtrasShow;
+        CommandPaletteExtraIndex.load(mUiContext, mSources, index -> {
+            if (show != mExtrasShow || !mOpen) return;
+            mExtras = index;
+            if (mMode == Mode.LIST && !mQuery.trim().isEmpty()) rebuildAroundPick();
+        });
+    }
+
+    /** New rows push the shell row down: a pick of it goes along, and none lands on what took its place. */
+    private void rebuildAroundPick() {
+        boolean shellPicked = mHeldRowPicked && mFocus >= 0 && mFocus < mRowEntries.size()
+            && isShell(mRowEntries.get(mFocus));
+        mHeldRowPicked = false;
+        rebuildRows();
+        for (int i = 0; shellPicked && i < mRowEntries.size(); i++) {
+            CommandPaletteFilter.Entry row = mRowEntries.get(i);
+            if (row == null || !isShell(row)) continue;
+            mFocus = i;
+            mHeldRowPicked = true;
+            mView.setRows(mRows, mFocus);
+            return;
+        }
+    }
+
+    private void dropExtras() {
+        mExtras = null;
+        mExtrasAsked = false;
+        mExtrasShow++;
     }
 
     /** A line starting with {@code !}: the command it holds, one Enter away. */
@@ -1587,18 +1671,21 @@ public final class TerminalCommandPaletteController
             ? null : mRowEntries.get(mFocus);
         // Rows can change under the selection (apps and contacts load late): it never slides onto
         // the shell's row by itself.
-        if (focused == null || (isShell(focused) && !mShellPicked)) mFocus = firstSelectable();
+        if (focused == null || ((isShell(focused) || mTapOnly.contains(focused)) && !mHeldRowPicked))
+            mFocus = firstSelectable();
     }
 
     /**
      * The row a fresh query focuses. Never the allow row, and the shell's only when the line asked
-     * for the shell: an unmatched search leaves nothing for ⏎ to run.
+     * for the shell: an unmatched search leaves nothing for ⏎ to run. Nor anything when the best
+     * row takes a tap: ⏎ does not fall through to the next one.
      */
     private int firstSelectable() {
         boolean shell = CommandPaletteRanking.Query.parse(mQuery).shell;
         for (int i = 0; i < mRowEntries.size(); i++) {
             CommandPaletteFilter.Entry entry = mRowEntries.get(i);
-            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry))) return i;
+            if (entry != null && !isContactsAllow(entry) && (shell || !isShell(entry)))
+                return mTapOnly.contains(entry) ? -1 : i;
         }
         return -1;
     }
@@ -1625,7 +1712,8 @@ public final class TerminalCommandPaletteController
         int next = CommandPaletteTiles.step(mFocus, forward, selectable, count);
         if (next == mFocus) return;
         mFocus = next;
-        mShellPicked = mRowEntries.get(next) != null && isShell(mRowEntries.get(next));
+        CommandPaletteFilter.Entry picked = mRowEntries.get(next);
+        mHeldRowPicked = picked != null && (isShell(picked) || mTapOnly.contains(picked));
         mView.setRows(mRows, mFocus);
         aimHeight();
         playTick();
@@ -1874,7 +1962,7 @@ public final class TerminalCommandPaletteController
             return;
         }
         mFocus = -1;
-        mShellPicked = false;
+        mHeldRowPicked = false;
         rebuildRows();
     }
 
@@ -2244,13 +2332,20 @@ public final class TerminalCommandPaletteController
      * confirmation drawn by the palette itself was the same sentence twice.
      */
     private void run(@NonNull CommandPaletteFilter.Entry entry) {
-        mStats.recordRun(CommandPaletteActionStats.keyFor(entry));
+        boolean place = CommandPaletteExtras.TOOL_OPEN_SETTING.equals(entry.toolName)
+            || CommandPaletteExtras.TOOL_OPEN_GUIDE.equals(entry.toolName);
+        // A setting or a guide page is no tile, so only the query remembers it.
+        if (!place) mStats.recordRun(CommandPaletteActionStats.keyFor(entry));
         rememberPick();
         playTick();
         // The drawer's card is up over the keyboard from its first frame; a reversed sprout would
         // shrink the palette down across the keys under it (CommandPaletteShape.dismissesInPlace).
         collapse();
         if (CommandPaletteShape.dismissesInPlace(entry.toolName)) dismissImmediately();
+        if (place) {
+            openPlace(entry);
+            return;
+        }
         // The place's own rows (Home's, the windows') need the place, which the dispatcher does not
         // reach.
         if (CommandPalettePlaceRows.runHostRow(entry, mTrmxHost)) return;
@@ -2264,6 +2359,24 @@ public final class TerminalCommandPaletteController
                 mUiContext.getString(R.string.palette_action_failed, entry.title));
             Logger.logWarn(LOG_TAG, "Palette action " + entry.toolName + " failed: " + message);
             AppNotice.show(mUiContext, message, false);
+        }
+    }
+
+    /** A settings row opens its setting, a guide row its section on the Help screen. */
+    private void openPlace(@NonNull CommandPaletteFilter.Entry entry) {
+        String target = entry.arguments == null ? ""
+            : entry.arguments.optString(CommandPaletteExtras.ARG_TARGET, "");
+        Intent intent = CommandPaletteExtras.TOOL_OPEN_GUIDE.equals(entry.toolName)
+            ? mSources.guideIntent(mUiContext, target)
+            : mSources.settingIntent(mUiContext, target);
+        if (intent == null) return;
+        try {
+            mPaletteHost.startActivity(intent);
+        } catch (RuntimeException e) {
+            // The home screen: a page that cannot open must not crash it.
+            Logger.logStackTraceWithMessage(LOG_TAG, "Palette could not open " + target, e);
+            AppNotice.show(mUiContext,
+                mUiContext.getString(R.string.palette_action_failed, entry.title), false);
         }
     }
 

@@ -21,7 +21,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** The Voice input page's Cleanup model list and the "Runs on" segments it offers. */
+/** The Dictation page's Model list for tidy dictation and the "Runs on" segments it offers. */
 public class VoiceCleanupChoicesTest {
     private static final long GIB = 1024L * 1024L * 1024L;
     private static final String E2B = TaiModelRegistry.MODEL_GEMMA_4_E2B_IT;

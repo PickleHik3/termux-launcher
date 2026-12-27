@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The chevron promises a screen: a row that is off opens nothing, so it shows none. -->
+<!-- The chevron promises a screen: a row that is off opens nothing, so it shows none.
+     Use it with android:tintMode="src_in": an image's default mode draws a clear tint as no tint. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_enabled="false" android:color="@android:color/transparent" />
     <item android:color="?attr/colorOnSurfaceVariant" />

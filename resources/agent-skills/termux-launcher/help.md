@@ -27,7 +27,8 @@ behaviour: how things look and where they sit is changed in edit mode (`docs/Edi
 - `docs/Nix_Getting_Started.md` — I installed the Nix edition and have never used Nix: what to type in the first hour, what is normal.
 - `docs/Nix_Package_Management.md` — How do I install packages on the Nix edition instead of `pkg install`.
 - `docs/Nix_Fork_Differences.md` — How does the Nix edition differ from upstream nix-on-droid.
-- `docs/VAJ_To_Nix_Migration.md` — The VAJ edition is going away: how do I move to the Nix edition.
+- `docs/Moving_To_Trmx.md` — The Nix and VAJ editions retire with 2.0: how do I move to the Trmx edition with my settings, files and programs.
+- `docs/VAJ_To_Nix_Migration.md` — Old link; points to Moving to the Trmx edition.
 - `docs/Developer_Docs.md` — Internals beyond the beginner guide: project shape, launcherctl internals and security, AI runtime notes, model import, Material colours, Shizuku and rish.
 
 ## Home screen, dock, widgets and look

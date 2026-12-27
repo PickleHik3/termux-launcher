@@ -1242,9 +1242,10 @@ final class TilingTabStrip {
         boolean lit = pillLit();
         int fill;
         // On plastic the pill is the set's lamp: on in the pane that has the keyboard.
-        if (mCase != null) fill = lit || mFocused ? mCase.lit : mCase.unlit;
+        boolean lamp = mCase != null && (lit || mFocused);
+        if (mCase != null) fill = lamp ? mCase.lit : mCase.unlit;
         else fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingPill(mHue, mFocused, mAccent, mInk);
-        PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lit, mPillSpec, mDensity, mFill);
+        PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lamp ? mCase.litRim : 0, lit, mPillSpec, mDensity, mFill);
     }
 
     // ---- a carried tab over this bar ---------------------------------------------------------------

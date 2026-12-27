@@ -88,7 +88,7 @@ public class AssistantHelpTurnTest {
     @Test
     public void excerptsCarryTheBestSectionsThatFitAndNothingWithoutAMatch() {
         String excerpts = help.excerpts("how do I add a button to the dock", 1000);
-        assertTrue(excerpts, excerpts.startsWith(AssistantHelpTurn.EXCERPTS_LEAD));
+        assertTrue(excerpts, excerpts.startsWith(AssistantHelpTurn.LOCAL_EXCERPTS_LEAD));
         assertTrue(excerpts, excerpts.contains("The Dock > Items\nHold the Dock for edit mode"));
         assertFalse("a heading without text is left out", excerpts.contains("Sizes"));
         assertNull(help.excerpts("zebra", 1000));

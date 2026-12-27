@@ -70,8 +70,6 @@ public final class AppearanceResetCard {
         background.setCornerRadii(new float[] {radius, radius, radius, radius, 0f, 0f, 0f, 0f});
         sheet.setBackground(background);
         sheet.setElevation(ShapeTokens.elevationPx(context, 3));
-        int side = SetupUi.dp(context, 20);
-        sheet.setPadding(side, SetupUi.dp(context, 16), side, SetupUi.dp(context, 16));
         SetupUi.header(sheet, R.string.appearance_reset_card_title, R.string.appearance_reset_card_line);
 
         LinearLayout footer = new LinearLayout(context);
@@ -97,11 +95,6 @@ public final class AppearanceResetCard {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM);
         scrim.addView(sheet, sheetParams);
-        scrim.setOnApplyWindowInsetsListener((v, insets) -> {
-            sheet.setPadding(side, SetupUi.dp(context, 16), side,
-                SetupUi.dp(context, 16) + insets.getSystemWindowInsetBottom());
-            return insets;
-        });
 
         dismiss.setOnClickListener(v -> {
             AppearanceReset.settleCard(prefs.getSharedPreferences());
@@ -114,9 +107,7 @@ public final class AppearanceResetCard {
             openEditor.run();
             if (onSettled != null) onSettled.run();
         });
-        content.addView(scrim, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        scrim.requestApplyInsets();
+        SetupUi.showSheet(content, scrim, sheet, SetupUi.dp(context, 20), SetupUi.dp(context, 16));
         return true;
     }
 }

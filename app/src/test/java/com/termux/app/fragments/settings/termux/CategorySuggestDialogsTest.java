@@ -22,6 +22,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
 import java.util.Arrays;
+import java.util.Collections;
 
 /** The suggestions under review belong to the flow, not to the page a rotation replaces. */
 @RunWith(RobolectricTestRunner.class)
@@ -31,7 +32,7 @@ public class CategorySuggestDialogsTest {
     @Test public void aRotationKeepsTheReviewAndItsTicks_leavingThePageEndsIt() {
         Activity portrait = page();
         CategorySuggestDialogs.attach(portrait);
-        CategorySuggestDialogs.showReview(AppDrawerCategoryList.defaults(),
+        CategorySuggestDialogs.showReview(AppDrawerCategoryList.defaults(), Collections.emptyList(),
             Arrays.asList(Change.add("Audio", null, null), Change.rename("games", "Play")));
         AlertDialog before = shown();
         before.getListView().performItemClick(null, 1, 1);

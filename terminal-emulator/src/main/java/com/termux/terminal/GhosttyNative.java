@@ -233,6 +233,9 @@ final class GhosttyNative {
     /** 259 colours, 0xRRGGBB: the palette, then foreground, background and cursor. */
     static native void nativeSetColors(long handle, int[] colors);
 
+    /** The cursor shape ({@code CURSOR_*}) that {@code CSI 0 q} and a reset bring back. */
+    static native void nativeSetDefaultCursorStyle(long handle, int style);
+
     /** Parse {@code length} bytes from {@code offset} in one go. */
     static native void nativeWrite(long handle, byte[] data, int offset, int length);
 

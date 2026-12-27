@@ -25,6 +25,8 @@
     <string name="setting_scrollback_name">Scrollback</string>
     <string name="setting_scrollback_line">How many lines a terminal keeps for scrolling back.</string>
     <string name="setting_bell_line">What a terminal does when a program rings its bell.</string>
+    <string name="setting_cursor_commands_name">Command status on the cursor</string>
+    <string name="setting_cursor_commands_line">Shows when a command runs, finishes or fails. Bash and zsh need one line from the guide first.</string>
     <string name="setting_terminal_core_name">Terminal core</string>
     <string name="setting_terminal_core_line">Which engine new terminals run on.</string>
     <string name="setting_display_server_line">Whether Linux apps open on X11 or on Wayland, each app in its own window.</string>

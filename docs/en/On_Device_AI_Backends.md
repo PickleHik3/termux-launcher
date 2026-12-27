@@ -157,7 +157,7 @@ embeddings, tools, or other requests.
 `_source_context_window`. Without a setting the window is 4096 tokens on phones with 8 GB of RAM or
 more and 2048 on 6 GB or less, on every backend and whatever window the catalog or an imported
 package states, and never above the model's own limit. The **Context window** setting (global
-under **Settings → AI features → On-device AI → Advanced → Parameters**, or per model in the model's own
+under **Settings → AI features → Advanced → Parameters**, or per model in the model's own
 **Parameters**) goes above it, up to 4096 on 8 GB and under, 8192 on 10 to 12 GB and 16384 from
 16 GB. The same value sizes the LiteRT-LM engine budget and MNN's `max_all_tokens`, gates the
 automatic-tool compatibility rule, and is what `/v1/models` advertises, so a client can trust it.
@@ -536,7 +536,7 @@ Supported models:
 Not supported yet: Wan video and Stable Diffusion 3.5 (the 3.6.1 build does not wire them into the model
 type the bridge uses).
 
-**Importing.** The Model centre imports an image package like any model: paste a Hugging Face repository link
+**Importing.** The Local model page imports an image package like any model: paste a Hugging Face repository link
 (for example `https://huggingface.co/taobao-mnn/stable-diffusion-v1-5-mnn-opencl` or
 `https://huggingface.co/taobao-mnn/MNN-Sana-Edit-V2`), or pick the package folder from the link bar's overflow
 menu, or run `tai import <folder or any file in it> [model-id]`. The importer recognises the package by its
@@ -600,7 +600,7 @@ crash is isolated from the launcher, and On-device AI records fallback guidance 
 attempt.
 
 The active model normally unloads after 10 minutes without use. Change the idle timeout in
-On-device AI settings or use `tai keep-warm` when a client needs it available longer. After a job that keeps no model
+Settings › AI features › Advanced or use `tai keep-warm` when a client needs it available longer. After a job that keeps no model
 loaded, such as making a Layered photo, the AI process leaves after a few minutes.
 
 ## Endpoint Behavior For Unsupported Modalities
@@ -663,7 +663,7 @@ curl -sS -H "Authorization: Bearer $token" \
 ## References
 <!-- asked: How do I find the full API reference? | Link to MNN documentation is broken | full API reference -->
 
-- [On-device AI](On_Device_AI.md) — settings, model centre, `tai` CLI
+- [On-device AI](On_Device_AI.md) — settings, online and local models, `tai` CLI
 - [LauncherCtl API](LauncherCtl_API.md) — full HTTP route tables
 - [LiteRT-LM Android documentation](https://developers.google.com/edge/litert-lm/android)
 - [Google AI Edge Gallery](https://github.com/google-ai-edge/gallery)

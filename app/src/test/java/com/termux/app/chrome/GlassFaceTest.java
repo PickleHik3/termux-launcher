@@ -132,6 +132,23 @@ public class GlassFaceTest {
         assertTrue("the picture is still told", rest.contains("uniform float2 uFrameOffset;"));
     }
 
+    /**
+     * A constant 0 has no direction: Android 13's compiler folds {@code normalize} of one to a
+     * division by zero and refuses the whole program, and the glass is drawn plain.
+     */
+    @Test
+    public void theRestProgramTakesNoDirectionOfAConstantZero() {
+        String rest = GlassRefraction.restAgsl(GlassRefraction.AGSL);
+        java.util.regex.Matcher zero = Pattern
+            .compile("const float\\d (\\w+) = float\\d\\(0\\.0(?:, 0\\.0|\\))").matcher(rest);
+        int seen = 0;
+        while (zero.find()) {
+            seen++;
+            assertFalse(zero.group(1), rest.contains("normalize(" + zero.group(1)));
+        }
+        assertTrue("the constants are still written this way", seen > 0);
+    }
+
     @Test
     public void onlyASlabWithNothingOnItIsAtRest() {
         assertTrue(pane(20f).atRest());

@@ -121,4 +121,23 @@ public class DockItemFormTest {
         assertTrue(DockItemForm.listsNotes(60f, 1));
         assertTrue(DockItemForm.listsNotes(150f, 2));
     }
+
+    @Test public void nowPlayingWithItsScrollingTitleStandsInAReadingsHeight() {
+        com.termux.app.controlbar.dock.MediaLook title = com.termux.app.controlbar.dock.MediaLook.ADDED;
+        for (float width : new float[] {40f, 110f, 330f}) {
+            assertEquals(Form.MEDIA_TITLE, DockItemForm.of(DockBlock.MEDIA, width, 1, title));
+        }
+        assertEquals("two lines tall it is as it was", Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 190f, 2, title));
+        com.termux.app.controlbar.dock.DockItem item =
+            com.termux.app.controlbar.dock.DockItem.added(DockBlock.MEDIA, 0, 840);
+        assertEquals("what is placed from now on scrolls", title, item.media());
+        com.termux.app.controlbar.dock.DockItem clock = com.termux.app.controlbar.dock.DockItem.block(DockBlock.CLOCK, 840, 420);
+        assertEquals("no taller than the readings beside it", topDp(clock), topDp(clock, item), 0f);
+        assertTrue(topDp(clock, item.withMedia(com.termux.app.controlbar.dock.MediaLook.BUTTONS)) > topDp(clock));
+    }
+
+    private static float topDp(com.termux.app.controlbar.dock.DockItem... items) {
+        return StatusPlacement.topBarDp(java.util.Collections.singletonList(com.termux.app.controlbar.dock.DockRow.of(
+            com.termux.app.controlbar.dock.DockRow.Show.TOP, false, java.util.Arrays.asList(items))));
+    }
 }

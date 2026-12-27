@@ -86,10 +86,6 @@
     <string name="leader_not_a_key">« %1$s » n’est pas une touche utilisable dans un Leader.</string>
     <string name="termux_ai_status_kept_warm">Gardé prêt pendant %1$s</string>
     <string name="termux_ai_status_unloads_in">Déchargement dans %1$s</string>
-    <string name="trmx_free_assistant_note_groq">Rapide, avec quelques centaines de requêtes par jour.</string>
-    <string name="trmx_free_assistant_note_openrouter">Environ 50 requêtes gratuites par jour.</string>
-    <string name="trmx_free_assistant_note_nvidia">Des modèles puissants. L’inscription demande un numéro de téléphone accepté.</string>
-    <string name="trmx_free_assistant_note_google">Google peut lire ce que vous envoyez et s’en servir pour améliorer ses produits. Non autorisé dans l’UE, au Royaume-Uni ni en Suisse.</string>
     <string name="file_receiver_error_content">Impossible de traiter le contenu partagé :\n\n%1$s</string>
     <string name="file_receiver_error_name">Le nom du fichier est vide</string>
     <string name="file_receiver_error_folder">Impossible de créer le dossier %1$s</string>

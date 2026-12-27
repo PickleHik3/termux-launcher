@@ -154,9 +154,9 @@
     <string name="dock_refusal_not_saved">Não foi possível salvar o Dock. Nada mudou.</string>
     <string name="dock_refusal_nothing_to_undo">Não há nada para desfazer.</string>
     <string name="dock_refusal_block_twice">Esse bloco apareceria duas vezes ao mesmo tempo. Deixe-o em uma linha só.</string>
-    <string name="dock_refusal_top_row">A linha superior tem uma linha em uma página.</string>
+    <string name="dock_refusal_top_row">A barra superior tem até três linhas em uma página.</string>
     <string name="dock_refusal_top_one_page">A linha superior mostra uma página.</string>
-    <string name="dock_refusal_too_big_for_top">Só uma linha de altura única, em uma página, cabe no topo.</string>
+    <string name="dock_refusal_too_big_for_top">Só cabem no topo até três linhas em uma página.</string>
     <string name="dock_refusal_button_twice">Esse botão já está no Dock.</string>
     <string name="dock_things_row">Linha %1$d</string>
     <string name="dock_things_layout">Layout de %1$s</string>
@@ -170,6 +170,12 @@
     <string name="dock_frequent_show_again">Mostrar %s novamente</string>
     <string name="dock_frequent_menu">Menu do app</string>
     <string name="dock_frequent_hidden_notice">%s oculto dos apps frequentes</string>
+    <string name="dock_media_title">Título rolante</string>
+    <string name="dock_media_buttons">Botões</string>
+    <string name="dock_media_bars">Barras no ritmo</string>
+    <string name="dock_media_bars_note">Acompanham a música atrás do título. Precisam da permissão do microfone.</string>
+    <string name="dock_media_hides">Ocultar quando nada toca</string>
+    <string name="dock_media_hides_note">O item ao lado ocupa o espaço.</string>
     <string name="dock_apps_reflection">Reflexo</string>
     <string name="dock_apps_background">Fundo</string>
     <string name="dock_editor_wider">Alargar</string>
@@ -186,6 +192,7 @@
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Barra superior</string>
+    <string name="dock_board_top_fill">Toque em um item para preencher esta linha</string>
     <string name="dock_card_group_with">Agrupar com</string>
     <string name="dock_card_divider">Divisor</string>
     <string name="dock_card_left">Esquerda</string>

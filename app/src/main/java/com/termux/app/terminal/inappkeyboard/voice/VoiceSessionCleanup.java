@@ -60,7 +60,7 @@ public final class VoiceSessionCleanup {
     /** Main-thread state: the session has said once that it cuts parts at phrases. */
     private boolean loggedUnpunctuated;
 
-    /** @param level the "Cleanup level" setting, for how the parts join */
+    /** @param level the "Level" setting, for how the parts join */
     public VoiceSessionCleanup(@NonNull VoiceTextPolisher polisher, @Nullable String level) {
         this(polisher, level, Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "voice-cleanup")),
             new Handler(Looper.getMainLooper())::post);

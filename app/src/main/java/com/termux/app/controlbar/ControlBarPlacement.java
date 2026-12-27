@@ -423,18 +423,20 @@ public final class ControlBarPlacement {
      */
     public static int statusTopBandPx(boolean statusOnTop, int statusBarPx, int cutoutBottomPx, float barDp,
                                       float density) {
-        return statusTopBandPx(statusOnTop, false, statusBarPx, cutoutBottomPx, barDp, density);
+        return statusTopBandPx(statusOnTop, false, false, statusBarPx, cutoutBottomPx, barDp, density);
     }
 
     /**
      * As {@link #statusTopBandPx(boolean, int, int, float, float)}, for a bar that is {@code docked}:
-     * it stands straight under Android's status bar ({@link TopStatusBar#dockedInsetPx}), no gap above.
+     * it stands straight under Android's status bar ({@link TopStatusBar#dockedInsetPx}), no gap above;
+     * and for one that {@code rises} past the camera in Full screen, either form stands under no cutout.
      */
-    public static int statusTopBandPx(boolean statusOnTop, boolean docked, int statusBarPx, int cutoutBottomPx,
-                                      float barDp, float density) {
+    public static int statusTopBandPx(boolean statusOnTop, boolean docked, boolean rises, int statusBarPx,
+                                      int cutoutBottomPx, float barDp, float density) {
         if (!statusOnTop) return 0;
-        int top = docked ? TopStatusBar.dockedInsetPx(statusBarPx, cutoutBottomPx)
-            : StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density);
+        int cutout = TopBarCamera.cutoutUnderPx(rises, cutoutBottomPx);
+        int top = docked ? TopStatusBar.dockedInsetPx(statusBarPx, cutout, rises, density)
+            : StatusPlacement.topBarTopPx(statusBarPx, cutout, density);
         return top + StatusPlacement.topBarHeightPx(barDp, density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
     }
 

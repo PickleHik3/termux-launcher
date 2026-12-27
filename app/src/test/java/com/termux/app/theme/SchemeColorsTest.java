@@ -4,6 +4,9 @@ import android.app.Application;
 import android.graphics.Color;
 import android.os.Build;
 
+import com.termux.terminal.TerminalColorScheme;
+import com.termux.terminal.TextStyle;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -42,12 +45,25 @@ public class SchemeColorsTest {
         assertNull(SchemeColors.parse("#12345"));
     }
 
-    /** No background and no foreground means no anchor, and guessing one repaints the whole app. */
+    /**
+     * A scheme that names neither background nor foreground (Termux:Styling's Gnometerm, Rydgel and
+     * its Default) leaves the terminal on its own black, white and colours, so the chrome wears those.
+     */
     @Test
-    public void refusesASchemeWithNoAnchor() {
+    public void aSchemeWithNoGroundStandsOnTheTerminalsOwn() {
         Properties props = new Properties();
-        props.setProperty("color4", "#268BD2");
-        assertNull(SchemeColors.from(props));
+        props.setProperty("color1", "#CC0000");
+        SchemeColors scheme = SchemeColors.from(props);
+        TerminalColorScheme terminal = new TerminalColorScheme();
+        terminal.updateWith(props);
+        assertEquals(terminal.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND], scheme.background);
+        assertEquals(terminal.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND], scheme.foreground);
+        assertEquals(terminal.mDefaultColors[TextStyle.COLOR_INDEX_CURSOR], scheme.cursor);
+        for (int i = 0; i < 16; i++) assertEquals("color" + i, terminal.mDefaultColors[i], scheme.ansi(i));
+    }
+
+    @Test
+    public void noFileIsNoScheme() {
         assertNull(SchemeColors.from(null));
     }
 

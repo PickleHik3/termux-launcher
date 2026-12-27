@@ -176,8 +176,13 @@ public abstract class MaterialPreferenceFragment extends PreferenceFragmentCompa
         if (list != null) list.scrollToPosition(0);
     }
 
+    /** Whether a page with three sections or more gets the chip row; a page seen at a glance does not. */
+    protected boolean wantsSectionChips() {
+        return true;
+    }
+
     private void refreshSectionChips() {
-        if (mSectionChipsRow == null) return;
+        if (mSectionChipsRow == null || !wantsSectionChips()) return;
         PreferenceScreen screen = getPreferenceScreen();
         if (screen == null) return;
         List<PreferenceCategory> sections = SettingsSectionChips.visibleSections(screen);
