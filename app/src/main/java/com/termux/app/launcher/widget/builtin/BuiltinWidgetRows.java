@@ -40,7 +40,7 @@ public final class BuiltinWidgetRows {
         ClockWidgetSettings.KEY_SHOW_ALARM, ClockWidgetSettings.KEY_24_HOUR, ClockWidgetSettings.KEY_ZONE1,
         ClockWidgetSettings.KEY_ZONE2, CalendarDesign.KEY_SQUARE, CalendarDesign.KEY_WIDE,
         NotesWidgetView.KEY_PATH, NotesWidgetView.KEY_FILES, TerminalWidgetView.KEY_EFFECT,
-        TerminalWidgetView.KEY_OUTLINE};
+        TerminalWidgetView.KEY_OUTLINE, NotificationsWidgetView.KEY_ICON_PACK};
 
     @NonNull private final CardRows mKit;
     @NonNull private final Widget mWidget;
@@ -101,6 +101,9 @@ public final class BuiltinWidgetRows {
                     if (field.secondKey != null) {
                         rows.addZone(context, group, field.secondKey, R.string.bw_clocks_zone2_label);
                     }
+                    break;
+                case LIST:
+                    rows.addList(context, group, field);
                     break;
                 default:
                     rows.addText(context, group, field);
@@ -173,6 +176,21 @@ public final class BuiltinWidgetRows {
             for (int i = 0; i < chips.size(); i++) {
                 mKit.showChip(chips.get(i), field.options.get(i).value.equals(now));
             }
+        });
+    }
+
+    /** One of a list that may be long: what is picked at the row's end, the list in a dialog. */
+    private void addList(@NonNull Context context, @NonNull LinearLayout group,
+                         @NonNull BuiltinWidgetView.ConfigField field) {
+        TextView value = mKit.valueDoor(context, group, field.label, view ->
+            BuiltinWidgetConfigSheet.pick(context, field, value(field), picked -> mWidget.set(field.key, picked)));
+        String[] named = new String[1];
+        mShow.add(() -> {
+            // The rows are read again at every change on the card; the name asks the package manager.
+            String now = value(field);
+            if (now.equals(named[0])) return;
+            named[0] = now;
+            mKit.showValue(value, BuiltinWidgetConfigSheet.nameOf(context, field, now));
         });
     }
 

@@ -34,7 +34,7 @@ public final class SettingsRowGroups {
         SPACER,
         /** An ordinary row: shares its group's container. */
         ROW,
-        /** A row that is a card already (status cards, the search field): stands alone. */
+        /** A row that is a card already, or no card's row (status cards, the search field, chips): stands alone. */
         STANDALONE
     }
 
@@ -105,6 +105,8 @@ public final class SettingsRowGroups {
         R.layout.preference_status_action_card,
         R.layout.preference_settings_search,
         R.layout.preference_process_limit_notice,
+        R.layout.preference_tai_remote_service,
+        R.layout.preference_settings_footnote,
         R.layout.preference_tai_model));
 
     @NonNull

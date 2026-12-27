@@ -10,11 +10,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
+import android.view.ContextThemeWrapper;
 
 import androidx.fragment.app.Fragment;
 
 import com.termux.R;
+import com.termux.app.fragments.settings.trmx.PaletteSettings;
+import com.termux.app.fragments.settings.trmx.TrmxSettingsGroupFragment;
 import com.termux.app.fragments.settings.trmx.TrmxSettingsSearchFragment;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
@@ -70,4 +74,18 @@ public class TrmxSettingsSearchDoorTest {
         assertEquals("scrollback", shown.getArguments().getString(TrmxSettingsSearchFragment.ARG_QUERY));
     }
 
+    @Test
+    public void aPaletteSettingOpensThePageThatHoldsIt() {
+        PaletteSettings.Setting scrollback = null;
+        for (PaletteSettings.Setting setting : PaletteSettings.load(
+                new ContextThemeWrapper(context, R.style.Theme_TermuxApp_DayNight_NoActionBar)))
+            if (setting.identity.equals(SettingDeclarations.TERMINAL_SCROLLBACK.id))
+                scrollback = setting;
+        assertNotNull(scrollback);
+        Fragment shown = openedBy(PaletteSettings.intent(context, scrollback.target));
+        assertTrue(String.valueOf(shown),
+            shown instanceof TrmxSettingsGroupFragment.Workspace);
+        assertEquals(SettingDeclarations.TERMINAL_SCROLLBACK.id,
+            shown.getArguments().getString(SettingsActivity.EXTRA_SCROLL_TO_KEY));
+    }
 }

@@ -86,10 +86,6 @@
     <string name="leader_not_a_key">“%1$s” não é uma tecla que o Leader possa usar.</string>
     <string name="termux_ai_status_kept_warm">Mantido pronto por %1$s</string>
     <string name="termux_ai_status_unloads_in">Descarrega em %1$s</string>
-    <string name="trmx_free_assistant_note_groq">Rápido, com algumas centenas de pedidos por dia.</string>
-    <string name="trmx_free_assistant_note_openrouter">Cerca de 50 pedidos grátis por dia.</string>
-    <string name="trmx_free_assistant_note_nvidia">Modelos fortes. O cadastro exige um número de telefone aceito por eles.</string>
-    <string name="trmx_free_assistant_note_google">O Google pode ler o que você envia e usar para melhorar seus produtos. Não permitido na UE, no Reino Unido nem na Suíça.</string>
     <string name="file_receiver_error_content">Não foi possível abrir o conteúdo compartilhado:\n\n%1$s</string>
     <string name="file_receiver_error_name">O nome do arquivo está vazio</string>
     <string name="file_receiver_error_folder">Não foi possível criar a pasta %1$s</string>

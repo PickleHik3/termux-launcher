@@ -271,6 +271,25 @@ public class CommandPaletteMergedRankingTest {
             candidates, NO_USAGE, NO_USAGE, memory.picksFor("split", NOW)).get(0).title);
     }
 
+    /** One pick of a long-left favourite counts one: it does not bring the old picks back. */
+    @Test
+    public void queryMemory_onePickDoesNotBringAnOldHabitBack() {
+        CommandPaletteFilter.Entry vertical = action("pane.split_vertical", "Split vertically");
+        CommandPaletteFilter.Entry horizontal = action("pane.split_horizontal", "Split horizontally");
+        List<CommandPaletteRanking.Candidate> candidates =
+            CommandPaletteRanking.actionCandidates(Arrays.asList(horizontal, vertical), "split");
+
+        CommandPaletteQueryMemory memory = new CommandPaletteQueryMemory();
+        for (int i = 0; i < 40; i++)
+            memory.record("split", "pane.split_horizontal", NOW - 200 * DAY_MS + i);
+        for (int i = 0; i < 3; i++) memory.record("split", "pane.split_vertical", NOW - 10 + i);
+        memory.record("split", "pane.split_horizontal", NOW);
+        assertEquals("Split vertically", CommandPaletteRanking.rank(
+            candidates, NO_USAGE, NO_USAGE, memory.picksFor("split", NOW)).get(0).title);
+        assertEquals("the fade is stored", memory.picksFor("split", NOW),
+            CommandPaletteQueryMemory.fromJson(memory.toJson()).picksFor("split", NOW));
+    }
+
     @Test
     public void queryMemory_recencyBreaksATie() {
         CommandPaletteFilter.Entry vertical = action("pane.split_vertical", "Split vertically");

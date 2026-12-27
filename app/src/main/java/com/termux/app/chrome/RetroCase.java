@@ -32,6 +32,8 @@ public final class RetroCase {
     @ColorInt public final int litInk;
     @ColorInt public final int litEdge;
     @ColorInt public final int litFoot;
+    /** The dark rim a lamp is set in on light plastic, where its glow alone is nearly the plastic's own; 0 on dark. */
+    @ColorInt public final int litRim;
     /** A lamp that is off. */
     @ColorInt public final int unlit;
     /** The dark line where a screen meets its cabinet. */
@@ -46,7 +48,13 @@ public final class RetroCase {
     private static final int PRINT_DARK = 0xFF1B1C1E;
     private static final int PRINT_LIGHT = 0xFFE9EAEC;
 
-    private RetroCase(@ColorInt int panel, @ColorInt int displayInk, @ColorInt int lit) {
+    /** The lamps' glass: pale and glowing on dark plastic, deeper on light, where pale is washed out. */
+    private static final int AMBER = 0xFFFFB020;
+    private static final int AMBER_ON_LIGHT = 0xFFFF9500;
+    private static final int GREEN = 0xFF6EF08E;
+    private static final int GREEN_ON_LIGHT = 0xFF35D466;
+
+    private RetroCase(@ColorInt int panel, @ColorInt int displayInk, @ColorInt int litOnDark, @ColorInt int litOnLight) {
         bed = panel | 0xFF000000;
         // Whichever print reads better on the plastic.
         light = ColorUtils.calculateContrast(PRINT_DARK, bed) >= ColorUtils.calculateContrast(PRINT_LIGHT, bed);
@@ -57,11 +65,12 @@ public final class RetroCase {
         keyEdge = towardWhite(key, light ? 0.80f : 0.14f);
         keyFoot = towardBlack(key, light ? 0.34f : 0.55f);
         ink = light ? PRINT_DARK : PRINT_LIGHT;
-        this.lit = lit | 0xFF000000;
-        litInk = ColorUtils.calculateContrast(0xFF1A1200, this.lit) >= ColorUtils.calculateContrast(0xFFFFFFFF, this.lit)
+        lit = (light ? litOnLight : litOnDark) | 0xFF000000;
+        litInk = ColorUtils.calculateContrast(0xFF1A1200, lit) >= ColorUtils.calculateContrast(0xFFFFFFFF, lit)
             ? 0xFF1A1200 : 0xFFFFFFFF;
-        litEdge = towardWhite(this.lit, 0.35f);
-        litFoot = towardBlack(this.lit, 0.45f);
+        litEdge = towardWhite(lit, 0.35f);
+        litFoot = towardBlack(lit, 0.45f);
+        litRim = light ? towardBlack(bed, 0.65f) : 0;
         unlit = light ? towardBlack(bed, 0.3f) : keyEdge;
         seam = towardBlack(bed, light ? 0.55f : 0.75f);
         display = 0xFF070B0A;
@@ -78,15 +87,15 @@ public final class RetroCase {
                                @ColorInt int materialPrimary) {
         switch (style) {
             case CRT:
-                return new RetroCase(panel, 0xFF7CF5D8, 0xFFFFB020);
+                return new RetroCase(panel, 0xFF7CF5D8, AMBER, AMBER_ON_LIGHT);
             case CRT_GREEN:
-                return new RetroCase(panel, 0xFF8CF0A4, 0xFF6EF08E);
+                return new RetroCase(panel, 0xFF8CF0A4, GREEN, GREEN_ON_LIGHT);
             case CRT_AMBER:
-                return new RetroCase(panel, 0xFFFFBE5C, 0xFFFFB020);
+                return new RetroCase(panel, 0xFFFFBE5C, AMBER, AMBER_ON_LIGHT);
             case CRT_MATERIAL: {
                 float[] phosphor = PaneRetroStyle.materialPhosphor(materialPrimary);
                 return new RetroCase(panel, android.graphics.Color.rgb(Math.round(255f * phosphor[0]),
-                    Math.round(255f * phosphor[1]), Math.round(255f * phosphor[2])), materialPrimary);
+                    Math.round(255f * phosphor[1]), Math.round(255f * phosphor[2])), materialPrimary, materialPrimary);
             }
             default:
                 return null;

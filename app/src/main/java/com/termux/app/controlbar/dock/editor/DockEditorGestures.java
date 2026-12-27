@@ -577,7 +577,8 @@ public final class DockEditorGestures {
             NewRow place = geometry.newRows.get(i);
             float reach = place.bounds.height() * NEW_ROW_REACH;
             float top = place.bounds.top - reach;
-            if (i == 0) {
+            // The Dock's own first place; the one under the top bar, asked before it, keeps its own reach.
+            if (place.before != DockEdit.UNDER_TOP && (i == 0 || geometry.newRows.get(i - 1).before == DockEdit.UNDER_TOP)) {
                 for (Row row : geometry.rows) if (row.bounds.bottom <= geometry.dock.top) top = row.bounds.bottom;
             }
             if (y < top || y >= place.bounds.bottom + reach || x < geometry.card.left || x >= geometry.card.right) continue;

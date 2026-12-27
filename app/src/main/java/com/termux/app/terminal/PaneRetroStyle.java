@@ -28,8 +28,13 @@ public enum PaneRetroStyle {
 
     /** The phosphor's HCT tone: as bright as Green's and Amber's glow. */
     static final double MATERIAL_PHOSPHOR_TONE = 80d;
-    /** The least chroma the phosphor keeps, so a near-grey theme still reads as a colour. */
+    /** The least chroma the phosphor keeps, so a muted theme still reads as a colour. */
     static final double MATERIAL_PHOSPHOR_MIN_CHROMA = 48d;
+    /**
+     * Below this chroma the primary is a grey, whose hue is only rounding (white itself has 2.9):
+     * the phosphor is a white one, as a black and white television's.
+     */
+    static final double MATERIAL_PHOSPHOR_GREY_CHROMA = 6d;
     /** How strongly the phosphor tints the screen: Green's and Amber's strength. */
     static final float MATERIAL_PHOSPHOR_STRENGTH = 0.85f;
     /** Material 3's baseline primary, the phosphor before any theme was read. */
@@ -97,14 +102,16 @@ public enum PaneRetroStyle {
      * {r, g, b, strength} of the Material CRT's phosphor for {@code primary}: the primary's own hue
      * at HCT tone {@link #MATERIAL_PHOSPHOR_TONE}, with at least
      * {@link #MATERIAL_PHOSPHOR_MIN_CHROMA} of chroma (its own where it has more), at Green's
-     * and Amber's strength. A deep primary (tone 40 on a light theme) and its pale twin (tone 80
-     * on a dark one) glow alike, so the effect does not change with the theme's polarity.
+     * and Amber's strength; white for a grey one ({@link #MATERIAL_PHOSPHOR_GREY_CHROMA}). A deep
+     * primary (tone 40 on a light theme) and its pale twin (tone 80 on a dark one) glow alike, so
+     * the effect does not change with the theme's polarity.
      */
     @NonNull
     public static float[] materialPhosphor(@ColorInt int primary) {
         Hct hct = Hct.fromInt(primary);
-        int argb = Hct.from(hct.getHue(), Math.max(MATERIAL_PHOSPHOR_MIN_CHROMA, hct.getChroma()),
-            MATERIAL_PHOSPHOR_TONE).toInt();
+        double chroma = hct.getChroma() < MATERIAL_PHOSPHOR_GREY_CHROMA ? 0d
+            : Math.max(MATERIAL_PHOSPHOR_MIN_CHROMA, hct.getChroma());
+        int argb = Hct.from(hct.getHue(), chroma, MATERIAL_PHOSPHOR_TONE).toInt();
         return new float[] {((argb >> 16) & 0xFF) / 255f, ((argb >> 8) & 0xFF) / 255f,
             (argb & 0xFF) / 255f, MATERIAL_PHOSPHOR_STRENGTH};
     }

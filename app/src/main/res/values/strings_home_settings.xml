@@ -42,7 +42,6 @@
     <string name="home_layout_locked_refusal">Home is locked. Touch and hold an empty area to unlock it.</string>
     <string name="home_layout_locked_refusal_editing">Home is locked. Unlock it in Settings › Home.</string>
 
-    <string name="tai_chats_category_title">Chats</string>
     <string name="tai_delete_all_chats_title">Delete all chats</string>
     <string name="tai_chats_none">No chats</string>
     <plurals name="tai_chats_on_phone">

@@ -87,6 +87,34 @@ public class ControlBarAzRowTest {
         assertEquals(view.getTranslationY() + view.azItem().top, row.getTop() + row.getTranslationY(), 1f);
     }
 
+    /** The bar keeps its old height until a shrink has ended: its rows stand on its foot, and the letters among them. */
+    @Test public void lettersKeepTheirPlaceOnTheFootWhileTheBarIsStillTaller() {
+        bar.setAzRow(row);
+        com.termux.app.controlbar.dock.DockLayouts shipped =
+            com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true);
+        com.termux.app.controlbar.dock.DockLayoutKind home = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+        List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>(shipped.of(home).rows());
+        rows.add(rows.size() - 1, com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS,
+            true, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
+                com.termux.app.controlbar.dock.DockButton.of(com.termux.app.controlbar.dock.DockAct.key("esc")), 0,
+                com.termux.app.controlbar.dock.DockLayout.UNITS))));
+        bar.setDockLayouts(shipped.with(home, com.termux.app.controlbar.dock.DockLayout.of(rows)));
+        row.setLayoutParams(new android.view.ViewGroup.LayoutParams(0, 0));
+        lay();
+        ControlBarView view = (ControlBarView) bar.view();
+        int foot = view.getHeight() - Math.round(ControlBarPlacement.PAD_DP
+            * activity.getResources().getDisplayMetrics().density);
+        row.layout(0, foot - 5, 40, foot);
+        bar.ride(-3f);
+        float before = row.getTop() + row.getTranslationY();
+        assertEquals(view.getTranslationY() + view.azItem().top, before, 1f);
+
+        bar.setDockLayouts(shipped);
+
+        assertTrue("a row less", view.contentTopPx() > 1f);
+        assertEquals(before, row.getTop() + row.getTranslationY(), 1f);
+    }
+
     /** Measures and lays the bar out as the pane would, so the grid places its cells. */
     private void lay() {
         ControlBarView view = (ControlBarView) bar.view();

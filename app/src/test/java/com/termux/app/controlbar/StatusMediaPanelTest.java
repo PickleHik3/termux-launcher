@@ -174,6 +174,43 @@ public class StatusMediaPanelTest {
         TopPaneFeed.setListenerConnected(false);
     }
 
+    /** The bars take the card's free height, but on a short screen never push the buttons out of sight. */
+    @Test
+    public void theBarsFillTheCardAndTheButtonsStayInSight() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopPaneFeed.setMedia(new TopPaneMediaState("com.music", "Title", "Artist", "Music", null, 0L, 60_000L,
+            true, 0L, 1, "a", true));
+        ReadingCardView card = card(activity, 1f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        lay((View) card.getParent());
+        card.tabAt(4).performClick();
+        for (int height : new int[] {800, 330}) {
+            card.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+            card.layout(0, 0, 400, height);
+            View bars = find(card, MediaBarsView.class);
+            if (height == 800) assertTrue("the bars are " + bars.getHeight(), bars.getHeight() > 1.5f * StatusMediaPanel.BARS_DP);
+            java.util.ArrayList<View> next = new java.util.ArrayList<>();
+            card.findViewsWithText(next, activity.getString(com.termux.R.string.launcher_media_next),
+                View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            android.graphics.Rect at = new android.graphics.Rect(0, 0, next.get(0).getWidth(), next.get(0).getHeight());
+            card.offsetDescendantRectToMyCoords(next.get(0), at);
+            assertTrue("the buttons end at " + at.bottom + " of " + height, at.bottom <= height);
+        }
+        TopPaneFeed.setMedia(null);
+        TopPaneFeed.setListenerConnected(false);
+    }
+
+    private static View find(ViewGroup in, Class<?> kind) {
+        for (int i = 0; i < in.getChildCount(); i++) {
+            View child = in.getChildAt(i);
+            if (kind.isInstance(child)) return child;
+            View found = child instanceof ViewGroup ? find((ViewGroup) child, kind) : null;
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     @Test
     public void mediaTabRowFitsAtMaximumFontScale() {
         assertTabRowFits();

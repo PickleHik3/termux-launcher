@@ -5,6 +5,7 @@
     <string name="bw_signals_notifications_allow">Разрешить доступ к уведомлениям</string>
     <string name="bw_signals_notifications_allow_hint">Здесь будут уведомления</string>
     <string name="bw_signals_notifications_empty">Новых уведомлений нет</string>
+    <string name="bw_signals_notifications_icons_home">Как на главном экране</string>
     <string name="bw_signals_notifications_clear">Очистить</string>
     <string name="bw_signals_notifications_clear_all_description">Удалить все уведомления</string>
     <string name="bw_signals_notifications_open_app">Открыть: %1$s</string>

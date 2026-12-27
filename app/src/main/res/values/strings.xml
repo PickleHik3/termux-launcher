@@ -678,7 +678,6 @@
     <string name="settings_keypress_sound_title">Key sound</string>
     <string name="settings_key_popup_title">Key preview</string>
     <string name="settings_connected_services_header">Connected services</string>
-    <string name="settings_tai_service_title">On-device AI</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
     <string name="settings_service_connect_manage_summary">Connect or manage privileged access.</string>
@@ -863,8 +862,14 @@
     <string name="app_drawer_category_unfinished_body">The sort stopped before it finished.</string>
     <string name="app_drawer_category_unfinished_dismiss">Dismiss</string>
     <string name="app_drawer_category_ai_title">Add an AI category?</string>
-    <string name="app_drawer_category_ai_add">Add</string>
-    <string name="app_drawer_category_ai_decline">No thanks</string>
+    <string name="app_drawer_category_offer_add">Add</string>
+    <string name="app_drawer_category_offer_decline">No thanks</string>
+    <string name="app_drawer_category_add_title">Add %1$s?</string>
+    <string name="app_drawer_category_add_two_title">Add %1$s and %2$s?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d app fits a new category</item>
+        <item quantity="other">%1$d apps fit new categories</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Get categories that fit your apps</string>
     <string name="app_drawer_category_suggest_notice_hint">Tap to see suggestions</string>
     <string name="app_drawer_category_suggest_title">Suggest categories</string>
@@ -911,7 +916,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Stopped after %1$d apps</string>
     <string name="settings_app_drawer_category_sort_stopped">Stopped after %1$d apps. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">Sorting stopped: the model stopped responding. %1$d apps sorted.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">The remote model didn\'t answer.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">The online model didn\'t answer.</string>
     <string name="settings_app_drawer_category_sort_done">Sorted %1$d apps into %2$d categories</string>
     <string name="settings_app_drawer_category_sort_failed">Categorization failed: %1$s</string>
     <string name="folder_capacity_reached">Folder is full</string>
@@ -922,6 +927,8 @@
     <string name="app_drawer_category_productivity">Work &amp; School</string>
     <string name="app_drawer_category_ai">AI</string>
     <string name="app_drawer_category_utilities">Utilities</string>
+    <string name="app_drawer_category_devices_home">Devices &amp; Home</string>
+    <string name="app_drawer_category_personalisation">Personalisation</string>
     <string name="app_drawer_category_games">Games</string>
     <string name="app_drawer_category_entertainment">Media &amp; Entertainment</string>
     <string name="app_drawer_category_shopping_food">Shopping &amp; Food</string>
@@ -1070,6 +1077,7 @@
 
     <string name="action_reset_terminal">Reset</string>
     <string name="msg_terminal_reset">Terminal reset</string>
+    <string name="terminal_shell_never_started">This shell could not start - press Enter to open Bash</string>
     <string name="msg_shell_killed_by_signal">%1$s was killed (signal %2$d). Enter closes it.</string>
     <string name="msg_shell_killed_shell">A shell</string>
     <string name="msg_shell_killed_phantom_hint">Android\'s process limit? Developer options → Disable child process restrictions</string>
@@ -1201,6 +1209,7 @@
     <string name="notice_program_done">%1$s is done</string>
     <string name="notice_program_error">%1$s stopped with an error</string>
     <string name="notice_keyboard_turned_off">Keyboard off. The keyboard key turns it back on.</string>
+    <string name="notice_keyboard_turned_off_mark">Keyboard off. Tap the keyboard mark to bring it back.</string>
     <string name="notice_keyboard_turned_on">Keyboard on</string>
     <string name="shell_notification_channel">Program messages</string>
     <string name="shell_notification_channel_description">Messages a program running in the terminal sends you.</string>
@@ -1508,12 +1517,7 @@
 
         <string name="termux_privileged_access_preferences_title">Shizuku and root</string>
 
-        <string name="termux_ai_preferences_title">On-device AI</string>
-        <string name="termux_ai_zone_runtime_title">Runtime</string>
-        <string name="termux_ai_zone_models_title">Models &amp; voice</string>
         <string name="termux_ai_zone_advanced_title">Advanced</string>
-        <string name="termux_ai_runtime_status_title">Runtime status</string>
-        <string name="termux_ai_runtime_status_summary">Nothing is loaded. Models load when a feature needs them.</string>
         <string name="termux_ai_runtime_logs_title">Logs</string>
         <string name="termux_ai_runtime_logs_copied">Runtime logs copied</string>
         <string name="termux_ai_catalog_backend_all">All</string>
@@ -1521,13 +1525,10 @@
         <string name="termux_ai_catalog_filter_usable">Usable</string>
         <string name="termux_ai_model_primary_action_desc">Model action button</string>
         <string name="termux_ai_huggingface_token_title">Hugging Face token</string>
-        <string name="termux_ai_huggingface_token_summary">Optional. Stored in app-private preferences and used only for Hugging Face model downloads that need authentication.</string>
-        <string name="termux_ai_huggingface_token_set_summary">Token saved. It will be sent as a Bearer token only to Hugging Face download URLs.</string>
         <string name="termux_ai_huggingface_token_dialog_message">Paste a Hugging Face access token after signing in and accepting any model terms. The app sends it only to Hugging Face download URLs.</string>
         <string name="termux_ai_huggingface_token_gated_hint">Gated model? A token alone is not enough — open the model\'s huggingface.co page and accept its terms (tap \"Acknowledge access\") before retrying the download.</string>
         <string name="termux_ai_huggingface_token_permissions_hint">Minimal token scope: a classic \"Read\" token, or a fine-grained token with \"Contents: Read\" on the repo, is enough.</string>
         <string name="termux_ai_huggingface_token_get_action">Get token</string>
-        <string name="termux_ai_huggingface_token_saved">Hugging Face token saved</string>
         <string name="termux_ai_import_link_next">Next</string>
         <string name="termux_ai_import_link_invalid">Paste a link to a model page, like huggingface.co/google/gemma-3-1b-it.</string>
         <!-- Step 2: the app works it out. -->
@@ -1604,12 +1605,12 @@
         <string name="termux_ai_import_cancelled">Cancelled. Nothing was added.</string>
         <!-- Step 5: ready. -->
         <string name="termux_ai_import_ready_title">%1$s is ready</string>
-        <string name="termux_ai_import_ready_message">Try it to see it answer, or make it the model chat uses by default.</string>
+        <string name="termux_ai_import_ready_message">Try it to see it answer, or use it for the Assistant.</string>
         <string name="termux_ai_import_ready_embedding_message">This model turns text into numbers for search. It is used automatically; there is nothing to chat with.</string>
         <string name="termux_ai_import_ready_image_message">This model draws pictures from a description. Use it with the tai image command or from other apps; there is nothing to chat with.</string>
         <string name="termux_ai_import_cap_image_generation">Image generation</string>
         <string name="termux_ai_import_try_action">Try it</string>
-        <string name="termux_ai_import_use_default_action">Use as default</string>
+        <string name="termux_ai_import_use_default_action">Use for Assistant</string>
         <string name="termux_ai_import_done_action">Done</string>
         <string name="termux_ai_import_loading">Loading %1$s… the first time can take a minute.</string>
         <string name="termux_ai_import_asking">Asking it to say hello…</string>
@@ -1640,8 +1641,7 @@
         <string name="termux_ai_import_err_offline">Couldn\'t reach the website. Check the connection and try again.</string>
         <string name="termux_ai_model_loaded">Model load requested</string>
         <string name="termux_ai_model_load_action">Load model</string>
-        <string name="termux_ai_model_active_action">Default</string>
-        <string name="termux_ai_model_active_saved">Default model updated</string>
+        <string name="termux_ai_model_active_saved">The Assistant uses this model now</string>
         <string name="termux_ai_model_tune_action">Parameters</string>
         <string name="termux_ai_model_tune_title">%1$s parameters</string>
         <string name="termux_ai_model_tune_reset_one_action">Use global</string>
@@ -1652,7 +1652,7 @@
         <string name="termux_ai_runtime_action_failed">On-device AI runtime action failed</string>
         <string name="termux_ai_runtime_cancel_requested">Cancel requested</string>
         <string name="termux_ai_runtime_unloaded">Runtime unloaded</string>
-        <string name="termux_ai_model_delete_message">Remove the downloaded or imported On-device AI model entry and any app-private downloaded files for this model.</string>
+        <string name="termux_ai_model_delete_message">Its files are deleted from this phone.</string>
         <string name="termux_ai_model_delete_action">Delete</string>
         <string name="termux_ai_model_delete_action_loaded">Delete (unload first)</string>
         <string name="termux_ai_model_delete_loaded_warning">Unload the model before deleting it.</string>
@@ -1732,10 +1732,7 @@
         <string name="termux_ai_openai_auto_load_summary_on">Load the model a request asks for, after a clean check.</string>
 
         <!-- Model centre (D2): one screen that gets, downloads and manages every model. -->
-        <string name="tai_model_centre_title">Model centre</string>
-        <string name="tai_model_centre_row_summary">%1$d installed</string>
-        <string name="tai_model_centre_row_summary_busy">%1$d installed · %2$d downloading</string>
-        <string name="tai_model_centre_row_summary_paused">%1$d installed · %2$d paused</string>
+        <string name="tai_model_centre_title">Local model</string>
         <string name="tai_centre_link_hint">Paste a Hugging Face link…</string>
         <string name="tai_centre_link_file">File</string>
         <string name="tai_centre_link_add">Add</string>
@@ -1790,11 +1787,10 @@
         <string name="tai_centre_action_more">More actions for %1$s</string>
         <string name="tai_centre_action_delete_for">Delete %1$s</string>
         <string name="tai_centre_pill_in_use">In use</string>
-        <string name="tai_centre_pill_default">Default</string>
         <string name="tai_centre_pill_backend_litert">LiteRT</string>
         <string name="tai_centre_pill_backend_mnn">MNN</string>
         <string name="tai_centre_installed_banner">%1$s installed</string>
-        <string name="tai_centre_use_default">Use as default</string>
+        <string name="tai_centre_use_default">Use for Assistant</string>
         <string name="tai_centre_use_voice">Use for voice</string>
         <string name="tai_centre_now_voice">Dictation now uses %1$s</string>
         <string name="tai_centre_install_queued">%1$s is in line to download</string>
@@ -1902,7 +1898,7 @@
         <!-- Choose -->
         <string name="tai_bench_section_installed">Installed</string>
         <string name="tai_bench_section_downloads">Worth a download</string>
-        <string name="tai_bench_empty_installed">No chat model is installed. Pick one under Worth a download, or get one in the Model centre.</string>
+        <string name="tai_bench_empty_installed">No chat model is installed. Pick one under Worth a download, or get one in Local model.</string>
         <string name="tai_bench_processors_cpu">CPU</string>
         <string name="tai_bench_processors_both">CPU + GPU</string>
         <string name="tai_bench_row_download">download</string>
@@ -2083,7 +2079,7 @@
         <string name="tai_bench_voice_fell_back">GPU unavailable, ran on CPU</string>
         <string name="tai_bench_voice_wrong_text">Wrong text</string>
         <string name="tai_bench_voice_choose_hint">Each model runs on the CPU, and on the GPU where this phone offers it, over three recorded clips (59 s of speech).</string>
-        <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one in the Model centre under Speech.</string>
+        <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one in Local model under Speech.</string>
         <string name="tai_bench_phase_voice">clips</string>
         <string name="tai_bench_voice_result_speed">Speed</string>
         <string name="tai_bench_voice_result_wer">Word errors</string>
@@ -2245,8 +2241,6 @@
                 <string name="termux_app_launcher_notification_access_message">Notification dots use Android notification access to detect which apps currently have clearable notifications. Content is not used for launcher dots.</string>
                 <string name="termux_app_launcher_notification_access_enable">Open settings</string>
                 <string name="termux_app_launcher_notification_access_unavailable">Notification access settings are unavailable on this device.</string>
-                <string name="termux_app_launcher_access_status_on">Allowed</string>
-                <string name="termux_app_launcher_access_status_off">Action needed</string>
                 <string name="termux_app_launcher_notification_access_settings_title">Notification access</string>
                 <string name="termux_app_launcher_permission_settings_unavailable">Permission settings are unavailable on this device.</string>
                 <string name="termux_app_launcher_az_lock_method_off">Off</string>
@@ -2666,9 +2660,9 @@
     <string name="settings_keyboard_voice_engine_on_device">On-device</string>
     <string name="settings_keyboard_voice_language_title">Voice language</string>
     <string name="settings_keyboard_voice_language_auto">Auto-detect</string>
-    <string name="settings_keyboard_voice_polish_title">Clean up dictation</string>
-    <string name="settings_keyboard_voice_polish_summary">Review local corrections before inserting; requires a cleanup model.</string>
-    <string name="settings_keyboard_voice_polish_model_title">Cleanup model</string>
+    <string name="settings_keyboard_voice_polish_title">Tidy dictation</string>
+    <string name="settings_keyboard_voice_polish_summary">Review local corrections before inserting; needs a model.</string>
+    <string name="settings_keyboard_voice_polish_model_title">Model</string>
     <string name="settings_keyboard_voice_polish_level_title">Level</string>
     <string name="settings_keyboard_voice_pause_title">Phrase pause</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Stop after silence</string>
@@ -2680,7 +2674,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Play a sound when listening starts or stops.</string>
     <string name="settings_keyboard_voice_model_title">Speech model</string>
     <string name="speech_model_empty_title">No speech model installed</string>
-    <string name="speech_model_empty_summary">Dictation uses the Android recognizer until you get one in Model centre.</string>
+    <string name="speech_model_empty_summary">Dictation uses the Android recognizer until you get one in Local model.</string>
     <string name="speech_model_in_use">In use</string>
     <string name="speech_model_window_summary">%1$d-second window</string>
     <string name="speech_model_size_label">Size</string>
@@ -2710,7 +2704,6 @@
     <string name="speech_model_accelerator_hint_gpu_model">Built for the GPU: uses less battery and CPU</string>
     <string name="speech_model_get_more_models">Get more models</string>
     <string name="read_aloud_title">Read aloud</string>
-    <string name="read_aloud_summary">The voice and speed for spoken answers</string>
     <string name="speech_model_accelerator_auto">Auto</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>
@@ -2722,7 +2715,8 @@
     <string name="speech_gpu_advice_recommended">Recommended</string>
     <string name="speech_gpu_advice_slower">Slower on this phone</string>
     <string name="speech_output_missing_title">No voice yet</string>
-    <string name="speech_output_missing_summary">Get the voice model in Model centre to hear text read aloud</string>
+    <string name="speech_output_missing_summary">Get the voice model in Local model to hear text read aloud</string>
+    <string name="speech_output_model_title">Voice model</string>
     <string name="speech_output_voice_title">Voice</string>
     <string name="speech_output_speed_title">Speed</string>
     <string name="speech_output_speed_summary">%1$s× · how fast the voice reads</string>
@@ -2887,7 +2881,7 @@
 
     <!-- Settings: About & help, open the Getting around card -->
     <string name="open_guide_title">Getting around</string>
-    <string name="open_guide_summary">Short demos of moving about Trmx.</string>
+    <string name="open_guide_summary">Guided practice, and how to move about Trmx.</string>
 
     <string name="termux_ai_import_profile">Model format settings</string>
     <string name="termux_ai_import_profile_help">Use the settings supplied with this model file. Leave unknown values empty.</string>
@@ -3072,7 +3066,7 @@
     <string name="help_topic_keyboard_action">Tap a terminal to bring the keyboard up; tap its handle to put it away.</string>
     <string name="help_topic_keyboard_step1">Choose which keyboard opens in Settings, Keyboard &amp; input, Keyboard.</string>
     <string name="help_topic_keyboard_step2">Run Keyboard on/off from the command palette to keep it shut until you turn it back on.</string>
-    <string name="help_topic_keyboard_back">Pull up the edge that peeks at the bottom of the screen to bring it back.</string>
+    <string name="help_topic_keyboard_back">Tap the keyboard mark at the bottom of the screen to bring it back.</string>
     <string name="help_topic_keyboard_aliases">keyboard, show keyboard, hide keyboard, keyboard on off, input method, typing</string>
     <string name="help_topic_keys_step1">A key can send a key, arm Ctrl or Alt, type text or run an action.</string>
     <string name="help_topic_keys_step2">Hold a key to repeat it, or to lock Ctrl or Alt.</string>
@@ -3143,10 +3137,10 @@
     <!-- Help centre: the keyboard swipe, voice, clipboard, tools, GUI apps. -->
     <string name="help_topic_kswipe_title">Keyboard handle</string>
     <string name="help_topic_kswipe_summary">Put the keyboard away and bring it back with one move.</string>
-    <string name="help_topic_kswipe_action">Tap or drag the handle at the keyboard\'s top to put it away; tap or pull up the edge that peeks to bring it back.</string>
-    <string name="help_topic_kswipe_step1">The handle and the peeking edge are on Workspaces.</string>
-    <string name="help_topic_kswipe_back">Pull the peeking edge up again to bring the keyboard back.</string>
-    <string name="help_topic_kswipe_aliases">keyboard handle, handle, peek, hide keyboard, show keyboard, put away keyboard, bring back keyboard, open keyboard, close keyboard, swipe</string>
+    <string name="help_topic_kswipe_action">Tap or drag the handle at the keyboard\'s top to put it away; tap the keyboard mark at the bottom of the screen to bring it back.</string>
+    <string name="help_topic_kswipe_step1">The handle and the keyboard mark are on Workspaces.</string>
+    <string name="help_topic_kswipe_back">Tap the keyboard mark to bring the keyboard back.</string>
+    <string name="help_topic_kswipe_aliases">keyboard handle, handle, keyboard mark, peek, hide keyboard, show keyboard, put away keyboard, bring back keyboard, open keyboard, close keyboard, swipe</string>
     <string name="help_topic_voice_title">Dictation</string>
     <string name="help_topic_voice_summary">Dictate instead of typing; your speech is turned into text on the phone.</string>
     <string name="help_topic_voice_action">Swipe up on Enter, or tap Dictation on the Dock, and speak.</string>
@@ -3167,9 +3161,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, store, install, binaries, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">On-device AI</string>
     <string name="help_topic_ai_summary">Models run on the phone, and programs in the terminal reach them like any OpenAI-compatible service.</string>
-    <string name="help_topic_ai_action">Open Settings, AI features, On-device AI, to download a model and load it.</string>
+    <string name="help_topic_ai_action">Open Settings, AI features, Local model, to download a model and load it.</string>
     <string name="help_topic_ai_step1">Run tai in a terminal to talk to the model that is loaded.</string>
-    <string name="help_topic_ai_step2">The Model centre lists what is downloaded and what is loaded.</string>
+    <string name="help_topic_ai_step2">Local model lists what is downloaded and what is loaded.</string>
     <string name="help_topic_ai_aliases">ai, on-device ai, model, llm, tai, local, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">GUI apps</string>
     <string name="help_topic_gui_apps_summary">Graphical apps from the termux-x11 repository open in the display window.</string>
@@ -3182,8 +3176,8 @@
     <!-- Help centre: Something missing? Each one names a symptom in the user's words. -->
     <string name="help_fix_keyboard_title">I cannot type</string>
     <string name="help_fix_keyboard_summary">The keyboard may be put away or switched off, or another keyboard may be set to open.</string>
-    <string name="help_fix_keyboard_action">Tap the keyboard\'s peek edge at the bottom of the screen. If the wrong keyboard opens, check Settings, Keyboard &amp; input, Keyboard.</string>
-    <string name="help_fix_keyboard_aliases">can\'t type, cannot type, no keyboard, keyboard missing, keyboard handle, peek, typing</string>
+    <string name="help_fix_keyboard_action">Tap the keyboard mark at the bottom of the screen. If the wrong keyboard opens, check Settings, Keyboard &amp; input, Keyboard.</string>
+    <string name="help_fix_keyboard_aliases">can\'t type, cannot type, no keyboard, keyboard missing, keyboard handle, keyboard mark, peek, typing</string>
     <string name="help_fix_dock_title">The Dock is missing something</string>
     <string name="help_fix_dock_summary">A Dock row may show only with the keyboard down or while typing, or the item may have been removed.</string>
     <string name="help_fix_dock_action">Open edit mode, tap the Dock, then Edit Dock; check the row, or tap Reset this Dock.</string>
@@ -3269,7 +3263,7 @@
     <string name="help_term_editors_title">Edit mode</string>
     <string name="help_term_editors_definition">Touch and hold an empty area of Home and tap Edit, then tap what you want to change.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>
-    <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; pull up the edge that peeks to bring it back.</string>
+    <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to hide it; tap the keyboard mark at the bottom of the screen to show it.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">How the glass reads: Clear, Frosted, Tinted, Solid, Prism, or your own Custom.</string>
     <string name="help_term_style_title">Docked or Floating</string>

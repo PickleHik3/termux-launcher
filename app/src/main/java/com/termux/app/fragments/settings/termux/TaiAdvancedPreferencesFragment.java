@@ -88,6 +88,11 @@ public class TaiAdvancedPreferencesFragment extends MaterialPreferenceFragment {
         TaiOverridesPreference overrides = findPreference("tai_runtime_overrides");
         if (overrides != null) overrides.setOnOverrideClickListener(index -> showOverrideDialog(context, index));
         configureMemoryLimits(context);
+        Preference logs = findPreference("tai_runtime_logs");
+        if (logs != null) logs.setOnPreferenceClickListener(preference -> {
+            TaiRuntimeLogs.show(context, worker, this::isAdded);
+            return true;
+        });
         Preference diagnostics = findPreference("tai_share_diagnostics");
         if (diagnostics != null) {
             diagnostics.setOnPreferenceClickListener(preference -> {

@@ -88,10 +88,6 @@
     <string name="leader_not_a_key">Клавишу «%1$s» нельзя использовать в Leader.</string>
     <string name="termux_ai_status_kept_warm">Наготове ещё %1$s</string>
     <string name="termux_ai_status_unloads_in">Выгрузка через %1$s</string>
-    <string name="trmx_free_assistant_note_groq">Быстро, несколько сотен запросов в день.</string>
-    <string name="trmx_free_assistant_note_openrouter">Около 50 бесплатных запросов в день.</string>
-    <string name="trmx_free_assistant_note_nvidia">Сильные модели. Для регистрации нужен подходящий номер телефона.</string>
-    <string name="trmx_free_assistant_note_google">Google может читать то, что вы отправляете, и использовать это для улучшения своих продуктов. Запрещено в ЕС, Великобритании и Швейцарии.</string>
     <string name="file_receiver_error_content">Не удалось обработать полученные данные:\n\n%1$s</string>
     <string name="file_receiver_error_name">Имя файла пустое</string>
     <string name="file_receiver_error_folder">Не удалось создать папку %1$s</string>

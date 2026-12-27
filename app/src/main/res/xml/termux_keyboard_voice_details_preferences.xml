@@ -25,7 +25,7 @@
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="@string/settings_voice_details_header">
+    <PreferenceCategory app:title="@string/tai_fn_name_tidy_dictation">
         <Preference
             app:key="keyboard_voice_details_cleanup"
             app:persistent="false"

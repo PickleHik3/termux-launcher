@@ -44,6 +44,9 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalLinks;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.UrlDetector;
+import com.termux.app.ReducedMotion;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
+import com.termux.view.CursorAnimation;
 import com.termux.view.TerminalView;
 import com.termux.app.terminal.inappkeyboard.EditKeyPolicy;
 import com.termux.app.terminal.inappkeyboard.FieldKeys;
@@ -82,7 +85,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     private boolean mShowSoftKeyboardWithDelayOnce;
 
-    private boolean mTerminalCursorBlinkerStateAlreadySet;
+    /** The pane whose cursor blinks: the focused one, once it shows a terminal. */
+    @Nullable private TerminalView mBlinkingPane;
 
     private List<KeyboardShortcut> mSessionShortcuts;
 
@@ -216,15 +220,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         applyUrlUnderlinePolicy(mHost.focusedView());
         applyPaddingFillPolicy(mHost.focusedView());
         applyGlobalFontSize();
-        mTerminalCursorBlinkerStateAlreadySet = false;
-        if (mHost.focusedView().mEmulator != null) {
-            // Start terminal cursor blinking if enabled
-            // If emulator is already set, then start blinker now, otherwise wait for onEmulatorSet()
-            // event to start it. This is needed since onEmulatorSet() may not be called after
-            // TermuxActivity is started after device display timeout with double tap and not power button.
-            setTerminalCursorBlinkerState(true);
-            mTerminalCursorBlinkerStateAlreadySet = true;
-        }
+        // If emulator is already set, then start blinker now, otherwise wait for onEmulatorSet()
+        // event to start it. This is needed since onEmulatorSet() may not be called after
+        // TermuxActivity is started after device display timeout with double tap and not power button.
+        setTerminalCursorBlinkerState(true);
     }
 
     /**
@@ -274,16 +273,18 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     @Override
     public void onEmulatorSet() {
         mHost.onPaneResized();
-        if (!mTerminalCursorBlinkerStateAlreadySet) {
-            // Start terminal cursor blinking if enabled
-            // We need to wait for the first session to be attached that's set in
-            // TermuxActivity.onServiceConnected() and then the multiple calls to TerminalView.updateSize()
-            // where the final one eventually sets the mEmulator when width/height is not 0. Otherwise
-            // blinker will not start again if TermuxActivity is started again after exiting it with
-            // double back press. Check TerminalView.setTerminalCursorBlinkerState().
-            setTerminalCursorBlinkerState(true);
-            mTerminalCursorBlinkerStateAlreadySet = true;
-        }
+        // We need to wait for the first session to be attached that's set in
+        // TermuxActivity.onServiceConnected() and then the multiple calls to TerminalView.updateSize()
+        // where the final one eventually sets the mEmulator when width/height is not 0. Otherwise
+        // blinker will not start again if TermuxActivity is started again after exiting it with
+        // double back press. Check TerminalView.setTerminalCursorBlinkerState().
+        onFocusedPaneChanged();
+    }
+
+    /** The focus went to another pane: its cursor blinks, and the one left stops drawing a hidden one. */
+    public void onFocusedPaneChanged() {
+        TerminalView pane = mHost.focusedView();
+        if (mBlinkingPane != pane || !pane.hasCursorBlinker()) setTerminalCursorBlinkerState(true);
     }
 
     @Override
@@ -1364,7 +1365,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Off tells how to get it back, which takes a notice's time to read.
         if (off) {
             AppNotice.show(mContext, R.drawable.ic_rl_keyboard,
-                mContext.getString(R.string.notice_keyboard_turned_off), false);
+                mContext.getString(isInAppKeyboardEnabled() && mHost.keyboardHandleShown()
+                    ? R.string.notice_keyboard_turned_off_mark : R.string.notice_keyboard_turned_off), false);
         } else {
             AppNotice.readout(mContext, R.drawable.ic_rl_keyboard,
                 mContext.getString(R.string.notice_keyboard_turned_on));
@@ -1412,16 +1414,27 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     public void setTerminalCursorBlinkerState(boolean start) {
-        if (start) {
-            // If set/update the cursor blinking rate is successful, then enable cursor blinker
-            if (mHost.focusedView().setTerminalCursorBlinkerRate(mHost.properties().getTerminalCursorBlinkRate()))
-                mHost.focusedView().setTerminalCursorBlinkerState(true, true);
-            else
-                Logger.logError(LOG_TAG, "Failed to start cursor blinker");
-        } else {
-            // Disable cursor blinker
-            mHost.focusedView().setTerminalCursorBlinkerState(false, true);
+        TerminalView pane = mHost.focusedView();
+        if (mBlinkingPane != null && mBlinkingPane != pane) mBlinkingPane.setTerminalCursorBlinkerState(false);
+        // Out of sight nothing blinks, whoever asks; onResume() starts it.
+        mBlinkingPane = start && mHost.isVisible() && pane.mEmulator != null ? pane : null;
+        if (mBlinkingPane == null) {
+            pane.setTerminalCursorBlinkerState(false);
+            return;
         }
+        CursorAnimation animation = CursorAnimation.fromId(mHost.properties().getTerminalCursorAnimation());
+        int rate = mHost.properties().getTerminalCursorBlinkRate();
+        // An animation moves with the blink off too; over a character it then blinks at the usual rate.
+        // With the phone's animations turned down it stands still, and says nothing of commands.
+        boolean still = ReducedMotion.isEnabled(mContext);
+        if (animation != null) rate = still ? 0 : rate > 0 ? rate : SettingDeclarations.CURSOR_BLINK_ON_RATE;
+        pane.setCursorAnimation(animation);
+        pane.setCursorShowsCommands(!still && mHost.properties().isTerminalCursorShowingCommands());
+        // If set/update the cursor blinking rate is successful, then enable cursor blinker
+        if (pane.setTerminalCursorBlinkerRate(rate))
+            pane.setTerminalCursorBlinkerState(true);
+        else
+            Logger.logError(LOG_TAG, "Failed to start cursor blinker");
     }
 
     public void shareSessionTranscript() {

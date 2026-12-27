@@ -48,12 +48,12 @@ public class FrequentAppsTest {
             rank(Arrays.asList(mail, maps, pinned, never, clock, fourth), FrequentShow.ALL, pinned.appRef.stableId()));
     }
 
-    @Test public void linuxLeavesOutAndroidAppsAndTheLaunchersOwnEntries() {
+    @Test public void linuxLeavesOutAndroidAppsAndTheLaunchersOwnEntriesAndAllLeavesOutTerminal() {
         LauncherAppEntry gimp = used(X11Apps.ref("gimp"), "GIMP", 1);
         List<LauncherAppEntry> all = Arrays.asList(used(new AppRef("maps", "Main"), "Maps", 9),
-            used(LauncherEntries.terminal(), "Terminal", 9), gimp);
+            used(LauncherEntries.display(), "Display", 5), used(LauncherEntries.terminal(), "Terminal", 50), gimp);
         assertEquals(Collections.singletonList("GIMP"), rank(all, FrequentShow.LINUX));
-        assertEquals(Arrays.asList("Maps", "Terminal", "GIMP"), rank(all, FrequentShow.ALL));
+        assertEquals(Arrays.asList("Maps", "Display", "GIMP"), rank(all, FrequentShow.ALL));
     }
 
     private static List<String> arrange(String shown, String ranked, int room) {

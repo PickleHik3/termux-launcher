@@ -33,10 +33,14 @@ import com.termux.ai.FirstUse;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
+import com.termux.terminal.TerminalSession;
 import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.termux.TaiRemotePreferencesFragment;
+import com.termux.app.launcher.notifications.LauncherNotificationAccess;
+import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.app.assistant.mood.AppMoodEvents;
 import com.termux.app.assistant.mood.MoodEngine;
 import com.termux.app.assistant.mood.MoodRecipes;
@@ -117,6 +121,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantDictation dictation;
     private final AssistantContextWindow window;
     private final AssistantOffersController offers;
+    private final AssistantTerminalStage stage;
+    private final AssistantAway away;
+    private final AssistantSharePicker sharePicker;
+    private final AssistantMissedSource notifications;
+    private final AssistantMissedOffer missedOffer;
+    private final AssistantAppIcons appIcons;
+    /** The answer whose summary needs something the user went to allow; 0 for none. */
+    private long allowsFor;
+    /** The page as last drawn had a command waiting for the user's word. */
+    private boolean askedBefore;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -182,6 +196,28 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
         });
+        stage = new AssistantTerminalStage(chatView.sheet(), new AssistantTerminalWindow(context), bot,
+            AssistantShells.shared(), () -> {
+                chatView.onWindowChanged();
+                // The rows name what the window does not show.
+                scheduleRender();
+            });
+        away = new AssistantAway(context, engine, AssistantShells.shared(), this.faceClock, new AssistantAway.Host() {
+            @Override public android.view.ViewGroup layer() {
+                return com.termux.app.window.WindowLayers.host(page.getRootView()::findViewById, com.termux.app.window.WindowLayer.CHROME);
+            }
+
+            @Override public void stop() { AssistantPageController.this.onStop(); }
+
+            @Override public void open(long chatId) {
+                if (AssistantPageController.this.conversation.openChatId() != chatId) openChat(chatId);
+                AssistantShells.shared().openPage();
+            }
+        });
+        sharePicker = new AssistantSharePicker(page);
+        notifications = new AssistantMissedSource(app);
+        missedOffer = new AssistantMissedOffer(notifications, io, this::offerSummary);
+        appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
@@ -200,15 +236,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (shown) return;
         shown = true;
         stopFaceTail();
+        away.end();
         engine.addListener(engineListener);
         // Watched while away for a held question: taken again, so the state is told afresh and
         // a download that ended meanwhile is noted against the last state the page drew.
         status.removeObserver(this);
         status.addObserver(this);
         updateFace();
+        stage.onShown();
+        AssistantShells.shared().setSharedChanged(this::scheduleRender);
         conversation.attach();
         render();
         offers.onShown();
+        missedOffer.onShown();
+        sumUpOnceAllowed();
     }
 
     @NonNull
@@ -224,11 +265,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void onHidden() {
         if (!shown) return;
         shown = false;
+        stage.onHidden();
+        AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
         engine.removeListener(engineListener);
         screen.setDictating(false);
         updateFace();
-        if (conversation.isGenerating()) startFaceTail();
+        if (conversation.isGenerating()) {
+            startFaceTail();
+            away.start();
+        }
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
@@ -236,6 +282,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
         if (dictation.isActive()) dictation.cancel();
         if (sheet != null) sheet.dismiss();
+        sharePicker.dismiss();
+        missedOffer.onHidden();
+        appIcons.clear();
         conversation.detach();
     }
 
@@ -243,6 +292,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void releaseFace() {
         status.removeObserver(this);
         stopFaceTail();
+        away.end();
         bot.release();
     }
 
@@ -256,6 +306,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The window regained focus: a permission dialog this page raised may have been answered. */
     void onWindowFocusGained() {
+        sumUpOnceAllowed();
         if (!micRequestPending) return;
         micRequestPending = false;
         composerNotice = null;
@@ -317,17 +368,28 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
             && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
             && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
+        // The window first: a row says what it does not show.
+        stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
+        rc.job = snap.job;
+        rc.missed = snap.missed;
+        rc.asksElsewhere = snap.askingChatId > 0;
+        rc.terminalInView = stage.shows(snap.generatingId);
+        rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
+        rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
+        rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
-        boolean follow = forceFollow || chatView.atBottom();
+        boolean follow = forceFollow || chatView.followsEnd();
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());
         screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
-        if (follow) chatView.thread().post(chatView::scrollToEnd);
+        if (follow) chatView.thread().post(chatView::followEnd);
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(snap.generatingHere);
+        renderShares();
+        makeRoomToAnswer(snap);
         updateChip();
         updateNotice();
         updateAnswerStatus(snap);
@@ -336,12 +398,130 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (snap.staleStreaming() && !renderScheduled) conversation.reload();
     }
 
+    /** A command waits for the user's word: with nothing being typed the keyboard goes, which would cover the buttons. */
+    private void makeRoomToAnswer(@NonNull Conversation.Snapshot snap) {
+        boolean asks = snap.generatingHere && snap.job != null && snap.job.asks();
+        if (asks && !askedBefore && screen.fieldFocused() && chatView.composer().text().isEmpty()) {
+            hideKeyboard();
+            // Also one that was up before the field was tapped.
+            host.lowerKeyboard();
+        }
+        askedBefore = asks;
+    }
+
+    // --------------------------------------------------------------------- notifications
+
+    /** The empty chat offers to sum up what came, while a model can and an online one was not told no. */
+    private void offerSummary() {
+        AssistantMissed.Picked fresh = missedOffer.fresh();
+        AssistantModelStatus.Kind kind = snapshot == null ? AssistantModelStatus.Kind.NONE : snapshot.defaultModel.state.kind;
+        boolean online = kind == AssistantModelStatus.Kind.REMOTE_READY;
+        boolean answers = online ? !Boolean.FALSE.equals(notifications.sends()) : kind == AssistantModelStatus.Kind.READY
+            || kind == AssistantModelStatus.Kind.LOADING || kind == AssistantModelStatus.Kind.DOWNLOADED;
+        chatView.setMissed(fresh == null || !answers ? "" : notifications.saysCount(fresh.count),
+            fresh == null || !answers ? "" : context.getString(R.string.assistant_missed_since,
+                android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(fresh.oldestMs))));
+    }
+
+    @Override
+    public void onSumUp() {
+        forceFollow = true;
+        conversation.send(context.getString(R.string.assistant_missed_question));
+    }
+
+    @Override
+    public void sendNotifications(long messageId, boolean sends) {
+        notifications.setSends(sends);
+        offerSummary();
+        retry(messageId);
+    }
+
+    @Override
+    public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) {
+        allowsFor = messageId;
+        boolean access = missing == AssistantMissed.Kind.NO_ACCESS;
+        try {
+            open(access ? LauncherNotificationAccess.detailSettingsIntent(context)
+                : SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
+        } catch (RuntimeException e) {
+            // Android 9 and 10 know only the list of every app.
+            if (access) open(LauncherNotificationAccess.listSettingsIntent());
+        }
+    }
+
+    private void open(@NonNull Intent intent) {
+        if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(intent);
+    }
+
+    /** Back from allowing it, the summary that asked for it is written. */
+    private void sumUpOnceAllowed() {
+        AssistantMessage waits = allowsFor == 0L ? null : conversation.snapshot().find(allowsFor);
+        AssistantMissed missed = waits == null ? null : waits.missed();
+        if (missed == null) return;
+        boolean allowed = missed.kind == AssistantMissed.Kind.NO_ACCESS ? notifications.access()
+            : missed.kind == AssistantMissed.Kind.KEPT && Boolean.TRUE.equals(notifications.sends());
+        if (!allowed) return;
+        allowsFor = 0L;
+        retry(waits.id);
+    }
+
+    @Override
+    public void openNotification(@NonNull AssistantMissed.App app) {
+        io.execute(() -> {
+            if (LauncherCtlNotificationListener.openNotification(app.key)) return;
+            // It is gone from the shade: its app, then.
+            Intent launch = context.getPackageManager().getLaunchIntentForPackage(app.packageName);
+            if (launch != null) main.post(() -> {
+                try {
+                    open(launch);
+                } catch (RuntimeException ignored) {
+                }
+            });
+        });
+    }
+
+    @Override
+    public void showIcon(@NonNull android.widget.ImageView view, @NonNull String packageName) {
+        appIcons.show(view, packageName);
+    }
+
+    // ----------------------------------------------------------------- the user's terminals
+
+    /** The chat terminals are shared with; the one to come has none yet. */
+    private long sharingChat() {
+        long id = conversation.openChatId();
+        return id > 0 ? id : AssistantShells.NEW_CHAT;
+    }
+
+    private void renderShares() {
+        chatView.composer().setShares(engine.worksInTerminals(), AssistantShells.shared().sharedWith(sharingChat()));
+    }
+
+    @Override
+    public void onShareTerminal() {
+        AssistantModelStatus.Snapshot model = snapshot;
+        sharePicker.show(AssistantShells.shared().toShare(sharingChat()),
+            model == null ? "" : modelName(model.defaultModel.modelId, false), chatView.composer(), palette, terminal -> {
+                AssistantShells.shared().share(sharingChat(), terminal);
+                renderShares();
+            });
+    }
+
+    @Override
+    public void onUnshare(int index) {
+        List<OpenTerminal> shared = AssistantShells.shared().sharedWith(sharingChat());
+        if (index < shared.size()) engine.takenBack(sharingChat(), AssistantShells.shared().unshare(sharingChat(), shared.get(index).shell));
+        renderShares();
+    }
+
     /** The status line above the composer: loading, thinking or responding while an answer is in progress. */
     private void updateAnswerStatus(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
         AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
         AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(snap.generatingHere,
             snap.liveEmpty(), kind, snap.phase);
+        stage = AssistantModelPresenter.stage(stage, snap.job);
         String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
         chatView.setAnswerStatus(stage, name);
     }
@@ -366,12 +546,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     // ------------------------------------------------------------------------------ bot
 
     /**
-     * Whether the bot sleeps for the default model's state: awake while the phone's model answers
-     * or is loading, asleep otherwise (an online model included, as the Dot face had it).
-     * No state known yet keeps it as it was.
+     * Whether the bot sleeps for the default model's state: awake while the model can answer (on the
+     * phone or online) or is loading, asleep otherwise. No state known yet keeps it as it was.
      */
     static boolean botAsleep(@Nullable AssistantModelStatus.Kind kind) {
-        return kind != null && kind != AssistantModelStatus.Kind.READY && kind != AssistantModelStatus.Kind.LOADING;
+        return kind != null && kind != AssistantModelStatus.Kind.READY && kind != AssistantModelStatus.Kind.LOADING
+            && kind != AssistantModelStatus.Kind.REMOTE_READY;
     }
 
     /**
@@ -400,6 +580,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             botLiveLength = 0;
         }
         if (!snap.contains(id)) return;
+        if (snap.job != null && snap.job.asks()) {
+            // It asked the user something: no glances about, it waits with its eyes on them.
+            bot.setWaiting(false);
+            return;
+        }
         String live = snap.liveText;
         botText(live == null ? 0 : live.length());
     }
@@ -658,6 +843,34 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
+    public void answerCommand(long messageId, int step, @NonNull AssistantApprovals.Answer answer) {
+        // Also from the middle of a long command: what it leads to stands at the end.
+        forceFollow |= AssistantApprovals.shared().answer(messageId, step, answer);
+    }
+
+    @Override
+    public void openAskingChat() {
+        long asking = conversation.snapshot().askingChatId;
+        if (asking > 0) openChat(asking);
+    }
+
+    @Override
+    public void goToWorkspace(int pane) {
+        TerminalSession shell = AssistantShells.shared().paneShell(conversation.snapshot().chatId, pane);
+        if (shell != null) AssistantShells.shared().openInWorkspace(shell);
+    }
+
+    /** The chat's terminal opens in a Workspace; the page lets go of it. */
+    @Override
+    public void openTerminal() {
+        TerminalSession shell = AssistantShells.shared().shellOf(conversation.snapshot().chatId);
+        if (shell == null) return;
+        stage.letGo();
+        AssistantShells.shared().openInWorkspace(shell);
+        render();
+    }
+
+    @Override
     public void openSettingsSearch(@NonNull String query) {
         SettingsActivity.openSearch(context, query);
     }
@@ -728,6 +941,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         openChats();
     }
 
+    boolean chatsOpen() { return screen.chatsOpen(); }
+
     private void openChats() {
         if (screen.chatsOpen()) return;
         screen.setChatsOpen(true);
@@ -743,13 +958,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatsView.setVisibility(View.VISIBLE);
         chatsView.setTranslationX(-width);
         chatsView.setAlpha(0f);
+        chatView.sheet().lightFace(false, CHATS_SLIDE_MS);
         // The chat moves out as far as the list moves in, on the same curve: the two headers stand
         // side by side and only one title is ever over the other's place.
         chatView.animate().translationX(width).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).start();
         chatsView.animate().translationX(0f).alpha(1f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
-                if (screen.chatsOpen()) chatView.setVisibility(View.INVISIBLE);
+                if (!screen.chatsOpen()) return;
+                chatView.setVisibility(View.INVISIBLE);
+                bot.setActive(false);
             }).start();
     }
 
@@ -757,6 +975,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!screen.chatsOpen()) return;
         screen.setChatsOpen(false);
         chatView.setVisibility(View.VISIBLE);
+        chatView.sheet().lightFace(true, CHATS_SLIDE_MS);
+        bot.setActive(page.isShown());
         int width = Math.max(page.getWidth(), 1);
         chatView.animate().translationX(0f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).start();
@@ -858,6 +1078,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (sheet != null) sheet.refresh();
         updateChip();
         updateNotice();
+        offerSummary();
         Conversation.Snapshot snap = conversation.snapshot();
         updateAnswerStatus(snap);
         updateFace(snap);

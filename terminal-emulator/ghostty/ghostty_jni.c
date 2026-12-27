@@ -661,6 +661,17 @@ JNIEXPORT void JNICALL Java_com_termux_terminal_GhosttyNative_nativeSetColors(
     c->palette_known = false;
 }
 
+// The user's cursor shape, which CSI 0 q brings back.
+JNIEXPORT void JNICALL Java_com_termux_terminal_GhosttyNative_nativeSetDefaultCursorStyle(
+    JNIEnv* env, jclass cls, jlong h, jint style) {
+    (void) env;
+    (void) cls;
+    Core* c = core_of(h);
+    if (c == NULL) return;
+    GhosttyCursorStyle shape = (GhosttyCursorStyle) style;
+    ghostty_terminal_set(c->term, GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_STYLE, &shape);
+}
+
 // The OSC sniffer. libghostty-vt parses and drops two OSC strings the Java core acts on: OSC 99
 // (kitty notifications), handed to Java whole, and OSC 66 (text sizing), whose text is written back
 // as plain text so a program that did not probe loses the size but not the words. It also reads

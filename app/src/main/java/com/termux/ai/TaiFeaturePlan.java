@@ -43,7 +43,7 @@ public final class TaiFeaturePlan {
         MEASURED,
         /** The tier or the GPU verdict. */
         DEFAULT,
-        /** The remote provider's "When to use it" routing. */
+        /** The "Use first" routing. */
         REMOTE
     }
 
@@ -211,12 +211,12 @@ public final class TaiFeaturePlan {
             ? TaiTierPolicy.WithoutModel.NONE : resolution.without;
         boolean pickedOff = resolution.source == TaiFunctionModels.Source.PICK
             && resolution.modelId == null && !resolution.isRemote();
-        // "Only when no local model fits": the provider is the fallback of a local-first routing.
+        // Local goes first: the provider is the fallback of a local-first routing.
         String routedFallback = models.remote().prefersRemote() || pickedOff ? null : models.remoteModelFor(feature);
         Residency residency = residencyFor(feature, residents, nowMs, memoryTight);
 
         if (resolution.isRemote()) {
-            // A remote pick, or "Prefer remote" turning Automatic into the remote model.
+            // A remote pick, or online going first turning Automatic into the remote model.
             Reason reason = modelReason == Reason.PICK ? Reason.PICK : Reason.REMOTE;
             return remote(feature, resolution.remoteModel, reason);
         }

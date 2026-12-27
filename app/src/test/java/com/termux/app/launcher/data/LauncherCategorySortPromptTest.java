@@ -36,7 +36,7 @@ public class LauncherCategorySortPromptTest {
         assertFalse(prompt.contains("health, fitness and medical"));
     }
 
-    @Test public void withoutTheAiCategoryThePromptIsTheBenchmarkedOne() {
+    @Test public void withoutTheAiCategoryWorkStillClaimsTheAssistants() {
         java.util.List<AppDrawerCategory> before = new java.util.ArrayList<>(AppDrawerCategory.builtIns());
         before.remove(AppDrawerCategory.AI);
         AppDrawerCategoryList withoutAi = AppDrawerCategoryList.restore(before,
@@ -45,15 +45,55 @@ public class LauncherCategorySortPromptTest {
 
         String prompt = LauncherCategorySortPrompt.singleAppPrompt(withoutAi, "Claude", "com.anthropic.claude");
 
-        assertTrue(prompt.contains("- productivity: work, documents, notes, email, calendar, cloud storage, AI assistants\n"));
+        assertTrue(prompt.contains("- productivity: work, documents, notes, email, calendar, cloud storage, learning and school, AI assistants\n"));
         assertFalse(prompt.contains("- ai:"));
     }
 
     @Test public void withTheAiCategoryWorkNoLongerClaimsTheAssistants() {
         String prompt = LauncherCategorySortPrompt.singleAppPrompt(LIST, "Claude", "com.anthropic.claude");
 
-        assertTrue(prompt.contains("- productivity: work, documents, notes, email, calendar, cloud storage\n"));
+        assertTrue(prompt.contains("- productivity: work, documents, notes, email, calendar, cloud storage, learning and school\n"));
         assertTrue(prompt.contains("- ai: AI assistants, chatbots and apps that run AI models\n"));
+    }
+
+    @Test public void utilitiesKeepsNamingPersonalisationUntilThePhoneTakesIt() {
+        String before = LauncherCategorySortPrompt.singleAppPrompt(beforeTheSplit(), "Nova", "com.example.nova");
+        String after = LauncherCategorySortPrompt.singleAppPrompt(LIST, "Nova", "com.example.nova");
+
+        assertTrue(before.contains(
+            "- utilities: system tools, browsers, files, security, developer tools, personalisation\n"));
+        assertFalse(before.contains("- personalisation:"));
+        assertFalse(before.contains("- devices_home:"));
+        assertTrue(after.contains("- utilities: system tools, browsers, files, security, developer tools\n"));
+        assertTrue(after.contains("- personalisation: "));
+        assertTrue(after.contains("- devices_home: "));
+    }
+
+    @Test public void anAnswerNamingACategoryThePhoneHasNotTakenMeansUtilities() {
+        AppDrawerCategoryList before = beforeTheSplit();
+        for (String reply : new String[] {"devices_home", "personalisation", "Personalization."})
+            assertEquals(reply, "utilities", LauncherCategorySortPrompt.parseCategory(before, reply));
+        // A category the reply does name wins over one it only mentions.
+        assertEquals("games", LauncherCategorySortPrompt.parseCategory(before, "personalisation? No: games"));
+        Set<String> known = new HashSet<>(Arrays.asList("com.example.buds", "com.example.nova"));
+
+        Map<String, String> pasted = LauncherCategorySortPrompt.parsePastedReply(before,
+            "[devices_home]\ncom.example.buds\npersonalisation\ncom.example.nova\n", known);
+
+        assertEquals("utilities", pasted.get("com.example.buds"));
+        assertEquals("utilities", pasted.get("com.example.nova"));
+        assertEquals("personalisation", LauncherCategorySortPrompt.parseCategory(LIST, "personalization"));
+        AppDrawerCategoryList own = LIST.withCategory("Personalization", null, null).list;
+        assertEquals("personalization", LauncherCategorySortPrompt.parseCategory(own, "personalization"));
+    }
+
+    /** A phone whose list is from before Devices &amp; Home and Personalisation. */
+    private static AppDrawerCategoryList beforeTheSplit() {
+        java.util.List<AppDrawerCategory> before = new java.util.ArrayList<>(AppDrawerCategory.builtIns());
+        before.remove(AppDrawerCategory.DEVICES_HOME);
+        before.remove(AppDrawerCategory.PERSONALISATION);
+        return AppDrawerCategoryList.restore(before, java.util.Collections.emptyMap(),
+            java.util.Collections.emptyList(), java.util.Collections.emptyList());
     }
 
     @Test public void aCategoryTheUserMadeIsOfferedByNameAndCanBeAnswered() {

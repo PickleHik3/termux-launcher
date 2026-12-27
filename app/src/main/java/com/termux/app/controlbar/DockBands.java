@@ -56,8 +56,12 @@ public final class DockBands {
         return Math.max(tallest, linesDp(row.lines(), STANDARD_DP, DockButtonRows.ROW_GAP_DP));
     }
 
-    /** The least height {@code item} is drawn at, dp: a button's is the standard. */
+    /**
+     * The least height {@code item} is drawn at, dp: a button's is the standard. Now playing with its
+     * scrolling title on one line has no buttons to press and stands as low as any reading.
+     */
     public static float leastDp(@NonNull DockItem item) {
+        if (item.block() == DockBlock.MEDIA && item.height() <= 1 && item.media().title()) return STATUS_DP;
         return item.isBlock() ? blockRowDp(item.block(), ControlBarPlacement.Place.WORKSPACE) : STANDARD_DP;
     }
 

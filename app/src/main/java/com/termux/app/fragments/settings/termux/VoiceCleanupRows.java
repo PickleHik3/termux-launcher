@@ -24,7 +24,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 /**
- * The Voice input page's Dictation cleanup rows: the model that cleans up dictation (a tap picks
+ * The Voice input page's Tidy dictation rows: the model that cleans up dictation (a tap picks
  * from a short list or opens the Model centre) and where it runs (CPU or GPU). The sheet in
  * {@link TaiFunctionPickerSheet} stays the picker everywhere else; this is its short form for the
  * one function, over the same {@link TaiFunctionPickerModel}. Models and plans are read off the

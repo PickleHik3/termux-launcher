@@ -318,7 +318,8 @@ public final class SettingsSectionChips {
         return scrollX;
     }
 
-    private static Chip createChip(@NonNull ChipGroup group, @NonNull CharSequence label,
+    @NonNull
+    public static Chip createChip(@NonNull ChipGroup group, @NonNull CharSequence label,
                                    boolean checked, @NonNull Runnable onClick) {
         // Inflated, not constructed, so the filled-segment style applies.
         Chip chip = (Chip) android.view.LayoutInflater.from(group.getContext())

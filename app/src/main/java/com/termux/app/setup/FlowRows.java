@@ -68,8 +68,6 @@ final class FlowRows {
         private boolean mTicked;
         /** {@link #opens}: a chevron stands where the tick will. */
         private boolean mOpens;
-        @Nullable private Runnable mOnOpen;
-        @Nullable private Runnable mOnClose;
 
         Row(@NonNull Context context) {
             root = new LinearLayout(context);
@@ -181,11 +179,10 @@ final class FlowRows {
 
         /**
          * A downward chevron after the words; a tap on the row opens {@link #inside} in place and
-         * closes the group's other row. {@code onOpen} and {@code onClose} start and stop what
-         * plays inside.
+         * closes the group's other row.
          */
         @NonNull
-        Row expandable(@NonNull Group group, @Nullable Runnable onOpen, @Nullable Runnable onClose) {
+        Row expandable(@NonNull Group group) {
             ImageView chevron = new ImageView(root.getContext());
             chevron.setImageResource(R.drawable.ic_editor_expand_more);
             chevron.setColorFilter(SetupUi.onSurfaceVariant(root));
@@ -194,8 +191,6 @@ final class FlowRows {
             params.leftMargin = SetupUi.dp(root.getContext(), 4);
             end.addView(chevron, params);
             mChevron = chevron;
-            mOnOpen = onOpen;
-            mOnClose = onClose;
             head.setClickable(true);
             head.setFocusable(true);
             head.setOnClickListener(view -> group.toggle(this));
@@ -210,8 +205,6 @@ final class FlowRows {
             if (isOpen() == open) return;
             inside.setVisibility(open ? View.VISIBLE : View.GONE);
             if (mChevron != null) mChevron.setRotation(open ? 180f : 0f);
-            Runnable then = open ? mOnOpen : mOnClose;
-            if (then != null) then.run();
         }
     }
 
@@ -492,25 +485,6 @@ final class FlowRows {
         parent.addView(view, SetupUi.matchWrap(SetupUi.dp(context, topMarginDp)));
         return view;
     }
-
-    /**
-     * A demo clip inside a row, from {@code assets/first-launch/demos/NAME.mp4}; null when the
-     * build carries no such clip, and the row then shows its lines alone. Start and stop it from
-     * the row's {@link Row#expandable} callbacks.
-     */
-    @Nullable
-    static DemoClipView demo(@NonNull LinearLayout parent, @NonNull String name) {
-        Context context = parent.getContext();
-        String asset = DemoClipView.DEMOS + name + ".mp4";
-        if (!DemoClipView.exists(context, asset)) return null;
-        DemoClipView clip = new DemoClipView(context);
-        clip.setClip(asset);
-        clip.setCornerRadius(SetupUi.dp(context, 14));
-        parent.addView(clip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            SetupUi.dp(context, 360)));
-        return clip;
-    }
-
 
     @NonNull
     private static LinearLayout.LayoutParams wrap(int rightMarginPx) {

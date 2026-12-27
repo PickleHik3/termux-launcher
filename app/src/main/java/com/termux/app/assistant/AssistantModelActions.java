@@ -13,7 +13,7 @@ import com.termux.ai.TaiSettings;
 import org.json.JSONObject;
 
 /**
- * The real {@link AssistantModelStatus.Actions}: each one is a call the Model centre and the local
+ * The real {@link AssistantModelStatus.Actions}: each one is a call the Local model page and the local
  * API already make. Blocking; run off the main thread.
  */
 final class AssistantModelActions implements AssistantModelStatus.Actions {
@@ -26,7 +26,7 @@ final class AssistantModelActions implements AssistantModelStatus.Actions {
     @NonNull
     @Override
     public AssistantModelStatus.ActionResult setDefaultAssistantModel(@NonNull String modelId) {
-        // The pick behind tai_role_default_assistant, the same one the Model centre writes.
+        // The pick behind tai_role_default_assistant, the same one the Assistant row writes.
         TaiFunctionModels.forContext(appContext).set(TaiFunction.ASSISTANT, modelId);
         return new AssistantModelStatus.ActionResult(true, "", "");
     }

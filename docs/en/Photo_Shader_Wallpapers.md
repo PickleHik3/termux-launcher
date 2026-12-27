@@ -46,7 +46,7 @@ once, and tells you the size before it starts; nothing is downloaded without you
 **Generate depth** starts at once. The photo never leaves the phone.
 
 You can cancel a download or a run. If it fails, **Try again** starts it over, or choose a file
-yourself. The model can be deleted from the Model Centre's Installed list (**Wallpaper depth**); the
+yourself. The model can be deleted from **Settings → AI features → Local model** (**Wallpaper depth**); the
 next **Generate depth** downloads it again.
 
 Changing or removing the photo removes a depth image generated from the old photo.

@@ -12,7 +12,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What the Voice input page's Cleanup model row offers for dictation cleanup
+ * What the Voice input page's Model row for tidy dictation offers for dictation cleanup
  * ({@link TaiFunction#TIDY_DICTATION}): a short list of Automatic, the installed models that can
  * serve it and the remote model when one is set up, with the current pick marked, and where the
  * model can run. It reads the picker sheet's own candidates ({@link TaiFunctionPickerModel}), so

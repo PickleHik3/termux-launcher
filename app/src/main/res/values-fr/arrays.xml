@@ -68,6 +68,14 @@
         <item>Taille fixe</item>
         <item>Taille personnalisée</item>
     </string-array>
+    <string-array name="appearance_editor_cursor_animation_entries">
+        <item>Désactivée</item>
+        <item>Clignotement</item>
+        <item>Respiration</item>
+        <item>Comète</item>
+        <item>Pile de pixels</item>
+        <item>Écho</item>
+    </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Désactivé</item>
         <item>Par défaut</item>

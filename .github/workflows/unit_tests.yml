@@ -68,6 +68,10 @@ jobs:
           GRADLE_REFRESH_FROM_ATTEMPT: "2"
         run: ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon assembleDebugUnitTest
 
+      # Fetched and checked here, so that a refused download is this step's failure and not that of every test.
+      - name: Download the Android jars for the tests
+        run: ./.github/scripts/fetch_robolectric_jars.sh
+
       - name: Run unit tests
         shell: bash {0}
         env:

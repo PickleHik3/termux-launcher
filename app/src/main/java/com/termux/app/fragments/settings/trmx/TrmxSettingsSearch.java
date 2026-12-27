@@ -106,16 +106,25 @@ public final class TrmxSettingsSearch {
             for (int k = 0; k < 3; k++) if (a[k] != b[k]) return Integer.compare(a[k], b[k]);
             return 0;
         });
-        // A setting is found once per stored value: the on-screen control wins over the row.
+        List<Entry> ordered = new ArrayList<>(ranks.size());
+        for (int[] r : ranks) ordered.add(mEntries.get(r[2]));
+        return unique(ordered, limit);
+    }
+
+    /**
+     * The first {@code limit} of {@code ordered}, each place once. A setting is found once per
+     * stored value: the on-screen control wins over the row.
+     */
+    @NonNull
+    static List<Entry> unique(@NonNull List<Entry> ordered, int limit) {
+        List<Entry> hits = new ArrayList<>();
         java.util.Set<String> onScreen = new java.util.HashSet<>();
-        for (int[] r : ranks) {
-            Entry entry = mEntries.get(r[2]);
+        for (Entry entry : ordered) {
             if (entry.kind == Kind.EDIT_MODE && entry.id != null) onScreen.add(entry.id);
         }
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (int[] r : ranks) {
+        for (Entry entry : ordered) {
             if (hits.size() >= limit) break;
-            Entry entry = mEntries.get(r[2]);
             if (isDuplicate(hits, entry)) continue;
             if (entry.id != null) {
                 if (entry.kind != Kind.EDIT_MODE && onScreen.contains(entry.id)) continue;

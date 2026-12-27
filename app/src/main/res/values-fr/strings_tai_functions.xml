@@ -1,22 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tai_fn_segment_functions">Fonctions</string>
+    <!-- AI features: where answers come from, and what uses them. -->
+    <string name="tai_sources_header">D’où viennent les réponses</string>
+    <string name="tai_features_header">Ce qui utilise l’IA</string>
+    <string name="tai_more_header">Plus</string>
+    <string name="tai_use_first_title">Utiliser en premier</string>
+    <string name="tai_answer_online">En ligne</string>
+    <string name="tai_answer_local">Local</string>
+    <string name="tai_answer_not_set">Non défini</string>
+    <string name="tai_local_none">Aucun modèle pour l’instant</string>
+    <string name="tai_local_downloading">%1$d en téléchargement</string>
+    <string name="tai_local_paused">%1$d en pause</string>
+    <string name="tai_token_summary">Pour les modèles qui demandent de se connecter à Hugging Face</string>
+    <string name="tai_token_saved_summary">Enregistré</string>
+    <plurals name="tai_local_count">
+        <item quantity="one">%d modèle</item>
+        <item quantity="many">%d modèles</item>
+        <item quantity="other">%d modèles</item>
+    </plurals>
     <string name="tai_fn_segment_get">Obtenir</string>
-    <string name="tai_fn_segments_desc">Afficher ce qu’utilise chaque fonction, les modèles installés ou ceux à obtenir</string>
-    <string name="tai_fn_name_assistant">Modèle par défaut</string>
+    <string name="tai_fn_segments_desc">Afficher les modèles installés ou ceux à obtenir</string>
+    <string name="tai_fn_name_assistant">Assistant</string>
     <string name="tai_fn_name_voice_typing">Dictée</string>
     <string name="tai_fn_name_tidy_dictation">Nettoyer la dictée</string>
     <string name="tai_fn_name_read_aloud">Lire à voix haute</string>
     <string name="tai_fn_name_app_categories">Catégories d’applis</string>
-    <string name="tai_fn_name_embeddings">Intégration des notes Dawn</string>
+    <string name="tai_fn_name_embeddings">Notes Dawn</string>
     <string name="tai_fn_automatic">Automatique (%1$s)</string>
     <string name="tai_fn_automatic_bare">Automatique</string>
     <string name="tai_fn_rules_only">Règles seules</string>
     <string name="tai_fn_raw_text">Texte brut</string>
     <string name="tai_fn_off">Désactivé</string>
     <string name="tai_fn_not_set">Non défini · Ajoutez un modèle</string>
-    <string name="tai_fn_remote">Distant · %1$s</string>
-    <string name="tai_fn_remote_setup">Configurer un modèle distant</string>
+    <string name="tai_fn_remote">En ligne · %1$s</string>
+    <string name="tai_fn_remote_setup">Configurer un modèle en ligne</string>
     <string name="tai_fn_gpu">GPU</string>
     <string name="tai_fn_cpu">CPU</string>
     <string name="tai_fn_level_light">Léger</string>
@@ -30,7 +47,7 @@
     <string name="tai_fn_chain">S’il ne se charge pas : %1$s</string>
     <string name="tai_fn_use_for">Utiliser pour…</string>
     <string name="tai_fn_use_for_title">Utiliser %1$s pour</string>
-    <string name="tai_fn_use_for_none">Ce modèle ne sert aucune fonction sur ce téléphone.</string>
+    <string name="tai_fn_use_for_none">Aucune fonctionnalité de ce téléphone ne peut utiliser ce modèle.</string>
     <string name="tai_fn_delete_in_use">Utilisé par %1$s. Si vous le supprimez :</string>
     <string name="tai_fn_empty_installed_summary">Prenez un modèle sous Obtenir, ou collez-y un lien.</string>
     <string name="tai_fn_group_assistants">Assistants</string>
@@ -39,10 +56,8 @@
     <string name="tai_fn_group_search">Rechercher</string>
     <string name="tai_fn_get_empty">Tous les modèles du catalogue sont installés ou en route. Collez un lien ci-dessus pour en ajouter un autre.</string>
     <string name="tai_fn_pill_suggested">Suggestions</string>
-    <string name="tai_fn_sheet_subtitle">Choisissez ce qu’utilise cette fonction.</string>
+    <string name="tai_fn_sheet_subtitle">Choisissez le modèle qu’utilise cette fonctionnalité.</string>
     <string name="tai_fn_section_automatic">Automatique</string>
-    <string name="tai_fn_section_on_phone">Sur ce téléphone</string>
-    <string name="tai_fn_section_remote">Distant</string>
     <string name="tai_fn_section_without">Sans modèle</string>
     <string name="tai_fn_section_get">Obtenir un modèle</string>
     <string name="tai_fn_section_extras">Paramètres</string>
@@ -53,7 +68,7 @@
     <string name="tai_fn_plan_reason_pick">Votre choix</string>
     <string name="tai_fn_plan_reason_measured">Mesuré sur ce téléphone</string>
     <string name="tai_fn_plan_reason_default">Suggéré pour ce téléphone</string>
-    <string name="tai_fn_plan_reason_remote">Distant · votre fournisseur</string>
+    <string name="tai_fn_plan_reason_remote">C’est votre service qui répond, pas ce téléphone</string>
     <string name="tai_fn_plan_offer">Utiliser %1$s : %2$s× plus rapide sur ce téléphone</string>
     <string name="tai_fn_gpu_wrong">Réponses fausses ? Utilisez le CPU</string>
     <string name="tai_fn_gpu_retry">Réessayer le GPU</string>
@@ -62,7 +77,6 @@
     <string name="tai_fn_get_action">Obtenir</string>
     <string name="tai_fn_get_starting">Démarrage…</string>
     <string name="tai_fn_get_started">Téléchargement</string>
-    <string name="tai_fn_tidy_level">Niveau de nettoyage</string>
     <string name="tai_fn_voice_title">Voix</string>
     <string name="tai_fn_speed_title">Vitesse</string>
     <string name="tai_fn_window_title">Fenêtre de dictée</string>

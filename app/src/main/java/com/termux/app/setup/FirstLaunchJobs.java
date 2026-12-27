@@ -5,7 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.termux.ai.AiModelDownloads;
-import com.termux.ai.FreeAssistantProviders;
+import com.termux.ai.TaiRemotePresets;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.install.InstallJob;
 import com.termux.app.install.InstallRun;
@@ -91,12 +91,8 @@ final class FirstLaunchJobs {
                                      @NonNull String key) {
         Thread thread = new Thread(() -> {
             try {
-                for (FreeAssistantProviders.Provider provider : FreeAssistantProviders.load(app)) {
-                    if (provider.id.equals(providerId)) {
-                        FreeAssistantProviders.save(new TaiRemoteSettings(app), provider, key);
-                        return;
-                    }
-                }
+                TaiRemotePresets.Preset service = TaiRemotePresets.byId(providerId);
+                if (service != null && !service.isCustom()) new TaiRemoteSettings(app).use(service, key);
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Could not save the key", e);
             }

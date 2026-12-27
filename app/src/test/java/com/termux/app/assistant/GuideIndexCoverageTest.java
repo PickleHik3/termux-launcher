@@ -50,8 +50,36 @@ public class GuideIndexCoverageTest {
                 "how do I put a Ctrl+C button on the dock", "change the wallpaper"}) {
             org.junit.Assert.assertNotNull(question, help.excerpts(question, 4096));
         }
-        for (String chat : new String[] {"thanks!", "how are you", "tell me a joke", "who are you", "lol"}) {
+        for (String chat : new String[] {"thanks!", "how are you", "tell me a joke", "who are you", "lol",
+                "explain what grep -r does", "how tall is mount everest", "write an email asking for a day off"}) {
             org.junit.Assert.assertNull(chat, help.excerpts(chat, 4096));
+        }
+    }
+
+    /**
+     * An on-device model answers from these few sections alone: the wrong ones make a wrong answer.
+     * Asked with the room a phone's automatic window leaves, the small one of a phone with little
+     * memory too.
+     */
+    @Test
+    public void everydayQuestionsBringTheSectionThatAnswersThem() throws Exception {
+        AssistantHelpTurn help = new AssistantHelpTurn(index());
+        String[][] questions = {
+            {"how do I split the terminal into two panes?", "Open and close panes"},
+            {"how do I back up my settings?", "Backup & restore"},
+            {"how do I turn off the AI page?", "Settings map > Home"},
+            {"where did my hidden apps go?", "App drawer"},
+            {"how do I float a pane?", "Floating panes"},
+            {"what is tlstore?", "Tlstore"},
+            {"how do I set this as my default launcher", "Make it your home app"},
+            {"split the terminal", "Open and close panes"},
+            {"hey how do I hide an app", "App drawer"},
+        };
+        for (int window : new int[] {4096, 2048}) for (String[] q : questions) {
+            String excerpts = help.excerpts(q[0], AssistantHelpTurn.excerptBudget(window * 9 / 10));
+            org.junit.Assert.assertNotNull(q[0], excerpts);
+            assertTrue(q[0] + "\n" + excerpts, java.util.Arrays.stream(excerpts.split("\n\n"))
+                .anyMatch(part -> part.split("\n")[0].endsWith(q[1])));
         }
     }
 
