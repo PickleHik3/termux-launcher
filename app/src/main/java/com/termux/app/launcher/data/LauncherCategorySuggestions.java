@@ -127,10 +127,12 @@ public final class LauncherCategorySuggestions {
             builder.append(apps == null || apps.isEmpty() ? "(no apps)" : String.join(", ", apps))
                 .append("\n\n");
         }
+        // Never fewer than the person has: that would ask for a merge to make room.
+        int most = Math.max(list.editable().size(), MAX_CATEGORIES - onOffer(list, labelBySlug));
         builder.append("Suggest changes that group these apps the way this person would think of them, ")
             .append("not the way an app store shelves them. Keep a category that already fits.\n\n")
             .append("Rules:\n")
-            .append("- At most ").append(MAX_CATEGORIES - onOffer(list, labelBySlug)).append(" categories in total after your changes, ")
+            .append("- At most ").append(most).append(" categories in total after your changes, ")
             .append("not counting \"other\".\n")
             .append("- A new category must hold at least ").append(MIN_APPS)
             .append(" of these apps; fold smaller groups into a neighbour. List them in \"apps\", ")
