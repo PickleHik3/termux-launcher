@@ -109,6 +109,15 @@ public final class AssistantEngine implements Conversation.Runner {
     /** Where the running answer is, from the request's events. */
     public enum AnswerPhase { NONE, WAITING, LOADING, STARTED }
 
+    /**
+     * Online models whose server refused tools, by address and model, and when. Tried again after
+     * {@link #REFUSAL_HOLDS_MS}: the server may have been started another way, and a refusal costs one short request.
+     */
+    private final java.util.Map<String, Long> withoutTools = new java.util.concurrent.ConcurrentHashMap<>();
+    static final long REFUSAL_HOLDS_MS = 10 * 60_000L;
+    /** The online models' address; null when nobody says. */
+    @Nullable private volatile Supplier<String> serverAddress;
+
     private static final class Generation {
         final long chatId;
         /** The user text of a send; null for a retry. */
@@ -130,6 +139,8 @@ public final class AssistantEngine implements Conversation.Runner {
         long thinkEndMs = -1L;
         long lastThinkPersistMs;
         @Nullable String errorCode;
+        /** The server refused the request for the tools in it. */
+        boolean toolsRefused;
         boolean finishSeen;
         boolean done;
         volatile boolean stopped;
@@ -220,6 +231,8 @@ public final class AssistantEngine implements Conversation.Runner {
                 () -> SettingsCorpusAsset.read(app),
                 new java.io.File(app.getFilesDir(), "assistant/settings-vectors.bin"));
             sInstance.helpSupplier = () -> loadHelp(app);
+            com.termux.ai.TaiRemoteSettings online = new com.termux.ai.TaiRemoteSettings(app);
+            sInstance.serverAddress = online::baseUrl;
             sInstance.setTerminal(AssistantShells.shared(), AssistantApprovals.shared());
         }
         return sInstance;
@@ -345,7 +358,9 @@ public final class AssistantEngine implements Conversation.Runner {
             Generation g = current;
             if (g == null || g.messageId != messageId) return null;
             synchronized (g) {
-                return g.done ? null : whole(g);
+                if (g.done) return null;
+                // A settings change written as a line becomes a card; the line itself is not for the user.
+                return g.shortlist != null && AssistantSettingsTurn.beginsCallLine(g.shortlist, g.text) ? g.said.toString() : whole(g);
             }
         }
     }
@@ -466,7 +481,6 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private void run(Generation g) {
         long now = clock.getAsLong();
-        List<AssistantMessage> history;
         if (g.userText != null) {
             long userId = store.appendMessage(g.chatId, AssistantMessage.ROLE_USER, g.userText,
                 AssistantMessage.STATE_COMPLETE, now);
@@ -495,22 +509,32 @@ public final class AssistantEngine implements Conversation.Runner {
             finish(g, AssistantMessage.STATE_STOPPED, null);
             return;
         }
-        history = store.messages(g.chatId);
-        for (int i = history.size() - 1; i >= 0; i--) {
-            if (history.get(i).id == g.messageId) {
-                history = history.subList(0, i);
-                break;
-            }
-        }
-        String ranEarlier = AssistantTerminalTurn.earlier(history);
-        history = withoutCards(history);
+        answer(g);
+    }
+
+    /** What stands in the chat before the answer. */
+    @NonNull
+    private List<AssistantMessage> before(Generation g) {
+        List<AssistantMessage> all = store.messages(g.chatId);
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).id == g.messageId) return all.subList(0, i);
+        return all;
+    }
+
+    /** Asks the model for the answer to what stands before it, and ends it. */
+    private void answer(Generation g) {
+        List<AssistantMessage> stored = before(g);
+        String ranEarlier = AssistantTerminalTurn.earlier(stored);
+        List<AssistantMessage> history = withoutCards(stored);
         int window = windowSource.servingWindowTokens();
         if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
         String system = null;
         JSONArray tools = null;
         String request = lastUserText(history);
         String modelId = modelId();
-        boolean cloud = TaiCallerRequests.isRemoteModel(modelId);
+        boolean remote = TaiCallerRequests.isRemoteModel(modelId);
+        // An online model that takes no tools gets what an on-device one does, with nothing to call.
+        boolean toolless = remote && toolless(modelId);
+        boolean cloud = remote && !toolless;
         AssistantHelpTurn help = request.isEmpty() ? null : help();
         // Offered settings, a small model answers every question with "I can only change settings".
         boolean onlyAsks = !cloud && help != null && AssistantAsk.isQuestion(request);
@@ -527,10 +551,12 @@ public final class AssistantEngine implements Conversation.Runner {
             }
             if (g.shortlist != null && !g.shortlist.offered.isEmpty()) {
                 boolean explains = !cloud && help != null;
-                system = explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
+                system = toolless ? AssistantSettingsTurn.writtenInstructions(g.shortlist)
+                    : explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
                     : AssistantSettingsTurn.instructions(g.shortlist);
                 tools = AssistantSettingsTurn.tools(g.shortlist, !explains);
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
+                if (toolless) tools = null;
             }
         }
         boolean settingsTurn = system != null;
@@ -595,6 +621,14 @@ public final class AssistantEngine implements Conversation.Runner {
         g.startMs = clock.getAsLong();
         for (int round = 1; ; round++) {
             if (!request(g, body.toString())) return;
+            // Refused later, the work is done and stands on the card; and the user may have chosen another model.
+            if (round == 1 && g.toolsRefused && !toolless && modelId != null && modelId.equals(modelId()) && !g.stopped) {
+                Log.i(LOG_TAG, "The model takes no tools; asking again without");
+                withoutTools.put(served(modelId), clock.getAsLong());
+                forgetTurn(g);
+                answer(g);
+                return;
+            }
             if (g.stopped || g.errorCode != null) break;
             JSONObject next;
             try {
@@ -627,6 +661,30 @@ public final class AssistantEngine implements Conversation.Runner {
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             }
         }
+    }
+
+    private boolean toolless(@Nullable String modelId) {
+        Long refused = modelId == null ? null : withoutTools.get(served(modelId));
+        long ago = refused == null ? -1L : clock.getAsLong() - refused;
+        return ago >= 0L && ago < REFUSAL_HOLDS_MS;
+    }
+
+    /** The same model id may be another one at another address. */
+    @NonNull
+    private String served(@NonNull String modelId) {
+        Supplier<String> address = serverAddress;
+        return (address == null ? "" : address.get()) + " " + modelId;
+    }
+
+    /** Forgets what an answer was set up with, to set it up again. */
+    private static void forgetTurn(Generation g) {
+        resetRound(g);
+        g.toolsRefused = false;
+        g.errorCode = null;
+        g.shortlist = null;
+        g.registry = null;
+        g.help = null;
+        g.terminal = null;
     }
 
     /** The model this answer is served with, or null when that cannot be told. Never throws. */
@@ -1055,6 +1113,7 @@ public final class AssistantEngine implements Conversation.Runner {
                     }
                     return;
                 }
+                g.toolsRefused = TaiRemoteClient.NO_TOOLS.equals(event.errorCode);
                 g.errorCode = AssistantMessage.remoteErrorFor(event.errorCode,
                     tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L));
                 return;

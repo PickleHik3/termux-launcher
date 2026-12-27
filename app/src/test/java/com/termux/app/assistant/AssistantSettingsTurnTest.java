@@ -317,7 +317,8 @@ public class AssistantSettingsTurnTest {
     @Test
     public void aCallWrittenOnALineBecomesTheSameCard() {
         String[] lines = {"set_setting cutout.inset up", "set_setting cutout.inset \"up\"", "set_setting cutout.inset 6",
-            "  - set_setting `cutout.inset` 'up'"};
+            "  - set_setting `cutout.inset` 'up'", "cutout.inset up",
+            "`set_setting cutout.inset up`", "`cutout.inset` `up`"};
         for (String text : lines) {
             SettingsCard card = askWithText(text, "about the camera");
             assertNotNull(text, card);
@@ -327,6 +328,18 @@ public class AssistantSettingsTurnTest {
         assertTrue(off.summary(), off.summary().startsWith("Animation speed: Normal → Off"));
         SettingsCard smaller = askWithText("set_setting cutout.inset 3", "about the camera a bit less");
         assertTrue(smaller.summary(), smaller.summary().startsWith("Room around the camera: 4 → 3"));
+    }
+
+    /** Until the reply ends there is no card yet, and the line would stand in the answer. */
+    @Test
+    public void aCallWrittenOnALineIsKnownFromItsFirstLetters() {
+        AssistantSettingsTurn.Shortlist list = AssistantSettingsTurn.lookup(registry, "about the camera");
+        for (String text : new String[]{"set", "`set_sett", "set_setting ", "set_setting cutout.inset up", "- cutout.ins", "cutout.inset up"}) {
+            assertTrue(text, AssistantSettingsTurn.beginsCallLine(list, text));
+        }
+        for (String text : new String[]{"", "Settings has it", "set the inset in Settings", "The cutout.inset setting", "Hello"}) {
+            assertFalse(text, AssistantSettingsTurn.beginsCallLine(list, text));
+        }
     }
 
     @Test

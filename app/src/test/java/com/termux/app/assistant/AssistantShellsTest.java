@@ -211,6 +211,7 @@ public class AssistantShellsTest {
         assertFalse(shells.run(1, "fish", 5_000, () -> false).running);
         assertEquals("ran pwd", run("pwd").output);
         assertEquals(java.util.Arrays.asList("ls", "fish", "pwd"), bash.ran);
+        assertFalse(shells.type(1, "fish\r", () -> false).running);
     }
 
     /** The second line's program stood in front when the first one's prompt was marked, and was taken for the shell. */

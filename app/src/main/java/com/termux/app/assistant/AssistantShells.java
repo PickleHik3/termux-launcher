@@ -207,7 +207,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         }
         // At a prompt nobody looked at yet, the first look cannot tell who stands there.
         for (int i = 0; i < 2 && before != null && before.busy() && sleep(LOOK_MS); i++) before = look(shell);
-        if (before == null) return Result.closed();
+        if (before == null) return Result.problem(NOT_READY);
         if (before.busy()) return Result.problem(BUSY);
         if (!before.line.equals(shell.atPrompt)) {
             // Something may stand on the line, and the command would be added to it.
@@ -266,8 +266,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         });
         if (from == null) return Result.closed();
         long until = now() + KEYS_MS;
-        while (now() < until && !cancelled.getAsBoolean() && sleep(LOOK_MS)) { }
-        AssistantCommandEnd.Look is = look(shell);
+        AssistantCommandEnd.Look is = null;
+        // Looked at all the while: a prompt that came meanwhile is known to stand then.
+        while (now() < until && !cancelled.getAsBoolean() && sleep(LOOK_MS)) is = look(shell);
         if (keys.equals("\u0003") && is != null && is.marks && is.running && Boolean.TRUE.equals(is.idle)) {
             // A shell that marks its prompts gives one after ctrl+c: this is another, started in its place.
             unmarked(shell, is.prompts);
