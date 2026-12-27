@@ -60,7 +60,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     }
 
     private static final float USER_MAX_FRACTION = 0.84f;
-    private static final float ANSWER_MAX_FRACTION = 0.92f;
+    /** An answer's text stands this far in from the thread's edge, dp. */
+    private static final int ANSWER_INSET_DP = 8;
 
     private final Actions actions;
     private AssistantUi.Palette palette;
@@ -119,8 +120,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         switch (type) {
             case USER: return new UserHolder(context);
             case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
-            case WORKING: return new StatusHolder(context, false);
-            case WAITING: return new StatusHolder(context, true);
+            case WAITING: return new StatusHolder(context);
             case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
@@ -241,30 +241,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         out[4] = br; out[5] = br; out[6] = bl; out[7] = bl;
     }
 
-    /** A bubble that wraps its content up to a fraction of the width it is offered. */
-    private static final class CappedColumn extends LinearLayout {
-        CappedColumn(Context context) {
-            super(context);
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int mode = MeasureSpec.getMode(widthMeasureSpec);
-            if (mode == MeasureSpec.UNSPECIFIED) {
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-                return;
-            }
-            int cap = Math.round(MeasureSpec.getSize(widthMeasureSpec) * ANSWER_MAX_FRACTION);
-            super.onMeasure(MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST), heightMeasureSpec);
-        }
-    }
-
     // ----------------------------------------------------------------------------- answer
 
     private static final class AnswerHolder extends Holder {
         private final LinearLayout column;
-        private final GradientDrawable bubble = new GradientDrawable();
-        private final float[] radii = new float[8];
         private final LinearLayout actionsRow;
         private final TextView stopped;
         private final ImageButton copy;
@@ -292,7 +272,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             thinkingHeader.setOrientation(LinearLayout.HORIZONTAL);
             thinkingHeader.setGravity(Gravity.CENTER_VERTICAL);
             thinkingHeader.setMinimumHeight(AssistantUi.dp(context, 40));
-            thinkingHeader.setPaddingRelative(0, 0, AssistantUi.dp(context, 12), 0);
+            thinkingHeader.setPaddingRelative(AssistantUi.dp(context, ANSWER_INSET_DP - 3), 0, AssistantUi.dp(context, 12), 0);
             thinkingHeader.setBackground(AssistantUi.rippleBackground(context));
             thinkingChevron = new ImageView(context);
             thinkingChevron.setImageResource(R.drawable.ic_assistant_chevron);
@@ -306,7 +286,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             root.addView(thinkingHeader, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-            thinkingBody = new CappedColumn(context);
+            thinkingBody = new LinearLayout(context);
             thinkingBody.setOrientation(LinearLayout.HORIZONTAL);
             thinkingRule = new View(context);
             thinkingBody.addView(thinkingRule, new LinearLayout.LayoutParams(AssistantUi.dp(context, 2),
@@ -317,7 +297,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-            bp.setMarginStart(AssistantUi.dp(context, 12));
+            bp.setMarginStart(AssistantUi.dp(context, ANSWER_INSET_DP + 5));
             bp.bottomMargin = AssistantUi.dp(context, 8);
             root.addView(thinkingBody, bp);
             thinkingHeader.setOnClickListener(v -> {
@@ -325,17 +305,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 if (!expanded.remove(row.messageId)) expanded.add(row.messageId);
                 applyThinkingOpen(row);
             });
-            column = new CappedColumn(context);
+            column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);
-            int bh = AssistantUi.dp(context, 14);
-            int bv = AssistantUi.dp(context, 11);
+            // An answer stands straight on the page's sheet; only what the user says has a bubble.
+            int bh = AssistantUi.dp(context, ANSWER_INSET_DP);
+            int bv = AssistantUi.dp(context, 6);
             column.setPadding(bh, bv, bh, bv);
-            float big = AssistantUi.dp(context, 20);
-            float small = AssistantUi.dp(context, 6);
-            // Top-left, top-right, bottom-right, bottom-left: 20 20 20 6.
-            setRadii(radii, big, big, big, small);
-            bubble.setCornerRadii(radii);
-            column.setBackground(bubble);
             root.addView(column, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             actionsRow = new LinearLayout(context);
@@ -343,7 +318,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             actionsRow.setGravity(Gravity.CENTER_VERTICAL);
             stopped = AssistantUi.text(context);
             stopped.setText(R.string.assistant_stopped);
-            stopped.setPaddingRelative(AssistantUi.dp(context, 14), 0, AssistantUi.dp(context, 2), 0);
+            stopped.setPaddingRelative(AssistantUi.dp(context, ANSWER_INSET_DP + 2), 0, AssistantUi.dp(context, 2), 0);
             actionsRow.addView(stopped, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             copy = AssistantUi.iconButton(context, R.drawable.ic_assistant_copy, R.string.assistant_copy, 0, 20f);
@@ -369,7 +344,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-            ap.setMarginStart(-AssistantUi.dp(context, 6));
+            ap.setMarginStart(-AssistantUi.dp(context, 2));
             root.addView(actionsRow, ap);
             copy.setOnClickListener(v -> {
                 if (row != null) actions.copy(row.text);
@@ -444,7 +419,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             row = r;
             bindThinking(r, p);
             AssistantUi.setVisible(column, !r.text.isEmpty());
-            bubble.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(p.surfaceHigh, 184));
             if (!r.text.isEmpty()) {
                 AssistantMarkdownViews.bind(column, AssistantMarkdown.parse(r.text), p,
                     code -> actions.copy(code));
@@ -470,31 +444,27 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ status
 
-    /**
-     * The status line, text only: a request running shows "Thinking"; a request queued behind
-     * another shows its text at the end.
-     */
+    /** The status line, text only: a request queued behind another says so at the end. */
     private static final class StatusHolder extends Holder {
         private final TextView text;
 
         /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
         static StatusHolder unsure(@NonNull Context context) {
-            StatusHolder h = new StatusHolder(context, false);
-            h.text.setText("");
+            StatusHolder h = new StatusHolder(context);
             h.text.setVisibility(View.GONE);
             h.itemView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             return h;
         }
 
-        StatusHolder(@NonNull Context context, boolean waiting) {
+        StatusHolder(@NonNull Context context) {
             super(new LinearLayout(context));
             LinearLayout row = (LinearLayout) itemView;
             row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(waiting ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.START | Gravity.CENTER_VERTICAL);
+            row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             text = AssistantUi.text(context);
             text.setSingleLine(true);
             text.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            text.setText(waiting ? R.string.assistant_waiting : R.string.assistant_status_thinking);
+            text.setText(R.string.assistant_waiting);
             row.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 AssistantUi.dp(context, 27)));
             text.setGravity(Gravity.CENTER_VERTICAL);
@@ -545,10 +515,14 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             buttons.setGravity(Gravity.START);
             main = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
             alt = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            buttons.addView(main);
+            LinearLayout.LayoutParams mainParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mainParams.topMargin = AssistantUi.dp(context, 6);
+            buttons.addView(main, mainParams);
             LinearLayout.LayoutParams altParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
             altParams.setMarginStart(AssistantUi.dp(context, 8));
+            altParams.topMargin = mainParams.topMargin;
             buttons.addView(alt, altParams);
             col.addView(buttons);
             card.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
