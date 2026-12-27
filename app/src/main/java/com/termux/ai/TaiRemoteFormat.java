@@ -50,17 +50,17 @@ public enum TaiRemoteFormat {
 
     /**
      * The format of a server from what it answered an empty request at each format's address (0 for no
-     * answer), or {@code null} when that does not tell. One that has both gets OpenAI's. Only a server
-     * that read the request (400, 422) settles it: a limit, an outage or a login page answers for every
-     * address alike, and a refused key says nothing by itself, since some servers look at the key first.
+     * answer), or {@code null} when that does not tell. One that has both gets OpenAI's. Told by the
+     * address that is there when the other is not, or by the one that read the request (400, 422): a
+     * limit, an outage or a login page answers for every address alike, and some servers look at the
+     * key first.
      */
     @Nullable
     static TaiRemoteFormat judge(int chatStatus, int messagesStatus) {
         if (read(chatStatus)) return OPENAI;
         if (missing(messagesStatus) && chatStatus > 0 && !missing(chatStatus)) return OPENAI;
-        boolean refused = TaiRemoteClient.refusesKey(chatStatus);
-        if (read(messagesStatus) && (refused || missing(chatStatus))) return MESSAGES;
-        return missing(chatStatus) && TaiRemoteClient.refusesKey(messagesStatus) ? MESSAGES : null;
+        if (missing(chatStatus) && messagesStatus > 0 && !missing(messagesStatus)) return MESSAGES;
+        return read(messagesStatus) && TaiRemoteClient.refusesKey(chatStatus) ? MESSAGES : null;
     }
 
     /** The server looked at the request and found it empty. */
