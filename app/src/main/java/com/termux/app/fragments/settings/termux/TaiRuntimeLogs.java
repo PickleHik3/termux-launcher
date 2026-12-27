@@ -90,7 +90,7 @@ final class TaiRuntimeLogs {
         String hfToken = new TaiSettings(context).getHuggingFaceToken();
         if (!hfToken.trim().isEmpty()) redacted = redacted.replace(hfToken, TaiSettings.redactToken(hfToken));
         try {
-            redacted = TaiRemoteClient.redact(redacted, new TaiRemoteSettings(context).apiKey());
+            redacted = TaiRemoteClient.redact(redacted, new TaiRemoteSettings(context).apiKeyToHide());
         } catch (RuntimeException ignored) {
             // The keystore is unavailable; the key cannot be in the text either way.
         }

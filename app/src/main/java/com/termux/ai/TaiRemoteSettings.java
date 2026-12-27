@@ -165,7 +165,7 @@ public final class TaiRemoteSettings {
         String value = TaiRemoteClient.normalizeBaseUrl(typed);
         String replaced = replacedBy(TaiRemotePresets.forBaseUrl(value));
         if (replaced != null || baseUrl().isEmpty() || !hasApiKey()) return replaced;
-        return serverOf(value).equals(serverOf(baseUrl())) ? null : serviceName();
+        return serverOf(value).equals(serverOf(baseUrl())) ? null : baseUrl(); // The host alone may be the same.
     }
 
     private void forgetModelAndKey() {
@@ -235,6 +235,12 @@ public final class TaiRemoteSettings {
     @Nullable
     public String apiKey() {
         return keyIsForThisServer() ? secrets.get(SECRET_API_KEY) : null;
+    }
+
+    /** The saved key, also one that is for another address: what a log or a report must not show. */
+    @Nullable
+    public String apiKeyToHide() {
+        return secrets.get(SECRET_API_KEY);
     }
 
     public boolean hasApiKey() {

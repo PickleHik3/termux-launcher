@@ -159,7 +159,7 @@ public class TaiRemoteSettingsTest {
         assertEquals("my-servers-key", settings.apiKey());
 
         for (String other : new String[] {"https://moved.example/v1/", "https://my.server.example:8443/v1", "http://my.server.example/v1"}) {
-            assertEquals(other, "My.server.example", settings.replacedByAddress(other));
+            assertEquals(other, settings.baseUrl(), settings.replacedByAddress(other));
         }
         settings.useAddress("https://moved.example/v1/");
         assertEquals("https://moved.example/v1", settings.baseUrl());
@@ -184,6 +184,7 @@ public class TaiRemoteSettingsTest {
         prefs.edit().putString(TaiRemoteSettings.KEY_BASE_URL, "https://other.example/v1").commit();
         assertNull(settings.apiKey());
         assertFalse(settings.hasApiKey());
+        assertEquals("still kept out of logs", "my-servers-key", settings.apiKeyToHide());
         prefs.edit().putString(TaiRemoteSettings.KEY_BASE_URL, "https://my.server.example/v1").commit();
         assertEquals("my-servers-key", settings.apiKey());
     }
