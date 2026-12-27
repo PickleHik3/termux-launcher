@@ -100,7 +100,10 @@ public class KeyboardMarkTest {
 
     private static boolean touch(KeyboardPeekView card, float x, float fromY, float toY) {
         boolean taken = card.onTouchEvent(MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, x, fromY, 0));
-        if (taken) card.onTouchEvent(MotionEvent.obtain(0L, 40L, MotionEvent.ACTION_UP, x, toY, 0));
+        if (taken) {
+            card.onTouchEvent(MotionEvent.obtain(0L, 20L, MotionEvent.ACTION_MOVE, x, (fromY + toY) / 2f, 0));
+            card.onTouchEvent(MotionEvent.obtain(0L, 40L, MotionEvent.ACTION_UP, x, toY, 0));
+        }
         return taken;
     }
 
@@ -124,6 +127,21 @@ public class KeyboardMarkTest {
         assertFalse("beside it", touch(card, mWidth / 4f, mMark + 3f * d, mMark + 3f * d));
         assertFalse("on Android's pill", touch(card, mWidth / 2f, card.getHeight() - 10f * d, card.getHeight() - 10f * d));
         touch(card, mWidth / 4f, 3f * d, -90f * d);
-        assertEquals("the band's own swipe stays", "[UP]", mHeard.toString());
+        assertEquals("the band's own pull carries the keyboard", "[DRAG, UP]", mHeard.toString());
+    }
+
+    /** Over buttons the card grows for the mark, and that room is its own: a pull starts on the mark there. */
+    @Test
+    public void overButtonsAPullStartsOnTheMarkToo() {
+        KeyboardPeekView card = card();
+        float d = card.getResources().getDisplayMetrics().density;
+        int buttons = Math.round(48 * d), foot = KeyboardHandle.markFootPx(buttons, d), band = Math.round(8 * d);
+        card.setFoot(foot, band, buttons, buttons);
+        card.setDrawnRows(foot, foot, true);
+        card.layout(0, 0, mWidth, foot + band);
+        float mark = card.getHeight() - KeyboardHandle.markCenterPx(buttons, card.getHeight(), d);
+        touch(card, mWidth / 2f, mark + 5f * d, mark - 90f * d);
+        assertEquals("[DRAG, UP]", mHeard.toString());
+        assertFalse("the buttons are Android's", touch(card, mWidth / 2f, foot + band - 40f * d, foot + band - 40f * d));
     }
 }
