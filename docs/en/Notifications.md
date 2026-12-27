@@ -56,7 +56,7 @@ launcher's **App notifications** permission under **Settings → System → Perm
 [launcherctl](LauncherCtl.md).
 
 ## The notification that keeps programs running
-<!-- asked: why does trmx show a persistent notification | my build stops when I turn the screen off | how do I hide the keeping your programs running notification -->
+<!-- asked: why does trmx show a persistent notification | what is the permanent notification for | my build stops when I turn the screen off | how do I hide the keeping your programs running notification -->
 
 While a program runs in a terminal and you leave the launcher or turn the screen off, a
 notification saying **Keeping your programs running** appears after about ten seconds. It goes when

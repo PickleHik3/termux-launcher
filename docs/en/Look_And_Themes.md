@@ -82,7 +82,7 @@ Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper beh
 AI page; it is off until you set it. The Dock, bars and keyboard show either through their glass.
 
 ## Shape and colour
-<!-- asked: how do I make terminal text sharper | the text is too faint to read | harder contrast -->
+<!-- asked: how do I turn on dark mode | switch between the light and dark theme | how do I make terminal text sharper | the text is too faint to read | harder contrast -->
 
 On the Global card:
 

@@ -515,9 +515,8 @@ public final class AssistantEngine implements Conversation.Runner {
         } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
             // An on-device model gets one request: the best sections ride along with the question,
             // and stay with it, so the chat is sent the same way every later turn.
-            String excerpts = help == null ? null : help.excerpts(request, window / (settingsTurn
-                ? AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR_WITH_SETTINGS
-                : AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR));
+            String excerpts = help == null ? null : help.excerpts(request,
+                AssistantHelpTurn.excerptBudget(window));
             AssistantMessage question = history.get(history.size() - 1);
             if (!java.util.Objects.equals(question.guide, excerpts)) {
                 store.setGuide(question.id, excerpts);

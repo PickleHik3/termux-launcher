@@ -94,7 +94,7 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
 (**Settings → System → Permissions & services**, or `termux-setup-storage`).
 
 ## Size and look
-<!-- asked: how do I make the keyboard transparent? | keyboard keys feel too large now | keyboard height opacity -->
+<!-- asked: how do I make the keyboard keys bigger | how do I make the keyboard taller | how do I make the keyboard transparent? | keyboard keys feel too large now | keyboard height opacity -->
 
 - **Height**, **Opacity** and **Blur**: tap the keyboard in [edit mode](Edit_Mode.md) for its card.
   **Settings → Keyboard & input → Height and key spacing** opens the same card. Opacity and Blur

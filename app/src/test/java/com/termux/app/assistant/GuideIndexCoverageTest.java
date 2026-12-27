@@ -56,7 +56,11 @@ public class GuideIndexCoverageTest {
         }
     }
 
-    /** An on-device model answers from these few sections alone: the wrong ones make a wrong answer. */
+    /**
+     * An on-device model answers from these few sections alone: the wrong ones make a wrong answer.
+     * Asked with the room a phone's automatic window leaves, the small one of a phone with little
+     * memory too.
+     */
     @Test
     public void everydayQuestionsBringTheSectionThatAnswersThem() throws Exception {
         AssistantHelpTurn help = new AssistantHelpTurn(index());
@@ -68,9 +72,10 @@ public class GuideIndexCoverageTest {
             {"how do I float a pane?", "Floating panes"},
             {"what is tlstore?", "Tlstore"},
             {"how do I set this as my default launcher", "Make it your home app"},
+            {"split the terminal", "Open and close panes"},
         };
-        for (String[] q : questions) {
-            String excerpts = help.excerpts(q[0], 1024);
+        for (int window : new int[] {4096, 2048}) for (String[] q : questions) {
+            String excerpts = help.excerpts(q[0], AssistantHelpTurn.excerptBudget(window * 9 / 10));
             org.junit.Assert.assertNotNull(q[0], excerpts);
             assertTrue(q[0] + "\n" + excerpts, java.util.Arrays.stream(excerpts.split("\n\n"))
                 .anyMatch(part -> part.split("\n")[0].endsWith(q[1])));

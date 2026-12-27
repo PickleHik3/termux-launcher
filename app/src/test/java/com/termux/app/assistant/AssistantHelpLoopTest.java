@@ -313,7 +313,7 @@ public class AssistantHelpLoopTest {
         assertTrue(engine.send(chat, "change my background"));
         assertTrue(engine.send(chat, "thanks"));
         String first = message(transport.bodies.get(0), -1).getString("content");
-        assertTrue(first, first.contains(AssistantHelpTurn.EXCERPTS_LEAD));
+        assertTrue(first, first.contains(AssistantHelpTurn.LOCAL_EXCERPTS_LEAD));
         JSONArray again = transport.bodies.get(1).getJSONArray("messages");
         assertEquals(first, again.getJSONObject(again.length() - 3).getString("content"));
         assertEquals("Pick a photo.", again.getJSONObject(again.length() - 2).getString("content")
@@ -339,7 +339,7 @@ public class AssistantHelpLoopTest {
         for (String question : questions) assertTrue(engine.send(chat, question));
         JSONArray last = transport.bodies.get(questions.length - 1).getJSONArray("messages");
         assertTrue(message(transport.bodies.get(questions.length - 1), 1).getString("content")
-            .startsWith("change my background\n\n" + AssistantHelpTurn.EXCERPTS_LEAD));
+            .startsWith("change my background\n\n" + AssistantHelpTurn.LOCAL_EXCERPTS_LEAD));
         assertEquals(1 + 2 * questions.length - 1, last.length());
     }
 
@@ -453,7 +453,7 @@ public class AssistantHelpLoopTest {
         assertEquals(AssistantHelpTurn.LOCAL_INSTRUCTIONS + "\n\n" + MoodTagPrompt.TEXT,
             message(body, 0).getString("content"));
         String question = message(body, -1).getString("content");
-        assertTrue(question, question.startsWith("change my background\n\n" + AssistantHelpTurn.EXCERPTS_LEAD));
+        assertTrue(question, question.startsWith("change my background\n\n" + AssistantHelpTurn.LOCAL_EXCERPTS_LEAD));
         assertTrue(question, question.contains("Wallpaper\nPick a photo"));
     }
 

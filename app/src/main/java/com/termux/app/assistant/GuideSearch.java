@@ -45,41 +45,51 @@ final class GuideSearch {
     private final List<Map<String, Integer>> counts;
     /** Each section's "asked as" lines as the words that carry their meaning. */
     private final List<List<java.util.Set<String>>> asked;
-    /** How far each section counts; 1 unless the caller weighs them. */
-    private final double[] weights;
+    /** The sections a query may count for less; see {@link #weighted}. */
+    @androidx.annotation.Nullable private final double[] weights;
     private final int[] lengths;
     private final Map<String, Integer> documents = new HashMap<>();
     private final double averageLength;
 
     GuideSearch(@NonNull GuideIndex index) {
-        this(index, section -> 1.0);
-    }
-
-    /** With a weight for each section, which its score is multiplied by. */
-    GuideSearch(@NonNull GuideIndex index,
-                @NonNull java.util.function.ToDoubleFunction<GuideIndex.Section> weight) {
         int n = index.sections.size();
         counts = new ArrayList<>(n);
         asked = new ArrayList<>(n);
-        weights = new double[n];
+        weights = null;
         lengths = new int[n];
+        // The guide says the same few thousand words over and over: each is stemmed once.
+        Map<String, String> stems = new HashMap<>();
         long total = 0;
         for (int i = 0; i < n; i++) {
             GuideIndex.Section section = index.sections.get(i);
             Map<String, Integer> tf = new HashMap<>();
-            int length = add(tf, section.label(), HEADING_WEIGHT)
-                + add(tf, section.text, 1)
-                + add(tf, String.join(" ", section.asked), ASKED_WEIGHT);
+            int length = add(tf, section.label(), HEADING_WEIGHT, stems)
+                + add(tf, section.text, 1, stems)
+                + add(tf, String.join(" ", section.asked), ASKED_WEIGHT, stems);
             for (String word : tf.keySet()) documents.merge(word, 1, Integer::sum);
             counts.add(tf);
             List<java.util.Set<String>> lines = new ArrayList<>(section.asked.size());
-            for (String line : section.asked) lines.add(new java.util.HashSet<>(meaning(line)));
+            for (String line : section.asked) lines.add(new java.util.HashSet<>(meaning(line, stems)));
             asked.add(lines);
-            weights[i] = weight.applyAsDouble(section);
             lengths[i] = length;
             total += length;
         }
         averageLength = n == 0 ? 1.0 : Math.max(1.0, (double) total / n);
+    }
+
+    private GuideSearch(@NonNull GuideSearch other, @NonNull double[] weights) {
+        counts = other.counts;
+        asked = other.asked;
+        lengths = other.lengths;
+        documents.putAll(other.documents);
+        averageLength = other.averageLength;
+        this.weights = weights;
+    }
+
+    /** This search with a weight for each section, by its place, which its score is multiplied by. */
+    @NonNull
+    GuideSearch weighted(@NonNull double[] weights) {
+        return new GuideSearch(this, weights);
     }
 
     /**
@@ -117,8 +127,15 @@ final class GuideSearch {
     /** The stems of {@code text}'s words, those every question has left out. */
     @NonNull
     private static List<String> meaning(@NonNull String text) {
+        return meaning(text, new HashMap<>());
+    }
+
+    @NonNull
+    private static List<String> meaning(@NonNull String text, @NonNull Map<String, String> stems) {
         List<String> out = new ArrayList<>();
-        for (String word : words(text)) if (!STOP_WORDS.contains(word)) out.add(stem(word));
+        for (String word : words(text)) {
+            if (!STOP_WORDS.contains(word)) out.add(stems.computeIfAbsent(word, GuideSearch::stem));
+        }
         return out;
     }
 
@@ -166,7 +183,7 @@ final class GuideSearch {
                 if (f == null) continue;
                 score += idf(word) * f * (K1 + 1.0) / (f + K1 * (1.0 - B + B * lengths[i] / averageLength));
             }
-            score = (score + ASKED_MATCH * most * asked(i, wanted)) * weights[i];
+            score = (score + ASKED_MATCH * most * asked(i, wanted)) * (weights == null ? 1.0 : weights[i]);
             if (score > 0.0) hits.add(new Hit(i, score));
         }
         // Stable: equal scores keep the guide's order.
@@ -176,7 +193,8 @@ final class GuideSearch {
 
     /**
      * {@code text} within {@code chars}: whole when it fits, else its paragraphs and list items that
-     * share the most with {@code query}, in the order they stand. At least one, cut if it must be.
+     * share the most with {@code query}, in the order they stand. The best one is always in, cut if
+     * it must be.
      */
     @NonNull
     String passage(@NonNull String query, @NonNull String text, int chars) {
@@ -195,11 +213,11 @@ final class GuideSearch {
         java.util.TreeSet<Integer> kept = new java.util.TreeSet<>();
         int used = 0;
         for (int i : order) {
+            if (kept.isEmpty() && parts[i].length() + 1 > chars) return parts[i].substring(0, chars - 2) + " …";
             if (used + parts[i].length() + 1 > chars) continue;
             kept.add(i);
             used += parts[i].length() + 1;
         }
-        if (kept.isEmpty()) return parts[order.get(0)].substring(0, chars) + " …";
         StringBuilder out = new StringBuilder(used);
         for (int i : kept) out.append(out.length() == 0 ? "" : "\n").append(parts[i]);
         return out.toString();
@@ -230,8 +248,10 @@ final class GuideSearch {
         return Math.log(1.0 + (counts.size() - d + 0.5) / (d + 0.5));
     }
 
-    private static int add(@NonNull Map<String, Integer> tf, @NonNull String text, int weight) {
-        List<String> words = stems(text);
+    private static int add(@NonNull Map<String, Integer> tf, @NonNull String text, int weight,
+                           @NonNull Map<String, String> stems) {
+        List<String> words = words(text);
+        words.replaceAll(word -> stems.computeIfAbsent(word, GuideSearch::stem));
         for (String word : words) tf.merge(word, weight, Integer::sum);
         return words.size() * weight;
     }
