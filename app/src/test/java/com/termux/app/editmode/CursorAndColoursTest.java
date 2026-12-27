@@ -101,19 +101,19 @@ public class CursorAndColoursTest {
     @Test
     public void anAnimationLeavesTheBlinkAloneAndOneUndoBringsBothBack() {
         mProperties.put("terminal-cursor-blink-rate", "500");
-        pick("dots");
+        pick("comet");
         assertEquals("500", mProperties.get("terminal-cursor-blink-rate"));
         pick("off");
         assertEquals("0", mProperties.get("terminal-cursor-blink-rate"));
         mSession.undo();
-        assertEquals("on:500:dots", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
-        assertEquals("dots", tile());
+        assertEquals("on:500:comet", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
+        assertEquals("comet", tile());
         mSession.undo();
         assertEquals("on:500", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
 
         // Picked with the blink off, it moves without one.
         mProperties.put("terminal-cursor-blink-rate", "0");
-        pick("turn");
+        pick("echo");
         assertEquals("0", mProperties.get("terminal-cursor-blink-rate"));
         pick("blink");
         assertEquals("600", mProperties.get("terminal-cursor-blink-rate"));

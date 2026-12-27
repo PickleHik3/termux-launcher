@@ -1425,10 +1425,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         CursorAnimation animation = CursorAnimation.fromId(mHost.properties().getTerminalCursorAnimation());
         int rate = mHost.properties().getTerminalCursorBlinkRate();
         // An animation moves with the blink off too; over a character it then blinks at the usual rate.
-        // With the phone's animations turned down it stands still.
-        if (animation != null) rate = ReducedMotion.isEnabled(mContext) ? 0
-            : rate > 0 ? rate : SettingDeclarations.CURSOR_BLINK_ON_RATE;
+        // With the phone's animations turned down it stands still, and says nothing of commands.
+        boolean still = ReducedMotion.isEnabled(mContext);
+        if (animation != null) rate = still ? 0 : rate > 0 ? rate : SettingDeclarations.CURSOR_BLINK_ON_RATE;
         pane.setCursorAnimation(animation);
+        pane.setCursorShowsCommands(!still && mHost.properties().isTerminalCursorShowingCommands());
         // If set/update the cursor blinking rate is successful, then enable cursor blinker
         if (pane.setTerminalCursorBlinkerRate(rate))
             pane.setTerminalCursorBlinkerState(true);

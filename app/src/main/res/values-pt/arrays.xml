@@ -71,10 +71,10 @@
     <string-array name="appearance_editor_cursor_animation_entries">
         <item>Desligada</item>
         <item>Piscar</item>
-        <item>Pontos</item>
         <item>Respirar</item>
-        <item>Crescer</item>
-        <item>Girar</item>
+        <item>Cometa</item>
+        <item>Pilha de pixels</item>
+        <item>Eco</item>
     </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Desligado</item>

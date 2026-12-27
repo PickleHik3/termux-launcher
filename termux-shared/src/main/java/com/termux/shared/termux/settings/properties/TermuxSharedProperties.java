@@ -666,6 +666,10 @@ public abstract class TermuxSharedProperties {
         return (String) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION, true);
     }
 
+    public boolean isTerminalCursorShowingCommands() {
+        return (boolean) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_COMMANDS, true);
+    }
+
     public int getTerminalCursorStyle() {
         return (int) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_STYLE, true);
     }

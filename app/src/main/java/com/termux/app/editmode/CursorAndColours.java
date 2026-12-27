@@ -18,9 +18,9 @@ import com.termux.shared.termux.settings.registry.SettingDeclarations;
  * slider drag, reads no file.
  *
  * <p>The animation is the blink's rate and what the cursor does, as one value. It reads "off" or
- * "on:rate", with ":dots" and the like behind it for an animation, so an Undo back to a blink the
+ * "on:rate", with ":comet" and the like behind it for an animation, so an Undo back to a blink the
  * user set by hand (500 ms, say) puts that rate back. A tile's name alone picks it: "blink" keeps
- * the rate in force or writes {@link SettingDeclarations#CURSOR_BLINK_ON_RATE}, "dots" leaves the
+ * the rate in force or writes {@link SettingDeclarations#CURSOR_BLINK_ON_RATE}, "comet" leaves the
  * blink as it is.
  */
 public final class CursorAndColours implements EditSession.Keyed {

@@ -71,10 +71,10 @@
     <string-array name="appearance_editor_cursor_animation_entries">
         <item>Désactivée</item>
         <item>Clignotement</item>
-        <item>Points</item>
         <item>Respiration</item>
-        <item>Croissance</item>
-        <item>Rotation</item>
+        <item>Comète</item>
+        <item>Pile de pixels</item>
+        <item>Écho</item>
     </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Désactivé</item>

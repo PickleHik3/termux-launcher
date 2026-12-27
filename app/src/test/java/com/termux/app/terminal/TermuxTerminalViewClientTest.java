@@ -299,7 +299,7 @@ public class TermuxTerminalViewClientTest {
 
     @Test
     public void anAnimationMovesWithTheBlinkOff() throws Exception {
-        FakeTerminalHost host = host("terminal-cursor-animation=dots");
+        FakeTerminalHost host = host("terminal-cursor-animation=comet");
         host.focusedView = paneWithEmulator();
         client(host).setTerminalCursorBlinkerState(true);
         assertTrue(host.focusedView.hasCursorBlinker());

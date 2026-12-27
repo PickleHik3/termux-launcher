@@ -48,8 +48,6 @@ public final class TerminalSampleTile extends FrameLayout {
     /** Between two jumps of a playing trail, and from the last one to the frame it rests on. */
     static final long JUMP_MS = 850L;
     static final long REST_MS = 90L;
-    /** The picture a waiting cursor's tile rests on: each animation is itself in it. */
-    private static final int REST_PICTURE = 4;
 
     /** The sample: {@code {text, colour index, bold}} runs, a line each. Code, not words to translate. */
     private static final Object[][][] LINES = {
@@ -236,9 +234,13 @@ public final class TerminalSampleTile extends FrameLayout {
     public void animate(@Nullable CursorAnimation animation, boolean blinks) {
         mSample.quiet = true;
         mSample.animation = animation;
-        mSample.picture = REST_PICTURE;
+        mSample.picture = telling();
         mBlinks = blinks;
         mSample.invalidate();
+    }
+
+    private int telling() {
+        return mSample.animation == null ? 0 : mSample.animation.telling;
     }
 
     private void nextPicture() {
@@ -246,7 +248,7 @@ public final class TerminalSampleTile extends FrameLayout {
         long step = animation == null ? BLINK_MS : animation.stepMillis;
         mPlayedMs += step;
         boolean ends = mPlayedMs >= ANIMATION_PLAYS_MS;
-        mSample.picture = ends ? REST_PICTURE : mSample.picture + 1;
+        mSample.picture = ends ? telling() : mSample.picture + 1;
         mSample.cursorHidden = !ends && animation == null && !mSample.cursorHidden;
         mSample.invalidate();
         if (!ends) postDelayed(mNextPicture, step);
@@ -280,7 +282,7 @@ public final class TerminalSampleTile extends FrameLayout {
         removeCallbacks(mNextJump);
         removeCallbacks(mRest);
         removeCallbacks(mNextPicture);
-        mSample.picture = REST_PICTURE;
+        mSample.picture = telling();
         mSample.cursorHidden = false;
         if (mTrail != null) mTrail.clearMotion();
     }

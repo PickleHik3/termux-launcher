@@ -31,7 +31,8 @@ public class CursorSettingsTest {
     @Test
     public void everyAnimationTheTerminalKnowsCanBePicked() {
         java.util.List<String> drawn = new java.util.ArrayList<>(java.util.Collections.singletonList("none"));
-        for (com.termux.view.CursorAnimation animation : com.termux.view.CursorAnimation.values()) drawn.add(animation.id);
+        for (com.termux.view.CursorAnimation animation : com.termux.view.CursorAnimation.values())
+            if (animation.id != null) drawn.add(animation.id);
         assertEquals(drawn, SettingDeclarations.TERMINAL_CURSOR_ANIMATION.storedChoices);
     }
 

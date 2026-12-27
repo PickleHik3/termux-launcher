@@ -432,6 +432,8 @@ public final class TerminalEmulator {
      * The terminal cursor styles.
      */
     private int mCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE;
+    /** The shape the user set, as last taken. */
+    private int mUserCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE;
 
     /** One kitty-protocol cursor. Coordinates are fixed screen cells, zero based. */
     public static final class ExtraCursor {
@@ -716,6 +718,9 @@ public final class TerminalEmulator {
     private boolean mShellIntegrationSeen;
     /** True between OSC 133;C (command output) and OSC 133;D/prompt return. */
     private boolean mShellIntegrationCommandRunning;
+    /** How many commands the shell said it started, and how many of those it said ended. */
+    private int mCommandsStarted;
+    private int mCommandsEnded;
 
     /**
      * The kitty keyboard protocol state of one screen: its active flags and its mode stack.
@@ -1370,6 +1375,12 @@ public final class TerminalEmulator {
             mCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE;
         else
             mCursorStyle = cursorStyle;
+        mUserCursorStyle = mCursorStyle;
+    }
+
+    /** Whether a program has given the cursor another shape than the user's. */
+    public boolean isCursorStyleFromProgram() {
+        return mCursorStyle != mUserCursorStyle;
     }
 
     public boolean isReverseVideo() {
@@ -4524,11 +4535,11 @@ public final class TerminalEmulator {
                 mScreen.setShellIntegrationMark(mCursorRow, TerminalRow.MARK_COMMAND_START);
                 break;
             case 'C':
-                mShellIntegrationCommandRunning = true;
+                onCommandStarted();
                 mScreen.setShellIntegrationMark(mCursorRow, TerminalRow.MARK_OUTPUT_START);
                 break;
             case 'D':
-                mShellIntegrationCommandRunning = false;
+                onCommandEnded();
                 mLastCommandExitCode = COMMAND_EXIT_CODE_UNKNOWN;
                 int separator = textParameter.indexOf(';');
                 if (separator >= 0) {
@@ -5077,10 +5088,10 @@ public final class TerminalEmulator {
                 if (mProgramStatus.onPromptStart()) mProgramStatusDirty = true;
                 break;
             case GhosttyNative.SEMANTIC_OUTPUT_START:
-                mShellIntegrationCommandRunning = true;
+                onCommandStarted();
                 break;
             case GhosttyNative.SEMANTIC_COMMAND_END:
-                mShellIntegrationCommandRunning = false;
+                onCommandEnded();
                 mLastCommandExitCode = exitCode == GhosttyNative.NO_EXIT_CODE ? COMMAND_EXIT_CODE_UNKNOWN : exitCode;
                 mProgressState = PROGRESS_STATE_NONE;
                 mProgressValue = 0;
@@ -5088,6 +5099,27 @@ public final class TerminalEmulator {
             default:
                 break;
         }
+    }
+
+    private void onCommandStarted() {
+        mShellIntegrationCommandRunning = true;
+        mCommandsStarted++;
+    }
+
+    /** A shell reports the last status again at every prompt: only one with a command before it is an end. */
+    private void onCommandEnded() {
+        if (mShellIntegrationCommandRunning) mCommandsEnded++;
+        mShellIntegrationCommandRunning = false;
+    }
+
+    /** How many commands the shell has said it started; it only grows, so a reader sees each one. */
+    public int getCommandsStarted() {
+        return mCommandsStarted;
+    }
+
+    /** How many commands have ended, each with {@link #getLastCommandExitCode()} at its moment. */
+    public int getCommandsEnded() {
+        return mCommandsEnded;
     }
 
     /**
