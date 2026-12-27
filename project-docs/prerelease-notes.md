@@ -16,7 +16,7 @@ words, then "Performance and bug fixes" when the drop has changes or fixes. Repl
 fact-checked with the rest. -->
 - Ask the Assistant how the launcher works, or "What did I miss?" to have your notifications summed up
 - With an online model, the Assistant can run commands in a terminal and set up a Workspace for you, asking you first
-- The top bar holds up to three rows, and Now playing fits one row and can hide while nothing plays
+- The top bar holds up to three rows, and Now playing can show a scrolling title and hide while nothing plays
 - The cursor can move while it waits: Breathe, Comet, Pixel stack or Echo
 - Search finds actions, settings and help by the words you would use, such as "text too small"
 - Performance and bug fixes
@@ -42,7 +42,7 @@ The Assistant and AI
 
 The Dock and Home
 - The top bar can hold up to three rows. Tap the + under it in Edit Dock to add one.
-- Now playing fits one row: the cover and a slowly scrolling title, with sound bars behind it if you turn them on. Hold it to play or pause.
+- Now playing can show the cover and a slowly scrolling title in one row, with sound bars behind it if you turn them on. Hold it to play or pause. One you already have keeps its buttons until you pick Scrolling title on its card in Edit Dock.
 - Now playing can hide when nothing plays, and your apps or the item beside it take its room.
 - The Notifications widget can have its own icon pack, from its card in edit mode.
 
@@ -62,7 +62,6 @@ The app drawer
 - The command palette, the drawer's category tiles and its Suggestions follow what you use now; opening an old favourite once no longer puts it first.
 - Terminal no longer takes a place in the command palette's tiles, the drawer's Suggestions or Frequent apps, leaving room for the apps you go to from it.
 - A saved AI key stays with the server it was saved for. Changing the address to another server asks first and removes the old key.
-- Pharmacy apps are all in Health & Fitness.
 - Getting around explains each move in words. Its recorded clips are gone, which makes the app about 4 MB smaller.
 - "Clean up dictation" in Settings › Keyboard & input › Dictation is now called Tidy dictation, as everywhere else.
 
@@ -79,6 +78,7 @@ The terminal and Workspaces
 Home, the Dock and the drawer
 - The app drawer stays open when you turn the phone, with your search still in it.
 - An opened category in the drawer no longer hides its apps behind the search bar.
+- Suggest categories no longer lists the AI category twice on a drawer that does not have it yet.
 - The drawer's category dialogs show every app and button, also in longer languages, with large text and after you turn the phone.
 - The Notifications and Media widgets, the media panel, the Dock's notifications and the notification history use your icon pack.
 - The sound bars in the media panel are taller and follow the music.
@@ -104,7 +104,7 @@ These may change or be dropped before they reach a stable release.
   - The Assistant as a guide to the launcher, with notification summaries (ADR 0076, fix/assistant-help-on-device, feat/assistant-missed). <!-- stays: P1, P2 -->
   - The Assistant's own terminal, the Workspaces it sets up and sharing a terminal with it (ADR 0075, feat/assistant-terminal, feat/assistant-workspaces, feat/assistant-shared-terminal). <!-- stays: P1, P2 -->
   - One AI features page, with Anthropic Messages servers (feat/ai-features-page). <!-- stays: P1, P2 -->
-  - Up to three rows in the top bar, and a Now playing item of one row that can hide (feat/top-bar-rows-and-player). <!-- stays: P1, P2 -->
+  - Up to three rows in the top bar, and a Now playing item with a scrolling title that can hide (feat/top-bar-rows-and-player). <!-- stays: P1, P2 -->
   - Cursor animations and Command status on the cursor (feat/cursor-animations). <!-- stays: P1, P2 -->
   - Search by plain words (feat/palette-search-phrases). <!-- stays: P1, P2 -->
   - Devices & Home and Personalisation in the drawer, and ranking by present use (feat/drawer-category-split, fix/drawer-usage-fade). <!-- stays: P1, P2 -->
