@@ -82,6 +82,36 @@ public class RepathToolTest {
         assertEquals(before + PREFIX + "/bin/am\n" + PREFIX + "/bin/am.distrib\n:\n", read("var/lib/dpkg/diversions"));
     }
 
+    /** dpkg refuses every install once a file is diverted twice, and the launcher's am is nobody's stock one. */
+    @Test
+    public void anUpdateAfterThePackageOfAmWasRemovedDivertsNothingTwice() throws IOException {
+        RepathTool.Bundled bundled = name -> bytes(name.equals("am") ? "exec " + PREFIX + "/bin/am.distrib" : "tool");
+        RepathTool.place(prefix, bundled);
+        RepathTool.divert(prefix, PREFIX, bundled, "installed 1");
+        String diversions = read("var/lib/dpkg/diversions");
+        assertTrue(new File(prefix, "bin/am.distrib").delete());
+
+        assertTrue(RepathTool.refresh(prefix, PREFIX, "installed 2", bundled));
+
+        assertEquals(diversions, read("var/lib/dpkg/diversions"));
+        assertFalse(new File(prefix, "bin/am.distrib").exists());
+    }
+
+    @Test
+    public void anAmTheUserDivertedThemselvesIsLeftAlone() throws IOException {
+        RepathTool.place(prefix, name -> bytes("tool 1"));
+        RepathTool.divert(prefix, PREFIX, name -> bytes("tool 1"), "installed 1");
+        String own = PREFIX + "/bin/am\n" + PREFIX + "/bin/am.real\n:\n";
+        write("var/lib/dpkg/diversions", own);
+        write("bin/am", "the user's am");
+        assertTrue(new File(prefix, "bin/am.distrib").delete());
+
+        assertTrue(RepathTool.refresh(prefix, PREFIX, "installed 2", name -> bytes("tool 2")));
+
+        assertEquals("the user's am", read("bin/am"));
+        assertEquals(own, read("var/lib/dpkg/diversions"));
+    }
+
     @Test
     public void aDpkgDebThatWasNeverDivertedIsLeftAlone() throws IOException {
         assertFalse(RepathTool.refresh(prefix, PREFIX, "installed 2", name -> bytes("tool 2")));

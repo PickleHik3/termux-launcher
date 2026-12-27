@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 
 /**
  * Runs Termux's own packages under this edition's application id, which is exactly as long as
@@ -145,13 +146,39 @@ final class RepathTool {
         writeStamp(staging, stamp);
     }
 
-    /** Moves {@code path}'s file to its .distrib name, where dpkg keeps the package's own from then on. */
+    /**
+     * Moves {@code path}'s file to its .distrib name, where dpkg keeps the package's own from then on.
+     * One the user diverted elsewhere stays. dpkg refuses every install when a file is diverted twice.
+     */
     private static void moveAside(@NonNull File root, @NonNull String prefixPath, @NonNull String path) throws IOException {
-        Files.move(new File(root, path).toPath(), new File(root, path + ".distrib").toPath());
         String diverted = prefixPath + "/" + path;
-        try (FileOutputStream out = new FileOutputStream(new File(root, "var/lib/dpkg/diversions"), true)) {
-            out.write((diverted + "\n" + diverted + ".distrib\n:\n").getBytes(StandardCharsets.UTF_8));
+        String aside = diverted + ".distrib";
+        File diversions = new File(root, "var/lib/dpkg/diversions");
+        String to = null;
+        if (diversions.isFile()) {
+            // Three lines each: the file, where the package's goes, and the package that asked.
+            List<String> lines = Files.readAllLines(diversions.toPath(), StandardCharsets.UTF_8);
+            for (int i = 0; i + 2 < lines.size(); i += 3) if (lines.get(i).equals(diverted)) to = lines.get(i + 1);
         }
+        if (to != null && !to.equals(aside)) return;
+        if (to == null) try (FileOutputStream out = new FileOutputStream(diversions, true)) {
+            out.write((diverted + "\n" + aside + "\n:\n").getBytes(StandardCharsets.UTF_8));
+        }
+        Files.move(new File(root, path).toPath(), new File(root, path + ".distrib").toPath());
+    }
+
+    /** Puts this app's am in front of the package's, also in a prefix set up before the app had one. */
+    private static void takeAmOver(@NonNull File prefix, @NonNull String prefixPath, @NonNull Bundled bundled) throws IOException {
+        File am = new File(prefix, AM);
+        File stock = new File(prefix, AM + ".distrib");
+        // Without the package's beside it, it may still be this app's: the package was removed.
+        boolean ours = stock.isFile() || am.isFile()
+            && new String(Files.readAllBytes(am.toPath()), StandardCharsets.ISO_8859_1).contains(AM + ".distrib");
+        if (!ours && am.isFile()) {
+            moveAside(prefix, prefixPath, AM);
+            ours = stock.isFile();
+        }
+        if (ours) replace(am, bundled.read(AM_ASSET));
     }
 
     /**
@@ -164,10 +191,7 @@ final class RepathTool {
         if (!new File(prefix, STOCK_DPKG_DEB).isFile() || stamp.equals(readStamp(prefix))) return false;
         place(prefix, bundled);
         replace(new File(prefix, DPKG_DEB), bundled.read(TOOL_ASSET));
-        // A prefix set up before the app had an am of its own still has the package's in its place.
-        File stockAm = new File(prefix, AM + ".distrib");
-        if (!stockAm.isFile() && new File(prefix, AM).isFile()) moveAside(prefix, prefixPath, AM);
-        if (stockAm.isFile()) replace(new File(prefix, AM), bundled.read(AM_ASSET));
+        takeAmOver(prefix, prefixPath, bundled);
         writeStamp(prefix, stamp);
         return true;
     }
