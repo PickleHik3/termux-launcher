@@ -37,7 +37,7 @@
     <string name="fl_around_panes_line">Teilen, schließen, stapeln, verschieben und Größe ändern</string>
     <string name="fl_around_panes_split_1">Teilen: Die Trmx-Taste, dann die Eingabetaste teilt diesen Bereich.</string>
     <string name="fl_around_panes_split_2">Schließen: die Trmx-Taste, dann W.</string>
-    <string name="fl_around_panes_minimise_1">Tippe auf Home auf die Pille eines schwebenden Bereichs, dann auf das Minus. Tippe auf seine Pille über dem Dock, um ihn zurückzuholen.</string>
+    <string name="fl_around_panes_minimise_1">Minimieren: Tippe auf Home auf die Pille eines schwebenden Bereichs, dann auf das Minus. Tippe auf seine Pille über dem Dock, um ihn zurückzuholen.</string>
     <string name="fl_around_panes_stack_1">Stapeln: Lass einen Bereich in der Mitte eines anderen los.</string>
     <string name="fl_around_panes_stack_2">Entstapeln: Halte seinen Tab kurz und ziehe ihn aus der Gruppe.</string>
     <string name="fl_around_panes_move_1">Verschieben: Halte die Pille kurz und ziehe sie auf einen anderen Bereich.</string>

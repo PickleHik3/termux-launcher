@@ -37,7 +37,7 @@
     <string name="fl_around_panes_line">Делить, закрывать, складывать, перемещать и менять размер</string>
     <string name="fl_around_panes_split_1">Разделить: клавиша Trmx, затем Enter делит панель пополам.</string>
     <string name="fl_around_panes_split_2">Закрыть: клавиша Trmx, затем W.</string>
-    <string name="fl_around_panes_minimise_1">На главном экране нажмите пилюлю плавающей панели, затем минус. Чтобы вернуть её, нажмите пилюлю над Dock.</string>
+    <string name="fl_around_panes_minimise_1">Свернуть: на главном экране нажмите пилюлю плавающей панели, затем минус. Чтобы вернуть её, нажмите пилюлю над Dock.</string>
     <string name="fl_around_panes_stack_1">Сложить: отпустите панель в середине другой.</string>
     <string name="fl_around_panes_stack_2">Разобрать: задержите палец на вкладке и вытащите её из группы.</string>
     <string name="fl_around_panes_move_1">Переместить: задержите палец на пилюле и перетащите её на другую панель.</string>

@@ -65,14 +65,24 @@ final class GettingAroundRows {
                 R.string.fl_around_overview_1, R.string.fl_around_overview_2,
                 R.string.fl_around_overview_3, R.string.fl_around_overview_4),
             new Row(R.string.fl_around_panes_title, R.string.fl_around_panes_line,
-                R.string.fl_around_panes_split_1, R.string.fl_around_panes_split_2,
-                R.string.fl_around_panes_minimise_1, R.string.fl_around_panes_stack_1,
-                R.string.fl_around_panes_stack_2, R.string.fl_around_panes_move_1,
-                R.string.fl_around_panes_move_2)));
+                paneLines(useAs))));
         sections.add(new Section(R.string.fl_around_section_search,
             new Row(R.string.fl_around_palette_title, R.string.fl_around_palette_line,
                 paletteLines(useAs))));
         return Collections.unmodifiableList(sections);
+    }
+
+    /** Minimise is for a pane floating on Home, so Terminal only does not name it. */
+    @NonNull
+    private static int[] paneLines(@NonNull UseAs useAs) {
+        if (!hasHome(useAs)) return new int[] {R.string.fl_around_panes_split_1,
+            R.string.fl_around_panes_split_2, R.string.fl_around_panes_stack_1,
+            R.string.fl_around_panes_stack_2, R.string.fl_around_panes_move_1,
+            R.string.fl_around_panes_move_2};
+        return new int[] {R.string.fl_around_panes_split_1, R.string.fl_around_panes_split_2,
+            R.string.fl_around_panes_minimise_1, R.string.fl_around_panes_stack_1,
+            R.string.fl_around_panes_stack_2, R.string.fl_around_panes_move_1,
+            R.string.fl_around_panes_move_2};
     }
 
     /** Terminal only has no Home page, so its palette row says the Workspace way alone. */

@@ -36,11 +36,12 @@ public class GettingAroundRowsTest {
     }
 
     @Test
-    public void terminalOnlySaysNothingAboutHoldingHomeOrItsSearch() {
+    public void terminalOnlySaysNothingAboutHome() {
         for (GettingAroundRows.Section section : GettingAroundRows.forLayout(UseAs.TERMINAL))
             assertFalse(section.name == R.string.fl_around_section_home);
         List<Integer> lines = lines(UseAs.TERMINAL);
         assertFalse(lines.contains(R.string.fl_around_palette_home));
+        assertFalse(lines.contains(R.string.fl_around_panes_minimise_1));
         assertTrue(lines.contains(R.string.fl_around_palette_workspace));
     }
 }
