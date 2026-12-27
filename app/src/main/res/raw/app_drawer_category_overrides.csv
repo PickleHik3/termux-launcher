@@ -61,7 +61,7 @@ app.morphe.android.apps.youtube.music,entertainment
 app.morphe.android.youtube,entertainment
 app.morphe.manager,utilities
 app.nasmanager,utilities
-app.newpharma.shop,shopping_food
+app.newpharma.shop,health
 app.nicegram,social
 app.nl.socialdeal,shopping_food
 app.olauncher,personalisation
@@ -168,7 +168,7 @@ chat.fluffy.fluffychat,social
 chat.schildi.android,social
 chat.simplex.app,social
 chromahub.rhythm.app,entertainment
-cloud.solutions.pharmacy,shopping_food
+cloud.solutions.pharmacy,health
 cloud.valetudo.companion,devices_home
 club.chizhik,shopping_food
 cm.aptoide.pt,utilities
@@ -247,7 +247,7 @@ com.aistra.hail,utilities
 com.ajicreative.apps.headox,health
 com.akinon.lulushopping,shopping_food
 com.akylas.enforcedoze,utilities
-com.alainpharmacy,shopping_food
+com.alainpharmacy,health
 com.alandsbanken.mobilbank.fi,finance
 com.alaneesqatar.qa,shopping_food
 com.alaskaairlines.android,travel
@@ -321,7 +321,7 @@ com.app.bazzaro,shopping_food
 com.app.effettoviola,health
 com.app.pepperfry,shopping_food
 com.app.tgtg,shopping_food
-com.app1001.pharmacy8002,shopping_food
+com.app1001.pharmacy8002,health
 com.appgenix.bizcal,productivity
 com.apple.android.music,entertainment
 com.application.zomato,shopping_food
@@ -447,7 +447,7 @@ com.boi.ua.android,finance
 com.boistarrewardz,finance
 com.booking,travel
 com.bookorbit,information_reading
-com.boots.flagship.android,shopping_food
+com.boots.flagship.android,health
 com.bose.bosemusic,devices_home
 com.bose.monet,devices_home
 com.box.android,productivity
@@ -1118,7 +1118,7 @@ com.ingka.ikea.app,shopping_food
 com.innersloth.spacemafia,games
 com.inno.epodroznik.android,travel
 com.innologica.inoreader,information_reading
-com.innovapharmacy.app,shopping_food
+com.innovapharmacy.app,health
 com.inspiredandroid.linuxcommandbibliotheca,information_reading
 com.instacart.client,shopping_food
 com.instagram.android,social
@@ -1132,7 +1132,7 @@ com.intigral.jawwytv,entertainment
 com.intsig.camscanner,productivity
 com.invoiceninja.admin,finance
 com.ionicframework.myionic2project925427,health
-com.ipharmacy.app,shopping_food
+com.ipharmacy.app,health
 com.iqiyi.i18n,entertainment
 com.irobot.home,devices_home
 com.ismartcoding.plain,utilities
@@ -1229,7 +1229,7 @@ com.lean.sehhaty,health
 com.ledger.live,finance
 com.leftovers.app,finance
 com.lemon.lvoverseas,photo_video
-com.lemonpharmacy.hybrid,shopping_food
+com.lemonpharmacy.hybrid,health
 com.lenovo.anyshare.gps,utilities
 com.lensa.app,photo_video
 com.lenskart.app,shopping_food
@@ -1243,7 +1243,7 @@ com.librelynx.lite,utilities
 com.lic.customer.superapp,finance
 com.lidl.eci.lidlplus,shopping_food
 com.life360.android.safetymapd,social
-com.lifepharmacy.application,shopping_food
+com.lifepharmacy.application,health
 com.lightricks.facetune.free,photo_video
 com.liki24.customerapp,health
 com.limebike,travel
@@ -1262,8 +1262,8 @@ com.liva.insurance,finance
 com.livefast.eattrash.raccoonforfriendica,social
 com.livescore,entertainment
 com.llamalab.automate,utilities
-com.lluraferi.farmaciasdirect,shopping_food
-com.lluraferi.farmaciasportuguesas,shopping_food
+com.lluraferi.farmaciasdirect,health
+com.lluraferi.farmaciasportuguesas,health
 com.locket.locket,social
 com.logistic.sdek,shopping_food
 com.logo.mylogo,finance
@@ -1319,7 +1319,7 @@ com.medisafe.android.client,health
 com.medium.reader,information_reading
 com.medm.app.health,health
 com.mednet.mobile.myhealthpass,health
-com.medonpharmacy.user,shopping_food
+com.medonpharmacy.user,health
 com.medscape.android,health
 com.meena.healthapp,health
 com.meesho.supply,shopping_food
@@ -1412,7 +1412,7 @@ com.mixplorer,utilities
 com.mixplorer.silver,utilities
 com.mmazzarolo.breathly,health
 com.moaymandev.hadithsearcher,information_reading
-com.moaz.pharmacy,shopping_food
+com.moaz.pharmacy,health
 com.mob.uae,travel
 com.mobfiq.precopopular,health
 com.mobile.uhc,health
@@ -1470,7 +1470,7 @@ com.myntra.android,shopping_food
 com.mzadqatar.mzadqatar,shopping_food
 com.mzmobile,health
 com.mztech.seeta,social
-com.nahdi.main,shopping_food
+com.nahdi.main,health
 com.nahnah.florid,utilities
 com.najm.manafeth,finance
 com.namshi.android,shopping_food
@@ -2270,7 +2270,7 @@ com.yupptv.androidtv,entertainment
 com.zacharee1.systemuituner,utilities
 com.zainkw.zain,utilities
 com.zaneschepke.wireguardautotunnel,utilities
-com.zeelabs.pharmacy,shopping_food
+com.zeelabs.pharmacy,health
 com.zell_mbc.medilog,health
 com.zell_mbc.medilog.fdroid,health
 com.zellepay.zelle,finance
@@ -2349,7 +2349,7 @@ de.motain.iliga,entertainment
 de.mymiggi.simpleday,productivity
 de.mymiggi.tankblick,travel
 de.number26.android,finance
-de.pnpq.pharmacylocator,travel
+de.pnpq.pharmacylocator,health
 de.pnpq.transportlocator,travel
 de.quoka.kleinanzeigen,shopping_food
 de.readeckapp,information_reading
@@ -3124,7 +3124,7 @@ pl.prawo_jazdy_360,productivity
 pl.simplay.telewizjaonline,entertainment
 pl.simplay.telewizjaonline.androidtv,entertainment
 pl.solidexplorer2,utilities
-pl.superpharm,shopping_food
+pl.superpharm,health
 pl.tablica,shopping_food
 pl.tmobile.miboa,utilities
 pl.videostar,entertainment
