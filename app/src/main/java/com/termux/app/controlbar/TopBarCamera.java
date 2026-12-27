@@ -6,10 +6,11 @@ import androidx.annotation.Nullable;
 import com.termux.app.chrome.CameraHoleGeometry;
 
 /**
- * How the top bar meets the camera in Full screen, pure. With Android's status bar hidden the bar rises to the screen's top and gives way to the camera's keep-out box ({@link
+ * How the top bar meets the camera in Full screen, pure. With Android's status bar hidden the bar
+ * rises to the screen's top and gives way to the camera's keep-out box ({@link
  * CameraHoleGeometry}): two cards with the camera between them, or one card on the side with room
- * when the camera stands near an end. A Docked bar's items rise the same way, on its one card behind the
- * camera. A bar too narrow beside the camera stays where it stood, under it.
+ * when the camera stands near an end. A Docked bar's items rise the same way, on its one card
+ * behind the camera. A bar too narrow beside the camera stays where it stood, under it.
  */
 public final class TopBarCamera {
 

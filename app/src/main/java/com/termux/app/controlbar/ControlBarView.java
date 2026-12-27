@@ -3090,7 +3090,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return y + room;
     }
 
-    private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
+    /** {@code side} is the padding at the row's ends, {@code gapSide} beside the camera's gap. */
+    private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side, float gapSide) {
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
         boolean apart = mButtonRows.splitsTop(typing);
@@ -3131,7 +3132,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             int placed = mButtonItems.size();
             int pillsBefore = mButtonPills.size();
             // The row's cells, round the camera's gap while the top spot has one (TopBarCamera).
-            com.termux.app.controlbar.dock.DockGrid cellsGrid = rowGrid(row, left, right, gap, side);
+            com.termux.app.controlbar.dock.DockGrid cellsGrid = rowGrid(row, left, right, gap, gapSide);
             int split = cellsGrid.splitCell();
             if (split >= 0) {
                 cardBefore |= TopBarCamera.holdsBefore(mRunFirsts, mRunCount, split);
@@ -5812,13 +5813,31 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // from one end pad to the other.
             float band = topBandPx();
             float row = mButtonRows.gridRows(false).isEmpty() ? 0f : gridRowPx(false, 0);
-            placeGrid(rows, width, mTopInsetPx + Math.max(0f, (band - row) / 2f),
+            placeGrid(rows, width, mTopInsetPx + Math.max(0f, (band - row) / 2f), topEndPadPx(),
                 TopStatusBar.endPadPx(mKit.density));
         } else if (mKit.form.isRail()) {
             placeGridRail(rows, width, height);
         } else {
-            placeGrid(rows, width, dp(ControlBarPlacement.PAD_DP), dp(SIDE_PAD_DP));
+            placeGrid(rows, width, dp(ControlBarPlacement.PAD_DP), dp(SIDE_PAD_DP), dp(SIDE_PAD_DP));
         }
+    }
+
+    /** The screen's top corner radius, px: a Docked top spot's ends stand in it. */
+    private float mScreenCornerPx;
+
+    void setScreenCornerPx(float px) {
+        if (px == mScreenCornerPx) return;
+        mScreenCornerPx = px;
+        if (mTopSpot == null) return;
+        place();
+        invalidate();
+    }
+
+    /** The top spot's padding at its ends, px: Docked, its first and last piece clear the screen's round corners. */
+    private float topEndPadPx() {
+        if (mFlush == ControlBarPlacement.FlushEdge.NONE) return TopStatusBar.endPadPx(mKit.density);
+        return TopStatusBar.dockedEndPadPx(mTopInsetPx, pieceCornerPx(topCornerPx(), topBandPx()), mScreenCornerPx,
+            mKit.density);
     }
 
     /** The corner the card's top is drawn with at rest, px; in the top spot, half its band at most. */

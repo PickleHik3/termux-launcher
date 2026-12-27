@@ -3990,6 +3990,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             });
             spot.setFarCard(far);
             spot.setCameraBox(mTopBarCameraBox);
+            bar.setScreenCornerPx(mScreenCornerPx);
             // Risen past the camera, or back under it: Home's pages and the panes follow its band.
             spot.setRiseListener(() -> {
                 if (mTopHeldListener != null) mTopHeldListener.run();
@@ -4533,6 +4534,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTopBarCameraBox = box == null ? null : box.clone();
         TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
         if (spot != null) spot.setCameraBox(mTopBarCameraBox);
+        if (mTopBar != null) mTopBar.setScreenCornerPx(mScreenCornerPx);
         placeTitleLine();
     }
 

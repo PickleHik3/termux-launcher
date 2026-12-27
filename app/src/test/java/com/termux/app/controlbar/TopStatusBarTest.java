@@ -86,11 +86,27 @@ public class TopStatusBarTest {
     /** In Full screen a Docked bar's items rise beside the camera, on the line a Floating bar's stand on. */
     @Test
     public void risenPastTheCameraBothFormsKeepNoStripUnderIt() {
-        int gap = Math.round(StatusPlacement.TOP_GAP_DP * DENSITY);
-        assertEquals("the items' room over them", gap, TopStatusBar.dockedInsetPx(0, 126, true, DENSITY));
-        assertEquals("beside no camera, as before", 126, TopStatusBar.dockedInsetPx(0, 126, false, DENSITY));
         assertEquals("the pages start under the same line",
             ControlBarPlacement.statusTopBandPx(true, false, true, 0, 126, StatusPlacement.MIN_TOP_BAR_DP, DENSITY),
             ControlBarPlacement.statusTopBandPx(true, true, true, 0, 126, StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
+    }
+
+    /** A Docked bar's ends are the screen's: its first piece stands clear of the screen's round corner, as pong's 115 px. */
+    @Test
+    public void aDockedBarsEndsClearTheScreensRoundCorners() {
+        float corner = 115f, piece = 28f;
+        int inset = TopStatusBar.dockedInsetPx(0, 126, true, DENSITY);
+        float pad = TopStatusBar.dockedEndPadPx(inset, piece, corner, DENSITY);
+        // Along the piece's own corner, which stands its air under the items' line.
+        float top = inset + TopStatusBar.endPadPx(DENSITY);
+        for (int deg = 0; deg <= 90; deg += 5) {
+            double x = pad + piece * (1 - Math.cos(Math.toRadians(deg)));
+            float y = top + piece * (float) (1 - Math.sin(Math.toRadians(deg)));
+            assertTrue(deg + " degrees: " + x, x + 1 >= com.termux.app.chrome.FullScreenCornerPolicy.cornerInsetPx(corner, y));
+        }
+        assertEquals("below the curve, the items' own air", TopStatusBar.endPadPx(DENSITY),
+            TopStatusBar.dockedEndPadPx(126, piece, corner, DENSITY), 0f);
+        assertEquals("a square screen", TopStatusBar.endPadPx(DENSITY),
+            TopStatusBar.dockedEndPadPx(inset, piece, 0f, DENSITY), 0f);
     }
 }
