@@ -7,7 +7,7 @@
 #
 #   fresh [apk]     wipe-install the debug APK, wait for the bootstrap, clear the first run (2-3 min)
 #   update [apk]    install over the top (keeps data), relaunch
-#   ready           start the app, wait for the bootstrap, clear the first-run flow and tips
+#   ready           start the app, wait for the bootstrap, clear the first-run flow, cards and tips; ends on Home
 #   sh 'CMD'        run CMD in the terminal's own environment (launcherctl works), print its output
 #   term 'CMD'      run CMD in a new window on screen, print what the window shows; exit 1 if it failed
 #   run ID [N=V]    a command palette action, e.g. workspace.go.2 or overview.toggle; go anywhere
@@ -71,23 +71,48 @@ shot() { mkdir -p "$OUT"; rest; a shot "$OUT/$1.png"; }
 apk() { echo "${APK:-$ROOT/app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk}"; }
 
 bootstrapped() { local o; o=$(a shell "run-as $PKG ls files/usr/bin/login" 2>/dev/null); [[ $o == files/usr/bin/login* ]]; }
-# One move through the first run: a page's one button, Skip on the practice that follows; then the tips, which come one after another. The Dock is in the tree under the sheet, so its presence
-# alone does not mean the flow is over.
+# The buttons that lead through the first run and close the one-time cards, by the names their texts have in
+# the app's resources, so a reworded one is still found. Skip is what older builds said (both OLD.apk).
+WAY_THROUGH="first_launch_showcase_continue setup_continue flow_review_open_home flow_review_open_terminal
+    practice_end first_launch_done appearance_reset_card_dismiss trmx_edition_card_dismiss extra_keys_moved_dismiss
+    glass_reset_nudge_decline"
+BUTTONS=()
+buttons() {
+    local n b; BUTTONS=(Skip)
+    for n in $WAY_THROUGH; do
+        b=$(sed -n "s/.*<string name=\"$n\">\(.*\)<\/string>.*/\1/p" "$ROOT"/app/src/main/res/values/*.xml | head -n 1)
+        [ -n "$b" ] || die "no text named $n any more: which button is it now? (WAY_THROUGH in $0)"
+        BUTTONS+=("$b")
+    done
+}
+# One move through the first run: a page's one button, the end of the practice that follows, a card; then the
+# tips, which come one after another. The Dock is in the tree under the sheet, so its presence alone does
+# not mean the flow is over.
 settled() {
     local t b; t=$(tree)
-    for b in Skip "Get started" Continue "Open Home" "Open terminal"; do
+    for b in "${BUTTONS[@]}"; do
         if grep -qE "(Button|TextView) text=\"$b\"" <<<"$t"; then a tap "$b" >/dev/null; return 1; fi
     done
     if grep -q 'desc="Dismiss tip"' <<<"$t"; then a tap "Dismiss tip" >/dev/null; return 1; fi
     grep -q 'id=control_bar' <<<"$t"
 }
+# The cards after the first run, and some tips, come only once Home is in front, and a moment later. Home has
+# no worded button of its own, so one that is still there belongs to a card nobody told WAY_THROUGH about.
+clear_home() {
+    local n t left
+    home || die "Home did not open; see $(shot stuck)"
+    for n in 1 2; do sleep 2; within 20 settled || die "a card or tip did not clear; see $(shot stuck)"; done
+    t=$(tree); left=$(grep -oE 'Button text="[^"]*"' <<<"$t" | head -n 3 | tr '\n' ' ')
+    [ -z "$left" ] || die "still open on Home: $left(a new card? then add its button to WAY_THROUGH); see $(shot stuck)"
+}
 ready() {
     # The buttons are known by their English names; a language another check left is put back.
+    buttons
     a shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null
     start
     within 90 bootstrapped || die "no bootstrap after 90 s (it is downloaded from GitHub); see $(shot stuck)"
     within 180 settled || die "the first-run flow did not clear; see $(shot stuck)"
-    sleep 2; within 20 settled || die "a tip did not clear; see $(shot stuck)"
+    clear_home
     echo "ok   ready"
 }
 start() { # am warns on stderr when the app is already in front
