@@ -43,7 +43,7 @@ public class DotSheetViewTest {
     private static DotSheetView sheet() {
         DotSheetView v = new DotSheetView(ApplicationProvider.getApplicationContext());
         v.setColors(0x40FFFFFF, Color.WHITE);
-        v.setPage(W, H, FACE_Y, CELL, 120f, CELL / 2f);
+        v.setPage(W, H, FACE_Y, CELL, 120f, CELL / 2f, 0f, 0f, 0f);
         v.standAt(0f);
         v.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
@@ -102,7 +102,7 @@ public class DotSheetViewTest {
     @Test
     public void aPageWithNoRoomForAFaceIsStillCoveredAndLightsNothing() {
         DotSheetView v = new DotSheetView(ApplicationProvider.getApplicationContext());
-        v.setPage(H, W, 0f, 0f, 0f, 0f);
+        v.setPage(H, W, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
         v.standAt(0f);
         v.measure(View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY));

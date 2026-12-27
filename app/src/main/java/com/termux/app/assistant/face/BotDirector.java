@@ -43,11 +43,50 @@ public final class BotDirector {
          * @param shut how far a blink is, 0 open to 1 shut
          */
         void onBotFrame(float[] coverage, float lookX, float lookY, float shut);
+
+        /** Told before a frame: how far the head has turned after the eyes, cells; 0 unless it watches. */
+        default void onBotHead(float x, float y) {
+        }
+    }
+
+    /** What the face shows while it watches the Assistant's terminal; few, and each one mild. */
+    public enum Bearing {
+        WATCH(.24f, .08f, .04f, .16f, .03f, .05f, .03f, .13f),
+        CONCERN(.12f, .22f, .18f, .12f, .40f, 0f, .02f, .05f),
+        PONDER(.18f, .15f, .08f, .16f, .22f, 0f, .03f, .08f),
+        CONTENT(.42f, .03f, 0f, .05f, 0f, .03f, 0f, .10f);
+
+        private final float smile, sad, wide, tight, inner, outer, brow, pucker;
+
+        Bearing(float smile, float sad, float wide, float tight, float inner, float outer, float brow, float pucker) {
+            this.smile = smile;
+            this.sad = sad;
+            this.wide = wide;
+            this.tight = tight;
+            this.inner = inner;
+            this.outer = outer;
+            this.brow = brow;
+            this.pucker = pucker;
+        }
+
+        void wear(float[] out) {
+            java.util.Arrays.fill(out, 0f);
+            out[MoodProjection.LIP_CORNER_PULL] = smile;
+            out[MoodProjection.LIP_CORNER_DEPRESS] = sad;
+            out[MoodProjection.EYELID_UPPER_RAISE] = wide;
+            out[MoodProjection.EYELID_LOWER_TIGHTEN] = tight;
+            out[MoodProjection.BROW_INNER_RAISE] = inner;
+            out[MoodProjection.BROW_OUTER_RAISE] = outer;
+            out[MoodProjection.BROW_LOWER] = brow;
+            out[MoodProjection.LIP_PUCKER] = pucker;
+        }
     }
 
     /** About how long a change of mood, and a look, take to arrive. */
     static final float MOOD_S = 0.75f;
     static final float GAZE_S = 0.42f;
+    /** The head follows the eyes about this long after them. */
+    static final float HEAD_S = 0.9f;
     static final float SPEECH_TAU_S = 0.05f;
     static final float BLINK_S = 0.30f;
     static final float MUSCLE_EPS = 0.005f;
@@ -91,6 +130,12 @@ public final class BotDirector {
     private final float[] speed = new float[MoodProjection.MUSCLE_COUNT];
 
     private float gx, gy, tgx, tgy, vgx, vgy;
+    /** The head's turn after the eyes, while the face watches. */
+    private float hx, hy, vhx, vhy;
+    /** What it shows instead of its mood while it watches the terminal; null when it does not. */
+    @Nullable private Bearing bearing;
+    private boolean lookingAt;
+    private float watchX, watchY;
     private boolean asleep, focused, waiting;
     private long waitStartMs;
     private float glanceX;
@@ -260,6 +305,42 @@ public final class BotDirector {
         retargetGaze();
     }
 
+    /** The face watches the terminal and shows {@code how}; null: it is itself again. */
+    public void setBearing(@Nullable Bearing how) {
+        if (bearing == how) return;
+        boolean idles = bearing == null || how == null;
+        bearing = how;
+        if (how == null) lookingAt = false;
+        if (idles) {
+            if (how == null) armIdleGlance();
+            else stopGlances();
+            retargetGaze();
+        }
+        onMoodChanged();
+    }
+
+    /** While it watches: the place its eyes hold, cells from straight ahead. */
+    public void lookAt(float x, float y) {
+        if (bearing == null) return;
+        lookingAt = true;
+        watchX = x;
+        watchY = y;
+        retargetGaze();
+    }
+
+    /** While it watches: up from the terminal, at the user. */
+    public void lookUp() {
+        if (!lookingAt) return;
+        lookingAt = false;
+        retargetGaze();
+    }
+
+    /** Glances would take its eyes off what it watches; blinks go on. */
+    private void stopGlances() {
+        clock.cancel(idleGlanceTask);
+        idleGlanceX = 0f;
+    }
+
     /** No model: eyes shut, gaze (0, +1). Awake again opens with one blink. */
     public void setAsleep(boolean isAsleep) {
         if (asleep == isAsleep) return;
@@ -376,10 +457,21 @@ public final class BotDirector {
         gx = tgx;
         gy = tgy;
         vgx = vgy = 0f;
+        hx = headGoalX();
+        hy = headGoalY();
+        vhx = vhy = 0f;
     }
+
+    private float headGoalX() { return lookingAt ? gx : 0f; }
+
+    private float headGoalY() { return lookingAt ? gy : 0f; }
 
     /** The engine's mood as the face wears it. */
     private void project(float[] out) {
+        if (bearing != null) {
+            bearing.wear(out);
+            return;
+        }
         MoodProjection.muscles(engine, mood);
         FaceManner.wear(mood, out);
     }
@@ -393,7 +485,12 @@ public final class BotDirector {
 
     private boolean gazeMoving() {
         return Math.abs(tgx - gx) > GAZE_EPS || Math.abs(tgy - gy) > GAZE_EPS
-            || Math.abs(vgx) > GAZE_EPS || Math.abs(vgy) > GAZE_EPS;
+            || Math.abs(vgx) > GAZE_EPS || Math.abs(vgy) > GAZE_EPS || headMoving();
+    }
+
+    private boolean headMoving() {
+        return Math.abs(headGoalX() - hx) > GAZE_EPS || Math.abs(headGoalY() - hy) > GAZE_EPS
+            || Math.abs(vhx) > GAZE_EPS || Math.abs(vhy) > GAZE_EPS;
     }
 
     private boolean flapping(long now) {
@@ -439,10 +536,20 @@ public final class BotDirector {
             vgy = (vgy - wg * qy) * eg;
             gx = tgx + (cx + qx) * eg;
             gy = tgy + (cy + qy) * eg;
+            float wh = 2f / HEAD_S, eh = keep(wh, dt), nx = headGoalX(), ny = headGoalY();
+            float dx = hx - nx, sx = (vhx + wh * dx) * (float) dt;
+            float dy = hy - ny, sy = (vhy + wh * dy) * (float) dt;
+            vhx = (vhx - wh * sx) * eh;
+            vhy = (vhy - wh * sy) * eh;
+            hx = nx + (dx + sx) * eh;
+            hy = ny + (dy + sy) * eh;
             if (!gazeMoving()) {
                 gx = tgx;
                 gy = tgy;
                 vgx = vgy = 0f;
+                hx = headGoalX();
+                hy = headGoalY();
+                vhx = vhy = 0f;
             }
             if (blinkPhase >= 0f) {
                 blinkPhase += (float) (dt / BLINK_S);
@@ -497,6 +604,7 @@ public final class BotDirector {
     }
 
     private void deliver(Sink s) {
+        s.onBotHead(hx, hy);
         s.onBotFrame(coverage, gx, gy - REST_GAZE_Y, shut);
     }
 
@@ -532,6 +640,10 @@ public final class BotDirector {
         return idleLife && active && !reduced && !asleep;
     }
 
+    private boolean glancesRun() {
+        return idleLifeRuns() && bearing == null;
+    }
+
     /** The next idle blink, {@link #IDLE_BLINK_MIN_MS} from now or later; replaces a pending one. */
     private void armIdleBlink() {
         clock.cancel(idleBlinkTask);
@@ -548,12 +660,12 @@ public final class BotDirector {
 
     private void armIdleGlance() {
         clock.cancel(idleGlanceTask);
-        if (!idleLifeRuns()) return;
+        if (!glancesRun()) return;
         clock.postDelayed(idleGlanceTask, IDLE_GLANCE_MIN_MS + (long) (rng.nextDouble() * IDLE_GLANCE_SPAN_MS));
     }
 
     private void onIdleGlance() {
-        if (!idleLifeRuns()) return;
+        if (!glancesRun()) return;
         idleGlanceX = (float) ((rng.nextDouble() - 0.5) * 2.0 * IDLE_GLANCE_X);
         retargetGaze();
         armIdleGlance();
@@ -569,6 +681,12 @@ public final class BotDirector {
     private void retargetGaze() {
         float nx, ny;
         if (asleep) {
+            nx = 0f;
+            ny = REST_GAZE_Y;
+        } else if (lookingAt) {
+            nx = watchX;
+            ny = watchY;
+        } else if (bearing != null) {
             nx = 0f;
             ny = REST_GAZE_Y;
         } else if (waiting) {

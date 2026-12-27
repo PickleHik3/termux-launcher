@@ -716,6 +716,8 @@ public final class TerminalEmulator {
     private boolean mShellIntegrationSeen;
     /** True between OSC 133;C (command output) and OSC 133;D/prompt return. */
     private boolean mShellIntegrationCommandRunning;
+    /** Commands that ended (OSC 133;D) and prompts that began (OSC 133;A) since this terminal began. */
+    private int mCommandsEnded, mPromptsBegun;
 
     /**
      * The kitty keyboard protocol state of one screen: its active flags and its mode stack.
@@ -4513,6 +4515,7 @@ public final class TerminalEmulator {
         switch(kind) {
             case 'A':
                 mShellIntegrationCommandRunning = false;
+                mPromptsBegun++;
                 mScreen.setShellIntegrationMark(mCursorRow, TerminalRow.MARK_PROMPT_START);
                 break;
             case 'B':
@@ -4524,6 +4527,7 @@ public final class TerminalEmulator {
                 break;
             case 'D':
                 mShellIntegrationCommandRunning = false;
+                mCommandsEnded++;
                 mLastCommandExitCode = COMMAND_EXIT_CODE_UNKNOWN;
                 int separator = textParameter.indexOf(';');
                 if (separator >= 0) {
@@ -5069,6 +5073,7 @@ public final class TerminalEmulator {
         switch (step) {
             case GhosttyNative.SEMANTIC_PROMPT_START:
                 mShellIntegrationCommandRunning = false;
+                mPromptsBegun++;
                 if (mProgramStatus.onPromptStart()) mProgramStatusDirty = true;
                 break;
             case GhosttyNative.SEMANTIC_OUTPUT_START:
@@ -5076,6 +5081,7 @@ public final class TerminalEmulator {
                 break;
             case GhosttyNative.SEMANTIC_COMMAND_END:
                 mShellIntegrationCommandRunning = false;
+                mCommandsEnded++;
                 mLastCommandExitCode = exitCode == GhosttyNative.NO_EXIT_CODE ? COMMAND_EXIT_CODE_UNKNOWN : exitCode;
                 mProgressState = PROGRESS_STATE_NONE;
                 mProgressValue = 0;
@@ -5155,6 +5161,16 @@ public final class TerminalEmulator {
     /** Percent complete, 0-100, meaningful for the determinate progress states. */
     public int getProgressValue() {
         return mProgressValue;
+    }
+
+    /** How many commands the shell has reported as ended: a caller that typed one sees it grow, however short the command was. */
+    public int getCommandsEnded() {
+        return mCommandsEnded;
+    }
+
+    /** How many prompts the shell has begun; the one after a command's end closes its output. */
+    public int getPromptsBegun() {
+        return mPromptsBegun;
     }
 
     /** Whether the shell has ever reported an OSC 133 mark, i.e. whether shell integration is active. */

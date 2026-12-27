@@ -43,6 +43,8 @@ final class BotView extends View implements BotDirector.Sink {
     /** How much each dot follows a look, and a lid. */
     private final float[] near = new float[BotRaster.CELLS], lid = new float[BotRaster.CELLS];
     @Nullable private float[] coverage;
+    /** Where the small face's head has turned after its eyes, cells. */
+    private float headX, headY;
     private float leanX, leanY, blink;
     /** 1 with the face lit, 0 with its dots like any other's. */
     private float light = 1f;
@@ -104,10 +106,21 @@ final class BotView extends View implements BotDirector.Sink {
     }
 
     @Override
+    public void onBotHead(float x, float y) {
+        headX = x;
+        headY = y;
+    }
+
+    @Override
     protected void onDraw(@NonNull Canvas canvas) {
         DotSheet.Dots dots = sheet.faceDots();
         DotSheet.Place at = sheet.place();
         if (dots == null || !sheet.hasFace()) return;
+        DotWater water = sheet.water();
+        if (water != null) {
+            drawInWater(canvas, dots, water);
+            return;
+        }
         float[] cov = coverage;
         float eyeRow = BotRaster.EYE_Y - BotRaster.ROWS / 2f;
         java.util.Arrays.fill(stepEnd, 0);
@@ -136,6 +149,41 @@ final class BotView extends View implements BotDirector.Sink {
         }
         drawLit(canvas, at.cell, true);
         drawLit(canvas, at.cell, false);
+    }
+
+    /** The dots that go with the face, wherever the water has them: large on the sheet, small in the window's corner. */
+    private void drawInWater(Canvas canvas, DotSheet.Dots dots, DotWater water) {
+        DotBatch out = sheet.batch();
+        out.start(2 * BotRaster.CELLS);
+        float between = sheet.between(), density = getResources().getDisplayMetrics().density;
+        float home = sheet.place().cell, away = sheet.smallPlace().cell, still = away / (2.55f * density);
+        float eyeRow = BotRaster.EYE_Y - BotRaster.ROWS / 2f;
+        boolean moving = water.moving();
+        for (int c = 0; c < BotRaster.CELLS; c++) {
+            if (!water.goes[c]) continue;
+            float look = Math.max(0f, Math.min(1f, DotSheetView.mix(water.wasLook[c], water.look[c], between)));
+            float x = DotSheetView.mix(water.wasX[c], water.x[c], between);
+            float y = DotSheetView.mix(water.wasY[c], water.y[c], between);
+            float cell = DotSheetView.mix(home, away, look), fast = moving ? water.speed(c) : 0f;
+            x += leanX * near[c] * cell;
+            y += (leanY * near[c] - (dots.gy[c] - eyeRow) * 0.4f * lid[c] * blink) * cell;
+            // The small head turns a little after the eyes, and leans with the turn.
+            float turn = headX * .011f * look;
+            float rx = dots.gx[c] * cell, ry = dots.gy[c] * cell;
+            x += headX * .9f * look * density * still - ry * turn;
+            y += headY * 1.1f * look * density * still + rx * turn;
+            float v = coverage == null ? 0f : coverage[c] * light * shade;
+            if (v > LIT_MIN) {
+                v = (Math.min(STEPS - 1, (int) (v * STEPS)) + .5f) / STEPS;
+                float radius = LIT_RADIUS * cell * (0.72f + 0.42f * v) * (1f + .32f * look);
+                out.add(x, y, GLOW_RADIUS * radius, GLOW_ALPHA * v * (1f - .6f * fast), true);
+                out.add(x, y, radius, (0.3f + 0.7f * v) * (1f - .3f * fast), true);
+            } else {
+                float alpha = DotSheetView.mix(sheet.restAlpha(dots, c), DotSheetView.smallAlpha(dots.gx[c], dots.gy[c]) * shade * light, look);
+                out.add(x, y, DotSheetView.mix(sheet.restRadius(dots, c), .62f * density * still, look), alpha + .1f * fast, false);
+            }
+        }
+        out.draw(canvas, sheet.offColor(), accent);
     }
 
     /** Every lit dot's glow, or every lit dot; after the fill above a run starts where the one before ends. */

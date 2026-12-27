@@ -105,7 +105,7 @@ public class TaiPreferencesFragment extends MaterialPreferenceFragment implement
                         R.plurals.tai_delete_all_chats_dialog_message, count, count))
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.tai_delete_all_chats_confirm, (d, w) -> {
-                        com.termux.app.assistant.AssistantChatStore.getInstance(app).deleteAllChats();
+                        com.termux.app.assistant.AssistantEngine.getInstance(app).deleteAllChats();
                         showChatCount(0);
                     })
                     .show();

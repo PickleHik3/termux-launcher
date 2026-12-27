@@ -82,6 +82,15 @@ final class Conversation {
         @Nullable String liveText(long messageId);
 
         @NonNull AssistantEngine.AnswerPhase answerPhase();
+
+        /** What the answer being written has done in the Assistant's terminal; null when it is not that one. */
+        @Nullable default AssistantJob liveJob(long messageId) {
+            return null;
+        }
+
+        /** A chat was deleted for good: what was kept for it goes. */
+        default void chatDeleted(long chatId) {
+        }
     }
 
 
@@ -131,6 +140,10 @@ final class Conversation {
         /** The running answer's text so far; null when none runs. */
         @Nullable final String liveText;
         @NonNull final AssistantEngine.AnswerPhase phase;
+        /** What the running answer of this chat has done in the terminal so far; null for nothing. */
+        @Nullable AssistantJob job;
+        /** Another chat whose answer waits for the user's word, so this one's questions wait too; -1 for none. */
+        long askingChatId = -1L;
 
         Snapshot(long chatId, @NonNull String title, @NonNull List<AssistantMessage> messages, int cutIndex,
                  @NonNull List<String> pending, long generatingId, boolean generatingHere,
@@ -233,6 +246,8 @@ final class Conversation {
     private int loadSeq;
     private boolean restored;
     private boolean modelReady;
+    /** The {@link Snapshot#askingChatId} the page was last given. */
+    private long toldAsking = -1L;
     private boolean awaitingModel;
     private long stoppedId;
     private long failedId;
@@ -298,8 +313,17 @@ final class Conversation {
         long generating = runner.generatingMessageId();
         String live = generating == 0L ? null : runner.liveText(generating);
         boolean here = chatId > 0 && runner.isGenerating() && runner.generatingChatId() == chatId;
-        return new Snapshot(chatId, title, messages, cutIndex, pending, generating, here, live,
+        Snapshot now = new Snapshot(chatId, title, messages, cutIndex, pending, generating, here, live,
             runner.answerPhase());
+        if (here) now.job = runner.liveJob(generating);
+        now.askingChatId = toldAsking = askingElsewhere();
+        return now;
+    }
+
+    private long askingElsewhere() {
+        long chat = runner.generatingChatId();
+        AssistantJob job = chat <= 0 || chat == chatId ? null : runner.liveJob(runner.generatingMessageId());
+        return job != null && job.asks() ? chat : -1L;
     }
 
     /** The open chat's id, or -1 for none. */
@@ -331,7 +355,10 @@ final class Conversation {
     // ---------------------------------------------------------------------- engine events
 
     private void onMessageChanged(long changedChat, long messageId) {
-        if (changedChat != chatId) return;
+        if (changedChat != chatId) {
+            if (askingElsewhere() != toldAsking) changed(Change.STREAMED);
+            return;
+        }
         if (messageId == runner.generatingMessageId() && contains(messageId)) changed(Change.STREAMED);
         else reload();
     }
@@ -590,6 +617,7 @@ final class Conversation {
             AssistantCards.shared().forget(store.messages(id));
             store.deleteChat(id);
         });
+        runner.chatDeleted(id);
         loadRecent();
         changed(Change.LISTS);
     }

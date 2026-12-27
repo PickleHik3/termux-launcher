@@ -2,6 +2,12 @@
 
 Terms are alphabetical. `_Avoid_` lines list the words not to use for a term.
 
+**Assistant's terminal**:
+The shell an online model runs commands in, one a chat, apart from the user's own (`AssistantShells`,
+ADR 0075). While it works the AI page shows it in a window among the dots; "Open in Workspace" makes
+it a pane of the user's.
+_Avoid_: agent shell, sandbox (nothing walls it off from the user's files)
+
 **Default model**:
 The model On-device AI answers with when a program, or the Assistant page, names none, chosen in the
 launcher's AI settings. In code it is the `tai_role_default_assistant` role (ADR 0027).
