@@ -50,11 +50,14 @@
     <string name="assistant_card_find_setting">%1$s in den Einstellungen finden</string>
     <string name="assistant_terminal">Terminal des Assistenten</string>
     <string name="assistant_job_ask">Das im Terminal ausführen?</string>
+    <string name="assistant_job_ask_build">Workspace „%1$s“ einrichten?</string>
+    <string name="assistant_job_ask_in">Das in „%1$s“ ausführen?</string>
     <string name="assistant_job_sent">Die Ausgabe wird an %1$s gesendet.</string>
     <string name="assistant_job_run">Ausführen</string>
     <string name="assistant_job_refuse">Nicht ausführen</string>
     <string name="assistant_job_allow_chat">Für diesen Chat erlauben</string>
     <string name="assistant_job_open">Im Workspace öffnen</string>
+    <string name="assistant_job_go">Zu „%1$s“ wechseln</string>
     <string name="assistant_job_show">Anzeigen</string>
     <string name="assistant_job_hide">Ausblenden</string>
     <string name="assistant_job_failed">Fehlgeschlagen mit Code %1$d</string>
@@ -65,6 +68,8 @@
     </plurals>
     <string name="assistant_status_asking">Wartet auf deine Antwort</string>
     <string name="assistant_status_working">Arbeitet im Terminal</string>
+    <string name="assistant_away_working">Bin dabei</string>
+    <string name="assistant_away_done">Antwort ansehen</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_copied">Kopiert</string>
     <string name="assistant_cutoff">Ältere Nachrichten sieht das Modell nicht mehr</string>

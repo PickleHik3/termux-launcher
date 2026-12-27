@@ -28,9 +28,9 @@ final class BotView extends View implements BotDirector.Sink {
     static final float LIT_MIN = 0.06f;
     static final int STEPS = 8;
     /** A lit dot's radius in cells, from faint to full, and its glow's as a multiple of it. */
-    private static final float LIT_RADIUS = 0.42f;
-    private static final float GLOW_RADIUS = 2.1f;
-    private static final float GLOW_ALPHA = 0.16f;
+    static final float LIT_RADIUS = 0.42f;
+    static final float GLOW_RADIUS = 2.1f;
+    static final float GLOW_ALPHA = 0.16f;
     /** The share of a look the dots carry; the rest moves over them ({@link BotDirector}). */
     static final float LEAN = 0.45f;
 
@@ -57,6 +57,11 @@ final class BotView extends View implements BotDirector.Sink {
         super(context);
         this.sheet = sheet;
         paint.setStrokeCap(Paint.Cap.ROUND);
+        weigh(near, lid);
+    }
+
+    /** How much each dot of a face follows a look, and a lid. */
+    static void weigh(@NonNull float[] near, @NonNull float[] lid) {
         for (int c = 0; c < BotRaster.CELLS; c++) {
             float gx = c % BotRaster.COLS + .5f - BotRaster.COLS / 2f;
             float gy = c / BotRaster.COLS + .5f - BotRaster.ROWS / 2f;

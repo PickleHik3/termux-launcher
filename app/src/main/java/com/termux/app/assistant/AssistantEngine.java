@@ -574,8 +574,8 @@ public final class AssistantEngine implements Conversation.Runner {
         if (cloud && shell != null) {
             g.terminal = new AssistantTerminalTurn(shell, approvals, g.chatId, g.messageId, () -> g.stopped,
                 job -> onJob(g, job));
-            String works = ranEarlier == null ? AssistantTerminalTurn.INSTRUCTIONS
-                : AssistantTerminalTurn.INSTRUCTIONS + "\n\n" + ranEarlier;
+            String works = AssistantTerminalTurn.instructions(shell.shellName());
+            if (ranEarlier != null) works += "\n\n" + ranEarlier;
             system = system == null ? works : works + "\n\n" + system;
             tools = joined(AssistantTerminalTurn.tools(), tools);
             window = Math.max(window / 2, window - AssistantTerminalTurn.reserveTokens());

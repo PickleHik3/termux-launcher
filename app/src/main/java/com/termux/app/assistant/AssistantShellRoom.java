@@ -1,13 +1,18 @@
 package com.termux.app.assistant;
 
+import android.graphics.Rect;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator;
+import com.termux.app.notice.TerminalDress;
 import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.ShellForeground;
 import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.tiling.desktop.TilingDesktop;
+import com.termux.app.wall.AiPagePlace;
 import com.termux.terminal.TerminalSession;
 
 /** The Assistant's shells on this window: started and ended in the service, drawn in the AI page, taken to a Workspace. */
@@ -17,9 +22,13 @@ public final class AssistantShellRoom implements AssistantShells.Host {
     public interface Host {
         /** Gives it the size of a terminal on screen; false when there is none to borrow from. */
         boolean sizeLikeATerminal(@NonNull TerminalSession shell);
-        /** Makes it a pane of a Workspace; false when none can take it. */
-        boolean moveToWorkspace(@NonNull TerminalSession shell);
+        /** The Workspaces; null before they are built and after they are gone. */
+        @Nullable TilingDesktop desktop();
+        /** A shell became a pane. */
+        void panesChanged();
         boolean goTo(@NonNull TerminalSession shell);
+        @NonNull AiPagePlace page();
+        @NonNull TerminalDress.Source dress();
     }
 
     /** The size a shell starts at with no terminal to borrow one from; the first view to show it sets its own. */
@@ -89,8 +98,37 @@ public final class AssistantShellRoom implements AssistantShells.Host {
             TerminalPaneController.Window window = panes.hostedFloatOf(shell);
             if (window != null) panes.removeWindow(window);
             AssistantShells.shared().onMovedOut(shell);
-            if (!host.moveToWorkspace(shell)) return false;
+            TilingDesktop desktop = host.desktop();
+            if (desktop == null || !desktop.adoptShell(shell, false)) return false;
+            host.panesChanged();
         }
         return host.goTo(shell);
+    }
+
+    @Override
+    public long addToWorkspace(@NonNull TerminalSession shell, long uid, @NonNull String name) {
+        TilingDesktop desktop = host.desktop();
+        long in = desktop == null ? 0L : desktop.addTo(uid, shell, name);
+        if (in == 0L) return 0L;
+        host.panesChanged();
+        // The user said yes on the AI page and is taken along; one who has gone elsewhere stays there.
+        if (uid == 0L && host.page().inFront() && !desktop.isWorkspaceInFront()) host.goTo(shell);
+        return in;
+    }
+
+    @Override
+    public boolean onScreen(@NonNull TerminalSession shell, @NonNull Rect text, @NonNull Rect corner) {
+        TilingDesktop desktop = host.desktop();
+        return desktop != null && desktop.onScreen(shell, text, corner);
+    }
+
+    @Override
+    public void openPage() {
+        host.page().show();
+    }
+
+    @Override
+    public TerminalDress.Source dress() {
+        return host.dress();
     }
 }

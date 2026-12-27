@@ -92,18 +92,31 @@ public class AssistantTerminalLoopTest {
         engine = new AssistantEngine(store, transport, () -> 8192, Runnable::run, Runnable::run, Runnable::run,
             clock::get, () -> registry, new AssistantCards(), () -> model);
         engine.setTerminal(new AssistantTerminal() {
-            @NonNull @Override public Result run(long id, @NonNull String command, long ms, @NonNull BooleanSupplier cancelled) {
-                typed.add(command);
+            @NonNull @Override public Result run(long id, int pane, @NonNull String command, long ms, @NonNull BooleanSupplier cancelled) {
+                typed.add((pane == 0 ? "" : pane + ": ") + command);
                 whileRunning.run();
                 return result;
             }
 
-            @NonNull @Override public Result type(long id, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
+            @NonNull @Override public Result build(long id, @NonNull String name, @NonNull List<String> commands, @NonNull BooleanSupplier cancelled) {
+                typed.add(name + ": " + commands);
+                return result;
+            }
+
+            @NonNull @Override public String shellName() {
+                return "fish";
+            }
+
+            @Override public String workspaceOf(long id, int pane) {
+                return pane == 1 ? "Show" : null;
+            }
+
+            @NonNull @Override public Result type(long id, int pane, @NonNull String keys, @NonNull BooleanSupplier cancelled) {
                 typed.add(keys);
                 return result;
             }
 
-            @NonNull @Override public Result read(long id, int lines, long waitMs, @NonNull BooleanSupplier cancelled) {
+            @NonNull @Override public Result read(long id, int pane, int lines, long waitMs, @NonNull BooleanSupplier cancelled) {
                 return result;
             }
 
@@ -204,6 +217,33 @@ public class AssistantTerminalLoopTest {
         assertEquals(2, bodies.size());
         ask("go on", "Yes.");
         assertTrue(bodies.get(2).has("tools"));
+    }
+
+    @Test
+    public void aWorkspaceIsSetUpOnOneYesAndItsPanesAreReachedByNumber() throws Exception {
+        String[] build = {"build_workspace", "{\"name\":\"Show\",\"commands\":[\"btop\",\"cmatrix\"]}"};
+        AssistantMessage answer = ask("make a dashboard", build,
+            new String[]{"run_command", "{\"command\":\"htop\",\"pane\":1}"},
+            new String[]{"run_command", "{\"command\":\"htop\",\"pane\":2}"}, "There you go.");
+        assertEquals(java.util.Arrays.asList("Show: [btop, cmatrix]", "1: htop"), typed);
+        assertEquals(2, asked.size());
+        assertTrue(lastToolResult(3).startsWith("Pane 2 is not there"));
+        AssistantJob job = AssistantJob.fromJson(answer.job);
+        assertEquals("btop\ncmatrix", job.steps.get(0).command);
+        assertTrue(job.steps.get(0).builds());
+        assertEquals("Show", job.steps.get(1).workspace);
+        assertEquals(1, job.steps.get(1).pane);
+        assertEquals("Each pane's command ran", 3, job.ran());
+    }
+
+    /** The card shows a line for each pane: a command of two would read as another one. */
+    @Test
+    public void aWorkspaceWithAPaneTheCardCannotShowIsNotSetUp() throws Exception {
+        for (String commands : new String[]{"[\"btop\\nrm -r x\"]", "[\"\"]", "[]", "[\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\"]", "[\"ls \\u202e\"]"}) {
+            ask("make a dashboard", new String[]{"build_workspace", "{\"name\":\"Show\",\"commands\":" + commands + "}"}, "No.");
+            assertTrue(commands, lastToolResult(bodies.size() - 1).startsWith("Nothing was opened"));
+        }
+        assertTrue(typed.isEmpty() && asked.isEmpty());
     }
 
     @Test
@@ -335,8 +375,9 @@ public class AssistantTerminalLoopTest {
     public void theNextQuestionKnowsWhatRanBefore() throws Exception {
         ask("make it", run("mkdir site"), "Made.");
         ask("and now?", "Nothing left.");
-        assertTrue(bodies.get(2).getJSONArray("messages").getJSONObject(0).getString("content")
-            .contains("- mkdir site (exit code 0)"));
+        String told = bodies.get(2).getJSONArray("messages").getJSONObject(0).getString("content");
+        assertTrue(told, told.contains("- mkdir site (exit code 0)"));
+        assertTrue("in the shell the user has", told.contains("in fish syntax"));
     }
 
     @Test

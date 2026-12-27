@@ -4165,6 +4165,11 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /** How far the text is kept below this view's top edge; 0 where nothing lies over it. */
+    public int getTextTopInsetPx() {
+        return mTextTopInsetPx;
+    }
+
     /**
      * Draws the transcript's last lines in the text top inset ({@link #setTextTopInsetPx}), above
      * the grid, as if the view's top were the grid's: only lines that really scrolled away, none on

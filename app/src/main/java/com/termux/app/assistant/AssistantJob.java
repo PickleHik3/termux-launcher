@@ -30,12 +30,24 @@ public final class AssistantJob {
         /** Null while it runs, or when the shell did not say. */
         @Nullable public final Integer exitCode;
         @NonNull public final String output;
+        /** The Workspace it works in, by name; null for the Assistant's own terminal. */
+        @Nullable public final String workspace;
+        /** The pane of {@link #workspace}, from 1; 0 for all of them: {@link #command} has a line for each. */
+        public final int pane;
 
-        Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output) {
+        Step(@NonNull String command, @NonNull State state, @Nullable Integer exitCode, @NonNull String output,
+             @Nullable String workspace, int pane) {
             this.command = command;
             this.state = state;
             this.exitCode = exitCode;
             this.output = output;
+            this.workspace = workspace;
+            this.pane = pane;
+        }
+
+        /** Whether it sets a Workspace up. */
+        public boolean builds() {
+            return workspace != null && pane == 0;
         }
 
         /** It ended and said that it failed. */
@@ -71,8 +83,17 @@ public final class AssistantJob {
     /** The commands that ran, so not the ones refused or still asked about. */
     public int ran() {
         int n = 0;
-        for (Step step : steps) if (step.state != State.REFUSED && step.state != State.ASKING) n++;
+        for (Step step : steps) {
+            if (step.state != State.REFUSED && step.state != State.ASKING) n += step.builds() ? step.command.split("\n").length : 1;
+        }
         return n;
+    }
+
+    /** The Workspace its newest work was in, by name; null while it kept to its own terminal. */
+    @Nullable
+    String workspace() {
+        for (int i = steps.size() - 1; i >= 0; i--) if (steps.get(i).workspace != null) return steps.get(i).workspace;
+        return null;
     }
 
     /** What the page shows of it, so that a change reads as one. */
@@ -83,9 +104,9 @@ public final class AssistantJob {
     }
 
     @NonNull
-    AssistantJob with(@NonNull String command, @NonNull State state) {
+    AssistantJob with(@NonNull String command, @NonNull State state, @Nullable String workspace, int pane) {
         List<Step> next = new ArrayList<>(steps);
-        next.add(new Step(command, state, null, ""));
+        next.add(new Step(command, state, null, "", workspace, pane));
         return new AssistantJob(next);
     }
 
@@ -97,7 +118,7 @@ public final class AssistantJob {
         Step step = next.remove(next.size() - 1);
         String kept = output.length() <= KEPT_OUTPUT_CHARS ? output
             : output.substring(output.length() - KEPT_OUTPUT_CHARS);
-        next.add(new Step(step.command, state, exitCode, kept));
+        next.add(new Step(step.command, state, exitCode, kept, step.workspace, step.pane));
         return new AssistantJob(next);
     }
 
@@ -118,6 +139,7 @@ public final class AssistantJob {
                 JSONObject each = new JSONObject().put("command", step.command)
                     .put("state", step.state.name()).put("output", step.output);
                 if (step.exitCode != null) each.put("exit", step.exitCode.intValue());
+                if (step.workspace != null) each.put("workspace", step.workspace).put("pane", step.pane);
                 out.put(each);
             }
             return new JSONObject().put("steps", out).toString();
@@ -136,7 +158,8 @@ public final class AssistantJob {
             for (int i = 0; i < stored.length(); i++) {
                 JSONObject each = stored.getJSONObject(i);
                 steps.add(new Step(each.getString("command"), State.valueOf(each.getString("state")),
-                    each.has("exit") ? each.getInt("exit") : null, each.optString("output", "")));
+                    each.has("exit") ? each.getInt("exit") : null, each.optString("output", ""),
+                    each.has("workspace") ? each.getString("workspace") : null, each.optInt("pane", 0)));
             }
             return new AssistantJob(steps);
         } catch (JSONException | IllegalArgumentException e) {

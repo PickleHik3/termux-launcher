@@ -50,11 +50,14 @@
     <string name="assistant_card_find_setting">Найти в настройках: %1$s</string>
     <string name="assistant_terminal">Терминал Ассистента</string>
     <string name="assistant_job_ask">Выполнить это в терминале?</string>
+    <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>
+    <string name="assistant_job_ask_in">Выполнить это в «%1$s»?</string>
     <string name="assistant_job_sent">Вывод команды отправляется в %1$s.</string>
     <string name="assistant_job_run">Выполнить</string>
     <string name="assistant_job_refuse">Не выполнять</string>
     <string name="assistant_job_allow_chat">Разрешить в этом чате</string>
     <string name="assistant_job_open">Открыть в Workspace</string>
+    <string name="assistant_job_go">Перейти в «%1$s»</string>
     <string name="assistant_job_show">Показать</string>
     <string name="assistant_job_hide">Скрыть</string>
     <string name="assistant_job_failed">Ошибка, код %1$d</string>
@@ -67,6 +70,8 @@
     </plurals>
     <string name="assistant_status_asking">Ждёт вашего ответа</string>
     <string name="assistant_status_working">Работает в терминале</string>
+    <string name="assistant_away_working">Работаю над этим</string>
+    <string name="assistant_away_done">Посмотреть ответ</string>
     <string name="assistant_code">Код</string>
     <string name="assistant_copied">Скопировано</string>
     <string name="assistant_cutoff">Более старые сообщения модель уже не видит</string>

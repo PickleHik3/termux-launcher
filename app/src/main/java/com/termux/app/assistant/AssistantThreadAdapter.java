@@ -63,6 +63,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void openAskingChat() {
         }
 
+        /** Goes to the Workspace the chat set up. */
+        default void goToWorkspace() {
+        }
+
         /** The chat's terminal opens in a Workspace. */
         default void openTerminal() {
         }
@@ -904,8 +908,10 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             working = new LinearLayout(context);
             working.setOrientation(LinearLayout.HORIZONTAL);
             open = plain(context);
-            open.setText(R.string.assistant_job_open);
-            open.setOnClickListener(v -> actions.openTerminal());
+            open.setOnClickListener(v -> {
+                if (row != null && row.jobGoesTo != null) actions.goToWorkspace();
+                else actions.openTerminal();
+            });
             working.addView(open, own());
             card.addView(working, wide());
             ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
@@ -970,7 +976,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             AssistantUi.setVisible(answers, asking);
             if (asking) {
                 AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
-                heading.setText(R.string.assistant_job_ask);
+                heading.setText(last.workspace == null ? context.getString(R.string.assistant_job_ask)
+                    : context.getString(last.builds() ? R.string.assistant_job_ask_build : R.string.assistant_job_ask_in, last.workspace));
                 AssistantUi.bodySmall(note, p.onSurfaceVariant);
                 note.setText(context.getString(R.string.assistant_job_sent, r.text));
                 run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.primary));
@@ -993,25 +1000,49 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
             steps.removeAllViews();
             if (asking) {
-                addCommand(context, p, last.command, false);
+                addCommand(context, p, last, false);
             } else if (plainRow && !r.jobInView) {
-                addCommand(context, p, last.command, true);
+                addCommand(context, p, last, true);
             } else if (whole) {
                 for (AssistantJob.Step step : job.steps) addStep(context, p, step);
             }
             AssistantUi.setVisible(steps, steps.getChildCount() > 0);
 
-            AssistantUi.setVisible(working, r.jobOpens && (plainRow || whole));
+            AssistantUi.setVisible(working, r.jobGoesTo != null ? !asking : r.jobOpens && (plainRow || whole));
+            open.setText(r.jobGoesTo != null ? context.getString(R.string.assistant_job_go, r.jobGoesTo) : context.getString(R.string.assistant_job_open));
             open.setTextColor(p.primary);
             // The words stand on the text's edge, not their buttons'.
             working.setTranslationX(plainRow ? 0f : -AssistantUi.dp(context, ANSWER_INSET_DP));
         }
 
+        /** The step's command, or its panes' under each other with their numbers, each line's rest under its command. */
+        private static void show(@NonNull AssistantJob.Step step, @NonNull TextView in) {
+            if (!step.builds()) {
+                in.setText(step.command);
+                return;
+            }
+            android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder();
+            String[] panes = step.command.split("\n");
+            for (int i = 0; i < panes.length; i++) {
+                int from = out.length();
+                String number = (i + 1) + "  ";
+                out.append(number).append(panes[i]).append(i == panes.length - 1 ? "" : "\n");
+                out.setSpan(new android.text.style.LeadingMarginSpan.Standard(0, Math.round(in.getPaint().measureText(number))),
+                    from, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            in.setText(out);
+        }
+
         /** The command as it is typed. Asked about, it is whole however long: the user must see all of it. */
-        private void addCommand(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull String command,
+        private void addCommand(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull AssistantJob.Step step,
                                 boolean brief) {
+            if (brief && step.builds()) {
+                String[] panes = step.command.split("\n");
+                for (int i = 0; i < panes.length; i++) addLine(context, p, (i + 1) + "  " + panes[i]);
+                return;
+            }
             TextView line = mono(context, 14f, p.onSurface);
-            line.setText(command);
+            show(step, line);
             if (brief) {
                 line.setMaxLines(2);
                 line.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1026,9 +1057,19 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             steps.addView(line, lp);
         }
 
+        /** One pane's command while its Workspace is set up. */
+        private void addLine(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull String text) {
+            TextView line = mono(context, 14f, p.onSurface);
+            line.setText(text);
+            line.setSingleLine(true);
+            line.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            line.setPadding(AssistantUi.dp(context, ANSWER_INSET_DP), 0, 0, 0);
+            steps.addView(line, wide());
+        }
+
         private void addStep(@NonNull Context context, @NonNull AssistantUi.Palette p, @NonNull AssistantJob.Step step) {
             TextView command = mono(context, 13f, p.onSurface);
-            command.setText(step.command);
+            show(step, command);
             LinearLayout.LayoutParams cp = wide();
             cp.topMargin = AssistantUi.dp(context, steps.getChildCount() == 0 ? 4 : 14);
             steps.addView(command, cp);
