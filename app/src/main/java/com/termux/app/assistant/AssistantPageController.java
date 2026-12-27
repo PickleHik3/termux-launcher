@@ -119,6 +119,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantContextWindow window;
     private final AssistantOffersController offers;
     private final AssistantTerminalStage stage;
+    private final AssistantAway away;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -190,6 +191,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 // The rows name what the window does not show.
                 scheduleRender();
             });
+        away = new AssistantAway(context, engine, AssistantShells.shared(), this.faceClock, new AssistantAway.Host() {
+            @Override public android.view.ViewGroup layer() {
+                return com.termux.app.window.WindowLayers.host(page.getRootView()::findViewById, com.termux.app.window.WindowLayer.CHROME);
+            }
+
+            @Override public void stop() { AssistantPageController.this.onStop(); }
+
+            @Override public void open(long chatId) {
+                if (AssistantPageController.this.conversation.openChatId() != chatId) openChat(chatId);
+                AssistantShells.shared().openPage();
+            }
+        });
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
@@ -208,6 +221,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (shown) return;
         shown = true;
         stopFaceTail();
+        away.end();
         engine.addListener(engineListener);
         // Watched while away for a held question: taken again, so the state is told afresh and
         // a download that ended meanwhile is noted against the last state the page drew.
@@ -238,7 +252,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         engine.removeListener(engineListener);
         screen.setDictating(false);
         updateFace();
-        if (conversation.isGenerating()) startFaceTail();
+        if (conversation.isGenerating()) {
+            startFaceTail();
+            away.start();
+        }
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         // A question held for a model on its way (downloading, loading) is sent when it is ready,
@@ -253,6 +270,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     void releaseFace() {
         status.removeObserver(this);
         stopFaceTail();
+        away.end();
         bot.release();
     }
 
@@ -333,6 +351,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.asksElsewhere = snap.askingChatId > 0;
         rc.terminalInView = stage.shows(snap.generatingId);
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
+        rc.workspaceOpen = AssistantShells.shared().workspaceOf(snap.chatId, 0);
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         boolean follow = forceFollow || chatView.followsEnd();
@@ -690,6 +709,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void openAskingChat() {
         long asking = conversation.snapshot().askingChatId;
         if (asking > 0) openChat(asking);
+    }
+
+    @Override
+    public void goToWorkspace() {
+        TerminalSession shell = AssistantShells.shared().paneShell(conversation.snapshot().chatId, 0);
+        if (shell != null) AssistantShells.shared().openInWorkspace(shell);
     }
 
     /** The chat's terminal opens in a Workspace; the page lets go of it. */

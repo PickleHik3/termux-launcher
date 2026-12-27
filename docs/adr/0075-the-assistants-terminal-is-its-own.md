@@ -28,3 +28,11 @@ printed, try again. An on-device model gets none of this: help and settings are 
    that of the page with the keyboard down, and over the keyboard it slides.
 5. **What it did stays in the chat** as a job under the answer (`AssistantJob`): each command, what
    it printed and how it ended.
+6. **It may set up a Workspace of new panes, asked for as one step.** "Make me a dashboard" is a job
+   whose result is the user's to keep, so one card lists every pane's command, and the launcher goes to
+   the new Workspace while the panes come (`TilingDesktop#addTo`). The model reaches those panes by
+   number, and no pane it did not open. They are the user's at once: what runs in them outlives the
+   answer and the chat, and Stop ends only the step under way. It does not move, split or close what
+   the user has: for that the Assistant says how, as with any other question.
+7. **Away from its page it is a face and Stop.** Over the Workspace it works in stands a small card
+   (`AssistantAway`), with words only when it needs the user or has ended.

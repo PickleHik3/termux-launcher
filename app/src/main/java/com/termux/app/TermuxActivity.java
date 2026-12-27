@@ -24867,14 +24867,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.assistant.AssistantShellRoom mAssistantShells = new com.termux.app.assistant.AssistantShellRoom(
             new TerminalWidgetHost(), new com.termux.app.assistant.AssistantShellRoom.Host() {
         @Override public boolean sizeLikeATerminal(@NonNull TerminalSession shell) { return seedTrmxPaneSize(shell); }
-
-        @Override public boolean moveToWorkspace(@NonNull TerminalSession shell) {
-            if (mTilingDesktop == null || !adoptShellIntoTile(shell, false)) return false;
-            rebuildDrawerSessions();
-            return true;
-        }
-
+        @Override public com.termux.app.tiling.desktop.TilingDesktop desktop() { return mTilingDesktop; }
+        @Override public void panesChanged() { rebuildDrawerSessions(); }
         @Override public boolean goTo(@NonNull TerminalSession shell) { return terminalHost().goToShell(shell); }
+        @Override public com.termux.app.wall.AiPagePlace page() { return aiPagePlace(); }
+        @Override public TerminalDress.Source dress() { return terminalDressSource(); }
     });
 
     // ---- The tiling desktop (#418) ------------------------------------------

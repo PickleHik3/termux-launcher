@@ -522,7 +522,7 @@ public class ConversationTest {
         c.attach();
         settle();
         runner.answering(other, 77);
-        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING);
+        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0);
         observer.changes.clear();
         runner.emitMessage(other, 77);
         settle();

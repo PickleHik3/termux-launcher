@@ -182,14 +182,20 @@ you want done, such as "build the project in ~/site and fix what fails". An on-d
 questions and offers settings, but runs no commands. The same goes for an online model that cannot use
 tools: the Assistant notices this at the first question and carries on without them.
 
+It can also set up a Workspace for you: "make a dashboard with a clock and what is running" opens a new
+Workspace with a pane for each program, and goes there while it works.
+
 - **It asks first.** Each command is shown with **Run**, **Don't run** and **Allow for this chat**.
   Allowing lasts for that chat until the launcher restarts.
 - **It has its own terminal**, one for each chat. It does not type in your terminals or read them,
   but its commands reach the same files yours do, so read a command before you run it.
 - **You see it work.** The terminal opens in the upper part of the AI page while a command runs. On a
-  phone turned on its side there is no room for it, and the chat shows the command instead.
+  phone turned on its side there is no room for it, and the chat shows the command instead. In a
+  Workspace it sets up, a small face at the upper right watches along; tap it to go back to the chat.
 - **What a command prints is sent** to the model's server.
-- **Stop** in the message box ends the answer and the command.
+- **Stop** in the message box, or beside the small face, ends the answer and the command.
+- **A Workspace it set up is yours.** Its programs run on after the answer, and after you delete the
+  chat. **Go to** under the answer takes you back there.
 - **Show** under an answer lists the commands it ran and what they printed. **Open in Workspace** makes
   its terminal one of yours; that chat can still use it.
 

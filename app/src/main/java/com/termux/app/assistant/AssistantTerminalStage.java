@@ -54,7 +54,7 @@ final class AssistantTerminalStage {
     /** What {@link #shows} last said of the window. */
     private boolean toldInView;
     private long chatId, messageId;
-    private boolean working;
+    private boolean working, elsewhere;
     @Nullable private AssistantJob job;
 
     AssistantTerminalStage(@NonNull DotSheetView sheet, @NonNull AssistantTerminalWindow window, @NonNull BotDirector bot,
@@ -134,11 +134,14 @@ final class AssistantTerminalStage {
         this.job = job;
         working = true;
         main.removeCallbacks(close);
+        main.removeCallbacks(look);
+        // What it does in a Workspace is seen there.
+        elsewhere = step.workspace != null;
+        if (elsewhere) return;
         if (job.ran() > 0 && !sheet.isWindowOpen()) open(!first);
         if (!sheet.isWindowOpen()) return;
         sheet.followText();
         watch.onStep(step, screen(), now());
-        main.removeCallbacks(look);
         // Between two commands too: the model may read on what still runs.
         if (step.state != AssistantJob.State.ASKING) main.postDelayed(look, LOOK_MS);
     }
@@ -146,7 +149,7 @@ final class AssistantTerminalStage {
     /** Whether the window shows the job of this answer; {@link #changed} runs when that is no longer so. */
     boolean shows(long answer) {
         toldInView = sheet.isWindowInView();
-        return working && messageId == answer && toldInView;
+        return working && !elsewhere && messageId == answer && toldInView;
     }
 
     private void open(boolean moving) {

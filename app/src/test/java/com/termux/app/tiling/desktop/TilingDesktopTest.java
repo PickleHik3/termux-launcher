@@ -11401,6 +11401,38 @@ public class TilingDesktopTest {
         assertEquals("and is the user's from now on", panesIn(desktop).size(), store.load().stack.workspaceCount());
     }
 
+    /** The Assistant sets a Workspace up while the user may be anywhere, and typing. */
+    @Test public void aWorkspaceIsSetUpPaneByPaneWithoutTakingThePlaceOrTheFocus() throws Exception {
+        TilingDesktop desktop = start();
+        com.termux.app.tiling.Place front = desktop.front();
+        TerminalSession first = newShell(), second = newShell(), third = newShell();
+        long show = desktop.addTo(0L, first, "Show");
+        assertEquals(show, desktop.addTo(show, second, "Show"));
+        assertEquals(show, desktop.addTo(show, third, "Show"));
+        idle();
+        int number = desktop.numberOf(show);
+        assertEquals(Arrays.asList(1, 3, 0), panesIn(desktop));
+        assertEquals("Show", desktop.stack().workspace(number).name());
+        assertEquals(front, desktop.front());
+
+        assertTrue(desktop.goToShell(first));
+        idle();
+        List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
+        for (TilingPane pane : desktop.stack().workspace(number).panes()) {
+            TilingDesktopView.PaneFrame frame = ((TilingDesktopView) desktop.view()).frameOf(pane.id());
+            assertTrue("in one window, each in view", frame.getLeft() >= 0 && frame.getRight() <= 1000);
+            for (TilingDesktopView.PaneFrame other : frames) {
+                assertFalse(android.graphics.Rect.intersects(new android.graphics.Rect(frame.getLeft(), frame.getTop(), frame.getRight(), frame.getBottom()),
+                    new android.graphics.Rect(other.getLeft(), other.getTop(), other.getRight(), other.getBottom())));
+            }
+            frames.add(frame);
+        }
+
+        for (TilingPane pane : new ArrayList<>(desktop.stack().workspace(number).panes())) desktop.closeShellPaneNow(pane.id());
+        idle();
+        assertEquals("closed by the user meanwhile", 0L, desktop.addTo(show, newShell(), "Show"));
+    }
+
     /** Practice's own end asked nobody: it closed a terminal somebody had worked in, and one brought from elsewhere. */
     @Test public void whatIsMadeUpEndsByItselfWithoutTheTerminalsThatWereUsed() throws Exception {
         TilingDesktop desktop = start();

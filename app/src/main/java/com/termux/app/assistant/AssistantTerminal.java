@@ -6,9 +6,9 @@ import androidx.annotation.Nullable;
 import java.util.function.BooleanSupplier;
 
 /**
- * The Assistant's own terminal: one shell for a chat, opened by its first command and shown on the
- * AI page. Every call blocks and is made off the main thread. The user's own terminals are out of
- * its reach.
+ * The terminals a chat works in: one shell of its own, opened by its first command and shown on the AI
+ * page (pane 0), and the panes of the Workspaces it set up, counted from 1. Every call blocks and is
+ * made off the main thread. The user's own terminals are out of its reach.
  */
 interface AssistantTerminal {
 
@@ -54,15 +54,26 @@ interface AssistantTerminal {
      * goes on without a word, {@code timeoutMs} has passed or {@code cancelled}; the output is this command's.
      */
     @NonNull
-    Result run(long chatId, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled);
+    Result run(long chatId, int pane, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled);
 
     /** Types {@code keys} at the program in front, waits a moment, and reads the screen. */
     @NonNull
-    Result type(long chatId, @NonNull String keys, @NonNull BooleanSupplier cancelled);
+    Result type(long chatId, int pane, @NonNull String keys, @NonNull BooleanSupplier cancelled);
 
     /** The last {@code lines} lines of the chat's shell, once what runs in it has ended, asks something, or {@code waitMs} has passed. */
     @NonNull
-    Result read(long chatId, int lines, long waitMs, @NonNull BooleanSupplier cancelled);
+    Result read(long chatId, int pane, int lines, long waitMs, @NonNull BooleanSupplier cancelled);
+
+    /**
+     * Opens a Workspace named {@code name}, goes there, and starts each of {@code commands} in a pane of its
+     * own, one after the other; the output says how each came up. The panes are the user's from then on.
+     */
+    @NonNull
+    Result build(long chatId, @NonNull String name, @NonNull java.util.List<String> commands, @NonNull BooleanSupplier cancelled);
+
+    /** The Workspace pane {@code pane} is in, by the name it was set up with, 0 for the newest one open; null when it is gone. */
+    @Nullable
+    String workspaceOf(long chatId, int pane);
 
     /** Ctrl+C for the chat's own command, once; nothing when that has ended. */
     void interrupt(long chatId);

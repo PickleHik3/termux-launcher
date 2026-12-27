@@ -60,6 +60,8 @@ public final class AssistantRows {
         public boolean jobLive;
         /** The page's window shows the terminal; the shell is there to be opened. */
         public boolean jobInView, jobOpens;
+        /** The Workspace it worked in, by name, while that is open. */
+        @Nullable public String jobGoesTo;
         /** A CARD row's card: the settings changes or links the answer is. */
         @Nullable public SettingsCard card;
         /** What the card looked like when the row was built, so a later state change reads as a change. */
@@ -126,8 +128,11 @@ public final class AssistantRows {
             row.job = job;
             row.jobLive = live;
             row.jobInView = live && context.terminalInView;
-            row.jobOpens = context.terminalOpens;
-            row.cardSignature = job.signature() + " " + live + " " + row.jobInView + " " + row.jobOpens;
+            boolean elsewhere = live && job.last() != null && job.last().workspace != null;
+            row.jobOpens = context.terminalOpens && !elsewhere;
+            String workspace = live && !elsewhere ? null : job.workspace();
+            row.jobGoesTo = workspace != null && workspace.equals(context.workspaceOpen) ? workspace : null;
+            row.cardSignature = job.signature() + " " + live + " " + row.jobInView + " " + row.jobOpens + " " + row.jobGoesTo;
             return row;
         }
 
@@ -170,6 +175,8 @@ public final class AssistantRows {
         @Nullable public AssistantJob job;
         /** The page's window shows the terminal now; the chat has a shell that can be opened. */
         public boolean terminalInView, terminalOpens;
+        /** The Workspace this chat set up last that is still open, by name. */
+        @Nullable public String workspaceOpen;
         /** Another chat's answer waits for the user's word, and this one's questions behind it. */
         public boolean asksElsewhere;
         /** The model that reads what a command prints. */
