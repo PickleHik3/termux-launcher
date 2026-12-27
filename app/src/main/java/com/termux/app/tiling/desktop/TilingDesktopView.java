@@ -2211,15 +2211,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mHandles.dim(mMotionKind != StackMotion.Kind.FADE);
     }
 
-    /** Where the handle stands now, for tests: its middle in this view, or null when no drag shows it. */
+    /** Where the dragged gap stands now, for tests: its middle in this view, or null when no drag shows it. */
     @Nullable
     float[] gapHandleCentre() {
         PushPreview plan = mGapPlan;
         Page page = mGapPage;
         if (!mGapResizing || plan == null || page == null) return null;
         Rect room = roomOf(page);
-        return new float[] {room.left + page.mStrip.getTranslationX() + plan.handleXAt(plan.dragged(), mGapDelta),
-            room.top + plan.handleYAt(plan.dragged(), mGapDelta) * mGapScaleY};
+        return new float[] {room.left + page.mStrip.getTranslationX() + plan.middleXAt(plan.dragged(), mGapDelta),
+            room.top + plan.middleYAt(plan.dragged(), mGapDelta) * mGapScaleY};
     }
 
     /** Whether a gap drag runs now (for tests): the handle shows. */
@@ -4688,9 +4688,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The handle on each gap between panes, on the gap's middle: at rest a thin pill, lit while a
-         * finger is on it ({@link GapHandles}). During a gap drag each stands where the drag has
-         * taken its gap.
+         * The handles on the gaps, one on the middle of each stretch where two panes face each other:
+         * at rest a thin pill, lit while a finger is on its gap ({@link GapHandles}). During a gap drag
+         * each stands where the drag has taken its panes.
          */
         private void drawHandles(@NonNull Canvas canvas) {
             if (!mHandlesShown || mShownEdges.isEmpty() || mFullScreen) return;
@@ -4698,13 +4698,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (int i = 0; i < mShownEdges.size(); i++) {
                 Windows.Edge e = mShownEdges.get(i);
                 int gap = plan == null ? -1 : plan.gapOf(i);
-                if (plan == null || gap < 0) {
-                    mHandles.draw(canvas, mStrip, i, e.handleX(), e.handleY(), e.horizontal, e.shownLength());
+                if (gap < 0) {
+                    for (int h = 0; h < e.handles(); h++) {
+                        mHandles.draw(canvas, mStrip, i, e.handleX(h), e.handleY(h), e.horizontal, e.handleRoom(h));
+                    }
                     continue;
                 }
-                mHandles.draw(canvas, mStrip, i, plan.handleXAt(gap, mGapDelta),
-                    plan.handleYAt(gap, mGapDelta) * mGapScaleY, e.horizontal,
-                    plan.shownLengthAt(gap, mGapDelta) * (e.horizontal ? 1f : mGapScaleY));
+                float[] faces = plan.facesAt(gap, mGapDelta);
+                float x = plan.middleXAt(gap, mGapDelta);
+                float y = plan.middleYAt(gap, mGapDelta) * mGapScaleY;
+                float k = e.horizontal ? 1f : mGapScaleY;
+                for (int h = 0; h < faces.length; h += 2) {
+                    float middle = (faces[h] + faces[h + 1]) / 2f * k;
+                    mHandles.draw(canvas, mStrip, i, e.horizontal ? middle : x, e.horizontal ? y : middle,
+                        e.horizontal, (faces[h + 1] - faces[h]) * k);
+                }
             }
         }
 
