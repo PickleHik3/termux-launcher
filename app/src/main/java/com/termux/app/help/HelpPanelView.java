@@ -78,6 +78,7 @@ public final class HelpPanelView extends FrameLayout {
     private PageKind place = PageKind.TERMINAL;
     /** The guide section on show, for the toolbar's title. */
     @androidx.annotation.Nullable private com.termux.app.assistant.PaletteGuide.Page guide;
+    @androidx.annotation.Nullable private String guideId;
     /** The glossary's own filter. It is not the search query and does not outlive the page. */
     private String termFilter = "";
     private int panelWidth = -1;
@@ -350,7 +351,10 @@ public final class HelpPanelView extends FrameLayout {
 
     /** One section of the user guide, which is written in English. */
     private void guidePage(HelpNavigation.Frame frame) {
-        guide = com.termux.app.assistant.PaletteGuide.markdown(getContext(), frame.id);
+        // Read once a section: the page is drawn again on each return to it.
+        if (guide == null || !frame.id.equals(guideId))
+            guide = com.termux.app.assistant.PaletteGuide.markdown(getContext(), frame.id);
+        guideId = frame.id;
         if (guide == null) {
             body.addView(style.body(string(R.string.help_topic_unavailable)));
             return;
@@ -374,12 +378,15 @@ public final class HelpPanelView extends FrameLayout {
             android.text.SpannableStringBuilder copy = new android.text.SpannableStringBuilder(
                 com.termux.app.assistant.AssistantMarkdown.inline(
                     block.text.replace('\n', ' '), inline));
+            TextView view = heading ? style.groupLabel("") : style.body("");
             if (item) {
-                copy.insert(0, block.marker + " ");
-                copy.setSpan(new android.text.style.LeadingMarginSpan.Standard(0, style.dp(12)),
+                String marker = block.marker + " ";
+                copy.insert(0, marker);
+                // Wrapped lines start where the words after the marker do.
+                copy.setSpan(new android.text.style.LeadingMarginSpan.Standard(0,
+                        Math.round(view.getPaint().measureText(marker))),
                     0, copy.length(), android.text.Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
             }
-            TextView view = heading ? style.groupLabel("") : style.body("");
             view.setText(copy);
             if (item) view.setPadding(style.dp(12 * block.level), view.getPaddingTop(), 0,
                 view.getPaddingBottom());
