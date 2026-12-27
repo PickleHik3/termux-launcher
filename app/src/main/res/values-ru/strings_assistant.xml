@@ -48,10 +48,16 @@
     <string name="assistant_card_no_match">Такой настройки нет</string>
     <string name="assistant_card_search_settings">Искать в настройках</string>
     <string name="assistant_card_find_setting">Найти в настройках: %1$s</string>
+    <string name="assistant_share_terminal">Поделиться терминалом</string>
+    <string name="assistant_share_sent">%1$s видит, что в нём показано, и спрашивает, прежде чем в нём печатать.</string>
+    <string name="assistant_share_none">Других открытых терминалов нет.</string>
+    <string name="assistant_share_chip">%1$s · %2$s</string>
+    <string name="assistant_share_stop">Больше не делиться: %1$s</string>
     <string name="assistant_terminal">Терминал Ассистента</string>
     <string name="assistant_job_ask">Выполнить это в терминале?</string>
     <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>
     <string name="assistant_job_ask_in">Выполнить это в «%1$s»?</string>
+    <string name="assistant_job_ask_yours">Выполнить это в вашем терминале «%1$s»?</string>
     <string name="assistant_job_sent">Вывод команды отправляется в %1$s.</string>
     <string name="assistant_job_run">Выполнить</string>
     <string name="assistant_job_refuse">Не выполнять</string>

@@ -50,10 +50,16 @@
     <string name="assistant_card_no_match">No matching setting</string>
     <string name="assistant_card_search_settings">Search Settings</string>
     <string name="assistant_card_find_setting">Find %1$s in Settings</string>
+    <string name="assistant_share_terminal">Share a terminal</string>
+    <string name="assistant_share_sent">%1$s reads what it shows, and asks before typing in it.</string>
+    <string name="assistant_share_none">No other terminal is open.</string>
+    <string name="assistant_share_chip">%1$s · %2$s</string>
+    <string name="assistant_share_stop">Stop sharing %1$s</string>
     <string name="assistant_terminal">Assistant’s terminal</string>
     <string name="assistant_job_ask">Run this in the terminal?</string>
     <string name="assistant_job_ask_build">Set up the Workspace “%1$s”?</string>
     <string name="assistant_job_ask_in">Run this in “%1$s”?</string>
+    <string name="assistant_job_ask_yours">Run this in your terminal “%1$s”?</string>
     <string name="assistant_job_sent">What it prints is sent to %1$s.</string>
     <string name="assistant_job_run">Run</string>
     <string name="assistant_job_refuse">Don’t run</string>

@@ -79,7 +79,7 @@ public class AssistantAwayTest {
             @Override public void open(long chatId) { did.add("open " + chatId); }
         });
         runner.answering(4L, 9L);
-        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.DONE, null, 0);
+        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.DONE, null, 0, false);
     }
 
     private void pass(long ms) {
@@ -87,7 +87,7 @@ public class AssistantAwayTest {
     }
 
     private void inWorkspace(AssistantJob.State state) {
-        runner.job = runner.job.with("htop", state, "Show", 1);
+        runner.job = runner.job.with("htop", state, "Show", 1, false);
     }
 
     /** The card while it is seen, or null. */

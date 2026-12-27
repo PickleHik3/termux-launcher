@@ -425,6 +425,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // The chips do care: an agent's title is how it says its turn started or ended, so the bar
         // is repainted on the same coalesced beat as output rather than at the next label poll.
         mHost.scheduleHeaderRefresh();
+        com.termux.app.assistant.AssistantShells.shared().onChanged(updatedSession);
         termuxSessionListNotifyUpdated();
     }
 
@@ -488,6 +489,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // Before anything below drops its pane: the host reads its status and whether it is the
         // shell on screen.
         mHost.onShellFinished(finishedSession);
+        com.termux.app.assistant.AssistantShells.shared().onChanged(finishedSession);
         // Nothing to paint for a shell that has ended, and no reason to hold it here until the
         // wall next moves.
         // A shell closed just before the activity was built again still tells the old one. Finishing

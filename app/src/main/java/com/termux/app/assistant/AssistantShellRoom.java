@@ -11,9 +11,14 @@ import com.termux.app.terminal.HostedFloatSlot;
 import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.ShellForeground;
 import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.app.wall.AiPagePlace;
 import com.termux.terminal.TerminalSession;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** The Assistant's shells on this window: started and ended in the service, drawn in the AI page, taken to a Workspace. */
 public final class AssistantShellRoom implements AssistantShells.Host {
@@ -65,6 +70,29 @@ public final class AssistantShellRoom implements AssistantShells.Host {
     @Override @Nullable
     public Integer inFront(@NonNull TerminalSession shell) {
         return shell.getPid() < 1 ? null : ShellForeground.front(shell.getPid());
+    }
+
+    @Override @Nullable
+    public String shellAt(int pid) {
+        return ShellForeground.waitingShell(pid);
+    }
+
+    @Override @NonNull
+    public List<OpenTerminal> openTerminals() {
+        List<OpenTerminal> open = new ArrayList<>();
+        TilingDesktop desktop = host.desktop();
+        if (desktop == null) return open;
+        long last = desktop.focusedPaneId();
+        for (TilingPane pane : desktop.panes()) {
+            TerminalSession shell = desktop.paneShell(pane.id());
+            String name = shell == null || !shell.isRunning() ? null : desktop.paneName(pane.id());
+            Place place = name == null ? null : desktop.placeOfPane(pane.id());
+            if (place == null) continue;
+            int workspace = place.isHome() ? 0 : place.workspaceNumber();
+            open.add(pane.id() == last ? 0 : open.size(), new OpenTerminal(shell, name,
+                workspace == 0 ? 0 : desktop.shownNumber(workspace), workspace == 0 ? null : desktop.workspaceName(workspace)));
+        }
+        return open;
     }
 
     @Override

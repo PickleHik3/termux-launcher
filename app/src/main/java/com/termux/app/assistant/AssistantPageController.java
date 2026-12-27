@@ -120,6 +120,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantOffersController offers;
     private final AssistantTerminalStage stage;
     private final AssistantAway away;
+    private final AssistantSharePicker sharePicker;
+    /** The page as last drawn had a command waiting for the user's word. */
+    private boolean askedBefore;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "assistant-page");
         t.setDaemon(true);
@@ -203,6 +206,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 AssistantShells.shared().openPage();
             }
         });
+        sharePicker = new AssistantSharePicker(page);
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
@@ -229,6 +233,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         status.addObserver(this);
         updateFace();
         stage.onShown();
+        AssistantShells.shared().setSharedChanged(this::scheduleRender);
         conversation.attach();
         render();
         offers.onShown();
@@ -248,6 +253,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!shown) return;
         shown = false;
         stage.onHidden();
+        AssistantShells.shared().setSharedChanged(null);
         offers.onHidden();
         engine.removeListener(engineListener);
         screen.setDictating(false);
@@ -263,6 +269,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
         if (dictation.isActive()) dictation.cancel();
         if (sheet != null) sheet.dismiss();
+        sharePicker.dismiss();
         conversation.detach();
     }
 
@@ -351,7 +358,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         rc.asksElsewhere = snap.askingChatId > 0;
         rc.terminalInView = stage.shows(snap.generatingId);
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
-        rc.workspaceOpen = AssistantShells.shared().workspaceOf(snap.chatId, 0);
+        rc.stillThere = (pane, name) -> AssistantShells.shared().stillThere(snap.chatId, pane, name);
         rc.modelName = model == null ? "" : modelName(model.defaultModel.modelId, false);
         List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         boolean follow = forceFollow || chatView.followsEnd();
@@ -364,12 +371,54 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(snap.generatingHere);
+        renderShares();
+        makeRoomToAnswer(snap);
         updateChip();
         updateNotice();
         updateAnswerStatus(snap);
         updateFace(snap);
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
         if (snap.staleStreaming() && !renderScheduled) conversation.reload();
+    }
+
+    /** A command waits for the user's word: with nothing being typed the keyboard goes, which would cover the buttons. */
+    private void makeRoomToAnswer(@NonNull Conversation.Snapshot snap) {
+        boolean asks = snap.generatingHere && snap.job != null && snap.job.asks();
+        if (asks && !askedBefore && screen.fieldFocused() && chatView.composer().text().isEmpty()) {
+            hideKeyboard();
+            // Also one that was up before the field was tapped.
+            host.lowerKeyboard();
+        }
+        askedBefore = asks;
+    }
+
+    // ----------------------------------------------------------------- the user's terminals
+
+    /** The chat terminals are shared with; the one to come has none yet. */
+    private long sharingChat() {
+        long id = conversation.openChatId();
+        return id > 0 ? id : AssistantShells.NEW_CHAT;
+    }
+
+    private void renderShares() {
+        chatView.composer().setShares(engine.worksInTerminals(), AssistantShells.shared().sharedWith(sharingChat()));
+    }
+
+    @Override
+    public void onShareTerminal() {
+        AssistantModelStatus.Snapshot model = snapshot;
+        sharePicker.show(AssistantShells.shared().toShare(sharingChat()),
+            model == null ? "" : modelName(model.defaultModel.modelId, false), chatView.composer(), palette, terminal -> {
+                AssistantShells.shared().share(sharingChat(), terminal);
+                renderShares();
+            });
+    }
+
+    @Override
+    public void onUnshare(int index) {
+        List<OpenTerminal> shared = AssistantShells.shared().sharedWith(sharingChat());
+        if (index < shared.size()) engine.takenBack(sharingChat(), AssistantShells.shared().unshare(sharingChat(), shared.get(index).shell));
+        renderShares();
     }
 
     /** The status line above the composer: loading, thinking or responding while an answer is in progress. */
@@ -712,8 +761,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     @Override
-    public void goToWorkspace() {
-        TerminalSession shell = AssistantShells.shared().paneShell(conversation.snapshot().chatId, 0);
+    public void goToWorkspace(int pane) {
+        TerminalSession shell = AssistantShells.shared().paneShell(conversation.snapshot().chatId, pane);
         if (shell != null) AssistantShells.shared().openInWorkspace(shell);
     }
 

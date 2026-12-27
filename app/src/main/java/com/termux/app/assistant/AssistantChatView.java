@@ -210,7 +210,12 @@ final class AssistantChatView extends LinearLayout {
         rp.setMargins(m16, 0, m16, 0);
         empty.addView(recentRows, rp);
         // The block scrolls when it does not fit (large font, a short room); it stays at the bottom otherwise.
-        emptyScroll = new ScrollView(context);
+        emptyScroll = new ScrollView(context) {
+            @Override protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+                // On its side over the keyboard not even the heading fits: nothing then, rather than half of it.
+                if (getHeight() >= heading.getBottom()) super.dispatchDraw(canvas);
+            }
+        };
         emptyScroll.setOverScrollMode(OVER_SCROLL_NEVER);
         emptyScroll.setVerticalScrollBarEnabled(false);
         emptyScroll.addView(empty, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

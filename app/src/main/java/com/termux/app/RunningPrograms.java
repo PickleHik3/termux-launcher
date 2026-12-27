@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.termux.app.terminal.ShellForeground;
+
 /**
  * The processes this app may see in /proc, and whether any of them is a program at work: a build,
  * an editor, a server, a job left in the background or let go by its shell. Android counts each of
@@ -25,8 +27,6 @@ import java.util.Set;
  */
 final class RunningPrograms {
 
-    private static final Set<String> SHELLS = new HashSet<>(Arrays.asList("sh", "bash", "dash", "ash",
-        "zsh", "fish", "ksh", "mksh", "tcsh", "nu", "elvish", "xonsh", "login"));
     private static final Set<String> HELPERS = new HashSet<>(Arrays.asList("ssh-agent", "gpg-agent",
         "dbus-daemon"));
 
@@ -102,11 +102,7 @@ final class RunningPrograms {
     private void addIdleShell(int pid, @NonNull Set<Integer> idle) {
         List<String> line = argv.get(pid);
         if (line == null || line.isEmpty() || busy.contains(pid)) return;
-        if (!nameOf(line).startsWith("proot")) {
-            if (!SHELLS.contains(nameOf(line))) return;
-            for (String word : line.subList(1, line.size()))
-                if (word.equals("-c") || !word.startsWith("-")) return;
-        }
+        if (!nameOf(line).startsWith("proot") && ShellForeground.waitingShell(line) == null) return;
         if (!idle.add(pid)) return;
         // A job the shell runs in a copy of itself has the very same command line: that is work.
         for (Map.Entry<Integer, List<String>> child : argv.entrySet())
@@ -157,7 +153,7 @@ final class RunningPrograms {
             String word = line.get(i);
             if (word.equals(action)) return true;
             if (i > 0 && word.substring(word.lastIndexOf('/') + 1).equals(script)
-                && SHELLS.contains(nameOf(line.subList(i - 1, i)))) return true;
+                && ShellForeground.isShell(nameOf(line.subList(i - 1, i)))) return true;
         }
         return false;
     }

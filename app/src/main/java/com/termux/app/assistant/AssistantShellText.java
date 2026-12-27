@@ -12,6 +12,8 @@ final class AssistantShellText {
     static final int ROWS_MOST = 400;
     /** The rows a prompt may take before the command, as the two-line ones do. */
     private static final int PROMPT_LINES_MOST = 4;
+    /** How far up {@link #lastSaid} looks. */
+    private static final int ROWS_LOOKED_AT = 6;
 
     private AssistantShellText() {
     }
@@ -108,6 +110,22 @@ final class AssistantShellText {
         // With the history full its first line moves too, and the place is further up than counted.
         while (from >= least && !row(content, from).startsWith(place.line)) from--;
         return trimmed(content.text(0, Math.max(from, least), content.columns(), bottom, true, false));
+    }
+
+    /** The last line a program printed, over the prompt when the shell is at one; "" for none. In letters any font has. */
+    @NonNull
+    static String lastSaid(@NonNull TerminalEmulator emulator) {
+        TerminalContent content = emulator.getContent();
+        int until = content.screenRows() - 1;
+        if (!emulator.isShellIntegrationCommandRunning()) {
+            int prompt = emulator.hasShellIntegration() ? emulator.findPromptRow(until + 1, true) : Integer.MIN_VALUE;
+            until = (prompt == Integer.MIN_VALUE ? emulator.getCursorRow() : prompt) - 1;
+        }
+        for (int row = until, least = Math.max(-content.historyRows(), Math.min(until, emulator.getCursorRow()) - ROWS_LOOKED_AT); row >= least; row--) {
+            String said = row(content, row).replaceAll("\\p{Co}+", "").trim();
+            if (said.length() > 1) return said;
+        }
+        return "";
     }
 
     /** The last {@code count} lines with something under them. */

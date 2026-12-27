@@ -51,6 +51,17 @@ public class AssistantShellTextTest {
         assertEquals("Install? [y/N] y\none\ntwo\nthree\n~/site $", AssistantShellText.since(terminal, place, 60));
     }
 
+    /** The list of open terminals tells two of one name apart by it: a prompt of two lines would say nothing. */
+    @Test
+    public void whatWasLastSaidStandsOverThePrompt() {
+        print("\033]133;A\007\uE5FF ~/site\r\n> ");
+        assertEquals("", AssistantShellText.lastSaid(terminal));
+        print("make\r\n\033]133;C\007\uF00C  built keys.md\r\n");
+        assertEquals("built keys.md", AssistantShellText.lastSaid(terminal));
+        print("\r\n\033]133;D;0\007\033]133;A\007\uE5FF ~/site\r\n> ");
+        assertEquals("built keys.md", AssistantShellText.lastSaid(terminal));
+    }
+
     @Test
     public void onlyTheLastCommandsOutputIsRead() {
         print(PROMPT + "ls" + RUN + "keys.md\r\n" + ended(0) + "npm run links" + RUN + "keys.md: broken link\r\n" + ended(1));

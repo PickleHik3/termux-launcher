@@ -63,8 +63,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         default void openAskingChat() {
         }
 
-        /** Goes to the Workspace the chat set up. */
-        default void goToWorkspace() {
+        /** Goes to pane {@code pane} the chat worked in, 0 for the newest it set up. */
+        default void goToWorkspace(int pane) {
         }
 
         /** The chat's terminal opens in a Workspace. */
@@ -909,7 +909,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             working.setOrientation(LinearLayout.HORIZONTAL);
             open = plain(context);
             open.setOnClickListener(v -> {
-                if (row != null && row.jobGoesTo != null) actions.goToWorkspace();
+                if (row != null && row.jobGoesTo != null) actions.goToWorkspace(row.jobGoesToPane);
                 else actions.openTerminal();
             });
             working.addView(open, own());
@@ -977,7 +977,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             if (asking) {
                 AssistantUi.typeWeight(heading, 16f, 22f, 600, p.onSurface);
                 heading.setText(last.workspace == null ? context.getString(R.string.assistant_job_ask)
-                    : context.getString(last.builds() ? R.string.assistant_job_ask_build : R.string.assistant_job_ask_in, last.workspace));
+                    : context.getString(last.builds() ? R.string.assistant_job_ask_build
+                        : last.usersOwn ? R.string.assistant_job_ask_yours : R.string.assistant_job_ask_in, last.workspace));
                 AssistantUi.bodySmall(note, p.onSurfaceVariant);
                 note.setText(context.getString(R.string.assistant_job_sent, r.text));
                 run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.primary));

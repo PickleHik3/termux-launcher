@@ -59,4 +59,17 @@ public class ShellForegroundTest {
         assertNull(ShellForeground.readIsIdle(statFile("501", "garbage"), 501));
         assertNull(ShellForeground.readIsIdle(statFile("502", "S 1 502"), 502));
     }
+
+    /** "(make; make test)" at the user's prompt is their work: ctrl+c there would end it. */
+    @Test(timeout = 20_000) public void aJobTheShellRunsInACopyOfItselfIsNoWaitingShell() throws IOException {
+        Process shell = new ProcessBuilder("bash").redirectErrorStream(true).start();
+        try (java.io.BufferedReader says = new java.io.BufferedReader(new java.io.InputStreamReader(shell.getInputStream()))) {
+            shell.getOutputStream().write("echo $$; (sleep 9; :) & echo $!\n".getBytes(StandardCharsets.UTF_8));
+            shell.getOutputStream().flush();
+            assertEquals("bash", ShellForeground.waitingShell(Integer.parseInt(says.readLine())));
+            assertNull(ShellForeground.waitingShell(Integer.parseInt(says.readLine())));
+        } finally {
+            shell.destroy();
+        }
+    }
 }

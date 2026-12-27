@@ -139,6 +139,8 @@ public final class AssistantEngine implements Conversation.Runner {
         long thinkEndMs = -1L;
         long lastThinkPersistMs;
         @Nullable String errorCode;
+        /** What the user's shared terminals showed as the answer began; null for none. */
+        @Nullable String shown;
         /** The server refused the request for the tools in it. */
         boolean toolsRefused;
         boolean finishSeen;
@@ -305,6 +307,17 @@ public final class AssistantEngine implements Conversation.Runner {
             AssistantTerminalTurn turn = current == null || current.messageId != messageId ? null : current.terminal;
             return turn == null ? null : turn.job();
         }
+    }
+
+    @Override
+    public void chatBegun(long chatId) {
+        AssistantTerminal shell = terminal;
+        if (shell != null) shell.beginChat(chatId);
+    }
+
+    /** The user no longer shares pane {@code pane} with the chat. */
+    void takenBack(long chatId, int pane) {
+        approvals.forget(chatId, pane);
     }
 
     @Override
@@ -580,6 +593,13 @@ public final class AssistantEngine implements Conversation.Runner {
             tools = joined(AssistantTerminalTurn.tools(), tools);
             window = Math.max(window / 2, window - AssistantTerminalTurn.reserveTokens());
         }
+        // Only while the page shows what is shared. A model that just turned out to take no tools still gets it with this question.
+        if (cloud && shell != null) g.shown = AssistantTerminalTurn.shown(shell.shared(g.chatId), window);
+        String shown = remote ? g.shown : null;
+        if (shown != null) {
+            String says = AssistantTerminalTurn.SHARED_INSTRUCTIONS + (cloud ? AssistantTerminalTurn.SHARED_WORK : "");
+            system = system == null ? says : system + "\n\n" + says;
+        }
         g.answerSystem = system;
         g.answerTools = tools;
         if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
@@ -608,6 +628,12 @@ public final class AssistantEngine implements Conversation.Runner {
                 history = new java.util.ArrayList<>(history);
                 history.set(history.size() - 1, question.withGuide(excerpts));
             }
+        }
+        if (shown != null && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
+            // With this request only: the chat keeps no copy of the user's screen.
+            AssistantMessage question = history.get(history.size() - 1);
+            history = new java.util.ArrayList<>(history);
+            history.set(history.size() - 1, question.withGuide(question.guide == null ? shown : question.guide + "\n\n" + shown));
         }
         ContextFitter.Result fit = ContextFitter.fit(history, window);
         g.fit = fit;
@@ -661,6 +687,12 @@ public final class AssistantEngine implements Conversation.Runner {
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             }
         }
+    }
+
+    /** Whether the chat's model is online and, as far as it is known, takes tools: a terminal can be shared with it. */
+    boolean worksInTerminals() {
+        String modelId = modelId();
+        return terminal != null && TaiCallerRequests.isRemoteModel(modelId) && !toolless(modelId);
     }
 
     private boolean toolless(@Nullable String modelId) {
