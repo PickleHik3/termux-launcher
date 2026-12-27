@@ -17527,6 +17527,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (session != null) {
             session.reset();
             showToast(getResources().getString(R.string.msg_terminal_reset), true);
+            // A program may have left the cursor steady; a reset terminal blinks again.
+            if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.setTerminalCursorBlinkerState(true);
         }
     }
 

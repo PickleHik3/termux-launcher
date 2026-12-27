@@ -5712,6 +5712,12 @@ public final class TerminalView extends View {
                 mRow = mEmulator.getCursorRow();
                 mColumn = mEmulator.getCursorCol();
                 mStirredAtMillis = SystemClock.uptimeMillis();
+                // Moved from an empty cell onto a character: it shows there for a whole blink first.
+                if (mAnimation != null && !mWaits && !animates()) {
+                    if (!mShown && !mWallOffScreen) invalidate();
+                    show(true);
+                    goOnIn(mBlinkRate);
+                }
             }
             if (mWaits && (mHidden || changesByItself())) goOnIn(mHidden || mAnimation == null ? stepMillis() : 0);
         }

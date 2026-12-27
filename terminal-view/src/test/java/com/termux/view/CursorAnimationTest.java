@@ -70,6 +70,20 @@ public class CursorAnimationTest {
         assertTrue(in && out);
     }
 
+    /** Left, at the end of a typed word: the next picture was due, and its call must not put the cursor out. */
+    @Test
+    public void movedOntoACharacterItShowsForAWholeBlinkFirst() {
+        enter("ab");
+        draw();
+        pass(CursorAnimation.DOTS.stepMillis - 50);
+        enter("\b");
+        draw();
+        pass(500);
+        assertTrue(mEmulator.shouldCursorBeVisible());
+        pass(150);
+        assertFalse("and then it blinks", mEmulator.shouldCursorBeVisible());
+    }
+
     @Test
     public void itStopsAsThePlainCursorWhenNothingHappens() {
         pass(CursorAnimation.REST_AFTER_MILLIS + 1_000);
