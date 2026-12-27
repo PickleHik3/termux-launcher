@@ -27,7 +27,8 @@ home directories, and an APK signed by a different Termux distribution cannot up
 installed app in place.
 
 Add-ons (Termux:API, Termux:Styling, Termux:Boot) must be the matching builds from this project's
-forks. The F-Droid add-ons do not pair with any edition, and the Trmx edition has none yet.
+forks: for the Trmx edition, the releases whose tag starts with `trmx-`. The F-Droid add-ons do not pair
+with any edition.
 
 ## Install or update
 <!-- asked: how do I install the APK on my phone | my update closed the running terminal | allow unknown app install -->
