@@ -317,7 +317,7 @@ public class AssistantSettingsTurnTest {
     @Test
     public void aCallWrittenOnALineBecomesTheSameCard() {
         String[] lines = {"set_setting cutout.inset up", "set_setting cutout.inset \"up\"", "set_setting cutout.inset 6",
-            "  - set_setting `cutout.inset` 'up'"};
+            "  - set_setting `cutout.inset` 'up'", "cutout.inset up"};
         for (String text : lines) {
             SettingsCard card = askWithText(text, "about the camera");
             assertNotNull(text, card);

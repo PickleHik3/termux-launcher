@@ -542,9 +542,9 @@ public final class AssistantEngine implements Conversation.Runner {
             }
             if (g.shortlist != null && !g.shortlist.offered.isEmpty()) {
                 boolean explains = !cloud && help != null;
-                system = explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
+                system = toolless ? AssistantSettingsTurn.writtenInstructions(g.shortlist)
+                    : explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
                     : AssistantSettingsTurn.instructions(g.shortlist);
-                if (toolless) system += "\n\n" + AssistantSettingsTurn.WRITTEN_CALL;
                 tools = AssistantSettingsTurn.tools(g.shortlist, !explains);
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
                 if (toolless) tools = null;
