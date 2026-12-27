@@ -79,8 +79,9 @@ the glass shows, not a stroke, gain or overlay.
   vanishes.
 - **Halo** (`FocusHalo`): the same light spilling a few dp past the edge: four 1 dp rings of the
   accent from alpha 0x30 halving outward, at the cue's strength. It lies outside every slab, so the
-  page's strip draws it beneath its windows; it shows wherever the cue does (Opacity 100 included),
-  never on a Float, and is drawn when the strip records.
+  page draws it beneath its windows, in a layer of its own that scrolls with them: the cut that keeps
+  the next window out of sight leaves it whole. It shows wherever the cue does (Opacity 100 included),
+  never on a Float, and is drawn again only when a lit window moves or its light changes.
 
 **Grain, Edge width and the Looks under Terl (2026-12-09).** "No new sliders: three glass controls"
 no longer holds for edit mode's Global card (`project-docs/active/dock-editor-polish-2026-12-08.md`).
