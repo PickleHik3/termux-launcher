@@ -114,7 +114,7 @@ public final class MinimisedPillsView extends View {
             MinimisedPills.pill(i, count, getWidth(), getHeight(), mDensity, mPill);
             boolean pressed = i == mPressed;
             int fill = ColorUtils.setAlphaComponent(mColours[i], 0xFF);
-            PanePill.draw(canvas, mPill[0], mPill[1], mPill[2], mPill[3], fill, pressed, mSpec,
+            PanePill.draw(canvas, mPill[0], mPill[1], mPill[2], mPill[3], fill, 0, pressed, mSpec,
                 mDensity, mPaint);
         }
     }

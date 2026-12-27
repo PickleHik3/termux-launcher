@@ -80,6 +80,7 @@ final class WindowPipDrawer {
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = WindowPips.onAccent(mKit.accent);
+        com.termux.app.chrome.RetroCaseSkin plastic = mKit.plastic();
         boolean tab = form == WindowPips.Form.TAB;
         boolean glides = chrome && !Float.isNaN(litSlot) && litSlot != Math.rint(litSlot);
         if (glides) {
@@ -89,6 +90,7 @@ final class WindowPipDrawer {
             mFill.setStyle(Paint.Style.FILL);
             mFill.setColor(mKit.accent);
             float r = litCornerPx(mScratch, bandTo - bandFrom);
+            if (plastic != null) plastic.drawLampRim(canvas, mScratch, r);
             canvas.drawRoundRect(mScratch, r, r, mFill);
         }
         for (int i = 0; i < n; i++) {
@@ -109,6 +111,7 @@ final class WindowPipDrawer {
                 WindowPips.lit(start, end, top, height, density, mEdges);
                 set(mScratch, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
                 float r = litCornerPx(mScratch, bandTo - bandFrom);
+                if (mark.lit && plastic != null) plastic.drawLampRim(canvas, mScratch, r);
                 canvas.drawRoundRect(mScratch, r, r, mFill);
             }
             int ink = glides ? PillThumb.blend(idle, onAccent, Math.max(0f, 1f - Math.abs(litSlot - first - i)))
