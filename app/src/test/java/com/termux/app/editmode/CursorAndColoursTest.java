@@ -94,8 +94,28 @@ public class CursorAndColoursTest {
             mProperties.get("terminal-cursor-blink-rate"));
 
         mProperties.put("terminal-cursor-blink-rate", "0");
-        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "on");
+        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "blink");
         assertEquals("600", mProperties.get("terminal-cursor-blink-rate"));
+    }
+
+    @Test
+    public void anAnimationKeepsTheRateInForceAndOneUndoBringsBothBack() {
+        mProperties.put("terminal-cursor-blink-rate", "500");
+        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "dots");
+        assertEquals("on:500:dots", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
+        assertEquals("dots", CursorAndColours.tileOf(mKeyed.get(EditSession.Keyed.CURSOR_BLINK)));
+
+        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "off");
+        assertEquals("off", CursorAndColours.tileOf(mKeyed.get(EditSession.Keyed.CURSOR_BLINK)));
+        mSession.undo();
+        assertEquals("on:500:dots", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
+        mSession.undo();
+        assertEquals("on:500", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
+
+        // Picked with the blink off, it starts one.
+        mProperties.put("terminal-cursor-blink-rate", "0");
+        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "turn");
+        assertEquals("on:600:turn", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
     }
 
     @Test

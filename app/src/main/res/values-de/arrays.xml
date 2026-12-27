@@ -68,6 +68,14 @@
         <item>Feste Größe</item>
         <item>Eigene Größe</item>
     </string-array>
+    <string-array name="appearance_editor_cursor_animation_entries">
+        <item>Aus</item>
+        <item>Blinken</item>
+        <item>Punkte</item>
+        <item>Atmen</item>
+        <item>Wachsen</item>
+        <item>Drehen</item>
+    </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Aus</item>
         <item>Standard</item>

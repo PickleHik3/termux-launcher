@@ -21,11 +21,13 @@ import com.termux.app.chrome.RetroVeilPainter;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TextStyle;
+import com.termux.view.CursorAnimation;
 
 /**
  * One choice of the Workspace card's two strips, shown as it looks: a few lines of a terminal in the
  * colours in use, under the screen effect itself ({@link #wear}) or with the cursor's own trail
- * drawn by the view the terminals use ({@link #play}). Ringed while it is the choice in force.
+ * drawn by the view the terminals use ({@link #play}), or with the cursor doing what it does while
+ * it waits ({@link #animate}). Ringed while it is the choice in force.
  *
  * <p>An effect's tile is a still picture. A trail's tile moves only while it plays, a few jumps
  * long, and then rests on a frame from the middle of the last one, so each trail can be told from
@@ -46,6 +48,8 @@ public final class TerminalSampleTile extends FrameLayout {
     /** Between two jumps of a playing trail, and from the last one to the frame it rests on. */
     static final long JUMP_MS = 850L;
     static final long REST_MS = 90L;
+    /** The picture a waiting cursor's tile rests on: each animation is itself in it. */
+    private static final int REST_PICTURE = 4;
 
     /** The sample: {@code {text, colour index, bold}} runs, a line each. Code, not words to translate. */
     private static final Object[][][] LINES = {
@@ -80,6 +84,14 @@ public final class TerminalSampleTile extends FrameLayout {
     private long mJumpedAt;
     private final Runnable mNextJump = this::jump;
     private final Runnable mRest = this::rest;
+
+    // The cursor animation's tile.
+    /** How long it plays, and the plain blink's pace there. */
+    private static final long ANIMATION_PLAYS_MS = 3_200L;
+    private static final long BLINK_MS = 600L;
+    private boolean mBlinks;
+    private long mPlayedMs;
+    private final Runnable mNextPicture = this::nextPicture;
 
     /** The two programs every tile of a strip draws with, compiled once. */
     public static final class Painter {
@@ -218,11 +230,40 @@ public final class TerminalSampleTile extends FrameLayout {
     }
 
     /**
+     * Makes this a waiting cursor's tile: in {@code animation}, or with none a plain cursor that
+     * {@code blinks} or not. At rest it shows the picture that tells the animation from the others.
+     */
+    public void animate(@Nullable CursorAnimation animation, boolean blinks) {
+        mSample.quiet = true;
+        mSample.animation = animation;
+        mSample.picture = REST_PICTURE;
+        mBlinks = blinks;
+        mSample.invalidate();
+    }
+
+    private void nextPicture() {
+        CursorAnimation animation = mSample.animation;
+        long step = animation == null ? BLINK_MS : animation.stepMillis;
+        mPlayedMs += step;
+        boolean ends = mPlayedMs >= ANIMATION_PLAYS_MS;
+        mSample.picture = ends ? REST_PICTURE : mSample.picture + 1;
+        mSample.cursorHidden = !ends && animation == null && !mSample.cursorHidden;
+        mSample.invalidate();
+        if (!ends) postDelayed(mNextPicture, step);
+    }
+
+    /**
      * Plays the trail: the cursor jumps about the sample, then rests partway through its last
-     * jump. {@code still} (reduced motion) goes straight to that frame.
+     * jump. {@code still} (reduced motion) goes straight to that frame. A waiting cursor's tile
+     * runs through its pictures for a few seconds, or stands still.
      */
     public void play(boolean still) {
-        if (mTrail == null) return;
+        if (mTrail == null) {
+            stop();
+            mPlayedMs = 0;
+            if (mBlinks && !still) post(mNextPicture);
+            return;
+        }
         stop();
         mTrail.setCursorTrailEnabled(true);
         mTrail.setAlpha(still ? 0f : 1f);
@@ -238,6 +279,9 @@ public final class TerminalSampleTile extends FrameLayout {
     public void stop() {
         removeCallbacks(mNextJump);
         removeCallbacks(mRest);
+        removeCallbacks(mNextPicture);
+        mSample.picture = REST_PICTURE;
+        mSample.cursorHidden = false;
         if (mTrail != null) mTrail.clearMotion();
     }
 
@@ -301,6 +345,10 @@ public final class TerminalSampleTile extends FrameLayout {
         int cursorColumn = 4;
         /** A cursor's tile: its text steps back so the cursor is what is seen. */
         boolean quiet;
+        /** What the cursor does while it waits, and which picture of it stands; null for a plain one. */
+        @Nullable CursorAnimation animation;
+        int picture;
+        boolean cursorHidden;
 
         Sample(@NonNull Context context) {
             super(context);
@@ -343,7 +391,10 @@ public final class TerminalSampleTile extends FrameLayout {
             float rise = (mLine - (metrics.descent - metrics.ascent)) / 2f - metrics.ascent;
             cursorRect(mCursor);
             mText.setColor(colour(TextStyle.COLOR_INDEX_CURSOR));
-            canvas.drawRect(mCursor, mText);
+            if (animation != null)
+                animation.draw(canvas, TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK, picture, mCursor.left, mCursor.top,
+                    mCursor.right, mCursor.bottom, colour(TextStyle.COLOR_INDEX_CURSOR), mText);
+            else if (!cursorHidden) canvas.drawRect(mCursor, mText);
             for (int i = 0; i < LINES.length; i++) {
                 float x = mInset;
                 for (Object[] run : LINES[i]) {

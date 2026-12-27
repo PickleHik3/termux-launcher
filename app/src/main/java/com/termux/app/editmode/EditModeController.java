@@ -555,6 +555,7 @@ public final class EditModeController {
     @NonNull private final List<Chip> mFormChips = new ArrayList<>();
     /** The Workspace card's two strips: the cursor's trails (Terminal tab) and the screen effects (Look tab), each as it looks. */
     @NonNull private final List<SampleChoice> mTrailTiles = new ArrayList<>();
+    @NonNull private final List<SampleChoice> mAnimationTiles = new ArrayList<>();
     @NonNull private final List<SampleChoice> mEffectTiles = new ArrayList<>();
     /** The effect tiles' programs, while the card stands. */
     @Nullable private TerminalSampleTile.Painter mSamplePainter;
@@ -1296,6 +1297,8 @@ public final class EditModeController {
         mFormChips.clear();
         for (SampleChoice choice : mTrailTiles) choice.tile.stop();
         mTrailTiles.clear();
+        for (SampleChoice choice : mAnimationTiles) choice.tile.stop();
+        mAnimationTiles.clear();
         mEffectTiles.clear();
         mSamplePainter = null;
         mStrengthRow = null;
@@ -5832,8 +5835,13 @@ public final class EditModeController {
                 context.getString(R.string.edit_mode_cursor_block),
                 context.getString(R.string.edit_mode_cursor_bar),
                 context.getString(R.string.edit_mode_cursor_underline)}));
-        keyedSwitch(context, textTab, R.string.edit_mode_cursor_blink, EditSession.Keyed.CURSOR_BLINK,
-            true);
+        textTab.addView(sampleStrip(context, R.string.edit_mode_cursor_animation, mAnimationTiles,
+            EditSession.Keyed.CURSOR_BLINK, context.getResources().getStringArray(
+                R.array.appearance_editor_cursor_animation_values), context.getResources().getStringArray(
+                R.array.appearance_editor_cursor_animation_entries)));
+        for (SampleChoice choice : mAnimationTiles) {
+            choice.tile.animate(com.termux.view.CursorAnimation.fromId(choice.value), !"off".equals(choice.value));
+        }
         String[] trails = context.getResources().getStringArray(
             R.array.appearance_editor_cursor_trail_values);
         textTab.addView(sampleStrip(context, R.string.edit_mode_cursor_trail, mTrailTiles,
@@ -5843,9 +5851,12 @@ public final class EditModeController {
             choice.tile.trail("off".equals(choice.value) ? null
                 : com.termux.app.terminal.CursorTrailStyle.fromId(choice.value));
         }
-        // The trails play once when their strip comes into view; a pick plays its own again.
+        // The cursors play once when their strips come into view; a pick plays its own again.
         mTrailTiles.get(0).cell.addOnLayoutChangeListener((view, l, t, r, bottom, ol, ot, or, ob) -> {
-            if (r - l > 0 && or - ol == 0) view.post(() -> playTrails(null));
+            if (r - l > 0 && or - ol == 0) view.post(() -> {
+                playTiles(mAnimationTiles, null);
+                playTiles(mTrailTiles, null);
+            });
         });
         LinearLayout displayTab = displayTab(context, keyed);
         addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_look,
@@ -6313,7 +6324,7 @@ public final class EditModeController {
                 if (mSession == null) return;
                 mSession.setKeyedChoice(key, value);
                 refresh();
-                if (choices == mTrailTiles) playTrails(value);
+                if (choices != mEffectTiles) playTiles(choices, value);
             });
             LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(dp(SAMPLE_WIDTH_DP),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -6341,10 +6352,10 @@ public final class EditModeController {
         }
     }
 
-    /** Plays the trail named {@code value}, or every one for null. */
-    private void playTrails(@Nullable String value) {
+    /** Plays the cursor's tile named {@code value} of one strip, or every one for null. */
+    private void playTiles(@NonNull List<SampleChoice> tiles, @Nullable String value) {
         boolean still = com.termux.app.ReducedMotion.isEnabled(mHost.context());
-        for (SampleChoice choice : mTrailTiles) {
+        for (SampleChoice choice : tiles) {
             if (value == null || value.equals(choice.value)) choice.tile.play(still);
         }
     }
@@ -6404,6 +6415,10 @@ public final class EditModeController {
         String worn = trail instanceof String && ((String) trail).startsWith("off") ? "off"
             : String.valueOf(trail);
         for (SampleChoice choice : mTrailTiles) wear(choice, choice.value.equals(worn), accent, hairline);
+        String animation = CursorAndColours.tileOf(keyed.get(EditSession.Keyed.CURSOR_BLINK));
+        for (SampleChoice choice : mAnimationTiles) {
+            wear(choice, choice.value.equals(animation), accent, hairline);
+        }
         com.termux.app.terminal.PaneRetroStyle effect = com.termux.app.terminal.PaneRetroStyle.fromId(
             String.valueOf(keyed.get(EditSession.Keyed.EFFECT)));
         for (SampleChoice choice : mEffectTiles) {

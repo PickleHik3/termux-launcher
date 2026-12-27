@@ -16,6 +16,7 @@ import com.termux.app.settings.UseAsAdapter;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsApplier;
 import com.termux.shared.termux.settings.registry.SettingsFile;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
@@ -153,6 +154,9 @@ public final class TrmxSettings {
     public static void copyAsConfig(@NonNull Context context, @NonNull String id) {
         String line = configLine(context, id);
         if (line == null) return;
+        // Edit mode's Cursor animation row is the blink and what the cursor does while it blinks.
+        if (id.equals(SettingDeclarations.TERMINAL_CURSOR_BLINK.id))
+            line += "\n" + configLine(context, SettingDeclarations.TERMINAL_CURSOR_ANIMATION.id);
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard == null) return;
         clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", line));

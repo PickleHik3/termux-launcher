@@ -357,6 +357,22 @@
         <item>exact</item>
         <item>custom</item>
     </string-array>
+    <string-array name="appearance_editor_cursor_animation_entries">
+        <item>Off</item>
+        <item>Blink</item>
+        <item>Dots</item>
+        <item>Breathe</item>
+        <item>Grow</item>
+        <item>Turn</item>
+    </string-array>
+    <string-array name="appearance_editor_cursor_animation_values">
+        <item>off</item>
+        <item>blink</item>
+        <item>dots</item>
+        <item>breathe</item>
+        <item>grow</item>
+        <item>turn</item>
+    </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Off</item>
         <item>Default</item>

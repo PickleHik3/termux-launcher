@@ -30,6 +30,7 @@ terminal.scrollback	Scrollback. How many lines a terminal keeps for scrolling ba
 terminal.bell	Bell. What a terminal does when a program rings its bell. People say: the phone vibrates when I press tab; stop the terminal beeping; turn off the bell
 terminal.cursor_style	Cursor. The terminal cursor's shape: a block, a bar or an underline. People say: I want a thin cursor; the cursor is too big; use a bar cursor; I can't see the cursor
 terminal.cursor_blink	Cursor blink. Whether the terminal cursor blinks. People say: the cursor blinking is distracting; make the cursor blink; stop the cursor blinking
+terminal.cursor_animation	Cursor animation. What a blinking cursor does in an empty spot: blink, dots going round, breathe, grow or turn. People say: animate the cursor; make the cursor moving dots; I want a fancier cursor
 terminal.adaptive_legibility	Keep text readable. Shifts the terminal's colours with what is behind the glass, so text stays readable. People say: text is hard to read on my wallpaper; the terminal text gets lost on the glass
 linux.display_server	Display server. Whether Linux apps open on X11 or on Wayland, each app in its own window. People say: open linux apps in their own windows; use wayland; go back to x11
 linux.one_at_a_time	One Linux app at a time. Opens each Linux app full size. You can still split or float it yourself. People say: open linux apps full screen; linux apps are too small; stop putting linux apps side by side

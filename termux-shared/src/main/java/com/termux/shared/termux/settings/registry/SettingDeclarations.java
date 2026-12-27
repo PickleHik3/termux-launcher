@@ -426,6 +426,16 @@ public final class SettingDeclarations {
         .saidAs("the cursor blinking is distracting", "make the cursor blink",
             "stop the cursor blinking");
 
+    /** What a blinking cursor does in an empty spot, in termux.properties: {@code CursorAnimation}'s ids, or a plain blink. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_CURSOR_ANIMATION = SettingDeclaration.choice(
+        "terminal.cursor_animation", SettingDeclaration.Store.PROPERTIES,
+        TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION, Arrays.asList("blink", "dots", "breathe", "grow", "turn"),
+        Arrays.asList("blink", "dots", "breathe", "grow", "turn"), "blink", false, SettingRefresh.CURSOR)
+        .described("Cursor animation", "What a blinking cursor does in an empty spot: blink, dots going round, "
+            + "breathe, grow or turn.")
+        .saidAs("animate the cursor", "make the cursor moving dots", "I want a fancier cursor");
+
     /** Lets the terminal's colours move with what is behind the glass, to stay readable. */
     @NonNull
     public static final SettingDeclaration TERMINAL_ADAPTIVE_LEGIBILITY = SettingDeclaration.bool(
@@ -1042,7 +1052,7 @@ public final class SettingDeclarations {
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, OPEN_ONLY_MATCH,
             PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
-            TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,
+            TERMINAL_CURSOR_BLINK, TERMINAL_CURSOR_ANIMATION, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, LINUX_APPS_ALONE, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
             TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_RAIL_SIZE, BAR_READING, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_APP_ICON_SIZE, BAR_APP_GAP, BAR_STATUS_PLACE, DOCK_HINTS, DOCK_NAMES, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,

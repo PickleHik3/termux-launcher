@@ -92,6 +92,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.TERMINAL_BELL.id, Fate.CARRY);
         m.put(SettingDeclarations.TERMINAL_CURSOR_STYLE.id, Fate.CARRY);
         m.put(SettingDeclarations.TERMINAL_CURSOR_BLINK.id, Fate.CARRY);
+        m.put(SettingDeclarations.TERMINAL_CURSOR_ANIMATION.id, Fate.CARRY);
         // The colour scheme: Wallpaper colours (a preference) or colors.properties (in $HOME).
         m.put(com.termux.app.settings.TerminalColoursAdapter.ID, Fate.CARRY);
         // The Appearance editor's values, owned by edit mode in Trmx: start fresh.

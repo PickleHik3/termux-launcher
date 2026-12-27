@@ -44,6 +44,8 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalLinks;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.UrlDetector;
+import com.termux.app.ReducedMotion;
+import com.termux.view.CursorAnimation;
 import com.termux.view.TerminalView;
 import com.termux.app.terminal.inappkeyboard.EditKeyPolicy;
 import com.termux.app.terminal.inappkeyboard.FieldKeys;
@@ -1420,8 +1422,12 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             if (pane.mEmulator == null) return;
             mBlinkingPane = pane;
             mBlinkingTerminal = pane.mEmulator;
+            CursorAnimation animation = CursorAnimation.fromId(mHost.properties().getTerminalCursorAnimation());
+            pane.setCursorAnimation(animation);
+            // With the phone's animations turned down an animated cursor stands still.
+            boolean still = animation != null && ReducedMotion.isEnabled(mContext);
             // If set/update the cursor blinking rate is successful, then enable cursor blinker
-            if (pane.setTerminalCursorBlinkerRate(mHost.properties().getTerminalCursorBlinkRate()))
+            if (pane.setTerminalCursorBlinkerRate(still ? 0 : mHost.properties().getTerminalCursorBlinkRate()))
                 pane.setTerminalCursorBlinkerState(true, true);
             else
                 Logger.logError(LOG_TAG, "Failed to start cursor blinker");

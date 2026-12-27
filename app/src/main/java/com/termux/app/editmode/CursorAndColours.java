@@ -17,8 +17,10 @@ import com.termux.shared.termux.settings.registry.SettingDeclarations;
  * {@link #forgetScheme} (a change from outside): a card refresh, which runs on every frame of a
  * slider drag, reads no file.
  *
- * <p>Blink reads "off" or "on:rate", so an Undo back to a blink the user set by hand (500 ms, say)
- * puts that rate back; "on" alone writes {@link SettingDeclarations#CURSOR_BLINK_ON_RATE}.
+ * <p>The animation is the blink's rate and what the cursor does, as one value. It reads "off" or
+ * "on:rate", with ":dots" and the like behind it for more than a plain blink, so an Undo back to a
+ * blink the user set by hand (500 ms, say) puts that rate back. An animation's name alone ("blink",
+ * "dots") keeps the rate in force, or writes {@link SettingDeclarations#CURSOR_BLINK_ON_RATE}.
  */
 public final class CursorAndColours implements EditSession.Keyed {
 
@@ -37,6 +39,9 @@ public final class CursorAndColours implements EditSession.Keyed {
         /** The colour scheme changed: the terminals take it now, the chrome with the window's rebuild. */
         void coloursChanged();
     }
+
+    /** The animation that is none: a plain blink. */
+    private static final String PLAIN = "blink";
 
     @NonNull private final Host mHost;
     @NonNull private final EditSession.Keyed mOthers;
@@ -62,7 +67,8 @@ public final class CursorAndColours implements EditSession.Keyed {
             }
             case CURSOR_BLINK: {
                 int rate = blinkRate();
-                return rate > 0 ? "on:" + rate : "off";
+                String animation = animation();
+                return (rate > 0 ? "on:" + rate : "off") + (PLAIN.equals(animation) ? "" : ":" + animation);
             }
             default: return mOthers.get(key);
         }
@@ -87,11 +93,13 @@ public final class CursorAndColours implements EditSession.Keyed {
             }
             case CURSOR_BLINK: {
                 int rate = rateOf(value.toString());
-                if (rate < 0 || rate == blinkRate()) return;
-                // On over a blink already on keeps its rate.
-                if ("on".equals(value.toString()) && blinkRate() > 0) return;
-                mHost.writeCursorProperty(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_BLINK_RATE,
-                    Integer.toString(rate));
+                String animation = animationOf(value.toString());
+                if (rate < 0 || !SettingDeclarations.TERMINAL_CURSOR_ANIMATION.storedChoices.contains(animation)) return;
+                if (!animation.equals(animation()))
+                    mHost.writeCursorProperty(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION, animation);
+                if (rate != blinkRate())
+                    mHost.writeCursorProperty(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_BLINK_RATE,
+                        Integer.toString(rate));
                 return;
             }
             default: mOthers.set(key, value);
@@ -109,13 +117,36 @@ public final class CursorAndColours implements EditSession.Keyed {
             mHost.property(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_BLINK_RATE));
     }
 
-    /** The rate a blink value writes; -1 for one that names none. */
-    private static int rateOf(@NonNull String value) {
-        if ("off".equals(value)) return 0;
-        if ("on".equals(value)) return SettingDeclarations.CURSOR_BLINK_ON_RATE;
-        if (!value.startsWith("on:")) return -1;
+    /** What the cursor does while it blinks, as the terminal reads it. */
+    @NonNull
+    private String animation() {
+        return SettingDeclarations.TERMINAL_CURSOR_ANIMATION.storedChoiceOrDefault(
+            mHost.property(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION));
+    }
+
+    /** The tile a value stands on: "off", or the animation's name. */
+    @NonNull
+    static String tileOf(@Nullable Object value) {
+        String text = String.valueOf(value);
+        return value == null || text.startsWith("off") ? "off" : animationOf(text);
+    }
+
+    /** The animation a value names, whether or not there is one called that. */
+    @NonNull
+    private static String animationOf(@NonNull String value) {
+        String[] parts = value.split(":");
+        if ("off".equals(parts[0])) return parts.length > 1 ? parts[1] : PLAIN;
+        if ("on".equals(parts[0])) return parts.length > 2 ? parts[2] : PLAIN;
+        return parts[0];
+    }
+
+    /** The rate a value writes; -1 for one that names none. */
+    private int rateOf(@NonNull String value) {
+        String[] parts = value.split(":");
+        if ("off".equals(parts[0])) return 0;
+        if (!"on".equals(parts[0])) return blinkRate() > 0 ? blinkRate() : SettingDeclarations.CURSOR_BLINK_ON_RATE;
         try {
-            int rate = Integer.parseInt(value.substring(3));
+            int rate = Integer.parseInt(parts.length > 1 ? parts[1] : "");
             return rate >= TermuxPropertyConstants.IVALUE_TERMINAL_CURSOR_BLINK_RATE_MIN
                 && rate <= TermuxPropertyConstants.IVALUE_TERMINAL_CURSOR_BLINK_RATE_MAX ? rate : -1;
         } catch (NumberFormatException e) {

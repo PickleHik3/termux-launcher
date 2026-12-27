@@ -327,6 +327,11 @@ public final class TerminalView extends View {
 
     private int mTerminalCursorBlinkerRate;
 
+    /** What a blinking cursor does in an empty cell; null for the plain blink. */
+    @Nullable private CursorAnimation mCursorAnimation;
+    /** The animation stopped with nothing going on ({@link CursorAnimation#REST_AFTER_MILLIS}); the cursor's next move starts it. */
+    private boolean mCursorAtRest;
+
     private boolean mCursorInvisibleIgnoreOnce;
 
     public static final int TERMINAL_CURSOR_BLINK_RATE_MIN = 100;
@@ -3192,7 +3197,7 @@ public final class TerminalView extends View {
             return -1;
         int written = emulator.sendLibraryKey(key, action, mods, consumedMods, unshifted, text, composing);
         if (written > 0) {
-            emulator.setCursorBlinkState(true);
+            showCursorForInput();
             if (action != GhosttyKeys.ACTION_RELEASE)
                 snapToBottomForInput();
             markProgramStatusSeen();
@@ -3220,7 +3225,7 @@ public final class TerminalView extends View {
         final boolean rightAlt = (metaState & KeyEvent.META_ALT_RIGHT_ON) != 0;
         // Shift+Page Up/Down scroll the scrollback instead of typing, as on the Java path, where a
         // program that asked for the kitty protocol gets the key instead.
-        mEmulator.setCursorBlinkState(true);
+        showCursorForInput();
         if (mEmulator.getKeyboardFlags() == 0 && !event.isFunctionPressed()
                 && handleKeyCodeAction(keyCode, shift ? KeyHandler.KEYMOD_SHIFT : 0))
             return true;
@@ -3361,8 +3366,7 @@ public final class TerminalView extends View {
         if (isSelectingText())
             stopTextSelectionMode();
         // Ensure cursor is shown when a key is pressed down like long hold on (arrow) keys
-        if (mEmulator != null)
-            mEmulator.setCursorBlinkState(true);
+        showCursorForInput();
         final boolean controlDown = controlDownFromEvent || mClient.readControlKey();
         final boolean altDown = leftAltDownFromEvent || mClient.readAltKey();
         if (mClient.onCodePoint(codePoint, controlDown, mTermSession))
@@ -3436,8 +3440,7 @@ public final class TerminalView extends View {
      */
     public boolean handleKeyCode(int keyCode, int keyMod) {
         // Ensure cursor is shown when a key is pressed down like long hold on (arrow) keys
-        if (mEmulator != null)
-            mEmulator.setCursorBlinkState(true);
+        showCursorForInput();
         if (handleKeyCodeAction(keyCode, keyMod))
             return true;
         if (mEmulator != null && mEmulator.usesLibraryInputEncoders()) {
@@ -3565,7 +3568,7 @@ public final class TerminalView extends View {
         if (!encoded.isEmpty()) {
             if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
                 mClient.logInfo(LOG_TAG, "kitty keyboard flags=" + flags + " sent " + encoded.substring(1));
-            mEmulator.setCursorBlinkState(true);
+            showCursorForInput();
             markProgramStatusSeen();
             mTermSession.write(encoded);
             probeKeyBytes("kitty", encoded);
@@ -4547,6 +4550,11 @@ public final class TerminalView extends View {
             // The trail itself is drawn by whoever composes the panes (it spans all of them, not
             // just this view); this pane only reports that its cursor may have moved, or — while
             // selecting text — that it should be hidden and not smeared into.
+            if (mCursorAtRest && !mRecordingAhead && mTerminalCursorBlinkerRunnable != null
+                && mEmulator.nowMillis() - mEmulator.getCursorPositionChangedAtMillis()
+                    < CursorAnimation.REST_AFTER_MILLIS) {
+                mTerminalCursorBlinkerRunnable.stir();
+            }
             if (mCursorTrailListener != null && !mRecordingAhead) {
                 final long cursorStamp = mEmulator.getCursorPositionChangedAtMillis();
                 final boolean programMoved = cursorStamp != mTrailCursorStampMillis;
@@ -5554,6 +5562,14 @@ public final class TerminalView extends View {
     }
 
     /**
+     * What a blinking cursor does in an empty cell, null for the plain blink. As with the rate,
+     * {@link #setTerminalCursorBlinkerState(boolean, boolean)} is called after it to take effect.
+     */
+    public synchronized void setCursorAnimation(@Nullable CursorAnimation animation) {
+        mCursorAnimation = animation;
+    }
+
+    /**
      * Sets whether cursor blinker should be started or stopped. Cursor blinker will only be
      * started if {@link #mTerminalCursorBlinkerRate} does not equal 0 and is between
      * {@link #TERMINAL_CURSOR_BLINK_RATE_MIN} and {@link #TERMINAL_CURSOR_BLINK_RATE_MAX}.
@@ -5605,6 +5621,8 @@ public final class TerminalView extends View {
     public synchronized void setTerminalCursorBlinkerState(boolean start, boolean startOnlyIfCursorEnabled) {
         // Stop any existing cursor blinker callbacks
         stopTerminalCursorBlinker();
+        mCursorAtRest = false;
+        if (mRenderer != null && mRenderer.setCursorPicture(null, 0)) invalidate();
         if (mEmulator == null)
             return;
         mEmulator.setCursorBlinkingEnabled(false);
@@ -5623,7 +5641,8 @@ public final class TerminalView extends View {
                 mClient.logVerbose(LOG_TAG, "Starting cursor blinker with the blink rate " + mTerminalCursorBlinkerRate);
             if (mTerminalCursorBlinkerHandler == null)
                 mTerminalCursorBlinkerHandler = new Handler(Looper.getMainLooper());
-            mTerminalCursorBlinkerRunnable = new TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate);
+            mTerminalCursorBlinkerRunnable = new TerminalCursorBlinkerRunnable(mEmulator, mTerminalCursorBlinkerRate,
+                mCursorAnimation);
             mEmulator.setCursorBlinkingEnabled(true);
             // Every blinker starts with the cursor shown; one started under a hold would not say so
             // itself, and the cursor would stay off where the last one left it.
@@ -5646,6 +5665,13 @@ public final class TerminalView extends View {
     /** Whether the cursor keeps the state it is in ({@link #holdBlink}). */
     private boolean mBlinkHeld;
 
+    /** A key goes to the program: the cursor shows, and an animation at rest moves again. */
+    private void showCursorForInput() {
+        if (mEmulator == null) return;
+        mEmulator.setCursorBlinkState(true);
+        if (mTerminalCursorBlinkerRunnable != null && mCursorAnimation != null) mTerminalCursorBlinkerRunnable.stir();
+    }
+
     /** Holds the cursor as it is while the view moves: a blink draws the whole view again. */
     public void holdBlink(boolean held) {
         mBlinkHeld = held;
@@ -5657,12 +5683,53 @@ public final class TerminalView extends View {
 
         private final int mBlinkRate;
 
+        /** What the cursor does in an empty cell instead of blinking; null for the plain blink. */
+        @Nullable private final CursorAnimation mAnimation;
+        /** Pictures shown so far, and when the animation started or a key was last typed. */
+        private int mPicture;
+        private long mStirredAtMillis;
+
         // Initialize with false so that initial blink state is visible after toggling
         boolean mCursorVisible = false;
 
-        public TerminalCursorBlinkerRunnable(TerminalEmulator emulator, int blinkRate) {
+        public TerminalCursorBlinkerRunnable(TerminalEmulator emulator, int blinkRate,
+                                             @Nullable CursorAnimation animation) {
             mEmulator = emulator;
             mBlinkRate = blinkRate;
+            mAnimation = animation;
+            if (animation != null) mStirredAtMillis = emulator.nowMillis();
+        }
+
+        /** Something happened at the cursor: its rest is put off, and one at rest goes on from the first picture. */
+        void stir() {
+            mStirredAtMillis = mEmulator.nowMillis();
+            if (!mCursorAtRest) return;
+            mCursorAtRest = false;
+            mPicture = 0;
+            mTerminalCursorBlinkerHandler.removeCallbacks(this);
+            mTerminalCursorBlinkerHandler.post(this);
+        }
+
+        /** The next picture, or the plain cursor for good once nothing has moved it for a while. */
+        private void step() {
+            long now = mEmulator.nowMillis();
+            long since = Math.max(mStirredAtMillis, mEmulator.getCursorPositionChangedAtMillis());
+            mCursorAtRest = now - since >= CursorAnimation.REST_AFTER_MILLIS;
+            boolean plain = mCursorAtRest || !mEmulator.isCursorBlinkingEnabled();
+            boolean changed = mRenderer != null
+                && mRenderer.setCursorPicture(plain ? null : mAnimation, mPicture++ % mAnimation.pictures);
+            // Over a character it blinks, at the blink's own pace.
+            boolean empty = cursorCellIsEmpty();
+            boolean shown = plain || empty || (now - since) / mBlinkRate % 2 == 0;
+            boolean draws = shown != mCursorVisible || empty && changed;
+            mCursorVisible = shown;
+            mEmulator.setCursorBlinkState(shown);
+            if (draws && !mWallOffScreen && !mCursorSuppressed) invalidate();
+        }
+
+        private boolean cursorCellIsEmpty() {
+            return CursorAnimation.cellIsEmpty(mEmulator.getContent().row(mEmulator.getCursorRow()),
+                mEmulator.getCursorCol());
         }
 
         public void setEmulator(TerminalEmulator emulator) {
@@ -5671,7 +5738,9 @@ public final class TerminalView extends View {
 
         public void run() {
             try {
-                if (mEmulator != null && !mBlinkHeld) {
+                if (mEmulator != null && !mBlinkHeld && mAnimation != null) {
+                    step();
+                } else if (mEmulator != null && !mBlinkHeld) {
                     // Toggle the blink state and then invalidate() the view so
                     // that onDraw() is called, which then calls TerminalRenderer.render()
                     // which checks with TerminalEmulator.shouldCursorBeVisible() to decide whether
@@ -5686,7 +5755,8 @@ public final class TerminalView extends View {
                 }
             } finally {
                 // Recall the Runnable after mBlinkRate milliseconds to toggle the blink state
-                mTerminalCursorBlinkerHandler.postDelayed(this, mBlinkRate);
+                if (!mCursorAtRest)
+                    mTerminalCursorBlinkerHandler.postDelayed(this, mAnimation != null ? mAnimation.stepMillis : mBlinkRate);
             }
         }
     }
