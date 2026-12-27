@@ -14,8 +14,6 @@
     <string name="fl_around_keyboard_2">Sacar: tira del borde que asoma abajo.</string>
     <string name="fl_around_hold_title">Personalizar Inicio</string>
     <string name="fl_around_hold_line">Mantén pulsada una parte vacía para cambiar el fondo de pantalla, añadir widgets o abrir una terminal flotante</string>
-    <string name="fl_around_hold_edit_pill">Editar</string>
-    <string name="fl_around_hold_float_pill">Terminal flotante</string>
     <string name="fl_around_hold_edit_1">Mantén pulsada una parte vacía de Inicio para Editar, Widgets, Fondo de pantalla, Terminal flotante y Ajustes.</string>
     <string name="fl_around_hold_edit_2">Editar: toca cualquier cosa para cambiar su aspecto o su lugar.</string>
     <string name="fl_around_hold_float_1">Terminal flotante: una shell en una ventana sobre esa página de Inicio.</string>
@@ -37,23 +35,16 @@
     <string name="fl_around_overview_4">Workspace nuevo: arrastra una tarjeta a la fila de línea discontinua.</string>
     <string name="fl_around_panes_title">Gestión de paneles</string>
     <string name="fl_around_panes_line">Dividir, cerrar, apilar, mover y cambiar el tamaño</string>
-    <string name="fl_around_panes_split_pill">Dividir, cerrar</string>
-    <string name="fl_around_panes_minimise_pill">Minimizar</string>
-    <string name="fl_around_panes_stack_pill">Apilar</string>
-    <string name="fl_around_panes_move_pill">Mover, tamaño</string>
     <string name="fl_around_panes_split_1">Dividir: la tecla Trmx y luego Intro divide este panel en dos.</string>
     <string name="fl_around_panes_split_2">Cerrar: la tecla Trmx y luego W.</string>
-    <string name="fl_around_panes_minimise_1">En Inicio, toca la píldora de un panel flotante y luego el signo menos. Toca su píldora encima del Dock para recuperarlo.</string>
+    <string name="fl_around_panes_minimise_1">Minimizar: en Inicio, toca la píldora de un panel flotante y luego el signo menos. Toca su píldora encima del Dock para recuperarlo.</string>
     <string name="fl_around_panes_stack_1">Apilar: suelta un panel en el centro de otro.</string>
     <string name="fl_around_panes_stack_2">Desapilar: mantén pulsada su pestaña un momento y arrástrala fuera del grupo.</string>
     <string name="fl_around_panes_move_1">Mover: mantén pulsada la píldora un momento y arrástrala sobre otro panel.</string>
     <string name="fl_around_panes_move_2">Tamaño: arrastra el divisor entre dos paneles.</string>
     <string name="fl_around_palette_title">Paleta de comandos</string>
     <string name="fl_around_palette_line">Una sola búsqueda para apps, acciones y ventanas abiertas</string>
-    <string name="fl_around_palette_workspace_pill">Workspace</string>
-    <string name="fl_around_palette_home_pill">Inicio</string>
-    <string name="fl_around_palette_workspace_1">Desliza hacia arriba en la barra espaciadora. Escribe, e Intro ejecuta el mejor resultado.</string>
-    <string name="fl_around_palette_workspace_2">Empieza con &gt; para ver solo acciones.</string>
-    <string name="fl_around_palette_home_1">Toca la lupa del Dock. Escribe, e Intro ejecuta el mejor resultado.</string>
-    <string name="fl_around_palette_home_2">Empieza con &gt; para ver solo acciones.</string>
+    <string name="fl_around_palette_workspace">En un Workspace: desliza hacia arriba en la barra espaciadora.</string>
+    <string name="fl_around_palette_home">En Inicio: toca la lupa del Dock.</string>
+    <string name="fl_around_palette_run">Escribe, e Intro ejecuta el mejor resultado. Empieza con &gt; para ver solo acciones.</string>
 </resources>

@@ -2639,7 +2639,7 @@
     <string name="weather_card_location_ask">Veja a previsão de onde você está. O clima usa sua localização aproximada ou um lugar escolhido no widget Clima.</string>
     <string name="weather_card_allow_location">Permitir localização</string>
     <string name="open_guide_title">Como se mover</string>
-    <string name="open_guide_summary">Demonstrações curtas de como se mover pelo Trmx.</string>
+    <string name="open_guide_summary">Prática guiada e como se mover pelo Trmx.</string>
     <string name="termux_ai_import_profile">Ajustes do formato do modelo</string>
     <string name="termux_ai_import_profile_help">Use os ajustes que vieram com este arquivo de modelo. Deixe vazio o que não souber.</string>
     <string name="termux_ai_import_profile_reset">Usar os padrões</string>
