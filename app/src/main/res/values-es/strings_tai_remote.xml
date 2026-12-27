@@ -56,6 +56,8 @@
 
     <string name="tai_remote_images_title">Entiende imágenes</string>
     <string name="tai_remote_images_summary">Le permite ver tus fotos</string>
+    <string name="tai_remote_notifications_title">Resumen de notificaciones</string>
+    <string name="tai_remote_notifications_summary">Las envía a %1$s cuando preguntas qué te has perdido</string>
     <string name="tai_remote_images_checking">Comprobando si entiende imágenes…</string>
 
     <string name="tai_remote_test_title">Probar la conexión</string>

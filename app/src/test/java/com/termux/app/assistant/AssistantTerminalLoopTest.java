@@ -203,6 +203,33 @@ public class AssistantTerminalLoopTest {
         return last.getString("content");
     }
 
+    /** The next request goes to the service chosen by then, which knows nothing of the old one's model. */
+    @Test
+    public void aServiceChosenWhileACommandWaitedIsAskedForItsOwnModel() throws Exception {
+        whileRunning = () -> model = "remote/other/small";
+        assertEquals("Done.", ask("fix the links", run("npm run links"), "Done.").text);
+        assertEquals("remote/openai/gpt-oss-120b", bodies.get(0).getString("model"));
+        assertEquals("remote/other/small", bodies.get(1).getString("model"));
+    }
+
+    /** The yes was for the service they went to first. */
+    @Test
+    public void aSummaryIsNotSentOnToAServiceChosenMeanwhile() throws Exception {
+        Boolean[] sends = {true};
+        engine.setMissed(new AssistantMissedSource(ApplicationProvider.getApplicationContext()) {
+            @Override Boolean sends() { return sends[0]; }
+        });
+        store.appendMessage(chat, AssistantMessage.ROLE_USER, "What did I miss?", AssistantMessage.STATE_COMPLETE, 1L);
+        long summary = store.appendMessage(chat, AssistantMessage.ROLE_ASSISTANT, "Sara waits for you", AssistantMessage.STATE_COMPLETE, 1L);
+        store.setCard(summary, new AssistantMissed(AssistantMissed.Kind.SUMMARY, new ArrayList<>(), new ArrayList<>()).toJson());
+        whileRunning = () -> sends[0] = null;
+        AssistantMessage answer = ask("fix the links", run("npm run links"), "Done.");
+        assertTrue(bodies.get(0).toString(), bodies.get(0).toString().contains("Sara"));
+        assertEquals(1, bodies.size());
+        assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
+        assertEquals("What ran stays on its card", 1, AssistantJob.fromJson(answer.job).ran());
+    }
+
     /** Such a model could not answer anything here before: every request offers it tools. */
     @Test
     public void aModelThatTakesNoToolsIsAskedAgainWithoutThem() throws Exception {

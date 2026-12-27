@@ -72,6 +72,9 @@ own, with your own key. The app never ships a key.
   plan's limit, or the connection.
 - **Remove** forgets the address, key and model. The key is stored encrypted on the phone.
 
+- **Notification summaries** lets the Assistant send your notifications there when you ask
+  [what you missed](#ask-what-you-missed).
+
 What you send to a feature that uses the online model goes to that service.
 
 ## Local model
@@ -183,6 +186,22 @@ gemma-4-e2b-it-litert-lm
 ```
 
 The first request loads the model if it is installed and not yet loaded.
+
+## Ask what you missed
+<!-- asked: what did i miss | summarise my notifications | stop the assistant sending my notifications | the assistant says it needs notification access -->
+
+Ask the Assistant "What did I miss?", or tap **Summarise** on an empty chat, which shows how many
+notifications came since the last summary. It says in one line what waits for you, then has a line for
+each app. Tap an app's line to open its notification.
+
+- **It reads what came in the last day and is still in the notification shade**, and needs
+  [notification access](Notifications.md#notification-access). Silent notifications and lasting ones,
+  such as a running timer, are left out.
+- **A local model reads them on the phone.** Before the first summary by an online model the Assistant
+  asks whether your notifications may go to its server, and keeps your answer. Change it with
+  **Settings → AI features → Online model → Notification summaries**.
+- **Login codes are hidden**, on the card too.
+- The summary stays in the chat until you delete it.
 
 ## Let the Assistant run commands
 <!-- asked: can the assistant use the terminal | let ai run a command for me | stop the assistant asking before every command -->

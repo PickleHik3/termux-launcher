@@ -190,6 +190,18 @@ public class TaiRemoteSettingsTest {
     }
 
     @Test
+    public void theYesToNotificationsIsForTheServerItWasGivenFor() {
+        settings.useAddress("https://my.server.example/v1");
+        assertNull(settings.sendsNotifications());
+        settings.setSendsNotifications(true);
+        assertEquals(Boolean.TRUE, settings.sendsNotifications());
+        prefs.edit().putString(TaiRemoteSettings.KEY_BASE_URL, "https://other.example/v1").commit();
+        assertNull(settings.sendsNotifications());
+        settings.useAddress("https://third.example/v1");
+        assertNull(settings.sendsNotifications());
+    }
+
+    @Test
     public void replacedBy_namesWhatIsSetUpNow() {
         assertNull("nothing to replace", settings.replacedBy(TaiRemotePresets.GROQ));
         assertTrue(settings.use(TaiRemotePresets.MISTRAL, "mistral-key"));

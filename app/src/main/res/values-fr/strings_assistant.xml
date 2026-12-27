@@ -178,4 +178,26 @@
     <string name="assistant_no_chats_body">Les chats restent sur ce téléphone jusqu’à leur suppression.</string>
     <string name="assistant_no_results_title">Aucun chat ne correspond à « %1$s »</string>
     <string name="assistant_no_results_body">La recherche porte sur les titres et les messages.</string>
+    <string name="assistant_missed_question">Qu’est-ce que j’ai manqué ?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d nouvelle notification</item>
+        <item quantity="many">%1$d nouvelles notifications</item>
+        <item quantity="other">%1$d nouvelles notifications</item>
+    </plurals>
+    <string name="assistant_missed_since">Depuis %1$s</string>
+    <string name="assistant_missed_offer">Résumer</string>
+    <string name="assistant_missed_nothing">Rien ne vous attend.</string>
+    <string name="assistant_missed_none">Il n’y a pas de nouvelles notifications.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">Et %1$d autre appli : %2$s</item>
+        <item quantity="many">Et %1$d autres applis : %2$s</item>
+        <item quantity="other">Et %1$d autres applis : %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">Le lanceur doit avoir accès aux notifications pour les résumer.</string>
+    <string name="assistant_missed_ask">Envoyer vos notifications à %1$s ?</string>
+    <string name="assistant_missed_ask_note">Il les lit pour les résumer. Les codes de connexion sont masqués.</string>
+    <string name="assistant_missed_send">Envoyer</string>
+    <string name="assistant_missed_keep">Ne pas envoyer</string>
+    <string name="assistant_missed_kept">Vos notifications ne sont pas envoyées à %1$s, qui ne peut donc pas les résumer.</string>
+    <string name="assistant_missed_change">Modifier</string>
 </resources>

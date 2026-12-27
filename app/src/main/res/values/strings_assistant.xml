@@ -180,4 +180,26 @@
     <string name="assistant_no_chats_body">Chats stay on this phone until you delete them.</string>
     <string name="assistant_no_results_title">No chats match \"%1$s\"</string>
     <string name="assistant_no_results_body">Search looks in titles and messages.</string>
+
+    <!-- What came while the user was away: the notifications, summed up. The question is sent as if typed. -->
+    <string name="assistant_missed_question">What did I miss?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d new notification</item>
+        <item quantity="other">%1$d new notifications</item>
+    </plurals>
+    <string name="assistant_missed_since">Since %1$s</string>
+    <string name="assistant_missed_offer">Summarise</string>
+    <string name="assistant_missed_nothing">Nothing is waiting for you.</string>
+    <string name="assistant_missed_none">There are no new notifications.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">And %1$d more app: %2$s</item>
+        <item quantity="other">And %1$d more apps: %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">The launcher needs notification access to sum them up.</string>
+    <string name="assistant_missed_ask">Send your notifications to %1$s?</string>
+    <string name="assistant_missed_ask_note">It reads them to sum them up. Login codes are hidden.</string>
+    <string name="assistant_missed_send">Send</string>
+    <string name="assistant_missed_keep">Don’t send</string>
+    <string name="assistant_missed_kept">Your notifications are not sent to %1$s, so it can’t sum them up.</string>
+    <string name="assistant_missed_change">Change this</string>
 </resources>

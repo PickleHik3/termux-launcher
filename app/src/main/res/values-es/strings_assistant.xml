@@ -178,4 +178,26 @@
     <string name="assistant_no_chats_body">Los chats se quedan en este teléfono hasta que los elimines.</string>
     <string name="assistant_no_results_title">Ningún chat coincide con “%1$s”</string>
     <string name="assistant_no_results_body">Se busca en los títulos y los mensajes.</string>
+    <string name="assistant_missed_question">¿Qué me he perdido?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d notificación nueva</item>
+        <item quantity="many">%1$d notificaciones nuevas</item>
+        <item quantity="other">%1$d notificaciones nuevas</item>
+    </plurals>
+    <string name="assistant_missed_since">Desde las %1$s</string>
+    <string name="assistant_missed_offer">Resumir</string>
+    <string name="assistant_missed_nothing">No hay nada pendiente para ti.</string>
+    <string name="assistant_missed_none">No hay notificaciones nuevas.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">Y %1$d app más: %2$s</item>
+        <item quantity="many">Y %1$d apps más: %2$s</item>
+        <item quantity="other">Y %1$d apps más: %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">El launcher necesita acceso a las notificaciones para resumirlas.</string>
+    <string name="assistant_missed_ask">¿Enviar tus notificaciones a %1$s?</string>
+    <string name="assistant_missed_ask_note">Las lee para resumirlas. Los códigos de acceso se ocultan.</string>
+    <string name="assistant_missed_send">Enviar</string>
+    <string name="assistant_missed_keep">No enviar</string>
+    <string name="assistant_missed_kept">Tus notificaciones no se envían a %1$s, así que no puede resumirlas.</string>
+    <string name="assistant_missed_change">Cambiar</string>
 </resources>

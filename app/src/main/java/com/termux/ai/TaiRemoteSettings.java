@@ -31,6 +31,10 @@ public final class TaiRemoteSettings {
     private static final String KEY_KEY_SERVER = "tai_remote_key_server";
     public static final String KEY_ROUTING = "tai_remote_routing";
     public static final String KEY_CONSENT_SHOWN = "tai_remote_consent_shown";
+    /** Whether the Assistant may send this service the notifications it is asked to sum up; absent until asked. */
+    private static final String KEY_NOTIFICATIONS = "tai_remote_notifications";
+    /** The server that answer was given for ({@link #serverOf}): another one is asked about anew. */
+    private static final String KEY_NOTIFICATIONS_SERVER = "tai_remote_notifications_server";
     /** The {@link TaiSecretStore} name of the API key. */
     public static final String SECRET_API_KEY = "remote_api_key";
 
@@ -323,6 +327,18 @@ public final class TaiRemoteSettings {
         prefs.edit().putBoolean(KEY_CONSENT_SHOWN, shown).apply();
     }
 
+    /** Whether the Assistant may send this service notifications; {@code null} while the user was not asked. */
+    @Nullable
+    public Boolean sendsNotifications() {
+        // A restored backup brings another address without touching the answer.
+        return serverOf(baseUrl()).equals(prefs.getString(KEY_NOTIFICATIONS_SERVER, null))
+            ? prefs.getBoolean(KEY_NOTIFICATIONS, false) : null;
+    }
+
+    public void setSendsNotifications(boolean sends) {
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS, sends).putString(KEY_NOTIFICATIONS_SERVER, serverOf(baseUrl())).apply();
+    }
+
     /** Settings → Remove: the key and every remote setting go. */
     public void clearAll() {
         secrets.clear(SECRET_API_KEY);
@@ -336,6 +352,8 @@ public final class TaiRemoteSettings {
             .remove(KEY_FORMAT_FOUND)
             .remove(KEY_ROUTING)
             .remove(KEY_CONSENT_SHOWN)
+            .remove(KEY_NOTIFICATIONS)
+            .remove(KEY_NOTIFICATIONS_SERVER)
             .apply();
     }
 }

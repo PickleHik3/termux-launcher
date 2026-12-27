@@ -176,4 +176,24 @@
     <string name="assistant_no_chats_body">Chats bleiben auf diesem Handy, bis du sie löschst.</string>
     <string name="assistant_no_results_title">Keine Chats passen zu „%1$s“</string>
     <string name="assistant_no_results_body">Gesucht wird in Titeln und Nachrichten.</string>
+    <string name="assistant_missed_question">Was habe ich verpasst?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d neue Benachrichtigung</item>
+        <item quantity="other">%1$d neue Benachrichtigungen</item>
+    </plurals>
+    <string name="assistant_missed_since">Seit %1$s</string>
+    <string name="assistant_missed_offer">Zusammenfassen</string>
+    <string name="assistant_missed_nothing">Nichts wartet auf dich.</string>
+    <string name="assistant_missed_none">Es gibt keine neuen Benachrichtigungen.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">Und %1$d weitere App: %2$s</item>
+        <item quantity="other">Und %1$d weitere Apps: %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">Zum Zusammenfassen braucht der Launcher Zugriff auf Benachrichtigungen.</string>
+    <string name="assistant_missed_ask">Deine Benachrichtigungen an %1$s senden?</string>
+    <string name="assistant_missed_ask_note">Es liest sie, um sie zusammenzufassen. Anmeldecodes werden verborgen.</string>
+    <string name="assistant_missed_send">Senden</string>
+    <string name="assistant_missed_keep">Nicht senden</string>
+    <string name="assistant_missed_kept">Deine Benachrichtigungen werden nicht an %1$s gesendet und können dort nicht zusammengefasst werden.</string>
+    <string name="assistant_missed_change">Ändern</string>
 </resources>

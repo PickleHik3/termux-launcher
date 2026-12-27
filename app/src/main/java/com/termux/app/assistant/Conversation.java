@@ -88,6 +88,11 @@ final class Conversation {
             return null;
         }
 
+        /** The summary of the notifications that answer is, with the lines that have come; null for any other. */
+        @Nullable default AssistantMissed liveMissed(long messageId) {
+            return null;
+        }
+
         /** The first question of a new chat is about to go out. */
         default void chatBegun(long chatId) {
         }
@@ -146,6 +151,8 @@ final class Conversation {
         @NonNull final AssistantEngine.AnswerPhase phase;
         /** What the running answer of this chat has done in the terminal so far; null for nothing. */
         @Nullable AssistantJob job;
+        /** The summary the running answer of this chat is; null for any other answer. */
+        @Nullable AssistantMissed missed;
         /** Another chat whose answer waits for the user's word, so this one's questions wait too; -1 for none. */
         long askingChatId = -1L;
 
@@ -161,11 +168,6 @@ final class Conversation {
             this.generatingHere = generatingHere;
             this.liveText = liveText;
             this.phase = phase;
-        }
-
-        /** The open chat holds something to show: the one fact the page's screen reads. */
-        boolean hasThread() {
-            return !messages.isEmpty() || !pending.isEmpty();
         }
 
         /** No text of the answer has arrived yet (or none runs): the request is still waiting. */
@@ -319,7 +321,10 @@ final class Conversation {
         boolean here = chatId > 0 && runner.isGenerating() && runner.generatingChatId() == chatId;
         Snapshot now = new Snapshot(chatId, title, messages, cutIndex, pending, generating, here, live,
             runner.answerPhase());
-        if (here) now.job = runner.liveJob(generating);
+        if (here) {
+            now.job = runner.liveJob(generating);
+            now.missed = runner.liveMissed(generating);
+        }
         now.askingChatId = toldAsking = askingElsewhere();
         return now;
     }

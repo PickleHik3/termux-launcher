@@ -588,8 +588,8 @@ What is recorded, and what is not:
 - Rows are pruned by age (`app_notification_history_retention_days`, 1 to 365, default 30), when
   something is written and at most once an hour.
 - Codes are masked at write time while `app_notification_history_mask_codes` is on (the default): a
-  4-8 digit run next to a word like code, OTP, verification, passcode, one-time or PIN is stored as
-  `••••••`.
+  4-8 digit run next to a word like code, OTP, verification, passcode, one-time or PIN, in the app's
+  languages or Arabic, is stored as `••••••`.
 
 The history lives in `~/.launcherctl/launcher.db`, readable by anything running as the app's user;
 that is why it is opt-in per app. The older `notifications.jsonl` mirror is gone and is deleted

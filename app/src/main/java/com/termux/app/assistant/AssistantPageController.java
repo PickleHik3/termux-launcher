@@ -38,6 +38,9 @@ import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.termux.TaiRemotePreferencesFragment;
+import com.termux.app.launcher.notifications.LauncherNotificationAccess;
+import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.app.assistant.mood.AppMoodEvents;
 import com.termux.app.assistant.mood.MoodEngine;
 import com.termux.app.assistant.mood.MoodRecipes;
@@ -121,6 +124,11 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private final AssistantTerminalStage stage;
     private final AssistantAway away;
     private final AssistantSharePicker sharePicker;
+    private final AssistantMissedSource notifications;
+    private final AssistantMissedOffer missedOffer;
+    private final AssistantAppIcons appIcons;
+    /** The answer whose summary needs something the user went to allow; 0 for none. */
+    private long allowsFor;
     /** The page as last drawn had a command waiting for the user's word. */
     private boolean askedBefore;
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
@@ -207,6 +215,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             }
         });
         sharePicker = new AssistantSharePicker(page);
+        notifications = new AssistantMissedSource(app);
+        missedOffer = new AssistantMissedOffer(notifications, io, this::offerSummary);
+        appIcons = new AssistantAppIcons(AssistantUi.dp(context, AssistantThreadAdapter.APP_ICON_DP), io);
         chatView.setListener(this);
         chatView.composer().setListener(this);
         chatsView.setListener(this);
@@ -237,6 +248,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         conversation.attach();
         render();
         offers.onShown();
+        missedOffer.onShown();
+        sumUpOnceAllowed();
     }
 
     @NonNull
@@ -270,6 +283,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (dictation.isActive()) dictation.cancel();
         if (sheet != null) sheet.dismiss();
         sharePicker.dismiss();
+        missedOffer.onHidden();
+        appIcons.clear();
         conversation.detach();
     }
 
@@ -291,6 +306,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The window regained focus: a permission dialog this page raised may have been answered. */
     void onWindowFocusGained() {
+        sumUpOnceAllowed();
         if (!micRequestPending) return;
         micRequestPending = false;
         composerNotice = null;
@@ -355,6 +371,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         // The window first: a row says what it does not show.
         stage.render(snap.chatId, snap.generatingHere ? snap.generatingId : 0L, snap.job);
         rc.job = snap.job;
+        rc.missed = snap.missed;
         rc.asksElsewhere = snap.askingChatId > 0;
         rc.terminalInView = stage.shows(snap.generatingId);
         rc.terminalOpens = AssistantShells.shared().shellOf(snap.chatId) != null;
@@ -390,6 +407,83 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             host.lowerKeyboard();
         }
         askedBefore = asks;
+    }
+
+    // --------------------------------------------------------------------- notifications
+
+    /** The empty chat offers to sum up what came, while a model can and an online one was not told no. */
+    private void offerSummary() {
+        AssistantMissed.Picked fresh = missedOffer.fresh();
+        AssistantModelStatus.Kind kind = snapshot == null ? AssistantModelStatus.Kind.NONE : snapshot.defaultModel.state.kind;
+        boolean online = kind == AssistantModelStatus.Kind.REMOTE_READY;
+        boolean answers = online ? !Boolean.FALSE.equals(notifications.sends()) : kind == AssistantModelStatus.Kind.READY
+            || kind == AssistantModelStatus.Kind.LOADING || kind == AssistantModelStatus.Kind.DOWNLOADED;
+        chatView.setMissed(fresh == null || !answers ? "" : notifications.saysCount(fresh.count),
+            fresh == null || !answers ? "" : context.getString(R.string.assistant_missed_since,
+                android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(fresh.oldestMs))));
+    }
+
+    @Override
+    public void onSumUp() {
+        forceFollow = true;
+        conversation.send(context.getString(R.string.assistant_missed_question));
+    }
+
+    @Override
+    public void sendNotifications(long messageId, boolean sends) {
+        notifications.setSends(sends);
+        offerSummary();
+        retry(messageId);
+    }
+
+    @Override
+    public void allowNotifications(long messageId, @NonNull AssistantMissed.Kind missing) {
+        allowsFor = messageId;
+        boolean access = missing == AssistantMissed.Kind.NO_ACCESS;
+        try {
+            open(access ? LauncherNotificationAccess.detailSettingsIntent(context)
+                : SettingsActivity.createFragmentIntent(context, TaiRemotePreferencesFragment.class, R.string.tai_remote_screen_title));
+        } catch (RuntimeException e) {
+            // Android 9 and 10 know only the list of every app.
+            if (access) open(LauncherNotificationAccess.listSettingsIntent());
+        }
+    }
+
+    private void open(@NonNull Intent intent) {
+        if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(intent);
+    }
+
+    /** Back from allowing it, the summary that asked for it is written. */
+    private void sumUpOnceAllowed() {
+        AssistantMessage waits = allowsFor == 0L ? null : conversation.snapshot().find(allowsFor);
+        AssistantMissed missed = waits == null ? null : waits.missed();
+        if (missed == null) return;
+        boolean allowed = missed.kind == AssistantMissed.Kind.NO_ACCESS ? notifications.access()
+            : missed.kind == AssistantMissed.Kind.KEPT && Boolean.TRUE.equals(notifications.sends());
+        if (!allowed) return;
+        allowsFor = 0L;
+        retry(waits.id);
+    }
+
+    @Override
+    public void openNotification(@NonNull AssistantMissed.App app) {
+        io.execute(() -> {
+            if (LauncherCtlNotificationListener.openNotification(app.key)) return;
+            // It is gone from the shade: its app, then.
+            Intent launch = context.getPackageManager().getLaunchIntentForPackage(app.packageName);
+            if (launch != null) main.post(() -> {
+                try {
+                    open(launch);
+                } catch (RuntimeException ignored) {
+                }
+            });
+        });
+    }
+
+    @Override
+    public void showIcon(@NonNull android.widget.ImageView view, @NonNull String packageName) {
+        appIcons.show(view, packageName);
     }
 
     // ----------------------------------------------------------------- the user's terminals
@@ -984,6 +1078,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (sheet != null) sheet.refresh();
         updateChip();
         updateNotice();
+        offerSummary();
         Conversation.Snapshot snap = conversation.snapshot();
         updateAnswerStatus(snap);
         updateFace(snap);

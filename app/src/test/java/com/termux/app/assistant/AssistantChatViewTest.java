@@ -330,6 +330,30 @@ public class AssistantChatViewTest {
         assertTrue(chat.atBottom());
     }
 
+    /** Seen with eight apps: the card's end stood in view, and the line on who waits was scrolled away. */
+    @Test
+    public void aSummaryTallerThanTheRoomIsReadFromItsSentence() {
+        AssistantChatView chat = attached();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d), h = Math.round(420 * d);
+        layout(chat, w, h);
+        List<AssistantMissed.App> apps = new ArrayList<>();
+        for (int i = 0; i < AssistantMissed.MAX_APPS; i++) apps.add(new AssistantMissed.App("p" + i, "App " + i, "k", "Says something", ""));
+        AssistantMessage summed = new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "Sara waits for an answer",
+            AssistantMessage.STATE_COMPLETE, null, 2, null, null, null, null, null,
+            new AssistantMissed(AssistantMissed.Kind.SUMMARY, apps, Arrays.asList("Clock")).toJson(), null);
+        chat.adapter().submit(AssistantRows.build(Arrays.asList(user(1, "What did I miss?"), summed), -1, new AssistantRows.Context()));
+        layout(chat, w, h);
+        chat.followEnd();
+        layout(chat, w, h);
+        View sentence = chat.thread().getLayoutManager().findViewByPosition(chat.adapter().getItemCount() - 2);
+        assertTrue(sentence != null && sentence.getTop() >= 0);
+        assertFalse(chat.atBottom());
+        for (int i = 0; i < 40 && !chat.atBottom(); i++) drag(chat.thread(), 200);
+        layout(chat, w, h);
+        assertTrue("Scrolled by the user, it stays there", chat.atBottom());
+    }
+
     /** Seen on an emulator: one layout pass measured the page at two heights, and the opening was cut to its end. */
     @Test
     public void aPageMeasuredTwiceInOnePassLetsAnOpeningWindowMove() {

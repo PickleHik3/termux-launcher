@@ -43,6 +43,9 @@ final class AssistantChatView extends LinearLayout {
         void onChip();
 
         void onOpenRecent(long chatId);
+
+        /** Summarise, on the offer over the recent chats. */
+        void onSumUp();
     }
 
     /** The most Recent chats rows the empty state shows. */
@@ -74,6 +77,8 @@ final class AssistantChatView extends LinearLayout {
     private final TextView subline;
     private final TextView railLabel;
     private final LinearLayout recentRows;
+    private final FrameLayout missedOffer;
+    private String missedTitle = "", missedSince = "";
     private final ScrollView emptyScroll;
     private final FrameLayout band;
     private final DotSheetView sheet;
@@ -196,6 +201,11 @@ final class AssistantChatView extends LinearLayout {
         LayoutParams sp0 = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sp0.setMargins(m16, AssistantUi.dp(context, 10), m16, 0);
         empty.addView(subline, sp0);
+        missedOffer = new FrameLayout(context);
+        missedOffer.setVisibility(GONE);
+        LayoutParams op = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        op.setMargins(m16, AssistantUi.dp(context, 20), m16, 0);
+        empty.addView(missedOffer, op);
         railLabel = AssistantUi.text(context);
         railLabel.setText(R.string.assistant_recent_chats);
         railLabel.setSingleLine(true);
@@ -271,13 +281,13 @@ final class AssistantChatView extends LinearLayout {
         });
         jump.setOnClickListener(v -> {
             int last = adapter.getItemCount() - 1;
-            View card = layout.findViewByPosition(last);
-            if (adapter.askedAtEnd() != null && (card == null || card.getTop() < 0)) {
-                // First to the command; its buttons are the next step.
+            View starts = layout.findViewByPosition(adapter.readFrom());
+            if (adapter.readAtEnd() != null && (starts == null || starts.getTop() < 0)) {
+                // First to its start; a command's buttons are the next step.
                 scrollToEnd();
                 return;
             }
-            readCommand = adapter.askedAtEnd();
+            scrolledPast = adapter.readAtEnd();
             if (last >= 0) thread.smoothScrollToPosition(last);
             AssistantUi.setVisible(jump, false);
         });
@@ -288,7 +298,7 @@ final class AssistantChatView extends LinearLayout {
 
             @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.getItemCount() - 1) != null) {
-                    readCommand = adapter.askedAtEnd();
+                    scrolledPast = adapter.readAtEnd();
                 }
             }
         });
@@ -375,8 +385,8 @@ final class AssistantChatView extends LinearLayout {
         stopSettling();
         standFace(keyboardUp ? 1f : 0f);
     };
-    /** The command asked about whose card the user has scrolled. */
-    @Nullable private String readCommand;
+    /** The {@link AssistantThreadAdapter#readAtEnd()} the user has scrolled. */
+    @Nullable private String scrolledPast;
     /** Whether {@link #settleFace} waits: an answer that keeps growing measures often, and must not put it off. */
     private boolean settling;
 
@@ -612,34 +622,43 @@ final class AssistantChatView extends LinearLayout {
         super.onLayout(changed, l, t, r, b);
         placeSheet();
         if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
-        showAskedCommand();
+        standAtItsTop();
         cutThread();
         if (footLiftPx != 0) fadeStrips();
     }
 
     /**
-     * The command is read before the buttons are reached: a card that asks about one and is taller
-     * than the room stands at its top, until the user scrolls.
+     * A command is read before its buttons are reached, and what waits for the user before the apps'
+     * lines: taller than the room, either stands at its top until the user scrolls.
      */
-    private void showAskedCommand() {
-        String asked = adapter.askedAtEnd();
-        if (asked == null || asked.equals(readCommand)) return;
-        View card = layout.findViewByPosition(adapter.getItemCount() - 1);
-        if (card == null) return;
-        // With room for all of it, as after a turn upright, it stands at the end like any other.
-        thread.scrollBy(0, readsCommand() ? card.getTop() - commandTopPx() : PAST_THE_END_PX);
+    private void standAtItsTop() {
+        String reads = adapter.readAtEnd();
+        if (reads == null || reads.equals(scrolledPast)) return;
+        View ends = layout.findViewByPosition(adapter.getItemCount() - 1);
+        if (ends == null) return;
+        if (!readsFromTop()) {
+            // With room for all of it, as after a turn upright, it stands at the end like any other.
+            thread.scrollBy(0, PAST_THE_END_PX);
+            return;
+        }
+        // The sentence over a long card is only laid out once the card's own top is in view.
+        if (layout.findViewByPosition(adapter.readFrom()) == null) thread.scrollBy(0, ends.getTop() - readTopPx());
+        View starts = layout.findViewByPosition(adapter.readFrom());
+        if (starts != null) thread.scrollBy(0, starts.getTop() - readTopPx());
     }
 
-    private int commandTopPx() {
+    private int readTopPx() {
         return thread.getVerticalFadingEdgeLength() * 3 / 4;
     }
 
-    /** Whether the thread's end is a command too tall for the room that the user has not scrolled yet. */
-    private boolean readsCommand() {
-        String asked = adapter.askedAtEnd();
-        if (asked == null || asked.equals(readCommand)) return false;
-        View card = layout.findViewByPosition(adapter.getItemCount() - 1);
-        return card != null && card.getHeight() > thread.getHeight() - thread.getPaddingBottom() - commandTopPx();
+    /** Whether the thread's end is read from its top, is too tall for the room and was not scrolled yet. */
+    private boolean readsFromTop() {
+        String reads = adapter.readAtEnd();
+        if (reads == null || reads.equals(scrolledPast)) return false;
+        View ends = layout.findViewByPosition(adapter.getItemCount() - 1);
+        if (ends == null) return false;
+        View starts = layout.findViewByPosition(adapter.readFrom());
+        return starts == null || ends.getBottom() - starts.getTop() > thread.getHeight() - thread.getPaddingBottom() - readTopPx();
     }
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
@@ -716,6 +735,7 @@ final class AssistantChatView extends LinearLayout {
         answerSpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(p.primary));
         applyChip();
         setRecent(recent);
+        fillMissed();
     }
 
     void setTitle(@NonNull String text) {
@@ -861,49 +881,81 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.setVisible(recentRows, shown > 0);
         for (int i = 0; i < shown; i++) {
             Recent card = cards.get(i);
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            int pad = AssistantUi.dp(context, 14);
-            row.setPadding(pad, AssistantUi.dp(context, 6), pad, AssistantUi.dp(context, 6));
-            row.setMinimumHeight(AssistantUi.dp(context, 56));
-            GradientDrawable bg = AssistantUi.fill(palette.surfaceHigh, AssistantUi.dp(context, 20));
-            bg.setStroke(1, palette.outlineVariant);
-            row.setBackground(bg);
-            LinearLayout col = new LinearLayout(context);
-            col.setOrientation(VERTICAL);
-            TextView t = AssistantUi.text(context);
-            AssistantUi.typeWeight(t, 15f, 20f, 500, palette.onSurface);
-            t.setSingleLine(true);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            t.setText(card.title);
-            TextView w = AssistantUi.text(context);
-            AssistantUi.meta(w, palette.onSurfaceVariant);
-            w.setSingleLine(true);
-            w.setEllipsize(TextUtils.TruncateAt.END);
-            w.setText(card.when);
-            col.addView(t);
-            LayoutParams wp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            wp.topMargin = AssistantUi.dp(context, 2);
-            col.addView(w, wp);
-            row.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             android.widget.ImageView chevron = new android.widget.ImageView(context);
             chevron.setImageResource(R.drawable.ic_assistant_chevron_end);
             androidx.core.widget.ImageViewCompat.setImageTintList(chevron,
                 android.content.res.ColorStateList.valueOf(palette.onSurfaceVariant));
             chevron.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             LayoutParams cp = new LayoutParams(AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
-            cp.setMarginStart(AssistantUi.dp(context, 12));
-            row.addView(chevron, cp);
-            row.setContentDescription(card.title + ", " + card.when);
-            row.setClickable(true);
-            row.setOnClickListener(v -> {
+            LinearLayout row = idleCard(card.title, card.when, chevron, cp, () -> {
                 if (listener != null) listener.onOpenRecent(card.id);
             });
+            row.setContentDescription(card.title + ", " + card.when);
             LayoutParams bp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) bp.topMargin = AssistantUi.dp(context, 8);
             recentRows.addView(row, bp);
         }
+    }
+
+    /** A card of the empty chat: two lines, and what stands at its end. */
+    @NonNull
+    private LinearLayout idleCard(@NonNull String title, @NonNull String under, @NonNull View end,
+                                  @NonNull LayoutParams endSize, @NonNull Runnable tapped) {
+        Context context = getContext();
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = AssistantUi.dp(context, 14);
+        row.setPadding(pad, AssistantUi.dp(context, 6), pad, AssistantUi.dp(context, 6));
+        row.setMinimumHeight(AssistantUi.dp(context, 56));
+        GradientDrawable bg = AssistantUi.fill(palette.surfaceHigh, AssistantUi.dp(context, 20));
+        bg.setStroke(1, palette.outlineVariant);
+        row.setBackground(bg);
+        LinearLayout col = new LinearLayout(context);
+        col.setOrientation(VERTICAL);
+        TextView t = AssistantUi.text(context);
+        AssistantUi.typeWeight(t, 15f, 20f, 500, palette.onSurface);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setText(title);
+        TextView w = AssistantUi.text(context);
+        AssistantUi.meta(w, palette.onSurfaceVariant);
+        w.setSingleLine(true);
+        w.setEllipsize(TextUtils.TruncateAt.END);
+        w.setText(under);
+        col.addView(t);
+        LayoutParams wp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wp.topMargin = AssistantUi.dp(context, 2);
+        col.addView(w, wp);
+        row.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        endSize.setMarginStart(AssistantUi.dp(context, 12));
+        row.addView(end, endSize);
+        row.setClickable(true);
+        row.setOnClickListener(v -> tapped.run());
+        return row;
+    }
+
+    /** The offer to sum up the new notifications: how many and since when, both empty for none. */
+    void setMissed(@NonNull String title, @NonNull String since) {
+        if (title.equals(missedTitle) && since.equals(missedSince)) return;
+        missedTitle = title;
+        missedSince = since;
+        fillMissed();
+    }
+
+    private void fillMissed() {
+        Context context = getContext();
+        missedOffer.removeAllViews();
+        AssistantUi.setVisible(missedOffer, !missedTitle.isEmpty());
+        if (missedTitle.isEmpty()) return;
+        TextView sums = AssistantUi.text(context);
+        AssistantUi.type(sums, 15f, 20f, true, palette.primary);
+        sums.setSingleLine(true);
+        sums.setText(R.string.assistant_missed_offer);
+        missedOffer.addView(idleCard(missedTitle, missedSince, sums,
+            new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT), () -> {
+                if (listener != null) listener.onSumUp();
+            }), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     // ------------------------------------------------------------------------------ scroll
@@ -913,14 +965,14 @@ final class AssistantChatView extends LinearLayout {
         return !thread.canScrollVertically(1);
     }
 
-    /** Whether new rows are followed: the thread is at its end, or stands at a tall command there that is being read. */
+    /** Whether new rows are followed: the thread is at its end, or stands at the top of what is read there. */
     boolean followsEnd() {
-        return atBottom() || readsCommand();
+        return atBottom() || readsFromTop();
     }
 
-    /** To the end after new rows, unless a command there is still being read. */
+    /** To the end after new rows, unless what is there is still being read. */
     void followEnd() {
-        if (readsCommand()) updateJump();
+        if (readsFromTop()) updateJump();
         else scrollToEnd();
     }
 
