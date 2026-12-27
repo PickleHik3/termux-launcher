@@ -25,8 +25,10 @@ swipe; see [The Dock](Dock.md#apps).
 <!-- asked: how do i put the notifications widget on my home screen? | my notifications widget is blank even though i have alerts | notifications widget -->
 
 On Home, the **Notifications** widget lists recent notifications ("All clear" when there are none),
-with **Clear all**. The **Media** widget shows what is playing. Both use the same notification
-access, and ask for it on the card if it is off. See [Widgets](Widgets.md).
+with **Clear all**. Its apps look as they do on Home; to give it icons of its own, tap it in
+[edit mode](Edit_Mode.md) and choose an **Icon pack**. The **Media** widget shows what is playing.
+Both use the same notification access, and ask for it on the card if it is off. See
+[Widgets](Widgets.md).
 
 ## Notification history
 <!-- asked: how do i see old notifications i already dismissed? | my notification history is not saving anything -->

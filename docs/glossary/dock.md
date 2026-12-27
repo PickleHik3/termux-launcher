@@ -145,7 +145,7 @@ _Avoid_: page dots, rail, page indicator
 
 **Frequent apps** (decided 2026-12-22):
 A **Dock layout** item of its own that shows the apps opened most, as many as fit, with no pages. Its
-card's Show is All apps (the usual on Home) or Linux apps (the usual on Terminal and Display: the
+card's Show is All apps but Terminal (the usual on Home) or Linux apps (the usual on Terminal and Display: the
 Linux apps and desktops of the drawer, never Terminal, Display or Assistant). A launch counts one and
 fades by half in two weeks; going back to an open Linux window is a launch too. The icons keep their
 places: a newcomer takes the place of the app that dropped out. Beside the **Apps** item it leaves out

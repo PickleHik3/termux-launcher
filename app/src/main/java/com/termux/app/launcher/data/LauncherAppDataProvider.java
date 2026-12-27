@@ -21,6 +21,7 @@ import android.os.UserManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 
 import com.termux.app.launcher.icon.DockIconCache;
 import com.termux.app.launcher.icon.LauncherIconStore;
@@ -452,6 +453,21 @@ public final class LauncherAppDataProvider {
     }
 
     /**
+     * {@code entry}'s icon with {@code pack} in the global icon pack's place ("" for the system's
+     * icons), for a place with a pack of its own. Nothing here holds it: the caller keeps what it
+     * draws. Waits while the pack is parsed.
+     */
+    @WorkerThread
+    @Nullable
+    public Drawable artworkFrom(@NonNull LauncherAppEntry entry, @NonNull String pack) {
+        AppRef ref = entry.appRef;
+        // What no icon pack dresses is the same everywhere.
+        if (entry.icon != null || com.termux.app.x11.X11Apps.isLinuxApp(ref)
+            || com.termux.app.launcher.LauncherEntries.isEntry(ref)) return iconStore.artwork(entry);
+        return iconStore.dressed(iconResolver.resolveFrom(pack, ref).drawable);
+    }
+
+    /**
      * The icon-pack configuration now in force, as a token that changes whenever the treatment
      * does, and whenever all the artwork went stale ({@link #dropArtwork}: a pack one app's icon
      * was chosen from was updated, a pack's calendar turned its day). Every cache of treated artwork keys on it — the store here, and the rendered-icon
@@ -552,7 +568,7 @@ public final class LauncherAppDataProvider {
 
     /**
      * {@link #invalidateIconArtwork()}, optionally keeping the parsed packs (a pack's name map,
-     * no pixels; at most two are held, and a pack whose version moved is parsed again when it is
+     * no pixels; a few are held, and a pack whose version moved is parsed again when it is
      * next asked for). The Icons mode parses the chosen pack off the main thread first
      * ({@link #warmIconPack}) and then switches with this, so the dock's redraw on the main thread
      * finds the parse waiting.

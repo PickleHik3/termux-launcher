@@ -71,6 +71,21 @@ public class BuiltinWidgetConfigSheetTest {
         }
     }
 
+    /** The list is read as it opens, so a sheet saved without opening it knows only the stored value. */
+    @Test public void aListKeepsWhatIsStoredUntilAnotherIsPicked() {
+        BuiltinWidgetView.ConfigField list = BuiltinWidgetView.ConfigField.list("pack", "Icon pack", "",
+            new BuiltinWidgetView.ConfigField.Listing() {
+                @Override public List<BuiltinWidgetView.ConfigField.Option> options(android.content.Context context) {
+                    return new ArrayList<>();
+                }
+                @Override public CharSequence nameOf(android.content.Context context, String value) { return value; }
+            });
+        Bundle stored = new Bundle();
+        stored.putString("pack", "com.example.pack");
+        assertEquals("com.example.pack", BuiltinWidgetConfigSheet.startValue(list, stored));
+        assertEquals("", BuiltinWidgetConfigSheet.startValue(list, new Bundle()));
+    }
+
     @Test public void savedValuesStillSkipAnUnansweredSwitchAtItsFallback() {
         List<BuiltinWidgetView.ConfigField> fields = new ArrayList<>();
         fields.add(BuiltinWidgetView.ConfigField.toggle("h24", "24-hour format", true));

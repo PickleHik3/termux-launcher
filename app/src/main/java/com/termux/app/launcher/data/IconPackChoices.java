@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.launcher.model.IconPackInfo;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -23,6 +24,12 @@ public final class IconPackChoices {
     public static final String KEY_GLOBAL = "app_launcher_icon_pack_package";
     /** The dock and pinned pages only, over the global pack; "" follows the global pack. */
     public static final String KEY_PINNED = "app_launcher_pinned_icon_pack_package";
+
+    /**
+     * For a place that draws its apps from a pack of its own: the system's icons, where ""
+     * follows the launcher's. No package is named so.
+     */
+    public static final String SYSTEM = "system";
 
     private IconPackChoices() {}
 
@@ -48,6 +55,27 @@ public final class IconPackChoices {
             out.add(new Entry(pack.label, pack.packageName));
         }
         return out;
+    }
+
+    /**
+     * The rows of a place that draws its apps from a pack of its own: {@code followLabel} (""),
+     * the system's icons ({@link #SYSTEM}), then every installed pack.
+     */
+    @NonNull
+    public static List<Entry> ownEntries(@NonNull Context context, @NonNull CharSequence followLabel) {
+        List<Entry> out = entries(followLabel, IconPackRepository.getInstance(context).discoverIconPacks(), false);
+        out.add(1, new Entry(context.getString(R.string.edit_mode_icon_pack_system), SYSTEM));
+        return out;
+    }
+
+    /** What the {@link #ownEntries} row of {@code value} reads; a pack that is gone follows the launcher again. */
+    @NonNull
+    public static CharSequence ownLabel(@NonNull Context context, @NonNull CharSequence followLabel,
+                                        @NonNull String value) {
+        if (value.isEmpty()) return followLabel;
+        if (SYSTEM.equals(value)) return context.getString(R.string.edit_mode_icon_pack_system);
+        IconPackInfo pack = IconPackRepository.getInstance(context).installedPack(value);
+        return pack == null ? followLabel : pack.label;
     }
 
     /** The stored package for {@code key}, "" when unset. */

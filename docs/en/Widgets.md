@@ -59,11 +59,12 @@ it had.
   anything. Clock and Calendar are fullest at 4 × 2, Glance at 4 × 1.
 - Tasks and Notes are plain markdown files, so the shell sees exactly what the card shows. Tap
   the note to open the file in your editor.
-- Clock, Calendar, Tasks and Notes have settings of their own, on the card a tap raises in
-  [edit mode](Edit_Mode.md). The Clock's are its **face**, **Seconds**, **24-hour time** and
+- Clock, Calendar, Notifications, Tasks and Notes have settings of their own, on the card a tap
+  raises in [edit mode](Edit_Mode.md). The Clock's are its **face**, **Seconds**, **24-hour time** and
   **Time zones** (a city like "Tokyo" or a zone like "Asia/Kolkata"; leave one empty for none). The
-  Calendar's are what it shows **At 2×2** and **At 4×2**; each size keeps its own choice. Tasks and
-  Notes take the file path (Notes can switch between several files).
+  Calendar's are what it shows **At 2×2** and **At 4×2**; each size keeps its own choice.
+  Notifications has the **Icon pack** its apps are drawn from. Tasks and Notes take the file path
+  (Notes can switch between several files).
 - Glance and Calendar ask for calendar access on the card itself. Notifications and Media ask for
   notification access the same way.
 
