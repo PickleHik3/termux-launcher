@@ -40,6 +40,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.NotificationHistoryFragment;
+import com.termux.app.launcher.data.IconPackChoices;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.icon.PackageIcons;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
@@ -53,6 +54,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -69,6 +71,8 @@ import java.util.concurrent.RejectedExecutionException;
  * ({@link #ICON_BUDGET_BYTES}).</p>
  */
 public class NotificationsWidgetView extends BuiltinWidgetView {
+    /** The icon pack of this widget's apps ({@link IconPackChoices#ownEntries}); none stored follows Home's. */
+    static final String KEY_ICON_PACK = "icon_pack";
     private static final int LIMIT = 50;
     private static final long DEBOUNCE_MS = 300L;
     /**
@@ -128,6 +132,24 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     public NotificationsWidgetView(@NonNull Context context, @NonNull BuiltinWidgetServices services,
                                    @NonNull BuiltinWidgetStyle style) {
         super(context, BuiltinWidgetKind.NOTIFICATIONS, services, style);
+    }
+
+    @NonNull @Override public List<ConfigField> configFields() {
+        String follow = getContext().getString(R.string.bw_signals_notifications_icons_home);
+        return Collections.singletonList(ConfigField.list(KEY_ICON_PACK,
+            getContext().getString(R.string.edit_mode_icon_pack), "", new ConfigField.Listing() {
+                @NonNull @Override public List<ConfigField.Option> options(@NonNull Context context) {
+                    List<ConfigField.Option> options = new ArrayList<>();
+                    for (IconPackChoices.Entry entry : IconPackChoices.ownEntries(context, follow)) {
+                        options.add(new ConfigField.Option(entry.value, entry.label));
+                    }
+                    return options;
+                }
+
+                @NonNull @Override public CharSequence nameOf(@NonNull Context context, @NonNull String value) {
+                    return IconPackChoices.ownLabel(context, follow, value);
+                }
+            }).withIcon(R.drawable.ic_rl_apps));
     }
 
     // ----- lifecycle ------------------------------------------------------------------------
@@ -195,13 +217,22 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         final int iconPx = style().dp(NotificationsLayoutPlanner.TILE_DP);
         final int iconRows = getHeight() <= 0 ? ICON_ROWS_MAX : Math.min(ICON_ROWS_MAX,
             NotificationsLayoutPlanner.maxRows(getHeight() / style().density));
+        final String iconPack = configString(KEY_ICON_PACK, "");
+        final boolean nothingShown = snapshot == null;
         try {
             services.io().execute(() -> {
                 NotificationsWidgetData.Snapshot next =
                     NotificationsWidgetData.select(readRows(context), System.currentTimeMillis(), LIMIT,
                         LauncherCtlNotificationListener.activeSilentKeys(),
                         LauncherCtlNotificationListener.replyableKeys());
-                boolean drawnNew = loadIcons(context, next.iconPackages(iconRows), icons, iconPx);
+                List<String> packages = next.iconPackages(iconRows);
+                PackageIcons.Pack pack = PackageIcons.Pack.of(context, iconPack);
+                if (pack != null && nothingShown) {
+                    // A large pack takes seconds to read the first time: the rows come before it.
+                    loadIcons(context, packages, icons, iconPx, null);
+                    services.main().post(() -> apply(ticket, next, true));
+                }
+                boolean drawnNew = loadIcons(context, packages, icons, iconPx, pack);
                 services.main().post(() -> apply(ticket, next, drawnNew));
             });
         } catch (RejectedExecutionException ignored) {
@@ -245,16 +276,17 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     }
 
     /**
-     * Reads each package's icon at {@code px} square into {@code cache}; whether any was new.
+     * Reads each package's icon at {@code px} square into {@code cache}, from {@code pack} or the
+     * launcher's own; whether any was new.
      */
     @WorkerThread
     private static boolean loadIcons(@NonNull Context context, @NonNull List<String> packages,
-                                  @NonNull PackageIcons cache, int px) {
+                                  @NonNull PackageIcons cache, int px, @Nullable PackageIcons.Pack pack) {
         boolean drawnNew = false;
         for (String pkg : packages) {
             BitmapDrawable before = cache.peek(pkg);
             // The bell stands in for an app we cannot draw.
-            BitmapDrawable now = cache.read(context, pkg, px);
+            BitmapDrawable now = cache.read(context, pkg, px, pack);
             drawnNew |= now != null && now != before;
         }
         return drawnNew;

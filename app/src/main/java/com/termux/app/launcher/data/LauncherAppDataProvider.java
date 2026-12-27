@@ -21,6 +21,7 @@ import android.os.UserManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 
 import com.termux.app.launcher.icon.DockIconCache;
 import com.termux.app.launcher.icon.LauncherIconStore;
@@ -449,6 +450,21 @@ public final class LauncherAppDataProvider {
     @NonNull
     public LauncherIconStore icons() {
         return iconStore;
+    }
+
+    /**
+     * {@code entry}'s icon with {@code pack} in the global icon pack's place ("" for the system's
+     * icons), for a place with a pack of its own. Nothing here holds it: the caller keeps what it
+     * draws. Waits while the pack is parsed.
+     */
+    @WorkerThread
+    @Nullable
+    public Drawable artworkFrom(@NonNull LauncherAppEntry entry, @NonNull String pack) {
+        AppRef ref = entry.appRef;
+        // What no icon pack dresses is the same everywhere.
+        if (entry.icon != null || com.termux.app.x11.X11Apps.isLinuxApp(ref)
+            || com.termux.app.launcher.LauncherEntries.isEntry(ref)) return iconStore.artwork(entry);
+        return iconStore.dressed(iconResolver.resolveFrom(pack, ref).drawable);
     }
 
     /**
