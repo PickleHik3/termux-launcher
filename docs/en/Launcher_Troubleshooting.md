@@ -264,10 +264,10 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   keyboard. Use the **Dictation** key to dictate with the keyboard down.
 - **Memory.** A speech model and a cleanup model can be loaded at once. If the runtime runs short,
   the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
-  model, or turn **Clean up dictation** off. **Unload after idle** frees the speech model between
+  model, or turn **Tidy dictation** off. **Unload after idle** frees the speech model between
   dictations.
-- **The text is "Kept as heard" every time.** Check that **Clean up dictation** is on and that the
-  **Cleanup model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
+- **The text is "Kept as heard" every time.** Check that **Tidy dictation** is on and that the
+  **Model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
   text**). Dictations under four words are always kept as heard, and commands follow fixed rules.
 
 More in [Dictation](Voice_Input.md).

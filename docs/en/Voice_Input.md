@@ -113,14 +113,14 @@ six" becomes "at six"). It keeps your points and adds nothing you did not say. C
 words show in the accent colour and removed words struck through; **Insert** and **Copy** use the
 plain cleaned text.
 
-The settings are in the **Dictation cleanup** group of **Settings → Keyboard & input → Dictation**:
+The settings are in the **Tidy dictation** group of **Settings → Keyboard & input → Dictation**:
 
 | Setting | Choices | Default |
 | --- | --- | --- |
-| **Clean up dictation** | on or off | on |
-| **Cleanup model** | Opens the **Tidy dictation** picker: **Automatic**, an installed model, the **Online** model, or **Raw text** (no model) | Automatic |
-| **Cleanup level** | **Light**: one cleaned-up paragraph. **Polished**: also paragraphs and lists | Polished |
-| **Cleanup details** | What cleanup does, and shell commands | |
+| **Tidy dictation** | on or off | on |
+| **Model** | Opens the **Tidy dictation** picker: **Automatic**, an installed model, the **Online** model, or **Raw text** (no model) | Automatic |
+| **Level** | **Light**: one cleaned-up paragraph. **Polished**: also paragraphs and lists | Polished |
+| **Fine-tuning** (under **Listening**) | What cleanup does, and shell commands | |
 
 **Automatic** uses Gemma 4 E2B, then E4B, then raw text. On a phone with 6 GB of RAM or less it
 means **Raw text**. The model loads while you speak, so the pass at the end does not wait for it.

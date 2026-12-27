@@ -27,7 +27,7 @@ import org.json.JSONObject;
  * {@link VoicePolishRules} computes. Chat requests run on the runtime's serial chat lane and STT on its own, so the load
  * never holds up a transcription.
  *
- * <p><b>Model.</b> Cleanup's {@link TaiFeaturePlan} decides it (the "Cleanup model" keyboard setting is
+ * <p><b>Model.</b> Cleanup's {@link TaiFeaturePlan} decides it (the Dictation page's Model row is
  * its entry in the picker sheet): the TIDY_DICTATION pick, the remote provider when the pick or the
  * "Use first" routing says so, or nothing. Light and Polished differ only in the prompt.
  * Automatic is Gemma 4 E2B on Tier 2 and 3 (the 2026-09-27 benchmark on pong: E2B cleans a 111 s
@@ -75,7 +75,7 @@ public final class LocalTaiVoiceTextPolisher implements VoiceTextPolisher {
     /** Set in {@link #warm}: the plan puts the local model on the GPU. */
     private volatile boolean onGpu;
 
-    /** @param level the "Cleanup level" setting; anything unknown reads as Polished. */
+    /** @param level the "Level" setting; anything unknown reads as Polished. */
     public LocalTaiVoiceTextPolisher(@NonNull Context context, @Nullable String level) {
         this.appContext = context.getApplicationContext();
         this.level = VoicePolishRules.normalizeLevel(level);

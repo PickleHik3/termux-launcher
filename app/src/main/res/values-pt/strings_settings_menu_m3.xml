@@ -101,10 +101,8 @@
     <string name="settings_about_project_header">Projeto</string>
     <string name="settings_accessibility_optional_summary">Usada só para bloquear com toque duplo na linha A–Z. O Shizuku faz o mesmo sem ela.</string>
     <string name="settings_voice_group_speech">Fala</string>
-    <string name="settings_voice_group_cleanup">Limpeza do ditado</string>
     <string name="settings_voice_group_listening">Escuta</string>
     <string name="settings_voice_details_title">Ajuste fino</string>
-    <string name="settings_voice_details_header">Limpeza do ditado</string>
     <string name="settings_voice_details_cleanup_title">Quando é executada</string>
     <string name="settings_voice_details_cleanup_summary">Quando você para de ditar, um modelo de chat local limpa todo o texto de uma vez. O painel marca o que mudou antes de você inserir ou copiar. Precisa de um modelo de limpeza instalado.</string>
     <string name="settings_voice_details_off_title">Quando está desligada</string>

@@ -101,10 +101,8 @@
     <string name="settings_about_project_header">Проект</string>
     <string name="settings_accessibility_optional_summary">Нужны только для блокировки двойным касанием ряда A–Z. Shizuku умеет то же без них.</string>
     <string name="settings_voice_group_speech">Речь</string>
-    <string name="settings_voice_group_cleanup">Чистка диктовки</string>
     <string name="settings_voice_group_listening">Прослушивание</string>
     <string name="settings_voice_details_title">Тонкая настройка</string>
-    <string name="settings_voice_details_header">Чистка диктовки</string>
     <string name="settings_voice_details_cleanup_title">Когда выполняется</string>
     <string name="settings_voice_details_cleanup_summary">Когда диктовка закончена, локальная модель чата чистит весь текст за один раз. Панель отмечает изменения до вставки или копирования. Нужна установленная модель чистки.</string>
     <string name="settings_voice_details_off_title">Когда выключена</string>

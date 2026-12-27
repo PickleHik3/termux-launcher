@@ -101,10 +101,8 @@
     <string name="settings_about_project_header">Projet</string>
     <string name="settings_accessibility_optional_summary">Sert uniquement au double appui de verrouillage sur la rangée A–Z. Shizuku fait de même sans elle.</string>
     <string name="settings_voice_group_speech">Parole</string>
-    <string name="settings_voice_group_cleanup">Nettoyage de la dictée</string>
     <string name="settings_voice_group_listening">Écoute</string>
     <string name="settings_voice_details_title">Réglage fin</string>
-    <string name="settings_voice_details_header">Nettoyage de la dictée</string>
     <string name="settings_voice_details_cleanup_title">Quand il s’exécute</string>
     <string name="settings_voice_details_cleanup_summary">Quand vous arrêtez de dicter, un modèle de chat local nettoie tout le texte en une fois. Le panneau marque ce qui a changé avant l’insertion ou la copie. Nécessite un modèle de nettoyage installé.</string>
     <string name="settings_voice_details_off_title">Quand il est désactivé</string>

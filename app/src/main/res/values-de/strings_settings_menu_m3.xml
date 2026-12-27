@@ -101,10 +101,8 @@
     <string name="settings_about_project_header">Projekt</string>
     <string name="settings_accessibility_optional_summary">Wird nur zum Sperren per Doppeltippen auf die A–Z-Reihe verwendet. Shizuku kann dasselbe ohne sie.</string>
     <string name="settings_voice_group_speech">Sprache</string>
-    <string name="settings_voice_group_cleanup">Glätten des Diktats</string>
     <string name="settings_voice_group_listening">Zuhören</string>
     <string name="settings_voice_details_title">Feineinstellung</string>
-    <string name="settings_voice_details_header">Glätten des Diktats</string>
     <string name="settings_voice_details_cleanup_title">Wann es läuft</string>
     <string name="settings_voice_details_cleanup_summary">Wenn du mit dem Diktieren aufhörst, glättet ein lokales Chat-Modell den ganzen Text in einem Durchgang. Die Karte markiert, was sich geändert hat, bevor du ihn einfügst oder kopierst. Braucht ein installiertes Modell zum Glätten.</string>
     <string name="settings_voice_details_off_title">Wenn es aus ist</string>

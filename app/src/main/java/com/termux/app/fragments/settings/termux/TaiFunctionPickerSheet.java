@@ -492,7 +492,7 @@ public final class TaiFunctionPickerSheet {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(4), dp(16), dp(8));
         TextView label = text(com.google.android.material.R.attr.textAppearanceBodyLarge, com.google.android.material.R.attr.colorOnSurface);
-        label.setText(R.string.tai_fn_tidy_level);
+        label.setText(R.string.settings_keyboard_voice_polish_level_title);
         box.addView(label);
         TaiSegmentedTabs tabs = new TaiSegmentedTabs(activity);
         tabs.setLabels(getString(R.string.tai_fn_level_light), getString(R.string.tai_fn_level_polished));

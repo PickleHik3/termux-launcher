@@ -98,7 +98,6 @@
     <string name="tai_fn_get_starting">Starting…</string>
     <string name="tai_fn_get_started">Downloading</string>
     <string name="tai_fn_get_size">%1$s · %2$s</string>
-    <string name="tai_fn_tidy_level">Cleanup level</string>
     <string name="tai_fn_voice_title">Voice</string>
     <string name="tai_fn_speed_title">Speed</string>
     <string name="tai_fn_speed_value">%1$s×</string>
