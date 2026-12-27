@@ -28,7 +28,7 @@ import java.util.Set;
 public final class AssistantChatStore implements Conversation.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
-    static final int DB_VERSION = 6;
+    static final int DB_VERSION = 7;
     /** Longest chat title, ellipsis included. */
     public static final int TITLE_MAX_CHARS = 60;
 
@@ -78,7 +78,7 @@ public final class AssistantChatStore implements Conversation.Store {
                     + "chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, "
                     + "role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', state TEXT NOT NULL, "
                     + "error_code TEXT, created_ms INTEGER NOT NULL, "
-                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT, guide TEXT)");
+                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT, guide TEXT, job TEXT)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id, id)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS chats_updated ON chats(updated_ms)");
                 opened.setVersion(DB_VERSION);
@@ -100,6 +100,9 @@ public final class AssistantChatStore implements Conversation.Store {
                 }
                 if (opened.getVersion() < 6) {
                     addColumn(opened, "guide", "TEXT");
+                }
+                if (opened.getVersion() < 7) {
+                    addColumn(opened, "job", "TEXT");
                 }
                 opened.setVersion(DB_VERSION);
             }
@@ -186,7 +189,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide FROM messages "
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages "
                 + "WHERE chat_id = ? ORDER BY id", new String[]{String.valueOf(chatId)})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -199,7 +202,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return null;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide FROM messages "
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages "
                 + "WHERE state = ? ORDER BY id LIMIT 1", new String[]{AssistantMessage.STATE_WAITING})) {
             return c.moveToFirst() ? readMessage(c) : null;
         }
@@ -210,7 +213,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return null;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide FROM messages WHERE id = ?",
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide, job FROM messages WHERE id = ?",
             new String[]{String.valueOf(messageId)})) {
             return c.moveToFirst() ? readMessage(c) : null;
         }
@@ -339,6 +342,16 @@ public final class AssistantChatStore implements Conversation.Store {
         return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
     }
 
+    /** Sets what an answer did in the Assistant's terminal, as JSON ({@link AssistantJob}); null clears it. */
+    public synchronized boolean setJob(long messageId, @Nullable String jobJson) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        ContentValues values = new ContentValues();
+        if (jobJson == null || jobJson.isEmpty()) values.putNull("job");
+        else values.put("job", jobJson);
+        return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
+    }
+
     /**
      * Adds a column to messages unless it is there: a store an older build opened after a newer
      * one has its version put back while keeping the newer columns.
@@ -395,6 +408,6 @@ public final class AssistantChatStore implements Conversation.Store {
             c.isNull(7) ? null : c.getLong(7), c.isNull(8) ? null : c.getLong(8),
             c.isNull(9) ? null : c.getInt(9), c.isNull(10) ? null : c.getString(10),
             c.isNull(11) ? null : c.getLong(11), c.isNull(12) ? null : c.getString(12), c.isNull(13) ? null : c.getString(13),
-            c.isNull(14) ? null : c.getString(14));
+            c.isNull(14) ? null : c.getString(14), c.isNull(15) ? null : c.getString(15));
     }
 }

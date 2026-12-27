@@ -121,6 +121,19 @@ public final class AssistantMessage {
                             @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
                             @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
                             @Nullable String moodTag, @Nullable String guide) {
+        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
+            thinkingMs, card, moodTag, guide, null);
+    }
+
+    /** What this answer did in the Assistant's terminal, as stored JSON ({@link AssistantJob#fromJson}); null for nothing. */
+    @Nullable public final String job;
+
+    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
+                            @NonNull String state, @Nullable String errorCode, long createdMs,
+                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
+                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
+                            @Nullable String moodTag, @Nullable String guide, @Nullable String job) {
+        this.job = job;
         this.guide = guide;
         this.moodTag = moodTag;
         this.card = card;
@@ -142,7 +155,7 @@ public final class AssistantMessage {
     @NonNull
     AssistantMessage withGuide(@Nullable String guide) {
         return new AssistantMessage(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs,
-            outputTokens, thinking, thinkingMs, card, moodTag, guide);
+            outputTokens, thinking, thinkingMs, card, moodTag, guide, job);
     }
 
     public boolean isUser() {

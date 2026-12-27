@@ -82,6 +82,11 @@ final class Conversation {
         @Nullable String liveText(long messageId);
 
         @NonNull AssistantEngine.AnswerPhase answerPhase();
+
+        /** What the answer being written has done in the Assistant's terminal; null when it is not that one. */
+        @Nullable default AssistantJob liveJob(long messageId) {
+            return null;
+        }
     }
 
 
