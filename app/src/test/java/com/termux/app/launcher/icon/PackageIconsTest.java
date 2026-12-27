@@ -5,13 +5,19 @@ import static org.junit.Assert.assertSame;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
+
+import com.termux.app.launcher.data.LauncherAppDataProvider;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -40,6 +46,32 @@ public class PackageIconsTest {
         install(Color.BLUE, 2L);
 
         assertEquals(Color.BLUE, icons.read(context, PKG, 24).getBitmap().getPixel(12, 12));
+    }
+
+    /** The icon a notification shows is the one the drawer shows for its app, and follows it when that changes. */
+    @Test public void theIconIsTheDrawersOwn() {
+        LauncherAppDataProvider.resetForTest();
+        install(Color.RED, 1L);
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        ResolveInfo resolve = new ResolveInfo();
+        resolve.nonLocalizedLabel = "Notifies";
+        resolve.activityInfo = new ActivityInfo();
+        resolve.activityInfo.packageName = PKG;
+        resolve.activityInfo.name = PKG + ".Main";
+        resolve.activityInfo.applicationInfo = new ApplicationInfo();
+        resolve.activityInfo.applicationInfo.packageName = PKG;
+        shadowOf(context.getPackageManager()).addResolveInfoForIntent(launcher, resolve);
+        shadowOf(context.getPackageManager()).addActivityIcon(new ComponentName(PKG, PKG + ".Main"), new ColorDrawable(Color.GREEN));
+        LauncherAppDataProvider apps = LauncherAppDataProvider.getInstance(context);
+        apps.getAllAppsBlocking();
+        PackageIcons icons = new PackageIcons(1 << 20);
+
+        assertEquals(Color.GREEN, icons.read(context, PKG, 24).getBitmap().getPixel(12, 12));
+
+        apps.icons().setMonochrome(true);
+        apps.icons().invalidateAll();
+        int grey = icons.read(context, PKG, 24).getBitmap().getPixel(12, 12);
+        assertEquals("grey as the drawer's", Color.red(grey), Color.green(grey));
     }
 
     private void install(int color, long updated) {

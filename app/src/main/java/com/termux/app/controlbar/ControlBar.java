@@ -1768,9 +1768,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.art.set(new DockFeed.Art(artSource, catalogue == null ? null : catalogue::whenLoaded));
     }
 
-    /** The launcher's icon artwork changed (an icon pack, an app updated): App buttons read theirs again. */
+    /** The launcher's icon artwork changed (an icon pack, an app updated): App buttons and the Notifications item read theirs again. */
     public void refreshButtonIcons() {
         mFeed.each(ControlBarView::refreshButtonArt);
+        if (mNotesFeed != null) mNotesFeed.refresh(mView.notesIconPx());
     }
 
     /**

@@ -30,6 +30,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.icon.PackageIcons;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
@@ -459,11 +460,7 @@ public class MediaWidgetView extends BuiltinWidgetView {
         Bitmap bitmap = has ? current.art : null;
         Drawable icon = null;
         if (resuming) {
-            try {
-                icon = getContext().getPackageManager().getApplicationIcon(resume.packageName);
-            } catch (PackageManager.NameNotFoundException e) {
-                icon = null;
-            }
+            icon = PackageIcons.artwork(getContext(), resume.packageName);
         }
         if (art != null) {
             if (resuming) {

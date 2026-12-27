@@ -115,5 +115,6 @@ public class MediaWidgetIconTest {
         IntentFilter launcher = new IntentFilter(Intent.ACTION_MAIN);
         launcher.addCategory(Intent.CATEGORY_LAUNCHER);
         packages.addIntentFilterForActivity(main, launcher);
+        packages.addActivityIcon(main, new ColorDrawable(color));
     }
 }
