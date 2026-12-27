@@ -4,7 +4,7 @@
     <string name="trmx_edition_card_line_nix">Derselbe Launcher, mit den Paketen von Termux statt Nix. Sie wird neben dieser installiert, du kannst sie also vor dem Wechsel ausprobieren.</string>
     <string name="trmx_edition_card_line_vaj">Derselbe Launcher, mit den Paketen von Termux. Sie wird neben dieser installiert, du kannst sie also vor dem Wechsel ausprobieren.</string>
     <string name="trmx_edition_card_retires_nix">Die Nix-Edition endet mit Version 2.0 und bekommt danach keine Updates mehr.</string>
-    <string name="trmx_edition_card_retires_vaj">Die VAJ-Edition endet mit Version 2.0. Ihre Pakete bekommen keine Sicherheitsupdates mehr.</string>
+    <string name="trmx_edition_card_retires_vaj">Die VAJ-Edition endet mit Version 2.0 und bekommt danach keine Updates mehr.</string>
     <string name="trmx_edition_card_dismiss">Schließen</string>
     <string name="trmx_edition_card_open">Trmx ausprobieren</string>
 </resources>

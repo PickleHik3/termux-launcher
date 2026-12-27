@@ -39,6 +39,7 @@ Display, X11 Display, Leader, wakelock, Shizuku, terl.conf, and every command, f
 | clipboard | área de transferência | presse-papiers | буфер обмена | portapapeles | Zwischenablage |
 | desktop | desktop | bureau | рабочий стол | escritorio | Desktop |
 | display (Linux) | display | affichage; the place is Display | дисплей | pantalla de Linux; the place is Display | Display |
+| edition (Nix, Trmx) | edição | édition | редакция; версия is a version number | edición | Edition |
 | Edit mode | modo de edição | mode d’édition | режим правки | modo de edición | Bearbeitungsmodus |
 | glass | vidro | verre | стекло | cristal | Glas |
 | glance | resumo | aperçu | сводка | resumen | Überblick |
