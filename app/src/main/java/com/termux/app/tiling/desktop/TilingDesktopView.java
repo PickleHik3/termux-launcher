@@ -3650,15 +3650,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Nullable private Page mOffFloor;
 
     /**
-     * Shell pane {@code id} of page {@code level} switches off and then closes: true when a pane beside
+     * Shell pane {@code id} of page {@code level} switches off and then closes: its frame stays black for
+     * as long as it is seen without its terminal ({@link PaneFrame#drawOffScreen}). True when a pane beside
      * it in its window takes its room in one slide ({@link #armSplitSlide}), its frame going with it and
-     * carrying the line it is down to ({@link PaneFrame#drawOffLine}).
+     * carrying the line it is down to; the others play to the end where they stand.
      */
     boolean carriesOffLine(int level, long id) {
         Page page = mPages.get(level);
-        PaneFrame frame = page == null || page.mFullScreen || !page.isShown() || !panesSlide() ? null
-            : page.mFrames.get(id);
-        if (frame == null || !page.sharesWindow(id)) return false;
+        PaneFrame frame = page == null ? null : page.mFrames.get(id);
+        if (frame == null) return false;
+        frame.mSwitchedOff = true;
+        if (page.mFullScreen || !page.isShown() || !panesSlide() || !page.sharesWindow(id)) return false;
         frame.mOffLine = 1f;
         return true;
     }
@@ -6463,7 +6465,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         protected void dispatchDraw(Canvas canvas) {
             drawGrownGround(canvas);
-            drawOffLine(canvas);
+            drawOffScreen(canvas);
             drawUnderDockLine(canvas);
             if (mContentShifted || topBarOnItsWay() || mShaped != null) {
                 int saved = canvas.save();
@@ -6853,7 +6855,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mGround == GROUND_LINUX) mDragGround.setColor(grownGroundColour());
         }
 
-        /** How bright the line of a pane that switched off still is, 0 for a pane that did not. */
+        /** Its terminal switched off as its pane closed: its screen is black for as long as the frame shows. */
+        private boolean mSwitchedOff;
+        /** How bright the line on that screen still is. */
         private float mOffLine;
         @Nullable private Paint mOffLinePaint;
         /** Half the line's thickness, soft edge and all, as {@link com.termux.app.terminal.PaneRetroEffect} draws it. */
@@ -6870,11 +6874,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * The line a terminal's picture was down to as its pane closed, in the middle of the room it
-         * had: the terminal goes as the slide starts, and its frame takes the line with it.
+         * The black screen of a terminal that switched off as its pane closed, and the line its picture was
+         * down to in the middle of it: the terminal goes as the slide starts, and its frame takes them with it.
          */
-        private void drawOffLine(@NonNull Canvas canvas) {
-            if (!mLeaving || mOffLine <= 0f || terminal() != null) return;
+        private void drawOffScreen(@NonNull Canvas canvas) {
+            if (!mLeaving || !mSwitchedOff || terminal() != null) return;
+            int screen = canvas.save();
+            canvas.clipRect(getPaddingLeft(), roomTopPx(), shownWidth() - getPaddingRight(),
+                shownHeight() - roomBottomPx());
+            canvas.drawColor(Color.BLACK);
+            canvas.restoreToCount(screen);
+            if (mOffLine <= 0f) return;
             if (mOffLinePaint == null) {
                 float half = OFF_LINE_DP * mDensity;
                 mOffLinePaint = new Paint();
@@ -6892,6 +6902,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Its pane is shown again after {@link #leaveBeside}. */
         void stay() {
             mLeaving = false;
+            mSwitchedOff = false;
             mOffLine = 0f;
             tellReaders();
         }
