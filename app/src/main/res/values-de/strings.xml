@@ -801,8 +801,14 @@
     <string name="app_drawer_category_unfinished_body">Das Sortieren wurde vor dem Ende abgebrochen.</string>
     <string name="app_drawer_category_unfinished_dismiss">Schließen</string>
     <string name="app_drawer_category_ai_title">KI-Kategorie hinzufügen?</string>
-    <string name="app_drawer_category_ai_add">Hinzufügen</string>
-    <string name="app_drawer_category_ai_decline">Nein danke</string>
+    <string name="app_drawer_category_offer_add">Hinzufügen</string>
+    <string name="app_drawer_category_offer_decline">Nein danke</string>
+    <string name="app_drawer_category_add_title">%1$s hinzufügen?</string>
+    <string name="app_drawer_category_add_two_title">%1$s und %2$s hinzufügen?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d App passt in eine neue Kategorie</item>
+        <item quantity="other">%1$d Apps passen in neue Kategorien</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Hol dir Kategorien, die zu deinen Apps passen</string>
     <string name="app_drawer_category_suggest_notice_hint">Tippe, um Vorschläge zu sehen</string>
     <string name="app_drawer_category_suggest_title">Kategorien vorschlagen</string>
@@ -860,6 +866,8 @@
     <string name="app_drawer_category_productivity">Arbeit &amp; Schule</string>
     <string name="app_drawer_category_ai">KI</string>
     <string name="app_drawer_category_utilities">Dienstprogramme</string>
+    <string name="app_drawer_category_devices_home">Geräte &amp; Zuhause</string>
+    <string name="app_drawer_category_personalisation">Personalisierung</string>
     <string name="app_drawer_category_games">Spiele</string>
     <string name="app_drawer_category_entertainment">Medien &amp; Unterhaltung</string>
     <string name="app_drawer_category_shopping_food">Einkaufen &amp; Essen</string>

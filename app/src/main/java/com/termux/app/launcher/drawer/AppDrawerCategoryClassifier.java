@@ -30,8 +30,9 @@ import java.util.function.Supplier;
  * only hints, Productivity as declared, then OTHER. Everything is offline and package-level.
  *
  * <p>Only the categories the phone's {@link AppDrawerCategoryList} holds are ever answered: a stage
- * that names a category the list does not have (a deleted built-in, a default not yet adopted)
- * has no opinion, and the next stage decides.
+ * that names a newer default the list does not have answers where those apps were before
+ * ({@link AppDrawerCategoryList#place}); one that names any other missing category has no opinion,
+ * and the next stage decides.
  */
 public final class AppDrawerCategoryClassifier {
     public static final long RECENT_WINDOW_MS = 30L * 24L * 60L * 60L * 1000L;
@@ -219,8 +220,6 @@ public final class AppDrawerCategoryClassifier {
                 Source.LINUX_APP, 1f);
         AppDrawerCategory listed = curated.categoryForPackage(packageName);
         AppDrawerCategory known = named(list, listed);
-        // Where AI apps were before they had a category, and where the sorting prompt still puts them.
-        if (known == null && AppDrawerCategory.AI.equals(listed)) known = named(list, AppDrawerCategory.PRODUCTIVITY);
         if (known != null) return new AppDrawerCategoryAssignment(known, Source.CURATED, 1f);
         // Known to belong in a category this phone deleted: what follows is second best, a guess.
         boolean homeless = listed != null;
@@ -247,17 +246,15 @@ public final class AppDrawerCategoryClassifier {
         return new AppDrawerCategoryAssignment(AppDrawerCategory.OTHER, Source.DEFAULT, 0f);
     }
 
-    /**
-     * The category as {@code list} names it (a renamed built-in carries its title), or null when the
-     * list does not have it: the stage that named it then has no opinion.
-     */
+    /** {@link AppDrawerCategoryList#place}: null when the stage that named it has no opinion. */
     @Nullable
     private static AppDrawerCategory named(@NonNull AppDrawerCategoryList list,
                                            @Nullable AppDrawerCategory category) {
-        return category == null ? null : list.fromSlug(category.slug);
+        return list.place(category);
     }
 
     /** Kept for direct taxonomy queries; the roleless, override-aware single-entry answer. */
+    @androidx.annotation.VisibleForTesting
     @NonNull
     public AppDrawerCategory taxonomy(@NonNull LauncherAppEntry entry, int sdkInt) {
         return assign(entry, sdkInt, Collections.emptyMap()).category;

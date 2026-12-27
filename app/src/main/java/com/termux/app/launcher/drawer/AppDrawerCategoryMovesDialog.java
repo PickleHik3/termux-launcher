@@ -99,7 +99,27 @@ public final class AppDrawerCategoryMovesDialog {
         for (int i = 0; i < rows.getCount(); i++)
             if (rows.isEnabled(i)) view.setItemChecked(i, ticked[rows.moveAt(i)]);
         offerMove(dialog, ticked);
+        keepButtonsWhole(dialog);
         return dialog;
+    }
+
+    /**
+     * A long list leaves stacked buttons (long words, large text) a strip that hides the last one:
+     * the list gives back what the buttons are short. Call after {@code show}.
+     */
+    static void keepButtonsWhole(@NonNull AlertDialog dialog) {
+        ListView list = dialog.getListView();
+        Button last = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+        if (list == null || last == null) return;
+        // The buttons sit in a bar inside a panel that scrolls when it is given less than the bar.
+        View bar = (View) last.getParent();
+        View panel = (View) bar.getParent();
+        panel.post(() -> {
+            int missing = bar.getHeight() - panel.getHeight();
+            if (missing <= 0 || list.getHeight() <= missing) return;
+            list.getLayoutParams().height = list.getHeight() - missing;
+            list.requestLayout();
+        });
     }
 
     /** Move is there to press once something is ticked: every move may be a doubtful one. */

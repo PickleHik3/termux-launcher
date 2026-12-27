@@ -227,6 +227,10 @@ final class CategorySuggestDialogs {
         Map<String, String> labelBySlug = new HashMap<>();
         Resources resources = context.getResources();
         for (AppDrawerCategory category : list.all()) labelBySlug.put(category.slug, category.label(resources));
+        for (String slug : list.pending()) {
+            AppDrawerCategory pending = AppDrawerCategory.builtInFromSlug(slug);
+            if (pending != null) labelBySlug.put(slug, pending.label(resources));
+        }
         String language = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH);
         return new Snapshot(list, appsBySlug, labelBySlug, LauncherCategorySuggestions.prompt(list, appsBySlug, labelBySlug,
             language.isEmpty() ? "English" : language));
@@ -440,7 +444,7 @@ final class CategorySuggestDialogs {
     }
 
     /**
-     * One tick per change, all ticked; the defaults this phone has not taken yet (the AI category)
+     * One tick per change, all ticked; the defaults this phone has not taken yet
      * come first. Accepting writes the new list, then asks the model where the apps go now.
      */
     static void showReview(@NonNull AppDrawerCategoryList list, @NonNull List<Change> suggested) {

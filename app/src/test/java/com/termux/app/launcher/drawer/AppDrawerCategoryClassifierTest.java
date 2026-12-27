@@ -370,6 +370,36 @@ public class AppDrawerCategoryClassifierTest {
             Collections.singletonMap("com.android.chrome", AppDrawerCategory.PRODUCTIVITY))));
     }
 
+    @Test public void theRulesSendGearAndTheLookOfThePhoneToTheirOwnCategories() {
+        assertName("Sony Headphones", AppDrawerCategory.DEVICES_HOME, Source.NAME);
+        assertName("TV Remote", AppDrawerCategory.DEVICES_HOME, Source.NAME);
+        assertName("Zeta Launcher", AppDrawerCategory.PERSONALISATION, Source.NAME);
+        assertName("Zeta Keyboard", AppDrawerCategory.PERSONALISATION, Source.NAME);
+        assertName("Remote Desktop", AppDrawerCategory.UTILITIES, Source.NAME);
+    }
+
+    /** Known-apps rows, declared roles and telling names alike, on a phone that has not taken them. */
+    @Test public void untilThePhoneTakesThemTheNewCategoriesAppsStayInUtilities() throws Exception {
+        AppDrawerCategoryList before = AppDrawerCategoryList.defaults()
+            .without("devices_home").without("personalisation");
+        AppDrawerCategoryClassifier classifier = new AppDrawerCategoryClassifier(
+            AppDrawerCuratedCategoryMap.parse(new StringReader(
+                "# schema=3\ncom.example.listed,devices_home\n")), null, () -> before);
+        Map<String, AppDrawerCategory> roles =
+            Collections.singletonMap("com.example.role", AppDrawerCategory.PERSONALISATION);
+
+        for (LauncherAppEntry entry : Arrays.asList(
+            app("com.example.listed", "Listed", ApplicationInfo.CATEGORY_UNDEFINED, 0),
+            app("com.example.role", "Role", ApplicationInfo.CATEGORY_UNDEFINED, 0),
+            app("com.example.name", "Zeta Launcher", ApplicationInfo.CATEGORY_UNDEFINED, 0),
+            // Two words that were both Utilities words still agree.
+            app("com.example.both", "Keyboard Battery", ApplicationInfo.CATEGORY_UNDEFINED, 0))) {
+            AppDrawerCategoryAssignment answer = classifier.assign(entry, 28, roles);
+            assertEquals(entry.label, AppDrawerCategory.UTILITIES, answer.category);
+            assertTrue(entry.label, LauncherCategoryPendingApps.placedConfidently(answer));
+        }
+    }
+
     @Test public void anAppPutInACategoryTheUserMadeIsShownThereUnderItsName() {
         AppDrawerCategoryList list = AppDrawerCategoryList.defaults()
             .withCategory("Audio", null, null).list;

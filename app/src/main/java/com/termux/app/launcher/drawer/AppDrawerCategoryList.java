@@ -60,8 +60,9 @@ public final class AppDrawerCategoryList {
         for (AppDrawerCategory category : stored) {
             if (category == null || !seen.add(category.slug)) continue;
             AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(category.slug);
-            // A stored slug that is a built-in's is that built-in, whatever the store said of it.
-            list.add(builtIn == null ? category : builtIn.titled(category.title));
+            // A stored built-in is this build's. A category the person made under a slug a later
+            // built-in took stays theirs ({@code LauncherCategoryListStore.decode} tells them apart).
+            list.add(builtIn == null || !category.isBuiltIn() ? category : builtIn.titled(category.title));
         }
         List<String> pendingOut = new ArrayList<>();
         List<String> removedOut = new ArrayList<>();
@@ -144,6 +145,46 @@ public final class AppDrawerCategoryList {
         return category != null && categories.contains(category);
     }
 
+    /**
+     * Where this list puts an app that the built-in rules, the known-apps list or a model file under
+     * {@code category}: that category as this list names it, or, for a built-in the phone does not
+     * have (not taken yet, turned down, deleted), the one that held its apps before. Null when it has
+     * neither. A category the person made under a built-in's slug is theirs, not the built-in.
+     */
+    @Nullable
+    public AppDrawerCategory place(@Nullable AppDrawerCategory category) {
+        if (category == null) return null;
+        AppDrawerCategory here = fromSlug(category.slug);
+        if (here != null && (here.isBuiltIn() || !category.isBuiltIn())) return here;
+        AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(category.slug);
+        return builtIn == null || builtIn.standIn == null ? null : fromSlug(builtIn.standIn.slug);
+    }
+
+    /** True when this list holds the built-in itself, under its shipped name or the person's. */
+    public boolean has(@NonNull AppDrawerCategory builtIn) {
+        AppDrawerCategory here = fromSlug(builtIn.slug);
+        return here != null && here.isBuiltIn();
+    }
+
+    /**
+     * For a name that is a built-in this list does not have: where its apps go instead. Null for
+     * any other name.
+     */
+    @Nullable
+    public AppDrawerCategory standInFor(@NonNull String name) {
+        String words = slugFor(name);
+        String shown = SHOWN_LABEL_SLUGS.get(words);
+        AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(shown == null ? words : shown);
+        return builtIn == null || builtIn.standIn == null || has(builtIn) ? null : place(builtIn);
+    }
+
+    /** True when {@code name} means, in English, a built-in this phone is still to be offered. */
+    public boolean pendingNamed(@NonNull String name) {
+        String words = slugFor(name);
+        String shown = SHOWN_LABEL_SLUGS.get(words);
+        return pending.contains(shown == null ? words : shown);
+    }
+
     /** The category with exactly this slug, as this list names it, or null. */
     @Nullable
     public AppDrawerCategory fromSlug(@Nullable String slug) {
@@ -168,6 +209,7 @@ public final class AppDrawerCategoryList {
         shown.put("photo_creativity", "photo_video");
         shown.put("travel_local", "travel");
         shown.put("news_reading", "information_reading");
+        shown.put("personalization", "personalisation");
         SHOWN_LABEL_SLUGS = java.util.Collections.unmodifiableMap(shown);
     }
 

@@ -77,8 +77,9 @@ final class AppDrawerCategoryNames {
         whole(AppDrawerCategory.SOCIAL, "phone", "messages", "messaging", "message", "contacts", "people",
             "téléphone", "telefone", "teléfono", "telefon", "телефон", "mensagens", "mensajes", "nachrichten",
             "сообщения", "contatos", "contactos", "kontakte", "контакты", "الهاتف", "الرسائل", "جهات الاتصال");
+        whole(AppDrawerCategory.PERSONALISATION, "themes");
         whole(AppDrawerCategory.UTILITIES, "settings", "files", "file", "internet", "recorder", "store",
-            "market", "themes", "tips", "security", "tools", "assistant", "downloads",
+            "market", "tips", "security", "tools", "assistant", "downloads",
             "paramètres", "configurações", "ajustes", "einstellungen", "настройки", "الإعدادات",
             "fichiers", "arquivos", "archivos", "dateien", "файлы", "الملفات", "загрузки");
         whole(AppDrawerCategory.PHOTO_VIDEO, "photos", "photo", "album", "albums", "fotos", "фото", "الصور");
@@ -94,9 +95,6 @@ final class AppDrawerCategoryNames {
             // reaching and guarding the phone
             "vpn", "proxy", "wireguard", "firewall", "antivirus", "password", "passwords", "authenticator",
             "2fa", "otp", "totp", "browser", "dns", "adblock", "ad blocker", "app lock", "applock",
-            // the look of the phone
-            "launcher", "keyboard", "wallpaper", "wallpapers", "theme", "themes", "icon pack", "icons pack",
-            "widget", "widgets", "ringtone", "ringtones", "lock screen", "lockscreen",
             // small tools
             "calculator", "clock", "alarm", "stopwatch", "timer", "weather", "forecast", "flashlight", "torch",
             "battery", "wifi", "wi fi", "bluetooth", "nfc", "usb", "cleaner", "converter", "qr", "barcode",
@@ -104,20 +102,31 @@ final class AppDrawerCategoryNames {
             "app manager", "package manager", "app store", "apk", "installer", "uninstaller", "backup",
             "voice recorder", "sound recorder", "screen recorder", "call recorder", "audio recorder",
             "speed test", "speedtest", "device info", "cpu", "root", "adb", "shizuku", "terminal", "ssh", "ftp",
-            "remote control", "remote desktop", "remote", "smart home", "home assistant", "downloader",
+            "remote desktop", "downloader",
             "download manager", "translate", "translator", "clipboard", "screenshot", "notification",
             "notifications", "mirroring", "screen mirroring", "photo recovery", "photo recover", "data recovery",
-            "file recovery", "video recovery", "photo vault", "video downloader", "terminal emulator", "icons",
-            "wallpaper engine", "openvpn", "v2ray", "shadowsocks", "kwgt", "klwp", "gps test",
+            "file recovery", "video recovery", "photo vault", "video downloader", "terminal emulator",
+            "openvpn", "v2ray", "shadowsocks", "gps test",
             // the same in the app's other languages
             "calculadora", "calculatrice", "rechner", "калькулятор", "الحاسبة", "relógio", "horloge", "reloj", "uhr",
-            "часы", "الساعة", "clima", "météo", "tiempo", "wetter", "погода", "الطقس", "teclado", "clavier",
-            "tastatur", "клавиатура", "navegador", "navigateur", "браузер", "lanterna", "linterna", "фонарик",
-            "taschenlampe", "gravador", "grabadora", "dictaphone", "диктофон", "обои", "будильник", "переводчик");
+            "часы", "الساعة", "clima", "météo", "tiempo", "wetter", "погода", "الطقس", "navegador", "navigateur", "браузер", "lanterna", "linterna", "фонарик",
+            "taschenlampe", "gravador", "grabadora", "dictaphone", "диктофон", "будильник", "переводчик");
         hint(AppDrawerCategory.UTILITIES, "screen", "wi", "scanner", "lock", "vault", "security", "privacy",
             "cast", "tool", "tools", "toolbox", "network", "monitor", "manager", "module", "plugin", "sticker",
             "stickers", "server", "device", "control", "controller", "recovery", "recover", "search", "tunnel",
             "clean", "shield", "droid", "recorder", "files", "file", "phone", "find", "settings");
+
+        telling(AppDrawerCategory.PERSONALISATION, "launcher", "keyboard", "wallpaper", "wallpapers",
+            "wallpaper engine", "theme", "themes", "icons", "icon pack", "icons pack", "widget", "widgets", "kwgt",
+            "klwp", "ringtone", "ringtones", "lock screen", "lockscreen",
+            "teclado", "clavier", "tastatur", "клавиатура", "обои");
+
+        telling(AppDrawerCategory.DEVICES_HOME, "headphones", "earbuds", "headset", "smartwatch", "smart watch",
+            "watch face", "watch faces", "wear os", "smart home", "home assistant", "remote control", "remote",
+            "smart tv", "printer", "print service", "dashcam", "dash cam", "android auto",
+            "auriculares", "écouteurs", "kopfhörer", "наушники", "impressora", "imprimante", "impresora",
+            "drucker", "принтер");
+        hint(AppDrawerCategory.DEVICES_HOME, "buds");
 
         telling(AppDrawerCategory.SOCIAL, "messenger", "sms", "dialer", "dating", "caller id", "video call",
             "video calls", "video chat", "live chat", "mastodon", "fediverse", "lemmy", "xmpp", "caller", "мессенджер");
@@ -194,8 +203,8 @@ final class AppDrawerCategoryNames {
     @Nullable
     static Answer read(@NonNull String label, @NonNull String packageName, @NonNull AppDrawerCategoryList list) {
         List<String> words = words(label);
-        AppDrawerCategory whole = WHOLE_LABELS.get(String.join(" ", words));
-        if (whole != null && list.contains(whole)) return new Answer(whole, true, 1f);
+        AppDrawerCategory whole = list.place(WHOLE_LABELS.get(String.join(" ", words)));
+        if (whole != null) return new Answer(whole, true, 1f);
 
         Map<AppDrawerCategory, Score> scores = new LinkedHashMap<>();
         score(words, 1f, true, list, scores);
@@ -231,9 +240,11 @@ final class AppDrawerCategoryNames {
             if (word == null) word = WORDS.get(words.get(i));
             if (word == null && label) word = byEnding(words.get(i));
             i = end;
-            if (word == null || !list.contains(word.category)) continue;
-            Score score = scores.get(word.category);
-            if (score == null) scores.put(word.category, score = new Score());
+            // Words of a category the phone lacks count for the one that holds its apps.
+            AppDrawerCategory category = word == null ? null : list.place(word.category);
+            if (category == null) continue;
+            Score score = scores.get(category);
+            if (score == null) scores.put(category, score = new Score());
             score.points += share * (word.telling ? TELLING : HINT);
             if (label && word.telling) score.toldAt = i;
         }

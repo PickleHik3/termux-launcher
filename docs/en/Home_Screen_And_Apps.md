@@ -106,7 +106,13 @@ you. **Sort apps into categories** is for the rest, and offers these ways:
 
 **Re-sort apps** shows when it last ran and how many new apps wait to be sorted.
 
-A row above the categories says when a model has better places for your apps: after you delete a
+Browsers, file managers, VPNs and other tools are in **Utilities**. **Devices & Home** holds headphone,
+watch, smart home, TV remote, printer and car apps, and **Personalisation** holds launchers, icon
+packs, wallpapers, widgets, themes and keyboards. If your drawer was set up before a category
+arrived, the row above the categories offers it, showing each app with where it is and where it
+would go. Apps you placed by hand stay where you put them.
+
+A row above the categories also says when a model has better places for your apps: after you delete a
 category, fill one, or keep suggested categories. Tap **Review** to see each app with where it is
 and where it would go, untick any you want to keep, and tap **Move**. Moves that look wrong come first,
 under **Check these**, and only happen if you tick them. The row stays until you answer it. If a sort didn't finish, the row offers **Try again**.
