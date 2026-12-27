@@ -17,11 +17,11 @@ public class DotWaterTest {
     @Before
     public void setUp() {
         float cell = 7f * D;
-        down.set(W / 2, 168 * D, cell, DotSheet.bendPx(cell, D));
-        up.set(W / 2, 110 * D, cell / 2, down.bend);
+        down.set(W / 2, 168 * D, cell);
+        up.set(W / 2, 110 * D, cell / 2);
         window.set(14 * D, 66 * D, W - 28 * D, 198 * D, 20 * D);
-        corner.set(W - 72 * D, 118 * D, 2.55f * D, 0f);
-        water = new DotWater(DotSheet.build(W, H, down, up), W, H, window.length(), D);
+        corner.set(W - 72 * D, 118 * D, 2.55f * D);
+        water = new DotWater(DotSheet.build(W, H, down, up, true), W, H, window.length(), D);
         water.setPlaces(down, window, corner);
         water.settle(false);
     }
@@ -70,6 +70,70 @@ public class DotWaterTest {
                 seen[s] = Math.hypot(water.x[i] - at[0], water.y[i] - at[1]) < 3.2f * D;
             }
             assertTrue("a gap at " + s + " of " + seen.length, seen[s]);
+        }
+    }
+
+    /** The keyboard goes: the sheet is twice as wide, and the outline's dots may belong off the page now. */
+    private void keyboardGoesDown() {
+        water.setPlaces(down, window, corner);
+        water.follow();
+    }
+
+    private void openOverTheKeyboard() {
+        WindowShape low = new WindowShape();
+        low.set(window.x, window.y, window.w, 96 * D, window.r);
+        water.setPlaces(up, low, corner);
+        water.follow();
+        water.begin(true);
+    }
+
+    /** Runs to the end; the longest way a dot that stood on the page went in one step, dp. */
+    private float farthestOnThePage() {
+        float most = 0f;
+        while (water.moving()) {
+            float[] x = water.x.clone(), y = water.y.clone();
+            water.step();
+            for (int i = 0; i < water.count; i++) {
+                if (x[i] < 0f || y[i] < 0f || x[i] > W || y[i] > H) continue;
+                most = Math.max(most, (float) Math.hypot(water.x[i] - x[i], water.y[i] - y[i]) / D);
+            }
+        }
+        return most;
+    }
+
+    @Test
+    public void theOutlineFlowsBackAfterTheKeyboardWentDownUnderIt() {
+        openOverTheKeyboard();
+        run();
+        keyboardGoesDown();
+        water.begin(false);
+        float most = farthestOnThePage();
+        assertTrue("a dot jumped " + most, most < 20f);
+    }
+
+    @Test
+    public void theOutlineFormsWithoutAJumpWhenTheKeyboardGoesDownMeanwhile() {
+        openOverTheKeyboard();
+        for (int i = 0; i < 40; i++) water.step();
+        keyboardGoesDown();
+        float most = farthestOnThePage();
+        assertTrue("a dot jumped " + most, most < 20f);
+    }
+
+    @Test
+    public void aWindowOpenedAgainWhileItClosesDoesNotJump() {
+        openOverTheKeyboard();
+        run();
+        keyboardGoesDown();
+        water.begin(false);
+        for (int i = 0; i < 60; i++) water.step();
+        float[] x = water.x.clone(), y = water.y.clone();
+        water.begin(true);
+        water.step();
+        for (int i = 0; i < water.count; i++) {
+            float way = (float) Math.hypot(water.x[i] - x[i], water.y[i] - y[i]) / D;
+            boolean seen = water.x[i] > 0f && water.y[i] > 0f && water.x[i] < W && water.y[i] < H;
+            assertTrue("dot " + i + " jumped " + way, !seen || way < 20f);
         }
     }
 

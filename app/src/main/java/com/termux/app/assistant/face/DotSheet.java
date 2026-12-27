@@ -1,88 +1,95 @@
 package com.termux.app.assistant.face;
 
 /**
- * Where every dot of the AI page stands. The page is one sheet of dots seen through a lens over the
- * face: even and close near it, wider apart with the distance. A dot is a point of the face's grid
- * carried on past the grid's edge, so the {@link BotRaster} cells are simply the dots in the middle.
+ * Where every dot of the AI page stands. The page is one flat sheet of dots in straight rows: every
+ * point of the face's grid near it, and with the distance fewer of them, every other one and then
+ * every fourth, the ones between fading away. A dot is a point of the face's grid carried on past the
+ * grid's edge, so the {@link BotRaster} cells are simply the dots in the middle.
  *
  * <p>A {@link Place} (the face's centre and its pitch) moves the whole sheet: every dot is a
- * straight sum of it, so a step between two places costs one multiply-add per axis and dot. The
+ * straight sum of it, so a step between two places costs one multiply-add per axis and dot. A small
+ * face draws the rows together, so there the far ones thin out once more ({@link #thinned}). The
  * set of dots is made once for a page and covers it at every place the page uses. Pure; pixels.
  */
 public final class DotSheet {
 
-    /** The dots stand evenly this many cells round the face's centre. */
-    static final float EVEN_CELLS = 13.7f;
-    /** Past the even part a dot's step grows by the pitch over this many dp for each dp. */
-    static final float BEND_DP = 210f;
-    /** The sheet is at its faintest this many cells past the even part. */
+    /** The dots are at their brightest this many cells round the face's centre. */
+    static final float NEAR_CELLS = 13.7f;
+    /** The sheet is at its faintest this many cells past that. */
     private static final float FAR_CELLS = 19.7f;
+    /** From here out every other dot fades, and is gone this many cells further. */
+    private static final float HALVES_FROM = 15f, HALVES_OVER = 11f;
+    /** No dot that goes there shows this far out. */
+    private static final int HALVED = (int) (HALVES_FROM + HALVES_OVER) + 2;
+    /** The same for every other one of those that are left, where the face is small. */
+    private static final float QUARTERS_FROM = 30f, QUARTERS_OVER = 22f;
+    /** The face's pitch, as a share of its largest, at which those are gone. */
+    private static final float THINNED_AT = .6f;
     /** The face's light reaches about this many cells. */
     private static final float LAMP_CELLS = 25f;
-    /** The steps of faintness the dots are drawn in, brightest first. */
-    static final int LEVELS = 8;
+    private static final float FAINTEST = .62f, BRIGHTEST = 1.7f;
+    /** The steps of faintness the dots are drawn in, brightest first; the last is nothing at all. */
+    static final int LEVELS = 16;
+    /** The steps in which a dot goes where the sheet thins out once more; 0 stays, the last goes wholly. */
+    static final int GOES = 5;
+    /** A run is the dots that look the same at every place. */
+    static final int RUNS = LEVELS * GOES;
     /** The pitch of a page with no room for a face, dp. */
     static final float FLAT_PITCH_DP = 15f;
 
-    /** Where the face stands and how close its dots are; {@link #bend} spreads the far ones. */
+    /** Where the face stands and how close its dots are. */
     public static final class Place {
-        public float cx, cy, cell, bend;
+        public float cx, cy, cell;
 
-        public void set(float cx, float cy, float cell, float bend) {
+        public void set(float cx, float cy, float cell) {
             this.cx = cx;
             this.cy = cy;
             this.cell = cell;
-            this.bend = bend;
         }
 
         public void set(Place o) {
-            set(o.cx, o.cy, o.cell, o.bend);
+            set(o.cx, o.cy, o.cell);
         }
 
         /** This place {@code t} of the way from {@code a} to {@code b}. */
         public void between(Place a, Place b, float t) {
             float u = 1f - t;
-            set(u * a.cx + t * b.cx, u * a.cy + t * b.cy, u * a.cell + t * b.cell, u * a.bend + t * b.bend);
+            set(u * a.cx + t * b.cx, u * a.cy + t * b.cy, u * a.cell + t * b.cell);
         }
 
         public boolean same(Place o) {
-            return cx == o.cx && cy == o.cy && cell == o.cell && bend == o.bend;
+            return cx == o.cx && cy == o.cy && cell == o.cell;
         }
     }
 
-    /** A run of dots: each dot's cells from the centre and how far the bend carries it. */
+    /** Some of the sheet's dots, each at so many cells from the centre. */
     static final class Dots {
         final int count;
-        /** Cells from the face's centre, and the same direction times the bend's reach. */
-        final float[] gx, gy, bx, by;
+        /** Cells from the face's centre. */
+        final float[] gx, gy;
         /** 0 near the face, 1 at the faintest. */
         final float[] far;
-        /** The dot's faintness step; the dots of a run stand in this order. */
-        final byte[] level;
-        /** The dot's {@link BotRaster} cell, -1 outside the grid. */
-        final short[] cell;
+        /** The dot's run: its faintness step times {@link #GOES} and the step in which it goes. */
+        final byte[] run;
 
         Dots(int count) {
             this.count = count;
             gx = new float[count];
             gy = new float[count];
-            bx = new float[count];
-            by = new float[count];
             far = new float[count];
-            level = new byte[count];
-            cell = new short[count];
+            run = new byte[count];
         }
 
         float x(int i, Place p) {
-            return p.cx + p.cell * gx[i] + p.bend * bx[i];
+            return p.cx + p.cell * gx[i];
         }
 
         float y(int i, Place p) {
-            return p.cy + p.cell * gy[i] + p.bend * by[i];
+            return p.cy + p.cell * gy[i];
         }
     }
 
-    /** The dots of the face's own grid, and every other dot of the page. */
+    /** The dots of the face's own grid, by {@link BotRaster} cell, and every other dot of the page, by run. */
     final Dots face;
     final Dots rest;
 
@@ -91,96 +98,95 @@ public final class DotSheet {
         this.rest = rest;
     }
 
-    /** The bend for a page whose face stands at {@code cellPx} with the keyboard down. */
-    static float bendPx(float cellPx, float density) {
-        return cellPx * cellPx / (BEND_DP * density);
-    }
-
     /**
      * The sheet of a page {@code width} by {@code height} px that shows its face at {@code down}
-     * or at {@code up}: every dot that stands on the page at either.
+     * or at {@code up}: every dot that stands on the page at either and shows there. A page with no
+     * face ({@code faced} false) has all its dots alike.
      */
-    static DotSheet build(float width, float height, Place down, Place up) {
-        int reach = (int) Math.ceil(Math.max(reachCells(width, height, down), reachCells(width, height, up)));
+    static DotSheet build(float width, float height, Place down, Place up, boolean faced) {
+        // By the time the face is this small the dots that go are gone: no more of them are needed.
+        Place gone = new Place();
+        gone.between(down, up, up.cell < THINNED_AT * down.cell ? (1f - THINNED_AT) * down.cell / (down.cell - up.cell) : 1f);
+        int left = -cells(down.cx, down, up.cx, up), right = cells(width - down.cx, down, width - up.cx, up);
+        int top = -cells(down.cy, down, up.cy, up), bottom = cells(height - down.cy, down, height - up.cy, up);
         Dots face = new Dots(BotRaster.CELLS);
-        int seen = 0;
-        int[] perLevel = new int[LEVELS + 1];
-        for (int j = -reach; j < reach; j++) {
-            for (int i = -reach; i < reach; i++) {
-                if (cellOf(i, j) >= 0 || !onPage(i + .5f, j + .5f, width, height, down, up)) continue;
-                perLevel[level(i + .5f, j + .5f) + 1]++;
-                seen++;
-            }
+        for (int c = 0; c < BotRaster.CELLS; c++) {
+            int i = c % BotRaster.COLS - BotRaster.COLS / 2, j = c / BotRaster.COLS - BotRaster.ROWS / 2;
+            put(face, c, i, j, faced ? run(i, j) : 0);
         }
-        Dots rest = new Dots(seen);
-        for (int l = 0; l < LEVELS; l++) perLevel[l + 1] += perLevel[l];
-        for (int j = -reach; j < reach; j++) {
-            for (int i = -reach; i < reach; i++) {
-                int cell = cellOf(i, j);
-                if (cell >= 0) {
-                    put(face, cell, i + .5f, j + .5f, cell);
-                } else if (onPage(i + .5f, j + .5f, width, height, down, up)) {
-                    put(rest, perLevel[level(i + .5f, j + .5f)]++, i + .5f, j + .5f, -1);
+        // Once to count each run's dots, once to put them in their places.
+        int[] ends = new int[RUNS + 1];
+        Dots rest = null;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int j = top; j < bottom; j++) {
+                for (int i = left; i < right; i++) {
+                    if (inFace(i, j) || faced && ((i | j) & 1) != 0 && i * i + j * j > HALVED * HALVED) continue;
+                    int run = faced ? run(i, j) : 0;
+                    if (!shows(i, j, run, width, height, down, up, gone)) continue;
+                    if (rest == null) ends[run + 1]++;
+                    else put(rest, ends[run]++, i, j, run);
                 }
             }
+            if (rest != null) break;
+            for (int k = 0; k < RUNS; k++) ends[k + 1] += ends[k];
+            rest = new Dots(ends[RUNS]);
         }
         return new DotSheet(face, rest);
     }
 
-    private static int cellOf(int i, int j) {
-        int col = i + BotRaster.COLS / 2, row = j + BotRaster.ROWS / 2;
-        return col < 0 || col >= BotRaster.COLS || row < 0 || row >= BotRaster.ROWS ? -1
-            : row * BotRaster.COLS + col;
+    private static boolean inFace(int i, int j) {
+        return i >= -BotRaster.COLS / 2 && i < BotRaster.COLS / 2 && j >= -BotRaster.ROWS / 2 && j < BotRaster.ROWS / 2;
     }
 
-    private static void put(Dots d, int at, float gx, float gy, int cell) {
-        float r = (float) Math.hypot(gx, gy);
-        float past = Math.max(0f, r - EVEN_CELLS);
-        d.gx[at] = gx;
-        d.gy[at] = gy;
-        d.bx[at] = gx / r * past * past;
-        d.by[at] = gy / r * past * past;
-        d.far[at] = Math.min(1f, past / FAR_CELLS);
-        d.level[at] = (byte) level(gx, gy);
-        d.cell[at] = (short) cell;
+    private static void put(Dots d, int at, int i, int j, int run) {
+        d.gx[at] = i + .5f;
+        d.gy[at] = j + .5f;
+        d.far[at] = (float) far(Math.hypot(i + .5, j + .5));
+        d.run[at] = (byte) run;
     }
 
-    /** The faintness step of the dot at these cells: its share of the way out, less the face's light. */
-    private static int level(float gx, float gy) {
-        double r = Math.hypot(gx, gy);
-        double far = Math.min(1, Math.max(0, r - EVEN_CELLS) / FAR_CELLS);
-        double lamp = Math.exp(-r * r / (LAMP_CELLS * LAMP_CELLS));
-        double shade = 1 - alphaShare(far, lamp);
-        return (int) Math.min(LEVELS - 1, Math.max(0, Math.round(shade * (LEVELS - 1))));
+    private static double far(double r) {
+        return Math.min(1, Math.max(0, r - NEAR_CELLS) / FAR_CELLS);
     }
 
-    /** The dot's alpha between the faintest (0) and the brightest (1) of the sheet. */
-    private static double alphaShare(double far, double lamp) {
-        double a = (1 - far) * (1 + .7 * lamp) + far * .62;
-        return (a - .62) / (1.7 - .62);
+    /** How the dot in column {@code i} and row {@code j} looks: fainter with the distance, but for the face's light. */
+    private static int run(int i, int j) {
+        double r = Math.hypot(i + .5, j + .5), far = far(r);
+        double a = (1 - far) * (1 + (BRIGHTEST - 1) * Math.exp(-r * r / (LAMP_CELLS * LAMP_CELLS))) + far * FAINTEST;
+        int goes = 0;
+        if (((i | j) & 1) != 0) a *= 1 - smooth((r - HALVES_FROM) / HALVES_OVER);
+        else if (((i | j) & 2) != 0) goes = (int) Math.round((GOES - 1) * smooth((r - QUARTERS_FROM) / QUARTERS_OVER));
+        int level = (int) Math.round((1 - a / BRIGHTEST) * (LEVELS - 1));
+        return Math.min(LEVELS - 1, Math.max(0, level)) * GOES + goes;
     }
 
-    /** The alpha of a level, as a multiple of the sheet's own. */
-    static float levelAlpha(int level) {
-        return .62f + (1.7f - .62f) * (1f - level / (float) (LEVELS - 1));
+    private static double smooth(double t) {
+        t = Math.min(1, Math.max(0, t));
+        return t * t * (3 - 2 * t);
     }
 
-    private static boolean onPage(float gx, float gy, float w, float h, Place a, Place b) {
-        return stands(gx, gy, w, h, a) || stands(gx, gy, w, h, b);
+    /** How far the sheet has thinned out once more for a face of this pitch: 0 at its largest, 1 wholly. */
+    static float thinned(float cell, float largest) {
+        return Math.min(1f, Math.max(0f, (1f - cell / largest) / (1f - THINNED_AT)));
     }
 
-    private static boolean stands(float gx, float gy, float w, float h, Place p) {
-        double r = Math.hypot(gx, gy), past = Math.max(0, r - EVEN_CELLS);
-        double k = p.cell + p.bend * past * past / r;
-        double x = p.cx + gx * k, y = p.cy + gy * k;
+    /** The alpha of a run, as a multiple of the sheet's own, with the sheet so far {@link #thinned}. */
+    static float alphaOf(int run, float thinned) {
+        return BRIGHTEST * (1f - run / GOES / (float) (LEVELS - 1)) * (1f - thinned * (run % GOES) / (GOES - 1));
+    }
+
+    private static boolean shows(int i, int j, int run, float w, float h, Place down, Place up, Place gone) {
+        if (run / GOES == LEVELS - 1) return false;
+        return stands(i, j, w, h, down) || stands(i, j, w, h, run % GOES == GOES - 1 ? gone : up);
+    }
+
+    private static boolean stands(int i, int j, float w, float h, Place p) {
+        float x = p.cx + (i + .5f) * p.cell, y = p.cy + (j + .5f) * p.cell;
         return x > -p.cell && x < w + p.cell && y > -p.cell && y < h + p.cell;
     }
 
-    /** How many cells out the page's farthest corner is. */
-    private static double reachCells(float w, float h, Place p) {
-        double d = Math.hypot(Math.max(p.cx, w - p.cx), Math.max(p.cy, h - p.cy));
-        double r = EVEN_CELLS;
-        while (p.cell * r + p.bend * (r - EVEN_CELLS) * (r - EVEN_CELLS) < d) r++;
-        return r + 1;
+    /** How many cells there are on one side of the face, at the place with more of them; 0 with none. */
+    private static int cells(float down, Place atDown, float up, Place atUp) {
+        return Math.max(0, (int) Math.ceil(Math.max(down / atDown.cell, up / atUp.cell)) + 1);
     }
 }
