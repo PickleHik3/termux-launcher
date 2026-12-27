@@ -561,6 +561,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             AssistantShellText.Place at = AssistantShellText.cursor(shell.session.getEmulator());
             AssistantCommandEnd.Look is = lookNow(shell);
             if (!is.busy()) {
+                if (shell.usersOwn()) return null;
                 // At the prompt it may start a program, which is the chat's as well.
                 shell.going = is;
                 shell.interrupted = false;
@@ -568,7 +569,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             shell.session.write(keys);
             return at;
         });
-        if (from == null) return Result.closed();
+        if (from == null) return shell.usersOwn() && !shell.takenBack ? Result.problem(AT_PROMPT) : Result.closed();
         long until = now() + KEYS_MS;
         AssistantCommandEnd.Look is = null;
         // Looked at all the while: a prompt that came meanwhile is known to stand then.

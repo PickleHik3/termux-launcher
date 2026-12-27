@@ -209,7 +209,8 @@ the terminal, then ask. The button shows with an online model that can run comma
   that chat only, until you close the terminal or the launcher restarts.
 - **What it shows is sent** to the model's server with each question, about its last hundred lines.
 - **It asks before typing there.** The question names your terminal, and **Allow for this chat** then
-  covers only that terminal. What you had half typed at its prompt is cleared first.
+  covers only that terminal. What you had half typed at its prompt is cleared first. Inside `ssh`, `tmux`
+  or a container the launcher cannot see the prompt, so leave the line empty there.
 - **Go to** under the answer takes you to the terminal.
 
 ## Status bar indicator

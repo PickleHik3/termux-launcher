@@ -275,7 +275,7 @@ final class AssistantComposer extends FrameLayout {
         setPadding(AssistantUi.dp(c, shares ? 6 : idle || composing ? 16 : 8), AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6),
             AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6), AssistantUi.dp(c, idle ? 10 : composing ? 8 : 6));
         int v = AssistantUi.dp(c, 6);
-        int h = idle || composing ? 0 : AssistantUi.dp(c, 4);
+        int h = idle || composing && !shares ? 0 : AssistantUi.dp(c, 4);
         // The button's icon stands where the words over it begin.
         field.setPadding(shares && idle ? AssistantUi.dp(c, 10) : h, v, h, v);
         chips.setPadding(AssistantUi.dp(c, chipsInRow ? 4 : 6), 0, 0, chipsInRow ? 0 : AssistantUi.dp(c, 2));

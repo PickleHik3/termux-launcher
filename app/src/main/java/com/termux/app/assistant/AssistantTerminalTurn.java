@@ -65,7 +65,8 @@ final class AssistantTerminalTurn {
     /** And for a model that can work in it. */
     static final String SHARED_WORK =
         " Read more with read_terminal and its pane number. Work in your own terminal; run or type something in theirs only "
-            + "when they ask for it there, or it can only be done there.";
+            + "when they ask for it there, or it can only be done there. If a line stands half typed at a prompt inside ssh "
+            + "or tmux there, ask them to clear it before you type.";
 
     /** {@code shell}: the user's, by name. */
     @NonNull

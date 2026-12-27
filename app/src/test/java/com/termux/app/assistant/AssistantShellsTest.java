@@ -495,7 +495,6 @@ public class AssistantShellsTest {
         assertTrue("Under a number of its own", shells.isShared(1, 2));
     }
 
-    /** A pane the Assistant set up is its own already, and is still after the user shared it and took that back. */
     /** The chat may read and use it already: a chip's "Stop sharing" would not hold for it. */
     @Test
     public void aPaneItSetUpIsNotOfferedToShare() {
