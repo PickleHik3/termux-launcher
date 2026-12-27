@@ -14,11 +14,13 @@ import java.util.function.BooleanSupplier;
 /**
  * Whether a Now playing item that goes away while nothing plays stands now. Music starting brings it
  * at once; paused music keeps it a minute, so it can be started again; the player's app closing takes
- * it along. It listens only while a layout holds such an item.
+ * it along, a moment later, since some close and open their player between two songs. It listens only
+ * while a layout holds such an item, and until {@link #release}: the feed outlives the activity.
  */
 final class PlayerPresence implements TopPaneFeed.Observer {
 
     static final long PAUSED_MS = 60_000L;
+    static final long CLOSED_MS = 1_000L;
 
     @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
     @NonNull private final Runnable mChanged;
@@ -26,6 +28,7 @@ final class PlayerPresence implements TopPaneFeed.Observer {
     @NonNull private final BooleanSupplier mInUse;
     @NonNull private final Runnable mLook = this::recheck;
     private boolean mWanted;
+    private boolean mReleased;
     private boolean mHere;
     /** Whether something played when last looked, and when it stopped; the clock runs on while the phone sleeps. */
     private boolean mPlayed;
@@ -38,7 +41,7 @@ final class PlayerPresence implements TopPaneFeed.Observer {
 
     /** Whether a layout holds such an item; at once right in {@link #here}, which nobody is told of. */
     void setWanted(boolean wanted) {
-        if (wanted == mWanted) return;
+        if (wanted == mWanted || (wanted && mReleased)) return;
         mWanted = wanted;
         if (wanted) {
             TopPaneFeed.addObserver(this);
@@ -48,6 +51,12 @@ final class PlayerPresence implements TopPaneFeed.Observer {
             mHandler.removeCallbacks(mLook);
             mHere = false;
         }
+    }
+
+    /** Its bar is gone: it listens no more, whatever is still wanted of it. */
+    void release() {
+        mReleased = true;
+        setWanted(false);
     }
 
     boolean here() {
@@ -76,7 +85,7 @@ final class PlayerPresence implements TopPaneFeed.Observer {
         mPlayed = plays;
         if (plays) mHere = true;
         if (plays || !mHere) return;
-        long left = state == null ? 0L : mStoppedAt + PAUSED_MS - now;
+        long left = mStoppedAt + (state == null ? CLOSED_MS : PAUSED_MS) - now;
         if (left > 0L) mHandler.postDelayed(mLook, left);
         else if (!mInUse.getAsBoolean()) mHere = false;
     }

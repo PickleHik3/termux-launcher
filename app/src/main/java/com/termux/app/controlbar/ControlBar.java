@@ -4755,6 +4755,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The bar is going away: the readings' sources stop and the card goes. */
     public void releaseReadings() {
         closeReadingCard();
+        mPlayerPresence.release();
         if (mReadings != null) mReadings.release();
     }
 

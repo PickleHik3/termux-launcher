@@ -42,8 +42,12 @@ public class MediaTitleItemTest {
     private static final String LONG = String.join(" ", java.util.Collections.nCopies(40, "la la"));
 
     private void draw(String title, boolean playing) {
+        draw(title, playing, false);
+    }
+
+    private void draw(String title, boolean playing, boolean bars) {
         mItem.beginDraw();
-        mItem.draw(mCanvas, PILL, new TopPaneMediaState("pkg", title, "", "Player", null, 0L, 0L, playing), false, false);
+        mItem.draw(mCanvas, PILL, new TopPaneMediaState("pkg", title, "", "Player", null, 0L, 0L, playing), bars, false);
         mItem.endDraw();
     }
 
@@ -68,6 +72,33 @@ public class MediaTitleItemTest {
         mItem.endDraw();
         draw(LONG, false);
         assertFalse(mItem.booked());
+    }
+
+    @Test
+    public void theSoundIsHeardOnlyWhileItsBarsCanBeSeen() {
+        draw("Ok", true, true);
+        assertFalse("the microphone is not allowed", SoundLevels.isHeard());
+        org.robolectric.Shadows.shadowOf((Application) androidx.test.core.app.ApplicationProvider.getApplicationContext())
+            .grantPermissions(android.Manifest.permission.RECORD_AUDIO);
+        draw("Ok", true, false);
+        assertFalse("the bars are off", SoundLevels.isHeard());
+        draw("Ok", true, true);
+        assertTrue(SoundLevels.isHeard());
+
+        mItem.setVisible(false);
+        assertFalse("off the screen", SoundLevels.isHeard());
+        mItem.setVisible(true);
+        assertTrue(SoundLevels.isHeard());
+        mItem.setCardOpen(true);
+        assertFalse("the card has them", SoundLevels.isHeard());
+        mItem.setCardOpen(false);
+        assertTrue(SoundLevels.isHeard());
+        draw("Ok", false, true);
+        assertFalse("paused", SoundLevels.isHeard());
+        draw("Ok", true, true);
+        assertTrue(SoundLevels.isHeard());
+        mItem.release();
+        assertFalse("the bar is gone", SoundLevels.isHeard());
     }
 
     @Test

@@ -788,6 +788,37 @@ public class ControlBarGridBlocksTest {
         }
     }
 
+    /** A player that hides stays a moment after its app closed it, as it was; one that stays put shows its place empty. */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void aPlayerThatHidesShowsItsSongToTheEnd() {
+        android.graphics.Bitmap art = android.graphics.Bitmap.createBitmap(40, 40, android.graphics.Bitmap.Config.ARGB_8888);
+        com.termux.app.statusbar.TopPaneMediaState song =
+            new com.termux.app.statusbar.TopPaneMediaState("pkg", "A song", "An artist", "Player", art, 0L, 0L, true);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(WIDTH, 200, android.graphics.Bitmap.Config.ARGB_8888));
+        com.termux.app.statusbar.TopPaneFeed.setListenerConnected(true);
+        try {
+            for (boolean hides : new boolean[] {true, false}) {
+                ReadingGlyphs glyphs = new ReadingGlyphs();
+                com.termux.app.statusbar.TopPaneFeed.setMedia(song);
+                glyphs.updateExtras(0, song);
+                view.setReadingGlyphs(glyphs);
+                showPlayer(com.termux.app.controlbar.dock.MediaLook.ADDED.withHides(hides));
+                view.draw(canvas);
+                assertTrue("a cover while it plays", view.mReadingDrawer.holdsCover());
+                com.termux.app.statusbar.TopPaneFeed.setMedia(null);
+                glyphs.updateExtras(0, null);
+                view.draw(canvas);
+                com.termux.app.statusbar.TopPaneMediaState shown = view.mReadingDrawer.mediaShown(glyphs);
+                assertEquals("hides " + hides, hides ? "A song" : null, shown == null ? null : shown.title);
+                assertEquals("cover, hides " + hides, hides, view.mReadingDrawer.holdsCover());
+            }
+        } finally {
+            com.termux.app.statusbar.TopPaneFeed.setMedia(null);
+            com.termux.app.statusbar.TopPaneFeed.setListenerConnected(false);
+        }
+    }
+
     private void showPlayer(@NonNull com.termux.app.controlbar.dock.MediaLook look) {
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.MEDIA, 0, 5).withMedia(look)));

@@ -192,6 +192,7 @@ terminal and others only on Home), and each answer was wrong for someone.
 - **A player that hides while nothing plays (2026-12-27).** The item's own switch, off at first. Only the
   drawn Dock leaves it out (`PlayerAway`): the stored layout never changes, and Edit Dock always shows it.
   Its room goes to the apps beside it, else to what touches its left, else its right; a gap stays a gap,
-  and a row it had to itself goes. Music brings it at once, a pause keeps it a minute (`PlayerPresence`),
-  its own open card keeps it. The two arrangements fade where they differ, since the apps re-lay
-  themselves at the new width and a slide would show them cut.
+  and a row it had to itself goes. Music brings it at once, a pause keeps it a minute and a closed app a
+  second, so a gap between two songs moves nothing (`PlayerPresence`), its own open card keeps it. The two
+  arrangements fade where they differ, since the apps re-lay themselves at the new width and a slide would
+  show them cut.

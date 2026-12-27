@@ -680,7 +680,19 @@ final class ReadingDrawer {
     @Nullable
     com.termux.app.statusbar.TopPaneMediaState mediaShown(@Nullable ReadingGlyphs glyphs) {
         com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
-        return state == null ? mSampleMedia : state;
+        if (mPlayerLeaves && state != null) mLastMedia = state;
+        if (state != null) return state;
+        return mLastMedia != null && !mBoard ? mLastMedia : mSampleMedia;
+    }
+
+    /** What Now playing last showed, kept only while its item leaves the bar when nothing plays. */
+    @Nullable private com.termux.app.statusbar.TopPaneMediaState mLastMedia;
+    private boolean mPlayerLeaves;
+
+    /** Whether the bar's Now playing goes away while nothing plays: until it does it shows what played last. */
+    void setPlayerLeaves(boolean leaves) {
+        mPlayerLeaves = leaves;
+        if (!leaves) mLastMedia = null;
     }
 
     /** Now playing's note alone in {@code cell}, for the Layout board while nothing plays; nothing on the Dock itself. */
@@ -703,6 +715,11 @@ final class ReadingDrawer {
     private android.graphics.Bitmap coverCopy(@NonNull com.termux.app.statusbar.TopPaneMediaState state, int px) {
         if (mKeepsCover) return mCoverCopy;
         com.termux.app.statusbar.TopPaneMediaState live = com.termux.app.statusbar.TopPaneFeed.getMedia();
+        if (live == null && mLastMedia != null) {
+            // Its app has just closed it: the cover stays as long as the song does.
+            mCoverDrawn = true;
+            return mCoverCopy;
+        }
         android.graphics.Bitmap art = live == null || !java.util.Objects.equals(live.title, state.title)
             || live.sessionKey != state.sessionKey ? null : live.art;
         if (art == null || art.isRecycled() || art.getWidth() <= 0 || art.getHeight() <= 0 || px <= 0
@@ -951,8 +968,7 @@ final class ReadingDrawer {
                   @Nullable ReadingGlyphs glyphs) {
         switch (block) {
             case MEDIA:
-                return mBoard || mSampleMedia != null
-                    || (glyphs != null && (glyphs.mediaState() != null || !glyphs.mediaTitle().isEmpty()));
+                return mBoard || mediaShown(glyphs) != null || (glyphs != null && !glyphs.mediaTitle().isEmpty());
             case NOTIFICATIONS:
                 return !mNotes.items.isEmpty() || DockItemForm.of(block, widthDp, lines) != DockItemForm.Form.NOTE_LIST;
             default:

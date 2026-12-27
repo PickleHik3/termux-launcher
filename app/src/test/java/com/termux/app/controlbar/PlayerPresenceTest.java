@@ -67,8 +67,26 @@ public class PlayerPresenceTest {
     public void aPlayerThatClosesTakesItAlong() {
         media(true);
         TopPaneFeed.setMedia(null);
+        passMs(PlayerPresence.CLOSED_MS + 50L);
         assertFalse(mPresence.here());
         assertEquals(2, mChanges);
+
+        media(true);
+        media(false);
+        passMs(10_000L);
+        TopPaneFeed.setMedia(null);
+        assertFalse("paused before: at once", mPresence.here());
+    }
+
+    @Test
+    public void aStopBetweenTwoSongsIsNotLeaving() {
+        media(true);
+        TopPaneFeed.setMedia(null);
+        passMs(PlayerPresence.CLOSED_MS / 2);
+        media(true);
+        passMs(PlayerPresence.CLOSED_MS * 3);
+        assertTrue(mPresence.here());
+        assertEquals("told only as it came", 1, mChanges);
     }
 
     @Test

@@ -71,6 +71,11 @@ final class SoundLevels {
         INSTANCE.remove(listener);
     }
 
+    @androidx.annotation.VisibleForTesting
+    static boolean isHeard() {
+        return !INSTANCE.mListeners.isEmpty();
+    }
+
     /** Whether the user lets the launcher hear the sound, which Android files under the microphone. */
     static boolean allowed(@NonNull Context context) {
         return context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;

@@ -24,7 +24,8 @@ public final class PlayerAway {
         return false;
     }
 
-    private static boolean asked(@NonNull DockRow row) {
+    /** Whether {@code row} holds one. */
+    public static boolean asked(@NonNull DockRow row) {
         for (List<DockItem> page : row.pages()) for (DockItem item : page) if (leaves(item)) return true;
         return false;
     }

@@ -2039,6 +2039,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
         mButtonRows = rows;
+        mReadingDrawer.setPlayerLeaves(rows.playerLeaves());
         mRail.toStart();
         // The top row's pin art is rendered only while that row holds the pins.
         if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();

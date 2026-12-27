@@ -255,6 +255,13 @@ public final class DockButtonRows {
         return typing ? mGridTypingDp.equals(other.mGridTypingDp) : mGridDownDp.equals(other.mGridDownDp);
     }
 
+    /** Whether a Now playing item stands in them that goes away while nothing plays. */
+    boolean playerLeaves() {
+        for (DockRow row : mGridDown) if (com.termux.app.controlbar.dock.PlayerAway.asked(row)) return true;
+        for (DockRow row : mGridTyping) if (com.termux.app.controlbar.dock.PlayerAway.asked(row)) return true;
+        return false;
+    }
+
     /** The index in {@code DockLayout.rows()} of {@link #gridRows}' row {@code index}. */
     public int gridRowIndex(boolean typing, int index) {
         return (typing ? mGridTypingIndex : mGridDownIndex).get(index);
