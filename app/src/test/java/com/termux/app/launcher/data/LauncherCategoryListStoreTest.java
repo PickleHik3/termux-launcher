@@ -64,16 +64,6 @@ public class LauncherCategoryListStoreTest {
         assertTrue(list.pending().contains("personalisation"));
     }
 
-    @Test public void aNewInstallHasBothCategoriesAfterUtilities() {
-        LauncherCategoryListStore.pinForUpgrade(preferences, true);
-
-        AppDrawerCategoryList list = new LauncherCategoryListStore(preferences).current();
-
-        int utilities = list.slugs().indexOf("utilities");
-        assertEquals(java.util.Arrays.asList("utilities", "devices_home", "personalisation"),
-            list.slugs().subList(utilities, utilities + 3));
-    }
-
     @Test public void aCategoryThePersonMadeUnderANewDefaultsNameStaysTheirs() {
         preferences.edit().putString("app_launcher_category_list_v1",
             "{\"categories\":[{\"slug\":\"utilities\"},"

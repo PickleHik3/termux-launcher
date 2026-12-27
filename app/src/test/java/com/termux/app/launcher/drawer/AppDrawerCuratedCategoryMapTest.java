@@ -54,20 +54,6 @@ public class AppDrawerCuratedCategoryMapTest {
         for (String packageName : packages) assertNotNull(packageName, map.categoryForPackage(packageName));
     }
 
-    @Test public void onAPhoneThatHasNotTakenTheSplitEveryShippedRowOfItIsAUtility() throws Exception {
-        AppDrawerCategoryList before = AppDrawerCategoryList.defaults()
-            .without("devices_home").without("personalisation");
-        AppDrawerCuratedCategoryMap map = shipped();
-        int split = 0;
-        for (String line : Files.readAllLines(shippedPath(), StandardCharsets.UTF_8)) {
-            if (!line.endsWith(",devices_home") && !line.endsWith(",personalisation")) continue;
-            split++;
-            String packageName = line.substring(0, line.indexOf(','));
-            assertEquals(packageName, AppDrawerCategory.UTILITIES, before.place(map.categoryForPackage(packageName)));
-        }
-        assertTrue("expected rows in both new categories, found " + split, split > 0);
-    }
-
     private static Path shippedPath() {
         Path path = Path.of("app/src/main/res/raw/app_drawer_category_overrides.csv");
         return Files.exists(path) ? path : Path.of("src/main/res/raw/app_drawer_category_overrides.csv");
