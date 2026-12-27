@@ -71,12 +71,20 @@ public class PaneRetroStyleTest {
             PaneRetroStyle.materialPhosphor(pale.toInt()), 0.02f);
     }
 
-    /** A near-grey primary is lifted to a colour the scanlines can carry. */
-    @Test public void aGreyPrimaryStillGlowsInAColour() {
-        float[] tint = PaneRetroStyle.materialPhosphor(0xFF777777);
-        float max = Math.max(tint[0], Math.max(tint[1], tint[2]));
-        float min = Math.min(tint[0], Math.min(tint[1], tint[2]));
-        assertTrue("some colour in it", max - min > 0.1f);
+    /** A muted primary is lifted to a colour the scanlines can carry. */
+    @Test public void aMutedPrimaryStillGlowsInItsColour() {
+        assertTrue("some colour in it", spread(PaneRetroStyle.materialPhosphor(0xFF6E6A86)) > 0.1f);
+    }
+
+    /** A grey has no hue of its own: lifted to one, a black and white scheme glowed cyan or pink. */
+    @Test public void aGreyPrimaryGlowsWhite() {
+        for (int grey : new int[] {0xFF000000, 0xFF686868, 0xFFFFFFFF})
+            assertEquals(Integer.toHexString(grey), 0f, spread(PaneRetroStyle.materialPhosphor(grey)), 0.03f);
+    }
+
+    /** How far the glow's channels stand apart. */
+    private static float spread(float[] tint) {
+        return Math.max(tint[0], Math.max(tint[1], tint[2])) - Math.min(tint[0], Math.min(tint[1], tint[2]));
     }
 
     @Test public void theOtherStylesIgnoreTheMaterialPrimary() {
