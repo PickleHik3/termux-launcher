@@ -281,13 +281,13 @@ final class AssistantChatView extends LinearLayout {
         });
         jump.setOnClickListener(v -> {
             int last = adapter.getItemCount() - 1;
-            View card = layout.findViewByPosition(last);
-            if (adapter.askedAtEnd() != null && (card == null || card.getTop() < 0)) {
-                // First to the command; its buttons are the next step.
+            View starts = layout.findViewByPosition(adapter.readFrom());
+            if (adapter.readAtEnd() != null && (starts == null || starts.getTop() < 0)) {
+                // First to its start; a command's buttons are the next step.
                 scrollToEnd();
                 return;
             }
-            readCommand = adapter.askedAtEnd();
+            scrolledPast = adapter.readAtEnd();
             if (last >= 0) thread.smoothScrollToPosition(last);
             AssistantUi.setVisible(jump, false);
         });
@@ -298,7 +298,7 @@ final class AssistantChatView extends LinearLayout {
 
             @Override public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING && layout.findViewByPosition(adapter.getItemCount() - 1) != null) {
-                    readCommand = adapter.askedAtEnd();
+                    scrolledPast = adapter.readAtEnd();
                 }
             }
         });
@@ -385,8 +385,8 @@ final class AssistantChatView extends LinearLayout {
         stopSettling();
         standFace(keyboardUp ? 1f : 0f);
     };
-    /** The command asked about whose card the user has scrolled. */
-    @Nullable private String readCommand;
+    /** The {@link AssistantThreadAdapter#readAtEnd()} the user has scrolled. */
+    @Nullable private String scrolledPast;
     /** Whether {@link #settleFace} waits: an answer that keeps growing measures often, and must not put it off. */
     private boolean settling;
 
@@ -622,34 +622,43 @@ final class AssistantChatView extends LinearLayout {
         super.onLayout(changed, l, t, r, b);
         placeSheet();
         if (stoodAtEnd && thread.getHeight() < before && !atBottom()) thread.scrollBy(0, PAST_THE_END_PX);
-        showAskedCommand();
+        standAtItsTop();
         cutThread();
         if (footLiftPx != 0) fadeStrips();
     }
 
     /**
-     * The command is read before the buttons are reached: a card that asks about one and is taller
-     * than the room stands at its top, until the user scrolls.
+     * A command is read before its buttons are reached, and what waits for the user before the apps'
+     * lines: taller than the room, either stands at its top until the user scrolls.
      */
-    private void showAskedCommand() {
-        String asked = adapter.askedAtEnd();
-        if (asked == null || asked.equals(readCommand)) return;
-        View card = layout.findViewByPosition(adapter.getItemCount() - 1);
-        if (card == null) return;
-        // With room for all of it, as after a turn upright, it stands at the end like any other.
-        thread.scrollBy(0, readsCommand() ? card.getTop() - commandTopPx() : PAST_THE_END_PX);
+    private void standAtItsTop() {
+        String reads = adapter.readAtEnd();
+        if (reads == null || reads.equals(scrolledPast)) return;
+        View ends = layout.findViewByPosition(adapter.getItemCount() - 1);
+        if (ends == null) return;
+        if (!readsFromTop()) {
+            // With room for all of it, as after a turn upright, it stands at the end like any other.
+            thread.scrollBy(0, PAST_THE_END_PX);
+            return;
+        }
+        // The sentence over a long card is only laid out once the card's own top is in view.
+        if (layout.findViewByPosition(adapter.readFrom()) == null) thread.scrollBy(0, ends.getTop() - readTopPx());
+        View starts = layout.findViewByPosition(adapter.readFrom());
+        if (starts != null) thread.scrollBy(0, starts.getTop() - readTopPx());
     }
 
-    private int commandTopPx() {
+    private int readTopPx() {
         return thread.getVerticalFadingEdgeLength() * 3 / 4;
     }
 
-    /** Whether the thread's end is a command too tall for the room that the user has not scrolled yet. */
-    private boolean readsCommand() {
-        String asked = adapter.askedAtEnd();
-        if (asked == null || asked.equals(readCommand)) return false;
-        View card = layout.findViewByPosition(adapter.getItemCount() - 1);
-        return card != null && card.getHeight() > thread.getHeight() - thread.getPaddingBottom() - commandTopPx();
+    /** Whether the thread's end is read from its top, is too tall for the room and was not scrolled yet. */
+    private boolean readsFromTop() {
+        String reads = adapter.readAtEnd();
+        if (reads == null || reads.equals(scrolledPast)) return false;
+        View ends = layout.findViewByPosition(adapter.getItemCount() - 1);
+        if (ends == null) return false;
+        View starts = layout.findViewByPosition(adapter.readFrom());
+        return starts == null || ends.getBottom() - starts.getTop() > thread.getHeight() - thread.getPaddingBottom() - readTopPx();
     }
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
@@ -958,14 +967,14 @@ final class AssistantChatView extends LinearLayout {
         return !thread.canScrollVertically(1);
     }
 
-    /** Whether new rows are followed: the thread is at its end, or stands at a tall command there that is being read. */
+    /** Whether new rows are followed: the thread is at its end, or stands at the top of what is read there. */
     boolean followsEnd() {
-        return atBottom() || readsCommand();
+        return atBottom() || readsFromTop();
     }
 
-    /** To the end after new rows, unless a command there is still being read. */
+    /** To the end after new rows, unless what is there is still being read. */
     void followEnd() {
-        if (readsCommand()) updateJump();
+        if (readsFromTop()) updateJump();
         else scrollToEnd();
     }
 

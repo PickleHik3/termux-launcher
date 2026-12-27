@@ -135,13 +135,29 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
     }
 
-    /** The command the last row asks the user about, as a mark of its own; null when it asks nothing. */
+    /**
+     * What the thread ends with that is read from its top, as a mark of its own: the command the user is
+     * asked about, or a summary of the notifications. Null for anything else.
+     */
     @Nullable
-    String askedAtEnd() {
+    String readAtEnd() {
         AssistantRows.Row last = rows.isEmpty() ? null : rows.get(rows.size() - 1);
-        if (last == null || last.job == null || !last.jobLive || last.job.last() == null
+        if (last == null) return null;
+        if (isSummary(last)) return "summary " + last.messageId;
+        if (last.job == null || !last.jobLive || last.job.last() == null
             || last.job.last().state != AssistantJob.State.ASKING) return null;
         return last.messageId + " " + last.job.steps.size();
+    }
+
+    /** The row {@link #readAtEnd()} starts with: the last, or the sentence over a summary's card. */
+    int readFrom() {
+        int last = rows.size() - 1;
+        return last > 0 && isSummary(rows.get(last)) && rows.get(last - 1).messageId == rows.get(last).messageId
+            ? last - 1 : last;
+    }
+
+    private static boolean isSummary(@NonNull AssistantRows.Row row) {
+        return row.type == AssistantRows.Type.MISSED && row.missed != null && row.missed.kind == AssistantMissed.Kind.SUMMARY;
     }
 
     @Override

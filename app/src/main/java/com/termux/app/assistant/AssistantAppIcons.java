@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import android.content.Context;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.ImageView;
@@ -37,8 +38,10 @@ final class AssistantAppIcons {
         Context context = view.getContext().getApplicationContext();
         io.execute(() -> {
             BitmapDrawable read = icons.read(context, packageName, px);
-            if (read != null) main.post(() -> {
-                if (packageName.equals(view.getTag())) view.setImageDrawable(read);
+            // An app removed since: the system's own stand-in.
+            Drawable shown = read != null ? read : context.getPackageManager().getDefaultActivityIcon();
+            main.post(() -> {
+                if (packageName.equals(view.getTag())) view.setImageDrawable(shown);
             });
         });
     }
