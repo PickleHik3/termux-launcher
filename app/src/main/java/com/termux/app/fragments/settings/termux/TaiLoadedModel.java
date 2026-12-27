@@ -7,6 +7,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.R;
 import com.termux.ai.TaiFailureText;
@@ -66,7 +67,8 @@ final class TaiLoadedModel {
 
     /** {@code modelId} is in memory now, or null for none. */
     void follow(@NonNull Context context, @Nullable String modelId) {
-        if (Objects.equals(modelId, followed) && (card != null || modelId == null)) return;
+        // A card kept from before stop() may be about a model that has left since.
+        if (Objects.equals(modelId, followed) && (card != null) == (modelId != null)) return;
         followed = modelId;
         if (modelId == null) {
             poll.stop();
@@ -87,7 +89,8 @@ final class TaiLoadedModel {
         poll.shutdown();
     }
 
-    private void show(@Nullable Card next) {
+    @VisibleForTesting
+    void show(@Nullable Card next) {
         if (Objects.equals(next == null ? null : next.signature(), card == null ? null : card.signature())) return;
         card = next;
         onChanged.run();
