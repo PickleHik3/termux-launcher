@@ -42,8 +42,8 @@ interface AssistantTerminal {
     }
 
     /**
-     * Types {@code command} at the chat's shell and waits until it has ended, {@code timeoutMs} has
-     * passed or {@code cancelled}; the output is this command's.
+     * Types {@code command} at the chat's shell and waits until it has ended, seems to wait for input or
+     * goes on without a word, {@code timeoutMs} has passed or {@code cancelled}; the output is this command's.
      */
     @NonNull
     Result run(long chatId, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled);
@@ -52,9 +52,9 @@ interface AssistantTerminal {
     @NonNull
     Result type(long chatId, @NonNull String keys, @NonNull BooleanSupplier cancelled);
 
-    /** The last {@code lines} lines of the chat's shell. */
+    /** The last {@code lines} lines of the chat's shell, once what runs in it has ended, asks something, or {@code waitMs} has passed. */
     @NonNull
-    Result read(long chatId, int lines);
+    Result read(long chatId, int lines, long waitMs, @NonNull BooleanSupplier cancelled);
 
     /** Ctrl+C for what the chat's shell runs now; nothing when it runs nothing. */
     void interrupt(long chatId);

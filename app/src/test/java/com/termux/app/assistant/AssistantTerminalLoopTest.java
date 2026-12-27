@@ -81,7 +81,7 @@ public class AssistantTerminalLoopTest {
                 return result;
             }
 
-            @NonNull @Override public Result read(long id, int lines) {
+            @NonNull @Override public Result read(long id, int lines, long waitMs, @NonNull BooleanSupplier cancelled) {
                 return result;
             }
 

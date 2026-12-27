@@ -73,7 +73,7 @@ public final class AssistantJob {
     @NonNull
     String signature() {
         Step last = last();
-        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode;
+        return last == null ? "" : steps.size() + " " + last.state + " " + last.exitCode + " " + last.output.length();
     }
 
     @NonNull

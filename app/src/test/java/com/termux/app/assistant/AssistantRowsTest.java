@@ -61,6 +61,19 @@ public class AssistantRowsTest {
         assertEquals(AssistantRows.Type.JOB, rows.get(1).type);
     }
 
+    /** Stop ends the answer at once; what the command had printed is known a moment later. */
+    @Test
+    public void whatAStoppedCommandPrintedChangesItsRow() {
+        AssistantJob running = AssistantJob.NONE.with("make", AssistantJob.State.RUNNING);
+        AssistantRows.Context context = new AssistantRows.Context();
+        AssistantRows.Row before = build(Arrays.asList(user(1, "build"),
+            worked("", AssistantMessage.STATE_STOPPED, running)), -1, context).get(2);
+        AssistantRows.Row after = build(Arrays.asList(user(1, "build"), worked("", AssistantMessage.STATE_STOPPED,
+            running.lastBecame(AssistantJob.State.STOPPED, null, "cc main.c"))), -1, context).get(2);
+        assertEquals(before.key, after.key);
+        assertFalse(before.equals(after));
+    }
+
     @Test
     public void aJobCutOffByARestartNoLongerAsks() {
         AssistantJob job = AssistantJob.NONE.with("rm -r site", AssistantJob.State.ASKING);

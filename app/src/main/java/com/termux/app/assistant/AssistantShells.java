@@ -48,6 +48,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     private static final long QUIET_MS = 600L;
     /** The same for one that marks them, but said nothing this time (another shell was started in it). */
     private static final long UNMARKED_MS = 2_500L;
+    /** A screen that stands still this long with the cursor after some words is a program's question. */
+    private static final long ASKS_MS = 4_000L;
+    /** A command that prints nothing for this long is reported as running. */
+    private static final long SILENT_MS = 15_000L;
     /** What a program gets to answer typed keys before the screen is read. */
     private static final long KEYS_MS = 700L;
 
@@ -140,6 +144,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             return true;
         });
         long begun = now(), quietSince = -1L;
+        Still still = new Still();
         while (true) {
             if (!sleep(LOOK_MS)) return read(shell, command, before, true);
             Look is = look(shell);
@@ -149,7 +154,10 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (!quiet) quietSince = -1L;
             else if (quietSince < 0L) quietSince = now();
             else if (now() - quietSince >= (is.marks ? UNMARKED_MS : QUIET_MS)) return read(shell, command, before, false);
-            if (cancelled.getAsBoolean() || now() - begun >= timeoutMs) return read(shell, command, before, true);
+            long stood = still.stood(is);
+            if (cancelled.getAsBoolean() || now() - begun >= timeoutMs || stood >= (is.midLine ? ASKS_MS : SILENT_MS)) {
+                return read(shell, command, before, true);
+            }
         }
     }
 
@@ -164,17 +172,24 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         });
         long until = now() + KEYS_MS;
         while (now() < until && !cancelled.getAsBoolean() && sleep(LOOK_MS)) { }
-        return read(chatId, AssistantTerminalTurn.READ_LINES);
+        return read(chatId, AssistantTerminalTurn.READ_LINES, 0L, cancelled);
     }
 
     @NonNull
     @Override
-    public Result read(long chatId, int lines) {
+    public Result read(long chatId, int lines, long waitMs, @NonNull BooleanSupplier cancelled) {
         TerminalSession shell = onMain(() -> shellOf(chatId));
         if (shell == null) return Result.problem(NONE_OPEN);
         Look is = look(shell);
+        long until = now() + waitMs;
+        Still still = new Still();
+        while (is != null && is.alive && is.busy() && now() < until && !cancelled.getAsBoolean()
+            && !(is.midLine && still.stood(is) >= ASKS_MS) && sleep(LOOK_MS)) {
+            is = look(shell);
+        }
         String text = onMain(() -> shell.getEmulator() == null ? "" : AssistantShellText.tail(shell.getEmulator(), lines));
-        return new Result(text == null ? "" : text, null, is != null && is.busy());
+        boolean busy = is != null && is.busy();
+        return new Result(text == null ? "" : text, null, busy);
     }
 
     @Override
@@ -234,17 +249,36 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         Result result = onMain(() -> {
             TerminalEmulator emulator = shell.getEmulator();
             if (emulator == null) return Result.problem(CLOSED);
-            boolean said = !running && emulator.getCommandsEnded() > before.ended;
+            // It may have ended since it was looked at: a Stop interrupts it on its own.
+            boolean said = emulator.getCommandsEnded() > before.ended && emulator.getPromptsBegun() > before.prompts;
+            boolean runs = running && !said;
             int exit = emulator.getLastCommandExitCode();
-            return new Result(AssistantShellText.output(emulator, command, !running),
-                said && exit != TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN ? exit : null, running);
+            return new Result(AssistantShellText.output(emulator, command, !runs),
+                said && exit != TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN ? exit : null, runs);
         });
         return result == null ? Result.problem(CLOSED) : result;
+    }
+
+    /** How long the screen has stood still. */
+    private static final class Still {
+        @Nullable private String line;
+        private long since;
+
+        long stood(@NonNull Look is) {
+            if (!is.line.equals(line)) {
+                line = is.line;
+                since = now();
+            }
+            return now() - since;
+        }
     }
 
     /** What a shell says about itself at one moment. */
     private static final class Look {
         boolean alive, marks, running;
+        /** The cursor stands after words on its line, and what the line and its place are. */
+        boolean midLine;
+        @NonNull String line = "";
         int ended, prompts;
         @Nullable Boolean idle;
 
@@ -266,6 +300,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 is.running = emulator.isShellIntegrationCommandRunning();
                 is.ended = emulator.getCommandsEnded();
                 is.prompts = emulator.getPromptsBegun();
+                is.midLine = emulator.getCursorCol() > 0;
+                is.line = emulator.getContent().historyRows() + " " + emulator.getCursorRow() + " " + emulator.getCursorCol()
+                    + AssistantShellText.tail(emulator, 1);
             }
             return is;
         });

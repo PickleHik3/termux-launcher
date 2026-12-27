@@ -122,7 +122,8 @@ final class AssistantTerminalStage {
         if (!sheet.isWindowOpen()) return;
         watch.onStep(step, screen(), now());
         main.removeCallbacks(look);
-        if (step.state == AssistantJob.State.RUNNING) main.postDelayed(look, LOOK_MS);
+        // Between two commands too: the model may read on what still runs.
+        if (step.state != AssistantJob.State.ASKING) main.postDelayed(look, LOOK_MS);
     }
 
     /** Whether the window shows the job of this answer. */
@@ -174,7 +175,8 @@ final class AssistantTerminalStage {
     private void look() {
         TerminalEmulator screen = screen();
         if (screen == null || !shown || !working) return;
-        if (watch.look(screen, now())) main.postDelayed(look, LOOK_MS);
+        watch.look(screen, now());
+        main.postDelayed(look, LOOK_MS);
     }
 
     private static long now() {

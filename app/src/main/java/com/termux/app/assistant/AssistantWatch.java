@@ -85,8 +85,8 @@ final class AssistantWatch {
         faulted = false;
     }
 
-    /** Looks at the screen again; true while there is something to look for. */
-    boolean look(@NonNull TerminalEmulator screen, long now) {
+    /** Looks at the screen again. */
+    void look(@NonNull TerminalEmulator screen, long now) {
         if (ponderUntil != 0L && now >= ponderUntil) {
             ponderUntil = 0L;
             show(Bearing.WATCH);
@@ -98,15 +98,14 @@ final class AssistantWatch {
                 int newest = newest(screen);
                 if (now - heldSince < heldFor || newest - row <= 1) {
                     send();
-                    return true;
+                    return;
                 }
             } else if (now - heldSince < heldFor / 2) {
                 // Gone from view already: the eyes wait where it left before they come back down.
-                return true;
+                return;
             }
         }
         hold(screen, newest(screen), now, HOLD_MS);
-        return true;
     }
 
     private void show(@NonNull Bearing bearing) {
