@@ -193,6 +193,11 @@ public final class TaiRemoteSettings {
                 && format == that.format;
         }
 
+        /** The same server asked in the same way; only the model may be another. */
+        public boolean asksSameServer(@NonNull Connection that) {
+            return baseUrl.equals(that.baseUrl) && Objects.equals(apiKey, that.apiKey) && format == that.format;
+        }
+
         @Override
         public int hashCode() {
             return Objects.hash(baseUrl, apiKey, modelId, format);

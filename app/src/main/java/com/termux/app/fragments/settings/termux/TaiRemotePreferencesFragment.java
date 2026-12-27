@@ -46,6 +46,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 
 /**
  * AI features › Online model: the services as chips, then the shown one's key, model and test. A chip
@@ -77,6 +78,8 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     @Nullable private TaiRemotePresets.Preset picked;
     private boolean probing;
     private boolean fetchingModels;
+    /** What the newest request for the models wants them for. */
+    @Nullable private BiConsumer<Context, TaiRemoteClient.ModelList> withModels;
     @Nullable private String testSummary;
 
     /** One service's own rows: nothing to jump between. */
@@ -510,9 +513,13 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             list.error == null ? "" : list.error), true);
     }
 
-    /** Asks the server in use for its models; the answer is dropped once another one is in use. */
+    /**
+     * Asks the server in use for its models. One request at a time: when another server or key was
+     * saved meanwhile, the answer is dropped and that one is asked instead.
+     */
     private void listModels(@NonNull Context context,
-                            @NonNull java.util.function.BiConsumer<Context, TaiRemoteClient.ModelList> then) {
+                            @NonNull BiConsumer<Context, TaiRemoteClient.ModelList> then) {
+        withModels = then;
         if (fetchingModels) return;
         TaiRemoteSettings.Connection connection = new TaiRemoteSettings(context).connection();
         fetchingModels = true;
@@ -524,8 +531,13 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
                 fetchingModels = false;
                 Context ui = getContext();
                 if (!isAdded() || ui == null) return;
+                TaiRemoteSettings.Connection now = new TaiRemoteSettings(ui).connection();
+                if (!now.baseUrl.isEmpty() && !connection.asksSameServer(now)) {
+                    listModels(ui, withModels);
+                    return;
+                }
                 refresh();
-                if (connection.equals(new TaiRemoteSettings(ui).connection())) then.accept(ui, list);
+                if (!now.baseUrl.isEmpty()) withModels.accept(ui, list);
             });
         });
     }
