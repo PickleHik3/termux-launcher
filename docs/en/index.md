@@ -84,9 +84,11 @@ On-device AI is optional. Nothing in the terminal or the launcher needs a model,
 - [Troubleshooting](Launcher_Troubleshooting.md).
 
 ## Nix edition
-<!-- asked: how do I migrate from VAJ to Nix edition | Nix package management feels too complicated | Nix getting started -->
+<!-- asked: is the Nix edition going away | Nix package management feels too complicated | Nix getting started -->
 
-- [Nix: beginner's guide](Nix_Getting_Started.md), [Nix package management](Nix_Package_Management.md), [Nix fork differences](Nix_Fork_Differences.md), [Migrating from the VAJ edition](VAJ_To_Nix_Migration.md).
+The Nix and VAJ editions retire with version 2.0: see [Moving to the Trmx edition](Moving_To_Trmx.md).
+
+- [Nix: beginner's guide](Nix_Getting_Started.md), [Nix package management](Nix_Package_Management.md), [Nix fork differences](Nix_Fork_Differences.md).
 
 ## Project
 <!-- asked: how do I find the source code repository | changelog link is broken on my device | developer documentation -->
