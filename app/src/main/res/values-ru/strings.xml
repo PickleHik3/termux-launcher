@@ -2094,8 +2094,6 @@
     <string name="termux_app_launcher_notification_access_message">Точки используют доступ Android к уведомлениям, чтобы узнать, у каких приложений они есть. Содержимое для точек не используется.</string>
     <string name="termux_app_launcher_notification_access_enable">Открыть настройки</string>
     <string name="termux_app_launcher_notification_access_unavailable">На этом устройстве нет настроек доступа к уведомлениям.</string>
-    <string name="termux_app_launcher_access_status_on">Разрешено</string>
-    <string name="termux_app_launcher_access_status_off">Требуется действие</string>
     <string name="termux_app_launcher_notification_access_settings_title">Доступ к уведомлениям</string>
     <string name="termux_app_launcher_permission_settings_unavailable">На этом устройстве нет настроек разрешений.</string>
     <string name="termux_app_launcher_az_lock_method_off">Выкл.</string>

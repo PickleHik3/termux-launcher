@@ -2064,8 +2064,6 @@
     <string name="termux_app_launcher_notification_access_message">Os pontos usam o acesso às notificações do Android para saber quais apps têm notificações que podem ser limpas. O conteúdo não é usado para os pontos.</string>
     <string name="termux_app_launcher_notification_access_enable">Abrir configurações</string>
     <string name="termux_app_launcher_notification_access_unavailable">As configurações de acesso às notificações não estão disponíveis neste aparelho.</string>
-    <string name="termux_app_launcher_access_status_on">Permitido</string>
-    <string name="termux_app_launcher_access_status_off">Ação necessária</string>
     <string name="termux_app_launcher_notification_access_settings_title">Acesso às notificações</string>
     <string name="termux_app_launcher_permission_settings_unavailable">As configurações de permissão não estão disponíveis neste aparelho.</string>
     <string name="termux_app_launcher_az_lock_method_off">Desligado</string>

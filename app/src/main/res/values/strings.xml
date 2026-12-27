@@ -2255,8 +2255,6 @@
                 <string name="termux_app_launcher_notification_access_message">Notification dots use Android notification access to detect which apps currently have clearable notifications. Content is not used for launcher dots.</string>
                 <string name="termux_app_launcher_notification_access_enable">Open settings</string>
                 <string name="termux_app_launcher_notification_access_unavailable">Notification access settings are unavailable on this device.</string>
-                <string name="termux_app_launcher_access_status_on">Allowed</string>
-                <string name="termux_app_launcher_access_status_off">Action needed</string>
                 <string name="termux_app_launcher_notification_access_settings_title">Notification access</string>
                 <string name="termux_app_launcher_permission_settings_unavailable">Permission settings are unavailable on this device.</string>
                 <string name="termux_app_launcher_az_lock_method_off">Off</string>
