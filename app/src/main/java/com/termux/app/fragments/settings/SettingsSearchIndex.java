@@ -79,8 +79,7 @@ public final class SettingsSearchIndex {
 
     /**
      * The index, built on the first query and kept: every search box of the process shares it, so
-     * a keystroke never inflates anything. Built on whichever thread asks first, the command
-     * palette's own among them; a language change builds it anew.
+     * a keystroke never inflates anything; a language change builds it anew.
      */
     @NonNull
     public static synchronized SettingsSearchIndex get(@NonNull Context context) {
@@ -92,7 +91,10 @@ public final class SettingsSearchIndex {
         return sCached;
     }
 
-    /** Builds the index of every screen in the tree. A screen the build leaves out is skipped. */
+    /**
+     * Builds the index of every screen in the tree. A screen the build leaves out is skipped. The
+     * command palette calls this off the main thread, so a row's constructor may not count on it.
+     */
     @NonNull
     public static SettingsSearchIndex build(@NonNull Context context) {
         List<Entry> entries = new ArrayList<>();
