@@ -52,7 +52,10 @@ public class TaiRemoteFormatTest {
         assertEquals("needs a key", TaiRemoteFormat.OPENAI, TaiRemoteFormat.judge(401, 404));
         assertNull("asks for the key before it looks", TaiRemoteFormat.judge(401, 401));
         assertNull("nothing there", TaiRemoteFormat.judge(404, 404));
-        assertNull("asleep", TaiRemoteFormat.judge(503, 503));
+        assertEquals("broken by an empty request", TaiRemoteFormat.OPENAI, TaiRemoteFormat.judge(500, 404));
+        for (int passing : new int[] {302, 429, 500, 503, 521, 529}) {
+            assertNull("an outage says nothing: " + passing, TaiRemoteFormat.judge(passing, passing));
+        }
         assertNull(TaiRemoteFormat.judge(0, 0));
     }
 

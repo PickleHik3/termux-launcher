@@ -50,32 +50,26 @@ public enum TaiRemoteFormat {
 
     /**
      * The format of a server from what it answered an empty request at each format's address (0 for no
-     * answer), or {@code null} when that does not tell. One that has both gets OpenAI's. A refused key
-     * says nothing by itself: some servers look at the key before they look at the address.
+     * answer), or {@code null} when that does not tell. One that has both gets OpenAI's. Only a server
+     * that read the request (400, 422) settles it: a limit, an outage or a login page answers for every
+     * address alike, and a refused key says nothing by itself, since some servers look at the key first.
      */
     @Nullable
     static TaiRemoteFormat judge(int chatStatus, int messagesStatus) {
-        boolean noChat = missing(chatStatus);
-        if (!noChat && !unsure(chatStatus)) return OPENAI;
-        if (noChat && !missing(messagesStatus) && !down(messagesStatus)) return MESSAGES;
-        if (TaiRemoteClient.refusesKey(chatStatus)) {
-            if (missing(messagesStatus)) return OPENAI;
-            if (!unsure(messagesStatus)) return MESSAGES;
-        }
-        return null;
+        if (read(chatStatus)) return OPENAI;
+        if (missing(messagesStatus) && chatStatus > 0 && !missing(chatStatus)) return OPENAI;
+        boolean refused = TaiRemoteClient.refusesKey(chatStatus);
+        if (read(messagesStatus) && (refused || missing(chatStatus))) return MESSAGES;
+        return missing(chatStatus) && TaiRemoteClient.refusesKey(messagesStatus) ? MESSAGES : null;
+    }
+
+    /** The server looked at the request and found it empty. */
+    private static boolean read(int status) {
+        return status == 400 || status == 422;
     }
 
     /** The server has nothing at this address. */
-    static boolean missing(int status) {
+    private static boolean missing(int status) {
         return status == 404 || status == 405 || status == 501;
-    }
-
-    private static boolean unsure(int status) {
-        return down(status) || TaiRemoteClient.refusesKey(status);
-    }
-
-    /** No answer, or one from in front of the server. */
-    private static boolean down(int status) {
-        return status <= 0 || status == 502 || status == 503 || status == 504;
     }
 }
