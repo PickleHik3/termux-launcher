@@ -97,7 +97,7 @@ public class ControlBarTopSpotTest {
     private static void showTop(@NonNull ControlBarView bar, @NonNull List<DockItem> items) {
         DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, items)));
         bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.HOME));
+        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout, false), ControlBarPlacement.Place.HOME));
     }
 
     /**
@@ -521,7 +521,7 @@ public class ControlBarTopSpotTest {
         DockRow row = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.TOP, false, items), 0,
             com.termux.app.controlbar.dock.TestGroups.group(0, 0, 4 * C));
         bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(DockLayout.of(Arrays.asList(row))),
+        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(DockLayout.of(Arrays.asList(row)), false),
             ControlBarPlacement.Place.HOME));
         ShadowLooper.idleMainLooper();
         return bar;
@@ -758,7 +758,7 @@ public class ControlBarTopSpotTest {
         DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(cpu))));
         workspace.setRows(ControlBarRows.of(ControlBarFront.workspace(1, null,
             Collections.<ControlBarFront.Pane>emptyList(), -1L)));
-        workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.WORKSPACE));
+        workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout, false), ControlBarPlacement.Place.WORKSPACE));
         float pad = TopStatusBar.endPadPx(activity.getResources().getDisplayMetrics().density);
         DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP),
             DockLayout.UNITS).span(cpu);

@@ -250,6 +250,11 @@ public final class DockButtonRows {
         return true;
     }
 
+    /** Whether the rows shown in the keyboard state {@code typing} are as many and as tall as {@code other}'s. */
+    boolean sameHeights(@NonNull DockButtonRows other, boolean typing) {
+        return typing ? mGridTypingDp.equals(other.mGridTypingDp) : mGridDownDp.equals(other.mGridDownDp);
+    }
+
     /** The index in {@code DockLayout.rows()} of {@link #gridRows}' row {@code index}. */
     public int gridRowIndex(boolean typing, int index) {
         return (typing ? mGridTypingIndex : mGridDownIndex).get(index);
@@ -432,6 +437,28 @@ public final class DockButtonRows {
             plate.holdsTool = holdsTool(group, items);
             outPills.add(plate);
         }
+        for (DockItem item : items) {
+            DockGroup alone = playerAlone(item, row.trimOf(page));
+            if (alone == null || item.first() < 0 || item.end() > DockLayout.UNITS || item.lineEnd() > row.lines()) continue;
+            DockPlate plate = new DockPlate(grid.from(alone.first()) + airFrom(alone, grid, airPx), lines.from(alone.line()),
+                grid.to(alone.first(), alone.width()) - airTo(alone, grid, airPx), lines.to(alone.line(), 1), 1, cellGapPx);
+            plate.player = true;
+            outPills.add(plate);
+        }
+    }
+
+    /**
+     * {@code item} as a group of one when it is Now playing with its scrolling title and stands in no
+     * group: the title goes behind the ends of a pill, so it wears one of its own. Null for any other.
+     */
+    @Nullable
+    private static DockGroup playerAlone(@NonNull DockItem item, @NonNull com.termux.app.controlbar.dock.DockTrim trim) {
+        if (item.block() != DockBlock.MEDIA || item.height() > 1 || !item.media().title()) return null;
+        for (DockGroup group : trim.groups()) {
+            if (group.line() <= item.line() && group.bottom() > item.line() && group.first() <= item.first()
+                && group.end() >= item.end()) return null;
+        }
+        return new DockGroup(item.line(), item.first(), 1, item.width());
     }
 
     /**

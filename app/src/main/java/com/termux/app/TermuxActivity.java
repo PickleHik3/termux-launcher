@@ -528,7 +528,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Lazy-mode multipliers for the two sampling cadences; the readings are the same, just rarer. */
     private static final long STATS_LAZY_MULTIPLIER = com.termux.app.chrome.LazyCadence.MULTIPLIER;
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
-    private boolean mWeatherLocationAsked;
+    private final PermissionAsk mWeatherLocation = new PermissionAsk(this,
+        android.Manifest.permission.ACCESS_COARSE_LOCATION, 4711, this::openAppSettingsPage);
+    /** For Now playing's Sound bars switch, whose row says what the microphone is for. */
+    private final PermissionAsk mSoundBarsMicrophone = new PermissionAsk(this,
+        android.Manifest.permission.RECORD_AUDIO, 4731, this::openAppSettingsPage);
 
     /** Fork-native sessions list. */
     private final TerminalFrameMetricsMonitor mTerminalFrameMetricsMonitor =
@@ -649,7 +653,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The Terminal widgets' shells: shown in their widgets, kept, restarted and ended with them. */
     private final com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator mTerminalWidgets =
         new com.termux.app.launcher.widget.builtin.TerminalWidgetCoordinator(new TerminalWidgetHost());
-    private static final int REQUEST_CODE_WEATHER_LOCATION = 4711;
     private static final int REQUEST_CODE_VOICE_TYPING = 4712;
     private static final int REQUEST_CODE_WALLPAPER_READ_PERMISSION = 4713;
     private static final int REQUEST_CODE_WIDGET_BIND = 4714;
@@ -2894,10 +2897,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomePress.onResume();
         askForRefusedWallpaper();
         // The location allowed on the app's own page tells nobody: what waited for it is read now.
-        if (mWeatherLocationAsked && !weatherNeedsLocation()) {
-            mWeatherLocationAsked = false;
-            ensureWeatherController().forceRefresh();
-        }
+        if (mWeatherLocation.takeAllowedElsewhere()) ensureWeatherController().forceRefresh();
         // Glass takes the widget behind the subject's new pictures only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
         com.termux.app.setup.progress.SetupProgress setup = com.termux.app.setup.progress.SetupProgress.get(this);
@@ -12333,6 +12333,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                 com.termux.app.fragments.settings.termux.WeatherPlacePickerDialog.show(context, changed,
                                     () -> dialogTakesSystemIme(true), () -> dialogTakesSystemIme(false)));
                     }
+                    @Override public void askMicrophone(@NonNull java.util.function.Consumer<Boolean> answered) {
+                        mSoundBarsMicrophone.ask(answered);
+                    }
                     @Override public void openEditDock() {
                         mEditMode.openDockFromCard();
                     }
@@ -18635,12 +18638,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logVerbose(LOG_TAG, "onRequestPermissionsResult: requestCode: " + requestCode + ", permissions: " + Arrays.toString(permissions) + ", grantResults: " + Arrays.toString(grantResults));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
-        } else if (requestCode == REQUEST_CODE_WEATHER_LOCATION) {
-            if (grantResults.length > 0
-                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                mWeatherLocationAsked = false;
-                ensureWeatherController().forceRefresh();
-            }
+        } else if (mWeatherLocation.onResult(requestCode) || mSoundBarsMicrophone.onResult(requestCode)) {
+            // Whoever asked was told.
         } else if (requestCode == REQUEST_CODE_SETUP_NOTIFICATIONS) {
             if (mSetupWizard != null) mSetupWizard.onNotificationPermissionResult(
                 grantResults.length > 0
@@ -24476,24 +24475,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The weather is for where the phone is, and Android does not let the launcher know that yet. */
     private boolean weatherNeedsLocation() {
-        return !weatherFollowsPickedPlace()
-            && androidx.core.content.ContextCompat.checkSelfPermission(this,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED;
+        return !weatherFollowsPickedPlace() && !mWeatherLocation.isAllowed();
     }
 
     /** The weather card's button: the card said what the location is for, so Android may ask. */
     private void askWeatherLocation() {
-        String permission = android.Manifest.permission.ACCESS_COARSE_LOCATION;
-        // Refused for good, Android shows nothing for another request; the app's page is the way in.
-        if (mWeatherLocationAsked && !androidx.core.app.ActivityCompat
-                .shouldShowRequestPermissionRationale(this, permission)) {
-            openAppSettingsPage();
-            return;
-        }
-        mWeatherLocationAsked = true;
-        androidx.core.app.ActivityCompat.requestPermissions(this, new String[] {permission},
-            REQUEST_CODE_WEATHER_LOCATION);
+        mWeatherLocation.ask(allowed -> {
+            if (allowed) ensureWeatherController().forceRefresh();
+        });
     }
 
     /**

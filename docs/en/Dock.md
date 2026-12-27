@@ -30,7 +30,7 @@ down and three while typing. Nothing rearranges itself: every part can be moved,
 removed, the whole Dock included.
 
 ## What it can hold
-<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger -->
+<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger | show the song title on the dock | hide the music player when nothing is playing | now playing disappeared from the dock -->
 
 - **Buttons.** A button does one thing on a tap: sends a key or a combination such as `Ctrl+C`,
   arms a modifier, types text, runs a command (text and Enter into the pane in front), runs a
@@ -44,6 +44,10 @@ removed, the whole Dock included.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
+- **Now playing.** On one row it shows the cover and a title that scrolls slowly when it is long. Tap it for the player's card, hold it to play or pause. In edit mode the item's card sets how it looks:
+  - **Look** picks **Scrolling title** or **Buttons**: the title beside previous, play and next.
+  - **Sound bars** move with the music behind the scrolling title. They need the microphone permission and are off until you turn them on.
+  - **Hide when nothing plays** takes the item away with no music, a minute after you pause, and gives its room to your apps or whatever stands beside it. Music brings it back.
 - **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
   the drawer, the window menu and more.
 

@@ -7,6 +7,7 @@ import android.graphics.RectF;
 import android.os.Build;
 
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -95,7 +96,7 @@ public class StatusItemCellsPlateTest {
         StatusItemCells cells = new StatusItemCells();
         cells.add(DockBlock.CPU, 0f, 0f, 50f, 40f);
         cells.add(DockBlock.CLOCK, 200f, 2f, 300f, 80f);
-        cells.sizeLast(DockBlock.CLOCK, 1f, 2);
+        cells.sizeLast(DockItem.block(DockBlock.CLOCK, 0, 1).withHeight(2), 1f);
         List<RectF> pills = new ArrayList<>();
         pills.add(new DockPlate(0f, 0f, 154f, 40f, 1, 2f));
 
@@ -121,9 +122,9 @@ public class StatusItemCellsPlateTest {
     public void downARailADisplayFillsItsColumn() {
         StatusItemCells cells = new StatusItemCells();
         cells.add(DockBlock.CLOCK, 0f, 0f, 90f, 200f);
-        cells.sizeLast(DockBlock.CLOCK, 1f, 2);
+        cells.sizeLast(DockItem.block(DockBlock.CLOCK, 0, 1).withHeight(2), 1f);
         cells.add(DockBlock.CPU, 90f, 0f, 134f, 200f);
-        cells.sizeLast(DockBlock.CPU, 1f, 1);
+        cells.sizeLast(DockItem.block(DockBlock.CPU, 0, 1), 1f);
 
         cells.placeWindows(0, new ArrayList<>(), 0, 0f, 2f, true);
         cells.shapeWindows(PLATE, 12f, 6f);

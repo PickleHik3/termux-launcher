@@ -226,7 +226,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null) return Result.refused(DockRefusal.NO_LAYOUT);
-        return addItem(layouts, kind, row, page, block.addWidth(), DockItem.block(block, 0, block.addWidth()));
+        return addItem(layouts, kind, row, page, block.addWidth(), DockItem.added(block, 0, block.addWidth()));
     }
 
     /**
@@ -354,7 +354,7 @@ public final class DockEdit {
         if (at == null || (button == null) == (block == null)) return Result.refused(DockRefusal.NO_LAYOUT);
         DockItem template;
         if (block != null) {
-            template = DockItem.block(block, 0, block.addWidth());
+            template = DockItem.added(block, 0, block.addWidth());
         } else {
             DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
             layouts = named.layouts;
@@ -1405,7 +1405,7 @@ public final class DockEdit {
             template = DockItem.button(named.button, 0, Math.min(old.width(), REPLACING_BUTTON_MAX_WIDTH));
         } else {
             int width = Math.max(block.leastWidth(), old.width());
-            template = DockItem.block(block, 0, width);
+            template = DockItem.added(block, 0, width);
         }
         int first = Math.max(0, Math.min(old.first(), DockLayout.UNITS - template.width()));
         DockItem placed = template.withFirst(first).withLine(old.line());
@@ -1909,6 +1909,20 @@ public final class DockEdit {
         if (guard != null) return guard;
         boolean usual = show == com.termux.app.controlbar.dock.FrequentShow.usual(kind);
         return finish(layouts, kind, layouts.of(kind).withFrequent(usual ? null : show), null);
+    }
+
+    /** How the Now playing item at {@code spot} looks and behaves. */
+    @NonNull
+    public static Result setMediaLook(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                      @Nullable Spot spot, @NonNull com.termux.app.controlbar.dock.MediaLook look) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
+        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
+        items.set(at, items.get(at).withMedia(look));
+        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
     }
 
     /** Linux apps follows Terminal's arrangement again; its own is dropped. */

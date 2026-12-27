@@ -168,6 +168,12 @@
     <string name="dock_frequent_show_again">%s wieder zeigen</string>
     <string name="dock_frequent_menu">App-Menü</string>
     <string name="dock_frequent_hidden_notice">%s aus den häufigen Apps ausgeblendet</string>
+    <string name="dock_media_title">Lauftext</string>
+    <string name="dock_media_buttons">Tasten</string>
+    <string name="dock_media_bars">Klangbalken</string>
+    <string name="dock_media_bars_note">Bewegen sich zur Musik hinter dem Titel. Dafür ist der Mikrofonzugriff nötig.</string>
+    <string name="dock_media_hides">Ohne Wiedergabe ausblenden</string>
+    <string name="dock_media_hides_note">Das Element daneben nimmt den Platz ein.</string>
     <string name="dock_apps_reflection">Spiegelung</string>
     <string name="dock_apps_background">Hintergrund</string>
     <string name="dock_editor_wider">Breiter machen</string>

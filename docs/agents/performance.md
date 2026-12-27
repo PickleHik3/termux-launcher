@@ -19,7 +19,10 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
 
 1. **At rest, nothing draws.** A new animation ends. A new clock, sampler or poller slows down in
    lazy mode (`STATS_LAZY_MULTIPLIER`) and stops when nobody is watching. A place that is not on
-   screen draws nothing (`707920f71`).
+   screen draws nothing (`707920f71`). The one thing that goes on moving is Now playing's title and
+   its sound bars (`MediaTitleItem`), as the developer asked on 2026-12-27: 30 frames a second into a
+   node of its own, none while the title rests, fits, is paused or out of sight, in Lazy mode, or
+   with Android's animations off.
 2. **Every pixel has a budget.** Anything that keeps bitmaps, frames or decoded images goes in a
    store with a byte budget. The budget is a constant beside the store's code, and a test asserts
    it, and the store takes it on the phone's **memory tier** from `MemoryBudget` (ADR 0065): a fixed

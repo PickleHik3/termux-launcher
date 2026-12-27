@@ -1068,6 +1068,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
             icon(R.drawable.ic_reading_battery_bolt));
+        mPlayer = new MediaTitleItem(this, mKit, mReadingDrawer::drawRoundCover);
         mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed));
@@ -2032,6 +2033,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         List<RectF> plates = glide ? copies(mButtonPills) : null;
         List<RectF> rules = glide ? copies(mButtonDividers) : null;
         endGlide();
+        endFade();
         if (before != null) before.addAll(mLanding);
         mLanding.clear();
         // What is under a finger may be gone or another: every gesture ends with nothing run.
@@ -2048,6 +2050,58 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         place();
         if (glide && mGlide.begin(before, gridPieces(), plates, mButtonPills, rules, mButtonDividers)) startGlide();
         invalidate();
+    }
+
+    /**
+     * As {@link #setButtonRows}, for a change nobody's finger made: what stood where the two differ
+     * fades into what stands there now. With a row more or less the Dock grows or shrinks under its
+     * items, so they slide to their places as on any change of rows.
+     */
+    void fadeButtonRows(@NonNull DockButtonRows rows) {
+        ControlBarRows shown = placedRows();
+        boolean fades = DockItemsFade.can() && shown != null && getWidth() > 0 && isAttachedToWindow() && isShown()
+            && !mKit.form.isRail() && !morphing() && !ReducedMotion.isEnabled(getContext())
+            && ValueAnimator.areAnimatorsEnabled() && rows.sameHeights(mButtonRows, mTyping);
+        if (!fades || rows.equals(mButtonRows)) {
+            setButtonRows(rows, true);
+            return;
+        }
+        List<DockGlide.Piece> before = gridPieces();
+        Object leaving;
+        mLeaves = true;
+        mReadingDrawer.keepCover(true);
+        try {
+            leaving = DockItemsFade.keep(getWidth(), contentHeightPx(), this::drawContent);
+        } finally {
+            mLeaves = false;
+            mReadingDrawer.keepCover(false);
+        }
+        setButtonRows(rows, false);
+        if (!mFade.begin(leaving, before, gridPieces())) return;
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(DockItemsFade.MS);
+        animator.setInterpolator(mEase);
+        animator.addUpdateListener(a -> {
+            if (mFadeAnimator != a) return;
+            float f = (float) a.getAnimatedValue();
+            if (f >= 1f) endFade();
+            else mFade.at(f);
+            invalidate();
+        });
+        mFadeAnimator = animator;
+        animator.start();
+    }
+
+    @NonNull private final DockItemsFade mFade = new DockItemsFade();
+    @Nullable private ValueAnimator mFadeAnimator;
+    /** The items are being kept as they last stood, for the fade that takes them away. */
+    private boolean mLeaves;
+
+    private void endFade() {
+        ValueAnimator animator = mFadeAnimator;
+        mFadeAnimator = null;
+        if (animator != null) animator.cancel();
+        mFade.end();
     }
 
     // ---- a button carried along the live Dock (DockItemMove) ---------------------------------------
@@ -2223,7 +2277,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         int units = Math.max(block.leastWidth(), Math.min(com.termux.app.controlbar.dock.DockLayout.UNITS, width));
         com.termux.app.controlbar.dock.DockItem item =
-            com.termux.app.controlbar.dock.DockItem.block(block, 0, units);
+            com.termux.app.controlbar.dock.DockItem.added(block, 0, units);
         DockButtonRows rows = mButtonRows;
         int page = mDockPage;
         int pages = mDockPages;
@@ -3214,7 +3268,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 } else {
                     placeBlock(rows, item.block(), from, to, blockTop, blockBottom, cardPad, tool,
                         capsule, item.height());
-                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
+                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item, getResources().getDisplayMetrics().density);
                 }
                 if (item.block().isStatus()) {
                     // An item of its own fills its cells; the chip, the marks and the cluster end where they drew.
@@ -3340,7 +3394,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1);
                         if (StatusItemCells.holds(item.block())) {
-                            mStatusItems.sizeLast(item.block(), mKit.density, item.height());
+                            mStatusItems.sizeLast(item, mKit.density);
                         }
                         break;
                 }
@@ -6453,7 +6507,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         int save = canvas.save();
         canvas.translate(0f, top);
-        drawContent(canvas);
+        mFade.draw(canvas, getWidth(), contentHeightPx(), this::drawContent);
         canvas.restoreToCount(save);
     }
 
@@ -6549,6 +6603,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The placed parts, where they were placed. */
     private void drawParts(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
+        if (!mLeaves) syncPlayerPlate();
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         if (!mGlide.running()) {
             mButtonDrawer.drawPills(canvas, mButtonPills, mReadingsOnly);
@@ -6777,9 +6832,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (mWindowThumb.movingAt(now)) invalidateMarks(true);
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
+        boolean live = !mPicturing && !mLeaves;
+        if (live) mPlayer.beginDraw();
         int items = mStatusItems.count();
         // A picture for the editor's list is drawn with another item's cells: the bar's own stay as drawn.
-        if (!mPicturing) mDrawnMoves = readingMoves();
+        if (live) mDrawnMoves = readingMoves();
         if (items > 0) {
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";
@@ -6794,8 +6851,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     plastic.drawDisplay(canvas, cell.window, cell.windowCorner);
                     mKit.beginDisplay(plastic);
                 }
-                mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
-                    mDotPackages.size(), cell.paired ? cell.line : null);
+                if (scrollsTitle(cell)) {
+                    drawPlayer(canvas, cell);
+                } else {
+                    mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
+                        mDotPackages.size(), cell.paired ? cell.line : null);
+                }
                 if (glows) mKit.endDisplay();
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
@@ -6803,8 +6864,64 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         } else {
             mReadingDrawer.releaseCover();
         }
+        if (live) mPlayer.endDraw();
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
+    }
+
+    /** Now playing with its scrolling title, which moves on its own ({@link MediaTitleItem}). */
+    @NonNull private final MediaTitleItem mPlayer;
+    @NonNull private final RectF mPlayerPill = new RectF();
+
+    /** Whether {@code cell} is Now playing with its scrolling title: a tap opens its card and a hold plays or pauses. */
+    private static boolean scrollsTitle(@NonNull StatusItemCells.Cell cell) {
+        return DockItemForm.of(cell.block, cell.widthDp, cell.lines, cell.media) == DockItemForm.Form.MEDIA_TITLE;
+    }
+
+    /** Now playing with its scrolling title in its pill: its own, its part of a group's, or its display. */
+    private void drawPlayer(@NonNull Canvas canvas, @NonNull StatusItemCells.Cell cell) {
+        if (mLeaves) {
+            // What played may be gone from the feed by now.
+            mPlayer.drawAgain(canvas);
+            return;
+        }
+        com.termux.app.statusbar.TopPaneMediaState state = mReadingDrawer.mediaShown(mGlyphs);
+        if (state == null) {
+            mReadingDrawer.drawNoMedia(canvas, cell.drawn);
+            return;
+        }
+        if (!cell.window.isEmpty()) {
+            mPlayerPill.set(cell.window);
+        } else {
+            float corner = DockButtonDrawer.pillPart(cell.rect, mButtonPills, dp(DockButtonLook.PLATE_DP), mPlayerPill);
+            if (corner < 0f || mKit.form.isRail()) {
+                // On a side Dock, in a group or not: the cover alone, as large as a button there.
+                float most = corner < 0f ? Math.min(cell.drawn.width(), cell.drawn.height())
+                    : Math.min(mPlayerPill.width(), mPlayerPill.height());
+                float half = Math.min(dp(DockButtonLook.PLATE_DP), most) / 2f;
+                mPlayerPill.set(cell.drawn.centerX() - half, cell.drawn.centerY() - half,
+                    cell.drawn.centerX() + half, cell.drawn.centerY() + half);
+            }
+        }
+        if (mPicturing) {
+            MediaTitleItem.drawStill(canvas, mPlayerPill, state, mKit, this, mReadingDrawer::drawRoundCover);
+        } else {
+            mPlayer.draw(canvas, mPlayerPill, state, cell.media.bars(), !mGlide.running() && !mStaged);
+        }
+    }
+
+    /** The card with the cover, the title and the bars opened or closed: the item leaves them to it. */
+    void setMediaCardOpen(boolean open) {
+        mPlayer.setCardOpen(open);
+    }
+
+    /** The plate Now playing stands on by itself is drawn only while something plays; the Layout board always shows it. */
+    private void syncPlayerPlate() {
+        boolean away = !mReadingDrawer.shows(com.termux.app.controlbar.dock.DockBlock.MEDIA, 0f, 1, mGlyphs);
+        for (int i = 0; i < mButtonPills.size(); i++) {
+            RectF pill = mButtonPills.get(i);
+            if (pill instanceof DockPlate && ((DockPlate) pill).player) ((DockPlate) pill).away = away;
+        }
     }
 
     /** What a tall reading keeps from the edge of its own display, dp. */
@@ -7711,7 +7828,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // The clock, the notifications mark and the text size have no popover.
             if (mReadingGlyph == null) return;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            mListener.onReadingHeld(this, readingCell(), mReadingGlyph);
+            holdItem(mItemTouched, mReadingGlyph);
             return;
         }
         if (mTouch == TOUCH_FREQUENT) {
@@ -7841,13 +7958,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /**
      * A tap on status item {@code item} at {@code (x, y)}: Now playing's buttons act and elsewhere
-     * play or pause; a notification line opens its notification and elsewhere the notifications;
+     * play or pause, and with its scrolling title it opens its card; a notification line opens its notification and elsewhere the notifications;
      * Text size steps the text; a reading opens its page of the popover. The clock does nothing.
      */
     private void tapItem(@NonNull StatusItemCells.Cell item, float x, float y) {
         com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
         ReadingKind kind = StatusItemCells.kindOf(item.block);
-        if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+        if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null && !scrollsTitle(item)) {
             DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.widthDp, item.lines, x, y), playing);
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
             mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.widthDp, item.lines, x, y));
@@ -7855,6 +7972,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
         } else if (kind != null) {
             mListener.onReading(this, kind);
+        }
+    }
+
+    /**
+     * A hold on status item {@code item}: its page of the popover opens, but on Now playing with its
+     * scrolling title, whose tap does that, it plays or pauses.
+     */
+    private void holdItem(@Nullable StatusItemCells.Cell item, @Nullable ReadingKind kind) {
+        com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+        if (item != null && playing != null && scrollsTitle(item)) {
+            DockMediaActs.run(DockMediaLayout.Target.ELSEWHERE, playing);
+        } else {
+            mListener.onReadingHeld(this, readingCell(), kind);
         }
     }
 
@@ -7930,6 +8060,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @Override
     public void onVisibilityAggregated(boolean visible) {
         super.onVisibilityAggregated(visible);
+        mPlayer.setVisible(visible);
         if (!visible) mCues.cancel();
     }
 
@@ -7948,6 +8079,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mScreenFinger.release();
         mNavMotion.reset();
         mCues.cancel();
+        mPlayer.release();
         mReadingDrawer.releaseCover();
         mReel.snap();
         cancelButton();
@@ -9257,7 +9389,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // notifications open as a list, a reading's card stands at the item.
             mItemTouched = item;
             com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
-            if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+            if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null && !scrollsTitle(item)) {
                 DockMediaActs.run(DockMediaLayout.Target.ELSEWHERE, playing);
             } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
                 mListener.onNotifications(null);
@@ -9461,9 +9593,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             node.setClickable(true);
             node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
             if (itemHolds(id)) {
-                // A reading's hold opens the card of every reading.
+                // A reading's hold opens the card of every reading; a scrolling title's plays or pauses.
                 node.setLongClickable(true);
-                node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
+                StatusItemCells.Cell item = itemOfNode(id);
+                com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+                if (item != null && playing != null && scrollsTitle(item)) {
+                    node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, getContext().getString(
+                            playing.playing ? R.string.launcher_media_pause : R.string.launcher_media_play)));
+                } else {
+                    node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
+                }
             }
             if (id >= FREQUENT_BASE) {
                 // The hold's menu pins it, which is what a drag onto the pins does.
@@ -9560,7 +9700,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && itemHolds(id)) {
                 StatusItemCells.Cell item = itemOfNode(id);
                 mItemTouched = item;
-                mListener.onReadingHeld(ControlBarView.this, readingCell(), StatusItemCells.kindOf(item.block));
+                holdItem(item, StatusItemCells.kindOf(item.block));
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }

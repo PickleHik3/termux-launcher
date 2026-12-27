@@ -155,6 +155,8 @@ public final class DockLayoutText {
     private static final char PILL_CLOSE = ')';
     private static final String APP_PREFIX = "app:";
     private static final String ACTION_PREFIX = "action:";
+    /** What stands before the words of a Now playing item's look ({@link MediaLook}). */
+    private static final String MEDIA_PREFIX = DockBlock.MEDIA.id() + ":";
     private static final String FIELD = "field";
     private static final String SHOW_ALWAYS = "always";
     private static final String SHOW_KEYBOARD_DOWN = "keyboard down";
@@ -403,7 +405,7 @@ public final class DockLayoutText {
     @NonNull
     private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> defined, @Nullable Names names) {
         DockBlock block = item.block();
-        if (block != null) return block.id();
+        if (block != null) return item.media().equals(MediaLook.BUTTONS) ? block.id() : MEDIA_PREFIX + item.media().words();
         DockButton button = item.button();
         if (button.name() != null) return button.name();
         String bare = bareToken(button, defined, names);
@@ -1045,6 +1047,14 @@ public final class DockLayoutText {
                 return DockItem.button(DockButton.of(DockAct.action(TEXT_SIZE_ACTION)), at, width).withHeight(height);
             }
             if (block != null) return DockItem.block(block, at, width).withHeight(height);
+            if (lower.startsWith(MEDIA_PREFIX)) {
+                MediaLook look = MediaLook.ofWords(lower.substring(MEDIA_PREFIX.length()));
+                if (look == null) {
+                    problem(key, "\"" + name + "\": media: is followed by title, bars or hide, with a + between two.");
+                    return null;
+                }
+                return DockItem.block(DockBlock.MEDIA, at, width).withHeight(height).withMedia(look);
+            }
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);
             return button == null ? null : DockItem.button(button, at, width).withHeight(height);

@@ -1744,6 +1744,20 @@ public final class DockEditorController {
         step(DockEdit.setPinnedLook(layouts(), mKind, look), null);
     }
 
+    /** How the Now playing item at {@code spot} looks; as an item with nothing chosen where there is none. */
+    @NonNull
+    public com.termux.app.controlbar.dock.MediaLook mediaLook(@NonNull DockEdit.Spot spot) {
+        com.termux.app.controlbar.dock.DockItem item = isOpen() ? DockEdit.itemAt(layout(), spot) : null;
+        return item == null ? com.termux.app.controlbar.dock.MediaLook.BUTTONS : item.media();
+    }
+
+    /** Gives the Now playing item at {@code spot} the look {@code look}, as one step of the visit. */
+    public void setMediaLook(@NonNull DockEdit.Spot spot, @NonNull com.termux.app.controlbar.dock.MediaLook look) {
+        com.termux.app.controlbar.dock.DockItem item = isOpen() ? DockEdit.itemAt(layout(), spot) : null;
+        if (item == null || item.media().equals(look)) return;
+        step(DockEdit.setMediaLook(layouts(), mKind, spot, look), spot);
+    }
+
     /** Which apps the Frequent apps item of the layout edited shows. */
     @NonNull
     public com.termux.app.controlbar.dock.FrequentShow frequentShow() {

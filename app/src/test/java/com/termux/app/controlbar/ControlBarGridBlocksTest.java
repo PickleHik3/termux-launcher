@@ -67,6 +67,7 @@ public class ControlBarGridBlocksTest {
             @Override public boolean onAzRaise(float downRawX) { heard.add("az raise"); return true; }
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
+            @Override public void onReading(@androidx.annotation.Nullable ReadingKind glyph) { heard.add("reading " + glyph); }
             @Override public int placeFirst() { return 0; }
             @Override public int placeLast() { return 4; }
             @Override public void onOverviewAsked() { heard.add("overview"); }
@@ -754,5 +755,43 @@ public class ControlBarGridBlocksTest {
         } finally {
             durationScale(scale);
         }
+    }
+
+    /** Now playing with its scrolling title: a tap opens its card, a hold plays or pauses; with its buttons a tap does. */
+    @Test public void aTapOnAScrollingTitleOpensItsCardAndAHoldPauses() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 200));
+        List<Boolean> asked = new ArrayList<>();
+        com.termux.app.statusbar.TopPaneFeed.setControls(new com.termux.app.statusbar.TopPaneFeed.Controls() {
+            @Override public boolean skipPrevious() { return false; }
+            @Override public boolean togglePlayPause(boolean play) { return asked.add(play); }
+            @Override public boolean skipNext() { return false; }
+            @Override public void resyncMedia() {}
+        });
+        try {
+            ReadingGlyphs glyphs = new ReadingGlyphs();
+            glyphs.updateExtras(0, new com.termux.app.statusbar.TopPaneMediaState("pkg", "A song", "An artist", "Player",
+                null, 0L, 0L, true));
+            view.setReadingGlyphs(glyphs);
+            showPlayer(com.termux.app.controlbar.dock.MediaLook.ADDED);
+            RectF title = view.mStatusItems.get(0).rect;
+            tap(title.centerX(), title.centerY());
+            assertEquals(Collections.singletonList("reading MEDIA"), heard);
+            assertEquals(Collections.emptyList(), asked);
+            long t = SystemClock.uptimeMillis();
+            view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, title.centerX(), title.centerY(), 0));
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(
+                android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+            assertEquals(Collections.singletonList(false), asked);
+            assertEquals("the hold opens nothing", 1, heard.size());
+        } finally {
+            com.termux.app.statusbar.TopPaneFeed.setControls(null);
+        }
+    }
+
+    private void showPlayer(@NonNull com.termux.app.controlbar.dock.MediaLook look) {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.MEDIA, 0, 5).withMedia(look)));
+        rows.add(shippedAppsRow());
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
     }
 }

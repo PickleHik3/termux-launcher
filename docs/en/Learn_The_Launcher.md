@@ -55,7 +55,7 @@ From top to bottom:
 - **Android's status bar** keeps the clock and notifications. The launcher no longer draws a
   status bar of its own: CPU, battery, weather, the clock and the rest are items you place in the
   Dock.
-- **The top row** (optional): one row of the Dock standing at the top of the screen. See
+- **The top row** (optional): up to three rows of the Dock standing at the top of the screen. See
   [The Dock](Dock.md#the-top-row).
 - **The page**: a Home page, or the window you are on.
 - **The Dock**: one bar at the bottom of every place, riding on the keyboard when it is up. It

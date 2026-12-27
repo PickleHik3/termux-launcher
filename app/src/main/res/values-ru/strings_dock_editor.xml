@@ -172,6 +172,12 @@
     <string name="dock_frequent_show_again">Снова показывать %s</string>
     <string name="dock_frequent_menu">Меню приложения</string>
     <string name="dock_frequent_hidden_notice">%s: скрыто из частых</string>
+    <string name="dock_media_title">Бегущая строка</string>
+    <string name="dock_media_buttons">Кнопки</string>
+    <string name="dock_media_bars">Полосы звука</string>
+    <string name="dock_media_bars_note">Двигаются под музыку за названием. Нужен доступ к микрофону.</string>
+    <string name="dock_media_hides">Скрывать, когда ничего не играет</string>
+    <string name="dock_media_hides_note">Соседний элемент занимает его место.</string>
     <string name="dock_apps_reflection">Отражение</string>
     <string name="dock_apps_background">Фон</string>
     <string name="dock_editor_wider">Сделать шире</string>

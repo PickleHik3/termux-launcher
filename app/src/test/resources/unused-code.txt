@@ -184,13 +184,9 @@ com.termux.app.assistant.AssistantSettingsLookup.rebuilds()
 com.termux.app.assistant.AssistantSettingsTurn.Answer.dropped
 com.termux.app.assistant.AssistantThreadAdapter.ErrorHolder.actions
 com.termux.app.assistant.ContextFitter.Result.newestTruncated
-com.termux.app.assistant.Conversation.Snapshot.chatId
 com.termux.app.assistant.Conversation.Snapshot.hasThread()
 com.termux.app.assistant.Conversation.Snapshot.title
-com.termux.app.assistant.GuideIndex.Section.anchor
-com.termux.app.assistant.GuideIndex.Section.title
 com.termux.app.assistant.SettingsCorpus.line(String, String, String, List)
-com.termux.app.assistant.face.BotBand.Result.visible()
 com.termux.app.assistant.face.BotBand.compute(float, float, boolean)
 com.termux.app.assistant.face.BotDirector.blinksStarted()
 com.termux.app.assistant.face.BotDirector.coverage()
@@ -646,7 +642,6 @@ com.termux.app.controlbar.FoldTabRowView.pills()
 com.termux.app.controlbar.FoldTabRowView.setTabs(List, float, float)
 com.termux.app.controlbar.FoldTabs.anchor(int[], int)
 com.termux.app.controlbar.FullScreenHandle.bottomAbovePx(int, float, int)
-com.termux.app.controlbar.KeyboardHandleDrawable.pressed()
 com.termux.app.controlbar.KeyboardMove.Run.doneAt(long)
 com.termux.app.controlbar.KeyboardMoveChannel.tick(boolean, float)
 com.termux.app.controlbar.KeyboardPeekView.bandFromPx()
@@ -721,7 +716,6 @@ com.termux.app.controlbar.dock.DockNames.actionIds()
 com.termux.app.controlbar.dock.DockRefusal.ARG
 com.termux.app.controlbar.dock.DockRefusal.argCount()
 com.termux.app.controlbar.dock.DockRefusal.wordsUses()
-com.termux.app.controlbar.dock.DockRow.splitAtOpenLines()
 com.termux.app.controlbar.dock.DockRow.withoutPage(int)
 com.termux.app.controlbar.dock.edit.DockEdit.AZ_NOT_ON_TOP
 com.termux.app.controlbar.dock.edit.DockEdit.BLOCK_FIRST_PAGE
@@ -859,7 +853,6 @@ com.termux.app.fonts.FontDownloader.Progress.currentFile
 com.termux.app.fonts.FontDownloader.Progress.familyId
 com.termux.app.fonts.FontInstaller.Options.withRecommendedFeatures(boolean)
 com.termux.app.fragments.settings.SettingsSearchIndex.Entry.section
-com.termux.app.fragments.settings.SettingsSearchIndex.Entry.summaryLower
 com.termux.app.fragments.settings.SettingsSearchIndex.Entry.titleLower
 com.termux.app.fragments.settings.SettingsTree.Screen.door
 com.termux.app.fragments.settings.SettingsTree.Screen.isSectionPage()
@@ -911,7 +904,6 @@ com.termux.app.fragments.settings.termux.TaiModelCentreAdapter.BannerHolder.stri
 com.termux.app.fragments.settings.termux.TaiModelCentreFragment.tidyLevel
 com.termux.app.fragments.settings.termux.TaiModelCentreRows.Summary.failed
 com.termux.app.fragments.settings.termux.TaiOverridesPreference.itemCount()
-com.termux.app.fragments.settings.trmx.TrmxSettingsSearch.entries()
 com.termux.app.glass.GlassEntry.new(String, View, GlassKind, int)
 com.termux.app.glass.GlassRegistry.covered(String)
 com.termux.app.glass.GlassRegistry.effectAreaPx()
@@ -1415,8 +1407,6 @@ com.termux.app.setup.AiModelRows.Row.warnsBackground
 com.termux.app.setup.AppearanceResetCard.showIfDue(Activity, TermuxAppSharedPreferences, Runnable)
 com.termux.app.setup.DisplayCardLogic.command(Route, Distro, AppEdition, String, String)
 com.termux.app.setup.DisplayCardPage.mBody
-com.termux.app.setup.GettingAroundRows.Row.hasPills()
-com.termux.app.setup.GettingAroundRows.Row.id
 com.termux.app.setup.SetupCards.Facts.new(boolean, boolean, boolean)
 com.termux.app.setup.SetupCards.isDue(boolean, List)
 com.termux.app.setup.SetupCards.isDue(boolean, List, boolean)

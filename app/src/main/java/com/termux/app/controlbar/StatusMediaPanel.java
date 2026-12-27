@@ -225,7 +225,7 @@ final class StatusMediaPanel extends LinearLayout {
      */
     void setLive(boolean live) {
         if (live && !mLive) {
-            boolean lazy = lazyMode();
+            boolean lazy = lazyMode(getContext());
             mSeek.setLazy(lazy);
             mBars.setLazy(lazy);
         }
@@ -235,9 +235,9 @@ final class StatusMediaPanel extends LinearLayout {
     }
 
     /** Lazy mode, read each time the panel goes live; off when the store cannot be read. */
-    private boolean lazyMode() {
+    static boolean lazyMode(@NonNull Context context) {
         try {
-            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(getContext());
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
             return prefs != null && prefs.isLazyModeEnabled();
         } catch (Throwable ignored) {
             return false;

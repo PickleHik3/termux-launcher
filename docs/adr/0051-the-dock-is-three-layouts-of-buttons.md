@@ -180,3 +180,18 @@ terminal and others only on Home), and each answer was wrong for someone.
   shows no places. They replace the New row slot, which showed above the Dock during a drag only. The board's
   page line stands only while there are pages. In edit mode's miniature a tap on a Dock item opens it here;
   anywhere else on the Dock it opens the Dock's card, as before.
+- **Now playing on one line (2026-12-27).** What is placed from now on shows the cover in a circle and
+  "Title · Artist" in a pill as tall as the readings beside it. A title longer than its room goes round at
+  23 dp a second, 30 frames a second, with 3 s of rest at its start: the one thing in the launcher that
+  moves on its own, asked for by the developer, so it draws into a node of its own and stops whenever
+  nobody can see it move (`MediaTitleItem`). A tap opens the player's card, and the cover and the bars leave
+  the pill while it is up; a hold plays or pauses. The card adds the sound's bars behind the title, off at
+  first since they need the microphone permission. The look belongs to the item, written after its name
+  (`media:title+bars+hide*40%`), so it goes wherever the item goes; a plain `media`, all that was stored
+  before, keeps its buttons.
+- **A player that hides while nothing plays (2026-12-27).** The item's own switch, off at first. Only the
+  drawn Dock leaves it out (`PlayerAway`): the stored layout never changes, and Edit Dock always shows it.
+  Its room goes to the apps beside it, else to what touches its left, else its right; a gap stays a gap,
+  and a row it had to itself goes. Music brings it at once, a pause keeps it a minute (`PlayerPresence`),
+  its own open card keeps it. The two arrangements fade where they differ, since the apps re-lay
+  themselves at the new width and a slide would show them cut.

@@ -88,12 +88,6 @@ public final class StatusItems {
         return rows.isEmpty() ? null : layout.withRows(rows);
     }
 
-    /** {@link #topAsDock(DockLayout, boolean)}, the phone upright. */
-    @Nullable
-    public static DockLayout topAsDock(@Nullable DockLayout layout) {
-        return topAsDock(layout, false);
-    }
-
     /**
      * The rows the top bar draws for {@code layout}'s top row, top to bottom: one for each of its
      * lines, two or more lines an item or a group stands across staying one; a line with nothing on

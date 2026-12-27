@@ -170,6 +170,12 @@
     <string name="dock_frequent_show_again">Volver a mostrar %s</string>
     <string name="dock_frequent_menu">Menú de la app</string>
     <string name="dock_frequent_hidden_notice">%s ya no sale en las apps frecuentes</string>
+    <string name="dock_media_title">Título en movimiento</string>
+    <string name="dock_media_buttons">Botones</string>
+    <string name="dock_media_bars">Barras al ritmo</string>
+    <string name="dock_media_bars_note">Se mueven con la música detrás del título. Necesitan el permiso del micrófono.</string>
+    <string name="dock_media_hides">Ocultar si no suena nada</string>
+    <string name="dock_media_hides_note">El elemento de al lado ocupa su sitio.</string>
     <string name="dock_apps_reflection">Reflejo</string>
     <string name="dock_apps_background">Fondo</string>
     <string name="dock_editor_wider">Hacer más ancho</string>

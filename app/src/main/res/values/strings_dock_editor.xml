@@ -212,6 +212,13 @@
     <string name="dock_frequent_show_again">Show %s again</string>
     <string name="dock_frequent_menu">App menu</string>
     <string name="dock_frequent_hidden_notice">%s hidden from frequent apps</string>
+    <!-- Now playing's card: how it looks on one line, the bars behind its title, and whether it goes away. -->
+    <string name="dock_media_title">Scrolling title</string>
+    <string name="dock_media_buttons">Buttons</string>
+    <string name="dock_media_bars">Sound bars</string>
+    <string name="dock_media_bars_note">Move with the music behind the title. Needs the microphone permission.</string>
+    <string name="dock_media_hides">Hide when nothing plays</string>
+    <string name="dock_media_hides_note">The item beside it takes its room.</string>
     <string name="dock_apps_reflection">Reflection</string>
     <string name="dock_apps_background">Background</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->

@@ -20,8 +20,12 @@ public final class DockItem {
     private final int mWidth;
     private final int mLine;
     private final int mHeight;
+    /** How a Now playing item looks; {@link MediaLook#BUTTONS} for every other item. */
+    @NonNull private final MediaLook mMedia;
 
-    private DockItem(@Nullable DockButton button, @Nullable DockBlock block, int first, int width, int line, int height) {
+    private DockItem(@Nullable DockButton button, @Nullable DockBlock block, int first, int width, int line, int height,
+                     @NonNull MediaLook media) {
+        mMedia = media;
         mButton = button;
         mBlock = block;
         mFirst = first;
@@ -33,7 +37,7 @@ public final class DockItem {
     /** A new button, one line tall on its row's first line; {@link #withButton} changes a placed one. */
     @NonNull
     public static DockItem button(@NonNull DockButton button, int first, int width) {
-        return new DockItem(button, null, first, width, 0, 1);
+        return new DockItem(button, null, first, width, 0, 1, MediaLook.BUTTONS);
     }
 
     /** A button one unit wide: a template the edits that place it give its width. */
@@ -45,7 +49,7 @@ public final class DockItem {
     /** A block, one line tall on its row's first line. */
     @NonNull
     public static DockItem block(@NonNull DockBlock block, int first, int width) {
-        return new DockItem(null, block, first, width, 0, 1);
+        return new DockItem(null, block, first, width, 0, 1, MediaLook.BUTTONS);
     }
 
     public boolean isBlock() {
@@ -62,6 +66,26 @@ public final class DockItem {
     @Nullable
     public DockBlock block() {
         return mBlock;
+    }
+
+    /** {@link #block} as it is when it is put into a Dock: Now playing starts with its scrolling title. */
+    @NonNull
+    public static DockItem added(@NonNull DockBlock block, int first, int width) {
+        DockItem item = block(block, first, width);
+        return block == DockBlock.MEDIA ? item.withMedia(MediaLook.ADDED) : item;
+    }
+
+    /** How this Now playing item looks; {@link MediaLook#BUTTONS} for every other item. */
+    @NonNull
+    public MediaLook media() {
+        return mMedia;
+    }
+
+    /** This Now playing item looking as {@code media}; any other item as it is. */
+    @NonNull
+    public DockItem withMedia(@NonNull MediaLook media) {
+        return mBlock != DockBlock.MEDIA || media.equals(mMedia) ? this
+            : new DockItem(null, mBlock, mFirst, mWidth, mLine, mHeight, media);
     }
 
     /** The first unit, 0-based. */
@@ -108,29 +132,29 @@ public final class DockItem {
     /** This button doing what {@code button} does, in the same units and lines. */
     @NonNull
     public DockItem withButton(@NonNull DockButton button) {
-        return new DockItem(button, null, mFirst, mWidth, mLine, mHeight);
+        return new DockItem(button, null, mFirst, mWidth, mLine, mHeight, MediaLook.BUTTONS);
     }
 
     @NonNull
     public DockItem withFirst(int first) {
-        return new DockItem(mButton, mBlock, first, mWidth, mLine, mHeight);
+        return new DockItem(mButton, mBlock, first, mWidth, mLine, mHeight, mMedia);
     }
 
     @NonNull
     public DockItem withWidth(int width) {
-        return new DockItem(mButton, mBlock, mFirst, width, mLine, mHeight);
+        return new DockItem(mButton, mBlock, mFirst, width, mLine, mHeight, mMedia);
     }
 
     /** This item starting on {@code line} of its row. */
     @NonNull
     public DockItem withLine(int line) {
-        return new DockItem(mButton, mBlock, mFirst, mWidth, line, mHeight);
+        return new DockItem(mButton, mBlock, mFirst, mWidth, line, mHeight, mMedia);
     }
 
     /** This item {@code height} lines tall. */
     @NonNull
     public DockItem withHeight(int height) {
-        return new DockItem(mButton, mBlock, mFirst, mWidth, mLine, height);
+        return new DockItem(mButton, mBlock, mFirst, mWidth, mLine, height, mMedia);
     }
 
     @Override
@@ -138,17 +162,17 @@ public final class DockItem {
         if (!(other instanceof DockItem)) return false;
         DockItem that = (DockItem) other;
         return mFirst == that.mFirst && mWidth == that.mWidth && mLine == that.mLine && mHeight == that.mHeight
-            && mBlock == that.mBlock && Objects.equals(mButton, that.mButton);
+            && mBlock == that.mBlock && Objects.equals(mButton, that.mButton) && mMedia.equals(that.mMedia);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mButton, mBlock, mFirst, mWidth, mLine, mHeight);
+        return Objects.hash(mButton, mBlock, mFirst, mWidth, mLine, mHeight, mMedia);
     }
 
     @Override
     public String toString() {
-        return "DockItem{" + (mBlock != null ? mBlock : mButton) + " at " + mFirst + "*" + mWidth
+        return "DockItem{" + (mBlock != null ? mBlock : mButton) + (mMedia.equals(MediaLook.BUTTONS) ? "" : ":" + mMedia) + " at " + mFirst + "*" + mWidth
             + (mLine == 0 && mHeight == 1 ? "" : " line " + mLine + "x" + mHeight) + "}";
     }
 }
