@@ -80,7 +80,7 @@ public class AssistantPageFaceTest {
         assertTrue("on the phone but not loaded sleeps", AssistantPageController.botAsleep(Kind.DOWNLOADED));
         assertFalse("loading wakes", AssistantPageController.botAsleep(Kind.LOADING));
         assertFalse(AssistantPageController.botAsleep(Kind.READY));
-        assertTrue("an online model sleeps, as the Dot face had it", AssistantPageController.botAsleep(Kind.REMOTE_READY));
+        assertFalse("an online model that can answer is awake", AssistantPageController.botAsleep(Kind.REMOTE_READY));
         assertTrue("an online model not set up sleeps", AssistantPageController.botAsleep(Kind.REMOTE_NOT_SET_UP));
     }
 

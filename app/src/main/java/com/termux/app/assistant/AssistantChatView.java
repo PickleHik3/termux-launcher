@@ -21,7 +21,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.termux.R;
 import com.termux.app.assistant.face.BotBand;
 import com.termux.app.assistant.face.BotDirector;
-import com.termux.app.assistant.face.BotView;
+import com.termux.app.assistant.face.DotSheetView;
 
 import java.util.List;
 
@@ -29,8 +29,9 @@ import java.util.List;
  * The chat half of the page (sheet 01.0): the top bar, the bot's band, the thread with its empty
  * state and Jump to latest, the notice and the composer, top to bottom. The composer is pinned to
  * the bottom; the thread takes what is left and keeps its newest message at the bottom. The band
- * never scrolls; its height and the bot's pitch are {@link BotBand}'s answer, written in this
- * view's measure when it changes (10-bot.md, "The band").
+ * never scrolls and only keeps the face's room: the face itself is part of the sheet of dots behind
+ * the whole page ({@link #sheet}). The band's height and the face's pitch are {@link BotBand}'s
+ * answer, written in this view's measure when it changes.
  */
 final class AssistantChatView extends LinearLayout {
 
@@ -75,7 +76,7 @@ final class AssistantChatView extends LinearLayout {
     private final LinearLayout recentRows;
     private final ScrollView emptyScroll;
     private final FrameLayout band;
-    private final BotView bot;
+    private final DotSheetView sheet;
     private boolean emptyWanted;
     private boolean composing;
     private boolean onDevice;
@@ -134,26 +135,23 @@ final class AssistantChatView extends LinearLayout {
         addView(bar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(context, 56)));
 
         density = context.getResources().getDisplayMetrics().density;
-        // The band is 0 high until the first measure; the face may overdraw it while it steps between sizes.
+        // The band is 0 high until the first measure. The face it keeps room for is drawn by the sheet.
         band = new FrameLayout(context);
-        band.setClipChildren(false);
-        // Neither does the chat: while the keyboard rides, the face is still larger than its new band.
-        setClipChildren(false);
-        bot = new BotView(context);
-        bot.setContentDescription(context.getString(R.string.assistant_face_ready));
-        bot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            // The step shrinks and grows the face from its top centre; a pivot never lays out.
-            float px = (r - l) / 2f;
-            if (v.getPivotX() != px) v.setPivotX(px);
-            if (v.getPivotY() != 0f) v.setPivotY(0f);
-        });
-        band.addView(bot, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        band.setContentDescription(context.getString(R.string.assistant_face_ready));
+        sheet = new DotSheetView(context);
         addView(band, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
 
         threadFrame = new FrameLayout(context);
         adapter = new AssistantThreadAdapter(actions, palette);
-        thread = new RecyclerView(context);
+        // What scrolls out under the face or the composer fades into the sheet, the thread's own padding too.
+        thread = new RecyclerView(context) {
+            @Override protected boolean isPaddingOffsetRequired() { return true; }
+            // Lifted with the foot, it fades where its room starts, not at its own top above that.
+            @Override protected int getTopPaddingOffset() { return footLiftPx + threadTopPx() - getPaddingTop(); }
+            @Override protected int getBottomPaddingOffset() { return getPaddingBottom(); }
+        };
+        thread.setVerticalFadingEdgeEnabled(true);
+        thread.setFadingEdgeLength(AssistantUi.dp(context, 32));
         layout = new LinearLayoutManager(context);
         layout.setStackFromEnd(true);
         thread.setLayoutManager(layout);
@@ -316,25 +314,26 @@ final class AssistantChatView extends LinearLayout {
 
     private final float density;
     private final BotBand.Result bandWanted = new BotBand.Result();
+    private final BotBand.Result bandOther = new BotBand.Result();
     private final BotBand.Result bandApplied = new BotBand.Result();
     private boolean keyboardUp;
-    private boolean keyboardUpApplied;
     /** The chat's height and width the last time it was measured with the keyboard down, px. */
     private int downHeightPx;
     private int downWidthPx;
-    /** The face's scale at the start of a size step (old pitch over new), 1 when none runs. */
-    private float stepFrom = 1f;
-    private boolean rideSeen;
-    private int rideSpanPx;
-    private final Runnable settleStep = () -> {
-        // A ride that came ends the step itself, however long it takes.
-        if (rideSeen) return;
-        setBotScale(1f);
-        stepFrom = 1f;
-    };
+    /** Where the face stands between its two places: 0 the keyboard-down one, 1 the keyboard-up one. */
+    private float faceUp;
+    private boolean facePlaced;
+    /** Whether the keyboard carries the page's foot now, and the page's height at rest over it, px (0 unknown). */
+    private boolean riding;
+    private int upHeightPx;
+    /** The share of the page's height a keyboard is taken to cover before one was seen. */
+    private static final float FIRST_RIDE_FRACTION = 0.42f;
+    /** How much more room the face has with the keyboard down than in the band as laid out, px. */
+    private int bandMorePx;
+    private final Runnable settleFace = () -> standFace(keyboardUp ? 1f : 0f);
 
-    /** How long a size step waits for a keyboard ride before it lands on its size by itself. */
-    private static final long STEP_SETTLE_MS = 900L;
+    /** How long the face waits for the keyboard's ride, or the news that it is gone, before it goes by itself. */
+    private static final long FACE_SETTLE_MS = 900L;
 
     /**
      * Whether the keyboard is up, as the page's host says; read by the next measure, which is the
@@ -356,84 +355,86 @@ final class AssistantChatView extends LinearLayout {
             downWidthPx = widthPx;
         } else if (downWidthPx != widthPx) {
             downHeightPx = 0;
+            upHeightPx = 0;
             downWidthPx = widthPx;
         }
         int downPx = keyboardUp ? Math.max(downHeightPx, heightPx) : heightPx;
         BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
-        if (bandWanted.sameAs(bandApplied)) return;
-        boolean flipped = keyboardUp != keyboardUpApplied;
-        float from = bandApplied.cellDp;
-        keyboardUpApplied = keyboardUp;
-        bandApplied.set(bandWanted);
-        LayoutParams lp = (LayoutParams) band.getLayoutParams();
-        lp.height = Math.round(bandWanted.bandDp * density);
-        bot.setCellDp(bandWanted.cellDp);
-        float shrunk = from > 0f && bandWanted.cellDp > 0f ? from / bandWanted.cellDp : 0f;
-        if (!flipped && shrunk > 0f && stepFrom != 1f) {
-            // One layout measures the page more than once, in rooms a little apart: the step goes on
-            // from the size the face is drawn at.
-            stepFrom *= shrunk;
-            setBotScale(bot.getScaleX() * shrunk);
-            return;
+        BotBand.compute(widthPx / density, downPx / density, !keyboardUp, bandOther);
+        BotBand.Result down = keyboardUp ? bandOther : bandWanted, up = keyboardUp ? bandWanted : bandOther;
+        boolean shown = down.visible() && up.visible();
+        sheet.setPage(widthPx + getPaddingLeft() + getPaddingRight(), downPx, faceYPx(down),
+            shown ? down.cellDp * density : 0f, faceYPx(up), shown ? up.cellDp * density : 0f);
+        bandMorePx = shown && keyboardUp ? Math.round((down.bandDp - up.bandDp) * density) : 0;
+        if (!bandWanted.sameAs(bandApplied)) {
+            bandApplied.set(bandWanted);
+            LayoutParams lp = (LayoutParams) band.getLayoutParams();
+            lp.height = Math.round(bandWanted.bandDp * density);
         }
-        removeCallbacks(settleStep);
-        if (flipped && shrunk > 0f && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            // The face is at its new pitch from this layout; the ride's cut draws it there.
-            stepFrom = shrunk;
-            rideSeen = false;
-            setBotScale(stepFrom);
-            postDelayed(settleStep, STEP_SETTLE_MS);
-        } else {
-            stepFrom = 1f;
-            setBotScale(1f);
-        }
+        if (riding) standFace(faceUp);
+        else settleFace(heightPx);
+    }
+
+    private float faceYPx(@NonNull BotBand.Result r) {
+        return (BotBand.HEADER_DP + r.bandDp / 2f) * density;
     }
 
     /**
-     * The keyboard ride's cut, px (0 at rest and on landing): runs the size step the last layout
-     * left from the old pitch to the new, by the face's scale on its RenderNode, so the face
-     * shrinks and grows with the keyboard and no frame lays out. The cut is read as a fraction of
-     * the longest ride seen; the first ride up has no span yet and lands at once. A cut of 0 before
-     * the keyboard moves is no landing: Android's keyboard comes and goes some frames after the page
-     * hears of it.
+     * At rest the face stands at the keyboard's place. While the two disagree the keyboard is about
+     * to ride, or has landed and the page has yet to hear that it is gone: the face waits for that.
+     */
+    private void settleFace(int heightPx) {
+        float rest = keyboardUp ? 1f : 0f;
+        if (!facePlaced || Math.abs(faceUp - rest) < 0.5f || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            facePlaced = true;
+            if (keyboardUp && heightPx < 0.9f * downHeightPx) upHeightPx = heightPx;
+            standFace(rest);
+            return;
+        }
+        standFace(faceUp);
+        removeCallbacks(settleFace);
+        postDelayed(settleFace, FACE_SETTLE_MS);
+    }
+
+    /** Draws the face there, and the thread's top as far down as the face still needs its room. */
+    private void standFace(float up) {
+        if (up == 0f || up == 1f) removeCallbacks(settleFace);
+        faceUp = up;
+        sheet.standAt(up);
+        cutThread();
+    }
+
+    /**
+     * The keyboard ride's cut, px (0 at rest and on landing): the face stands between its two
+     * places as far as the keyboard covers the page, up and down alike, so the dots draw together
+     * and spread with the keyboard and no frame lays out.
      */
     void setRideCutPx(int cutPx) {
         if (cutPx <= 0) {
-            if (rideSeen) {
-                rideSeen = false;
-                removeCallbacks(settleStep);
-                stepFrom = 1f;
-                setBotScale(1f);
-            }
+            if (!riding) return;
+            riding = false;
+            settleFace(roomPx);
             return;
         }
-        rideSeen = true;
-        if (stepFrom == 1f) return;
-        rideSpanPx = Math.max(rideSpanPx, cutPx);
-        float f = Math.min(1f, (float) cutPx / rideSpanPx);
-        float progress = keyboardUp ? f : 1f - f;
-        setBotScale(stepFrom + (1f - stepFrom) * progress);
+        riding = true;
+        removeCallbacks(settleFace);
+        int down = Math.max(downHeightPx, roomPx);
+        float span = upHeightPx > 0 && upHeightPx < down ? down - upHeightPx : FIRST_RIDE_FRACTION * down;
+        standFace(Math.max(0f, Math.min(1f, (down - roomPx + cutPx) / span)));
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        removeCallbacks(settleStep);
-    }
-
-    private void setBotScale(float scale) {
-        if (bot.getScaleX() == scale) return;
-        bot.setScaleX(scale);
-        bot.setScaleY(scale);
+        removeCallbacks(settleFace);
     }
 
     int bandHeightPx() { return ((LayoutParams) band.getLayoutParams()).height; }
 
     float botCellDp() { return bandApplied.cellDp; }
 
-    float botScale() { return bot.getScaleX(); }
-
-    @NonNull BotView botView() { return bot; }
+    /** The page's ground: the sheet of dots with the face in it, for the page to put behind this view. */
+    @NonNull DotSheetView sheet() { return sheet; }
 
     /**
      * {@code child}'s height with its margins at {@code width}, as it asks for it: a strip
@@ -466,7 +467,10 @@ final class AssistantChatView extends LinearLayout {
         int lift = Math.max(0, px);
         if (lift == footLiftPx) return;
         footLiftPx = lift;
-        // The top bar and the thread stay; every strip below the thread moves together.
+        // The thread goes with the composer: it stands on its end, so the layout at the ride's landing
+        // moves it as far. The top bar and the thread's room stay; every strip below moves together.
+        thread.setTranslationY(-lift);
+        jump.setTranslationY(-lift);
         for (int i = indexOfChild(threadFrame) + 1; i < getChildCount(); i++) {
             getChildAt(i).setTranslationY(-lift);
         }
@@ -485,20 +489,27 @@ final class AssistantChatView extends LinearLayout {
 
     /** The thread as far as the lifted foot; a layout under the lift moves its bottom. */
     private void cutThread() {
-        if (footLiftPx == 0) {
+        int top = threadTopPx();
+        if (footLiftPx == 0 && top == 0) {
             threadFrame.setClipBounds(null);
-            return;
+        } else {
+            threadShown.set(0, top, threadFrame.getWidth(), Math.max(top, threadFrame.getHeight() - footLiftPx));
+            threadFrame.setClipBounds(threadShown);
         }
-        threadShown.set(0, 0, threadFrame.getWidth(), Math.max(0, threadFrame.getHeight() - footLiftPx));
-        threadFrame.setClipBounds(threadShown);
+        // The thread fades at the edges it is cut at.
+        thread.invalidate();
+    }
+
+    /** How far below its room's top the thread starts while the face is still larger than its band, px. */
+    private int threadTopPx() {
+        return Math.round((1f - faceUp) * bandMorePx);
     }
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (footLiftPx == 0) return;
         cutThread();
-        fadeStrips();
+        if (footLiftPx != 0) fadeStrips();
     }
 
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
@@ -552,7 +563,9 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.bodySmall(subline, p.onSurfaceVariant);
         AssistantUi.typeWeight(railLabel, 13f, 18f, 600, p.onSurfaceVariant);
         railLabel.setLetterSpacing(0.04f);
-        bot.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, 20), p.primary);
+        // Light ink on a dark page shows at less than dark ink on a light one.
+        boolean lightInk = androidx.core.graphics.ColorUtils.calculateLuminance(p.onSurface) > 0.5;
+        sheet.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, lightInk ? 26 : 33), p.primary);
         GradientDrawable ring = new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
         ring.setColor(p.surfaceHighest);
@@ -585,9 +598,9 @@ final class AssistantChatView extends LinearLayout {
         applyEmptyState();
     }
 
-    /** Binds the band's bot to the page's director; null lets it go. */
+    /** Binds the sheet's face to the page's director; null lets it go. */
     void bindBot(@Nullable BotDirector director) {
-        bot.bind(director);
+        sheet.bind(director);
     }
 
     /**

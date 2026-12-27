@@ -366,12 +366,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     // ------------------------------------------------------------------------------ bot
 
     /**
-     * Whether the bot sleeps for the default model's state: awake while the phone's model answers
-     * or is loading, asleep otherwise (an online model included, as the Dot face had it).
-     * No state known yet keeps it as it was.
+     * Whether the bot sleeps for the default model's state: awake while the model can answer (on the
+     * phone or online) or is loading, asleep otherwise. No state known yet keeps it as it was.
      */
     static boolean botAsleep(@Nullable AssistantModelStatus.Kind kind) {
-        return kind != null && kind != AssistantModelStatus.Kind.READY && kind != AssistantModelStatus.Kind.LOADING;
+        return kind != null && kind != AssistantModelStatus.Kind.READY && kind != AssistantModelStatus.Kind.LOADING
+            && kind != AssistantModelStatus.Kind.REMOTE_READY;
     }
 
     /**
@@ -728,6 +728,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         openChats();
     }
 
+    boolean chatsOpen() { return screen.chatsOpen(); }
+
     private void openChats() {
         if (screen.chatsOpen()) return;
         screen.setChatsOpen(true);
@@ -743,13 +745,16 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         chatsView.setVisibility(View.VISIBLE);
         chatsView.setTranslationX(-width);
         chatsView.setAlpha(0f);
+        chatView.sheet().lightFace(false, CHATS_SLIDE_MS);
         // The chat moves out as far as the list moves in, on the same curve: the two headers stand
         // side by side and only one title is ever over the other's place.
         chatView.animate().translationX(width).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).start();
         chatsView.animate().translationX(0f).alpha(1f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
-                if (screen.chatsOpen()) chatView.setVisibility(View.INVISIBLE);
+                if (!screen.chatsOpen()) return;
+                chatView.setVisibility(View.INVISIBLE);
+                bot.setActive(false);
             }).start();
     }
 
@@ -757,6 +762,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (!screen.chatsOpen()) return;
         screen.setChatsOpen(false);
         chatView.setVisibility(View.VISIBLE);
+        chatView.sheet().lightFace(true, CHATS_SLIDE_MS);
+        bot.setActive(page.isShown());
         int width = Math.max(page.getWidth(), 1);
         chatView.animate().translationX(0f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).start();

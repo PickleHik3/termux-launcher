@@ -1,7 +1,6 @@
 package com.termux.app.assistant.face;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.assistant.mood.MoodProjection;
@@ -25,17 +24,12 @@ public class BotRasterTest {
     }
 
     @Test
-    public void restFaceHasRoundEyesNoBrowsAndAStrokedMouth() {
+    public void restFaceHasRoundEyesNoBrowsAndASlightSmile() {
         raster.render(rest(), 0f, 0f, 0f, out);
-        assertFalse(raster.happyEyes);
-        assertFalse(raster.browsShown);
+        assertEquals(0f, raster.browStrength, 0f);
         assertEquals(2.8027f, raster.eyeHalfHeight, 1e-3f);
-        assertTrue(raster.mouthStroked);
-        assertEquals(6.748f, raster.mouthHalfWidth, 1e-3f);
-        assertEquals(21.18f, raster.mouthPointY(0), 1e-3f);
-        assertEquals(21.18f, raster.mouthPointY(16), 1e-3f);
-        // The quadratic's middle is the average of the corner and the control: (21.18 + 22.54) / 2.
-        assertEquals(21.86f, raster.mouthPointY(8), 1e-3f);
+        assertTrue("the corners stand above the middle", raster.mouthPointY(0) < raster.mouthPointY(8));
+        assertEquals(raster.mouthPointY(0), raster.mouthPointY(16), 1e-3f);
         assertEquals(1f, at(10, 10), 0f);
         assertEquals(1f, at(25, 10), 0f);
         assertEquals(0f, at(0, 0), 0f);
@@ -63,18 +57,14 @@ public class BotRasterTest {
     }
 
     @Test
-    public void appliedSettingMusclesGiveTheArcEyes() {
+    public void aSmileLiftsTheLowerLidAndTheEyeStaysAnEye() {
+        raster.render(rest(), 0f, 0f, 0f, out);
+        float open = at(10, 12);
         float[] m = rest();
-        m[MoodProjection.LIP_CORNER_PULL] = 0.45f;
+        m[MoodProjection.LIP_CORNER_PULL] = 0.6f;
         raster.render(m, 0f, 0f, 0f, out);
-        assertTrue(raster.happyEyes);
-        // The arc is a thin stroke: the eye centre cell is no longer filled.
-        assertTrue(at(10, 10) < 1f);
-        float lit = 0;
-        for (int c = 5; c < 16; c++) {
-            for (int r = 6; r < 14; r++) lit += at(c, r);
-        }
-        assertTrue(lit > 3f);
+        assertTrue(at(10, 12) < open);
+        assertEquals(1f, at(10, 9), 0f);
     }
 
     @Test
@@ -83,25 +73,45 @@ public class BotRasterTest {
         assertEquals(1.0f, raster.eyeHalfHeight, 1e-6f);
         assertEquals(0f, at(10, 8), 0f);
         assertEquals(1f, at(10, 10), 0f);
-        // A happy mouth does not keep the arcs through a blink.
+    }
+
+    /** The row of a brow's upper edge at a column, above the eyes. */
+    private float browTop(int col) {
+        for (int row = 0; row < 7; row++) if (at(col, row) > 0f) return row + 1f - at(col, row);
+        return 7f;
+    }
+
+    /** Kindalive has the two ends of a brow swapped: its sad face looked angry and its angry one sad. */
+    @Test
+    public void concernLiftsTheBrowsInnerEndsAndAFrownLowersThem() {
         float[] m = rest();
-        m[MoodProjection.LIP_CORNER_PULL] = 0.45f;
-        raster.render(m, 1f, 0f, 0f, out);
-        assertFalse(raster.happyEyes);
+        m[MoodProjection.BROW_INNER_RAISE] = 0.5f;
+        raster.render(m, 0f, 0f, 0f, out);
+        assertTrue("right eye", browTop(23) < browTop(28));
+        assertTrue("left eye", browTop(12) < browTop(7));
+        m = rest();
+        m[MoodProjection.BROW_LOWER] = 0.5f;
+        raster.render(m, 0f, 0f, 0f, out);
+        assertTrue("right eye", browTop(23) > browTop(28));
+        assertTrue("left eye", browTop(12) > browTop(7));
     }
 
     @Test
-    public void furrowedBrowsAreDrawnAndAnOpenJawIsAnEllipse() {
-        float[] m = rest();
-        m[MoodProjection.BROW_LOWER] = 0.5f;
-        m[MoodProjection.JAW_OPEN] = 0.4f;
-        raster.render(m, 0f, 0f, 0f, out);
-        assertTrue(raster.browsShown);
-        assertFalse(raster.mouthStroked);
-        // Half-height 1.4 + 5.6 * 0.4 = 3.64 around y 21.5 + 1.6 * 0.2.
-        assertEquals(1f, at(18, 21), 0f);
-        assertEquals(1f, at(18, 24), 0f);
-        assertEquals(0f, at(18, 27), 0f);
+    public void nothingInTheFaceSwitchesWhileAMuscleMoves() {
+        float[] last = new float[BotRaster.CELLS];
+        for (int muscle = 0; muscle < MoodProjection.MUSCLE_COUNT; muscle++) {
+            for (int step = 0; step <= 100; step++) {
+                float[] m = rest();
+                m[muscle] = step / 100f;
+                raster.render(m, 0f, 0f, 0f, out);
+                if (step > 0) {
+                    float most = 0f;
+                    for (int c = 0; c < out.length; c++) most = Math.max(most, Math.abs(out[c] - last[c]));
+                    assertTrue("muscle " + muscle + " at " + step + ": a dot changed by " + most, most <= 0.4f);
+                }
+                System.arraycopy(out, 0, last, 0, out.length);
+            }
+        }
     }
 
     @Test

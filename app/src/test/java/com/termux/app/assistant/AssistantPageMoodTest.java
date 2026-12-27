@@ -101,11 +101,11 @@ public class AssistantPageMoodTest {
         AssistantPageController c = controller();
         MoodEngine e = c.moodEngineForTest();
         c.botRequestEnded(ID, AssistantMessage.STATE_ERROR, false);
-        assertEquals("Error: cortisol +0.15, dopamine -0.05", 0.15f, rise(e, MoodChemicals.CORTISOL), EPS);
-        assertEquals(-0.05f, rise(e, MoodChemicals.DOPAMINE), EPS);
+        assertEquals("Error: cortisol +0.30, dopamine -0.15", 0.30f, rise(e, MoodChemicals.CORTISOL), EPS);
+        assertEquals(-0.15f, rise(e, MoodChemicals.DOPAMINE), EPS);
         c.onMoodTag(1, ID, MoodTag.parse("[[mood: happiness 1]]"));
-        assertEquals(0.15f, rise(e, MoodChemicals.CORTISOL), EPS);
-        assertEquals(-0.05f, rise(e, MoodChemicals.DOPAMINE), EPS);
+        assertEquals(0.30f, rise(e, MoodChemicals.CORTISOL), EPS);
+        assertEquals(-0.15f, rise(e, MoodChemicals.DOPAMINE), EPS);
     }
 
     @Test public void aTagAfterStopNeverAppliesAndStopGivesNoImpulse() {
@@ -126,8 +126,8 @@ public class AssistantPageMoodTest {
         AssistantPageController c = controller();
         MoodEngine e = c.moodEngineForTest();
         c.botRequestEnded(ID, AssistantMessage.STATE_COMPLETE, true);
-        assertEquals(0.10f, rise(e, MoodChemicals.CORTISOL), EPS);
-        assertEquals(0.08f - 0.05f, rise(e, MoodChemicals.DOPAMINE), EPS);
+        assertEquals(0.20f, rise(e, MoodChemicals.CORTISOL), EPS);
+        assertEquals(0.08f - 0.10f, rise(e, MoodChemicals.DOPAMINE), EPS);
     }
 
     @Test public void theEngineIsAdvancedByTheElapsedTimeBeforeImpulses() {

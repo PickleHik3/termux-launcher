@@ -2,7 +2,6 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -151,29 +150,15 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void theBandStandsAboveTheThreadAndTheEmptyBlockHoldsNoFace() {
+    public void theFaceStandsInTheRoomTheBandKeepsAboveTheThread() {
         AssistantChatView chat = newChat();
         chat.showEmpty(true);
         layout(chat, 1080, 1800);
-        // Header, band, thread: the band is the second child and the bot is its only one.
-        android.view.ViewGroup band = (android.view.ViewGroup) chat.getChildAt(1);
-        assertEquals(1, band.getChildCount());
-        assertTrue(band.getChildAt(0) instanceof com.termux.app.assistant.face.BotView);
-        assertEquals(chat.getChildAt(1).getBottom(), chat.getChildAt(2).getTop());
+        View band = chat.getChildAt(1);
+        assertEquals(band.getBottom(), chat.getChildAt(2).getTop());
         assertEquals(chat.bandHeightPx(), band.getHeight());
         assertTrue(chat.bandHeightPx() > 0);
-        assertNull("the empty block holds no face", findBot(chat.getChildAt(2)));
-    }
-
-    private static View findBot(View v) {
-        if (v instanceof com.termux.app.assistant.face.BotView) return v;
-        if (!(v instanceof android.view.ViewGroup)) return null;
-        android.view.ViewGroup g = (android.view.ViewGroup) v;
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View f = findBot(g.getChildAt(i));
-            if (f != null) return f;
-        }
-        return null;
+        assertEquals((band.getTop() + band.getBottom()) / 2f, chat.sheet().faceY(), 1f);
     }
 
     @Test
@@ -213,33 +198,27 @@ public class AssistantChatViewTest {
         layout(chat, w, h);
         chat.setKeyboardUp(true);
         layout(chat, w, h);
-        chat.setRideCutPx(1);
+        chat.setRideCutPx(Math.round(300 * d));
         chat.setRideCutPx(0);
         float drawn = chat.botCellDp();
-        assertEquals(1f, chat.botScale(), 0f);
+        assertEquals(drawn * d, chat.sheet().cellPx(), 0.01f);
 
         chat.setKeyboardUp(false);
         layout(chat, w, h - Math.round(60 * d));
         float first = chat.botCellDp();
         layout(chat, w, h);
         assertTrue("the rooms differ enough to change the face", first != chat.botCellDp());
-        assertEquals(drawn, chat.botCellDp() * chat.botScale(), 0.001f);
+        assertEquals(drawn * d, chat.sheet().cellPx(), 0.01f);
     }
 
     @Test
-    public void aSecondIdenticalAnswerSetsNothingAndALandscapeRoomHasNoBot() {
+    public void aLandscapeRoomHasNoFace() {
         AssistantChatView chat = newChat();
         float d = chat.getResources().getDisplayMetrics().density;
-        layout(chat, Math.round(360 * d), Math.round(760 * d));
-        chat.botView().layout(0, 0, 1, 1);
-        assertFalse(chat.botView().isLayoutRequested());
-        chat.measure(View.MeasureSpec.makeMeasureSpec(Math.round(360 * d), View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(Math.round(760 * d), View.MeasureSpec.EXACTLY));
-        assertFalse("the same answer asks for no layout of the bot", chat.botView().isLayoutRequested());
         // Landscape (760 x 330): the cell would be 2.25 dp, under the floor: no band.
         layout(chat, Math.round(760 * d), Math.round(330 * d));
         assertEquals(0, chat.bandHeightPx());
-        assertEquals(0f, chat.botCellDp(), 0f);
+        assertEquals(0f, chat.sheet().cellPx(), 0f);
     }
 
     @Test
