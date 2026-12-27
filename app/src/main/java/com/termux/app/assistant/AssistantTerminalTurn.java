@@ -41,8 +41,8 @@ final class AssistantTerminalTurn {
 
     static final String OLD_OUTPUT = "(older output left out)";
 
-    static final String INSTRUCTIONS =
-        "You also have a terminal of your own on this phone: Termux, with bash, pkg and the user's "
+    private static final String INSTRUCTIONS =
+        "You also have a terminal of your own on this phone: Termux, with %s, pkg and the user's "
             + "files under ~. Use it with run_command when the user asks for something to be done or "
             + "looked up there: files, packages, scripts, git, a server. Do not use it to explain the "
             + "launcher or to change a launcher setting. Work in small steps, one command at a time, and "
@@ -55,6 +55,16 @@ final class AssistantTerminalTurn {
             + "First see with run_command that the programs are there (command -v), and install what is missing. "
             + "Two or three panes suit a phone; it tells how large each came out. Read what each shows, and put right "
             + "what failed or does not fit with ctrl+c and another command in that pane.";
+
+    /** {@code shell}: the user's, by name. */
+    @NonNull
+    static String instructions(@NonNull String shell) {
+        boolean plain = shell.equals("bash") || shell.equals("zsh") || shell.equals("sh") || shell.equals("dash")
+            || shell.equals("mksh") || shell.equals("ksh");
+        return INSTRUCTIONS.replace("%s", plain ? shell
+            : shell + " as the shell (not bash: write every command, in a Workspace too, in " + shell
+                + " syntax, and give bash's own as bash -c '...'; write files with printf, not a heredoc)");
+    }
 
     @NonNull private final AssistantTerminal terminal;
     @NonNull private final AssistantApprovals approvals;

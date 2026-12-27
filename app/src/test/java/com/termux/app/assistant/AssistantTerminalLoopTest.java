@@ -103,6 +103,10 @@ public class AssistantTerminalLoopTest {
                 return result;
             }
 
+            @NonNull @Override public String shellName() {
+                return "fish";
+            }
+
             @Override public String workspaceOf(long id, int pane) {
                 return pane == 1 ? "Show" : null;
             }
@@ -371,8 +375,9 @@ public class AssistantTerminalLoopTest {
     public void theNextQuestionKnowsWhatRanBefore() throws Exception {
         ask("make it", run("mkdir site"), "Made.");
         ask("and now?", "Nothing left.");
-        assertTrue(bodies.get(2).getJSONArray("messages").getJSONObject(0).getString("content")
-            .contains("- mkdir site (exit code 0)"));
+        String told = bodies.get(2).getJSONArray("messages").getJSONObject(0).getString("content");
+        assertTrue(told, told.contains("- mkdir site (exit code 0)"));
+        assertTrue("in the shell the user has", told.contains("in fish syntax"));
     }
 
     @Test

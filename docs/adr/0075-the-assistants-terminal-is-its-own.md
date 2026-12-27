@@ -36,3 +36,5 @@ printed, try again. An on-device model gets none of this: help and settings are 
    the user has: for that the Assistant says how, as with any other question.
 7. **Away from its page it is a face and Stop.** Over the Workspace it works in stands a small card
    (`AssistantAway`), with words only when it needs the user or has ended.
+8. **The model writes for the shell the user has.** It is told its name, and a line the shell refuses
+   is dropped and told as not run (fish leaves it standing at the next prompt).

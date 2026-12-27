@@ -42,6 +42,8 @@ public class AssistantShellsTest {
         /** Its start-up file runs until then; what is typed meanwhile is echoed and waits. */
         private long startsAt;
         private final StringBuilder waiting = new StringBuilder();
+        /** It leaves a line it refuses standing at the new prompt, and drops one without a mark. */
+        private boolean fish;
 
         Bash(boolean ownMarks, long startMs) {
             super("/bin/bash", "/", new String[0], new String[0], 2000, null);
@@ -75,6 +77,9 @@ public class AssistantShellsTest {
                     if (c == 3) waiting.setLength(0);
                     else waiting.append(c);
                     print(c == 3 ? "^C" : c == '\r' ? "\r\n" : String.valueOf(c));
+                } else if (c == 3 && fish) {
+                    line.setLength(0);
+                    print("\r\033[K~ $ ");
                 } else if (c == 3) {
                     line.setLength(0);
                     inFront = false;
@@ -83,6 +88,8 @@ public class AssistantShellsTest {
                 } else if (c != '\r' && c != '\n') {
                     line.append(c);
                     print(String.valueOf(c));
+                } else if (fish && line.indexOf("; do ") > 0) {
+                    print("\r\nfish: 'do' is no command\r\n\033]133;A\007~ $ " + line);
                 } else if (line.chars().filter(q -> q == '\'').count() % 2 == 1) {
                     line.append('\n');
                     print("\r\n> ");
@@ -351,6 +358,27 @@ public class AssistantShellsTest {
         shells.endChat(1);
         assertFalse(started.get(0).killed);
         assertNull(shells.workspaceOf(1, 1));
+    }
+
+    /** What fish does not take, it leaves on the line: the next command would be typed behind it. */
+    @Test
+    public void aLineTheShellRefusesIsDroppedAndToldAsNotRun() {
+        open(true);
+        bash.fish = true;
+        assertEquals("ran ls", run("ls").output);
+        AssistantTerminal.Result refused = shells.run(1, 0, "while true; do date; done", 5_000, () -> false);
+        assertTrue(refused.problem, refused.problem.startsWith(AssistantShells.REFUSED));
+        assertTrue(refused.problem, refused.problem.contains("'do' is no command"));
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "pwd"), bash.ran);
+
+        panes(2);
+        for (Bash each : next) each.fish = true;
+        AssistantTerminal.Result built = shells.build(1, "Show", java.util.Arrays.asList("for i in 1; do top; done", "git commit -m 'don't'"), () -> false);
+        assertTrue(built.output, built.output.contains("done\n" + AssistantShells.REFUSED));
+        assertTrue(built.output, built.output.contains("'don't'\n" + AssistantShells.UNFINISHED));
+        assertEquals("ran htop", shells.run(1, 1, "htop", 5_000, () -> false).output);
+        assertEquals("ran htop", shells.run(1, 2, "htop", 5_000, () -> false).output);
     }
 
     @Test

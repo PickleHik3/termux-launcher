@@ -56,6 +56,10 @@ interface AssistantTerminal {
     @NonNull
     Result run(long chatId, int pane, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled);
 
+    /** The name of the shell that opens, "bash". */
+    @NonNull
+    String shellName();
+
     /** Types {@code keys} at the program in front, waits a moment, and reads the screen. */
     @NonNull
     Result type(long chatId, int pane, @NonNull String keys, @NonNull BooleanSupplier cancelled);

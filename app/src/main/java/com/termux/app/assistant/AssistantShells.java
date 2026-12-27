@@ -73,9 +73,11 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
     /** From one pane of a new Workspace to the next, so that each is seen to come, and has its size before its command. */
     private static final long PANE_MS = 450L;
     /** What the programs of a new Workspace get to draw themselves before their panes are read. */
-    private static final long DRAWN_MS = 3_000L;
+    private static final long DRAWN_MS = 3_500L;
     /** What is told of each pane then, so that all of them fit an answer. */
     private static final int PANE_CHARS_MOST = 1_200;
+    /** Of what a shell says when it refuses a line. */
+    private static final int REFUSAL_LINES = 8;
 
     /**
      * The first line of a shell of its own: loads the app's prompt marks, which tell where a command
@@ -98,6 +100,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         + "type_in_terminal with ctrl+c to stop it.";
     private static final String STOPPED = "Stopped by the user.";
     static final String NONE_OPEN = "Your terminal is not open. run_command opens it.";
+    static final String REFUSED = "The shell refused the command line: it is not in its syntax. Nothing ran, and the line was dropped.";
     static final String UNFINISHED = "The command line was not finished: a quote, a bracket or a heredoc is still open. "
         + "Nothing ran, and the line was dropped. Send the whole command again.";
 
@@ -282,6 +285,18 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     @NonNull
     @Override
+    public String shellName() {
+        // The link chsh keeps, which login follows.
+        java.io.File chosen = new java.io.File(com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH, ".termux/shell");
+        try {
+            return chosen.canExecute() ? chosen.getCanonicalFile().getName() : "bash";
+        } catch (java.io.IOException e) {
+            return "bash";
+        }
+    }
+
+    @NonNull
+    @Override
     public Result run(long chatId, int pane, @NonNull String command, long timeoutMs, @NonNull BooleanSupplier cancelled) {
         Shell shell = pane == 0 ? open(chatId, cancelled) : onMain(() -> running(chatId, pane));
         AssistantCommandEnd.Look before = shell == null ? null : look(shell);
@@ -318,12 +333,16 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (is == null || !is.alive) return Result.closed();
             switch (end.at(is, now())) {
                 case ENDED:
+                    if (is.refused(before, command)) {
+                        dropLine(shell, is);
+                        String said = onMain(() -> AssistantShellText.tail(shell.session.getEmulator(), REFUSAL_LINES));
+                        return Result.problem(said == null || said.isEmpty() ? REFUSED : REFUSED + " It shows:\n" + said);
+                    }
                     if (is.marks && is.prompts == before.prompts) unmarked(shell, is.prompts);
                     settle(shell);
                     return output(shell, command, before, false);
                 case UNFINISHED:
-                    freshPrompt(shell, is);
-                    ended(shell);
+                    dropLine(shell, is);
                     return Result.problem(UNFINISHED);
                 case RUNNING:
                     return leftRunning(shell, command, before, cancelled);
@@ -445,6 +464,12 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             return look(shell);
         }
         return null;
+    }
+
+    /** Takes a line that did not run off the prompt. */
+    private void dropLine(@NonNull Shell shell, @NonNull AssistantCommandEnd.Look at) {
+        freshPrompt(shell, at);
+        ended(shell);
     }
 
     /** Waits until the prompt after an ended command is drawn, and keeps what it looks like. */
@@ -629,6 +654,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         }
         List<Shell> started = made;
         List<Shell> placed = new ArrayList<>();
+        AssistantCommandEnd.Look[] typedAt = new AssistantCommandEnd.Look[commands.size()];
+        AssistantCommandEnd[] ends = new AssistantCommandEnd[commands.size()];
         try {
             // Before any is seen: their first line is not for the user.
             for (Shell each : started) if (!waitReady(each, until, cancelled)) return Result.problem(cancelled.getAsBoolean() ? STOPPED : NOT_READY);
@@ -642,6 +669,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 placed.add(shell);
                 if (!sleep(PANE_MS) || cancelled.getAsBoolean()) break;
                 AssistantCommandEnd.Look before = look(shell);
+                if (before == null || !before.alive) continue;
+                typedAt[i] = before;
+                ends[i] = new AssistantCommandEnd(before, now());
                 String command = commands.get(i);
                 onMain(() -> {
                     shell.going = before;
@@ -661,8 +691,21 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         }
         if (placed.isEmpty()) return Result.problem(cancelled.getAsBoolean() ? STOPPED : NOT_READY);
         long drawn = now() + DRAWN_MS;
-        while (now() < drawn && !cancelled.getAsBoolean() && sleep(LOOK_MS)) { }
-        return told(chatId, name, placed, commands, cancelled.getAsBoolean());
+        // Why a pane's line did not run.
+        String[] lost = new String[commands.size()];
+        while (now() < drawn && !cancelled.getAsBoolean() && sleep(LOOK_MS)) {
+            for (int i = 0; i < placed.size(); i++) {
+                AssistantCommandEnd.Look is = ends[i] == null ? null : look(placed.get(i));
+                if (is == null || !is.alive) continue;
+                AssistantCommandEnd.Verdict verdict = ends[i].at(is, now());
+                if (verdict == AssistantCommandEnd.Verdict.UNFINISHED) lost[i] = UNFINISHED;
+                else if (verdict == AssistantCommandEnd.Verdict.ENDED && is.refused(typedAt[i], commands.get(i))) lost[i] = REFUSED;
+                else if (verdict != AssistantCommandEnd.Verdict.ENDED) continue;
+                ends[i] = null;
+                if (lost[i] != null) dropLine(placed.get(i), is);
+            }
+        }
+        return told(chatId, name, placed, commands, lost, cancelled.getAsBoolean());
     }
 
     /** {@code count} shells for a Workspace, or null with none started. Main thread. */
@@ -699,7 +742,8 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
 
     /** What the panes of a new Workspace show, each with its number and its room. */
     @NonNull
-    private Result told(long chatId, @NonNull String name, @NonNull List<Shell> placed, @NonNull List<String> commands, boolean stopped) {
+    private Result told(long chatId, @NonNull String name, @NonNull List<Shell> placed, @NonNull List<String> commands,
+                        @NonNull String[] lost, boolean stopped) {
         StringBuilder out = new StringBuilder("Workspace \"").append(name).append("\" is open.");
         if (stopped) out.append(" The user stopped it with ").append(placed.size()).append(" of ").append(commands.size()).append(" panes.");
         else if (placed.size() < commands.size()) {
@@ -707,7 +751,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         }
         for (int i = 0; i < placed.size(); i++) {
             Shell shell = placed.get(i);
-            String command = commands.get(i);
+            String command = commands.get(i), why = lost[i];
             String pane = onMain(() -> {
                 int number = panes.getOrDefault(chatId, java.util.Collections.emptyList()).indexOf(shell) + 1;
                 TerminalEmulator emulator = shell.session.getEmulator();
@@ -719,7 +763,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
                 shell.going = null;
                 String shows = AssistantShellText.tail(emulator, emulator.mRows);
                 return "\n\nPane " + number + " (" + emulator.mColumns + " columns, " + emulator.mRows + " rows): " + command
-                    + "\n" + (!over ? "Running." : exit == TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN ? "Ended." : "Ended with exit code " + exit + ".")
+                    + "\n" + (why != null ? why : !over ? "Running." : exit == TerminalEmulator.COMMAND_EXIT_CODE_UNKNOWN ? "Ended." : "Ended with exit code " + exit + ".")
                     + " It shows:\n" + shows.substring(Math.max(0, shows.length() - PANE_CHARS_MOST));
             });
             out.append(pane == null ? "" : pane);

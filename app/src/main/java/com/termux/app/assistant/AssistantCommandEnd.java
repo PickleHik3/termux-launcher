@@ -44,6 +44,18 @@ final class AssistantCommandEnd {
             return line.substring(line.indexOf(' ') + 1).trim();
         }
 
+        /**
+         * The shell would not run {@code command}: it gave a new prompt with no command ended, and the line
+         * stands there again (fish, for what is not its syntax).
+         */
+        boolean refused(@NonNull Look before, @NonNull String command) {
+            if (!marks || running || prompts <= before.prompts || ended != before.ended) return false;
+            String last = command.trim(), stands = words();
+            last = last.substring(last.lastIndexOf('\n') + 1).trim();
+            // In a narrow pane only its end is on the last line.
+            return !stands.isEmpty() && (stands.contains(last) || last.endsWith(stands));
+        }
+
         /** Its command has ended and the next prompt stands, going by the marks. */
         boolean endedSince(@NonNull Look before) {
             return ended > before.ended && prompts > before.prompts;
