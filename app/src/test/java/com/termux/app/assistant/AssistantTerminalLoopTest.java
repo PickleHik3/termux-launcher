@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.TaiRemoteClient;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -58,6 +59,11 @@ public class AssistantTerminalLoopTest {
                 @Override public void cancel() { }
 
                 @Override public void await() throws Exception {
+                    if (reply instanceof FeatureRequest.Event) {
+                        sink.onEvent((FeatureRequest.Event) reply);
+                        sink.onEvent(FeatureRequest.Event.done());
+                        return;
+                    }
                     if (reply instanceof String[] && ((String[]) reply).length > 2) {
                         sink.onEvent(FeatureRequest.Event.of(delta(new JSONObject().put("content", ((String[]) reply)[2]))));
                     }
@@ -144,6 +150,21 @@ public class AssistantTerminalLoopTest {
         JSONObject last = messages.getJSONObject(messages.length() - 1);
         assertEquals("tool", last.getString("role"));
         return last.getString("content");
+    }
+
+    /** Such a model could not answer anything here before: every request offers it tools. */
+    @Test
+    public void aModelThatTakesNoToolsIsAskedAgainWithoutThem() throws Exception {
+        FeatureRequest.Event refused = FeatureRequest.Event.of(new JSONObject()
+            .put("error", new JSONObject().put("code", TaiRemoteClient.NO_TOOLS).put("message", "no tools"))
+            .put("tai", new JSONObject().put(TaiRemoteClient.REMOTE, true).put("_statusCode", 404)));
+        AssistantMessage answer = ask("hello", refused, "Hi.");
+        assertEquals("Hi.", answer.text);
+        assertEquals(AssistantMessage.STATE_COMPLETE, answer.state);
+        assertTrue(bodies.get(0).has("tools"));
+        assertFalse(bodies.get(1).has("tools"));
+        assertEquals("It is known from then on", "Yes.", ask("still there?", "Yes.").text);
+        assertFalse(bodies.get(2).has("tools"));
     }
 
     @Test

@@ -210,6 +210,10 @@ final class AssistantSettingsTurn {
         return instructions(INSTRUCTIONS, shortlist);
     }
 
+    /** For a model that takes no tools: the change written out, as {@link #lineCalls} reads it. */
+    static final String WRITTEN_CALL = "You have no tools. To propose a change, answer with nothing but one line for it: "
+        + "set_setting <id> <value>";
+
     /** {@link #instructions(Shortlist)} for an on-device model. */
     @NonNull
     static String localInstructions(@NonNull Shortlist shortlist) {

@@ -109,6 +109,12 @@ public final class AssistantEngine implements Conversation.Runner {
     /** Where the running answer is, from the request's events. */
     public enum AnswerPhase { NONE, WAITING, LOADING, STARTED }
 
+    /**
+     * Online models whose server refused tools. Learnt again in each process: the server may be
+     * started another way tomorrow, and a refusal costs one short request.
+     */
+    private final java.util.Set<String> withoutTools = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private static final class Generation {
         final long chatId;
         /** The user text of a send; null for a retry. */
@@ -130,6 +136,8 @@ public final class AssistantEngine implements Conversation.Runner {
         long thinkEndMs = -1L;
         long lastThinkPersistMs;
         @Nullable String errorCode;
+        /** The server refused the request for the tools in it. */
+        boolean toolsRefused;
         boolean finishSeen;
         boolean done;
         volatile boolean stopped;
@@ -489,15 +497,23 @@ public final class AssistantEngine implements Conversation.Runner {
                 break;
             }
         }
-        String ranEarlier = AssistantTerminalTurn.earlier(history);
-        history = withoutCards(history);
+        answer(g, history);
+    }
+
+    /** Asks the model for the answer to {@code history}, and ends it. */
+    private void answer(Generation g, @NonNull List<AssistantMessage> stored) {
+        String ranEarlier = AssistantTerminalTurn.earlier(stored);
+        List<AssistantMessage> history = withoutCards(stored);
         int window = windowSource.servingWindowTokens();
         if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
         String system = null;
         JSONArray tools = null;
         String request = lastUserText(history);
         String modelId = modelId();
-        boolean cloud = TaiCallerRequests.isRemoteModel(modelId);
+        boolean remote = TaiCallerRequests.isRemoteModel(modelId);
+        // An online model that takes no tools gets what an on-device one does, with nothing to call.
+        boolean toolless = remote && toolless(modelId);
+        boolean cloud = remote && !toolless;
         AssistantHelpTurn help = request.isEmpty() ? null : help();
         // Offered settings, a small model answers every question with "I can only change settings".
         boolean onlyAsks = !cloud && help != null && AssistantAsk.isQuestion(request);
@@ -516,8 +532,10 @@ public final class AssistantEngine implements Conversation.Runner {
                 boolean explains = !cloud && help != null;
                 system = explains ? AssistantSettingsTurn.localInstructions(g.shortlist)
                     : AssistantSettingsTurn.instructions(g.shortlist);
+                if (toolless) system += "\n\n" + AssistantSettingsTurn.WRITTEN_CALL;
                 tools = AssistantSettingsTurn.tools(g.shortlist, !explains);
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
+                if (toolless) tools = null;
             }
         }
         boolean settingsTurn = system != null;
@@ -582,6 +600,13 @@ public final class AssistantEngine implements Conversation.Runner {
         g.startMs = clock.getAsLong();
         for (int round = 1; ; round++) {
             if (!request(g, body.toString())) return;
+            if (g.toolsRefused && !toolless && modelId != null && !g.stopped) {
+                Log.i(LOG_TAG, "The model takes no tools; asking again without");
+                withoutTools.add(modelId);
+                forgetTurn(g);
+                answer(g, stored);
+                return;
+            }
             if (g.stopped || g.errorCode != null) break;
             JSONObject next;
             try {
@@ -613,6 +638,21 @@ public final class AssistantEngine implements Conversation.Runner {
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             }
         }
+    }
+
+    private boolean toolless(@Nullable String modelId) {
+        return modelId != null && withoutTools.contains(modelId);
+    }
+
+    /** Forgets what an answer was set up with, to set it up again. */
+    private static void forgetTurn(Generation g) {
+        resetRound(g);
+        g.toolsRefused = false;
+        g.errorCode = null;
+        g.shortlist = null;
+        g.registry = null;
+        g.help = null;
+        g.terminal = null;
     }
 
     /** The model this answer is served with, or null when that cannot be told. Never throws. */
@@ -1032,6 +1072,7 @@ public final class AssistantEngine implements Conversation.Runner {
                     }
                     return;
                 }
+                g.toolsRefused = TaiRemoteClient.NO_TOOLS.equals(event.errorCode);
                 g.errorCode = AssistantMessage.remoteErrorFor(event.errorCode,
                     tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L));
                 return;

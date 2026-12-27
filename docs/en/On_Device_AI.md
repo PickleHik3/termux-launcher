@@ -179,7 +179,8 @@ Text you send to a function that uses the remote model leaves the phone for that
 
 With a remote model or a free online assistant, the Assistant can run commands for you. Ask for what
 you want done, such as "build the project in ~/site and fix what fails". An on-device model answers
-questions and offers settings, but runs no commands.
+questions and offers settings, but runs no commands. The same goes for an online model that cannot use
+tools: the Assistant notices this at the first question and carries on without them.
 
 - **It asks first.** Each command is shown with **Run**, **Don't run** and **Allow for this chat**.
   Allowing lasts for that chat until the launcher restarts.
