@@ -872,6 +872,9 @@ public final class CommandPaletteView extends View implements RetroCaseSkin.Inke
                     mSans.setTextSize(sp(SIZE_META));
                     words = Math.max(words, mSans.measureText(row.detail));
                 }
+                // A pixel over: the trip through dp and back may lose the last fraction, and a
+                // chip exactly as wide as its name would then cut it.
+                words = (float) Math.ceil(words) + 1f;
                 mTileWidthDp[i] = Math.min(room, CommandPaletteTiles.chipWidth(words / mDensity, row.icon != null,
                     row.action != null));
             } else {
