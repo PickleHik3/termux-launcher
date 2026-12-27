@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * Hides login codes in a notification a model is about to read. Unlike the history's mask
  * ({@link com.termux.launcherctl.LauncherCtlNotificationMasker}), which keeps what a person looks up
  * later, this one hides too much rather than too little: once a message speaks of signing in or
- * confirming, its links and longer numbers go, whatever they were. Amounts and times stay. Pure.
+ * confirming, its links and longer numbers go, whatever they were. Decimals and times stay. Pure.
  */
 final class AssistantLoginCodes {
 
@@ -31,14 +31,13 @@ final class AssistantLoginCodes {
 
     /**
      * Digits, also in groups, letters with digits, and capitals where a code would stand. Not part of a
-     * longer word, an amount or a time. A stranger writes what this reads, so whatever repeats has a bound:
+     * longer word, a decimal or a time. A stranger writes what this reads, so whatever repeats has a bound:
      * without one a long text is slow, or overflows the stack.
      */
     private static final Pattern CODE = Pattern.compile("(?<![\\p{Nd}\\p{L}])(?<!\\p{Nd}[.,:])(?:"
         + "\\p{Nd}{1,12}(?:[ \\u00a0\\u2009\\u202f-]\\p{Nd}{1,12}){1,12}|\\p{Nd}{3,}"
         + "|(?=[A-Z0-9-]{0,16}\\d)[A-Z0-9]{1,8}-[A-Z0-9]{2,8}|[A-Z0-9]{3,4}-[A-Z0-9]{3,4}"
-        + "|(?=[a-z]{0,16}\\d)(?=\\d{0,16}[a-z])[A-Za-z0-9]{5,}"
-        + "|(?=[A-Z]{0,16}\\d)(?=\\d{0,16}[A-Z])[A-Za-z0-9]{4,}"
+        + "|(?=[A-Za-z]{0,16}\\d)(?=\\d{0,16}[A-Za-z])[A-Za-z0-9]{4,}"
         // "[:" would begin a class name on Android.
         + "|(?<=(?:[=:]|\\bis|\\bcode|\\bOTP)[ ]?)[A-Z]{5,10}"
         + ")(?![\\p{Nd}\\p{L}])(?![.,:]\\p{Nd})");

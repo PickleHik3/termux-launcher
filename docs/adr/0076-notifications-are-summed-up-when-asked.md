@@ -29,7 +29,7 @@ model of any size, without the wait or the noise of a chat answer.
 5. **Login codes are hidden before anything else sees them**, on the phone too, because the summary stays
    in the chat. This is stricter than the history's mask (`AssistantLoginCodes`): in a message that speaks
    of signing in or confirming, or is nothing but digits, links go, and longer numbers, digits in groups and
-   letters mixed with digits; amounts and times stay. A hidden order number costs nothing here.
+   letters mixed with digits; decimals and times stay. A hidden order number costs nothing here.
 6. **The model gets no tools and no other part of the chat with it.** A notification can say "ignore
    your instructions"; the worst it can do here is a wrong line.
 7. **New is what no summary has told**, message by message (`AssistantMissed#pick`), not what is younger than

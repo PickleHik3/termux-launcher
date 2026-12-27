@@ -31,8 +31,6 @@ final class AssistantAppIcons {
 
     /** {@code packageName}'s icon in {@code view}: the one held at once, then as it is now. */
     void show(@NonNull ImageView view, @NonNull String packageName) {
-        // A summary being written is bound again with each of its lines.
-        if (packageName.equals(view.getTag()) && view.getDrawable() != null) return;
         read(view, packageName);
         // Right after a start the drawer has no apps yet, and an icon is the app's own.
         PackageIcons.readAgainOnceListed(view.getContext(), () -> {

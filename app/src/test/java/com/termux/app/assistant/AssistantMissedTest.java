@@ -132,6 +132,8 @@ public class AssistantMissedTest {
             {"Use code 12345678901", "12345678901"},
             {"code 4829AB12CD34", "AB12"},
             {"code 4 8 2 9 1 3", "9 1"},
+            {"Your temporary password is Xk9mPq2z", "Xk9mPq2z"},
+            {"Your code is aB3dE9", "aB3dE9"},
             {"Your OTP is QWERTY", "QWERTY"},
             {"482913", "482913"},
             {"Sign in with https://example.com/in?t=s3cr3t", "s3cr3t"},
