@@ -476,12 +476,12 @@ final class AssistantSettingsTurn {
         boolean found = false;
         for (int i = 0; i < lines.length; i++) {
             String line = unquote(lines[i]);
-            String[] words = line.split("\\s+");
-            if (words[0].equals(TOOL_SET_ONE) && !line.equals(lines[i].trim())) {
+            if (line.startsWith(TOOL_SET_ONE + " ") && !line.equals(lines[i].trim())) {
                 // The whole line in backticks.
                 lines[i] = line;
                 found = true;
             }
+            String[] words = lines[i].trim().split("\\s+");
             if (words.length != 2) continue;
             for (Candidate c : shortlist.offered) {
                 if (!c.declaration.id.equals(unquote(words[0]))) continue;

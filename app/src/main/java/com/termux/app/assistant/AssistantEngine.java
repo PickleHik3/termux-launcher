@@ -481,7 +481,6 @@ public final class AssistantEngine implements Conversation.Runner {
 
     private void run(Generation g) {
         long now = clock.getAsLong();
-        List<AssistantMessage> history;
         if (g.userText != null) {
             long userId = store.appendMessage(g.chatId, AssistantMessage.ROLE_USER, g.userText,
                 AssistantMessage.STATE_COMPLETE, now);

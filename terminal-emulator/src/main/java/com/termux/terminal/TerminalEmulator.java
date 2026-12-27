@@ -432,6 +432,8 @@ public final class TerminalEmulator {
      * The terminal cursor styles.
      */
     private int mCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE;
+    /** The shape the user set, as last taken. */
+    private int mUserCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE;
 
     /** One kitty-protocol cursor. Coordinates are fixed screen cells, zero based. */
     public static final class ExtraCursor {
@@ -718,6 +720,10 @@ public final class TerminalEmulator {
     private boolean mShellIntegrationCommandRunning;
     /** Commands that ended (OSC 133;D) and prompts that began (OSC 133;A) since this terminal began. */
     private int mCommandsEnded, mPromptsBegun;
+    /** How many commands the shell said it started, and how many of those it said ended. */
+    private int mCommandsStarted;
+    private int mCommandsFinished;
+    private boolean mCommandTypedInto;
 
     /**
      * The kitty keyboard protocol state of one screen: its active flags and its mode stack.
@@ -863,7 +869,8 @@ public final class TerminalEmulator {
         cellH = h;
     }
 
-    long scrollEventCount() {
+    /** All rows that ever scrolled off, on either screen and with either core. */
+    public long scrollEventCount() {
         return mScrolls.total;
     }
 
@@ -1372,6 +1379,16 @@ public final class TerminalEmulator {
             mCursorStyle = DEFAULT_TERMINAL_CURSOR_STYLE;
         else
             mCursorStyle = cursorStyle;
+        mUserCursorStyle = mCursorStyle;
+        if (mGhostty != null) {
+            mGhostty.setDefaultCursorStyle(mUserCursorStyle);
+            mGhosttyMainMissedStyle = isAlternateBufferActive();
+        }
+    }
+
+    /** Whether a program has given the cursor another shape than the user's. */
+    public boolean isCursorStyleFromProgram() {
+        return mCursorStyle != mUserCursorStyle;
     }
 
     public boolean isReverseVideo() {
@@ -1476,6 +1493,11 @@ public final class TerminalEmulator {
     /** Extra cursors share the main cursor blink phase, but not its DEC visibility flag. */
     public boolean shouldExtraCursorsBeVisible() {
         return mCursorBlinkingEnabled ? mCursorBlinkState : true;
+    }
+
+    /** Whether the cursor may blink now: off while the blinker is stopped, and after a program asked for a steady one. */
+    public boolean isCursorBlinkingEnabled() {
+        return mCursorBlinkingEnabled;
     }
 
     public void setCursorBlinkingEnabled(boolean cursorBlinkingEnabled) {
@@ -1643,6 +1665,8 @@ public final class TerminalEmulator {
     private final int[] mGhosttyColors = new int[TextStyle.NUM_INDEXED_COLORS];
     /** The cursor shape Ghostty reported last; only a change made by the program moves ours. */
     private int mGhosttyCursorShape = -1;
+    /** The user picked a shape while a full screen program was open; the library told only that screen. */
+    private boolean mGhosttyMainMissedStyle;
     /** The OSC 22 pointer shape Ghostty reported last; as with the cursor, only a change moves ours. */
     private int mGhosttyMouseShape = -1;
     /** Gives Ghostty rows this session's OSC 8 link ids; null exactly when {@link #mGhostty} is. */
@@ -1891,6 +1915,7 @@ public final class TerminalEmulator {
         mLibraryButtonsDown = 0;
         core.setColorScheme(isDefaultBackgroundDark());
         core.setTerminfoName(mSession.getTerminfoName());
+        core.setDefaultCursorStyle(mUserCursorStyle);
         mGhosttyLinks = new GhosttyLinks(mHyperlinks, new GhosttyLinks.UsedIds() {
             @Override
             public void markUsed(boolean[] used) {
@@ -2143,6 +2168,13 @@ public final class TerminalEmulator {
         applyGhosttyHold((flags & GhosttyNative.FLAG_HELD) != 0, (flags & GhosttyNative.FLAG_HOLD_BEGAN) != 0);
         mGhosttyKeyboardFlags = state[GhosttyNative.STATE_KITTY_FLAGS];
         int shape = state[GhosttyNative.STATE_CURSOR_STYLE];
+        if (mGhosttyMainMissedStyle && mScreen == mMainBuffer) {
+            mGhosttyMainMissedStyle = false;
+            core.setDefaultCursorStyle(mUserCursorStyle);
+            // The shape this screen still has is the one from before the pick, not a program's.
+            mCursorStyle = mUserCursorStyle;
+            mGhosttyCursorShape = shape;
+        }
         if (mGhosttyCursorShape >= 0 && shape != mGhosttyCursorShape) {
             mCursorStyle = shape == GhosttyNative.CURSOR_BAR ? TERMINAL_CURSOR_STYLE_BAR
                 : shape == GhosttyNative.CURSOR_UNDERLINE ? TERMINAL_CURSOR_STYLE_UNDERLINE
@@ -2710,8 +2742,11 @@ public final class TerminalEmulator {
                             case // "${CSI}${STYLE} q" - set cursor style (http://www.vt100.net/docs/vt510-rm/DECSCUSR).
                             'q':
                                 switch(arg) {
-                                    // Blinking block.
+                                    // Back to the user's own shape, as kitty, foot and Ghostty take it.
                                     case 0:
+                                        mCursorStyle = mUserCursorStyle;
+                                        setCursorBlinkingEnabled(true);
+                                        break;
                                     // Blinking block.
                                     case 1:
                                     case // Steady block.
@@ -4522,12 +4557,11 @@ public final class TerminalEmulator {
                 mScreen.setShellIntegrationMark(mCursorRow, TerminalRow.MARK_COMMAND_START);
                 break;
             case 'C':
-                mShellIntegrationCommandRunning = true;
+                onCommandStarted();
                 mScreen.setShellIntegrationMark(mCursorRow, TerminalRow.MARK_OUTPUT_START);
                 break;
             case 'D':
-                mShellIntegrationCommandRunning = false;
-                mCommandsEnded++;
+                onCommandEnded();
                 mLastCommandExitCode = COMMAND_EXIT_CODE_UNKNOWN;
                 int separator = textParameter.indexOf(';');
                 if (separator >= 0) {
@@ -5077,11 +5111,10 @@ public final class TerminalEmulator {
                 if (mProgramStatus.onPromptStart()) mProgramStatusDirty = true;
                 break;
             case GhosttyNative.SEMANTIC_OUTPUT_START:
-                mShellIntegrationCommandRunning = true;
+                onCommandStarted();
                 break;
             case GhosttyNative.SEMANTIC_COMMAND_END:
-                mShellIntegrationCommandRunning = false;
-                mCommandsEnded++;
+                onCommandEnded();
                 mLastCommandExitCode = exitCode == GhosttyNative.NO_EXIT_CODE ? COMMAND_EXIT_CODE_UNKNOWN : exitCode;
                 mProgressState = PROGRESS_STATE_NONE;
                 mProgressValue = 0;
@@ -5089,6 +5122,42 @@ public final class TerminalEmulator {
             default:
                 break;
         }
+    }
+
+    private void onCommandStarted() {
+        mShellIntegrationCommandRunning = true;
+        mCommandTypedInto = false;
+        mCommandsStarted++;
+    }
+
+    /** A key was typed: the command that runs, if any, waits for the user and not the user for it. */
+    public void onKeyTyped() {
+        mCommandTypedInto = mShellIntegrationCommandRunning;
+    }
+
+    /** Whether the command that runs was typed into since it started. */
+    public boolean isCommandTypedInto() {
+        return mCommandTypedInto;
+    }
+
+    /** A shell reports the last status again at every prompt: only one with a command before it finishes a command. */
+    private void onCommandEnded() {
+        mCommandsEnded++;
+        if (mShellIntegrationCommandRunning) mCommandsFinished++;
+        mShellIntegrationCommandRunning = false;
+    }
+
+    /** How many commands the shell has said it started; it only grows, so a reader sees each one. */
+    public int getCommandsStarted() {
+        return mCommandsStarted;
+    }
+
+    /**
+     * How many of the commands that started have ended, each with {@link #getLastCommandExitCode()} at its
+     * moment. Unlike {@link #getCommandsEnded()}, an empty line at the prompt does not count.
+     */
+    public int getCommandsFinished() {
+        return mCommandsFinished;
     }
 
     /**

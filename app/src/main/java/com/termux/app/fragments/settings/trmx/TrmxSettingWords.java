@@ -69,6 +69,8 @@ final class TrmxSettingWords {
             R.string.setting_scrollback_line);
         put(SettingDeclarations.TERMINAL_BELL.id, R.string.terminal_notification_channel_bell,
             R.string.setting_bell_line);
+        put(SettingDeclarations.TERMINAL_CURSOR_COMMANDS.id, R.string.setting_cursor_commands_name,
+            R.string.setting_cursor_commands_line);
         put(SettingDeclarations.TERMINAL_CORE.id, R.string.setting_terminal_core_name,
             R.string.setting_terminal_core_line);
         put(SettingDeclarations.LINUX_DISPLAY_SERVER.id, R.string.settings_x11_app_display_title,

@@ -126,7 +126,7 @@ final class CardExpectations {
         // Font is one row to the Fonts page of Settings: it opens that, and changes nothing here.
         ws.put("Font", NONE);
         ws.put("Cursor", new String[] {"keyedView.cursor_style"});
-        ws.put("Blinking cursor", new String[] {"keyedView.cursor_blink"});
+        ws.put("Cursor animation", new String[] {"keyedView.cursor_blink"});
         ws.put("Cursor trail", keyed("cursor_trail"));
         ws.put("Screen effect", keyed("effect"));
         ws.put("Effect strength", keyed("effect_strength"));

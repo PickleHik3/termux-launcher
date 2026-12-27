@@ -645,10 +645,10 @@ public class HostedFloatTest {
         view.mEmulator.setCursorBlinkState(false);
         view.holdBlink(true);
 
-        view.setTerminalCursorBlinkerState(true, true);
+        view.setTerminalCursorBlinkerState(true);
 
         assertTrue(view.mEmulator.shouldCursorBeVisible());
-        view.setTerminalCursorBlinkerState(false, false);
+        view.setTerminalCursorBlinkerState(false);
     }
 
     /** A Workspace attaches its panes at every pass; only one with something new to show is drawn. */

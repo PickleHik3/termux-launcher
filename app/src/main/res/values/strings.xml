@@ -3276,7 +3276,7 @@
     <string name="help_term_editors_title">Edit mode</string>
     <string name="help_term_editors_definition">Touch and hold an empty area of Home and tap Edit, then tap what you want to change.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard handle</string>
-    <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to put it away; tap the keyboard mark at the bottom of the screen to bring it back.</string>
+    <string name="help_term_keyboard_swipe_definition">Tap or drag the handle at the keyboard\'s top to hide it; tap the keyboard mark at the bottom of the screen to show it.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">How the glass reads: Clear, Frosted, Tinted, Solid, Prism, or your own Custom.</string>
     <string name="help_term_style_title">Docked or Floating</string>
