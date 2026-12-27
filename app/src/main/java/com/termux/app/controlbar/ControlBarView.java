@@ -1384,7 +1384,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The rail's content moved: the letters' view stands over its cells, so it goes along. */
     private void railMoved() {
-        if (mAzPlaced != null && !mAzItem.isEmpty()) mAzPlaced.run();
+        placeAz();
     }
 
     /** A screen reader is told the new places. */
@@ -2095,6 +2095,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             List<RectF> with = gone ? bands : mStageRowRects;
             mRowMove.begin(leaving, room, row < 0 ? 0f : DockRowMove.above(with, row),
                 row < 0 ? 0f : DockRowMove.below(with, row, gone ? room : now));
+            placeAz();
             return;
         }
         setButtonRows(rows, false);
@@ -2118,6 +2119,24 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The Dock gets or loses a row on its own: its height moves there, on Home too. */
     private boolean mRowMoves;
     @NonNull private final DockRowMove mRowMove = new DockRowMove();
+
+    /** How much of its way a moving row has gone, on this frame. */
+    private float rowMoveShown() {
+        return mMorph == null ? 1f : ControlBarMorph.ease(mMorph.fractionAt(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+    }
+
+    /** The row stands where it goes, and the letters' view with it. */
+    private void endRowMove() {
+        if (!mRowMove.on()) return;
+        mRowMove.end();
+        placeAz();
+    }
+
+    /** The letters' view follows its cells. */
+    private void placeAz() {
+        if (mAzPlaced != null && !mAzItem.isEmpty()) mAzPlaced.run();
+    }
 
     /** The row that holds the item that comes and goes on its own; -1 without one. */
     private int leavingRow() {
@@ -5330,6 +5349,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return;
         }
         mTargetPx = target;
+        // The Dock goes to another height than the row's move set out for.
+        if (!mRowMoves) endRowMove();
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (mMorph == null) {
             mMorph = new ControlBarMorph.Run(target);
@@ -5508,6 +5529,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             animator.addUpdateListener(a -> {
                 invalidateOutline();
                 invalidate();
+                if (mRowMove.on()) placeAz();
             });
             animator.addListener(new AnimatorListenerAdapter() {
                 private boolean mCancelled;
@@ -5558,7 +5580,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     private void endMorphDrawing() {
-        mRowMove.end();
+        endRowMove();
         // A place move keeps its leaving parts to its own end (its fade outlasts a jumped height).
         if (placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) return;
         mSnapShown = false;
@@ -6546,8 +6568,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         canvas.translate(0f, top);
         if (mRowMove.on() && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
                 && canvas instanceof android.graphics.RecordingCanvas) {
-            float shown = ControlBarMorph.ease(mMorph.fractionAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
-            mRowMove.draw((android.graphics.RecordingCanvas) canvas, getWidth(), contentHeightPx(), shown, this::drawContent);
+            mRowMove.draw((android.graphics.RecordingCanvas) canvas, getWidth(), contentHeightPx(), rowMoveShown(),
+                this::drawContent);
             canvas.restoreToCount(save);
             return;
         }
@@ -6747,6 +6769,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mAzShown.set(mAzItem);
         if (!mAzItem.isEmpty()) mAzShown.offset(0f, -mRail.at());
         return mAzShown;
+    }
+
+    /**
+     * The item's top as the bar draws it, view px: its room stands on the bar's foot while the bar is still
+     * as tall as before, and a row above one that comes or goes rides with the Dock's top edge.
+     */
+    float azTopPx() {
+        int room = contentHeightPx();
+        return ControlBarCrossfade.nodeTopPx(getHeight(), mRoomPx > 0 ? room : 0) + azItem().top
+            + (mRowMove.on() ? mRowMove.ride(mAzItem.centerY(), room, rowMoveShown()) : 0f);
     }
 
     /** {@link #azItem} on a side Dock that is scrolled; reused. */

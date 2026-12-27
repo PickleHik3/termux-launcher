@@ -1496,7 +1496,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         float density = mView.getResources().getDisplayMetrics().density;
         float foot = mView.getHeight() - ControlBarPlacement.PAD_DP * density - h;
-        float ty = mView.getTranslationY() + item.top - foot;
+        float ty = mView.getTranslationY() + mView.azTopPx() - foot;
         if (row.getTranslationY() != ty) row.setTranslationY(ty);
         float tx = mView.getTranslationX() + item.left;
         if (row.getTranslationX() != tx) row.setTranslationX(tx);
@@ -1507,7 +1507,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The letters show inside the bar alone: a raised bar's go under the keyboard with it, and a side Dock's scroll. */
     private void cutAzRow(@NonNull View row) {
-        float top = mView.azItem().top;
+        float top = mView.azTopPx();
         cutAtKeyboard(row, top);
         if (!mView.railScrolls()) return;
         if (!row.getClipBounds(mAzCut)) mAzCut.set(0, 0, row.getWidth(), row.getHeight());

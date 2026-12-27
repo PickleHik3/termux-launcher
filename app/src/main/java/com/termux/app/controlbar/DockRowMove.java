@@ -53,6 +53,11 @@ final class DockRowMove {
         return row >= rows.size() - 1 ? 0f : room - (rows.get(row).bottom + rows.get(row + 1).top) / 2f;
     }
 
+    /** How far from its place in the new {@code room} what stands at {@code y} there is, {@code f} of the way. */
+    float ride(float y, int room, float f) {
+        return on() && y < mAbove ? (room - mOldRoom) * (1f - f) : 0f;
+    }
+
     /** Draws the Dock {@code f} of the way; {@code canvas} stands at the top of the new {@code room}. */
     @RequiresApi(Build.VERSION_CODES.Q)
     void draw(@NonNull RecordingCanvas canvas, int width, int room, float f, @NonNull DockItemsFade.Items now) {
