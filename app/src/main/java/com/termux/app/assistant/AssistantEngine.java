@@ -746,14 +746,6 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /**
-     * After a request of an answer that may use the terminal: when the reply called it (or, once it
-     * is working, the guide), the calls are done one after another and their results join
-     * {@code body}, which is returned to be sent again. After {@link AssistantTerminalTurn#MAX_ROUNDS}
-     * the next request carries no tools, so the answer comes. A call the server lost is asked for
-     * again, twice at most. Null: this reply is no terminal work.
-     */
-    @Nullable
     /** At the round limit: what is still called for is not done, and the answer is what was said. */
     private static void dropCalls(Generation g) {
         synchronized (g) {
@@ -762,6 +754,14 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
+    /**
+     * After a request of an answer that may use the terminal: when the reply called it (or, once it
+     * is working, the guide), the calls are done one after another and their results join
+     * {@code body}, which is returned to be sent again. After {@link AssistantTerminalTurn#MAX_ROUNDS}
+     * the next request carries no tools, so the answer comes. A call the server lost is asked for
+     * again, twice at most. Null: this reply is no terminal work.
+     */
+    @Nullable
     private JSONObject nextJobRound(Generation g, @NonNull JSONObject body) throws JSONException {
         AssistantTerminalTurn turn = g.terminal;
         if (turn == null) return null;

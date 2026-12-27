@@ -190,7 +190,9 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         Shell shell = open(chatId, cancelled);
         AssistantCommandEnd.Look before = shell == null ? null : look(shell);
         if (before == null) {
-            return Result.problem(onMain(() -> running(chatId)) == null || cancelled.getAsBoolean() ? NOT_READY : STARTING);
+            Shell there = onMain(() -> running(chatId));
+            AssistantCommandEnd.Look is = there == null || cancelled.getAsBoolean() ? null : look(there);
+            return Result.problem(is == null ? NOT_READY : is.busy() ? BUSY : STARTING);
         }
         if (before.busy()) return Result.problem(BUSY);
         if (!before.line.equals(shell.atPrompt)) {
@@ -240,7 +242,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         AssistantShellText.Place from = onMain(() -> {
             AssistantShellText.Place at = AssistantShellText.cursor(shell.session.getEmulator());
             AssistantCommandEnd.Look is = lookNow(shell);
-            if (shell.going == null && !is.busy()) {
+            if (!is.busy()) {
                 // At the prompt it may start a program, which is the chat's as well.
                 shell.going = is;
                 shell.interrupted = false;
@@ -283,7 +285,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
         AssistantCommandEnd.Look is = look(shell);
         if (is == null || !is.alive) return Result.closed();
         AssistantCommandEnd.Look going = shell.going;
-        if (going != null && (is.marks ? is.endedSince(going) : !is.busy())) settle(shell);
+        if (going != null && (is.marks ? is.endedSince(going) : !is.busy())) ended(shell);
         String found = onMain(() -> text.apply(shell.session.getEmulator()));
         return new Result(found == null ? "" : found, null, is.busy());
     }
@@ -375,7 +377,7 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             if (shell == null && (cancelled.getAsBoolean() || now() >= until || !sleep(LOOK_MS))) return null;
         }
         Shell opened = shell;
-        boolean seen = false;
+        boolean seen = false, stood = false;
         long idleSince = -1L;
         while (!opened.ready) {
             if (cancelled.getAsBoolean()) return null;
@@ -384,11 +386,13 @@ public final class AssistantShells implements AssistantTerminal, AssistantTermin
             boolean typed = Boolean.TRUE.equals(onMain(() ->
                 AssistantShellText.tail(opened.session.getEmulator(), AssistantShellText.ROWS_MOST).contains(FIRST_LINE_WORDS)));
             seen |= typed;
-            if (is.busy()) idleSince = -1L;
+            // The start-up file may have cleared the screen itself, and work on.
+            if (is.busy() || stood && !typed) idleSince = -1L;
             else if (idleSince < 0L) idleSince = now();
+            stood = typed;
             // Its end is told by its words being gone: marks also come from the user's own rc file. While
             // they stand, that file still runs, and looks like a shell at its prompt but for the cursor.
-            long enough = !seen ? SETTLED_MS : !typed ? is.midLine ? LOOK_MS : SETTLED_MS
+            long enough = !seen ? SETTLED_MS : !typed ? is.midLine ? LOOK_MS : UNREAD_MS
                 : is.midLine ? UNREAD_MS : Long.MAX_VALUE;
             if (idleSince >= 0L && now() - idleSince >= enough) {
                 settle(opened);

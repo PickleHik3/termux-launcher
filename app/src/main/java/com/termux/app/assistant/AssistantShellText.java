@@ -59,8 +59,10 @@ final class AssistantShellText {
         } else {
             // What it printed may hold the command's words as well.
             for (int i = lines.length - 1; i >= 0 && at < 0; i--) {
-                if (lines[i].startsWith(prompt) && lines[i].indexOf(start, prompt.length()) >= 0) at = i;
+                String line = lines[i].trim();
+                if (line.startsWith(prompt) && line.indexOf(start, prompt.length()) >= 0) at = i;
             }
+            for (int i = lines.length - 1; i >= 0 && at < 0; i--) if (lines[i].contains(start)) at = i;
             if (at < 0) return trimmed(text);
         }
         int next = Math.min(lines.length, at + typed.length), end = lines.length;

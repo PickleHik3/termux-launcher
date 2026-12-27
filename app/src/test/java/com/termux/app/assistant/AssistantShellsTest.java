@@ -62,7 +62,9 @@ public class AssistantShellsTest {
         }
 
         @Override public void write(byte[] data, int offset, int count) {
-            for (char c : new String(data, offset, count, StandardCharsets.UTF_8).toCharArray()) {
+            String typed = new String(data, offset, count, StandardCharsets.UTF_8);
+            if (typed.equals("\033[A")) typed = "rm -r old";
+            for (char c : typed.toCharArray()) {
                 if (startsAt != 0L) {
                     if (c == 3) waiting.setLength(0);
                     else waiting.append(c);
@@ -193,6 +195,23 @@ public class AssistantShellsTest {
         assertTrue(shells.type(1, "serve\r", () -> false).running);
         shells.interrupt(1);
         assertFalse(bash.inFront);
+        // Again after one that was stopped.
+        run("serve");
+        shells.interrupt(1);
+        assertTrue(shells.type(1, "serve\r", () -> false).running);
+        shells.interrupt(1);
+        assertFalse(bash.inFront);
+    }
+
+    /** What a key brought back to the line would run joined to the next command. */
+    @Test
+    public void whatAKeyLeftOnTheLineIsNotRunWithTheCommand() {
+        open(false);
+        run("ls");
+        shells.run(1, "exec bash", 5_000, () -> false);
+        shells.type(1, "\033[A", () -> false);
+        shells.run(1, "pwd", 5_000, () -> false);
+        assertEquals(java.util.Arrays.asList("ls", "exec bash", "pwd"), bash.ran);
     }
 
     @Test

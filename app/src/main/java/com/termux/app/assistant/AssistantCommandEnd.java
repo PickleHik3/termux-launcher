@@ -34,8 +34,9 @@ final class AssistantCommandEnd {
         /** Where on the screen that is, so that anything printed changes it. */
         @NonNull String place = "";
 
+        /** Its marks know better than the process in front: a start-up file may have opened another shell in it. */
         boolean busy() {
-            return running || Boolean.FALSE.equals(idle);
+            return marks ? running : Boolean.FALSE.equals(idle);
         }
 
         /** The last line alone. */
@@ -80,7 +81,7 @@ final class AssistantCommandEnd {
         }
         // At the very prompt it was typed at, with no mark to say so: another shell took this one's place.
         boolean back = Boolean.TRUE.equals(is.idle) && is.line.equals(before.line) && !is.place.equals(before.place);
-        boolean quiet = back || Boolean.TRUE.equals(is.idle) && !is.running;
+        boolean quiet = back || (is.marks ? !is.running : Boolean.TRUE.equals(is.idle));
         if (!quiet) quietSince = -1L;
         else if (quietSince < 0L) quietSince = now;
         else if (now - quietSince >= (is.marks ? UNSAID_MS : QUIET_MS)) {

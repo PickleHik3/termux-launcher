@@ -90,6 +90,7 @@ final class AssistantWatch {
         last = null;
         heldText = null;
         ponderUntil = 0L;
+        sentCol = sentRow = -1f;
     }
 
     /** Looks at the screen again. */
