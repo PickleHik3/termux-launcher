@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import com.termux.app.place.PlaceLayout.KeyboardForm;
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.json.JSONException;
@@ -157,6 +158,17 @@ public class CommandPaletteStripTest {
         Map<String, Double> tiles = CommandPaletteStrip.tileUsage(palette, launcher);
         assertEquals(Arrays.asList(app("instagram"), SPLIT, app("whatsapp")),
             CommandPaletteStrip.pickKeys(tiles, EVERYTHING, NO_FALLBACKS, LIMIT));
+    }
+
+    /** The tiles lead from the terminal to everything else: neither Terminal nor going to it is one. */
+    @Test
+    public void tiles_neverOfferTerminal() {
+        String terminal = LauncherEntries.terminal().stableId();
+        Map<String, Double> palette = usage(CommandPaletteStrip.appKey(terminal), 9.0,
+            LauncherToolRegistry.TOOL_WALL_TERMINAL, 8.0, app("whatsapp"), 2.0);
+        assertEquals(Collections.singletonList(app("whatsapp")), CommandPaletteStrip.pickKeys(
+            CommandPaletteStrip.tileUsage(palette, Collections.singletonMap(terminal, 20.0)),
+            EVERYTHING, NO_FALLBACKS, LIMIT));
     }
 
     /** The strip resolves keys the way the palette writes them. */

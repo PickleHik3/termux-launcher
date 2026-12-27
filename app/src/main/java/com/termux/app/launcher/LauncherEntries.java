@@ -57,6 +57,15 @@ public final class LauncherEntries {
         return TERMINAL.equals(id) || ASSISTANT.equals(id);
     }
 
+    /**
+     * Whether {@code ref} may stand where apps are offered by how much they are used: the drawer's
+     * Suggestions, the palette's tiles and the Dock's Frequent apps. Terminal may not: it is where
+     * the user already is, and those places lead from it to the other apps.
+     */
+    public static boolean isOfferedByUse(@Nullable AppRef ref) {
+        return !TERMINAL.equals(idOf(ref));
+    }
+
     /** Which entry a ref names, or null for any other app. */
     @Nullable
     public static String idOf(@Nullable AppRef ref) {
