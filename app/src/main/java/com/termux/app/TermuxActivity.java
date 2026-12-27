@@ -24841,10 +24841,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @Nullable public Bundle widgetConfig(int widgetId) {
-            if (mWidgetHostController == null) return null;
-            com.termux.app.launcher.widget.LauncherWidgetRecord record =
-                mWidgetHostController.repository().get(widgetId);
-            return isTerminalWidget(record) ? record.sizeOptions() : null;
+            return com.termux.app.launcher.widget.builtin.TerminalWidgetRecords.config(mWidgetHostController, widgetId);
         }
 
         @Override public void writeWidgetConfig(int widgetId, @NonNull Bundle config) {
@@ -24853,13 +24850,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @NonNull public java.util.Map<Integer, Bundle> terminalWidgets() {
-            java.util.Map<Integer, Bundle> out = new java.util.HashMap<>();
-            if (mWidgetHostController == null) return out;
-            for (com.termux.app.launcher.widget.LauncherWidgetRecord record
-                    : mWidgetHostController.repository().records()) {
-                if (isTerminalWidget(record)) out.put(record.appWidgetId, record.sizeOptions());
-            }
-            return out;
+            return com.termux.app.launcher.widget.builtin.TerminalWidgetRecords.all(mWidgetHostController);
         }
 
         @Override public void ensureFloatRoom() {
@@ -24869,12 +24860,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override @Nullable public Boolean isShellIdle(@NonNull TerminalSession shell) {
             int pid = shell.getPid();
             return pid < 1 ? null : com.termux.app.terminal.ShellForeground.isIdle(pid);
-        }
-
-        private boolean isTerminalWidget(
-                @Nullable com.termux.app.launcher.widget.LauncherWidgetRecord record) {
-            return record != null && com.termux.app.launcher.widget.builtin.BuiltinWidgetKind
-                .TERMINAL.id.equals(record.builtinKind);
         }
     }
 
