@@ -33,7 +33,9 @@ import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiRemoteClient;
+import com.termux.ai.TaiRemoteFormat;
 import com.termux.ai.TaiRemotePresets;
+import com.termux.ai.TaiRemoteProvider;
 import com.termux.ai.TaiRemoteSettings;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
@@ -56,6 +58,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     private static final String KEY_SERVICE = "tai_remote_service";
     private static final String KEY_GET_KEY = "tai_remote_get_key";
     private static final String KEY_BASE_URL = "tai_remote_base_url";
+    private static final String KEY_FORMAT = "tai_remote_format_row";
     private static final String KEY_API_KEY = "tai_remote_api_key";
     private static final String KEY_MODEL = "tai_remote_model";
     private static final String KEY_IMAGES = "tai_remote_images";
@@ -96,6 +99,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         });
         onClick(KEY_GET_KEY, this::openKeyPage);
         onClick(KEY_BASE_URL, this::showBaseUrlDialog);
+        onClick(KEY_FORMAT, this::showFormatDialog);
         onClick(KEY_API_KEY, this::showApiKeyDialog);
         onClick(KEY_MODEL, ui -> fetchModels(ui, false));
         onClick(KEY_TEST, this::testConnection);
@@ -197,6 +201,11 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             url.setSummary(baseUrl.isEmpty() ? getString(R.string.tai_remote_base_url_summary_none)
                 : TaiRemoteClient.isUnencrypted(baseUrl)
                 ? getString(R.string.tai_remote_base_url_summary_unencrypted, baseUrl) : baseUrl);
+        }
+        Preference format = findPreference(KEY_FORMAT);
+        if (format != null) {
+            format.setVisible(custom && inUse);
+            format.setSummary(formatSummary(settings));
         }
         Preference key = findPreference(KEY_API_KEY);
         if (key != null) {
@@ -336,8 +345,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             confirmReplace(context, TaiRemotePresets.forBaseUrl(value), value, () -> {
                 settings.useAddress(value);
                 saved();
-                // A server that needs no key lists its models right away.
-                if (settings.modelId().isEmpty()) fetchModels(context, true);
+                startServer(context);
             });
         }));
         dialog.show();
@@ -350,10 +358,10 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         input.requestFocus();
     }
 
-    /** The line under the address: the unencrypted note, or why the address is refused. */
+    /** The line under the address: which servers it takes, the unencrypted note, or why it is refused. */
     private void showUrlNote(@NonNull Context context, @NonNull TextView note, @NonNull String url, boolean afterSave) {
         TaiRemoteClient.UrlVerdict verdict = TaiRemoteClient.checkUrl(url);
-        int text;
+        int text = R.string.tai_remote_base_url_note;
         switch (verdict) {
             case OK_UNENCRYPTED:
                 text = R.string.tai_remote_url_unencrypted_note;
@@ -366,17 +374,54 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
                 break;
             case MALFORMED:
                 // While typing, an unfinished address is not an error yet.
-                text = afterSave || looksFinished(url) ? R.string.tai_remote_url_malformed : 0;
+                if (afterSave || looksFinished(url)) text = R.string.tai_remote_url_malformed;
                 break;
             default:
-                text = 0;
         }
-        note.setVisibility(text == 0 ? View.GONE : View.VISIBLE);
-        if (text != 0) note.setText(text);
+        note.setText(text);
     }
 
     private static boolean looksFinished(@NonNull String url) {
         return url.contains("://") && url.indexOf("://") + 3 < url.length() && url.contains(".");
+    }
+
+    // ---------------------------------------------------------------- format
+
+    @NonNull
+    private String formatSummary(@NonNull TaiRemoteSettings settings) {
+        TaiRemoteFormat chosen = settings.chosenFormat();
+        if (chosen != null) return getString(formatName(chosen));
+        TaiRemoteFormat found = settings.foundFormat();
+        return found == null ? getString(R.string.tai_fn_automatic_bare)
+            : getString(R.string.tai_remote_format_found, getString(formatName(found)));
+    }
+
+    @StringRes
+    private static int formatName(@NonNull TaiRemoteFormat format) {
+        return format == TaiRemoteFormat.MESSAGES ? R.string.tai_remote_format_messages
+            : R.string.tai_remote_format_openai;
+    }
+
+    private void showFormatDialog(@NonNull Context context) {
+        TaiRemoteFormat[] formats = {null, TaiRemoteFormat.OPENAI, TaiRemoteFormat.MESSAGES};
+        String[] names = new String[formats.length];
+        int checked = 0;
+        TaiRemoteFormat chosen = new TaiRemoteSettings(context).chosenFormat();
+        for (int i = 0; i < formats.length; i++) {
+            names[i] = getString(formats[i] == null ? R.string.tai_fn_automatic_bare : formatName(formats[i]));
+            if (formats[i] == chosen) checked = i;
+        }
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tai_remote_format_title)
+            .setSingleChoiceItems(names, checked, (dialog, which) -> {
+                dialog.dismiss();
+                TaiRemoteSettings settings = new TaiRemoteSettings(context);
+                settings.chooseFormat(formats[which]);
+                saved();
+                startServer(context);
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
     }
 
     // ---------------------------------------------------------------- API key
@@ -426,7 +471,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
     // ---------------------------------------------------------------- model
 
     /**
-     * After a key: the model it starts with, or had, is tested when the service lists it or lists
+     * The model a service starts with, or had, is tested when the service lists it or lists
      * nothing (the test then says why); without one, or with one the service no longer has, the
      * user picks.
      */
@@ -437,6 +482,16 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
             if (!model.isEmpty() && (listed || list.ids.isEmpty())) pickModel(ui, model);
             else offerModels(ui, list);
         });
+    }
+
+    /**
+     * After an address or a format: asking the server finds its format and shows whether the one
+     * set is right. One that needs no key lists its models right away; a model kept from before is
+     * tested, or picked again when this server does not have it.
+     */
+    private void startServer(@NonNull Context context) {
+        if (new TaiRemoteSettings(context).modelId().isEmpty()) fetchModels(context, true);
+        else startModel(context);
     }
 
     /** The picker, or the free-text field. {@code quietly}: a server that lists none says nothing. */
@@ -464,7 +519,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteClient.ModelList list = new TaiRemoteClient(app, connection.baseUrl, connection.apiKey).listModels();
+            TaiRemoteClient.ModelList list = TaiRemoteProvider.clientFor(app, connection).listModels();
             handler.post(() -> {
                 fetchingModels = false;
                 Context ui = getContext();
@@ -567,7 +622,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteClient.ImageVerdict verdict = new TaiRemoteClient(app, connection.baseUrl, connection.apiKey)
+            TaiRemoteClient.ImageVerdict verdict = TaiRemoteProvider.clientFor(app, connection)
                 .probeImages(connection.modelId);
             TaiRemoteSettings now = new TaiRemoteSettings(app);
             // Something else was saved while the probe ran: its answer no longer applies.
@@ -599,7 +654,7 @@ public class TaiRemotePreferencesFragment extends MaterialPreferenceFragment {
         refresh();
         Context app = context.getApplicationContext();
         runInBackground(() -> {
-            TaiRemoteClient.TestResult result = new TaiRemoteClient(app, connection.baseUrl, connection.apiKey)
+            TaiRemoteClient.TestResult result = TaiRemoteProvider.clientFor(app, connection)
                 .testConnection(connection.modelId);
             handler.post(() -> {
                 Context ui = getContext();

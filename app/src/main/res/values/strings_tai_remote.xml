@@ -26,6 +26,12 @@
     <string name="tai_remote_url_bad_scheme">Use an address that starts with https:// or http://.</string>
     <string name="tai_remote_url_public_http">Use https for servers on the internet. Plain http works only for this phone and your own network.</string>
     <string name="tai_remote_url_malformed">Enter an address such as https://api.openai.com/v1.</string>
+    <string name="tai_remote_base_url_note">Works with OpenAI compatible and Anthropic Messages servers.</string>
+
+    <string name="tai_remote_format_title">Format</string>
+    <string name="tai_remote_format_openai">OpenAI compatible</string>
+    <string name="tai_remote_format_messages" translatable="false">Anthropic Messages</string>
+    <string name="tai_remote_format_found">%1$s · found by itself</string>
 
     <string name="tai_remote_api_key_title">Your key</string>
     <string name="tai_remote_api_key_dialog_title">Your %1$s key</string>

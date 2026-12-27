@@ -259,7 +259,7 @@ public class TaiRemoteClientTest {
         canceller.start();
         long started = System.nanoTime();
         TaiRemoteClient.Reply reply = TaiRemoteClient.exchange(new JSONObject().put("model", "m"), 120_000L,
-            transport, cancel.sleeper(), System::currentTimeMillis, cancel);
+            transport, cancel.sleeper(), System::currentTimeMillis, cancel, TaiRemoteFormat.OPENAI);
         assertEquals(429, reply.status);
         assertEquals(1, transport.sent.size());
         assertTrue((System.nanoTime() - started) / 1_000_000L < 5_000L);
@@ -494,9 +494,9 @@ public class TaiRemoteClientTest {
     @Test
     public void deliver_forwardsChunksAndEndsOnDone() throws Exception {
         RecordingSink sink = new RecordingSink();
-        assertFalse(TaiRemoteClient.deliver("{\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}", sink));
-        assertFalse(TaiRemoteClient.deliver("not json", sink));
-        assertTrue(TaiRemoteClient.deliver("[DONE]", sink));
+        assertFalse(TaiRemoteClient.deliver("{\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}", null, sink));
+        assertFalse(TaiRemoteClient.deliver("not json", null, sink));
+        assertTrue(TaiRemoteClient.deliver("[DONE]", null, sink));
         assertEquals(1, sink.events.size());
         assertEquals("Hi", sink.events.get(0).getJSONArray("choices").getJSONObject(0)
             .getJSONObject("delta").getString("content"));
@@ -506,7 +506,7 @@ public class TaiRemoteClientTest {
     @Test
     public void deliver_mapsAnErrorChunkToTheOpenAiErrorShape() throws Exception {
         RecordingSink sink = new RecordingSink();
-        assertTrue(TaiRemoteClient.deliver("{\"error\":{\"message\":\"Rate limited\",\"code\":\"rate_limit\"}}", sink));
+        assertTrue(TaiRemoteClient.deliver("{\"error\":{\"message\":\"Rate limited\",\"code\":\"rate_limit\"}}", null, sink));
         JSONObject event = sink.events.get(0);
         assertFalse(event.getBoolean("ok"));
         assertEquals("Rate limited", event.getJSONObject("error").getString("message"));
@@ -519,7 +519,7 @@ public class TaiRemoteClientTest {
         RecordingSink sink = new RecordingSink();
         assertTrue(TaiRemoteClient.deliver("{\"error\":{\"message\":\"Failed to parse tool call arguments as JSON\","
             + "\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\","
-            + "\"failed_generation\":\"set_settings {}\",\"status_code\":400}}", sink));
+            + "\"failed_generation\":\"set_settings {}\",\"status_code\":400}}", null, sink));
         JSONObject event = sink.events.get(0);
         assertEquals("tool_use_failed", event.getString("code"));
         assertEquals(400, event.getInt("_statusCode"));
@@ -531,7 +531,7 @@ public class TaiRemoteClientTest {
     @Test
     public void deliver_readsABusyServersTypeWhenItHasNoCode() throws Exception {
         RecordingSink sink = new RecordingSink();
-        assertTrue(TaiRemoteClient.deliver("{\"error\":{\"type\":\"Overloaded\",\"message\":\"busy\"}}", sink));
+        assertTrue(TaiRemoteClient.deliver("{\"error\":{\"type\":\"Overloaded\",\"message\":\"busy\"}}", null, sink));
         assertEquals("Overloaded", sink.events.get(0).getString("code"));
     }
 
@@ -539,7 +539,7 @@ public class TaiRemoteClientTest {
 
     @Test
     public void errors_useTheServersMessageAndCode() throws Exception {
-        TaiRemoteClient client = new TaiRemoteClient(null, "https://api.openai.com/v1", "sk-test-1234567890");
+        TaiRemoteClient client = new TaiRemoteClient(null, "https://api.openai.com/v1", "sk-test-1234567890", TaiRemoteFormat.OPENAI);
         String body = "{\"error\":{\"message\":\"Incorrect API key provided\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}";
         assertEquals("Incorrect API key provided", client.errorMessage(401, body));
         assertEquals("invalid_api_key", TaiRemoteClient.errorCode(401, body));
@@ -552,7 +552,7 @@ public class TaiRemoteClientTest {
     @Test
     public void errors_neverEchoTheKey() {
         String key = "sk-proj-SECRETSECRET1234";
-        TaiRemoteClient client = new TaiRemoteClient(null, "https://api.openai.com/v1", key);
+        TaiRemoteClient client = new TaiRemoteClient(null, "https://api.openai.com/v1", key, TaiRemoteFormat.OPENAI);
         String message = client.errorMessage(401, "{\"error\":{\"message\":\"Incorrect API key provided: " + key + "\"}}");
         assertFalse(message.contains(key));
     }

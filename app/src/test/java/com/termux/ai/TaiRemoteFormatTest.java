@@ -1,0 +1,175 @@
+package com.termux.ai;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import androidx.annotation.NonNull;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/** Which format a server speaks, and that requests then go out in it. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class TaiRemoteFormatTest {
+
+    @Test
+    public void anAddressMayNameItsFormat() {
+        assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.named("https://api.anthropic.com"));
+        assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.named("https://api.anthropic.com/v1/"));
+        assertEquals(TaiRemoteFormat.OPENAI, TaiRemoteFormat.named("https://api.anthropic.com/v1/chat/completions"));
+        assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.named("https://x.example/anthropic/v1"));
+        assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.named("https://x.example/api/v1/messages"));
+        assertNull(TaiRemoteFormat.named("https://x.example/v1"));
+        assertNull(TaiRemoteFormat.named("https://api.anthropic.com.example/v1"));
+    }
+
+    @Test
+    public void aServersAnswersTellItsFormat() {
+        assertEquals("has both", TaiRemoteFormat.OPENAI, TaiRemoteFormat.judge(400, 400));
+        assertEquals(TaiRemoteFormat.OPENAI, TaiRemoteFormat.judge(422, 404));
+        assertEquals(TaiRemoteFormat.MESSAGES, TaiRemoteFormat.judge(404, 400));
+        assertEquals("needs a key", TaiRemoteFormat.MESSAGES, TaiRemoteFormat.judge(404, 401));
+        assertEquals("needs a key", TaiRemoteFormat.OPENAI, TaiRemoteFormat.judge(401, 404));
+        assertNull("asks for the key before it looks", TaiRemoteFormat.judge(401, 401));
+        assertNull("nothing there", TaiRemoteFormat.judge(404, 404));
+        assertNull("asleep", TaiRemoteFormat.judge(503, 503));
+        assertNull(TaiRemoteFormat.judge(0, 0));
+    }
+
+    /** A server that only has {@code /v1/messages}, as the app meets it: found, listed, tested and asked. */
+    @Test
+    public void aMessagesServerIsFoundAndAskedInItsOwnFormat() throws Exception {
+        try (MessagesServer server = new MessagesServer()) {
+            assertEquals(TaiRemoteFormat.MESSAGES,
+                new TaiRemoteClient(null, server.address(), "key-1", TaiRemoteFormat.OPENAI).findFormat());
+            TaiRemoteClient client = new TaiRemoteClient(null, server.address(), "key-1", TaiRemoteFormat.MESSAGES);
+            assertEquals(Collections.singletonList("mini"), client.listModels().ids);
+            assertTrue(client.testConnection("mini").ok);
+            JSONObject reply = client.chatCompletions(chat(), 5_000L, new TaiRemoteClient.Cancel());
+            assertEquals("Hi there", reply.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"));
+            StringBuilder streamed = new StringBuilder();
+            client.chatCompletionsStream(chat(), 5_000L, new TaiManager.OpenAiStreamSink() {
+                @Override public void onEvent(@NonNull JSONObject event) {
+                    streamed.append(event.optJSONArray("choices").optJSONObject(0).optJSONObject("delta").optString("content"));
+                }
+
+                @Override public void onDone() { streamed.append(" done"); }
+            }, new TaiRemoteClient.Cancel());
+            assertEquals("Hi there done", streamed.toString());
+            assertEquals(Collections.emptyList(), server.refused);
+        }
+    }
+
+    @NonNull
+    private static String chat() throws Exception {
+        return new JSONObject().put("model", "mini").put("messages", new JSONArray()
+            .put(new JSONObject().put("role", "user").put("content", "Hi"))).toString();
+    }
+
+    /** One request a connection; what a real server would refuse lands in {@link #refused}. */
+    private static final class MessagesServer implements AutoCloseable {
+        final List<String> refused = Collections.synchronizedList(new ArrayList<>());
+        private final ServerSocket socket = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
+
+        MessagesServer() throws IOException {
+            Thread thread = new Thread(() -> {
+                while (!socket.isClosed()) {
+                    try (Socket client = socket.accept()) {
+                        serve(client);
+                    } catch (Exception e) {
+                        if (!socket.isClosed()) refused.add(String.valueOf(e));
+                    }
+                }
+            });
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        @NonNull
+        String address() {
+            return "http://127.0.0.1:" + socket.getLocalPort();
+        }
+
+        private void serve(@NonNull Socket client) throws Exception {
+            BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
+            String line = in.readLine();
+            if (line == null) return;
+            String[] request = line.split(" ");
+            String key = "";
+            String version = "";
+            int length = 0;
+            while (!(line = in.readLine()).isEmpty()) {
+                String lower = line.toLowerCase(Locale.ROOT);
+                String value = line.substring(line.indexOf(':') + 1).trim();
+                if (lower.startsWith("x-api-key:")) key = value;
+                if (lower.startsWith("anthropic-version:")) version = value;
+                if (lower.startsWith("content-length:")) length = Integer.parseInt(value);
+            }
+            char[] body = new char[length];
+            for (int read = 0; read < length; ) read += in.read(body, read, length - read);
+            answer(client, request[0] + " " + request[1], key, version, new String(body));
+        }
+
+        private void answer(@NonNull Socket client, @NonNull String request, @NonNull String key, @NonNull String version,
+                            @NonNull String body) throws Exception {
+            boolean known = request.equals("POST /v1/messages") || request.startsWith("GET /v1/models");
+            if (!known) {
+                reply(client, "404 Not Found", "application/json", "{}");
+            } else if (!key.equals("key-1") || version.isEmpty()) {
+                refused.add(request + " without key or version");
+                reply(client, "401 Unauthorized", "application/json", "{}");
+            } else if (request.startsWith("GET")) {
+                reply(client, "200 OK", "application/json", "{\"data\":[{\"type\":\"model\",\"id\":\"mini\"}]}");
+            } else {
+                JSONObject asked = new JSONObject(body);
+                if (!asked.has("max_tokens") || !"mini".equals(asked.optString("model"))) {
+                    if (asked.length() > 0) refused.add(body);
+                    reply(client, "400 Bad Request", "application/json",
+                        "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"model: Field required\"}}");
+                } else if (asked.optBoolean("stream")) {
+                    reply(client, "200 OK", "text/event-stream",
+                        "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,"
+                            + "\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi there\"}}\n\n"
+                            + "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n");
+                } else {
+                    reply(client, "200 OK", "application/json", "{\"id\":\"msg_1\",\"type\":\"message\",\"model\":\"mini\","
+                        + "\"content\":[{\"type\":\"text\",\"text\":\"Hi there\"}],\"stop_reason\":\"end_turn\"}");
+                }
+            }
+        }
+
+        private static void reply(@NonNull Socket client, @NonNull String status, @NonNull String type, @NonNull String body)
+            throws IOException {
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            client.getOutputStream().write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "
+                + bytes.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            client.getOutputStream().write(bytes);
+            client.getOutputStream().flush();
+        }
+
+        @Override
+        public void close() throws IOException {
+            socket.close();
+        }
+    }
+}

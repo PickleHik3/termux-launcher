@@ -53,6 +53,24 @@ public class TaiRemoteSettingsTest {
     }
 
     @Test
+    public void format_isTheUsersChoiceElseWhatTheAddressOrServerTold() {
+        settings.useAddress("https://ai.example.net/v1");
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+        settings.setFoundFormat(TaiRemoteFormat.MESSAGES);
+        assertEquals(TaiRemoteFormat.MESSAGES, settings.format());
+        settings.chooseFormat(TaiRemoteFormat.OPENAI);
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+
+        // Another server: neither the choice nor the find is about it. A whole address tells by itself.
+        settings.useAddress("https://other.example.net/v1/messages");
+        assertEquals("https://other.example.net/v1", settings.baseUrl());
+        assertNull(settings.chosenFormat());
+        assertEquals(TaiRemoteFormat.MESSAGES, settings.format());
+        settings.useAddress("https://other.example.net/v1/chat/completions");
+        assertEquals(TaiRemoteFormat.OPENAI, settings.format());
+    }
+
+    @Test
     public void routing_defaultsToPreferRemote() {
         assertTrue(settings.prefersRemote());
         settings.setRouting(TaiRemoteSettings.ROUTING_LOCAL_FIRST);

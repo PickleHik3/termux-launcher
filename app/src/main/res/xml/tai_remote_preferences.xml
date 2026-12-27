@@ -21,6 +21,10 @@
             app:title="@string/tai_remote_base_url_title"
             app:persistent="false"/>
         <Preference
+            app:key="tai_remote_format_row"
+            app:title="@string/tai_remote_format_title"
+            app:persistent="false"/>
+        <Preference
             app:key="tai_remote_api_key"
             app:title="@string/tai_remote_api_key_title"
             app:persistent="false"/>

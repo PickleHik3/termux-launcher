@@ -209,6 +209,8 @@ public final class SettingsBackupFormat {
         TaiRemoteSettings.KEY_BASE_URL,
         TaiRemoteSettings.KEY_MODEL,
         TaiRemoteSettings.KEY_IMAGES_OVERRIDE,
+        TaiRemoteSettings.KEY_FORMAT,
+        TaiRemoteSettings.KEY_FORMAT_FOUND,
         TaiRemoteSettings.KEY_ROUTING)));
 
     static final List<String> AI_PREFIXES = Collections.unmodifiableList(Arrays.asList(

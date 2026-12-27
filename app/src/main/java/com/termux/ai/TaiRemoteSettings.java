@@ -22,6 +22,10 @@ public final class TaiRemoteSettings {
     public static final String KEY_IMAGES_PROBED = "tai_remote_images_probed";
     /** The user's own answer, which wins over the probe while present. */
     public static final String KEY_IMAGES_OVERRIDE = "tai_remote_images_override";
+    /** The format the user set for an address of their own; absent while it is found by itself. */
+    public static final String KEY_FORMAT = "tai_remote_format";
+    /** The format the server at the address was found to speak. */
+    public static final String KEY_FORMAT_FOUND = "tai_remote_format_found";
     public static final String KEY_ROUTING = "tai_remote_routing";
     public static final String KEY_CONSENT_SHOWN = "tai_remote_consent_shown";
     /** The {@link TaiSecretStore} name of the API key. */
@@ -59,7 +63,39 @@ public final class TaiRemoteSettings {
         String value = TaiRemoteClient.normalizeBaseUrl(url);
         if (value.equals(baseUrl())) return;
         // Another server may serve another model under the same id; the probe no longer holds.
-        prefs.edit().putString(KEY_BASE_URL, value).remove(KEY_IMAGES_PROBED).apply();
+        prefs.edit().putString(KEY_BASE_URL, value).remove(KEY_IMAGES_PROBED)
+            .remove(KEY_FORMAT).remove(KEY_FORMAT_FOUND).apply();
+    }
+
+    /** The format requests go out in: the user's own choice, else the one found, else OpenAI's. */
+    @NonNull
+    public TaiRemoteFormat format() {
+        TaiRemoteFormat format = chosenFormat();
+        if (format == null) format = foundFormat();
+        return format == null ? TaiRemoteFormat.OPENAI : format;
+    }
+
+    /** The user's own choice, or {@code null} while the format is found by itself. */
+    @Nullable
+    public TaiRemoteFormat chosenFormat() {
+        return TaiRemoteFormat.byId(prefs.getString(KEY_FORMAT, null));
+    }
+
+    /** {@code null} lets it be found again. */
+    public void chooseFormat(@Nullable TaiRemoteFormat format) {
+        if (format == null) prefs.edit().remove(KEY_FORMAT).remove(KEY_FORMAT_FOUND).apply();
+        else prefs.edit().putString(KEY_FORMAT, format.id).apply();
+    }
+
+    /** What the address or its server told, or {@code null} while nothing has. */
+    @Nullable
+    public TaiRemoteFormat foundFormat() {
+        TaiRemoteFormat found = TaiRemoteFormat.byId(prefs.getString(KEY_FORMAT_FOUND, null));
+        return found != null ? found : TaiRemoteFormat.named(baseUrl());
+    }
+
+    void setFoundFormat(@NonNull TaiRemoteFormat format) {
+        prefs.edit().putString(KEY_FORMAT_FOUND, format.id).apply();
     }
 
     /** The service in use, by its address: Custom for one of the user's own, {@code null} for none. */
@@ -100,10 +136,11 @@ public final class TaiRemoteSettings {
      */
     public void useAddress(@NonNull String typed) {
         String value = TaiRemoteClient.normalizeBaseUrl(typed);
-        if (value.equals(baseUrl())) return;
         TaiRemotePresets.Preset from = preset();
         if (from != null && from != TaiRemotePresets.forBaseUrl(value)) forgetModelAndKey();
         setBaseUrl(value);
+        TaiRemoteFormat named = TaiRemoteFormat.named(typed); // The end of a request's address goes, what it told stays.
+        if (named != null) setFoundFormat(named);
     }
 
     /**
@@ -129,7 +166,7 @@ public final class TaiRemoteSettings {
      */
     @NonNull
     public Connection connection() {
-        return new Connection(baseUrl(), apiKey(), modelId());
+        return new Connection(baseUrl(), apiKey(), modelId(), chosenFormat());
     }
 
     /** What one request goes out with. */
@@ -137,23 +174,28 @@ public final class TaiRemoteSettings {
         @NonNull public final String baseUrl;
         @Nullable public final String apiKey;
         @NonNull public final String modelId;
+        /** The user's own choice of format; {@code null} while it is found by itself. */
+        @Nullable public final TaiRemoteFormat format;
 
-        Connection(@NonNull String baseUrl, @Nullable String apiKey, @NonNull String modelId) {
+        Connection(@NonNull String baseUrl, @Nullable String apiKey, @NonNull String modelId,
+                   @Nullable TaiRemoteFormat format) {
             this.baseUrl = baseUrl;
             this.apiKey = apiKey;
             this.modelId = modelId;
+            this.format = format;
         }
 
         @Override
         public boolean equals(@Nullable Object other) {
             if (!(other instanceof Connection)) return false;
             Connection that = (Connection) other;
-            return baseUrl.equals(that.baseUrl) && Objects.equals(apiKey, that.apiKey) && modelId.equals(that.modelId);
+            return baseUrl.equals(that.baseUrl) && Objects.equals(apiKey, that.apiKey) && modelId.equals(that.modelId)
+                && format == that.format;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(baseUrl, apiKey, modelId);
+            return Objects.hash(baseUrl, apiKey, modelId, format);
         }
     }
 
@@ -243,6 +285,8 @@ public final class TaiRemoteSettings {
             .remove(KEY_MODEL)
             .remove(KEY_IMAGES_PROBED)
             .remove(KEY_IMAGES_OVERRIDE)
+            .remove(KEY_FORMAT)
+            .remove(KEY_FORMAT_FOUND)
             .remove(KEY_ROUTING)
             .remove(KEY_CONSENT_SHOWN)
             .apply();
