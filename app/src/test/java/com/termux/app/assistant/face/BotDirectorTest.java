@@ -20,6 +20,8 @@ public class BotDirectorTest {
         final MoodEngine engine;
         final BotDirector director;
         int frames;
+        /** How shut the lids are drawn, and the most they opened from one frame to the next. */
+        float lids, widestLidStep;
         float maxJaw;
 
         /** Without idle life: the event-driven rules alone, so a settled face has nothing pending. */
@@ -38,6 +40,8 @@ public class BotDirectorTest {
         @Override
         public void onBotFrame(float[] coverage, float lookX, float lookY, float shut) {
             frames++;
+            widestLidStep = Math.max(widestLidStep, lids - shut);
+            lids = shut;
             maxJaw = Math.max(maxJaw, director.speechJaw());
         }
 
@@ -488,27 +492,31 @@ public class BotDirectorTest {
     }
 
     @Test
-    public void sendAndAnswerEndBlinkEvenWhileAnIdleBlinkRuns() {
+    public void aSendDuringABlinkLetsTheLidsOpenSmoothly() {
         Rig r = new Rig(1f, true);
         r.director.setActive(true);
         r.clock.advance(1300);
-        for (int round = 0; round < 2; round++) {
-            int b = r.director.blinksStarted();
-            while (r.director.blinksStarted() == b) r.clock.advance(16);
-            // An idle blink began this step and runs for 300 ms.
-            int running = r.director.blinksStarted();
-            if (round == 0) {
-                r.director.onSend();
-                assertEquals("send blink replaces the running one", running + 1,
-                        r.director.blinksStarted());
-            } else {
-                r.director.onAnswerEnd();
-                r.clock.advance(100);
-                int mid = r.director.blinksStarted();
-                // The answer's blink is due 0.3 s after the call, whatever idle life does between.
-                r.clock.advance(250);
-                assertTrue("answer blink produced", r.director.blinksStarted() > mid);
-            }
-        }
+        int before = r.director.blinksStarted();
+        while (r.director.blinksStarted() == before) r.clock.advance(16);
+        while (r.lids < 0.9f) r.clock.advance(16);
+        r.widestLidStep = 0f;
+        r.director.onSend();
+        r.clock.advance(400);
+        assertTrue("the lids opened again", r.lids < 0.05f);
+        assertTrue("in steps: " + r.widestLidStep, r.widestLidStep < 0.4f);
+    }
+
+    @Test
+    public void sendAndAnswerEndBlink() {
+        Rig r = new Rig(1f, false);
+        r.director.setActive(true);
+        r.clock.advance(1300);
+        int before = r.director.blinksStarted();
+        r.director.onSend();
+        assertEquals(before + 1, r.director.blinksStarted());
+        r.clock.advance(1000);
+        r.director.onAnswerEnd();
+        r.clock.advance(350);
+        assertEquals(before + 2, r.director.blinksStarted());
     }
 }

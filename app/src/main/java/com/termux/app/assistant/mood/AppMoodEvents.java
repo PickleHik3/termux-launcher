@@ -32,7 +32,7 @@ public final class AppMoodEvents {
     private static final float[][] DELTAS = {
         {0.05f},
         {0.08f, 0.05f},
-        // Enough to show as concern, and gone within about a minute on the page's clock.
+        // Enough to show as concern, and faded away within a few minutes on the page's clock.
         {0.30f, -0.15f, -0.15f},
         {0.25f, 0.15f},
         {0.20f, -0.10f, -0.10f},

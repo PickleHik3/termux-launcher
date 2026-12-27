@@ -118,7 +118,7 @@ public final class BotDirector {
     private int draws;
 
     private final Runnable frameTask = this::frame;
-    private final Runnable blinkTask = this::startEventBlink;
+    private final Runnable blinkTask = this::startBlink;
     private final Runnable glanceTask = this::onGlance;
     private final Runnable driftTask = this::onDrift;
     private final Runnable idleBlinkTask = this::onIdleBlink;
@@ -513,16 +513,11 @@ public final class BotDirector {
         if (!active || reduced) return;
         clock.cancel(blinkTask);
         if (delayMs <= 0) {
-            startEventBlink();
+            // One already on its way is the event's too: starting over would open the lids at once.
+            startBlink();
         } else {
             clock.postDelayed(blinkTask, delayMs);
         }
-    }
-
-    /** Send and answer-end blinks win over a running idle blink: it restarts as the event's blink. */
-    private void startEventBlink() {
-        if (active && !reduced) blinkPhase = -1f;
-        startBlink();
     }
 
     private void startBlink() {
@@ -537,7 +532,7 @@ public final class BotDirector {
         return idleLife && active && !reduced && !asleep;
     }
 
-    /** The next idle blink, 2.4-6 s from now; replaces a pending one. */
+    /** The next idle blink, {@link #IDLE_BLINK_MIN_MS} from now or later; replaces a pending one. */
     private void armIdleBlink() {
         clock.cancel(idleBlinkTask);
         if (!idleLifeRuns()) return;
