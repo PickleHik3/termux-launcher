@@ -18,9 +18,10 @@ import com.termux.shared.termux.settings.registry.SettingDeclarations;
  * slider drag, reads no file.
  *
  * <p>The animation is the blink's rate and what the cursor does, as one value. It reads "off" or
- * "on:rate", with ":dots" and the like behind it for more than a plain blink, so an Undo back to a
- * blink the user set by hand (500 ms, say) puts that rate back. An animation's name alone ("blink",
- * "dots") keeps the rate in force, or writes {@link SettingDeclarations#CURSOR_BLINK_ON_RATE}.
+ * "on:rate", with ":dots" and the like behind it for an animation, so an Undo back to a blink the
+ * user set by hand (500 ms, say) puts that rate back. A tile's name alone picks it: "blink" keeps
+ * the rate in force or writes {@link SettingDeclarations#CURSOR_BLINK_ON_RATE}, "dots" leaves the
+ * blink as it is.
  */
 public final class CursorAndColours implements EditSession.Keyed {
 
@@ -40,8 +41,8 @@ public final class CursorAndColours implements EditSession.Keyed {
         void coloursChanged();
     }
 
-    /** The animation that is none: a plain blink. */
-    private static final String PLAIN = "blink";
+    /** The animation that is none. */
+    private static final String NONE = "none";
 
     @NonNull private final Host mHost;
     @NonNull private final EditSession.Keyed mOthers;
@@ -68,7 +69,7 @@ public final class CursorAndColours implements EditSession.Keyed {
             case CURSOR_BLINK: {
                 int rate = blinkRate();
                 String animation = animation();
-                return (rate > 0 ? "on:" + rate : "off") + (PLAIN.equals(animation) ? "" : ":" + animation);
+                return (rate > 0 ? "on:" + rate : "off") + (NONE.equals(animation) ? "" : ":" + animation);
             }
             default: return mOthers.get(key);
         }
@@ -124,27 +125,29 @@ public final class CursorAndColours implements EditSession.Keyed {
             mHost.property(TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION));
     }
 
-    /** The tile a value stands on: "off", or the animation's name. */
+    /** The tile a value stands on: "off", "blink" or the animation's name. */
     @NonNull
     static String tileOf(@Nullable Object value) {
         String text = String.valueOf(value);
-        return value == null || text.startsWith("off") ? "off" : animationOf(text);
+        String animation = value == null ? NONE : animationOf(text);
+        return !NONE.equals(animation) ? animation : text.startsWith("on") ? "blink" : "off";
     }
 
     /** The animation a value names, whether or not there is one called that. */
     @NonNull
     private static String animationOf(@NonNull String value) {
         String[] parts = value.split(":");
-        if ("off".equals(parts[0])) return parts.length > 1 ? parts[1] : PLAIN;
-        if ("on".equals(parts[0])) return parts.length > 2 ? parts[2] : PLAIN;
-        return parts[0];
+        if ("off".equals(parts[0])) return parts.length > 1 ? parts[1] : NONE;
+        if ("on".equals(parts[0])) return parts.length > 2 ? parts[2] : NONE;
+        return "blink".equals(value) ? NONE : value;
     }
 
     /** The rate a value writes; -1 for one that names none. */
     private int rateOf(@NonNull String value) {
         String[] parts = value.split(":");
         if ("off".equals(parts[0])) return 0;
-        if (!"on".equals(parts[0])) return blinkRate() > 0 ? blinkRate() : SettingDeclarations.CURSOR_BLINK_ON_RATE;
+        if ("blink".equals(value)) return blinkRate() > 0 ? blinkRate() : SettingDeclarations.CURSOR_BLINK_ON_RATE;
+        if (!"on".equals(parts[0])) return blinkRate();
         try {
             int rate = Integer.parseInt(parts.length > 1 ? parts[1] : "");
             return rate >= TermuxPropertyConstants.IVALUE_TERMINAL_CURSOR_BLINK_RATE_MIN

@@ -154,7 +154,7 @@ public final class TrmxSettings {
     public static void copyAsConfig(@NonNull Context context, @NonNull String id) {
         String line = configLine(context, id);
         if (line == null) return;
-        // Edit mode's Cursor animation row is the blink and what the cursor does while it blinks.
+        // Edit mode's Cursor animation row is the blink and the animation.
         if (id.equals(SettingDeclarations.TERMINAL_CURSOR_BLINK.id))
             line += "\n" + configLine(context, SettingDeclarations.TERMINAL_CURSOR_ANIMATION.id);
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);

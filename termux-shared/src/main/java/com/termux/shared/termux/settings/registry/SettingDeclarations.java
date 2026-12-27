@@ -426,15 +426,19 @@ public final class SettingDeclarations {
         .saidAs("the cursor blinking is distracting", "make the cursor blink",
             "stop the cursor blinking");
 
-    /** What a blinking cursor does in an empty spot, in termux.properties: {@code CursorAnimation}'s ids, or a plain blink. */
+    /**
+     * What the cursor does while it waits in an empty spot, in termux.properties: a
+     * {@code CursorAnimation}'s id, or none. One that is set moves whether or not the blink is on.
+     */
     @NonNull
     public static final SettingDeclaration TERMINAL_CURSOR_ANIMATION = SettingDeclaration.choice(
         "terminal.cursor_animation", SettingDeclaration.Store.PROPERTIES,
-        TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION, Arrays.asList("blink", "dots", "breathe", "grow", "turn"),
-        Arrays.asList("blink", "dots", "breathe", "grow", "turn"), "blink", false, SettingRefresh.CURSOR)
-        .described("Cursor animation", "What a blinking cursor does in an empty spot: blink, dots going round, "
-            + "breathe, grow or turn.")
-        .saidAs("animate the cursor", "make the cursor moving dots", "I want a fancier cursor");
+        TermuxPropertyConstants.KEY_TERMINAL_CURSOR_ANIMATION, Arrays.asList("none", "dots", "breathe", "grow", "turn"),
+        Arrays.asList("none", "dots", "breathe", "grow", "turn"), "none", false, SettingRefresh.CURSOR)
+        .described("Cursor animation", "What the cursor does while it waits: dots going round, breathe, grow, turn "
+            + "or none.")
+        .saidAs("animate the cursor", "make the cursor moving dots", "I want a fancier cursor",
+            "stop the cursor moving");
 
     /** Lets the terminal's colours move with what is behind the glass, to stay readable. */
     @NonNull

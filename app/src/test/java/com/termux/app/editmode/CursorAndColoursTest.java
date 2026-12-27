@@ -99,23 +99,34 @@ public class CursorAndColoursTest {
     }
 
     @Test
-    public void anAnimationKeepsTheRateInForceAndOneUndoBringsBothBack() {
+    public void anAnimationLeavesTheBlinkAloneAndOneUndoBringsBothBack() {
         mProperties.put("terminal-cursor-blink-rate", "500");
-        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "dots");
-        assertEquals("on:500:dots", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
-        assertEquals("dots", CursorAndColours.tileOf(mKeyed.get(EditSession.Keyed.CURSOR_BLINK)));
-
-        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "off");
-        assertEquals("off", CursorAndColours.tileOf(mKeyed.get(EditSession.Keyed.CURSOR_BLINK)));
+        pick("dots");
+        assertEquals("500", mProperties.get("terminal-cursor-blink-rate"));
+        pick("off");
+        assertEquals("0", mProperties.get("terminal-cursor-blink-rate"));
         mSession.undo();
         assertEquals("on:500:dots", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
+        assertEquals("dots", tile());
         mSession.undo();
         assertEquals("on:500", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
 
-        // Picked with the blink off, it starts one.
+        // Picked with the blink off, it moves without one.
         mProperties.put("terminal-cursor-blink-rate", "0");
-        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, "turn");
-        assertEquals("on:600:turn", mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
+        pick("turn");
+        assertEquals("0", mProperties.get("terminal-cursor-blink-rate"));
+        pick("blink");
+        assertEquals("600", mProperties.get("terminal-cursor-blink-rate"));
+    }
+
+    /** Picks a tile, which is then the one ringed. */
+    private void pick(String tile) {
+        mSession.setKeyedChoice(EditSession.Keyed.CURSOR_BLINK, tile);
+        assertEquals(tile, tile());
+    }
+
+    private String tile() {
+        return CursorAndColours.tileOf(mKeyed.get(EditSession.Keyed.CURSOR_BLINK));
     }
 
     @Test

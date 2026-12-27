@@ -236,7 +236,7 @@ public final class TermuxPropertyConstants {
     public static final int DEFAULT_IVALUE_TERMINAL_CURSOR_BLINK_RATE = 0;
 
     /**
-     * What a blinking cursor does in an empty cell: blink, or the id of a
+     * What the cursor does while it waits in an empty cell: none, or the id of a
      * {@link com.termux.view.CursorAnimation}.
      */
     // Default: "terminal-cursor-animation"

@@ -16,7 +16,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Glance in search | `search.glance` | false, true | true | Shows the date, the weather and what is next when search opens. |
 | Cursor | `terminal.cursor_style` | block, bar, underline | block | The terminal cursor's shape: a block, a bar or an underline. |
 | Cursor blink | `terminal.cursor_blink` | off, on | off | Whether the terminal cursor blinks. |
-| Cursor animation | `terminal.cursor_animation` | blink, dots, breathe, grow, turn | blink | What a blinking cursor does in an empty spot: blink, dots going round, breathe, grow or turn. |
+| Cursor animation | `terminal.cursor_animation` | none, dots, breathe, grow, turn | none | What the cursor does while it waits: dots going round, breathe, grow, turn or none. |
 | Keep text readable | `terminal.adaptive_legibility` | false, true | false | Shifts the terminal's colours with what is behind the glass, so text stays readable. |
 | Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor. |
 | Drawer item | `terl.drawer_tool` | false, true | false | Shows the drawer's button in Home's bottom row. |

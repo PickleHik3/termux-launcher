@@ -27,10 +27,10 @@ public class CursorSettingsTest {
         assertNotNull(registry.set("terminal.cursor_style", "beam").refusal());
     }
 
-    /** The registry's names are the ones the terminal draws, and the plain blink. */
+    /** The registry's names are the ones the terminal draws, and none. */
     @Test
     public void everyAnimationTheTerminalKnowsCanBePicked() {
-        java.util.List<String> drawn = new java.util.ArrayList<>(java.util.Collections.singletonList("blink"));
+        java.util.List<String> drawn = new java.util.ArrayList<>(java.util.Collections.singletonList("none"));
         for (com.termux.view.CursorAnimation animation : com.termux.view.CursorAnimation.values()) drawn.add(animation.id);
         assertEquals(drawn, SettingDeclarations.TERMINAL_CURSOR_ANIMATION.storedChoices);
     }

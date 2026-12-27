@@ -361,7 +361,7 @@ public final class EditSession {
         String SCHEME = "scheme";
         /** The cursor's shape: block, bar or underline (choice). */
         String CURSOR_STYLE = "cursor_style";
-        /** What the cursor does while it waits: "off", or "on:rate" with the rate in force; an animation's name to pick it (choice). */
+        /** What the cursor does while it waits: "off" or "on:rate", with ":dots" and the like for an animation; a tile's name picks it (choice). */
         String CURSOR_BLINK = "cursor_blink";
         /** Every terminal's font size, in dp (number). */
         String FONT_SIZE = "font_size";
