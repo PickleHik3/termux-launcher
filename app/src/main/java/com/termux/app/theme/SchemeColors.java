@@ -7,6 +7,9 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.terminal.TerminalColorScheme;
+import com.termux.terminal.TextStyle;
+
 import java.util.Locale;
 import java.util.Properties;
 
@@ -20,7 +23,8 @@ import java.util.Properties;
  *
  * <p>Missing entries fall back to values derived from what is present rather than to a fixed
  * palette: a scheme that only defines a background and a foreground is unusual but legal, and it
- * should still produce a usable launcher theme rather than half a stock blue one.
+ * should still produce a usable launcher theme rather than half a stock blue one. A scheme that
+ * defines neither leaves the terminal on its own colours, so those stand in for all it leaves out.
  */
 public final class SchemeColors {
 
@@ -50,23 +54,29 @@ public final class SchemeColors {
     }
 
     /**
-     * Parses {@code props}, or returns null when it carries neither a background nor a foreground.
+     * Parses {@code props}; null only for no file.
      *
-     * <p>A scheme with no anchor at all cannot drive a theme — deriving one from the ANSI colours
-     * alone guesses at which of them the author meant as the surface, and guessing wrong repaints
-     * the whole launcher in a colour the user never picked.
+     * <p>A scheme with neither a background nor a foreground is not guessed at from its ANSI
+     * colours: the terminal shows it on its own black and white, and the chrome matches that.
      */
     @Nullable
     public static SchemeColors from(@Nullable Properties props) {
         if (props == null) return null;
         Integer background = parse(props.getProperty("background"));
         Integer foreground = parse(props.getProperty("foreground"));
-        if (background == null && foreground == null) return null;
+        // The terminal's own palette, which it keeps wherever such a scheme says nothing.
+        int[] own = background == null && foreground == null
+            ? new TerminalColorScheme().mDefaultColors : null;
+        if (own != null) {
+            background = own[TextStyle.COLOR_INDEX_BACKGROUND];
+            foreground = own[TextStyle.COLOR_INDEX_FOREGROUND];
+        }
 
         int[] ansi = new int[ANSI_COUNT];
         boolean[] present = new boolean[ANSI_COUNT];
         for (int i = 0; i < ANSI_COUNT; i++) {
             Integer value = parse(props.getProperty("color" + i));
+            if (value == null && own != null) value = own[i];
             if (value != null) {
                 ansi[i] = value;
                 present[i] = true;

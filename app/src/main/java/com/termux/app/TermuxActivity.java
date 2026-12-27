@@ -29450,39 +29450,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPackageChangeReceiverRegistered = false;
     }
 
-    /**
-     * Turn "Use wallpaper colors" off when Termux:Styling has just written a colour scheme.
-     *
-     * <p>Dynamic colours build the palette from the wallpaper and never read
-     * {@code ~/.termux/colors.properties}, so picking a scheme in Termux:Styling used to do nothing
-     * visible and say nothing about why. Only the styling app sends
-     * {@code EXTRA_RELOAD_STYLE = "colors"} — the in-app reload carries {@code EXTRA_RECREATE_ACTIVITY}
-     * alone — so this cannot fire on our own restyles. Re-enabling the switch hands the palette back
-     * to the wallpaper, which is what the hint under it says.
-     */
-    @VisibleForTesting
-    void yieldDynamicColorsToStylingScheme(@Nullable Intent intent) {
-        if (intent == null || !TERMUX_ACTIVITY.ACTION_RELOAD_STYLE.equals(intent.getAction()))
-            return;
-        if (!"colors".equals(intent.getStringExtra(TERMUX_ACTIVITY.EXTRA_RELOAD_STYLE)))
-            return;
-        // A new scheme on disk invalidates the derived chrome palette whether or not the chrome is
-        // currently following it — the cache is keyed on the file, and the user may switch the
-        // source over afterwards without touching the file again.
-        LauncherSchemeTheme.invalidate();
-        // The Text tab reads the scheme again: colors.properties is no longer the app's.
-        mEditModePanes.forgetScheme();
-        if (mPreferences == null || !mPreferences.isTerminalDynamicColorsEnabled())
-            return;
-        if (!TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile())
-            return;
-        Logger.logInfo(LOG_TAG, "Termux:Styling wrote a colour scheme; disabling wallpaper colours");
-        mPreferences.setTerminalDynamicColorsEnabled(false);
-        // A second reason to drop the cache: that write also hands the chrome to the scheme, and
-        // the recreate this broadcast triggers must theme from the new answer, not the old one.
-        LauncherSchemeTheme.invalidate();
-    }
-
     private void fixTermuxActivityBroadcastReceiverIntent(Intent intent) {
         if (intent == null)
             return;
@@ -29520,8 +29487,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (intent == null)
                 return;
             // Before the visibility gate: Termux:Styling normally broadcasts while this activity is in
-            // the background, and the user's choice of scheme must not be dropped for that.
-            yieldDynamicColorsToStylingScheme(intent);
+            // the background, and the user's pick must not be dropped for that.
+            StylingAppPicks.heed(TermuxActivity.this, intent, mPreferences, mEditModePanes::forgetScheme);
             if (mIsVisible) {
                 fixTermuxActivityBroadcastReceiverIntent(intent);
                 switch(intent.getAction()) {
