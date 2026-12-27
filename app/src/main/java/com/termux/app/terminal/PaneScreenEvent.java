@@ -30,7 +30,7 @@ public final class PaneScreenEvent {
         BELL_TEAR(1, 150L, false),
         /** The pane opened: a bright line that rides in with the pane and widens to the screen as it lands. */
         POWER_ON(2, 400L, false),
-        /** The pane closes: the picture squashes into a bright line ({@link #OFF_LINE_MS}) that fades. */
+        /** The pane closes: the picture squashes into a bright line ({@link #OFF_LINE_MS}) that fades on a black screen. */
         POWER_OFF(3, 280L, false),
         /** The pane took focus: a damped sideways shear. */
         FOCUS_WOBBLE(4, 300L, false),

@@ -220,7 +220,8 @@ public final class PaneRetroEffect {
         + "        a = mix(a, 1.0, in5);\n"
         + "    }\n"
         // Power on: a bright line at the centre, held while the pane slides in, opening to the whole
-        // picture as it lands; power off: the picture squashes into that line, which then fades.
+        // picture as it lands; power off: the picture squashes into that line, which then fades, and the
+        // screen round it is black, not the pane's glass.
         + "    if (uEvent > 1.5 && uEvent < 3.5) {\n"
         + "        float off = step(2.5, uEvent);\n"
         + "        float open = mix(smoothstep(0.25, 0.85, uEventT), 1.0 - smoothstep(0.0, 0.7, uEventT), off);\n"
@@ -231,7 +232,7 @@ public final class PaneRetroEffect {
         + "        float seen = 1.0 - smoothstep(halfH - 0.5, halfH + 0.5, from);\n"
         + "        float line = (1.0 - smoothstep(0.0, lineH, from)) * (1.0 - open);\n"
         + "        rgb = clamp(rgb * mix(1.6, 1.0, open) * seen + line, 0.0, 1.0) * fade;\n"
-        + "        a = max(a * seen, line) * fade;\n"
+        + "        a = mix(max(a * seen, line), 1.0 - seen * open * (1.0 - a), off);\n"
         + "        a = max(a, max(rgb.r, max(rgb.g, rgb.b)));\n"
         + "    }\n"
         + "    return half4(half3(rgb), half(a)) * half(m);\n"
