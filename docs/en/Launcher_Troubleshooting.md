@@ -5,7 +5,7 @@ Start with the symptom below. Avoid uninstalling the app as a generic fix: Andro
 private Termux home directory when the app is uninstalled.
 
 ## An APK will not install or update
-<!-- asked: how do I install the right APK edition | app not installed error when I try to update | wrong signing certificate -->
+<!-- asked: how do I install the right APK edition | app not installed error when I try to update | wrong signing certificate | app conflicts with another package | INSTALL_FAILED_UPDATE_INCOMPATIBLE or shared user -->
 
 Check all three identities:
 
@@ -19,6 +19,11 @@ package name matches but the signing certificate does not. Download the matching
 [official project releases](https://github.com/PickleHik3/termux-launcher/releases). Do not uninstall
 the existing app until its files are backed up.
 
+**It still conflicts, and Termux is not installed.** An add-on from another source is usually left
+behind. Termux:API, Termux:Boot, Termux:Float, Termux:Styling, Termux:Tasker and Termux:Widget share
+an identity with the Termux edition, and Android refuses the launcher while one signed by someone
+else is there. Uninstall the add-on, then install the launcher.
+
 ## The first shell or bootstrap does not finish
 <!-- asked: how do I start the failsafe shell | first bootstrap never finishes and shell will not open | long press failsafe -->
 
@@ -30,6 +35,7 @@ pkg update
 pkg upgrade
 ```
 
+If the shell you chose cannot start, its pane stays open and shows why: press Enter there to open Bash.
 If the terminal cannot start at all, long-press the app icon and use the **Failsafe** shortcut. A
 failsafe shell avoids normal startup files so you can repair `.bashrc`, `.zshrc`, Fish config, or
 other shell initialisation.
@@ -57,8 +63,9 @@ Also check:
 - **Settings → Keyboard & input → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
   hardware keyboard is connected;
 - whether the keyboard was switched off with the **Keyboard on/off** action, so a tap no longer
-  raises it;
-- **Settings → Workspace → Clipboard → Keyboard resize workaround** for Android-keyboard overlap;
+  raises it: tap the keyboard mark at the bottom of the screen, or the Dock's **Keyboard** button, to
+  turn it back on;
+- **Settings → Workspace → Clipboard & compatibility → Keyboard resize workaround** for Android-keyboard overlap;
   and
 - the independently remembered portrait and landscape keyboard heights.
 
@@ -118,15 +125,17 @@ in edit mode ([The Dock](Dock.md#az)).
 ## CPU, memory, weather, media, or notifications are missing
 <!-- asked: how do I add weather to the dock | the dock shows no cpu or memory readings | dock status items -->
 
-These readings are status items in the Dock. Open edit mode, select the Dock, and on its **Layout**
-tab add the item you want from the table's **Items** section. Then check **Settings → System →
-Permissions & services**:
+These readings are status items in the Dock. In edit mode, tap the Dock, then **Edit Dock**, and drag
+the one you want from **Widgets** onto the Dock. If it is there but shows a dash, check
+**Settings → System → Permissions & services**:
 
+- CPU use needs Shizuku or root connected ([Shizuku](Shizuku.md)): Android hides it from apps, so
+  without them it stays a dash. Memory works without either;
 - weather needs either a place picked (tap the Weather widget or item when it has none) or location
   access;
 - notifications need **Notification access**;
 - media information depends on an active Android media session; and
-- process details are more complete with a privileged backend ([Shizuku](Shizuku.md)).
+- the list of busy apps needs Shizuku or root too.
 
 Weather data is provided by Open-Meteo. See [The Dock](Dock.md#status-items-and-the-popover) and
 [Notifications](Notifications.md).
@@ -176,7 +185,8 @@ The terminal resolves font configuration in this order:
 3. `~/.termux/font.ttf`, Termux:Styling, or Android monospace.
 
 A higher item can override the picker. Open **Terminal fonts** (**Settings → Workspace → Terminal fonts**, or run **Terminal fonts** from the command palette) to see the managed state.
-**Use font.ttf / Termux:Styling** removes only `10-launcher.conf`.
+**Use font.ttf / Termux:Styling** removes only `10-launcher.conf`, and so does picking a font in
+Termux:Styling.
 
 After manual changes, run:
 
@@ -199,8 +209,8 @@ More in [Permissions and Shizuku](Shizuku.md#troubleshooting).
 ## On-device AI does not start or a client cannot connect
 <!-- asked: how do I fix the ai connection refused error | on device ai says connection refused | tai status endpoint -->
 
-Open **Settings → AI features → On-device AI** and check **Runtime status**, the **Server** group and the model a
-function uses. Then run:
+Open **Settings → AI features** and check what each feature uses, the model in memory under **Local model**, and
+**Local API**. Then run:
 
 ```sh
 tai doctor
@@ -228,7 +238,7 @@ tai models
 - **A gated download fails with "needs a token".** Accept the model's terms on huggingface.co, then
   tap **Add token**.
 
-To report a problem, use **Settings → AI features → On-device AI → Share diagnostics log**: loads, evictions,
+To report a problem, use **Settings → AI features → Advanced → Share diagnostics log**: loads, evictions,
 failures, the runtime history and the last crash, with no prompts or replies. More in
 [On-device AI](On_Device_AI.md) and [LauncherCtl API](LauncherCtl_API.md).
 
@@ -238,7 +248,7 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
   system**: you chose it, there or when the first dictation asked. Choose **On-device** in
   **Settings → Keyboard & input → Dictation**.
-- **"No speech model installed".** Install one from **Settings → AI features → On-device AI → Model centre → Get
+- **"No speech model installed".** Install one from **Settings → AI features → Local model → Get
   models → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
   the Android recognizer instead. To allow it later, open Android's app settings for Termux
@@ -254,10 +264,10 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
   keyboard. Use the **Dictation** key to dictate with the keyboard down.
 - **Memory.** A speech model and a cleanup model can be loaded at once. If the runtime runs short,
   the dictation stops with **Dictation stopped: …**. Close other apps, use a **Base** Whisper
-  model, or turn **Clean up dictation** off. **Unload after idle** frees the speech model between
+  model, or turn **Tidy dictation** off. **Unload after idle** frees the speech model between
   dictations.
-- **The text is "Kept as heard" every time.** Check that **Clean up dictation** is on and that the
-  **Cleanup model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
+- **The text is "Kept as heard" every time.** Check that **Tidy dictation** is on and that the
+  **Model** picker has a model (on a phone with 6 GB of RAM or less, Automatic means **Raw
   text**). Dictations under four words are always kept as heard, and commands follow fixed rules.
 
 More in [Dictation](Voice_Input.md).
@@ -267,14 +277,14 @@ More in [Dictation](Voice_Input.md).
 
 - **No Read aloud in the selection toolbar.** This phone cannot run the voice model. Where it can,
   Read aloud is always there, and offers the download the first time.
-- **`tts_model_not_installed`.** No voice model is installed. Get it from **Model centre → Get models
+- **`tts_model_not_installed`.** No voice model is installed. Get it from **Local model → Get models
   → Read aloud**.
 - **`tts_audio_busy`.** A call or another app holds the phone's audio. Try again in a moment.
 - **`tts_voice_not_found`.** Use one of the four voices or an OpenAI voice name.
 - **`tts_input_too_long`.** `/v1/audio/speech` takes up to 4,096 characters; split the text, or use
   `tai speak`, which takes up to 20,000.
 - **`tts_files_missing` or `tts_load_failed`.** The download is incomplete or damaged. Delete the
-  voice model in the Model centre and download it again.
+  voice model under **Local model** and download it again.
 - **Nothing is heard.** Check the media volume; the voice follows it, not the ringer volume.
 - **Non-English text sounds wrong.** The voice model reads English only.
 
@@ -401,6 +411,6 @@ Open **Settings → System → Diagnostics**:
 3. review the output for private paths, commands, or other sensitive information; and
 4. attach only the relevant material to a GitHub issue.
 
-For On-device AI problems, **Settings → AI features → On-device AI → Share diagnostics log** adds the runtime's
+For On-device AI problems, **Settings → AI features → Advanced → Share diagnostics log** adds the runtime's
 own log. Include the Trmx Launcher version, edition, Android version, device architecture, and
 exact steps. The version is under **Settings → System → About & help → Version and build**.

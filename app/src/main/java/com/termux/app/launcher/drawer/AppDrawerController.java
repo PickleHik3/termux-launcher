@@ -425,6 +425,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private boolean mTextFieldFocusPending;
     /** The system keyboard's top edge in host coordinates while it is up over the plane; 0 when not. */
     private float mImePinTopPx;
+    /** The inset {@link #mImePinTopPx} was worked out from. */
+    private int mImeBottomPx;
     /** The rectangle the content is currently laid out in; the open rect less any keyboard. */
     @Nullable private Frame mContentRect;
     private boolean mHostClipped;
@@ -546,10 +548,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
 
     /**
      * True while the plane owns the keyboard container's transforms: open, dragging, or still
-     * settling. Every geometry seam in {@code TermuxActivity} gates on this.
+     * settling. Every geometry seam in {@code TermuxActivity} gates on this. Not while the window
+     * turns ({@link #beginTurn}): the container is laid out for its new shape then.
      */
     public boolean isEngaged() {
-        return mEngaged;
+        return mEngaged && !mTurning;
     }
 
     /** True while a finger's drag owns the plane ({@link #beginDrag} took it). */
@@ -731,8 +734,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * Drops the drawer with no animation, for {@code onStop}, HOME and configuration changes, where
-     * a settling spring would otherwise be resumed against geometry that no longer exists.
+     * Drops the drawer with no animation, for {@code onStop}, HOME and a new look, where a settling
+     * spring would otherwise be resumed against geometry that no longer exists. A turn of the phone
+     * keeps an open drawer ({@link #beginTurn}).
      */
     public void closeImmediate() {
         closeImmediate(false);
@@ -742,13 +746,75 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void closeImmediate(boolean homePress) {
         mDragging = false;
         mOpen = false;
+        mTurning = false;
         mProgress.reset(0f);
         if (!mEngaged) return;
         applyFrame(0f);
         onClosed(false, homePress);
     }
 
+    /** The window took another shape under an open drawer, which waits for the new layout. */
+    private boolean mTurning;
+
+    /**
+     * The phone turned, or the window took another size: an open drawer stays open. Everything it
+     * measured is of the old shape, so it hands the keyboard container back to be laid out anew
+     * and holds still until {@link #finishTurn}. A drawer in the finger's hand or on its way out
+     * is dropped: its drag or its spring runs against geometry that is gone.
+     */
+    public void beginTurn() {
+        if (mTurning) return;
+        if (!mOpen || !mEngaged || mDragging) {
+            closeImmediate();
+            return;
+        }
+        // A scroll that was putting the keyboard down has done so.
+        if (mKeyboardDownOwed) payKeyboardDown();
+        if (mContent != null) mContent.cancelTransientFolderState();
+        stopAwaitingRaisedKeyboard();
+        handBandsBack();
+        mTurning = true;
+        mHost.flushPendingAccessoryGeometry();
+    }
+
+    /**
+     * The new shape is laid out and not drawn yet: measures it as an open does and stands the
+     * drawer in it whole, with what it showed.
+     */
+    public void finishTurn() {
+        if (!mTurning) return;
+        mTurning = false;
+        // The keyboard's inset came before the new layout: its top edge is known only now.
+        mImePinTopPx = resolveImePinTopPx(mImeBottomPx);
+        // The glass service was told of the old card; the next frame tells it of this one.
+        mGlassCovering = false;
+        if (!captureGeometry(true)) {
+            closeImmediate();
+            return;
+        }
+        mProgress.reset(1f);
+        mReveal.reset(mReveal.target);
+        retargetReveal();
+        mReveal.reset(mReveal.target);
+        mContentRect = null;
+        applyContentInsets();
+        if (mContent != null) mContent.rebindCurrentResults();
+        applyBackdropMaterial();
+        applyFrame(1f);
+        // The first draw comes right after this: without a layout here it shows the content in its
+        // old shape, and the search bar's width follows the content's in a second one.
+        layOutIfRequested(mHostLayout);
+        if (mContent != null) mContent.applyChromeForWidth();
+        layOutIfRequested(mHostLayout);
+        kick();
+    }
+
     private void settle(boolean open, float velocityPxPerSec) {
+        if (mTurning) {
+            // Closed before the new layout came: there is nothing measured to move over.
+            if (!open) closeImmediate();
+            return;
+        }
         mOpen = open;
         mTakeDown = false;
         // Opened again before it shut: what waited for the close is not held back any longer.
@@ -995,6 +1061,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mFrameScheduled = false;
         // Dropped at once (Home) with a frame still booked: it is already taken down.
         if (!mEngaged && !mOpen && !mDragging) return;
+        // finishTurn starts the frames again.
+        if (mTurning) return;
         float dt = mLastFrameTimeNanos == 0L
             ? Spring.MIN_DT
             : (frameTimeNanos - mLastFrameTimeNanos) / 1_000_000_000f;
@@ -1199,7 +1267,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (!presentsCategories()) return;
         // The row above the categories is about something the person asked: nothing else beside it.
         if (mCategoryNotice != AppDrawerCategoryNotice.NONE
-            && mCategoryNotice != AppDrawerCategoryNotice.AI_CATEGORY) return;
+            && mCategoryNotice != AppDrawerCategoryNotice.CATEGORY_OFFER) return;
         Context context = mHost.context();
         LauncherCategoryPendingApps.countWaitingAsync(context,
             LauncherAppDataProvider.getInstance(context).getAllApps(), waiting -> {
@@ -1245,7 +1313,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerCategoryNotice now = content.refreshCategoryNotice();
         mCategoryNotice = now;
         // Default's Categories page is a swipe away from its Apps page, with no new open between.
-        if (presentsCategories() || content.isDefaultPagesActive()) content.lookForAiApps();
+        if (presentsCategories() || content.isDefaultPagesActive()) content.lookForOfferedApps();
         if (before != AppDrawerCategoryNotice.SORTING || now == before || !mOpen || !presentsCategories()) return;
         Context context = mHost.context();
         if (now == AppDrawerCategoryNotice.REVIEW) {
@@ -1315,10 +1383,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * @param imeBottomPx the keyboard's height above the window's bottom edge; 0 when hidden
      */
     public void onImeInsetChanged(int imeBottomPx) {
+        mImeBottomPx = imeBottomPx;
         float pin = resolveImePinTopPx(imeBottomPx);
         if (pin == mImePinTopPx) return;
         mImePinTopPx = pin;
-        if (!mEngaged) return;
+        if (!mEngaged || mTurning) return;
         retargetReveal();
         applyContentInsets();
         applyFrame(mProgress.value);
@@ -1796,6 +1865,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      *     than run against a zero rect.
      */
     private boolean captureGeometry() {
+        return captureGeometry(false);
+    }
+
+    /** @param turned an open drawer measured again: what stood at its pull is kept */
+    private boolean captureGeometry(boolean turned) {
         // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
         mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
@@ -1838,7 +1912,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mAzFxOverlay = mHost.findView(R.id.apps_bar_az_fx_overlay);
         mAzLabelOverlay = mHost.findView(R.id.apps_bar_az_label_overlay);
         mLettersFadeGroup = new View[] {mAzFxUnderlay, mAzFxOverlay, mAzLabelOverlay};
-        captureBands(dockRect);
+        captureBands(dockRect, turned);
         return true;
     }
 
@@ -1921,12 +1995,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * <em>is</em> showing. That keeps both recipes honest with one keyboard or none: the default
      * style's combined slide adds no height for the missing band, and the rounded style's pin still
      * has a real edge to hold the captured gap against.
-     */
-    private void captureBands(@NonNull Frame dockRect) {
-        captureBands(dockRect, false);
-    }
-
-    /**
+     *
      * @param resting measure each band where its layout puts it, ignoring the translation the
      *     choreography is holding it at: a re-capture with the plane open finds the bands pushed
      *     away, and the band the recipe needs is the one they rest in.
@@ -2447,7 +2516,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * into their captured tops.
      */
     private void onHostLayoutChanged() {
-        if (!mEngaged) return;
+        if (!mEngaged || mTurning) return;
         Frame openRect = resolveOpenRect();
         if (openRect == null || openRect.equals(mOpenRect)) return;
         mOpenRect = openRect;
@@ -2993,6 +3062,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mSystemImeScrolledAway = false;
             endTextFieldSearchIfBegun();
             mImePinTopPx = 0f;
+            mImeBottomPx = 0;
             mContentRect = null;
             if (mHostLayout != null && mHostClipped) {
                 mHostLayout.setClipBounds(null);
@@ -3003,16 +3073,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mLowering = false;
             mKeyboardUpAtPull = false;
             mStayingKeyboardTaken = false;
-            applyGroupAlpha(mLettersFadeGroup, 1f);
-            if (mKeyboardBandGone && mKeyboardView != null) {
-                // Down and cut by the stack's writer: only what the drawer wrote goes back, its
-                // translation and the alpha its slide out ended on, never the writer's clip.
-                mKeyboardView.setTranslationY(0f);
-                applyAlpha(mKeyboardView, 1f);
-            } else {
-                applyBand(mKeyboardView, 0f, 0f, 1f);
-            }
-            mKeyboardBandGone = false;
+            handBandsBack();
             mHost.setHomeContentAlpha(1f);
             mHost.onDrawerSheetFraction(0f, 0f);
             if (mHostLayout != null) {
@@ -3036,6 +3097,20 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mHost.restoreSystemKeyboard();
         }
         runAfterClose();
+    }
+
+    /** The scrub's layers and the keyboard's band, as the drawer found them. */
+    private void handBandsBack() {
+        applyGroupAlpha(mLettersFadeGroup, 1f);
+        if (mKeyboardBandGone && mKeyboardView != null) {
+            // Down and cut by the stack's writer: only what the drawer wrote goes back, its
+            // translation and the alpha its slide out ended on, never the writer's clip.
+            mKeyboardView.setTranslationY(0f);
+            applyAlpha(mKeyboardView, 1f);
+        } else {
+            applyBand(mKeyboardView, 0f, 0f, 1f);
+        }
+        mKeyboardBandGone = false;
     }
 
     /**

@@ -1,0 +1,560 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.terminal.HostedFloatSlot;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The Assistant's shell, over a real screen and a pretend bash that sends the app's marks. */
+@RunWith(RobolectricTestRunner.class)
+public class AssistantShellsTest {
+
+    /** Reads lines as bash does: an open quote goes on at a second prompt, ctrl+c drops it. */
+    private static final class Bash extends TerminalSession {
+        final TerminalEmulator emulator = new TerminalEmulator(this, false, 60, 20, 10, 20, 2000, null);
+        final List<String> ran = new ArrayList<>();
+        private final StringBuilder line = new StringBuilder();
+        private boolean loaded, inFront;
+        /** Its process group: 0 for the one the terminal started, another for one that opened in it. */
+        private int self;
+        /** Marks its prompts, and not when a command starts. */
+        private boolean silentStarts;
+        /** Killed by the page. */
+        private boolean killed;
+        /** Its start-up file runs until then; what is typed meanwhile is echoed and waits. */
+        private long startsAt;
+        private final StringBuilder waiting = new StringBuilder();
+        /** It leaves a line it refuses standing at the new prompt, and drops one without a mark. */
+        private boolean fish;
+        private String prompt = "~ $ ";
+
+        Bash(boolean ownMarks, long startMs) {
+            super("/bin/bash", "/", new String[0], new String[0], 2000, null);
+            loaded = ownMarks;
+            startsAt = System.nanoTime() + startMs * 1_000_000L;
+            started();
+        }
+
+        private void started() {
+            if (startsAt == 0L || System.nanoTime() < startsAt) return;
+            startsAt = 0L;
+            prompt(0);
+            byte[] typed = waiting.toString().getBytes(StandardCharsets.UTF_8);
+            if (typed.length > 0) write(typed, 0, typed.length);
+        }
+
+        private void print(String text) {
+            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+            emulator.append(bytes, bytes.length);
+        }
+
+        private void prompt(int exit) {
+            print((loaded ? "\033]133;D;" + exit + "\007\033]133;A\007" : "") + prompt);
+        }
+
+        @Override public void write(byte[] data, int offset, int count) {
+            String typed = new String(data, offset, count, StandardCharsets.UTF_8);
+            if (typed.equals("\033[A")) typed = "rm -r old";
+            for (char c : typed.toCharArray()) {
+                if (startsAt != 0L) {
+                    if (c == 3) waiting.setLength(0);
+                    else waiting.append(c);
+                    print(c == 3 ? "^C" : c == '\r' ? "\r\n" : String.valueOf(c));
+                } else if (c == 3 && fish) {
+                    line.setLength(0);
+                    print("\r\033[K" + prompt);
+                } else if (c == 3) {
+                    line.setLength(0);
+                    inFront = false;
+                    print("^C\r\n");
+                    prompt(130);
+                } else if (c != '\r' && c != '\n') {
+                    line.append(c);
+                    print(String.valueOf(c));
+                } else if (fish && line.indexOf("; do ") > 0) {
+                    print("\r\nfish: 'do' is no command\r\n\033]133;A\007~ $ " + line);
+                } else if (line.chars().filter(q -> q == '\'').count() % 2 == 1) {
+                    line.append('\n');
+                    print("\r\n> ");
+                } else {
+                    run(line.toString());
+                    line.setLength(0);
+                }
+            }
+        }
+
+        private void run(String command) {
+            print("\r\n" + (loaded && !silentStarts ? "\033]133;C\007" : ""));
+            if (command.contains("termux-launcher.bash")) {
+                loaded = true;
+                print("\033[H\033[2J\033[3J");
+            } else {
+                ran.add(command);
+                if (command.equals("exec bash")) loaded = false;
+                if (command.equals("fish")) {
+                    self++;
+                    print("\033]133;A\007~ $ ");
+                    return;
+                }
+                if (command.startsWith("serve")) {
+                    inFront = true;
+                    print("serving on 3000\r\n");
+                    return;
+                }
+                print("ran " + command + "\r\n");
+            }
+            prompt(0);
+        }
+
+        @Override public void onColorsChanged() { }
+
+        @Override public TerminalEmulator getEmulator() {
+            if (emulator != null) started();
+            return emulator;
+        }
+
+        @Override public synchronized boolean isRunning() {
+            return !killed;
+        }
+    }
+
+    private Bash bash;
+    private final AssistantShells shells = new AssistantShells(new Handler(Looper.getMainLooper()));
+    private final AssistantShells.Host host = new AssistantShells.Host() {
+        @Override public boolean shellsReady() { return true; }
+
+        @Nullable @Override public TerminalSession createShell() {
+            if (room == 0) {
+                refused++;
+                return null;
+            }
+            room--;
+            if (next.isEmpty()) return bash;
+            started.add(next.remove(0));
+            return started.get(started.size() - 1);
+        }
+
+        @Override public void killShell(@NonNull TerminalSession shell) { ((Bash) shell).killed = true; }
+
+        @Nullable @Override public Integer inFront(@NonNull TerminalSession shell) {
+            return ((Bash) shell).inFront ? 99 : ((Bash) shell).self;
+        }
+
+        @Nullable @Override public String shellAt(int pid) { return pid == 99 ? null : bash.fish ? "fish" : "bash"; }
+
+        @NonNull @Override public List<OpenTerminal> openTerminals() { return open; }
+
+        @Override public boolean showShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { return false; }
+
+        @Override public void hideShell(@NonNull TerminalSession shell, @NonNull HostedFloatSlot slot) { }
+
+        @Override public boolean openInWorkspace(@NonNull TerminalSession shell) { return false; }
+
+        @Override public long addToWorkspace(@NonNull TerminalSession shell, long uid, @NonNull String name) {
+            placed.add(uid + " " + name + " " + started.indexOf(shell));
+            whenPlaced.run();
+            return closed ? 0L : 40L;
+        }
+
+        @Override public boolean onScreen(@NonNull TerminalSession shell, @NonNull android.graphics.Rect text,
+                                          @NonNull android.graphics.Rect corner) { return false; }
+
+        @Override public void openPage() { }
+
+        @Override public com.termux.app.notice.TerminalDress.Source dress() { return null; }
+    };
+    /** The shells to start, for a Workspace, and those started; and where each was put. */
+    private final List<Bash> next = new ArrayList<>(), started = new ArrayList<>();
+    private final List<String> placed = new ArrayList<>();
+    /** The user's terminals. */
+    private final List<OpenTerminal> open = new ArrayList<>();
+    private Runnable whenPlaced = () -> { };
+    private boolean closed;
+    /** How many more terminals may be opened, and how often one was refused. */
+    private int room = 99, refused;
+
+    private AssistantTerminal.Result run(String command) {
+        return shells.run(1, 0, command, 300, () -> false);
+    }
+
+    private void open(boolean ownMarks) {
+        open(ownMarks, 0L);
+    }
+
+    private void open(boolean ownMarks, long startMs) {
+        bash = new Bash(ownMarks, startMs);
+        shells.attach(host);
+    }
+
+    @Test
+    public void aCommandLeftOpenRunsNeitherAloneNorInsideTheNext() {
+        open(false);
+        assertEquals("ran ls", run("ls").output);
+        AssistantTerminal.Result open = shells.run(1, 0, "git commit -m 'don't'", 5_000, () -> false);
+        assertEquals(AssistantShells.UNFINISHED, open.problem);
+        AssistantTerminal.Result next = run("pwd");
+        assertEquals("ran pwd", next.output);
+        assertEquals(Integer.valueOf(0), next.exitCode);
+        assertEquals(java.util.Arrays.asList("ls", "pwd"), bash.ran);
+    }
+
+    /** The user's own rc file may load the marks: the first line's end is not the first command's. */
+    @Test
+    public void theFirstCommandIsToldFromTheShellsOwnFirstLine() {
+        open(true);
+        AssistantTerminal.Result first = run("make");
+        assertEquals("ran make", first.output);
+        assertEquals(Integer.valueOf(0), first.exitCode);
+    }
+
+    /** With nvm or conda in it, the rc file runs for seconds, and the shell looks idle all the while. */
+    @Test
+    public void aSlowStartIsWaitedForNotInterrupted() {
+        open(false, 2_000L);
+        AssistantTerminal.Result first = run("make");
+        assertEquals("ran make", first.output);
+        assertEquals(Integer.valueOf(0), first.exitCode);
+    }
+
+    @Test
+    public void aShellThatTookItsPlaceWithoutMarksIsNotBusyForGood() {
+        open(false);
+        run("ls");
+        assertFalse(shells.run(1, 0, "exec bash", 5_000, () -> false).running);
+        AssistantTerminal.Result next = shells.run(1, 0, "pwd", 5_000, () -> false);
+        assertEquals("ran pwd", next.output);
+        assertFalse(next.running);
+    }
+
+    /** "fish" as the last line of ~/.bashrc: the shell the user works in is not the one the terminal started. */
+    @Test
+    public void aShellOpenedInTheFirstOneIsNoProgramInFront() {
+        open(false);
+        bash.self = 7;
+        assertEquals(Integer.valueOf(0), run("ls").exitCode);
+        // Nor one that a command opens, whose first prompt comes with no ended command.
+        assertFalse(shells.run(1, 0, "fish", 5_000, () -> false).running);
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "fish", "pwd"), bash.ran);
+        assertFalse(shells.type(1, 0, "fish\r", () -> false).running);
+    }
+
+    /** The second line's program stood in front when the first one's prompt was marked, and was taken for the shell. */
+    @Test
+    public void aProgramOfALineTypedAheadIsNotTheShell() {
+        open(false);
+        run("ls");
+        assertTrue(shells.type(1, 0, "cd site\nserve\r", () -> false).running);
+        Bash first = bash;
+        bash = new Bash(false, 0L);
+        shells.run(2, 0, "ls", 300, () -> false);
+        assertFalse(first.killed);
+        shells.interrupt(1);
+        assertFalse(first.inFront);
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "cd site", "serve", "pwd"), first.ran);
+    }
+
+    /** The user typed "exit" in the shell a command had opened, in the Workspace they took it to. */
+    @Test
+    public void aShellLeftByTheUserGivesTheFirstOneBack() {
+        open(false);
+        shells.run(1, 0, "fish", 5_000, () -> false);
+        assertEquals("ran ls", run("ls").output);
+        bash.self = 0;
+        bash.write("\r");
+        assertEquals("ran pwd", run("pwd").output);
+    }
+
+    /** Taken for a line left open, it got ctrl+c in the middle. */
+    @Test
+    public void aProgramIsKnownToRunWhereOnlyPromptsAreMarked() {
+        open(false);
+        bash.silentStarts = true;
+        assertTrue(shells.run(1, 0, "serve", 3_500, () -> false).running);
+        assertTrue(bash.inFront);
+        assertEquals(AssistantShells.BUSY, run("ls").problem);
+    }
+
+    @Test
+    public void stopReachesAProgramThatWasTypedAtThePrompt() {
+        open(false);
+        run("ls");
+        assertTrue(shells.type(1, 0, "serve\r", () -> false).running);
+        shells.interrupt(1);
+        assertFalse(bash.inFront);
+        // Again after one that was stopped.
+        run("serve");
+        shells.interrupt(1);
+        assertTrue(shells.type(1, 0, "serve\r", () -> false).running);
+        shells.interrupt(1);
+        assertFalse(bash.inFront);
+    }
+
+    /** What a key brought back to the line would run joined to the next command. */
+    @Test
+    public void whatAKeyLeftOnTheLineIsNotRunWithTheCommand() {
+        open(false);
+        run("ls");
+        shells.run(1, 0, "exec bash", 5_000, () -> false);
+        shells.type(1, 0, "\033[A", () -> false);
+        shells.run(1, 0, "pwd", 5_000, () -> false);
+        assertEquals(java.util.Arrays.asList("ls", "exec bash", "pwd"), bash.ran);
+    }
+
+    @Test
+    public void whatTheUserLeftOnTheLineIsNotRunWithTheCommand() {
+        open(false);
+        run("ls");
+        bash.write("rm -r ");
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "pwd"), bash.ran);
+    }
+
+    @Test
+    public void stopReachesACommandLeftRunningButNothingAtThePrompt() {
+        open(false);
+        AssistantTerminal.Result serves = run("serve");
+        assertTrue(serves.running);
+        assertNull(serves.exitCode);
+        shells.interrupt(1);
+        assertFalse(bash.inFront);
+        int prompts = bash.emulator.getPromptsBegun();
+        shells.interrupt(1);
+        run("ls");
+        shells.interrupt(1);
+        assertEquals(prompts + 1, bash.emulator.getPromptsBegun());
+    }
+
+    private void panes(int count) {
+        open(false);
+        for (int i = 0; i < count; i++) next.add(new Bash(false, 0L));
+    }
+
+    @Test
+    public void aWorkspaceGetsAPaneForEachCommandAndSaysWhatEachShows() {
+        panes(2);
+        AssistantTerminal.Result built = shells.build(1, "Show", java.util.Arrays.asList("serve", "ls"), () -> false);
+        assertEquals(java.util.Arrays.asList("0 Show 0", "40 Show 1"), placed);
+        assertNull(built.problem);
+        assertTrue(built.output, built.output.contains("Pane 1 (60 columns, 20 rows): serve\nRunning. It shows:\n~ $ serve\nserving on 3000"));
+        assertTrue(built.output, built.output.contains("Pane 2 (60 columns, 20 rows): ls\nEnded with exit code 0. It shows:\n~ $ ls\nran ls"));
+        assertEquals("Show", shells.workspaceOf(1, 2));
+        assertNull(shells.workspaceOf(1, 3));
+
+        // They are the user's: the answer's end, and the chat's, leave them alone.
+        shells.interrupt(1);
+        assertTrue(started.get(0).inFront);
+        assertFalse(shells.owns(started.get(0)));
+        assertFalse(shells.type(1, 1, "\u0003", () -> false).running);
+        assertEquals("ran htop", shells.run(1, 1, "htop", 5_000, () -> false).output);
+        assertTrue(shells.run(1, 2, "serve 2", 300, () -> false).running);
+        shells.interrupt(1);
+        assertTrue(started.get(1).inFront);
+        shells.endChat(1);
+        assertFalse(started.get(0).killed);
+        assertNull(shells.workspaceOf(1, 1));
+    }
+
+    /** Another chat's first command ends this one's idle shell, and its own next command opens a new one. */
+    @Test
+    public void aChatKeepsItsWorkspaceWhenItsOwnShellIsEnded() {
+        open(false);
+        run("ls");
+        next.add(new Bash(false, 0L));
+        shells.build(1, "Show", java.util.Collections.singletonList("serve"), () -> false);
+        Bash own = bash;
+        bash = new Bash(false, 0L);
+        shells.run(2, 0, "ls", 5_000, () -> false);
+        assertTrue(own.killed);
+        assertEquals("Show", shells.workspaceOf(1, 1));
+        bash = new Bash(false, 0L);
+        run("ls");
+        assertEquals("Show", shells.workspaceOf(1, 0));
+
+        // A closed one keeps its number.
+        started.get(0).killed = true;
+        assertNull(shells.workspaceOf(1, 0));
+        next.add(new Bash(false, 0L));
+        assertTrue(shells.build(1, "More", java.util.Collections.singletonList("ls"), () -> false).output.contains("Pane 2 ("));
+        assertEquals("More", shells.workspaceOf(1, 2));
+    }
+
+    @Test
+    public void aStopWhileItIsSetUpEndsWhatItStartedAndLaterOnesDoNot() {
+        panes(2);
+        java.util.function.BooleanSupplier stop = () -> !started.isEmpty() && started.get(0).inFront;
+        assertTrue(shells.build(1, "Show", java.util.Arrays.asList("serve", "serve 2"), stop).output.contains("The user stopped it"));
+        shells.interrupt(1);
+        assertFalse(started.get(0).inFront);
+
+        assertTrue(shells.type(1, 1, "serve\r", () -> false).running);
+        shells.interrupt(1);
+        assertTrue(started.get(0).inFront);
+    }
+
+    @Test
+    public void withNoRoomForMoreTerminalsItSaysSoAtOnce() {
+        panes(3);
+        room = 2;
+        assertEquals(AssistantShells.FULL, shells.build(1, "Show", java.util.Arrays.asList("a", "b", "c"), () -> false).problem);
+        assertEquals(1, refused);
+        assertTrue(started.get(0).killed && started.get(1).killed);
+        assertEquals(AssistantShells.FULL, run("ls").problem);
+        assertEquals(2, refused);
+    }
+
+    /** A terminal of the user's, with something half typed in it; the chat has pane 1 of it. */
+    private void share(boolean ownMarks, boolean fish) {
+        open(ownMarks);
+        bash.fish = fish;
+        bash.write("rm -r ");
+        open.add(new OpenTerminal(bash, "~", 1, null));
+        assertEquals(open, shells.toShare(AssistantShells.NEW_CHAT));
+        shells.share(AssistantShells.NEW_CHAT, open.get(0));
+        assertTrue(shells.toShare(AssistantShells.NEW_CHAT).isEmpty());
+        shells.beginChat(1);
+        assertTrue(shells.sharedWith(AssistantShells.NEW_CHAT).isEmpty());
+        assertTrue(shells.isShared(1, 1));
+    }
+
+    @Test
+    public void whatTheUserHalfTypedInATerminalTheyShareIsNotRunWithTheCommand() {
+        for (boolean fish : new boolean[]{false, true}) {
+            open.clear();
+            shells.endChat(1);
+            share(fish, fish);
+            assertEquals("ran ls", shells.run(1, 1, "ls", 5_000, () -> false).output);
+            // They went on in it: its prompt is another one now.
+            bash.prompt = "~/site $ ";
+            bash.write("cd site\rgit ");
+            assertEquals("ran pwd", shells.run(1, 1, "pwd", 5_000, () -> false).output);
+            assertEquals(java.util.Arrays.asList("ls", "cd site", "pwd"), bash.ran);
+        }
+    }
+
+    @Test
+    public void aSharedTerminalStaysTheUsers() {
+        share(true, false);
+        AssistantTerminal.Shared shown = shells.shared(1).get(0);
+        assertEquals("~ $ rm -r", shown.shows.trim());
+        assertFalse(shown.running);
+        bash.write("\u0003serve\r");
+        assertTrue(shells.shared(1).get(0).running);
+        assertEquals(AssistantShells.BUSY, shells.run(1, 1, "ls", 300, () -> false).problem);
+        shells.interrupt(1);
+        shells.endChat(1);
+        assertTrue("What they run and the terminal itself are not the chat's to end", bash.inFront && !bash.killed);
+    }
+
+    /** The chip, the question and the link back name it as its title bar does now. */
+    @Test
+    public void aSharedTerminalIsCalledWhatItIsCalledNow() {
+        share(true, false);
+        assertEquals("~", shells.workspaceOf(1, 1));
+        open.set(0, new OpenTerminal(bash, "npm run dev", 2, "Site"));
+        assertEquals("npm run dev", shells.workspaceOf(1, 1));
+        assertEquals(open, shells.sharedWith(1));
+        assertTrue(shells.stillThere(1, 1, "~"));
+        assertFalse(shells.stillThere(1, 1, "htop"));
+        assertNull("It is no Workspace the chat set up", shells.workspaceOf(1, 0));
+    }
+
+    @Test
+    public void takenBackWhileACommandRunsNothingMoreIsRead() {
+        share(true, false);
+        AssistantTerminal.Result left = shells.run(1, 1, "serve", 5_000, () -> {
+            if (bash.inFront) assertEquals(1, shells.unshare(1, bash));
+            return false;
+        });
+        assertTrue(left.closed);
+        assertEquals(AssistantTerminal.Result.takenBack().problem, left.problem);
+        assertEquals("", left.output);
+        assertTrue(bash.inFront);
+        assertTrue(shells.shared(1).isEmpty());
+        assertEquals(AssistantShells.NONE_OPEN, shells.read(1, 1, 20, 0, () -> false).problem);
+        shells.share(1, open.get(0));
+        assertTrue("Under a number of its own", shells.isShared(1, 2));
+    }
+
+    /** The chat may read and use it already: a chip's "Stop sharing" would not hold for it. */
+    @Test
+    public void aPaneItSetUpIsNotOfferedToShare() {
+        panes(1);
+        shells.build(1, "Show", java.util.Collections.singletonList("ls"), () -> false);
+        open.add(new OpenTerminal(started.get(0), "~", 1, "Show"));
+        assertTrue(shells.toShare(1).isEmpty());
+        assertEquals(open, shells.toShare(2));
+    }
+
+    /** The card shows what is typed, and the shell would run what stands on the line with it. */
+    @Test
+    public void whatIsTypedAtTheUsersPromptRunsAloneAndAKeyDoesNothing() {
+        share(true, false);
+        for (String key : new String[]{"\r", "\u001b[A", "\u0003", "\u0004"}) {
+            assertEquals(AssistantShells.AT_PROMPT, shells.type(1, 1, key, () -> false).problem);
+        }
+        assertEquals("ran ls", shells.type(1, 1, "ls\r", () -> false).output);
+        assertEquals(java.util.Collections.singletonList("ls"), bash.ran);
+        bash.write("serve\r");
+        shells.type(1, 1, "\u0003", () -> false);
+        assertFalse("A program still takes keys", bash.inFront);
+    }
+
+    /** What fish does not take, it leaves on the line: the next command would be typed behind it. */
+    @Test
+    public void aLineTheShellRefusesIsDroppedAndToldAsNotRun() {
+        open(true);
+        bash.fish = true;
+        assertEquals("ran ls", run("ls").output);
+        AssistantTerminal.Result refused = shells.run(1, 0, "while true; do date; done", 5_000, () -> false);
+        assertTrue(refused.problem, refused.problem.startsWith(AssistantShells.REFUSED));
+        assertTrue(refused.problem, refused.problem.contains("'do' is no command"));
+        assertEquals("ran pwd", run("pwd").output);
+        assertEquals(java.util.Arrays.asList("ls", "pwd"), bash.ran);
+
+        panes(2);
+        for (Bash each : next) each.fish = true;
+        AssistantTerminal.Result built = shells.build(1, "Show", java.util.Arrays.asList("for i in 1; do top; done", "git commit -m 'don't'"), () -> false);
+        assertTrue(built.output, built.output.contains("done\n" + AssistantShells.REFUSED));
+        assertTrue(built.output, built.output.contains("'don't'\n" + AssistantShells.UNFINISHED));
+        assertEquals("ran htop", shells.run(1, 1, "htop", 5_000, () -> false).output);
+        assertEquals("ran htop", shells.run(1, 2, "htop", 5_000, () -> false).output);
+    }
+
+    @Test
+    public void whatWasStartedForAWorkspaceButNeverPutThereEnds() {
+        panes(3);
+        boolean[] stopped = new boolean[1];
+        whenPlaced = () -> stopped[0] = true;
+        AssistantTerminal.Result built = shells.build(1, "Show", java.util.Arrays.asList("a", "b", "c"), () -> stopped[0]);
+        assertEquals(1, placed.size());
+        assertTrue(built.output, built.output.contains("1 of 3 panes"));
+        assertFalse(started.get(0).killed);
+        assertTrue(started.get(0).ran.isEmpty());
+        assertTrue(started.get(1).killed && started.get(2).killed);
+
+        closed = true;
+        next.add(new Bash(false, 0L));
+        assertEquals(AssistantShells.NOT_READY, shells.build(1, "Show", java.util.Collections.singletonList("a"), () -> false).problem);
+        assertTrue(started.get(3).killed);
+    }
+}

@@ -8,4 +8,5 @@
     android:contentDescription="@string/trmx_settings_reset"
     android:scaleType="center"
     android:src="@drawable/ic_symbol_undo"
-    android:tint="@color/settings_row_chevron" />
+    android:tint="@color/settings_row_chevron"
+    android:tintMode="src_in" />

@@ -179,7 +179,7 @@
     <string name="edit_mode_cursor_block">Block</string>
     <string name="edit_mode_cursor_bar">Strich</string>
     <string name="edit_mode_cursor_underline">Unterstrich</string>
-    <string name="edit_mode_cursor_blink">Blinkender Cursor</string>
+    <string name="edit_mode_cursor_animation">Cursoranimation</string>
     <string name="edit_mode_effects">Effekte</string>
     <string name="edit_mode_effects_show">Effekte zeigen</string>
     <string name="edit_mode_effects_hide">Effekte ausblenden</string>

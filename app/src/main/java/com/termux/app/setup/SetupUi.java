@@ -7,13 +7,18 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Gravity;
 import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -168,5 +173,38 @@ final class SetupUi {
         row.setOnClickListener(view -> toggle.toggle());
         page.addView(row, matchWrap(dp(context, topMarginDp)));
         return toggle;
+    }
+
+    /**
+     * Shows a notice's {@code sheet}, at the bottom of {@code scrim}, in {@code layer}, with
+     * {@code side} and {@code pad} around its content and that clear of the system's bars, a cutout
+     * and its keyboard. Read from the window after each layout: the shell's root consumes the insets,
+     * so a dispatch never reaches the layers after it.
+     */
+    static void showSheet(@NonNull ViewGroup layer, @NonNull FrameLayout scrim, @NonNull View sheet, int side, int pad) {
+        ViewTreeObserver.OnGlobalLayoutListener follow = () -> clearOfSystem(layer, scrim, sheet, side, pad);
+        follow.onGlobalLayout();
+        scrim.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(@NonNull View view) {
+                view.getViewTreeObserver().addOnGlobalLayoutListener(follow);
+            }
+
+            @Override public void onViewDetachedFromWindow(@NonNull View view) {
+                view.getViewTreeObserver().removeOnGlobalLayoutListener(follow);
+            }
+        });
+        layer.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private static void clearOfSystem(@NonNull View layer, @NonNull View scrim, @NonNull View sheet, int side, int pad) {
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(layer);
+        Insets covered = insets == null ? Insets.NONE : insets.getInsets(WindowInsetsCompat.Type.systemBars()
+            | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+        if (scrim.getPaddingTop() != covered.top) scrim.setPadding(0, covered.top, 0, 0);
+        int left = side + covered.left, right = side + covered.right, bottom = pad + covered.bottom;
+        if (sheet.getPaddingLeft() != left || sheet.getPaddingTop() != pad
+            || sheet.getPaddingRight() != right || sheet.getPaddingBottom() != bottom)
+            sheet.setPadding(left, pad, right, bottom);
     }
 }

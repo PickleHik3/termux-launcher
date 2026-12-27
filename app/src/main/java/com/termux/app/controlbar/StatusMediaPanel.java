@@ -50,6 +50,7 @@ final class StatusMediaPanel extends LinearLayout {
     private static final float TEXT_GAP_DP = 12f;
     private static final float TITLE_SP = 15f;
     private static final float ARTIST_SP = 13f;
+    /** The least the bars stand; they take the height the card's other pages leave over. */
     static final float BARS_DP = 32f;
     private static final float SEEK_DP = 28f;
     /** Touch room for each transport glyph: at least the 44 dp a finger needs. */
@@ -108,7 +109,10 @@ final class StatusMediaPanel extends LinearLayout {
             ViewGroup.LayoutParams.WRAP_CONTENT));
 
         mBars = new MediaBarsView(context, ink);
-        addView(mBars, spaced(px(BARS_DP), 14f));
+        mBars.setMinimumHeight(px(BARS_DP));
+        LayoutParams bars = spaced(0, 14f);
+        bars.weight = 1f;
+        addView(mBars, bars);
         mSeek = new MediaSeekView(context, ink, dim);
         addView(mSeek, spaced(px(SEEK_DP), 10f));
 
@@ -221,7 +225,7 @@ final class StatusMediaPanel extends LinearLayout {
      */
     void setLive(boolean live) {
         if (live && !mLive) {
-            boolean lazy = lazyMode();
+            boolean lazy = lazyMode(getContext());
             mSeek.setLazy(lazy);
             mBars.setLazy(lazy);
         }
@@ -231,9 +235,9 @@ final class StatusMediaPanel extends LinearLayout {
     }
 
     /** Lazy mode, read each time the panel goes live; off when the store cannot be read. */
-    private boolean lazyMode() {
+    static boolean lazyMode(@NonNull Context context) {
         try {
-            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(getContext());
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
             return prefs != null && prefs.isLazyModeEnabled();
         } catch (Throwable ignored) {
             return false;

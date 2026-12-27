@@ -5,6 +5,7 @@ import static com.termux.app.assistant.mood.MoodChemicals.CORTISOL;
 import static com.termux.app.assistant.mood.MoodChemicals.DOPAMINE;
 import static com.termux.app.assistant.mood.MoodChemicals.ENDORPHINS;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -31,8 +32,8 @@ public class AppMoodEventsTest {
 
         e = new MoodEngine();
         AppMoodEvents.apply(e, AppMoodEvents.ERROR);
-        assertEquals(0.35f, e.level(CORTISOL), EPS);
-        assertEquals(0.25f, e.level(DOPAMINE), EPS);
+        assertEquals(0.50f, e.level(CORTISOL), EPS);
+        assertEquals(0.15f, e.level(DOPAMINE), EPS);
 
         e = new MoodEngine();
         AppMoodEvents.apply(e, AppMoodEvents.SETTING_APPLIED);
@@ -41,8 +42,8 @@ public class AppMoodEventsTest {
 
         e = new MoodEngine();
         AppMoodEvents.apply(e, AppMoodEvents.SETTING_FAILED);
-        assertEquals(0.30f, e.level(CORTISOL), EPS);
-        assertEquals(0.25f, e.level(DOPAMINE), EPS);
+        assertEquals(0.40f, e.level(CORTISOL), EPS);
+        assertEquals(0.20f, e.level(DOPAMINE), EPS);
     }
 
     @Test
@@ -53,11 +54,23 @@ public class AppMoodEventsTest {
         assertEquals(0.3675f, smile(e), 1e-3f);
     }
 
+    /** The inner brow as the face wears it. */
+    private static float concern(MoodEngine e) {
+        float[] m = new float[MoodProjection.MUSCLE_COUNT], worn = new float[MoodProjection.MUSCLE_COUNT];
+        MoodProjection.muscles(e, m);
+        com.termux.app.assistant.face.FaceManner.wear(m, worn);
+        assertEquals("never a frown at the user", 0f, worn[MoodProjection.BROW_LOWER], EPS);
+        return worn[MoodProjection.BROW_INNER_RAISE];
+    }
+
     @Test
-    public void errorTakesTheSmileAwayFromRest() {
-        MoodEngine e = new MoodEngine();
+    public void anErrorLooksConcernedAndPassesInAFewMinutes() {
+        MoodEngine e = new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE);
+        float rest = concern(e);
         AppMoodEvents.apply(e, AppMoodEvents.ERROR);
-        assertEquals(0.0575f, smile(e), 1e-3f);
+        assertTrue(concern(e) > 0.3f);
+        e.advance(360);
+        assertTrue(concern(e) < rest + 0.08f);
     }
 
     @Test

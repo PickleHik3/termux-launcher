@@ -118,7 +118,8 @@ denial, then tap **Request Shizuku permission** again. Check that **Enable privi
 ### The stats card shows `--`, `stale`, or no processes
 <!-- asked: how do I make stats card show CPU? | my process list is empty and CPU shows dashes | test privileged backend -->
 
-CPU percentages need two samples, and the process list is sampled only while the card is open, so
+Without Shizuku or root connected, CPU use and the process list stay empty: Android does not share
+them with apps. With one connected, CPU percentages need two samples, and the process list is sampled only while the card is open, so
 leave it open for a few seconds. If it does not recover, check that the page says
 `SHIZUKU · READY`, restart Shizuku, and try **Settings → System → Diagnostics → Test privileged backend**.
 

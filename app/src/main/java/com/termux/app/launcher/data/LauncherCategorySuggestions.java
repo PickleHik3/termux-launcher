@@ -32,7 +32,7 @@ import java.util.Set;
 public final class LauncherCategorySuggestions {
 
     /** A suggestion stops at this many categories, counting every one a person may change. */
-    public static final int MAX_CATEGORIES = 14;
+    public static final int MAX_CATEGORIES = 16;
     /** A new category below this many apps is folded into a neighbour instead. */
     public static final int MIN_APPS = 3;
 
@@ -88,7 +88,7 @@ public final class LauncherCategorySuggestions {
             return new Change(Type.MERGE, slug, null, null, null, into, Collections.emptyList());
         }
 
-        /** A shipped default this phone has not taken yet (the AI category). */
+        /** A shipped default this phone has not taken yet. */
         @NonNull
         public static Change adopt(@NonNull String slug) {
             return new Change(Type.ADOPT, slug, null, null, null, null, Collections.emptyList());
@@ -127,10 +127,12 @@ public final class LauncherCategorySuggestions {
             builder.append(apps == null || apps.isEmpty() ? "(no apps)" : String.join(", ", apps))
                 .append("\n\n");
         }
+        // Never fewer than the person has: that would ask for a merge to make room.
+        int most = Math.max(list.editable().size(), MAX_CATEGORIES - onOffer(list, labelBySlug));
         builder.append("Suggest changes that group these apps the way this person would think of them, ")
             .append("not the way an app store shelves them. Keep a category that already fits.\n\n")
             .append("Rules:\n")
-            .append("- At most ").append(MAX_CATEGORIES).append(" categories in total after your changes, ")
+            .append("- At most ").append(most).append(" categories in total after your changes, ")
             .append("not counting \"other\".\n")
             .append("- A new category must hold at least ").append(MIN_APPS)
             .append(" of these apps; fold smaller groups into a neighbour. List them in \"apps\", ")
@@ -157,12 +159,12 @@ public final class LauncherCategorySuggestions {
     /**
      * The changes a reply proposes that this list can take: ids it holds and may change, names that
      * are new to the person, no change twice to one category, and no more categories than
-     * {@link #MAX_CATEGORIES} (later adds and splits are dropped first). A new group that names its
+     * {@link #MAX_CATEGORIES} (defaults on offer included; later adds and splits are dropped first). A new group that names its
      * apps needs {@link #MIN_APPS} the phone has, and more than a second name for one category's
      * apps. Junk around the JSON is ignored.
      *
      * @param appsBySlug app names per category slug, as in the prompt
-     * @param labelBySlug the name each category shows, in the phone's language
+     * @param labelBySlug the name each category shows, in the phone's language, pending defaults included
      * @return null when the reply cannot be read: cut short, or no JSON at all
      */
     @Nullable
@@ -185,7 +187,7 @@ public final class LauncherCategorySuggestions {
         for (Map.Entry<String, String> shown : labelBySlug.entrySet()) slugByLabel.put(key(shown.getValue()), shown.getKey());
         List<String> touched = new ArrayList<>();
         List<String> addedNames = new ArrayList<>();
-        int count = list.editable().size();
+        int count = list.editable().size() + onOffer(list, labelBySlug);
         for (int i = 0; i < array.length(); i++) {
             JSONObject item = array.optJSONObject(i);
             if (item == null) continue;
@@ -194,7 +196,7 @@ public final class LauncherCategorySuggestions {
             switch (type) {
                 case "add": {
                     String name = item.optString("name", "").trim();
-                    if (name.isEmpty() || named(list, slugByLabel, name) != null || addedNames.contains(key(name))
+                    if (name.isEmpty() || taken(list, slugByLabel, name) || addedNames.contains(key(name))
                         || !groups(item, appsBySlug, null)) continue;
                     if (count + 1 > MAX_CATEGORIES) continue;
                     AppDrawerCategory after = list.resolveName(item.optString("after", ""));
@@ -214,7 +216,7 @@ public final class LauncherCategorySuggestions {
                                 : part.optString("name", "").trim();
                             // A part named like a category the phone has is a move, not a new category.
                             if (name.isEmpty() || addedNames.contains(key(name))
-                                || named(list, slugByLabel, name) != null
+                                || taken(list, slugByLabel, name)
                                 || part != null && !groups(part, appsBySlug, target.slug)) continue;
                             parts.add(new Part(name, part == null ? null : text(part, "description")));
                         }
@@ -232,7 +234,8 @@ public final class LauncherCategorySuggestions {
                     // The name it has already, or another's, is no change to offer.
                     if (key(name).equals(key(labelBySlug.get(target.slug)))) continue;
                     AppDrawerCategory clash = named(list, slugByLabel, name);
-                    if (clash != null && !clash.equals(target) || addedNames.contains(key(name))) continue;
+                    if (clash != null ? !clash.equals(target) : taken(list, slugByLabel, name)) continue;
+                    if (addedNames.contains(key(name))) continue;
                     changes.add(Change.rename(target.slug, name));
                     touched.add(target.slug);
                     break;
@@ -271,6 +274,18 @@ public final class LauncherCategorySuggestions {
         if (category != null) return category;
         String slug = slugByLabel.get(key(name));
         return slug == null ? null : list.fromSlug(slug);
+    }
+
+    /** How many defaults the review lists beside the suggestion: they count towards the limit. */
+    private static int onOffer(@NonNull AppDrawerCategoryList list, @NonNull Map<String, String> labelBySlug) {
+        return list.onOffer(category -> labelBySlug.get(category.slug)).size();
+    }
+
+    /** Whether a category has {@code name}, or a default still to be offered: the review lists that one itself. */
+    private static boolean taken(@NonNull AppDrawerCategoryList list, @NonNull Map<String, String> slugByLabel,
+                                 @NonNull String name) {
+        return named(list, slugByLabel, name) != null || list.pendingNamed(name)
+            || list.pending().contains(slugByLabel.get(key(name)));
     }
 
     /**

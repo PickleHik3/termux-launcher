@@ -2,17 +2,35 @@
 <!-- Model Centre: Functions | Installed | Get models, and the function picker sheet
      (tai-device-tiers spec section 4). -->
 <resources>
-    <string name="tai_fn_segment_functions">Functions</string>
+    <!-- AI features: where answers come from, and what uses them. -->
+    <string name="tai_sources_header">Where answers come from</string>
+    <string name="tai_features_header">What uses it</string>
+    <string name="tai_more_header">More</string>
+    <string name="tai_use_first_title">Use first</string>
+    <string name="tai_answer_online">Online</string>
+    <string name="tai_answer_local">Local</string>
+    <string name="tai_answer_not_set">Not set</string>
+    <string name="tai_local_none">No models yet</string>
+    <string name="tai_local_downloading">%1$d downloading</string>
+    <string name="tai_local_paused">%1$d paused</string>
+    <string name="tai_token_summary">For models that ask you to sign in to Hugging Face</string>
+    <string name="tai_token_saved_summary">Saved</string>
+    <!-- Dictation goes through Android's own speech engine. -->
+    <string name="tai_answer_android" translatable="false">Android</string>
+    <plurals name="tai_local_count">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
     <string name="tai_fn_segment_get">Get models</string>
-    <string name="tai_fn_segments_desc">Show what each function uses, the installed models, or models to get</string>
+    <string name="tai_fn_segments_desc">Show the installed models, or models to get</string>
 
     <!-- Function names. -->
-    <string name="tai_fn_name_assistant">Default model</string>
+    <string name="tai_fn_name_assistant">Assistant</string>
     <string name="tai_fn_name_voice_typing">Dictation</string>
     <string name="tai_fn_name_tidy_dictation">Tidy dictation</string>
     <string name="tai_fn_name_read_aloud">Read aloud</string>
     <string name="tai_fn_name_app_categories">App categories</string>
-    <string name="tai_fn_name_embeddings">Dawn notes integration</string>
+    <string name="tai_fn_name_embeddings">Dawn notes</string>
 
     <!-- What a function row says. -->
     <string name="tai_fn_automatic">Automatic (%1$s)</string>
@@ -21,14 +39,13 @@
     <string name="tai_fn_raw_text">Raw text</string>
     <string name="tai_fn_off">Off</string>
     <string name="tai_fn_not_set">Not set · Add a model</string>
-    <string name="tai_fn_remote">Remote · %1$s</string>
-    <string name="tai_fn_remote_setup">Set up a remote model</string>
+    <string name="tai_fn_remote">Online · %1$s</string>
+    <string name="tai_fn_remote_setup">Set up an online model</string>
     <string name="tai_fn_gpu">GPU</string>
     <string name="tai_fn_cpu">CPU</string>
     <string name="tai_fn_level_light">Light</string>
     <string name="tai_fn_level_polished">Polished</string>
     <string name="tai_fn_background_warning">May close apps running in the background</string>
-    <string name="tai_fn_row_desc">%1$s, %2$s</string>
 
     <!-- Fit lines, used by the picker, Get models and Installed. -->
     <string name="tai_fn_fit_fits">Fits this phone</string>
@@ -41,7 +58,7 @@
     <!-- Installed: Use for... and delete. -->
     <string name="tai_fn_use_for">Use for…</string>
     <string name="tai_fn_use_for_title">Use %1$s for</string>
-    <string name="tai_fn_use_for_none">This model does not serve a function on this phone.</string>
+    <string name="tai_fn_use_for_none">No feature on this phone can use this model.</string>
     <string name="tai_fn_delete_in_use">In use by %1$s. If you delete it:</string>
     <string name="tai_fn_delete_line">%1$s: %2$s</string>
     <string name="tai_fn_empty_installed_summary">Get a model under Get models, or paste a link there.</string>
@@ -55,10 +72,8 @@
     <string name="tai_fn_pill_suggested">Suggested</string>
 
     <!-- The picker sheet. -->
-    <string name="tai_fn_sheet_subtitle">Pick what this function uses.</string>
+    <string name="tai_fn_sheet_subtitle">Choose the model this feature uses.</string>
     <string name="tai_fn_section_automatic">Automatic</string>
-    <string name="tai_fn_section_on_phone">On this phone</string>
-    <string name="tai_fn_section_remote">Remote</string>
     <string name="tai_fn_section_without">Without a model</string>
     <string name="tai_fn_section_get">Get a model</string>
     <string name="tai_fn_section_extras">Settings</string>
@@ -70,7 +85,7 @@
     <string name="tai_fn_plan_reason_pick">Your choice</string>
     <string name="tai_fn_plan_reason_measured">Measured on this phone</string>
     <string name="tai_fn_plan_reason_default">Suggested for this phone</string>
-    <string name="tai_fn_plan_reason_remote">Remote · your provider</string>
+    <string name="tai_fn_plan_reason_remote">Your service answers, not this phone</string>
     <string name="tai_fn_plan_offer">Use %1$s: %2$s× faster on this phone</string>
     <string name="tai_fn_gpu_wrong">Answers look wrong? Use the CPU</string>
     <string name="tai_fn_gpu_retry">Try the GPU again</string>
@@ -80,7 +95,6 @@
     <string name="tai_fn_get_starting">Starting…</string>
     <string name="tai_fn_get_started">Downloading</string>
     <string name="tai_fn_get_size">%1$s · %2$s</string>
-    <string name="tai_fn_tidy_level">Cleanup level</string>
     <string name="tai_fn_voice_title">Voice</string>
     <string name="tai_fn_speed_title">Speed</string>
     <string name="tai_fn_speed_value">%1$s×</string>

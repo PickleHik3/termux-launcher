@@ -11,16 +11,22 @@ the key toward them. The port is built into the app as a view, so there is nothi
 your system keyboard in other apps is unchanged.
 
 ## Show, hide or switch it off
-<!-- asked: how do I hide the keyboard? | keyboard will not go away | show hide keyboard -->
+<!-- asked: how do I hide the keyboard? | keyboard will not go away | show hide keyboard | the keyboard stopped coming up when I tap the terminal | how do I turn the keyboard back on | how do I bring the keyboard back once closed | what is the little keyboard at the bottom of the screen -->
 
 - **Tap a terminal** to bring the keyboard up. A text field in a Linux app raises it too, and a
   program can raise and lower it with `launcherctl`.
 - The keyboard has a short **handle** at its top: swipe it down, or tap it, to put the keyboard
   away. On Home, a swipe down on an empty area does the same.
-- On a Workspace with the keyboard down, its top edge **peeks** from the bottom of the screen: tap
-  it, or pull it up, to bring the keyboard back.
+- On a Workspace with the keyboard down, a small **keyboard mark** with an arrow stands at the bottom
+  of the screen: tap it to bring the keyboard back. You can also pull the keyboard up by the
+  strip's top edge, above the mark. With gesture navigation a swipe that starts lower is Android's own.
 - Whatever raised the keyboard lowers it: leaving a page puts away the keyboard its search, palette
   or text field raised.
+- **Keyboard on/off** in the [command palette](Command_Palette_And_Actions.md) keeps the keyboard
+  shut until you turn it back on.
+
+**Tapping a terminal no longer brings the keyboard up?** It is switched off. Tap the keyboard
+mark at the bottom of the screen, or the Dock's **Keyboard** button: each turns it back on.
 
 **Settings → Keyboard & input → Keyboard** chooses **Trmx's** (the default), **Your phone's** or
 **None**. On the Display its keys go to the Linux program.
@@ -88,7 +94,7 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
 (**Settings → System → Permissions & services**, or `termux-setup-storage`).
 
 ## Size and look
-<!-- asked: how do I make the keyboard transparent? | keyboard keys feel too large now | keyboard height opacity -->
+<!-- asked: how do I make the keyboard keys bigger | how do I make the keyboard taller | how do I make the keyboard transparent? | keyboard keys feel too large now | keyboard height opacity -->
 
 - **Height**, **Opacity** and **Blur**: tap the keyboard in [edit mode](Edit_Mode.md) for its card.
   **Settings → Keyboard & input → Height and key spacing** opens the same card. Opacity and Blur
@@ -103,8 +109,9 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
   **Use system default** goes back. With a custom font the space bar's icons keep the bundled
   symbols font.
 
-**Form**, on the card's Layout tab, docks the keyboard along the bottom or lets it float. The split
-keyboard of 1.x is gone.
+The card's Layout tab also holds **Key spacing**, **Key corners** and **Bottom padding**, the room
+under the last row of keys. **Form** docks the keyboard along the bottom or lets it float; a floating
+keyboard has its own **Width** and **Floating height**. The split keyboard of 1.x is gone.
 
 ## Typing and feedback
 <!-- asked: how do I turn off key vibration? | keyboard clicks are driving me crazy | key sound vibrate -->
@@ -120,7 +127,7 @@ keyboard of 1.x is gone.
 - **Android language shortcut**: "Ctrl+Space switches Android keyboard languages. Off sends it to
   the terminal." Off by default.
 
-If your phone's keyboard covers terminal content, try **Settings → Workspace → Clipboard →
+If your phone's keyboard covers terminal content, try **Settings → Workspace → Clipboard & compatibility →
 Keyboard resize workaround**; turn it off if it causes gaps or jumpy resizing.
 
 ## Your own layout

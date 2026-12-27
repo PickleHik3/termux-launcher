@@ -125,6 +125,14 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                                      @NonNull android.widget.LinearLayout group) {
         }
 
+        /**
+         * Has the microphone allowed, which Android asks for the sound's bars, and tells {@code answered}
+         * whether it is: at once where it was before, else when Android's question is answered.
+         */
+        default void askMicrophone(@NonNull java.util.function.Consumer<Boolean> answered) {
+            answered.accept(false);
+        }
+
         /** The Dock card's Edit Dock row: the page that lays the Dock out. */
         default void openEditDock() {
         }

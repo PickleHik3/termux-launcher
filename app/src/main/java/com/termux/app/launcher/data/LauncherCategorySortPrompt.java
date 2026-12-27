@@ -37,16 +37,21 @@ import java.util.regex.Pattern;
  * would change model behaviour. A category the user made is described by its own name, and by
  * the description a suggestion gave it.
  *
- * <p>The benchmark covers the built-ins only. With the AI category present, Work &amp; School's
- * description no longer names AI assistants; without it (an install that has not taken AI yet) the
- * prompt is the benchmarked one, word for word.
+ * <p>A description that gave some of its apps to a newer default keeps naming them on a phone that
+ * has not taken that default: AI assistants under Work &amp; School, personalisation under Utilities.
+ * The figure above predates Devices &amp; Home, Personalisation and the words added with them; the
+ * old and new words were compared again on 2026-12-27 (decision 22 of
+ * {@code project-docs/active/drawer-categories-natural-2026-12-21.md}).
  */
 public final class LauncherCategorySortPrompt {
 
     private static final Map<String, String> DESCRIPTION_BY_SLUG = buildDescriptions();
     /** Work &amp; School once the AI category takes the assistants. */
     private static final String PRODUCTIVITY_BESIDE_AI =
-        "work, documents, notes, email, calendar, cloud storage";
+        "work, documents, notes, email, calendar, cloud storage, learning and school";
+    /** Utilities once Personalisation takes the look of the phone. */
+    private static final String UTILITIES_BESIDE_PERSONALISATION =
+        "system tools, browsers, files, security, developer tools";
     /** The reply cap of one app's answer: a category id, with room for a model that prefixes it with filler. */
     public static final int MAX_TOKENS = 24;
 
@@ -57,10 +62,13 @@ public final class LauncherCategorySortPrompt {
         Map<String, String> descriptions = new HashMap<>();
         descriptions.put("social", "messaging, chat, calls, contacts and social networks");
         descriptions.put("productivity",
-            "work, documents, notes, email, calendar, cloud storage, AI assistants");
+            "work, documents, notes, email, calendar, cloud storage, learning and school, AI assistants");
         descriptions.put("ai", "AI assistants, chatbots and apps that run AI models");
         descriptions.put("utilities",
             "system tools, browsers, files, security, developer tools, personalisation");
+        descriptions.put("devices_home", "headphones and audio gear, watches, smart home, TV remotes, printers, "
+            + "car and camera companion apps");
+        descriptions.put("personalisation", "launchers, icon packs, wallpapers, widgets, themes and keyboards");
         descriptions.put("games", "games and game platforms");
         descriptions.put("entertainment", "music, video and streaming");
         descriptions.put("shopping_food", "shopping, delivery, food and recipes");
@@ -69,7 +77,7 @@ public final class LauncherCategorySortPrompt {
         // Strava and Calm) with no regressions.
         descriptions.put("health", "health, fitness, sport, workouts and medical");
         descriptions.put("photo_video", "camera, gallery and photo or video editing");
-        descriptions.put("travel", "maps, navigation, transport and travel booking");
+        descriptions.put("travel", "maps, navigation, transport, travel booking, government and local services");
         descriptions.put("information_reading", "news, search, reading, books and reference");
         descriptions.put("other", "anything that fits none of the above");
         return Collections.unmodifiableMap(descriptions);
@@ -94,8 +102,10 @@ public final class LauncherCategorySortPrompt {
     @Nullable
     static String description(@NonNull AppDrawerCategoryList list, @NonNull AppDrawerCategory category) {
         if (category.isBuiltIn() && category.title == null) {
-            if (category.equals(AppDrawerCategory.PRODUCTIVITY) && list.contains(AppDrawerCategory.AI))
+            if (category.equals(AppDrawerCategory.PRODUCTIVITY) && list.has(AppDrawerCategory.AI))
                 return PRODUCTIVITY_BESIDE_AI;
+            if (category.equals(AppDrawerCategory.UTILITIES) && list.has(AppDrawerCategory.PERSONALISATION))
+                return UTILITIES_BESIDE_PERSONALISATION;
             return DESCRIPTION_BY_SLUG.get(category.slug);
         }
         String title = category.title == null ? category.slug : category.title;
@@ -138,6 +148,9 @@ public final class LauncherCategorySortPrompt {
     /**
      * Extracts a category id from a free-form model reply.
      *
+     * <p>A reply naming Devices &amp; Home or Personalisation on a phone without it means Utilities
+     * ({@link AppDrawerCategoryList#standInFor}). "ai" is also an ordinary word, so it does not.
+     *
      * <p>Matching is whole-word and case-insensitive, and the earliest match in the reply wins,
      * because small models prefix the answer with filler ("The category is social."). A reply that
      * contains no known id — a bare number, a refusal, invented prose — is a miss and returns null
@@ -152,21 +165,34 @@ public final class LauncherCategorySortPrompt {
         String best = null;
         int bestIndex = Integer.MAX_VALUE;
         for (String slug : categorySlugs(list)) {
-            // The edges keep "social" from matching inside "socialize"; '_' counts as a word character,
-            // so multi-word ids like "photo_video" are still matched as one unit. Letters of any
-            // script count too. Spelled out because Android rejects the flag that makes \b do this
-            // on the JDK.
-            Pattern pattern = Pattern.compile(
-                "(?<!" + WORD_CHARACTER + ")" + Pattern.quote(slug) + "(?!" + WORD_CHARACTER + ")",
-                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            Matcher matcher = pattern.matcher(reply);
-            if (!matcher.find()) continue;
-            if (matcher.start() < bestIndex) {
-                bestIndex = matcher.start();
+            int at = indexOfWord(reply, slug);
+            // Small models write the US spelling back, unless a category of the person's has it.
+            if (at < 0 && slug.equals(AppDrawerCategory.PERSONALISATION.slug) && list.fromSlug("personalization") == null)
+                at = indexOfWord(reply, "personalization");
+            if (at >= 0 && at < bestIndex) {
+                bestIndex = at;
                 best = slug;
             }
         }
-        return best;
+        if (best != null) return best;
+        for (String slug : new String[] {AppDrawerCategory.DEVICES_HOME.slug,
+            AppDrawerCategory.PERSONALISATION.slug, "personalization"}) {
+            AppDrawerCategory standIn = list.standInFor(slug);
+            if (standIn != null && indexOfWord(reply, slug) >= 0) return standIn.slug;
+        }
+        return null;
+    }
+
+    /** Where {@code word} first stands whole in {@code reply}, ignoring case, or -1. */
+    private static int indexOfWord(@NonNull String reply, @NonNull String word) {
+        // The edges keep "social" from matching inside "socialize"; '_' counts as a word character,
+        // so multi-word ids like "photo_video" are still matched as one unit. Letters of any
+        // script count too. Spelled out because Android rejects the flag that makes \b do this
+        // on the JDK.
+        Matcher matcher = Pattern.compile(
+            "(?<!" + WORD_CHARACTER + ")" + Pattern.quote(word) + "(?!" + WORD_CHARACTER + ")",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(reply);
+        return matcher.find() ? matcher.start() : -1;
     }
 
     // ------------------------------------------------------------------ on-device batches
@@ -390,6 +416,7 @@ public final class LauncherCategorySortPrompt {
 
         for (Map.Entry<String, List<String>> section : parsed.sections().entrySet()) {
             AppDrawerCategory category = list.resolveName(section.getKey());
+            if (category == null) category = list.standInFor(section.getKey());
             if (!list.offered(category)) continue;
             for (String packageName : section.getValue()) {
                 String known = knownByLowercase.get(packageName.trim().toLowerCase(Locale.US));
@@ -406,7 +433,9 @@ public final class LauncherCategorySortPrompt {
      */
     @NonNull
     private static String withHeadings(@NonNull AppDrawerCategoryList list, @NonNull String reply) {
-        List<String> slugs = categorySlugs(list);
+        List<String> slugs = new ArrayList<>(categorySlugs(list));
+        slugs.add(AppDrawerCategory.DEVICES_HOME.slug);
+        slugs.add(AppDrawerCategory.PERSONALISATION.slug);
         StringBuilder out = new StringBuilder(reply.length());
         for (String line : reply.split("\n")) {
             String name = line.replaceAll("[*`#:]", " ").trim().toLowerCase(Locale.ROOT);

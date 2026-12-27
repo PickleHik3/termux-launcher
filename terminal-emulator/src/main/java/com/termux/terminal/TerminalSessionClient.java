@@ -27,6 +27,15 @@ public interface TerminalSessionClient {
         return true;
     }
 
+    /**
+     * What that line says in place of "Process completed … - press Enter", without its brackets; null
+     * for that.
+     */
+    @Nullable
+    default String exitLine(@NonNull TerminalSession session) {
+        return null;
+    }
+
     void onCopyTextToClipboard(@NonNull TerminalSession session, String text);
 
     void onPasteTextFromClipboard(@Nullable TerminalSession session);

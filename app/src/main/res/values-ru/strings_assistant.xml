@@ -21,6 +21,7 @@
     <string name="assistant_status_thinking">Размышление</string>
     <string name="assistant_status_responding">Отвечает</string>
     <string name="assistant_waiting">Ожидание модели</string>
+    <string name="assistant_waiting_elsewhere">Другой чат ждёт вашего ответа</string>
     <string name="assistant_stopped">Остановлено</string>
     <string name="assistant_speed_tps">%1$s ток/с</string>
     <string name="assistant_speed_seconds">%1$s с</string>
@@ -47,6 +48,36 @@
     <string name="assistant_card_no_match">Такой настройки нет</string>
     <string name="assistant_card_search_settings">Искать в настройках</string>
     <string name="assistant_card_find_setting">Найти в настройках: %1$s</string>
+    <string name="assistant_share_terminal">Поделиться терминалом</string>
+    <string name="assistant_share_sent">%1$s видит, что в нём показано, и спрашивает, прежде чем в нём печатать.</string>
+    <string name="assistant_share_none">Других открытых терминалов нет.</string>
+    <string name="assistant_share_chip">%1$s · %2$s</string>
+    <string name="assistant_share_stop">Больше не делиться: %1$s</string>
+    <string name="assistant_terminal">Терминал Ассистента</string>
+    <string name="assistant_job_ask">Выполнить это в терминале?</string>
+    <string name="assistant_job_ask_build">Собрать Workspace «%1$s»?</string>
+    <string name="assistant_job_ask_in">Выполнить это в «%1$s»?</string>
+    <string name="assistant_job_ask_yours">Выполнить это в вашем терминале «%1$s»?</string>
+    <string name="assistant_job_sent">Вывод команды отправляется в %1$s.</string>
+    <string name="assistant_job_run">Выполнить</string>
+    <string name="assistant_job_refuse">Не выполнять</string>
+    <string name="assistant_job_allow_chat">Разрешить в этом чате</string>
+    <string name="assistant_job_open">Открыть в Workspace</string>
+    <string name="assistant_job_go">Перейти в «%1$s»</string>
+    <string name="assistant_job_show">Показать</string>
+    <string name="assistant_job_hide">Скрыть</string>
+    <string name="assistant_job_failed">Ошибка, код %1$d</string>
+    <string name="assistant_job_refused">Не выполнено</string>
+    <plurals name="assistant_job_ran">
+        <item quantity="one">Выполнена %1$d команда</item>
+        <item quantity="few">Выполнено %1$d команды</item>
+        <item quantity="many">Выполнено %1$d команд</item>
+        <item quantity="other">Выполнено %1$d команды</item>
+    </plurals>
+    <string name="assistant_status_asking">Ждёт вашего ответа</string>
+    <string name="assistant_status_working">Работает в терминале</string>
+    <string name="assistant_away_working">Работаю над этим</string>
+    <string name="assistant_away_done">Посмотреть ответ</string>
     <string name="assistant_code">Код</string>
     <string name="assistant_copied">Скопировано</string>
     <string name="assistant_cutoff">Более старые сообщения модель уже не видит</string>
@@ -149,4 +180,28 @@
     <string name="assistant_no_chats_body">Чаты хранятся на телефоне, пока вы их не удалите.</string>
     <string name="assistant_no_results_title">Нет чатов по запросу «%1$s»</string>
     <string name="assistant_no_results_body">Поиск идёт по названиям и сообщениям.</string>
+    <string name="assistant_missed_question">Что пришло, пока меня не было?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d новое уведомление</item>
+        <item quantity="few">%1$d новых уведомления</item>
+        <item quantity="many">%1$d новых уведомлений</item>
+        <item quantity="other">%1$d нового уведомления</item>
+    </plurals>
+    <string name="assistant_missed_since">С %1$s</string>
+    <string name="assistant_missed_offer">Кратко</string>
+    <string name="assistant_missed_nothing">Ничего не ждёт вашего внимания.</string>
+    <string name="assistant_missed_none">Новых уведомлений нет.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">И ещё %1$d приложение: %2$s</item>
+        <item quantity="few">И ещё %1$d приложения: %2$s</item>
+        <item quantity="many">И ещё %1$d приложений: %2$s</item>
+        <item quantity="other">И ещё %1$d приложения: %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">Чтобы обобщить уведомления, лаунчеру нужен доступ к ним.</string>
+    <string name="assistant_missed_ask">Отправить ваши уведомления в %1$s?</string>
+    <string name="assistant_missed_ask_note">Уведомления будут прочитаны, чтобы их обобщить. Коды входа скрываются.</string>
+    <string name="assistant_missed_send">Отправить</string>
+    <string name="assistant_missed_keep">Не отправлять</string>
+    <string name="assistant_missed_kept">Ваши уведомления не отправляются в %1$s, поэтому обобщить их нельзя.</string>
+    <string name="assistant_missed_change">Изменить</string>
 </resources>

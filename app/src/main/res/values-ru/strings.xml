@@ -630,7 +630,6 @@
     <string name="settings_keypress_sound_title">Звук клавиш</string>
     <string name="settings_key_popup_title">Всплывающая клавиша</string>
     <string name="settings_connected_services_header">Подключённые службы</string>
-    <string name="settings_tai_service_title">ИИ на устройстве</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
     <string name="settings_service_connect_manage_summary">Подключение и управление привилегированным доступом.</string>
@@ -825,8 +824,16 @@
     <string name="app_drawer_category_unfinished_body">Сортировка остановилась, не закончив.</string>
     <string name="app_drawer_category_unfinished_dismiss">Закрыть</string>
     <string name="app_drawer_category_ai_title">Добавить категорию «ИИ»?</string>
-    <string name="app_drawer_category_ai_add">Добавить</string>
-    <string name="app_drawer_category_ai_decline">Нет, спасибо</string>
+    <string name="app_drawer_category_offer_add">Добавить</string>
+    <string name="app_drawer_category_offer_decline">Нет, спасибо</string>
+    <string name="app_drawer_category_add_title">Добавить «%1$s»?</string>
+    <string name="app_drawer_category_add_two_title">Добавить «%1$s» и «%2$s»?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d приложение подходит для новой категории</item>
+        <item quantity="few">%1$d приложения подходят для новых категорий</item>
+        <item quantity="many">%1$d приложений подходят для новых категорий</item>
+        <item quantity="other">%1$d приложения подходят для новых категорий</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Категории под ваши приложения</string>
     <string name="app_drawer_category_suggest_notice_hint">Нажмите, чтобы увидеть варианты</string>
     <string name="app_drawer_category_suggest_title">Подбор категорий</string>
@@ -873,7 +880,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Остановлено, разложено приложений: %1$d</string>
     <string name="settings_app_drawer_category_sort_stopped">Остановлено, разложено приложений: %1$d. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">Сортировка остановлена: модель перестала отвечать. Разложено приложений: %1$d.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">Удалённая модель не ответила.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">Онлайн-модель не ответила.</string>
     <string name="settings_app_drawer_category_sort_done">Разложено приложений: %1$d, категорий: %2$d</string>
     <string name="settings_app_drawer_category_sort_failed">Не удалось разложить: %1$s</string>
     <string name="folder_capacity_reached">Папка заполнена</string>
@@ -884,6 +891,8 @@
     <string name="app_drawer_category_productivity">Работа и учёба</string>
     <string name="app_drawer_category_ai">ИИ</string>
     <string name="app_drawer_category_utilities">Инструменты</string>
+    <string name="app_drawer_category_devices_home">Устройства и дом</string>
+    <string name="app_drawer_category_personalisation">Персонализация</string>
     <string name="app_drawer_category_games">Игры</string>
     <string name="app_drawer_category_entertainment">Медиа и развлечения</string>
     <string name="app_drawer_category_shopping_food">Покупки и еда</string>
@@ -1006,6 +1015,7 @@
     <string name="title_share_selected_text_with">Отправить выделенный текст:</string>
     <string name="action_reset_terminal">Сбросить</string>
     <string name="msg_terminal_reset">Терминал сброшен</string>
+    <string name="terminal_shell_never_started">Эта оболочка не запустилась - нажмите Enter, чтобы открыть Bash</string>
     <string name="msg_shell_killed_by_signal">%1$s: процесс убит (сигнал %2$d). Enter закрывает.</string>
     <string name="msg_shell_killed_shell">Оболочка</string>
     <string name="msg_shell_killed_phantom_hint">Лимит процессов Android? Для разработчиков → Отключить ограничения дочерних процессов</string>
@@ -1134,6 +1144,7 @@
     <string name="notice_program_done">%1$s: готово</string>
     <string name="notice_program_error">%1$s: остановлено с ошибкой</string>
     <string name="notice_keyboard_turned_off">Клавиатура выключена. Кнопка клавиатуры включит её снова.</string>
+    <string name="notice_keyboard_turned_off_mark">Клавиатура выключена. Нажмите на значок клавиатуры, чтобы вернуть её.</string>
     <string name="notice_keyboard_turned_on">Клавиатура включена</string>
     <string name="shell_notification_channel">Сообщения программ</string>
     <string name="shell_notification_channel_description">Сообщения от программ, работающих в терминале.</string>
@@ -1392,12 +1403,7 @@
     <string name="termux_in_app_keyboard_font_reset">Вернуть системный</string>
     <string name="termux_in_app_keyboard_font_error">Этот файл не удалось прочитать как шрифт.</string>
     <string name="termux_privileged_access_preferences_title">Shizuku и root</string>
-    <string name="termux_ai_preferences_title">ИИ на устройстве</string>
-    <string name="termux_ai_zone_runtime_title">Среда выполнения</string>
-    <string name="termux_ai_zone_models_title">Модели и голос</string>
     <string name="termux_ai_zone_advanced_title">Дополнительно</string>
-    <string name="termux_ai_runtime_status_title">Состояние среды</string>
-    <string name="termux_ai_runtime_status_summary">Ничего не загружено. Модели загружаются, когда нужны какой-то функции.</string>
     <string name="termux_ai_runtime_logs_title">Журналы</string>
     <string name="termux_ai_runtime_logs_copied">Журналы среды скопированы</string>
     <string name="termux_ai_catalog_backend_all">Все</string>
@@ -1405,13 +1411,10 @@
     <string name="termux_ai_catalog_filter_usable">Подходящие</string>
     <string name="termux_ai_model_primary_action_desc">Кнопка действия с моделью</string>
     <string name="termux_ai_huggingface_token_title">Токен Hugging Face</string>
-    <string name="termux_ai_huggingface_token_summary">Необязательно. Хранится в закрытых настройках приложения и нужен только для скачивания моделей Hugging Face, требующих входа.</string>
-    <string name="termux_ai_huggingface_token_set_summary">Токен сохранён. Он отправляется как Bearer-токен только на адреса скачивания Hugging Face.</string>
     <string name="termux_ai_huggingface_token_dialog_message">Вставьте токен доступа Hugging Face, предварительно войдя и приняв условия модели. Приложение отправляет его только на адреса скачивания Hugging Face.</string>
     <string name="termux_ai_huggingface_token_gated_hint">Модель с ограниченным доступом? Одного токена мало — откройте страницу модели на huggingface.co и примите условия (кнопка «Acknowledge access»), затем повторите скачивание.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Достаточно классического токена «Read» или детального токена с правом «Contents: Read» на репозиторий.</string>
     <string name="termux_ai_huggingface_token_get_action">Получить токен</string>
-    <string name="termux_ai_huggingface_token_saved">Токен Hugging Face сохранён</string>
     <string name="termux_ai_import_link_next">Далее</string>
     <string name="termux_ai_import_link_invalid">Вставьте ссылку на страницу модели, например huggingface.co/google/gemma-3-1b-it.</string>
     <string name="termux_ai_import_checking_link">Проверка ссылки…</string>
@@ -1481,12 +1484,12 @@
     <string name="termux_ai_import_progress_starting">Запуск…</string>
     <string name="termux_ai_import_cancelled">Отменено. Ничего не добавлено.</string>
     <string name="termux_ai_import_ready_title">%1$s: готово</string>
-    <string name="termux_ai_import_ready_message">Проверьте, как модель отвечает, или сделайте её моделью чата по умолчанию.</string>
+    <string name="termux_ai_import_ready_message">Проверьте, как модель отвечает, или выберите её для Ассистента.</string>
     <string name="termux_ai_import_ready_embedding_message">Эта модель превращает текст в числа для поиска. Она используется автоматически, беседовать с ней нельзя.</string>
     <string name="termux_ai_import_ready_image_message">Эта модель рисует картинки по описанию. Используйте её командой tai image или из других приложений; беседовать с ней нельзя.</string>
     <string name="termux_ai_import_cap_image_generation">Создание изображений</string>
     <string name="termux_ai_import_try_action">Проверить</string>
-    <string name="termux_ai_import_use_default_action">По умолчанию</string>
+    <string name="termux_ai_import_use_default_action">Для Ассистента</string>
     <string name="termux_ai_import_done_action">Готово</string>
     <string name="termux_ai_import_loading">Загрузка: %1$s… в первый раз может занять минуту.</string>
     <string name="termux_ai_import_asking">Просим модель поздороваться…</string>
@@ -1516,8 +1519,7 @@
     <string name="termux_ai_import_err_offline">Сайт недоступен. Проверьте подключение и повторите.</string>
     <string name="termux_ai_model_loaded">Запрошена загрузка модели</string>
     <string name="termux_ai_model_load_action">Загрузить модель</string>
-    <string name="termux_ai_model_active_action">По умолчанию</string>
-    <string name="termux_ai_model_active_saved">Модель по умолчанию обновлена</string>
+    <string name="termux_ai_model_active_saved">Ассистент теперь использует эту модель</string>
     <string name="termux_ai_model_tune_action">Параметры</string>
     <string name="termux_ai_model_tune_title">Параметры %1$s</string>
     <string name="termux_ai_model_tune_reset_one_action">Общее значение</string>
@@ -1528,7 +1530,7 @@
     <string name="termux_ai_runtime_action_failed">Действие ИИ на устройстве не выполнено</string>
     <string name="termux_ai_runtime_cancel_requested">Запрошена отмена</string>
     <string name="termux_ai_runtime_unloaded">Среда выгружена</string>
-    <string name="termux_ai_model_delete_message">Удалить скачанную или импортированную модель ИИ на устройстве и её файлы в приложении.</string>
+    <string name="termux_ai_model_delete_message">Её файлы удаляются с этого телефона.</string>
     <string name="termux_ai_model_delete_action">Удалить</string>
     <string name="termux_ai_model_delete_action_loaded">Удалить (сначала выгрузить)</string>
     <string name="termux_ai_model_delete_loaded_warning">Выгрузите модель, прежде чем удалять.</string>
@@ -1609,10 +1611,7 @@
     <string name="termux_ai_openai_auto_load_title">Загружать модели автоматически</string>
     <string name="termux_ai_openai_auto_load_summary_off">Запросы получают model_not_loaded, пока вы сами не загрузите модель.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Загружает модель, указанную в запросе, после проверки.</string>
-    <string name="tai_model_centre_title">Центр моделей</string>
-    <string name="tai_model_centre_row_summary">Установлено: %1$d</string>
-    <string name="tai_model_centre_row_summary_busy">Установлено: %1$d · скачивается: %2$d</string>
-    <string name="tai_model_centre_row_summary_paused">Установлено: %1$d · приостановлено: %2$d</string>
+    <string name="tai_model_centre_title">Локальная модель</string>
     <string name="tai_centre_link_hint">Вставьте ссылку Hugging Face…</string>
     <string name="tai_centre_link_file">Файл</string>
     <string name="tai_centre_link_add">Добавить</string>
@@ -1665,11 +1664,10 @@
     <string name="tai_centre_action_more">Другие действия: %1$s</string>
     <string name="tai_centre_action_delete_for">Удалить: %1$s</string>
     <string name="tai_centre_pill_in_use">Используется</string>
-    <string name="tai_centre_pill_default">По умолчанию</string>
     <string name="tai_centre_pill_backend_litert">LiteRT</string>
     <string name="tai_centre_pill_backend_mnn">MNN</string>
     <string name="tai_centre_installed_banner">%1$s: установлено</string>
-    <string name="tai_centre_use_default">По умолчанию</string>
+    <string name="tai_centre_use_default">Для Ассистента</string>
     <string name="tai_centre_use_voice">Для голоса</string>
     <string name="tai_centre_now_voice">Диктовка теперь использует %1$s</string>
     <string name="tai_centre_install_queued">%1$s в очереди на скачивание</string>
@@ -1772,7 +1770,7 @@
     <string name="tai_bench_row_desc">%1$s, открыть результат</string>
     <string name="tai_bench_section_installed">Установлено</string>
     <string name="tai_bench_section_downloads">Стоит скачать</string>
-    <string name="tai_bench_empty_installed">Моделей чата нет. Выберите в разделе «Стоит скачать» или в Центре моделей.</string>
+    <string name="tai_bench_empty_installed">Моделей чата нет. Выберите в разделе «Стоит скачать» или скачайте в «Локальной модели».</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">скачать</string>
@@ -1957,7 +1955,7 @@
     <string name="tai_bench_voice_fell_back">GPU недоступен, работало на CPU</string>
     <string name="tai_bench_voice_wrong_text">Неверный текст</string>
     <string name="tai_bench_voice_choose_hint">Каждая модель обрабатывает три записи (59 с речи) на CPU, а если телефон позволяет — и на GPU.</string>
-    <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в Центре моделей, раздел «Речь».</string>
+    <string name="tai_bench_voice_empty_installed">Речевых моделей нет. Скачайте в «Локальной модели», раздел «Речь».</string>
     <string name="tai_bench_phase_voice">записи</string>
     <string name="tai_bench_voice_result_speed">Скорость</string>
     <string name="tai_bench_voice_result_wer">Ошибки в словах</string>
@@ -2082,8 +2080,6 @@
     <string name="termux_app_launcher_notification_access_message">Точки используют доступ Android к уведомлениям, чтобы узнать, у каких приложений они есть. Содержимое для точек не используется.</string>
     <string name="termux_app_launcher_notification_access_enable">Открыть настройки</string>
     <string name="termux_app_launcher_notification_access_unavailable">На этом устройстве нет настроек доступа к уведомлениям.</string>
-    <string name="termux_app_launcher_access_status_on">Разрешено</string>
-    <string name="termux_app_launcher_access_status_off">Требуется действие</string>
     <string name="termux_app_launcher_notification_access_settings_title">Доступ к уведомлениям</string>
     <string name="termux_app_launcher_permission_settings_unavailable">На этом устройстве нет настроек разрешений.</string>
     <string name="termux_app_launcher_az_lock_method_off">Выкл.</string>
@@ -2474,8 +2470,8 @@
     <string name="settings_keyboard_voice_language_title">Язык голоса</string>
     <string name="settings_keyboard_voice_language_auto">Определять автоматически</string>
     <string name="settings_keyboard_voice_polish_title">Чистка диктовки</string>
-    <string name="settings_keyboard_voice_polish_summary">Проверка местных исправлений перед вставкой; нужна модель чистки.</string>
-    <string name="settings_keyboard_voice_polish_model_title">Модель чистки</string>
+    <string name="settings_keyboard_voice_polish_summary">Проверка местных исправлений перед вставкой; нужна модель.</string>
+    <string name="settings_keyboard_voice_polish_model_title">Модель</string>
     <string name="settings_keyboard_voice_polish_level_title">Уровень</string>
     <string name="settings_keyboard_voice_pause_title">Пауза между фразами</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Остановка после тишины</string>
@@ -2487,7 +2483,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Звук в начале и в конце прослушивания.</string>
     <string name="settings_keyboard_voice_model_title">Речевая модель</string>
     <string name="speech_model_empty_title">Речевая модель не установлена</string>
-    <string name="speech_model_empty_summary">Диктовка использует распознавание Android, пока вы не скачаете модель в Центре моделей.</string>
+    <string name="speech_model_empty_summary">Диктовка использует распознавание Android, пока вы не скачаете модель в «Локальной модели».</string>
     <string name="speech_model_in_use">Используется</string>
     <string name="speech_model_window_summary">окно %1$d с</string>
     <string name="speech_model_size_label">Размер</string>
@@ -2517,7 +2513,6 @@
     <string name="speech_model_accelerator_hint_gpu_model">Сделано для GPU: меньше тратит заряд и CPU</string>
     <string name="speech_model_get_more_models">Скачать другие модели</string>
     <string name="read_aloud_title">Чтение вслух</string>
-    <string name="read_aloud_summary">Голос и скорость озвученных ответов</string>
     <string name="speech_model_accelerator_auto">Авто</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>
@@ -2529,7 +2524,8 @@
     <string name="speech_gpu_advice_recommended">Рекомендуется</string>
     <string name="speech_gpu_advice_slower">Медленнее на этом телефоне</string>
     <string name="speech_output_missing_title">Голоса пока нет</string>
-    <string name="speech_output_missing_summary">Скачайте голосовую модель в Центре моделей, чтобы слушать тексты вслух</string>
+    <string name="speech_output_missing_summary">Скачайте голосовую модель в «Локальной модели», чтобы слушать тексты вслух</string>
+    <string name="speech_output_model_title">Голосовая модель</string>
     <string name="speech_output_voice_title">Голос</string>
     <string name="speech_output_speed_title">Скорость</string>
     <string name="speech_output_speed_summary">%1$s× · скорость чтения</string>
@@ -2673,7 +2669,7 @@
     <string name="weather_card_location_ask">Смотрите прогноз для вашего места. Погода использует примерное местоположение или место, выбранное в виджете «Погода».</string>
     <string name="weather_card_allow_location">Разрешить местоположение</string>
     <string name="open_guide_title">Как перемещаться</string>
-    <string name="open_guide_summary">Короткие показы перемещения по Trmx.</string>
+    <string name="open_guide_summary">Практика с подсказками и перемещение по Trmx.</string>
     <string name="termux_ai_import_profile">Настройки формата модели</string>
     <string name="termux_ai_import_profile_help">Укажите настройки, приложенные к файлу модели. Неизвестное оставьте пустым.</string>
     <string name="termux_ai_import_profile_reset">По умолчанию</string>
@@ -2843,7 +2839,7 @@
     <string name="help_topic_keyboard_action">Нажмите на терминал, чтобы открыть клавиатуру; нажмите на её ручку, чтобы убрать.</string>
     <string name="help_topic_keyboard_step1">Какая клавиатура открывается, задаётся в разделе «Настройки», «Клавиатура и ввод», «Клавиатура».</string>
     <string name="help_topic_keyboard_step2">Выполните «Включить/выключить клавиатуру» из палитры команд, чтобы она не открывалась, пока вы её не включите.</string>
-    <string name="help_topic_keyboard_back">Потяните вверх край, выглядывающий внизу экрана, чтобы вернуть её.</string>
+    <string name="help_topic_keyboard_back">Нажмите на значок клавиатуры внизу экрана, чтобы вернуть её.</string>
     <string name="help_topic_keyboard_aliases">клавиатура, показать клавиатуру, скрыть клавиатуру, включить выключить клавиатуру, способ ввода, набор</string>
     <string name="help_topic_keys_step1">Кнопка может послать клавишу, включить Ctrl или Alt, ввести текст или выполнить действие.</string>
     <string name="help_topic_keys_step2">Удерживайте клавишу для повтора или чтобы зафиксировать Ctrl или Alt.</string>
@@ -2906,10 +2902,10 @@
     <string name="help_topic_display_keys_aliases">ввод с клавиатуры, фокус, вернуться, застрял, сочетания</string>
     <string name="help_topic_kswipe_title">Ручка клавиатуры</string>
     <string name="help_topic_kswipe_summary">Убирайте и возвращайте клавиатуру одним движением.</string>
-    <string name="help_topic_kswipe_action">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; нажмите или потяните вверх выглядывающий край, чтобы вернуть.</string>
-    <string name="help_topic_kswipe_step1">Ручка и выглядывающий край есть в Workspace.</string>
-    <string name="help_topic_kswipe_back">Снова потяните выглядывающий край вверх, чтобы вернуть клавиатуру.</string>
-    <string name="help_topic_kswipe_aliases">ручка клавиатуры, ручка, край, скрыть клавиатуру, показать клавиатуру, убрать клавиатуру, вернуть клавиатуру, открыть клавиатуру, закрыть клавиатуру, свайп</string>
+    <string name="help_topic_kswipe_action">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; нажмите на значок клавиатуры внизу экрана, чтобы вернуть.</string>
+    <string name="help_topic_kswipe_step1">Ручка и значок клавиатуры есть в Workspace.</string>
+    <string name="help_topic_kswipe_back">Нажмите на значок клавиатуры, чтобы вернуть её.</string>
+    <string name="help_topic_kswipe_aliases">ручка клавиатуры, ручка, значок клавиатуры, край, скрыть клавиатуру, показать клавиатуру, убрать клавиатуру, вернуть клавиатуру, открыть клавиатуру, закрыть клавиатуру, свайп</string>
     <string name="help_topic_voice_title">Диктовка</string>
     <string name="help_topic_voice_summary">Диктуйте вместо набора: речь превращается в текст прямо на телефоне.</string>
     <string name="help_topic_voice_action">Проведите вверх по Enter или нажмите «Диктовка» на Dock и говорите.</string>
@@ -2930,9 +2926,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, магазин, установить, программы, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">ИИ на устройстве</string>
     <string name="help_topic_ai_summary">Модели работают на телефоне, а программы в терминале обращаются к ним как к любому сервису, совместимому с OpenAI.</string>
-    <string name="help_topic_ai_action">Откройте «Настройки», «Функции ИИ», «ИИ на устройстве», чтобы скачать и загрузить модель.</string>
+    <string name="help_topic_ai_action">Откройте «Настройки», «Функции ИИ», «Локальная модель», чтобы скачать и загрузить модель.</string>
     <string name="help_topic_ai_step1">Выполните tai в терминале, чтобы поговорить с загруженной моделью.</string>
-    <string name="help_topic_ai_step2">В Центре моделей видно, что скачано и что загружено.</string>
+    <string name="help_topic_ai_step2">В «Локальной модели» видно, что скачано и что загружено.</string>
     <string name="help_topic_ai_aliases">ии, ai, ии на устройстве, модель, llm, tai, локальный, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Графические приложения</string>
     <string name="help_topic_gui_apps_summary">Графические приложения из репозитория termux-x11 открываются в окне дисплея.</string>
@@ -2943,8 +2939,8 @@
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, настольное приложение, приложение linux, установить приложение, графический</string>
     <string name="help_fix_keyboard_title">Не получается печатать</string>
     <string name="help_fix_keyboard_summary">Возможно, клавиатура убрана или выключена либо выбрана другая.</string>
-    <string name="help_fix_keyboard_action">Нажмите на край клавиатуры внизу экрана. Если открылась не та, проверьте «Настройки», «Клавиатура и ввод», «Клавиатура».</string>
-    <string name="help_fix_keyboard_aliases">не могу печатать, нет клавиатуры, клавиатура пропала, ручка клавиатуры, край, набор</string>
+    <string name="help_fix_keyboard_action">Нажмите на значок клавиатуры внизу экрана. Если открылась не та, проверьте «Настройки», «Клавиатура и ввод», «Клавиатура».</string>
+    <string name="help_fix_keyboard_aliases">не могу печатать, нет клавиатуры, клавиатура пропала, ручка клавиатуры, значок клавиатуры, край, набор</string>
     <string name="help_fix_dock_title">На Dock чего-то не хватает</string>
     <string name="help_fix_dock_summary">Ряд Dock может быть виден, только когда клавиатура убрана или когда вы печатаете, либо элемент удалён.</string>
     <string name="help_fix_dock_action">Откройте режим правки, нажмите Dock, затем «Изменить Dock»; проверьте ряд или нажмите «Сбросить этот Dock».</string>
@@ -3026,7 +3022,7 @@
     <string name="help_term_editors_title">Режим правки</string>
     <string name="help_term_editors_definition">Удерживайте пустое место на главном экране, нажмите «Изменить», затем то, что хотите поменять.</string>
     <string name="help_term_keyboard_swipe_title">Ручка клавиатуры</string>
-    <string name="help_term_keyboard_swipe_definition">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; потяните вверх выглядывающий край, чтобы вернуть.</string>
+    <string name="help_term_keyboard_swipe_definition">Нажмите или потяните ручку над клавиатурой, чтобы убрать её; нажмите на значок клавиатуры внизу экрана, чтобы вернуть.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">Как выглядит стекло: «Чистый», «Матовый», «Цветной», «Плотный», «Призма» или «Своё».</string>
     <string name="help_term_style_title">Закреплённый или плавающий</string>

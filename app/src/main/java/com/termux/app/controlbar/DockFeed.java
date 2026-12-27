@@ -143,8 +143,13 @@ final class DockFeed {
     });
     /** The top spot draws the top row as the Dock draws any row; the Dock's own rows are its form's. */
     final Slot<DockButtonRows> topButtonRows = slot((view, rows) -> {
-        if (view.topSpot() != null && rows != null && !rows.equals(view.buttonRows())) view.setButtonRows(rows);
+        if (view.topSpot() != null && rows != null && !rows.equals(view.buttonRows())) {
+            if (this.topFades) view.fadeButtonRows(rows);
+            else view.setButtonRows(rows);
+        }
     });
+    /** The top row being set differs by an item that came or went on its own ({@link ControlBarView#fadeButtonRows}). */
+    boolean topFades;
     final Slot<Inks> inks;
     final Slot<Tints> tint;
     final Slot<String> clockFace = slot(ControlBarView::setClockFace);

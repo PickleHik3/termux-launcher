@@ -15,6 +15,10 @@ final class DockPlate extends RectF {
      */
     final boolean down;
 
+    /** The plate of Now playing's own, with its scrolling title in no group, and that it is not drawn while nothing plays. */
+    boolean player;
+    boolean away;
+
     /** Whether a Dock tool stands on it: an action's icon beside one goes without a cap, as the tool does. */
     boolean holdsTool;
 

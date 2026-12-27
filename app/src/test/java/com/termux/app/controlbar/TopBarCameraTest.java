@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * How the Floating top bar meets the camera in Full screen: it rises to the screen's top, its
+ * How the top bar meets the camera in Full screen: it rises to the screen's top, its
  * items either side of the camera's box, or stays under the camera where it cannot.
  */
 public class TopBarCameraTest {
@@ -16,13 +16,12 @@ public class TopBarCameraTest {
     private static final int[] BOX = {454, 0, 562, 96};
     private static final int MIN_SIDE = 110;
 
-    @Test public void outsideFullScreenOrDockedTheBarStays() {
-        assertEquals(TopBarCamera.Answer.STAYS, TopBarCamera.answer(null, false, 24, 1056, 22, 132, MIN_SIDE));
-        assertEquals(TopBarCamera.Answer.STAYS, TopBarCamera.answer(BOX, true, 0, 1080, 0, 132, MIN_SIDE));
+    @Test public void outsideFullScreenTheBarStays() {
+        assertEquals(TopBarCamera.Answer.STAYS, TopBarCamera.answer(null, 24, 1056, 22, 132, MIN_SIDE));
     }
 
     @Test public void acrossTheCameraTheBarRisesWithTheBoxAsItsGap() {
-        TopBarCamera.Answer answer = TopBarCamera.answer(BOX, false, 24, 1056, 22, 132, MIN_SIDE);
+        TopBarCamera.Answer answer = TopBarCamera.answer(BOX, 24, 1056, 22, 132, MIN_SIDE);
         assertTrue(answer.rises);
         assertTrue(answer.hasGap());
         assertEquals("the gap in the bar's own x", 454 - 24, answer.gapFromPx);
@@ -30,10 +29,10 @@ public class TopBarCameraTest {
     }
 
     @Test public void besideOrBelowTheCameraTheBarRisesClear() {
-        TopBarCamera.Answer beside = TopBarCamera.answer(BOX, false, 600, 1056, 22, 132, MIN_SIDE);
+        TopBarCamera.Answer beside = TopBarCamera.answer(BOX, 600, 1056, 22, 132, MIN_SIDE);
         assertEquals(TopBarCamera.Answer.CLEAR, beside);
         // A box that ends above where the risen bar starts is no gap.
-        TopBarCamera.Answer above = TopBarCamera.answer(new int[] {454, 0, 562, 20}, false, 24, 1056, 22, 132,
+        TopBarCamera.Answer above = TopBarCamera.answer(new int[] {454, 0, 562, 20}, 24, 1056, 22, 132,
             MIN_SIDE);
         assertTrue(above.rises);
         assertFalse(above.hasGap());
@@ -41,12 +40,12 @@ public class TopBarCameraTest {
 
     @Test public void aCameraNearAnEndLeavesTheBarOneCardOnTheOtherSide() {
         // The camera at the left end: too little room before it, the gap runs from the bar's start.
-        TopBarCamera.Answer left = TopBarCamera.answer(new int[] {40, 0, 140, 96}, false, 24, 1056, 22, 132,
+        TopBarCamera.Answer left = TopBarCamera.answer(new int[] {40, 0, 140, 96}, 24, 1056, 22, 132,
             MIN_SIDE);
         assertTrue(left.rises);
         assertEquals(0, left.gapFromPx);
         assertEquals(140 - 24, left.gapToPx);
-        TopBarCamera.Answer right = TopBarCamera.answer(new int[] {960, 0, 1040, 96}, false, 24, 1056, 22, 132,
+        TopBarCamera.Answer right = TopBarCamera.answer(new int[] {960, 0, 1040, 96}, 24, 1056, 22, 132,
             MIN_SIDE);
         assertTrue(right.rises);
         assertEquals(960 - 24, right.gapFromPx);
@@ -54,7 +53,7 @@ public class TopBarCameraTest {
     }
 
     @Test public void aBarNarrowerThanTheCameraStays() {
-        assertEquals(TopBarCamera.Answer.STAYS, TopBarCamera.answer(BOX, false, 460, 560, 22, 132, MIN_SIDE));
+        assertEquals(TopBarCamera.Answer.STAYS, TopBarCamera.answer(BOX, 460, 560, 22, 132, MIN_SIDE));
     }
 
     @Test public void theBarStandsUnderNoCutoutOnceRisen() {

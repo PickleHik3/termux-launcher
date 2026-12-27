@@ -64,50 +64,15 @@ public class TaiModelCentreFragmentTest {
     }
 
     @Test
-    public void theCentreOpensOnFunctionsAndADeepLinkOpensTheNamedSegment() {
-        assertEquals(TaiModelCentreFragment.SEGMENT_FUNCTIONS, launch(null).currentSegment());
-        assertEquals(TaiModelCentreFragment.SEGMENT_INSTALLED, launch(TaiModelCentreFragment.SEGMENT_INSTALLED).currentSegment());
+    public void thePageOpensOnWhatIsInstalledAndADeepLinkOpensTheNamedSegment() {
+        assertEquals(TaiModelCentreFragment.SEGMENT_INSTALLED, launch(null).currentSegment());
         assertEquals(TaiModelCentreFragment.SEGMENT_GET, launch(TaiModelCentreFragment.SEGMENT_GET).currentSegment());
         // The old segment names land on Get models.
         assertEquals(TaiModelCentreFragment.SEGMENT_GET, launch(TaiModelCentreFragment.SEGMENT_SPEECH).currentSegment());
     }
 
     @Test
-    public void functionsListsTheDeviceLineThenTheSegmentsThenTheFunctionRows() {
-        TaiModelCentreFragment fragment = launch(TaiModelCentreFragment.SEGMENT_FUNCTIONS);
-        RecyclerView list = (RecyclerView) fragment.getView();
-        assertNotNull(list);
-        RecyclerView.Adapter<?> adapter = list.getAdapter();
-        assertNotNull(adapter);
-        // The function rows are each feature's load plan, read on the fragment's worker and posted back.
-        awaitItems(adapter, 3);
-        assertEquals(TaiModelCentreAdapter.TYPE_HEADER, adapter.getItemViewType(0));
-        assertEquals(TaiModelCentreAdapter.TYPE_SEGMENTS, adapter.getItemViewType(1));
-        assertEquals(TaiModelCentreAdapter.TYPE_FUNCTION, adapter.getItemViewType(2));
-        // No import bar and no downloads setting on this segment.
-        for (int i = 0; i < adapter.getItemCount(); i++) {
-            assertTrue(adapter.getItemViewType(i) != TaiModelCentreAdapter.TYPE_LINK);
-            assertTrue(adapter.getItemViewType(i) != TaiModelCentreAdapter.TYPE_SETTING);
-        }
-    }
-
-    /** Idles the main looper until {@code adapter} holds at least {@code count} items, or five seconds pass. */
-    private static void awaitItems(RecyclerView.Adapter<?> adapter, int count) {
-        long deadline = System.currentTimeMillis() + 5_000L;
-        while (adapter.getItemCount() < count && System.currentTimeMillis() < deadline) {
-            ShadowLooper.idleMainLooper();
-            try {
-                Thread.sleep(20L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
-        ShadowLooper.idleMainLooper();
-    }
-
-    @Test
-    public void getModelsLeadsWithTheImportBarAndEndsWithTheDownloadsSetting() {
+    public void getModelsLeadsWithTheImportBarAndEndsWithHowToDownload() {
         TaiModelCentreFragment fragment = launch(TaiModelCentreFragment.SEGMENT_GET);
         RecyclerView list = (RecyclerView) fragment.getView();
         assertNotNull(list);
@@ -116,32 +81,8 @@ public class TaiModelCentreFragmentTest {
         assertEquals(TaiModelCentreAdapter.TYPE_HEADER, adapter.getItemViewType(0));
         assertEquals(TaiModelCentreAdapter.TYPE_SEGMENTS, adapter.getItemViewType(1));
         assertEquals(TaiModelCentreAdapter.TYPE_LINK, adapter.getItemViewType(2));
-        assertEquals(TaiModelCentreAdapter.TYPE_SETTING, adapter.getItemViewType(adapter.getItemCount() - 1));
-    }
-
-    @Test
-    public void onlyTheFirstFeatureCheckOfferShowsAtATime() {
-        java.util.List<TaiFunctionRows.FunctionRow> rows = java.util.Arrays.asList(
-            row(com.termux.ai.TaiFunction.VOICE_TYPING, false),
-            row(com.termux.ai.TaiFunction.values()[1], true),
-            row(com.termux.ai.TaiFunction.values()[2], true));
-        java.util.List<TaiFunctionRows.FunctionRow> shown = TaiModelCentreFragment.firstOfferOnly(rows);
-        assertFalse(shown.get(0).offerCheck);
-        assertTrue(shown.get(1).offerCheck);
-        assertFalse(shown.get(2).offerCheck);
-    }
-
-    @Test
-    public void aHandledFeatureCheckOfferIsNotMadeAgain() {
-        TaiSettings settings = new TaiSettings(context);
-        com.termux.ai.TaiFunction feature = com.termux.ai.TaiFunction.VOICE_TYPING;
-        assertFalse(settings.isFeatureCheckOffered(feature, "some-model"));
-        settings.markFeatureCheckOffered(feature, "some-model");
-        assertTrue(settings.isFeatureCheckOffered(feature, "some-model"));
-    }
-
-    private static TaiFunctionRows.FunctionRow row(com.termux.ai.TaiFunction function, boolean offer) {
-        return new TaiFunctionRows.FunctionRow(function, "name", "summary", false, "", "").withOffer(offer);
+        assertEquals(TaiModelCentreAdapter.TYPE_SETTING, adapter.getItemViewType(adapter.getItemCount() - 2));
+        assertEquals("the token", TaiModelCentreAdapter.TYPE_ACTION, adapter.getItemViewType(adapter.getItemCount() - 1));
     }
 
     @Test

@@ -68,6 +68,14 @@
         <item>Tamaño fijo</item>
         <item>Tamaño personalizado</item>
     </string-array>
+    <string-array name="appearance_editor_cursor_animation_entries">
+        <item>Desactivada</item>
+        <item>Parpadeo</item>
+        <item>Respiración</item>
+        <item>Cometa</item>
+        <item>Pila de píxeles</item>
+        <item>Eco</item>
+    </string-array>
     <string-array name="appearance_editor_cursor_trail_entries">
         <item>Desactivada</item>
         <item>Predeterminada</item>

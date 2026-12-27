@@ -97,7 +97,7 @@ public class ControlBarTopSpotTest {
     private static void showTop(@NonNull ControlBarView bar, @NonNull List<DockItem> items) {
         DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, items)));
         bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.HOME));
+        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout, false), ControlBarPlacement.Place.HOME));
     }
 
     /**
@@ -261,8 +261,9 @@ public class ControlBarTopSpotTest {
     }
 
     /**
-     * In Full screen, Floating, the top spot rises to the screen's top past the camera: its glass a
-     * card each side of the camera's gap, the far one worn by the view behind it. Docked it stays.
+     * In Full screen the top spot rises to the screen's top past the camera. Floating, its glass is
+     * a card each side of the camera's gap, the far one worn by the view behind it; Docked, one card
+     * stays behind the camera and only the items rise.
      */
     @Test public void inFullScreenTheTopSpotRisesAndSplitsRoundTheCamera() {
         ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
@@ -303,10 +304,11 @@ public class ControlBarTopSpotTest {
         assertEquals(bar.getRight(), far.getRight());
         assertEquals(bar.getTranslationY(), far.getTranslationY(), 0f);
 
-        // Docked, the bar already wears the band behind the camera: it stays one card.
+        // Docked: one card from the screen's top, its items under the same air as Floating's.
         spot.setDocked(true);
         ShadowLooper.idleMainLooper();
-        assertFalse(spot.rises());
+        assertTrue(spot.rises());
+        assertEquals(StatusPlacement.topBarTopPx(0, 0, density), bar.topInsetPx());
         assertEquals(View.GONE, far.getVisibility());
         assertFalse(bar.getBackground() instanceof CardGlass);
 
@@ -510,7 +512,7 @@ public class ControlBarTopSpotTest {
             DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
                 com.termux.app.controlbar.dock.DockAct.key("tab")), 2 * C, 2 * C)));
         items.addAll(rest);
-        float rowDp = StatusPlacement.topBarDp(items);
+        float rowDp = StatusPlacement.topBarDp(Collections.singletonList(DockRow.of(DockRow.Show.TOP, false, items)));
         layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             StatusPlacement.topBarHeightPx(rowDp, density)));
         activity.setContentView(layer);
@@ -519,7 +521,7 @@ public class ControlBarTopSpotTest {
         DockRow row = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.TOP, false, items), 0,
             com.termux.app.controlbar.dock.TestGroups.group(0, 0, 4 * C));
         bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(DockLayout.of(Arrays.asList(row))),
+        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(DockLayout.of(Arrays.asList(row)), false),
             ControlBarPlacement.Place.HOME));
         ShadowLooper.idleMainLooper();
         return bar;
@@ -756,7 +758,7 @@ public class ControlBarTopSpotTest {
         DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(cpu))));
         workspace.setRows(ControlBarRows.of(ControlBarFront.workspace(1, null,
             Collections.<ControlBarFront.Pane>emptyList(), -1L)));
-        workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.WORKSPACE));
+        workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout, false), ControlBarPlacement.Place.WORKSPACE));
         float pad = TopStatusBar.endPadPx(activity.getResources().getDisplayMetrics().density);
         DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP),
             DockLayout.UNITS).span(cpu);

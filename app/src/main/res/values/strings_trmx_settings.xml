@@ -13,7 +13,7 @@
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Windows, terminals and Linux apps</string>
     <string name="trmx_settings_group_ai">AI features</string>
-    <string name="trmx_settings_group_ai_summary">On-device models, dictation, read aloud and benchmarks</string>
+    <string name="trmx_settings_group_ai_summary">Online and local models, and what uses them</string>
     <string name="trmx_settings_group_keyboard">Keyboard &amp; input</string>
     <string name="trmx_settings_group_keyboard_summary">Keyboards, extra keys and dictation</string>
     <string name="trmx_settings_group_system">System</string>
@@ -65,7 +65,6 @@
     <string name="trmx_settings_fonts_summary">The font terminals draw with</string>
     <string name="trmx_settings_tool_colours_summary">Colours for programs that bring their own theme</string>
     <string name="trmx_settings_graphics_summary">Faster drawing for Linux apps</string>
-    <string name="trmx_settings_on_device_ai_summary">Models, runtime, local API and read aloud</string>
     <string name="trmx_settings_keyboard_style_summary">Theme, key colours and typeface</string>
     <string name="trmx_settings_display_input_summary">How the keyboard and touch work in a Linux app</string>
 

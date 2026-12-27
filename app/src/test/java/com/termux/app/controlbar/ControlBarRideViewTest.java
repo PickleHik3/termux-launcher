@@ -52,6 +52,9 @@ public class ControlBarRideViewTest {
     private static final int KEYBOARD_GAP = 6;
     /** The keyboard's peek card under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
     private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
+    /** The card's height with no navigation under it: its foot's room for the keyboard mark, and the band. */
+    private static final int FOOT = KeyboardHandle.markFootPx(0, 1f);
+    private static final int REST = FOOT + BAND;
 
     private final List<String> calls = new ArrayList<>();
     private final boolean frontTakesKeyboard = false;
@@ -120,7 +123,7 @@ public class ControlBarRideViewTest {
     private ControlBarLayout layoutOver(View workspaces) {
         return new ControlBarLayout(bar, host, accessory, workspaces, new ControlBarLayout.Host() {
             @Override public int keptBottomPx() { return kept; }
-            @Override public int gestureBottomPx() { return gesture; }
+            @NonNull @Override public KeyboardHandle.Navigation navigation() { return new KeyboardHandle.Navigation(gesture, 0); }
             // The in-app keyboard stays laid out while it is down.
             @Override public int keyboardDownLaidOutPx() { return KEYBOARD; }
             @Override public boolean launcherKeyboardShown() { return keyboardUp; }
@@ -227,13 +230,13 @@ public class ControlBarRideViewTest {
     /** The same emulator: as that keyboard went, the Dock was at its rest at once, behind it. */
     @Test public void androidsKeyboardCarriesTheDockDown() {
         accessory.setVisibility(View.GONE);
-        // The host is laid out to the screen's bottom from the first frame; the Dock rests BAND above it.
+        // The host is laid out to the screen's bottom from the first frame; the Dock rests REST above it.
         settle();
         layout.ride(0f, 0f, 0);
-        float screen = drawnBottom() + BAND;
+        float screen = drawnBottom() + REST;
         for (int shown : new int[] {300, 200, 100, 10, 0}) {
             layout.ride(0f, shown, 0);
-            float stands = Math.max(shown, BAND);
+            float stands = Math.max(shown, REST);
             assertEquals("on the keyboard at " + shown, stands, screen - drawnBottom(), 0.5f);
             settle();
             assertEquals("a layout on the way moves nothing", stands, screen - drawnBottom(), 0.5f);
@@ -288,7 +291,7 @@ public class ControlBarRideViewTest {
         for (float reveal : new float[] {1f, 0f, 1f}) {
             keyboardUp = reveal == 1f;
             drawStack(reveal);
-            float keysTop = keyboardUp ? H - KEYBOARD : H - BAND;
+            float keysTop = keyboardUp ? H - KEYBOARD : H - REST;
             assertEquals("at " + reveal, keysTop - 10, strip.getBottom() + strip.getTranslationY(), 0.5f);
             assertEquals(40, strip.getHeight());
             assertEquals(10, strip.getLeft());
@@ -306,7 +309,7 @@ public class ControlBarRideViewTest {
         for (float reveal : new float[] {0f, 1f, 0f}) {
             keyboardUp = reveal == 1f;
             drawStack(reveal);
-            assertEquals("no Dock to go by, at " + reveal, (keyboardUp ? H - KEYBOARD : H - BAND) - 10,
+            assertEquals("no Dock to go by, at " + reveal, (keyboardUp ? H - KEYBOARD : H - REST) - 10,
                 strip.getBottom() + strip.getTranslationY(), 0.5f);
         }
         bar.view().setVisibility(View.INVISIBLE);
@@ -403,12 +406,12 @@ public class ControlBarRideViewTest {
         assertEquals("from where it stood", home, barBottom(), 1f);
         assertEquals(0f, card.getAlpha(), 0.05f);
         idle();
-        assertEquals("its margin over the card", home - BAND, barBottom(), 0.5f);
+        assertEquals("its margin over the card", home - REST, barBottom(), 0.5f);
         assertEquals(1f, card.getAlpha(), 0f);
         assertEquals(0f, card.getTranslationY(), 0f);
 
         goTo(true);
-        assertEquals("and back from there", home - BAND, barBottom(), 1f);
+        assertEquals("and back from there", home - REST, barBottom(), 1f);
         assertEquals("the card goes with it", View.VISIBLE, card.getVisibility());
         idle();
         assertEquals(home, barBottom(), 0.5f);
@@ -451,9 +454,9 @@ public class ControlBarRideViewTest {
             // Developer 12-04: the card runs on under the navigation to the screen's edge; its
             // band, and so the bar's floor, stays above the home gesture.
             assertEquals(inset + ": the card stands on the screen's edge", 0, peek.bottomMargin);
-            assertEquals(inset + ": the card from the edge to the band's top", inset + BAND, peek.height);
+            assertEquals(inset + ": the card from the edge to the band's top", Math.max(inset, FOOT) + BAND, peek.height);
             assertEquals(inset + ": the bar its margin over the card's top, where it stood",
-                H - inset - BAND - MARGIN, barDrawnBottom(), 0.5f);
+                H - Math.max(inset, FOOT) - BAND - MARGIN, barDrawnBottom(), 0.5f);
         }
     }
 
@@ -475,28 +478,28 @@ public class ControlBarRideViewTest {
             assertTrue("reveal " + reveal + ": exactly one owner", peek != bar.keyboardGripShown());
             float above = H - keyboardDrawnTop();
             assertEquals("reveal " + reveal + ": the card owns only while the keyboard is at its rest",
-                above <= BAND + 0.5f, peek);
+                above <= REST + 0.5f, peek);
             assertOneLayerOfGlass("reveal " + reveal);
         }
         // Review round 6 (P1): the keyboard's top halfway through the card's band. The card is the
         // keyboard's top border: it draws the band whole, and the keyboard's glass is drawn only
         // below the card's foot, meeting it.
-        rideTo(KEYBOARD - BAND / 2f);
+        rideTo(KEYBOARD - FOOT - BAND / 2f);
         assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
         assertFalse(bar.keyboardGripShown());
         assertEquals("the keyboard's glass is cut where it stands under the card", BAND / 2,
             glassCut());
         assertOneLayerOfGlass("halfway through the band");
         // The hand-off: the keyboard's top on the card's top, then a pixel past it.
-        rideTo(KEYBOARD - BAND);
+        rideTo(KEYBOARD - REST);
         assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
         assertFalse(bar.keyboardGripShown());
         assertEquals("the card at its rest: where the keyboard's band is", 0f,
             bar.keyboardPeekView().getTranslationY(), 0.5f);
         assertEquals("the keyboard's whole band stands under the card, undrawn", BAND, glassCut());
         assertOneLayerOfGlass("at the hand-off");
-        float before = H - BAND;
-        rideTo(KEYBOARD - BAND - 3);
+        float before = H - REST;
+        rideTo(KEYBOARD - REST - 3);
         assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
         assertTrue(bar.keyboardGripShown());
         assertEquals("past it the keyboard draws its band itself", 0, glassCut());
@@ -504,7 +507,7 @@ public class ControlBarRideViewTest {
             keyboardDrawnTop() + glassTop + glassCut(), 0.5f);
         assertOneLayerOfGlass("past the hand-off");
         // And back down: the card takes the strip again, the keyboard cut under it.
-        rideTo(KEYBOARD - BAND / 4f);
+        rideTo(KEYBOARD - FOOT - BAND / 4f);
         assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
         assertOneLayerOfGlass("going down through the band");
     }
@@ -641,11 +644,11 @@ public class ControlBarRideViewTest {
             layout.sync();
             settle();
             int footBefore = -1;
-            for (int px = KEYBOARD; px >= KEYBOARD - inset - BAND - 8; px--) {
+            for (int px = KEYBOARD; px >= KEYBOARD - Math.max(inset, FOOT) - BAND - 8; px--) {
                 rideTo(px);
                 settle();
                 KeyboardPeekView card = (KeyboardPeekView) bar.keyboardPeekView();
-                assertEquals(inset + ": the card's foot", inset, card.footPx());
+                assertEquals(inset + ": the card's foot", Math.max(inset, FOOT), card.footPx());
                 assertEquals(inset + ": the card on the screen's edge", H, card.getBottom()
                     + card.getTranslationY(), 0.5f);
                 assertOneLayerOfGlass(inset + " at " + px, true);
@@ -726,7 +729,7 @@ public class ControlBarRideViewTest {
         settle();
         drawStack(0f);
         assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
-        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals(H - REST - MARGIN, barDrawnBottom(), 0.5f);
 
         handleApplies = false;
         layout.keyboardHandleAppliesChanged();
@@ -740,7 +743,7 @@ public class ControlBarRideViewTest {
         runPosted();
         settle();
         assertEquals("the card is back", View.VISIBLE, bar.keyboardPeekView().getVisibility());
-        assertEquals("the band comes back", H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals("the band comes back", H - REST - MARGIN, barDrawnBottom(), 0.5f);
     }
 
     /**
@@ -756,7 +759,7 @@ public class ControlBarRideViewTest {
         drawStack(0f);
         assertTrue(bar.keyboardHandleShown());
         assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
-        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals(H - REST - MARGIN, barDrawnBottom(), 0.5f);
 
         View card = bar.keyboardPeekView();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(0L, 0L,
@@ -832,7 +835,7 @@ public class ControlBarRideViewTest {
         drawStack(0f);
         // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
-        assertEquals("down, at the screen's bottom: the room is not counted", H - BAND - MARGIN,
+        assertEquals("down, at the screen's bottom: the room is not counted", H - REST - MARGIN,
             barDrawnBottom(), 0.5f);
     }
 
@@ -842,7 +845,7 @@ public class ControlBarRideViewTest {
         settle();
         for (float reveal = 0f; reveal <= 1f; reveal += 0.25f) {
             drawStack(reveal);
-            assertEquals("reveal " + reveal, Math.min(H - BAND, keyboardDrawnTop()) - MARGIN, barDrawnBottom(), 0.5f);
+            assertEquals("reveal " + reveal, Math.min(H - REST, keyboardDrawnTop()) - MARGIN, barDrawnBottom(), 0.5f);
         }
     }
 
@@ -886,7 +889,7 @@ public class ControlBarRideViewTest {
         runPosted();
         settle();
 
-        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals(H - REST - MARGIN, barDrawnBottom(), 0.5f);
     }
 
     private final class FakeDesktop implements ControlBar.Desktop {

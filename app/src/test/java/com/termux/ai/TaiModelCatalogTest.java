@@ -77,7 +77,7 @@ public class TaiModelCatalogTest {
         TaiModelCatalog.CatalogEntry e4b = TaiModelCatalog.get(TaiModelRegistry.MODEL_GEMMA_4_E4B_IT);
 
         assertNotNull(e4b);
-        assertEquals("3.7 GB", e4b.sizeEstimate);
+        assertEquals(ModelSize.text(e4b.sizeBytes), e4b.sizeEstimate);
         assertTrue(e4b.sourceCapabilities.contains(TaiModelSpec.CAPABILITY_AUDIO_INPUT));
         assertTrue(e4b.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_AUDIO_INPUT));
         assertTrue(e4b.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_TOOL_USE));

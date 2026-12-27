@@ -66,6 +66,8 @@ public class NotificationsRowTouchTest {
         metrics.scaledDensity = DENSITY;
         metrics.densityDpi = 420;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        // The apps are listed already, so the widget does not read again over the row shown below.
+        com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context).loadBlockingForTest();
         BuiltinWidgetServices services = new BuiltinWidgetServices(context, HOST);
         BuiltinWidgetStyle style = BuiltinWidgetStyle.resolve(context,
             BuiltinWidgetStyle.Numerals.values()[0], false, null);

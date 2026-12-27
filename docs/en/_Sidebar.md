@@ -64,7 +64,7 @@
 - [Nix: beginner's guide](Nix_Getting_Started.md)
 - [Nix package management](Nix_Package_Management.md)
 - [Nix fork differences](Nix_Fork_Differences.md)
-- [VAJ to Nix migration](VAJ_To_Nix_Migration.md)
+- [Moving to the Trmx edition](Moving_To_Trmx.md)
 
 ## Project
 

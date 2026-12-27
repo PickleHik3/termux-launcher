@@ -19,11 +19,12 @@ public final class ExtraKeysMoved {
 
     /**
      * Whether the notice may show now: it is due, on a Home page, after the setup wizard and its
-     * cards, and never beside the Appearance reset card. It is asked on resume, when Home comes
-     * to the front and when the reset card is settled, so a session that begins elsewhere still shows it.
+     * cards, and never beside a card that comes before it ({@code earlierCardDue}). It is asked on
+     * resume, when Home comes to the front and when that card is settled, so a session that begins
+     * elsewhere still shows it.
      */
-    public static boolean mayShowNow(boolean due, boolean onHome, boolean appearanceCardDue,
+    public static boolean mayShowNow(boolean due, boolean onHome, boolean earlierCardDue,
                                      boolean setupFirst, boolean cardSheetShowing) {
-        return due && onHome && !appearanceCardDue && !setupFirst && !cardSheetShowing;
+        return due && onHome && !earlierCardDue && !setupFirst && !cardSheetShowing;
     }
 }

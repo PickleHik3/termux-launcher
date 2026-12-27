@@ -49,6 +49,9 @@ public class ControlBarOverKeyboardTest {
     private static final int MARGIN = 8;
     /** The keyboard pill's band under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
     private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
+    /** The card's height with no navigation under it: its foot's room for the keyboard mark, and the band. */
+    private static final int FOOT = KeyboardHandle.markFootPx(0, 1f);
+    private static final int REST = FOOT + BAND;
 
     private RelativeLayout host;
     private LinearLayout stack;
@@ -256,7 +259,7 @@ public class ControlBarOverKeyboardTest {
             assertEquals("reveal " + reveal + ": nothing posted", 0, posted.size());
             assertEquals("reveal " + reveal + ": nothing laid out", false,
                 bar.view().isLayoutRequested() || host.isLayoutRequested());
-            assertEquals("reveal " + reveal, Math.min(H - BAND, keyboardDrawnTop()) - MARGIN,
+            assertEquals("reveal " + reveal, Math.min(H - REST, keyboardDrawnTop()) - MARGIN,
                 barDrawnBottom(), 0.5f);
         }
     }
@@ -273,7 +276,7 @@ public class ControlBarOverKeyboardTest {
         for (float slide = 0f; slide <= 2 * KEYBOARD; slide += 75f) {
             drawerSlide = slide;
             layout.rideNow();
-            assertEquals("slide " + slide, Math.min(up + slide, H - BAND - MARGIN),
+            assertEquals("slide " + slide, Math.min(up + slide, H - REST - MARGIN),
                 barDrawnBottom(), 0.5f);
         }
         float rest = barDrawnBottom();
@@ -322,7 +325,7 @@ public class ControlBarOverKeyboardTest {
         assertEquals("the top read before the layout is where the bar lands", H - barDrawnTop(),
             read, 0.5f);
         assertEquals(read, layout.drawnTopAbovePx());
-        assertEquals("on the keyboard-down rest", H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals("on the keyboard-down rest", H - REST - MARGIN, barDrawnBottom(), 0.5f);
         assertTrue("the layout landing asks the sheet to follow once at most", barRides <= rides + 1);
     }
 
@@ -371,7 +374,7 @@ public class ControlBarOverKeyboardTest {
 
         // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
-        float rest = H - BAND - MARGIN;
+        float rest = H - REST - MARGIN;
         assertEquals("on the keyboard-down rest", rest, barDrawnBottom(), 0.5f);
         assertEquals("the drawer is told to read the bar's top again", moves + 1, barMoves);
 
@@ -432,7 +435,7 @@ public class ControlBarOverKeyboardTest {
                 float thickness = bar.layoutDp(bar.typing()) * density;
                 assertEquals(at + ": its thickness", thickness, bar.view().getHeight(), 0.5f);
                 float floor = up ? keyboardDrawnTop() : H;
-                assertEquals(at + ": its margin over what is drawn", (home ? floor : Math.min(floor, H - BAND)) - MARGIN,
+                assertEquals(at + ": its margin over what is drawn", (home ? floor : Math.min(floor, H - REST)) - MARGIN,
                     barDrawnBottom(), 0.5f);
             }
         }

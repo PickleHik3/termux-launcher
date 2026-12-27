@@ -169,7 +169,7 @@ public final class TitleLine {
         int gap = StatusPlacement.topBarTopPx(0, 0, density);
         int top = Math.max(gap, com.termux.app.chrome.FullScreenCornerPolicy.cornerClearGapPx(
             docked ? gap : side, docked ? 0f : lineHeightPx / 2f, screenCornerPx));
-        TopBarCamera.Answer answer = TopBarCamera.answer(box, false, side, layerWidth - side, top,
+        TopBarCamera.Answer answer = TopBarCamera.answer(box, side, layerWidth - side, top,
             top + lineHeightPx, Math.round(CAMERA_SIDE_DP * density));
         if (!answer.rises) return cutoutPx;
         return docked ? top : top - gap;

@@ -192,6 +192,25 @@ public final class NotificationsWidgetData {
     public static Snapshot select(@NonNull List<LauncherCtlNotificationEvent> rows, long nowMs,
                                   int limit, @NonNull Set<String> silentKeys,
                                   @NonNull Set<String> replyKeys) {
+        List<Item> every = every(rows, nowMs - WINDOW_MS, limit, silentKeys, replyKeys);
+        Set<String> keys = new HashSet<>();
+        Set<String> packages = new HashSet<>();
+        List<Item> items = new ArrayList<>();
+        for (Item item : every) {
+            if (!keys.add(item.key)) continue;
+            packages.add(item.packageName);
+            items.add(item);
+        }
+        return new Snapshot(items, packages.size(), group(every));
+    }
+
+    /**
+     * Every message in {@code rows} since {@code sinceMs}, newest first, at most {@code limit}: those still
+     * posted, without the system's own and the ones in {@code silentKeys}.
+     */
+    @NonNull
+    public static List<Item> every(@NonNull List<LauncherCtlNotificationEvent> rows, long sinceMs, int limit,
+                                   @NonNull Set<String> silentKeys, @NonNull Set<String> replyKeys) {
         List<LauncherCtlNotificationEvent> sorted = new ArrayList<>(rows.size());
         for (LauncherCtlNotificationEvent row : rows) {
             if (row != null && row.key != null && row.packageName != null && !isSystem(row)
@@ -200,21 +219,13 @@ public final class NotificationsWidgetData {
             }
         }
         sorted.sort((a, b) -> Long.compare(b.messageTime, a.messageTime));
-        long since = nowMs - WINDOW_MS;
-        Set<String> keys = new HashSet<>();
-        Set<String> packages = new HashSet<>();
-        List<Item> items = new ArrayList<>();
         List<Item> every = new ArrayList<>();
         for (LauncherCtlNotificationEvent row : sorted) {
-            if (row.removedTime != 0 || row.messageTime < since) continue;
+            if (row.removedTime != 0 || row.messageTime < sinceMs) continue;
             if (every.size() >= limit) break;
-            Item item = toItem(row, replyKeys.contains(row.key));
-            every.add(item);
-            if (!keys.add(row.key)) continue;
-            packages.add(row.packageName);
-            items.add(item);
+            every.add(toItem(row, replyKeys.contains(row.key)));
         }
-        return new Snapshot(items, packages.size(), group(every));
+        return every;
     }
 
     /** Whether the system posted {@code row} about itself rather than an app about its user. */

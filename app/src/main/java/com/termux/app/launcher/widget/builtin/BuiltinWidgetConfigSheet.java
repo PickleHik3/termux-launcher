@@ -129,6 +129,9 @@ public final class BuiltinWidgetConfigSheet {
                 case ZONES:
                     row = zonesCard(context, field, current, inputs);
                     break;
+                case LIST:
+                    row = listCard(context, field, current, chosen, syncVisibility);
+                    break;
                 default:
                     row = textCard(context, field, current, inputs);
                     break;
@@ -566,6 +569,60 @@ public final class BuiltinWidgetConfigSheet {
         return card;
     }
 
+    /** A card that says what is picked under its title; a tap opens the list. */
+    @NonNull private static View listCard(@NonNull Context context,
+                                          @NonNull BuiltinWidgetView.ConfigField field,
+                                          @NonNull Bundle current,
+                                          @NonNull Map<String, String> picked,
+                                          @NonNull Runnable onChange) {
+        picked.put(field.key, startValue(field, current));
+        LinearLayout card = card(context);
+        Runnable dress = () -> {
+            card.removeAllViews();
+            card.addView(head(context, field.icon, field.label, nameOf(context, field, picked.get(field.key)),
+                glyph(context, R.drawable.ic_clock_sheet_chevron_right,
+                    com.google.android.material.R.attr.colorOnSurfaceVariant)));
+        };
+        dress.run();
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> pick(context, field, picked.get(field.key), value -> {
+            picked.put(field.key, value);
+            dress.run();
+            onChange.run();
+        }));
+        return card;
+    }
+
+    /** What a {@link BuiltinWidgetView.ConfigField.Type#LIST} reads while it holds {@code value}. */
+    @NonNull static CharSequence nameOf(@NonNull Context context, @NonNull BuiltinWidgetView.ConfigField field,
+                                        @Nullable String value) {
+        return field.listing == null ? "" : field.listing.nameOf(context, value == null ? field.fallback : value);
+    }
+
+    /** A dialog of a list's values, {@code now} chosen; {@code picked} hears another one. */
+    static void pick(@NonNull Context context, @NonNull BuiltinWidgetView.ConfigField field, @Nullable String now,
+                     @NonNull java.util.function.Consumer<String> picked) {
+        if (field.listing == null) return;
+        List<BuiltinWidgetView.ConfigField.Option> options = field.listing.options(context);
+        CharSequence[] names = new CharSequence[options.size()];
+        int chosen = -1, fallback = -1;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = options.get(i).label;
+            if (options.get(i).value.equals(now)) chosen = i;
+            if (options.get(i).value.equals(field.fallback)) fallback = i;
+        }
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(field.label)
+            .setSingleChoiceItems(names, chosen >= 0 ? chosen : fallback, (dialog, which) -> {
+                dialog.dismiss();
+                String value = options.get(which).value;
+                if (!value.equals(now)) picked.accept(value);
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
     /**
      * The Clock's "Time zones" card: glyph, title, what is set and a chevron; open at first. Two
      * nested rows (the second and third clock) each open a small dialog for a city or a time zone
@@ -899,6 +956,9 @@ public final class BuiltinWidgetConfigSheet {
             if (BuiltinWidgetView.ConfigField.ON.equals(stored)
                 || BuiltinWidgetView.ConfigField.OFF.equals(stored)) return stored;
             return field.fallbackIn(current);
+        }
+        if (field.type == BuiltinWidgetView.ConfigField.Type.LIST) {
+            return stored == null ? field.fallback : stored;
         }
         for (BuiltinWidgetView.ConfigField.Option option : field.options) {
             if (option.value.equals(stored)) return stored;

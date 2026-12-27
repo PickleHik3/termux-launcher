@@ -14,8 +14,8 @@ name and in the package manager the shell uses. Pick one and keep its add-ons fr
 |---|---|---|
 | Termux (recommended) | `com.termux` | You want the official Termux package repositories. It replaces a standard Termux install (see [Coming from Termux](#coming-from-termux)). |
 | Trmx | `io.trmx.tl` | You want it beside standard Termux with Termux's own packages, on a 64-bit phone. A pre-release edition from 2.0.0-pre.13 on. |
-| Nix | `com.termux.launcher.nix` | You want it beside standard Termux, with packages from Nix. See [Nix: beginner's guide](Nix_Getting_Started.md). |
-| VAJ (demo) | `io.vaj.tl` | You want it beside standard Termux with `pkg`, from a small APT repository that carries few packages. |
+| Nix (retires with 2.0) | `com.termux.launcher.nix` | You already use it. It gets no updates after 2.0: see [Moving to the Trmx edition](Moving_To_Trmx.md). |
+| VAJ (retires with 2.0) | `io.vaj.tl` | You already use it. It gets no updates after 2.0: see [Moving to the Trmx edition](Moving_To_Trmx.md). |
 
 Open the [GitHub releases page](https://github.com/PickleHik3/termux-launcher/releases). The Termux
 edition is tagged `vX.Y.Z`. The others put their name in front: `trmx-vX.Y.Z`, `nix-vX.Y.Z` and `vaj-vX.Y.Z`;

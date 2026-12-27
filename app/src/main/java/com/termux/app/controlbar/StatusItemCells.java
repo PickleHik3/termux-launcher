@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.MediaLook;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +47,8 @@ final class StatusItemCells {
         /** The item's width in dp and its height in lines, which pick its form ({@link DockItemForm}). */
         float widthDp;
         int lines = 1;
+        /** How it looks when it is Now playing. */
+        @NonNull MediaLook media = MediaLook.BUTTONS;
         /** The size the item's line shares, when it draws a glyph-and-number line ({@link ReadingDrawer#fitLines}). */
         @NonNull final GlyphLineFit.Line line = new GlyphLineFit.Line();
         boolean paired;
@@ -81,15 +85,17 @@ final class StatusItemCells {
         cell.window.setEmpty();
         cell.widthDp = 0f;
         cell.lines = 1;
+        cell.media = MediaLook.BUTTONS;
     }
 
-    /** The last cell added stands {@code lines} tall and as wide as it was placed, when it holds {@code block}; {@code density} is px per dp. */
-    void sizeLast(@NonNull DockBlock block, float density, int lines) {
+    /** The last cell added is {@code item}'s, when it holds its block: as wide as it was placed; {@code density} is px per dp. */
+    void sizeLast(@NonNull DockItem item, float density) {
         if (mCount == 0) return;
         Cell cell = mCells.get(mCount - 1);
-        if (cell.block != block) return;
+        if (cell.block != item.block()) return;
+        cell.media = item.media();
         cell.widthDp = density <= 0f ? 0f : cell.rect.width() / density;
-        cell.lines = Math.max(1, lines);
+        cell.lines = Math.max(1, item.height());
     }
 
     /**

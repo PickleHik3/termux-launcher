@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.os.Build;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
@@ -55,6 +56,8 @@ public class SettingsRowDisabledStateTest {
         assertTrue(tint != null);
         assertEquals(0, Color.alpha(tint.getColorForState(DISABLED, Color.BLACK)));
         assertTrue(Color.alpha(tint.getColorForState(ENABLED, 0)) > 0);
+        // An ImageView's default mode, SRC_ATOP, leaves the glyph as drawn (white) under a clear tint.
+        assertEquals(PorterDuff.Mode.SRC_IN, chevron.getImageTintMode());
     }
 
     private static void assertDimmed(ColorStateList colors) {

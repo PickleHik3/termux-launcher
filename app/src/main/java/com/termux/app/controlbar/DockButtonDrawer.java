@@ -470,6 +470,7 @@ final class DockButtonDrawer {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         for (int i = 0; i < pills.size(); i++) {
             RectF pill = pills.get(i);
+            if (pill instanceof DockPlate && ((DockPlate) pill).away) continue;
             // Every group wears the one piece corner on all four corners, wherever it stands.
             float corner = pillShape(pill, plateHeight, mPlate);
             mKit.capsule.draw(canvas, mPlate, corner, mKit.capsuleBacking, mKit.ink,

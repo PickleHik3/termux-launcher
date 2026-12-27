@@ -155,13 +155,15 @@ public final class DockLayoutText {
     private static final char PILL_CLOSE = ')';
     private static final String APP_PREFIX = "app:";
     private static final String ACTION_PREFIX = "action:";
+    /** What stands before the words of a Now playing item's look ({@link MediaLook}). */
+    private static final String MEDIA_PREFIX = DockBlock.MEDIA.id() + ":";
     private static final String FIELD = "field";
     private static final String SHOW_ALWAYS = "always";
     private static final String SHOW_KEYBOARD_DOWN = "keyboard down";
     private static final String SHOW_TYPING = "typing";
     private static final String SHOW_LEFT = "left";
     private static final String SHOW_RIGHT = "right";
-    /** Home's top row, a line of its own: {@code bar.home.top = clock*2 battery}. */
+    /** The top row, a line of its own: {@code bar.home.top = clock*2 battery}, its later lines {@code bar.home.top.line.<n>}. */
     private static final String TOP = ".top";
     /** The action of the Switch text size button, which a saved Text size item becomes. */
     public static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
@@ -249,7 +251,7 @@ public final class DockLayoutText {
                 DockRow row = layout.rows().get(r);
                 if (row.isTop()) {
                     // The top row is no row of the Dock: its own line, and none while it is empty.
-                    if (!row.isEmpty() || row.hasTrim()) out.put(prefix + TOP, formatPage(row.pages().get(0), row.trim(0), 0, defined, names));
+                    if (!row.isEmpty() || row.hasTrim()) formatLines(out, prefix + TOP, row, 0, defined, names);
                     continue;
                 }
                 String rowKey = prefix + ROW + number++;
@@ -403,7 +405,7 @@ public final class DockLayoutText {
     @NonNull
     private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> defined, @Nullable Names names) {
         DockBlock block = item.block();
-        if (block != null) return block.id();
+        if (block != null) return item.media().equals(MediaLook.BUTTONS) ? block.id() : MEDIA_PREFIX + item.media().words();
         DockButton button = item.button();
         if (button.name() != null) return button.name();
         String bare = bareToken(button, defined, names);
@@ -696,7 +698,7 @@ public final class DockLayoutText {
                 int[] lines = {1};
                 List<DockTrim> trims = new ArrayList<>();
                 List<DockItem> top = readPage(prefix + TOP, grid, lines, trims);
-                if (top != null) rows.add(new DockRow(Collections.singletonList(top), trims, DockRow.Show.TOP, false, 1));
+                if (top != null) rows.add(new DockRow(Collections.singletonList(top), trims, DockRow.Show.TOP, false, lines[0]));
             }
             String keyboard = mLines.get(prefix + KEYBOARD);
             if (keyboard != null) mUsed.add(prefix + KEYBOARD);
@@ -1045,6 +1047,14 @@ public final class DockLayoutText {
                 return DockItem.button(DockButton.of(DockAct.action(TEXT_SIZE_ACTION)), at, width).withHeight(height);
             }
             if (block != null) return DockItem.block(block, at, width).withHeight(height);
+            if (lower.startsWith(MEDIA_PREFIX)) {
+                MediaLook look = MediaLook.ofWords(lower.substring(MEDIA_PREFIX.length()));
+                if (look == null) {
+                    problem(key, "\"" + name + "\": media: is followed by title, bars or hide, with a + between two.");
+                    return null;
+                }
+                return DockItem.block(DockBlock.MEDIA, at, width).withHeight(height).withMedia(look);
+            }
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);
             return button == null ? null : DockItem.button(button, at, width).withHeight(height);

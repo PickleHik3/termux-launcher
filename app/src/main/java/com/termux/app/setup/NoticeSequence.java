@@ -2,7 +2,8 @@ package com.termux.app.setup;
 
 /**
  * The order of the launcher's one-time notices on Home: the Appearance reset card first, then the
- * extra-keys notice, and never the notice over edit mode the reset card's Open chose.
+ * Glass nudge, the Trmx edition's card and the extra-keys notice, and never one of the last two over
+ * edit mode the reset card's Open chose.
  * Pure: the activity feeds it what is due and open and does what it answers.
  */
 public final class NoticeSequence {
@@ -12,6 +13,7 @@ public final class NoticeSequence {
         NONE,
         RESET_CARD,
         GLASS_NUDGE,
+        TRMX_EDITION,
         EXTRA_KEYS_NOTICE
     }
 
@@ -19,10 +21,12 @@ public final class NoticeSequence {
     private boolean mEditorSeen;
     private boolean mHeldForDockEditor;
 
-    /** What to show when Home comes to the front: the reset card first, then the nudge, then the notice. */
-    public static Next onHomeArrival(boolean resetCardDue, boolean glassNudgeDue, boolean extraKeysNoticeDue) {
+    /** What to show when Home comes to the front: the first that is due, in the order above. */
+    public static Next onHomeArrival(boolean resetCardDue, boolean glassNudgeDue, boolean trmxEditionDue,
+                                     boolean extraKeysNoticeDue) {
         if (resetCardDue) return Next.RESET_CARD;
         if (glassNudgeDue) return Next.GLASS_NUDGE;
+        if (trmxEditionDue) return Next.TRMX_EDITION;
         return extraKeysNoticeDue ? Next.EXTRA_KEYS_NOTICE : Next.NONE;
     }
 

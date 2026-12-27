@@ -11,10 +11,11 @@ public class NoticeSequenceTest {
 
     @Test
     public void homeArrivalWithEveryNoticeDue() {
-        assertEquals(NoticeSequence.Next.RESET_CARD, NoticeSequence.onHomeArrival(true, true, true));
-        assertEquals(NoticeSequence.Next.GLASS_NUDGE, NoticeSequence.onHomeArrival(false, true, true));
-        assertEquals(NoticeSequence.Next.EXTRA_KEYS_NOTICE, NoticeSequence.onHomeArrival(false, false, true));
-        assertEquals(NoticeSequence.Next.NONE, NoticeSequence.onHomeArrival(false, false, false));
+        assertEquals(NoticeSequence.Next.RESET_CARD, NoticeSequence.onHomeArrival(true, true, true, true));
+        assertEquals(NoticeSequence.Next.GLASS_NUDGE, NoticeSequence.onHomeArrival(false, true, true, true));
+        assertEquals(NoticeSequence.Next.TRMX_EDITION, NoticeSequence.onHomeArrival(false, false, true, true));
+        assertEquals(NoticeSequence.Next.EXTRA_KEYS_NOTICE, NoticeSequence.onHomeArrival(false, false, false, true));
+        assertEquals(NoticeSequence.Next.NONE, NoticeSequence.onHomeArrival(false, false, false, false));
     }
 
     @Test
