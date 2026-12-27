@@ -170,7 +170,7 @@ public final class AssistantModelStatus {
 
         /**
          * The Assistant's remote model when its request goes there (a remote pick, or Automatic with
-         * "Prefer remote"), or is set to it but not set up; null when it runs on the phone. Same rule
+         * online going first), or is set to it but not set up; null when it runs on the phone. Same rule
          * as a Feature request.
          */
         @Nullable
@@ -378,7 +378,7 @@ public final class AssistantModelStatus {
 
     // ----------------------------------------------------------------------------------- actions
 
-    /** Makes this the launcher's default assistant model, the pick the Model centre and the API use. */
+    /** Makes this the launcher's default assistant model, the pick the Assistant row and the API use. */
     public void setDefaultAssistantModel(@NonNull String modelId, @Nullable Callback callback) {
         run(() -> actions.setDefaultAssistantModel(modelId), callback);
     }

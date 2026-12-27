@@ -10,7 +10,7 @@ Now playing. See [The Dock](Dock.md):
   shows.
 - [Where you are](Dock.md#where-you-are): the Workspace numbers and window marks that replaced the
   session number and window chips.
-- [The top row](Dock.md#the-top-row): a Dock row standing at the top of the screen.
+- [The top row](Dock.md#the-top-row): up to three Dock rows standing at the top of the screen.
 
 The weather uses Open-Meteo. With no place picked it uses the phone's location; tap the Weather
 widget to pick a place instead, and then no location permission is needed. Now playing and the

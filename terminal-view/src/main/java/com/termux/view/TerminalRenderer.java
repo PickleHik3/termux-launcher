@@ -359,6 +359,10 @@ public final class TerminalRenderer {
      */
     private boolean mCursorSuppressed;
 
+    /** The animation the cursor is in, and which of its pictures stands now; null for the plain cursor. */
+    @Nullable private CursorAnimation mCursorAnimation;
+    private int mCursorPicture;
+
     /**
      * Which visible rows changed since the last frame. Retained across frames, so a renderer starts
      * with everything dirty and stays that way until it has drawn once.
@@ -1143,6 +1147,14 @@ public final class TerminalRenderer {
         out.lastRow = true;
     }
 
+    /** The cursor's shape for this frame: the emulator's, or where the animation is drawn its picture. */
+    int cursorShapeNow(TerminalEmulator emulator) {
+        final int shape = emulator.getCursorStyle();
+        return mCursorAnimation != null && !mCursorSuppressed && emulator.shouldCursorBeVisible()
+            && mCursorAnimation.drawsAt(emulator)
+            ? mCursorAnimation.shapeAt(shape, mCursorPicture) : shape;
+    }
+
     private void renderRows(TerminalEmulator mEmulator, Canvas canvas, int topRow, int selectionY1, int selectionY2, int selectionX1, int selectionX2, boolean transparentBackground, int transparentOverlayColor, float horizontalOffset, int extraRows) {
         final boolean boldWithBright = mEmulator.isBoldWithBright();
         final boolean reverseVideo = mEmulator.isReverseVideo();
@@ -1153,7 +1165,7 @@ public final class TerminalRenderer {
         final boolean cursorVisible = mEmulator.shouldCursorBeVisible() && !mCursorSuppressed;
         final TerminalContent screen = mEmulator.getContent();
         final int[] palette = mEmulator.mColors.mCurrentColors;
-        final int cursorShape = mEmulator.getCursorStyle();
+        final int cursorShape = cursorShapeNow(mEmulator);
         mEmulator.setCellSize((int) mFontWidth, (int) mFontLineSpacing);
         Trace.beginSection("Terminal.urls");
         mUrlUnderlines.prepare(screen, topRow, endRow, columns, mEmulator.mRows, mUrlUnderlineColor != 0);
@@ -1669,7 +1681,7 @@ public final class TerminalRenderer {
                     }
                     if (cursorX == column && cursorVisible)
                         drawPlaceholderCursor(canvas, column, heightOffset, horizontalOffset,
-                            cursorShape, palette[TextStyle.COLOR_INDEX_CURSOR]);
+                            cursorShape, palette);
                 }
                 column++;
                 currentCharIndex = clusterEnd;
@@ -2316,7 +2328,7 @@ public final class TerminalRenderer {
                 // Kitty specifies that the cursor is drawn over the image, so it belongs here.
                 if (cursorX == column && cursorVisible)
                     drawPlaceholderCursor(canvas, column, heightOffset, horizontalOffset,
-                        cursorShape, palette[TextStyle.COLOR_INDEX_CURSOR]);
+                        cursorShape, palette);
                 column++;
                 currentCharIndex = clusterEnd;
                 continue;
@@ -2430,10 +2442,15 @@ public final class TerminalRenderer {
     /** Kitty specifies that the cursor is drawn over placeholder images. */
     private void drawPlaceholderCursor(Canvas canvas, int column, float bottom,
                                        float horizontalOffset, int cursorShape,
-                                       int cursorColor) {
+                                       int[] palette) {
+        final int cursorColor = palette[TextStyle.COLOR_INDEX_CURSOR];
         float left = horizontalOffset + column * mFontWidth;
         float right = left + mFontWidth;
         float top = bottom - mFontLineSpacing;
+        if (CursorAnimation.isPicture(cursorShape)) {
+            CursorAnimation.draw(canvas, cursorShape, left, top, right, bottom, palette, cursorColor, mTextPaint);
+            return;
+        }
         if (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE)
             top = bottom - mFontLineSpacing / 4f;
         else if (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR)
@@ -2958,7 +2975,9 @@ public final class TerminalRenderer {
             final float width = TextBlockGeometry.width(mFontWidth, shapeColumns);
             final float barWidth = overBlock ? mFontWidth / 4f : width / 4f;
             final float[] rect = mBlockCursorRect;
-            if (TextBlockGeometry.cursorRect(cursorShape, left, width, barWidth, top, y,
+            if (CursorAnimation.isPicture(cursorShape)) {
+                CursorAnimation.draw(canvas, cursorShape, left, top, left + width, y, palette, cursorColor, mTextPaint);
+            } else if (TextBlockGeometry.cursorRect(cursorShape, left, width, barWidth, top, y,
                 mFontLineSpacing, cursorLastRow, rect)) {
                 mTextPaint.setColor(cursorColor);
                 canvas.drawRect(rect[0], rect[1], rect[2], rect[3], mTextPaint);
@@ -3779,6 +3798,19 @@ public final class TerminalRenderer {
     public boolean setCursorSuppressed(boolean suppressed) {
         if (mCursorSuppressed == suppressed) return false;
         mCursorSuppressed = suppressed;
+        return true;
+    }
+
+    /**
+     * Draws the cursor as {@code picture} of {@code animation} from the next frame on; null for the
+     * plain cursor.
+     *
+     * @return true when that is not what the last frame drew, so the caller can skip a needless invalidate
+     */
+    boolean setCursorPicture(@Nullable CursorAnimation animation, int picture) {
+        if (mCursorAnimation == animation && (animation == null || mCursorPicture == picture)) return false;
+        mCursorAnimation = animation;
+        mCursorPicture = picture;
         return true;
     }
 

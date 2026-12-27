@@ -55,7 +55,7 @@ From top to bottom:
 - **Android's status bar** keeps the clock and notifications. The launcher no longer draws a
   status bar of its own: CPU, battery, weather, the clock and the rest are items you place in the
   Dock.
-- **The top row** (optional): one row of the Dock standing at the top of the screen. See
+- **The top row** (optional): up to three rows of the Dock standing at the top of the screen. See
   [The Dock](Dock.md#the-top-row).
 - **The page**: a Home page, or the window you are on.
 - **The Dock**: one bar at the bottom of every place, riding on the keyboard when it is up. It
@@ -135,8 +135,8 @@ Overview. Then tap the thing you want to change and its card rises from the bott
 <!-- asked: how do I bring up the keyboard | the keyboard will not appear when I tap terminal | hide keyboard -->
 
 Tap a terminal to bring the keyboard up. The keyboard has a short handle at its top: swipe it down,
-or tap it, to put the keyboard away. On a Workspace with the keyboard down, its top edge peeks from
-the bottom of the screen; tap it or pull it up to bring the keyboard back.
+or tap it, to put the keyboard away. On a Workspace with the keyboard down, a small keyboard mark
+stands at the bottom of the screen; tap it to bring the keyboard back.
 
 **Settings → Keyboard & input → Keyboard** chooses **Trmx's** (the default), **Your phone's** or
 **None**. Swipe up on Enter to dictate; see [Dictation](Voice_Input.md). Everything else about
@@ -152,7 +152,7 @@ None of these are needed for the launcher and terminal:
   font picker is **Settings → Workspace → Terminal fonts**; see [Terminal fonts](Terminal_Fonts.md).
 - **Shizuku** or root: optional privileged access, used for example by double-tap to lock. See
   [Permissions and Shizuku](Shizuku.md).
-- **On-device AI**: local models under **Settings → AI features → On-device AI**. See
+- **AI features**: online and local models under **Settings → AI features**. See
   [On-device AI](On_Device_AI.md).
 - **Shell setup:** run `setup-launcher` at the first prompt. It installs the flake template and
   switches; `setup-toolkits` then chooses which toolkits are installed. See
@@ -169,6 +169,6 @@ A few hint cards on Home each teach one gesture (hold a Dock button to see what 
 marks, touch and hold an empty area of Home for edit mode) and leave once you have done it. **Settings → System →
 Tips** brings them back.
 
-**Settings → System → About & help** has **Help** for where you are, **Getting around** (short
-demos of moving about), **Guide** (a page of pictures and short clips, in your browser), **Ask on
+**Settings → System → About & help** has **Help** for where you are, **Getting around** (guided
+practice, and how to move about), **Guide** (a page of pictures and short clips, in your browser), **Ask on
 Discord** and **Send feedback**. See [Troubleshooting](Launcher_Troubleshooting.md) before reporting a bug.

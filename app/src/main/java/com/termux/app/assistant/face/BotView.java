@@ -7,101 +7,78 @@ package com.termux.app.assistant.face;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
 import android.view.View;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
 /**
- * Draws a {@link BotDirector}'s coverage as dots on the 36 x 30 grid: lit dots (coverage above
- * 0.06) are circles in the accent, radius {@code 0.42 cell * (0.72 + 0.42 lit)}, alpha from
- * coverage and glow, each over its glow; every other dot is one point of a single
- * {@code drawPoints} in the faint off colour, radius {@code 0.21 cell}.
+ * The dots of the sheet that make the face ({@link DotSheet#face}), drawn from a
+ * {@link BotDirector}'s coverage: a lit dot is larger and in the accent, over a soft glow. Behind them
+ * the head: its dots are a little larger and brighter than the sheet's and take some of the accent,
+ * fading into the sheet at its rim. The dots stand still in their rows; only the light moves.
  *
- * <p>The glow is Kindalive's per-dot canvas shadow (face3d.js:249-251): the dot blurred by a
- * gaussian of sigma {@link #GLOW_SIGMA} cells times the coverage, at the dot's alpha. It is what
- * fuses a feature's dots into one soft lit shape; without it a feature reads as a perforated
- * cluster. Drawn as one radial-gradient circle per lit dot from {@link #GLOW_PROFILE} (the blurred
- * dot's radial profile, scaled by coverage), so there is no blur layer and no bitmap.
- * {@link #onDraw} allocates nothing and the view redraws only when the director delivers a frame.
- * The caller sets the pitch with {@link #setCellDp} (from {@link BotBand}), which lays out only
- * when it changed.
+ * <p>It covers the page down to just under the face and redraws alone, and only when the director delivers a frame or the sheet
+ * moves. Lit dots and the head's are each drawn by strength in {@link #STEPS} runs of points;
+ * {@link #onDraw} allocates nothing.
  */
-public final class BotView extends View implements BotDirector.Sink {
+final class BotView extends View implements BotDirector.Sink {
 
     static final float LIT_MIN = 0.06f;
-    private static final float LIT_RADIUS = 0.42f;
-    private static final float UNLIT_RADIUS = 0.21f;
-    /**
-     * The glow's sigma in cells per unit of coverage: Kindalive's {@code shadowBlur} is 7 css px
-     * times coverage (sigma half that) on its README stage's 8.4 css px pitch.
-     */
-    static final float GLOW_SIGMA = 0.42f;
-    /** The glow circle reaches the dot's radius plus this many sigmas, where the profile is 0. */
-    static final float GLOW_REACH_SIGMAS = 3f;
-    private static final float[] GLOW_STOPS = {0f, .1f, .2f, .3f, .4f, .5f, .6f, .7f, .8f, 1f};
-    /**
-     * The shadow's alpha at {@link #GLOW_STOPS} of the glow radius for coverage 0.625: a disc of
-     * radius {@code 0.42 (0.72 + 0.42 lit)} blurred by a gaussian of sigma {@code GLOW_SIGMA lit},
-     * sampled numerically. One profile serves every coverage; the circle's radius and the dot's
-     * alpha follow coverage, so at any distance from the centre the halo only brightens as
-     * coverage rises (no band edges to flicker across during a blink or mouth motion).
-     */
-    static final float[] GLOW_PROFILE =
-        {0.7094f, 0.6726f, 0.5711f, 0.4298f, 0.2829f, 0.1607f, 0.0778f, 0.0318f, 0.0108f, 0f};
+    static final int STEPS = 8;
+    /** A dot less than this much of the head is the sheet's; how bright the sheet is about there. */
+    private static final float HEAD_MIN = 0.02f, SHEET_HERE = 1.5f;
+    /** A lit dot's radius in cells, from faint to full, and its glow's as a multiple of it. */
+    static final float LIT_RADIUS = 0.42f;
+    static final float GLOW_RADIUS = 2.1f;
+    static final float GLOW_ALPHA = 0.16f;
 
-    private final Paint litPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint unlitPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int[] glowColors = new int[GLOW_STOPS.length];
-    private int glowRgb = -1;
-    private final float[] unlit = new float[2 * BotRaster.CELLS];
-    private final float density;
-    private float cellPx;
-    private int accentAlpha = 255;
-    private float[] coverage;
-    private float glow = 0.55f;
-    private BotDirector director;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final DotSheetView sheet;
+    private final float[] points = new float[2 * BotRaster.CELLS];
+    /** The dots of the head in {@link #STEPS} steps, then the lit ones: where each step ends in {@link #points}. */
+    private final int[] stepEnd = new int[2 * STEPS];
+    /** Each dot's step, -1 for one like the sheet's. */
+    private final byte[] stepOf = new byte[BotRaster.CELLS];
+    @Nullable private float[] coverage, head;
+    /** Where the small face's head has turned after its eyes, cells. */
+    private float headX, headY;
+    /** 1 with the face lit, 0 with its dots like any other's. */
+    private float light = 1f;
+    /** The same for a place with no room for a face ({@link DotSheetView#standAt}). */
+    private float shade = 1f;
+    private int accent = 0xFF8FD3FF;
+    @Nullable private BotDirector director;
 
-    public BotView(Context context) {
+    BotView(@NonNull Context context, @NonNull DotSheetView sheet) {
         super(context);
-        density = context.getResources().getDisplayMetrics().density;
-        unlitPaint.setStrokeCap(Paint.Cap.ROUND);
-        setColors(0x14FFFFFF, 0xFF8FD3FF);
+        this.sheet = sheet;
+        paint.setStrokeCap(Paint.Cap.ROUND);
     }
 
-    /** Off and accent colours (ARGB) from the page's palette: onSurface at 8%, and primary. */
-    public void setColors(int off, int accent) {
-        unlitPaint.setColor(off);
-        litPaint.setColor(accent | 0xFF000000);
-        accentAlpha = Color.alpha(accent);
-        setGlowColor(accent & 0x00FFFFFF);
+    void setAccent(int color) {
+        accent = color;
         invalidate();
     }
 
-    /** The unit-radius gradient in the accent; rebuilt only when it changes. */
-    private void setGlowColor(int rgb) {
-        if (rgb == glowRgb) return;
-        glowRgb = rgb;
-        for (int i = 0; i < glowColors.length; i++) {
-            glowColors[i] = ((int) (GLOW_PROFILE[i] * 255f + 0.5f) << 24) | rgb;
-        }
-        glowPaint.setShader(new RadialGradient(0f, 0f, 1f, glowColors, GLOW_STOPS,
-                Shader.TileMode.CLAMP));
-    }
+    float light() { return light; }
 
-    /** The dot pitch in dp; a layout is requested only when it differs from the last one. */
-    public void setCellDp(float cellDp) {
-        float px = cellDp * density;
-        if (px == cellPx) return;
-        cellPx = px;
-        requestLayout();
+    void setLight(float l) {
+        light = l;
         invalidate();
     }
 
-    /** Takes frames from {@code d}; null unbinds. */
-    public void bind(BotDirector d) {
+    @androidx.annotation.VisibleForTesting
+    float shade() { return shade; }
+
+    void setShade(float s) {
+        if (shade == s) return;
+        shade = s;
+        invalidate();
+    }
+
+    void bind(@Nullable BotDirector d) {
         if (director == d) return;
         if (director != null) director.setSink(null);
         director = d;
@@ -109,64 +86,127 @@ public final class BotView extends View implements BotDirector.Sink {
     }
 
     @Override
-    public void onBotFrame(float[] cov, float intensity) {
-        coverage = cov;
-        glow = 0.55f + 0.6f * intensity;
-        invalidate();
+    public void onBotFrame(@NonNull float[] lit, @NonNull float[] round) {
+        coverage = lit;
+        head = round;
+        if (shade > 0f) invalidate();
     }
 
     @Override
-    protected void onMeasure(int widthSpec, int heightSpec) {
-        int w = (int) Math.ceil(BotRaster.COLS * cellPx);
-        int h = (int) Math.ceil(BotRaster.ROWS * cellPx);
-        setMeasuredDimension(resolveSize(w, widthSpec), resolveSize(h, heightSpec));
+    public void onBotHead(float x, float y) {
+        headX = x;
+        headY = y;
     }
 
     @Override
-    protected void onDraw(Canvas canvas) {
-        float cell = cellPx;
-        if (cell <= 0f) return;
-        float[] cov = coverage;
-        float x0 = (getWidth() - BotRaster.COLS * cell) / 2f + cell / 2f;
-        float y0 = (getHeight() - BotRaster.ROWS * cell) / 2f + cell / 2f;
-        float[] pts = unlit;
+    protected void onDraw(@NonNull Canvas canvas) {
+        DotSheet.Dots dots = sheet.faceDots();
+        DotSheet.Place at = sheet.place();
+        if (dots == null || !sheet.hasFace()) return;
+        DotWater water = sheet.water();
+        if (water != null) {
+            drawInWater(canvas, dots, water);
+            return;
+        }
+        java.util.Arrays.fill(stepEnd, 0);
+        for (int c = 0; c < BotRaster.CELLS; c++) {
+            float v = of(coverage, c), h = of(head, c);
+            int step = v > LIT_MIN ? STEPS + step(v) : h > HEAD_MIN ? step(h) : -1;
+            stepOf[c] = (byte) step;
+            if (step >= 0) stepEnd[step]++;
+        }
+        sheet.drawPlain(canvas, dots, stepOf);
         int n = 0;
-        for (int row = 0; row < BotRaster.ROWS; row++) {
-            float cy = y0 + row * cell;
-            for (int col = 0; col < BotRaster.COLS; col++) {
-                float lit = cov == null ? 0f : cov[row * BotRaster.COLS + col];
-                if (lit > LIT_MIN) continue;
-                pts[n++] = x0 + col * cell;
-                pts[n++] = cy;
+        for (int s = 0; s < stepEnd.length; s++) {
+            int size = stepEnd[s];
+            stepEnd[s] = n;
+            n += size;
+        }
+        for (int c = 0; c < BotRaster.CELLS; c++) {
+            if (stepOf[c] < 0) continue;
+            int k = stepEnd[stepOf[c]]++;
+            points[2 * k] = dots.x(c, at);
+            points[2 * k + 1] = dots.y(c, at);
+        }
+        drawHead(canvas, at.cell);
+        drawLit(canvas, at.cell, true);
+        drawLit(canvas, at.cell, false);
+    }
+
+    /** A cell of one of the director's arrays as bright as the face is now. */
+    private float of(@Nullable float[] cells, int c) {
+        return cells == null ? 0f : cells[c] * light * shade;
+    }
+
+    private static int step(float v) {
+        return Math.min(STEPS - 1, (int) (v * STEPS));
+    }
+
+    /** The dots that go with the face, wherever the water has them: large on the sheet, small in the window's corner. */
+    private void drawInWater(Canvas canvas, DotSheet.Dots dots, DotWater water) {
+        DotBatch out = sheet.batch();
+        out.start(2 * BotRaster.CELLS);
+        float between = sheet.between(), density = getResources().getDisplayMetrics().density;
+        float home = sheet.place().cell, away = sheet.smallPlace().cell, still = away / (2.55f * density);
+        boolean moving = water.moving();
+        for (int c = 0; c < BotRaster.CELLS; c++) {
+            if (!water.goes[c]) continue;
+            float look = Math.max(0f, Math.min(1f, DotSheetView.mix(water.wasLook[c], water.look[c], between)));
+            float x = DotSheetView.mix(water.wasX[c], water.x[c], between);
+            float y = DotSheetView.mix(water.wasY[c], water.y[c], between);
+            float cell = DotSheetView.mix(home, away, look), fast = moving ? water.speed(c) : 0f;
+            // The small head turns a little after the eyes, and leans with the turn.
+            float turn = headX * .011f * look;
+            float rx = dots.gx[c] * cell, ry = dots.gy[c] * cell;
+            x += headX * .9f * look * density * still - ry * turn;
+            y += headY * 1.1f * look * density * still + rx * turn;
+            float v = of(coverage, c), h = of(head, c);
+            if (v > LIT_MIN) {
+                v = (step(v) + .5f) / STEPS;
+                float radius = LIT_RADIUS * cell * (0.72f + 0.42f * v) * (1f + .32f * look);
+                out.add(x, y, GLOW_RADIUS * radius, GLOW_ALPHA * v * (1f - .6f * fast), true);
+                out.add(x, y, radius, (0.3f + 0.7f * v) * (1f - .3f * fast), true);
+            } else {
+                float alpha = DotSheetView.mix(sheet.restAlpha(dots, c), DotSheetView.smallAlpha(dots.gx[c], dots.gy[c]) * shade * light, look);
+                float radius = DotSheetView.mix(sheet.restRadius(dots, c), .62f * density * still, look);
+                DotSheetView.addUnlit(out, x, y, DotSheetView.mix(radius, DotSheetView.headRadius(cell), h),
+                    DotSheetView.mix(alpha, DotSheetView.headAlpha(sheet.offColor()), h) + .1f * fast, h);
             }
         }
-        float strokeW = 2f * UNLIT_RADIUS * cell;
-        if (unlitPaint.getStrokeWidth() != strokeW) unlitPaint.setStrokeWidth(strokeW);
-        canvas.drawPoints(pts, 0, n, unlitPaint);
-        if (cov == null) return;
-        float r = LIT_RADIUS * cell;
-        float reach = GLOW_REACH_SIGMAS * GLOW_SIGMA * cell;
-        for (int row = 0; row < BotRaster.ROWS; row++) {
-            float cy = y0 + row * cell;
-            for (int col = 0; col < BotRaster.COLS; col++) {
-                float lit = cov[row * BotRaster.COLS + col];
-                if (!(lit > LIT_MIN)) continue;
-                lit = Math.min(1f, lit);
-                float a = 0.22f + 0.78f * lit * glow;
-                int alpha = (int) (Math.min(1f, a) * accentAlpha + 0.5f);
-                float cx = x0 + col * cell;
-                float dot = r * (0.72f + 0.42f * lit);
-                float halo = dot + reach * lit;
-                Paint gp = glowPaint;
-                gp.setAlpha(alpha);
-                int saved = canvas.save();
-                canvas.translate(cx, cy);
-                canvas.scale(halo, halo);
-                canvas.drawCircle(0f, 0f, 1f, gp);
-                canvas.restoreToCount(saved);
-                litPaint.setAlpha(alpha);
-                canvas.drawCircle(cx, cy, dot, litPaint);
+        out.draw(canvas, sheet.offColor(), accent);
+    }
+
+    /** The head's dots, each step between the sheet's own look and that of the head's middle. */
+    private void drawHead(Canvas canvas, float cell) {
+        int off = sheet.offColor(), from = 0;
+        float plain = sheet.nearRadius(), alpha = (off >>> 24) / 255f * SHEET_HERE;
+        for (int s = 0; s < STEPS; s++) {
+            int end = stepEnd[s];
+            if (end > from) {
+                float h = (s + .5f) / STEPS;
+                paint.setColor(androidx.core.graphics.ColorUtils.blendARGB(off | 0xFF000000, accent | 0xFF000000, DotSheetView.headTint(h)));
+                paint.setAlpha(Math.round(255f * DotSheetView.mix(alpha, DotSheetView.headAlpha(off), h)));
+                paint.setStrokeWidth(2f * DotSheetView.mix(plain, DotSheetView.headRadius(cell), h));
+                canvas.drawPoints(points, 2 * from, 2 * (end - from), paint);
             }
+            from = end;
+        }
+    }
+
+    /** Every lit dot's glow, or every lit dot; a step starts where the one before ends. */
+    private void drawLit(Canvas canvas, float cell, boolean glow) {
+        int from = stepEnd[STEPS - 1];
+        for (int s = 0; s < STEPS; s++) {
+            int end = stepEnd[STEPS + s];
+            if (end > from) {
+                float v = (s + .5f) / STEPS;
+                float radius = LIT_RADIUS * cell * (0.72f + 0.42f * v) * (glow ? GLOW_RADIUS : 1f);
+                paint.setColor(accent);
+                paint.setAlpha(Math.round(255f * (glow ? GLOW_ALPHA * v : 0.3f + 0.7f * v)));
+                paint.setStrokeWidth(2f * radius);
+                canvas.drawPoints(points, 2 * from, 2 * (end - from), paint);
+            }
+            from = end;
         }
     }
 }

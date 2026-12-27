@@ -624,7 +624,6 @@
     <string name="settings_keypress_sound_title">Sonido de teclas</string>
     <string name="settings_key_popup_title">Vista previa de teclas</string>
     <string name="settings_connected_services_header">Servicios conectados</string>
-    <string name="settings_tai_service_title">IA en el dispositivo</string>
     <string name="settings_shizuku_service_title">Shizuku</string>
     <string name="settings_termux_api_service_title">Termux:API</string>
     <string name="settings_service_connect_manage_summary">Conecta o gestiona el acceso privilegiado.</string>
@@ -813,8 +812,15 @@
     <string name="app_drawer_category_unfinished_body">La ordenación se detuvo antes de terminar.</string>
     <string name="app_drawer_category_unfinished_dismiss">Descartar</string>
     <string name="app_drawer_category_ai_title">¿Añadir una categoría IA?</string>
-    <string name="app_drawer_category_ai_add">Añadir</string>
-    <string name="app_drawer_category_ai_decline">No, gracias</string>
+    <string name="app_drawer_category_offer_add">Añadir</string>
+    <string name="app_drawer_category_offer_decline">No, gracias</string>
+    <string name="app_drawer_category_add_title">¿Añadir %1$s?</string>
+    <string name="app_drawer_category_add_two_title">¿Añadir %1$s y %2$s?</string>
+    <plurals name="app_drawer_category_new_notice">
+        <item quantity="one">%1$d app encaja en una categoría nueva</item>
+        <item quantity="many">%1$d apps encajan en categorías nuevas</item>
+        <item quantity="other">%1$d apps encajan en categorías nuevas</item>
+    </plurals>
     <string name="app_drawer_category_suggest_notice">Consigue categorías que encajen con tus apps</string>
     <string name="app_drawer_category_suggest_notice_hint">Toca para ver sugerencias</string>
     <string name="app_drawer_category_suggest_title">Sugerir categorías</string>
@@ -861,7 +867,7 @@
     <string name="settings_app_drawer_category_sort_cancelled">Detenido tras %1$d apps</string>
     <string name="settings_app_drawer_category_sort_stopped">Detenido tras %1$d apps. %2$s</string>
     <string name="settings_app_drawer_category_sort_stalled">La ordenación se detuvo: el modelo dejó de responder. %1$d apps ordenadas.</string>
-    <string name="settings_app_drawer_category_sort_remote_failed">El modelo remoto no respondió.</string>
+    <string name="settings_app_drawer_category_sort_remote_failed">El modelo en línea no respondió.</string>
     <string name="settings_app_drawer_category_sort_done">%1$d apps ordenadas en %2$d categorías</string>
     <string name="settings_app_drawer_category_sort_failed">No se pudo ordenar: %1$s</string>
     <string name="folder_capacity_reached">La carpeta está llena</string>
@@ -872,6 +878,8 @@
     <string name="app_drawer_category_productivity">Trabajo y estudios</string>
     <string name="app_drawer_category_ai">IA</string>
     <string name="app_drawer_category_utilities">Utilidades</string>
+    <string name="app_drawer_category_devices_home">Dispositivos y hogar</string>
+    <string name="app_drawer_category_personalisation">Personalización</string>
     <string name="app_drawer_category_games">Juegos</string>
     <string name="app_drawer_category_entertainment">Multimedia y ocio</string>
     <string name="app_drawer_category_shopping_food">Compras y comida</string>
@@ -992,6 +1000,7 @@
     <string name="title_share_selected_text_with">Enviar el texto seleccionado a:</string>
     <string name="action_reset_terminal">Restablecer</string>
     <string name="msg_terminal_reset">Terminal restablecida</string>
+    <string name="terminal_shell_never_started">Este shell no pudo iniciarse - pulsa Intro para abrir Bash</string>
     <string name="msg_shell_killed_by_signal">%1$s fue terminado (señal %2$d). Intro lo cierra.</string>
     <string name="msg_shell_killed_shell">Una shell</string>
     <string name="msg_shell_killed_phantom_hint">¿El límite de procesos de Android? Opciones para desarrolladores → Inhabilitar restricciones de procesos secundarios</string>
@@ -1117,6 +1126,7 @@
     <string name="notice_program_done">%1$s ha terminado</string>
     <string name="notice_program_error">%1$s se detuvo con un error</string>
     <string name="notice_keyboard_turned_off">Teclado desactivado. La tecla del teclado lo vuelve a activar.</string>
+    <string name="notice_keyboard_turned_off_mark">Teclado desactivado. Toca el símbolo del teclado para recuperarlo.</string>
     <string name="notice_keyboard_turned_on">Teclado activado</string>
     <string name="shell_notification_channel">Mensajes de programas</string>
     <string name="shell_notification_channel_description">Mensajes que te envía un programa de la terminal.</string>
@@ -1373,12 +1383,7 @@
     <string name="termux_in_app_keyboard_font_reset">Usar la predeterminada del sistema</string>
     <string name="termux_in_app_keyboard_font_error">No se pudo leer ese archivo como fuente.</string>
     <string name="termux_privileged_access_preferences_title">Shizuku y root</string>
-    <string name="termux_ai_preferences_title">IA en el dispositivo</string>
-    <string name="termux_ai_zone_runtime_title">Motor</string>
-    <string name="termux_ai_zone_models_title">Modelos y voz</string>
     <string name="termux_ai_zone_advanced_title">Avanzado</string>
-    <string name="termux_ai_runtime_status_title">Estado del motor</string>
-    <string name="termux_ai_runtime_status_summary">No hay nada cargado. Los modelos se cargan cuando una función los necesita.</string>
     <string name="termux_ai_runtime_logs_title">Registros</string>
     <string name="termux_ai_runtime_logs_copied">Registros del motor copiados</string>
     <string name="termux_ai_catalog_backend_all">Todos</string>
@@ -1386,13 +1391,10 @@
     <string name="termux_ai_catalog_filter_usable">Utilizables</string>
     <string name="termux_ai_model_primary_action_desc">Botón de acción del modelo</string>
     <string name="termux_ai_huggingface_token_title">Token de Hugging Face</string>
-    <string name="termux_ai_huggingface_token_summary">Opcional. Se guarda en los ajustes privados de la app y solo se usa para descargas de Hugging Face que requieren autenticación.</string>
-    <string name="termux_ai_huggingface_token_set_summary">Token guardado. Se enviará como token Bearer solo a direcciones de descarga de Hugging Face.</string>
     <string name="termux_ai_huggingface_token_dialog_message">Pega un token de acceso de Hugging Face después de iniciar sesión y aceptar las condiciones del modelo. La app solo lo envía a direcciones de descarga de Hugging Face.</string>
     <string name="termux_ai_huggingface_token_gated_hint">¿Modelo restringido? El token no basta: abre la página del modelo en huggingface.co y acepta sus condiciones (toca “Acknowledge access”) antes de reintentar la descarga.</string>
     <string name="termux_ai_huggingface_token_permissions_hint">Permiso mínimo del token: basta un token clásico “Read” o uno detallado con “Contents: Read” en el repositorio.</string>
     <string name="termux_ai_huggingface_token_get_action">Obtener token</string>
-    <string name="termux_ai_huggingface_token_saved">Token de Hugging Face guardado</string>
     <string name="termux_ai_import_link_next">Siguiente</string>
     <string name="termux_ai_import_link_invalid">Pega el enlace a la página de un modelo, como huggingface.co/google/gemma-3-1b-it.</string>
     <string name="termux_ai_import_checking_link">Comprobando el enlace…</string>
@@ -1462,12 +1464,12 @@
     <string name="termux_ai_import_progress_starting">Empezando…</string>
     <string name="termux_ai_import_cancelled">Cancelado. No se añadió nada.</string>
     <string name="termux_ai_import_ready_title">%1$s está listo</string>
-    <string name="termux_ai_import_ready_message">Pruébalo para ver cómo responde o úsalo como modelo predeterminado del chat.</string>
+    <string name="termux_ai_import_ready_message">Pruébalo para ver cómo responde o úsalo para el Asistente.</string>
     <string name="termux_ai_import_ready_embedding_message">Este modelo convierte texto en números para buscar. Se usa automáticamente; no se puede chatear con él.</string>
     <string name="termux_ai_import_ready_image_message">Este modelo dibuja imágenes a partir de una descripción. Úsalo con el comando tai image o desde otras apps; no se puede chatear con él.</string>
     <string name="termux_ai_import_cap_image_generation">Generación de imágenes</string>
     <string name="termux_ai_import_try_action">Probarlo</string>
-    <string name="termux_ai_import_use_default_action">Usar como predeterminado</string>
+    <string name="termux_ai_import_use_default_action">Usar para el Asistente</string>
     <string name="termux_ai_import_done_action">Listo</string>
     <string name="termux_ai_import_loading">Cargando %1$s… la primera vez puede tardar un minuto.</string>
     <string name="termux_ai_import_asking">Pidiéndole que salude…</string>
@@ -1497,8 +1499,7 @@
     <string name="termux_ai_import_err_offline">No se pudo acceder al sitio web. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="termux_ai_model_loaded">Carga del modelo solicitada</string>
     <string name="termux_ai_model_load_action">Cargar modelo</string>
-    <string name="termux_ai_model_active_action">Predeterminado</string>
-    <string name="termux_ai_model_active_saved">Modelo predeterminado actualizado</string>
+    <string name="termux_ai_model_active_saved">El Asistente usa ahora este modelo</string>
     <string name="termux_ai_model_tune_action">Parámetros</string>
     <string name="termux_ai_model_tune_title">Parámetros de %1$s</string>
     <string name="termux_ai_model_tune_reset_one_action">Usar el global</string>
@@ -1509,7 +1510,7 @@
     <string name="termux_ai_runtime_action_failed">Falló la acción del motor de IA</string>
     <string name="termux_ai_runtime_cancel_requested">Cancelación solicitada</string>
     <string name="termux_ai_runtime_unloaded">Motor descargado de la memoria</string>
-    <string name="termux_ai_model_delete_message">Quita el modelo de IA descargado o importado y los archivos privados que la app descargó para él.</string>
+    <string name="termux_ai_model_delete_message">Sus archivos se eliminan de este teléfono.</string>
     <string name="termux_ai_model_delete_action">Eliminar</string>
     <string name="termux_ai_model_delete_action_loaded">Eliminar (se descarga antes de la memoria)</string>
     <string name="termux_ai_model_delete_loaded_warning">Descarga el modelo de la memoria antes de eliminarlo.</string>
@@ -1587,10 +1588,7 @@
     <string name="termux_ai_openai_auto_load_title">Cargar modelos automáticamente</string>
     <string name="termux_ai_openai_auto_load_summary_off">Las peticiones reciben model_not_loaded hasta que cargues tú un modelo.</string>
     <string name="termux_ai_openai_auto_load_summary_on">Carga el modelo que pide una petición, tras comprobar que cabe.</string>
-    <string name="tai_model_centre_title">Centro de modelos</string>
-    <string name="tai_model_centre_row_summary">%1$d instalados</string>
-    <string name="tai_model_centre_row_summary_busy">%1$d instalados · %2$d descargándose</string>
-    <string name="tai_model_centre_row_summary_paused">%1$d instalados · %2$d en pausa</string>
+    <string name="tai_model_centre_title">Modelo local</string>
     <string name="tai_centre_link_hint">Pega un enlace de Hugging Face…</string>
     <string name="tai_centre_link_file">Archivo</string>
     <string name="tai_centre_link_add">Añadir</string>
@@ -1643,11 +1641,10 @@
     <string name="tai_centre_action_more">Más acciones para %1$s</string>
     <string name="tai_centre_action_delete_for">Eliminar %1$s</string>
     <string name="tai_centre_pill_in_use">En uso</string>
-    <string name="tai_centre_pill_default">Predeterminado</string>
     <string name="tai_centre_pill_backend_litert">LiteRT</string>
     <string name="tai_centre_pill_backend_mnn">MNN</string>
     <string name="tai_centre_installed_banner">%1$s instalado</string>
-    <string name="tai_centre_use_default">Usar como predeterminado</string>
+    <string name="tai_centre_use_default">Usar para el Asistente</string>
     <string name="tai_centre_use_voice">Usar para la voz</string>
     <string name="tai_centre_now_voice">El dictado ahora usa %1$s</string>
     <string name="tai_centre_install_queued">%1$s está en la cola de descarga</string>
@@ -1749,7 +1746,7 @@
     <string name="tai_bench_row_desc">%1$s, abrir su resultado</string>
     <string name="tai_bench_section_installed">Instalados</string>
     <string name="tai_bench_section_downloads">Vale la pena descargar</string>
-    <string name="tai_bench_empty_installed">No hay ningún modelo de chat instalado. Elige uno en Vale la pena descargar o consíguelo en el Centro de modelos.</string>
+    <string name="tai_bench_empty_installed">No hay ningún modelo de chat instalado. Elige uno en Vale la pena descargar o consíguelo en Modelo local.</string>
     <string name="tai_bench_processors_cpu">CPU</string>
     <string name="tai_bench_processors_both">CPU + GPU</string>
     <string name="tai_bench_row_download">descarga</string>
@@ -1928,7 +1925,7 @@
     <string name="tai_bench_voice_fell_back">GPU no disponible, se usó la CPU</string>
     <string name="tai_bench_voice_wrong_text">Texto incorrecto</string>
     <string name="tai_bench_voice_choose_hint">Cada modelo se ejecuta en la CPU, y en la GPU si este teléfono la ofrece, con tres grabaciones (59 s de voz).</string>
-    <string name="tai_bench_voice_empty_installed">No hay ningún modelo de voz instalado. Consigue uno en el Centro de modelos, en Voz.</string>
+    <string name="tai_bench_voice_empty_installed">No hay ningún modelo de voz instalado. Consigue uno en Modelo local, en Voz.</string>
     <string name="tai_bench_phase_voice">grabaciones</string>
     <string name="tai_bench_voice_result_speed">Velocidad</string>
     <string name="tai_bench_voice_result_wer">Palabras erróneas</string>
@@ -2053,8 +2050,6 @@
     <string name="termux_app_launcher_notification_access_message">Los puntos usan el acceso a las notificaciones de Android para saber qué apps tienen notificaciones que se pueden borrar. El contenido no se usa para los puntos.</string>
     <string name="termux_app_launcher_notification_access_enable">Abrir ajustes</string>
     <string name="termux_app_launcher_notification_access_unavailable">Los ajustes de acceso a las notificaciones no están disponibles en este dispositivo.</string>
-    <string name="termux_app_launcher_access_status_on">Permitido</string>
-    <string name="termux_app_launcher_access_status_off">Requiere tu atención</string>
     <string name="termux_app_launcher_notification_access_settings_title">Acceso a las notificaciones</string>
     <string name="termux_app_launcher_permission_settings_unavailable">Los ajustes de permisos no están disponibles en este dispositivo.</string>
     <string name="termux_app_launcher_az_lock_method_off">No</string>
@@ -2439,9 +2434,9 @@
     <string name="settings_keyboard_voice_engine_on_device">En el dispositivo</string>
     <string name="settings_keyboard_voice_language_title">Idioma de la voz</string>
     <string name="settings_keyboard_voice_language_auto">Detección automática</string>
-    <string name="settings_keyboard_voice_polish_title">Pulir el dictado</string>
-    <string name="settings_keyboard_voice_polish_summary">Revisa correcciones hechas en el teléfono antes de insertar; necesita un modelo para pulir.</string>
-    <string name="settings_keyboard_voice_polish_model_title">Modelo para pulir</string>
+    <string name="settings_keyboard_voice_polish_title">Pulir dictado</string>
+    <string name="settings_keyboard_voice_polish_summary">Revisa correcciones hechas en el teléfono antes de insertar; necesita un modelo.</string>
+    <string name="settings_keyboard_voice_polish_model_title">Modelo</string>
     <string name="settings_keyboard_voice_polish_level_title">Nivel</string>
     <string name="settings_keyboard_voice_pause_title">Pausa entre frases</string>
     <string name="settings_keyboard_voice_silence_timeout_title">Parar tras un silencio</string>
@@ -2453,7 +2448,7 @@
     <string name="settings_keyboard_voice_sounds_summary">Reproduce un sonido al empezar y terminar de escuchar.</string>
     <string name="settings_keyboard_voice_model_title">Modelo de voz</string>
     <string name="speech_model_empty_title">No hay ningún modelo de voz instalado</string>
-    <string name="speech_model_empty_summary">El dictado usa el reconocimiento de Android hasta que consigas uno en el Centro de modelos.</string>
+    <string name="speech_model_empty_summary">El dictado usa el reconocimiento de Android hasta que consigas uno en Modelo local.</string>
     <string name="speech_model_in_use">En uso</string>
     <string name="speech_model_window_summary">Ventana de %1$d segundos</string>
     <string name="speech_model_size_label">Tamaño</string>
@@ -2483,7 +2478,6 @@
     <string name="speech_model_accelerator_hint_gpu_model">Hecho para la GPU: gasta menos batería y CPU</string>
     <string name="speech_model_get_more_models">Conseguir más modelos</string>
     <string name="read_aloud_title">Leer en voz alta</string>
-    <string name="read_aloud_summary">La voz y la velocidad de las respuestas habladas</string>
     <string name="speech_model_accelerator_auto">Auto</string>
     <string name="speech_model_accelerator_cpu">CPU</string>
     <string name="speech_model_accelerator_gpu">GPU</string>
@@ -2495,7 +2489,8 @@
     <string name="speech_gpu_advice_recommended">Recomendado</string>
     <string name="speech_gpu_advice_slower">Más lento en este teléfono</string>
     <string name="speech_output_missing_title">Aún no hay voz</string>
-    <string name="speech_output_missing_summary">Consigue el modelo de voz en el Centro de modelos para oír el texto en voz alta</string>
+    <string name="speech_output_missing_summary">Consigue el modelo de voz en Modelo local para oír el texto en voz alta</string>
+    <string name="speech_output_model_title">Modelo de voz</string>
     <string name="speech_output_voice_title">Voz</string>
     <string name="speech_output_speed_title">Velocidad</string>
     <string name="speech_output_speed_summary">%1$s× · a qué ritmo lee la voz</string>
@@ -2639,7 +2634,7 @@
     <string name="weather_card_location_ask">Mira el pronóstico de donde estás. El tiempo usa tu ubicación aproximada o un lugar que elijas en el widget Tiempo.</string>
     <string name="weather_card_allow_location">Permitir ubicación</string>
     <string name="open_guide_title">Cómo moverse</string>
-    <string name="open_guide_summary">Demostraciones breves de cómo moverte por Trmx.</string>
+    <string name="open_guide_summary">Práctica guiada y cómo moverte por Trmx.</string>
     <string name="termux_ai_import_profile">Ajustes de formato del modelo</string>
     <string name="termux_ai_import_profile_help">Usa los valores que acompañan a este archivo de modelo. Deja vacío lo que no sepas.</string>
     <string name="termux_ai_import_profile_reset">Usar los predeterminados</string>
@@ -2809,7 +2804,7 @@
     <string name="help_topic_keyboard_action">Toca una terminal para sacar el teclado; toca su tirador para guardarlo.</string>
     <string name="help_topic_keyboard_step1">Elige qué teclado se abre en Ajustes, Teclado y entrada, Teclado.</string>
     <string name="help_topic_keyboard_step2">Ejecuta Activar o desactivar el teclado en la paleta de comandos para dejarlo cerrado hasta que lo actives de nuevo.</string>
-    <string name="help_topic_keyboard_back">Tira del borde que asoma abajo para recuperarlo.</string>
+    <string name="help_topic_keyboard_back">Toca el símbolo del teclado que hay abajo para recuperarlo.</string>
     <string name="help_topic_keyboard_aliases">teclado, mostrar teclado, ocultar teclado, activar teclado, método de entrada, escribir</string>
     <string name="help_topic_keys_step1">Una tecla puede enviar una tecla, activar Ctrl o Alt, escribir texto o ejecutar una acción.</string>
     <string name="help_topic_keys_step2">Mantén pulsada una tecla para repetirla, o para bloquear Ctrl o Alt.</string>
@@ -2872,10 +2867,10 @@
     <string name="help_topic_display_keys_aliases">teclado, enfoque, volver, atascado, atajos</string>
     <string name="help_topic_kswipe_title">Tirador del teclado</string>
     <string name="help_topic_kswipe_summary">Guarda el teclado y recupéralo con un solo gesto.</string>
-    <string name="help_topic_kswipe_action">Toca o arrastra el tirador de arriba del teclado para guardarlo; toca el borde que asoma, o tira de él, para recuperarlo.</string>
-    <string name="help_topic_kswipe_step1">El tirador y el borde que asoma están en los Workspaces.</string>
-    <string name="help_topic_kswipe_back">Vuelve a tirar del borde que asoma para recuperar el teclado.</string>
-    <string name="help_topic_kswipe_aliases">tirador del teclado, tirador, borde, ocultar teclado, mostrar teclado, guardar teclado, recuperar teclado, abrir teclado, cerrar teclado, deslizar</string>
+    <string name="help_topic_kswipe_action">Toca o arrastra el tirador de arriba del teclado para guardarlo; toca el símbolo del teclado que hay abajo para recuperarlo.</string>
+    <string name="help_topic_kswipe_step1">El tirador y el símbolo del teclado están en los Workspaces.</string>
+    <string name="help_topic_kswipe_back">Toca el símbolo del teclado para recuperarlo.</string>
+    <string name="help_topic_kswipe_aliases">tirador del teclado, tirador, símbolo del teclado, borde, ocultar teclado, mostrar teclado, guardar teclado, recuperar teclado, abrir teclado, cerrar teclado, deslizar</string>
     <string name="help_topic_voice_title">Dictado</string>
     <string name="help_topic_voice_summary">Dicta en lugar de escribir; tu voz se convierte en texto en el teléfono.</string>
     <string name="help_topic_voice_action">Desliza hacia arriba en Intro, o toca Dictado en el Dock, y habla.</string>
@@ -2896,9 +2891,9 @@
     <string name="help_topic_tlstore_aliases">tlstore, tienda, instalar, programas, binarios, fastfetch, tl, tls</string>
     <string name="help_topic_ai_title">IA en el dispositivo</string>
     <string name="help_topic_ai_summary">Los modelos se ejecutan en el teléfono, y los programas de la terminal los usan como cualquier servicio compatible con OpenAI.</string>
-    <string name="help_topic_ai_action">Abre Ajustes, Funciones de IA, IA en el dispositivo, para descargar un modelo y cargarlo.</string>
+    <string name="help_topic_ai_action">Abre Ajustes, Funciones de IA, Modelo local, para descargar un modelo y cargarlo.</string>
     <string name="help_topic_ai_step1">Ejecuta tai en una terminal para hablar con el modelo cargado.</string>
-    <string name="help_topic_ai_step2">El Centro de modelos muestra lo que está descargado y lo que está cargado.</string>
+    <string name="help_topic_ai_step2">Modelo local muestra lo que está descargado y lo que está cargado.</string>
     <string name="help_topic_ai_aliases">ia, ai, ia en el dispositivo, modelo, llm, tai, local, endpoint, gemma</string>
     <string name="help_topic_gui_apps_title">Apps gráficas</string>
     <string name="help_topic_gui_apps_summary">Las apps gráficas del repositorio termux-x11 se abren en la ventana de Display.</string>
@@ -2909,8 +2904,8 @@
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, app de escritorio, app de linux, instalar app, gráfica</string>
     <string name="help_fix_keyboard_title">No puedo escribir</string>
     <string name="help_fix_keyboard_summary">Puede que el teclado esté guardado o desactivado, o que se abra otro teclado.</string>
-    <string name="help_fix_keyboard_action">Toca el borde del teclado que asoma abajo. Si se abre el teclado equivocado, revisa Ajustes, Teclado y entrada, Teclado.</string>
-    <string name="help_fix_keyboard_aliases">no puedo escribir, sin teclado, falta el teclado, tirador del teclado, borde, escribir</string>
+    <string name="help_fix_keyboard_action">Toca el símbolo del teclado que hay abajo. Si se abre el teclado equivocado, revisa Ajustes, Teclado y entrada, Teclado.</string>
+    <string name="help_fix_keyboard_aliases">no puedo escribir, sin teclado, falta el teclado, tirador del teclado, símbolo del teclado, borde, escribir</string>
     <string name="help_fix_dock_title">Al Dock le falta algo</string>
     <string name="help_fix_dock_summary">Puede que una fila del Dock solo se vea con el teclado cerrado o al escribir, o que se haya quitado el elemento.</string>
     <string name="help_fix_dock_action">Abre el modo de edición, toca el Dock y luego Editar Dock; revisa la fila o toca Restablecer este Dock.</string>
@@ -2992,7 +2987,7 @@
     <string name="help_term_editors_title">Modo de edición</string>
     <string name="help_term_editors_definition">Mantén pulsada una parte vacía de Inicio, toca Editar y luego toca lo que quieras cambiar.</string>
     <string name="help_term_keyboard_swipe_title">Tirador del teclado</string>
-    <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; tira del borde que asoma para recuperarlo.</string>
+    <string name="help_term_keyboard_swipe_definition">Toca o arrastra el tirador de arriba del teclado para guardarlo; toca el símbolo del teclado que hay abajo para recuperarlo.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">El aspecto del cristal: Nítido, Esmerilado, Tintado, Sólido, Prisma o el tuyo, Propio.</string>
     <string name="help_term_style_title">Acoplado o flotante</string>

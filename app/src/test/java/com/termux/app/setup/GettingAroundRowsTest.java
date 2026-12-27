@@ -14,12 +14,12 @@ import java.util.List;
 
 public class GettingAroundRowsTest {
 
-    private static List<String> clipNames(UseAs useAs) {
-        List<String> names = new ArrayList<>();
+    private static List<Integer> lines(UseAs useAs) {
+        List<Integer> lines = new ArrayList<>();
         for (GettingAroundRows.Section section : GettingAroundRows.forLayout(useAs))
             for (GettingAroundRows.Row row : section.rows)
-                for (GettingAroundRows.Clip clip : row.clips) names.add(clip.name);
-        return names;
+                for (int line : row.lines) lines.add(line);
+        return lines;
     }
 
     @Test
@@ -31,42 +31,17 @@ public class GettingAroundRowsTest {
             assertEquals(R.string.fl_around_section_home, sections.get(1).name);
             assertEquals(R.string.fl_around_section_workspace, sections.get(2).name);
             assertEquals(R.string.fl_around_section_search, sections.get(3).name);
+            assertTrue(lines(useAs).contains(R.string.fl_around_palette_home));
         }
     }
 
     @Test
-    public void terminalOnlyHasNoHomeSectionAndNoHomePaletteClip() {
-        List<GettingAroundRows.Section> sections = GettingAroundRows.forLayout(UseAs.TERMINAL);
-        assertEquals(3, sections.size());
-        for (GettingAroundRows.Section section : sections)
+    public void terminalOnlySaysNothingAboutHome() {
+        for (GettingAroundRows.Section section : GettingAroundRows.forLayout(UseAs.TERMINAL))
             assertFalse(section.name == R.string.fl_around_section_home);
-        List<String> names = clipNames(UseAs.TERMINAL);
-        assertFalse(names.contains("hold-edit"));
-        assertFalse(names.contains("hold-float"));
-        assertFalse(names.contains("palette-home"));
-        assertTrue(names.contains("palette"));
-    }
-
-    @Test
-    public void everyRecordedClipIsUsedOnceOnAHomeLayout() {
-        List<String> names = clipNames(UseAs.HOME);
-        String[] all = {"nav", "keyboard", "hold-edit", "hold-float", "places", "trmx-key",
-            "overview", "pane-split-close", "pane-minimise", "pane-stack", "pane-move-resize",
-            "palette", "palette-home"};
-        assertEquals(all.length, names.size());
-        for (String name : all) assertTrue(name, names.contains(name));
-    }
-
-    @Test
-    public void everyClipHasLinesAndMultiClipRowsHavePillLabels() {
-        for (GettingAroundRows.Section section : GettingAroundRows.forLayout(UseAs.HOME)) {
-            for (GettingAroundRows.Row row : section.rows) {
-                assertFalse(row.id, row.clips.isEmpty());
-                for (GettingAroundRows.Clip clip : row.clips) {
-                    assertTrue(clip.name, clip.lines.length > 0);
-                    if (row.hasPills()) assertTrue(clip.name, clip.pill != 0);
-                }
-            }
-        }
+        List<Integer> lines = lines(UseAs.TERMINAL);
+        assertFalse(lines.contains(R.string.fl_around_palette_home));
+        assertFalse(lines.contains(R.string.fl_around_panes_minimise_1));
+        assertTrue(lines.contains(R.string.fl_around_palette_workspace));
     }
 }

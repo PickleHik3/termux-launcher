@@ -30,7 +30,7 @@ down and three while typing. Nothing rearranges itself: every part can be moved,
 removed, the whole Dock included.
 
 ## What it can hold
-<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger -->
+<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list | how do I make the dock icons bigger | show the song title on the dock | hide the music player when nothing is playing | now playing disappeared from the dock -->
 
 - **Buttons.** A button does one thing on a tap: sends a key or a combination such as `Ctrl+C`,
   arms a modifier, types text, runs a command (text and Enter into the pane in front), runs a
@@ -40,10 +40,14 @@ removed, the whole Dock included.
 - **Apps.** Your pinned apps on a glass deck. Swipe sideways to turn its pages; the line on its bottom edge lights up for the page you are on. In edit mode the item's card sets how it looks:
   - **Icon size** goes up to the biggest icons your screen has room for. All the way up, the icons go on filling the Dock as you pin and unpin apps. In a taller Apps item, smaller icons stand in rows and bigger ones in one row.
   - **Reflection** mirrors each icon under it, and **Background** draws the glass plate behind them. Turn either off to leave more room for bigger icons. Both are on by default and kept for each Dock layout.
-- **Frequent apps.** The apps you open most, as many as fit. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back.
+- **Frequent apps.** The apps you open most, as many as fit. Terminal is never one of them. Hold an icon and drag it onto your pinned apps to pin it, or hold it and tap **Hide from here** to leave it out. In edit mode, **Show** in the item's card picks all apps or only Linux apps, and hidden apps are listed there to bring back.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
+- **Now playing.** On one row it shows the cover and a title that scrolls slowly when it is long. Tap it for the player's card, hold it to play or pause. In edit mode the item's card sets how it looks:
+  - **Look** picks **Scrolling title** or **Buttons**: the title beside previous, play and next.
+  - **Sound bars** move with the music behind the scrolling title. They need the microphone permission and are off until you turn them on.
+  - **Hide when nothing plays** takes the item away with no music, a minute after you pause, and gives its room to your apps or whatever stands beside it. Music brings it back.
 - **Tools.** Search, Keyboard, Trackpad, Navigation (the four-arrow button), New terminal, Overview,
   the drawer, the window menu and more.
 
@@ -105,11 +109,13 @@ instead, and a tap opens one.
   [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## Status items and the popover
-<!-- asked: how do I see battery time left on the dock | dock weather shows no place selected | dock status popover -->
+<!-- asked: how do I see battery time left on the dock | dock weather shows no place selected | dock status popover | the CPU on my dock is blank or a dash -->
 
 Tap a status item for one popover with a tab per reading, opening on the one you tapped:
 
-- **CPU** and **Memory** show the last minute and end on **More**, which lists the busiest apps.
+- **CPU** and **Memory** show the last minute and end on **More**, which lists the busiest apps. CPU
+  needs Shizuku or root connected (**Settings → System → Permissions & services**); without them it
+  shows a dash.
 - **Battery** estimates the time left.
 - **Weather** shows the next hours. Tap the Weather widget to pick a place when it has none.
 - **Notifications** lists who is waiting.
@@ -119,8 +125,9 @@ it needs; see [Permissions and Shizuku](Shizuku.md). The readings describe the w
 only your shells.
 
 ## Apps
-<!-- asked: how do I remove an app from the dock | pinned app will not open from dock | dock pinned apps | bigger icons in the dock -->
+<!-- asked: how do I remove an app from the dock | pinned app will not open from dock | dock pinned apps | bigger icons in the dock | how do I add an app to the dock | how do I pin an app -->
 
+- **Pin** an app: hold it in the app drawer and tap **Pin**. **Unpin** in the same menu takes it off.
 - **Tap** an app to open it.
 - **Hold** an app for its menu: its notifications, its shortcuts, **Widgets**, **App info**, **Add
   to home**, **Unpin**, **Change icon** and **Uninstall**.
@@ -146,13 +153,16 @@ width (three cells at the least).
 - Pressing Search and sliding up raises the same A–Z over the Dock on your thumb's side.
 
 ## The top row
-<!-- asked: how do I put a dock row at the top | dock item is stuck at the top | top dock row -->
+<!-- asked: how do I put a dock row at the top | dock item is stuck at the top | top dock row | how do I add more rows to the top bar -->
 
-One row of a layout can stand at the top of the screen, under Android's status bar: Home's over
-Home, Terminal's over a Workspace. It is a Dock row like any other, one line tall, holding buttons,
-tools, status items, groups and dividers (pinned apps are too tall for it). An item stands once,
-either at the top or in the Dock. Drag an item onto the top bar in Edit Dock, or choose **On top**
-on a row's card to move the whole row there.
+Up to three rows of a layout can stand at the top of the screen, under Android's status bar: Home's
+over Home, Terminal's over a Workspace. They are Dock rows like any other, holding buttons, tools,
+status items, groups and dividers; the A–Z letters and a row's further pages stay in the Dock. An item
+stands once, either at the top or in the Dock.
+
+In Edit Dock, drag an item onto the top bar, or choose **On top** on a row's card to move the whole
+row there. Tap the **+** under the top bar for another row, then tap what goes in it. A row left
+empty goes away. With the phone on its side, two rows share one line.
 
 ## Pane tabs above the Dock
 <!-- asked: how do I use dock tabs with the keyboard up | what are the pills above the dock | keyboard dock tabs -->
@@ -178,7 +188,8 @@ edit.
 - **New row.** The dashed lines with a **+** over, between and under the rows each make one. Drag an
   item there, or tap the item and then the line. A row left empty goes away, and a Dock that holds all
   the rows it can shows no lines.
-- **Remove.** Drag an item up onto the list. The notice that follows brings it back with a tap.
+- **Remove.** Tap an item, then the bin at the top of its card, or drag the item up onto the list. The
+  notice that follows brings it back with a tap.
 - **Resize.** Tap an item, then drag the bars at its sides, or pull the one at its top edge up to make
   it taller.
 - **Change.** Tap an item for its card. A button has **Tap**, **Swipe up** and **Label**. **Group

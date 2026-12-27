@@ -143,6 +143,18 @@ public class TerminalTest extends TerminalTestCase {
 		assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK, mTerminal.getCursorStyle());
 	}
 
+	/** A program that leaves with CSI 0 q gives back the shape the user chose, not a block. */
+	public void testTheDefaultCursorStyleIsTheUsers() {
+		withTerminalSized(5, 5);
+		userPicksCursorStyle(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR);
+		enterString("\033[2 q");
+		assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK, mTerminal.getCursorStyle());
+		assertTrue(mTerminal.isCursorStyleFromProgram());
+		enterString("\033[0 q");
+		assertEquals(TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR, mTerminal.getCursorStyle());
+		assertFalse(mTerminal.isCursorStyleFromProgram());
+	}
+
 	public void testPaste() {
 		withTerminalSized(5, 5);
 		mTerminal.paste("hi");

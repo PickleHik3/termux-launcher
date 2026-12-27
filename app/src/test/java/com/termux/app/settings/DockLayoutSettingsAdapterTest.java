@@ -455,7 +455,32 @@ public class DockLayoutSettingsAdapterTest {
         assertTrue(com.termux.app.controlbar.dock.StatusItems.top(fresh.store.current().of(DockLayoutKind.HOME)).isEmpty());
         // A button is refused there, at that line; a Workspace has no such line.
         assertEquals(TrmxConf.Kind.FAILED, sync("bar.home.top = esc\n").kind);
-        assertFalse(DockLayoutSettingsAdapter.claims("bar.terminal.top"));
+        assertTrue("each Dock has its own top bar", DockLayoutSettingsAdapter.claims("bar.terminal.top"));
+    }
+
+    /** A row two lines tall, in the Dock, on a page and on top, comes back whole from an export, over a taller one too. */
+    @Test
+    public void anExportCarriesEveryLineOfARow() {
+        String lines = "bar.home.top = clock*20%\nbar.home.top.line.2 = gpu*10% f5*10%\n"
+            + "bar.home.row.3 = esc*10%x2 tab*10%\nbar.home.row.3.line.2 = .*10% ctrl+c*10%\n"
+            + "bar.home.row.3.page.2 = f1*10%\nbar.home.row.3.page.2.line.2 = f2*10%\n"
+            + "bar.terminal.top = memory*10%\n";
+        TrmxConf.Outcome out = sync(lines);
+        assertEquals(out.errors.toString(), TrmxConf.Kind.APPLIED, out.kind);
+        DockLayouts written = store.current();
+        assertEquals(2, com.termux.app.controlbar.dock.StatusItems.top(written.of(DockLayoutKind.HOME)).get(1).line()
+            + com.termux.app.controlbar.dock.StatusItems.top(written.of(DockLayoutKind.HOME)).get(2).line());
+        String export = SettingsFile.export(registry);
+
+        DockLayoutSettingsAdapterTest other = new DockLayoutSettingsAdapterTest();
+        TrmxConf.Outcome taller = other.sync("bar.home.top = clock*20%\nbar.home.top.line.2 = f6*10%\n"
+            + "bar.home.top.line.3 = gpu*10%\nbar.terminal.top = battery*10%\nbar.terminal.top.line.2 = cpu*10%\n");
+        assertEquals(taller.errors.toString(), TrmxConf.Kind.APPLIED, taller.kind);
+        assertTrue(SettingsFile.apply(export, other.registry).ok);
+        assertEquals(written, other.store.current());
+        // The top bar goes with all its lines.
+        assertNull(other.registry.set("bar.home.top", "default").refusal());
+        assertTrue(com.termux.app.controlbar.dock.StatusItems.top(other.store.current().of(DockLayoutKind.HOME)).isEmpty());
     }
 
     @Test

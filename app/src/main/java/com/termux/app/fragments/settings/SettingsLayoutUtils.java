@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.fragments.settings.termux.CategorySortProgressPreference;
+import com.termux.app.fragments.settings.termux.TaiServicePreference;
 import com.termux.app.fragments.settings.termux.TaiCatalogFilterPreference;
 import com.termux.app.fragments.settings.termux.TaiModelCentreRowPreference;
 import com.termux.app.fragments.settings.termux.TaiModelPreference;
@@ -129,6 +130,8 @@ public final class SettingsLayoutUtils {
             || preference instanceof com.termux.app.processlimit.ProcessLimitNoticePreference
             || preference instanceof TaiOverridesPreference
             || preference instanceof TaiCatalogFilterPreference
+            || preference instanceof TaiServicePreference
+            || preference instanceof SettingsFootnotePreference
             || preference instanceof TaiModelCentreRowPreference
             || preference instanceof TaiModelPreference) {
             return;
@@ -158,6 +161,8 @@ public final class SettingsLayoutUtils {
         if (opensEditor(preference)) {
             // Leaves Settings for edit mode or an editor: a pencil where the chevron goes.
             preference.setWidgetLayoutResource(R.layout.preference_widget_editor_door);
+        } else if (preference instanceof SettingsValuePreference) {
+            preference.setWidgetLayoutResource(R.layout.preference_widget_value_chevron);
         } else if (usesChevron(preference)) {
             preference.setWidgetLayoutResource(R.layout.preference_widget_chevron);
         }
@@ -223,7 +228,9 @@ public final class SettingsLayoutUtils {
     private static final Set<String> ACTION_ROW_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
         "app_launcher_category_refresh", "app_launcher_hidden_apps", "gui_apps_copy",
         "tai_huggingface_token", "tai_endpoint_copy", "tai_share_diagnostics",
-        "tai_runtime_stop", "tai_runtime_unload", "tai_runtime_logs",
+        "tai_runtime_logs",
+        "tai_remote_test", "tai_remote_remove", "tai_delete_all_chats",
+        "speech_output_sample",
         "settings_backup_export", "settings_backup_import",
         "settings_backup_export_models", "settings_backup_import_models",
         "x11_desktop_remove"));

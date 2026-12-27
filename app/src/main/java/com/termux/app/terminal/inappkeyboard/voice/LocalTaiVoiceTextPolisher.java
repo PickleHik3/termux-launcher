@@ -27,14 +27,14 @@ import org.json.JSONObject;
  * {@link VoicePolishRules} computes. Chat requests run on the runtime's serial chat lane and STT on its own, so the load
  * never holds up a transcription.
  *
- * <p><b>Model.</b> Cleanup's {@link TaiFeaturePlan} decides it (the "Cleanup model" keyboard setting is
+ * <p><b>Model.</b> Cleanup's {@link TaiFeaturePlan} decides it (the Dictation page's Model row is
  * its entry in the picker sheet): the TIDY_DICTATION pick, the remote provider when the pick or the
- * "When to use it" routing says so, or nothing. Light and Polished differ only in the prompt.
+ * "Use first" routing says so, or nothing. Light and Polished differ only in the prompt.
  * Automatic is Gemma 4 E2B on Tier 2 and 3 (the 2026-09-27 benchmark on pong: E2B cleans a 111 s
  * dictation in ~10 s and keeps the speaker's words, E4B is three times slower), and raw text on
  * Tier 1. A remote plan never loads a model; a raw-text plan skips polishing. With nothing
  * installed the session stays as heard and the log says {@code fallback:no_model}. With the routing
- * "Only when no local model fits", a local model that cannot load hands the session to the provider.
+ * local first, a local model that cannot load hands the session to the provider.
  * Resolution happens in {@link #warm}, off the main thread, because the plan reads files.
  *
  * <p><b>While listening.</b> Parts are cleaned during the dictation only with a remote model or a
@@ -75,7 +75,7 @@ public final class LocalTaiVoiceTextPolisher implements VoiceTextPolisher {
     /** Set in {@link #warm}: the plan puts the local model on the GPU. */
     private volatile boolean onGpu;
 
-    /** @param level the "Cleanup level" setting; anything unknown reads as Polished. */
+    /** @param level the "Level" setting; anything unknown reads as Polished. */
     public LocalTaiVoiceTextPolisher(@NonNull Context context, @Nullable String level) {
         this.appContext = context.getApplicationContext();
         this.level = VoicePolishRules.normalizeLevel(level);
@@ -213,7 +213,7 @@ public final class LocalTaiVoiceTextPolisher implements VoiceTextPolisher {
     }
 
     /**
-     * "Only when no local model fits": a local model that has no room hands the session to the remote
+     * Local goes first: a local model that has no room hands the session to the remote
      * provider, once. True when it did.
      */
     private boolean useRemoteFallback(@NonNull String code) {

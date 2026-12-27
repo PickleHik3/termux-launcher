@@ -52,6 +52,36 @@ public class LauncherCategoryListStoreTest {
         assertTrue(list.pending().isEmpty());
     }
 
+    @Test public void aCategoryThePersonMadeUnderANewDefaultsNameStaysTheirs() {
+        preferences.edit().putString("app_launcher_category_list_v1",
+            "{\"categories\":[{\"slug\":\"utilities\"},"
+                + "{\"slug\":\"personalisation\",\"title\":\"Personalisation\",\"description\":\"mine\"}]}")
+            .commit();
+        LauncherCategoryListStore store = new LauncherCategoryListStore(preferences);
+        store.write(store.current());
+        LauncherCategoryListStore.resetForTests();
+
+        AppDrawerCategoryList list = store.current();
+
+        assertFalse(list.fromSlug("personalisation").isBuiltIn());
+        assertEquals("mine", list.description("personalisation"));
+        assertFalse(list.pending().contains("personalisation"));
+        assertTrue(list.pending().contains("devices_home"));
+        // The rules put nothing in it that they would not have before.
+        assertEquals(AppDrawerCategory.UTILITIES, list.place(AppDrawerCategory.PERSONALISATION));
+    }
+
+    @Test public void aRenamedNewDefaultIsStillThatDefaultAfterARestart() {
+        LauncherCategoryListStore store = new LauncherCategoryListStore(preferences);
+        store.write(AppDrawerCategoryList.defaults().renamed("devices_home", "Gadgets"));
+        LauncherCategoryListStore.resetForTests();
+
+        AppDrawerCategoryList list = store.current();
+
+        assertTrue(list.has(AppDrawerCategory.DEVICES_HOME));
+        assertEquals("Gadgets", list.fromSlug("devices_home").title);
+    }
+
     @Test public void namesTitlesDescriptionsAndRemovalsSurviveARestart() {
         AppDrawerCategoryList list = AppDrawerCategoryList.defaults()
             .withCategory("Audio", "headphones and DACs", null).list

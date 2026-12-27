@@ -29,5 +29,4 @@
     </plurals>
     <string name="tai_check_phase_feature">usage réel</string>
     <string name="tai_fn_check_offer">Voir comment il tourne sur ce téléphone</string>
-    <string name="tai_fn_check_offer_dismiss">Pas maintenant</string>
 </resources>

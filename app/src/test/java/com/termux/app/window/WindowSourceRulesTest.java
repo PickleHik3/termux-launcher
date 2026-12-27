@@ -112,10 +112,6 @@ public class WindowSourceRulesTest {
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/KeyboardPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
-        "app/fragments/settings/termux/LauncherPreferencesFragment.java:1",
-        // names the activity: takes a Host or PageHost instead
-        "app/fragments/settings/termux/ServicesPermissionsPreferencesFragment.java:1",
-        // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/SettingsEditorDoors.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/TerminalViewPreferencesDataStore.java:1",
@@ -230,6 +226,8 @@ public class WindowSourceRulesTest {
         "app/setup/GlassResetNudgeCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/SetupCardSheet.java:1",
+        // elevation for a shadow or lift: classify when its layer moves
+        "app/setup/TrmxEditionCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalCommandPaletteController.java:2",
         // elevation for a shadow or lift: classify when its layer moves

@@ -382,7 +382,7 @@ public final class DockIconCache {
         // its native shape (adaptive icons draw their own masked bg+fg here, so shape is preserved).
         // Drawn from a copy where one is cheap: the source is the store's shared artwork, which the
         // main thread may be drawing at its own bounds while this runs on the worker.
-        Drawable drawable = drawingCopy(src);
+        Drawable drawable = drawingCopy(resources, src);
         Bitmap iconBmp = Bitmap.createBitmap(iconRect.width(), iconRect.height(), Bitmap.Config.ARGB_8888);
         Canvas iconCanvas = new Canvas(iconBmp);
         Rect oldBounds = new Rect(drawable.getBounds());
@@ -415,7 +415,7 @@ public final class DockIconCache {
      * original; the original itself when the drawable cannot make one.
      */
     @NonNull
-    private Drawable drawingCopy(@NonNull Drawable src) {
+    public static Drawable drawingCopy(@NonNull Resources resources, @NonNull Drawable src) {
         Drawable.ConstantState state = src.getConstantState();
         if (state == null) return src;
         try {

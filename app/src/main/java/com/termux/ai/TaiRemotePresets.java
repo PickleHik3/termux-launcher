@@ -8,15 +8,17 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The providers the remote model screen offers by name: pick one, paste a key, and the address
- * and a starting model come from here. Four presets and Custom, which is the free-text address.
- * Pure: no Android, no I/O.
+ * The services an online model can come from, the one list every page reads: pick one, paste a key,
+ * and the address and a starting model come from here. Custom is an address of the user's own.
+ * Never holds a key. Pure: no Android, no I/O.
  */
 public final class TaiRemotePresets {
     public static final String ID_GOOGLE = "google";
     public static final String ID_OPENROUTER = "openrouter";
     public static final String ID_GROQ = "groq";
     public static final String ID_MISTRAL = "mistral";
+    public static final String ID_NVIDIA = "nvidia";
+    public static final String ID_OPENAI = "openai";
     public static final String ID_CUSTOM = "custom";
 
     /** Gemini's model list names each model {@code models/<id>}; its chat endpoint takes the bare id. */
@@ -25,25 +27,25 @@ public final class TaiRemotePresets {
     /** One provider. Custom has no address, model or key page of its own. */
     public static final class Preset {
         @NonNull public final String id;
-        /** The provider's own name; not translated. Empty for Custom, whose label is a resource. */
+        /** The service's own name; not translated. Empty for Custom, whose label is a resource. */
         @NonNull public final String displayName;
         /** The OpenAI-compatible base, without a trailing slash; empty for Custom. */
         @NonNull public final String baseUrl;
-        /** The model stored when the provider lists it after the key is saved; empty for Custom. */
+        /** The model it starts with; empty where the user picks one (OpenAI, Custom). */
         @NonNull public final String model;
         /** Where the user creates a key; empty for Custom. */
         @NonNull public final String keyPageUrl;
-        /** The free plan may use what is sent to train its models: the screen says so. */
-        public final boolean freePlanTrains;
+        /** Its key costs nothing to get and to start with. */
+        public final boolean freeKey;
 
         Preset(@NonNull String id, @NonNull String displayName, @NonNull String baseUrl, @NonNull String model,
-               @NonNull String keyPageUrl, boolean freePlanTrains) {
+               @NonNull String keyPageUrl, boolean freeKey) {
             this.id = id;
             this.displayName = displayName;
             this.baseUrl = baseUrl;
             this.model = model;
             this.keyPageUrl = keyPageUrl;
-            this.freePlanTrains = freePlanTrains;
+            this.freeKey = freeKey;
         }
 
         public boolean isCustom() {
@@ -51,20 +53,30 @@ public final class TaiRemotePresets {
         }
     }
 
-    public static final Preset GOOGLE = new Preset(ID_GOOGLE, "Google AI Studio",
+    public static final Preset GROQ = new Preset(ID_GROQ, "Groq",
+        "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "https://console.groq.com/keys", true);
+    public static final Preset GOOGLE = new Preset(ID_GOOGLE, "Google",
         "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-lite-latest",
         "https://aistudio.google.com/apikey", true);
+    /** Started on its free router, which bills nothing. */
     public static final Preset OPENROUTER = new Preset(ID_OPENROUTER, "OpenRouter",
-        "https://openrouter.ai/api/v1", "openrouter/free", "https://openrouter.ai/keys", false);
-    public static final Preset GROQ = new Preset(ID_GROQ, "Groq",
-        "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "https://console.groq.com/keys", false);
+        "https://openrouter.ai/api/v1", "openrouter/free", "https://openrouter.ai/keys", true);
     public static final Preset MISTRAL = new Preset(ID_MISTRAL, "Mistral",
         "https://api.mistral.ai/v1", "mistral-small-latest", "https://console.mistral.ai/api-keys", true);
+    public static final Preset NVIDIA = new Preset(ID_NVIDIA, "NVIDIA",
+        "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "https://build.nvidia.com/settings/api-keys", true);
+    public static final Preset OPENAI = new Preset(ID_OPENAI, "OpenAI",
+        "https://api.openai.com/v1", "", "https://platform.openai.com/api-keys", false);
     public static final Preset CUSTOM = new Preset(ID_CUSTOM, "", "", "", "", false);
 
-    /** In the order the provider list shows them, Custom last. */
-    public static final List<Preset> ALL =
-        Collections.unmodifiableList(Arrays.asList(GOOGLE, OPENROUTER, GROQ, MISTRAL, CUSTOM));
+    /** In the order the Online model page shows them, Custom last. */
+    public static final List<Preset> ALL = Collections.unmodifiableList(
+        Arrays.asList(GROQ, GOOGLE, OPENROUTER, MISTRAL, NVIDIA, OPENAI, CUSTOM));
+
+    /** The ones the first launch offers; Google last, which not every country may use for free. */
+    public static final List<Preset> FIRST_LAUNCH =
+        Collections.unmodifiableList(Arrays.asList(GROQ, OPENROUTER, NVIDIA, GOOGLE));
 
     private TaiRemotePresets() {}
 
@@ -77,9 +89,8 @@ public final class TaiRemotePresets {
     }
 
     /**
-     * What a saved address reads as when no provider was chosen yet (installs from before this
-     * screen had providers): the preset with that address, ignoring a trailing slash and case;
-     * Custom for any other address; {@code null} when there is no address at all.
+     * The service an address belongs to, ignoring a trailing slash and case; Custom for any other
+     * address; {@code null} when there is no address at all.
      */
     @Nullable
     public static Preset forBaseUrl(@Nullable String url) {

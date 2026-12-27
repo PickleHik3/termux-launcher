@@ -32,8 +32,8 @@ public final class DockRow {
         /** While typing, with the launcher keyboard or the phone's own. */
         TYPING,
         /**
-         * Never in the Dock: this is the top row, drawn at the top of the screen. It holds status
-         * items only, on one line and one page, and a layout has at most one ({@link StatusItems}).
+         * Never in the Dock: this is the top row, drawn at the top of the screen. It is up to
+         * {@link StatusItems#MAX_TOP_LINES} lines on one page, and a layout has at most one ({@link StatusItems}).
          */
         TOP,
         /**
@@ -244,6 +244,23 @@ public final class DockRow {
         List<DockTrim> trims = new ArrayList<>(mTrims.size());
         for (DockTrim trim : mTrims) trims.add(trim.slice(from, to));
         return new DockRow(pages, trims, mShow, mEveryPage, to - from);
+    }
+
+    /** Whether nothing stands on {@code line}, on any page. */
+    public boolean lineIsEmpty(int line) {
+        for (List<DockItem> page : mPages) {
+            for (DockItem item : page) if (item.line() <= line && line < item.lineEnd()) return false;
+        }
+        return true;
+    }
+
+    /** This row without its line {@code line}, those under it one up; the row itself when that is its only line or something stands across it. */
+    @NonNull
+    public DockRow withoutLine(int line) {
+        if (mLines <= 1 || line < 0 || line >= mLines || crosses(line) || crosses(line + 1)) return this;
+        if (line == 0) return slice(1, mLines);
+        DockRow above = slice(0, line);
+        return line == mLines - 1 ? above : above.joinedWith(slice(line + 1, mLines));
     }
 
     /** How many pages the row turns through: 1 when it stays on every page. */

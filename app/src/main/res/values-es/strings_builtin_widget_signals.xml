@@ -5,6 +5,7 @@
     <string name="bw_signals_notifications_allow">Permitir el acceso a las notificaciones</string>
     <string name="bw_signals_notifications_allow_hint">Mira aquí tus notificaciones</string>
     <string name="bw_signals_notifications_empty">No hay notificaciones nuevas</string>
+    <string name="bw_signals_notifications_icons_home">Igual que Inicio</string>
     <string name="bw_signals_notifications_clear">Borrar</string>
     <string name="bw_signals_notifications_clear_all_description">Borrar todas las notificaciones</string>
     <string name="bw_signals_notifications_open_app">Abrir %1$s</string>

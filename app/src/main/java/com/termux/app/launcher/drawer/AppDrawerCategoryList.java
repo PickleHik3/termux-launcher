@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The categories one phone has, in their default order, under their current names: the built-ins
@@ -60,8 +61,9 @@ public final class AppDrawerCategoryList {
         for (AppDrawerCategory category : stored) {
             if (category == null || !seen.add(category.slug)) continue;
             AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(category.slug);
-            // A stored slug that is a built-in's is that built-in, whatever the store said of it.
-            list.add(builtIn == null ? category : builtIn.titled(category.title));
+            // A stored built-in is this build's. A category the person made under a slug a later
+            // built-in took stays theirs ({@code LauncherCategoryListStore.decode} tells them apart).
+            list.add(builtIn == null || !category.isBuiltIn() ? category : builtIn.titled(category.title));
         }
         List<String> pendingOut = new ArrayList<>();
         List<String> removedOut = new ArrayList<>();
@@ -144,6 +146,42 @@ public final class AppDrawerCategoryList {
         return category != null && categories.contains(category);
     }
 
+    /**
+     * Where this list puts an app that the built-in rules, the known-apps list or a model file under
+     * {@code category}: that category as this list names it, or, for a built-in the phone does not
+     * have (not taken yet, turned down, deleted), the one that held its apps before. Null when it has
+     * neither. A category the person made under a built-in's slug is theirs, not the built-in.
+     */
+    @Nullable
+    public AppDrawerCategory place(@Nullable AppDrawerCategory category) {
+        if (category == null) return null;
+        AppDrawerCategory here = fromSlug(category.slug);
+        if (here != null && (here.isBuiltIn() || !category.isBuiltIn())) return here;
+        AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(category.slug);
+        return builtIn == null || builtIn.standIn == null ? null : fromSlug(builtIn.standIn.slug);
+    }
+
+    /** True when this list holds the built-in itself, under its shipped name or the person's. */
+    public boolean has(@NonNull AppDrawerCategory builtIn) {
+        AppDrawerCategory here = fromSlug(builtIn.slug);
+        return here != null && here.isBuiltIn();
+    }
+
+    /**
+     * For a name that is a built-in this list does not have: where its apps go instead. Null for
+     * any other name.
+     */
+    @Nullable
+    public AppDrawerCategory standInFor(@NonNull String name) {
+        AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(meant(name));
+        return builtIn == null || builtIn.standIn == null || has(builtIn) ? null : place(builtIn);
+    }
+
+    /** True when {@code name} means, in English, a built-in this phone is still to be offered. */
+    public boolean pendingNamed(@NonNull String name) {
+        return pending.contains(meant(name));
+    }
+
     /** The category with exactly this slug, as this list names it, or null. */
     @Nullable
     public AppDrawerCategory fromSlug(@Nullable String slug) {
@@ -168,6 +206,7 @@ public final class AppDrawerCategoryList {
         shown.put("photo_creativity", "photo_video");
         shown.put("travel_local", "travel");
         shown.put("news_reading", "information_reading");
+        shown.put("personalization", "personalisation");
         SHOWN_LABEL_SLUGS = java.util.Collections.unmodifiableMap(shown);
     }
 
@@ -202,6 +241,36 @@ public final class AppDrawerCategoryList {
     @NonNull
     public List<String> pending() {
         return pending;
+    }
+
+    /**
+     * The pending built-ins to ask about. One whose name a category here already carries, by its id's
+     * words, in English or as {@code shownName} gives it in the phone's language, is not asked about:
+     * the person has that category.
+     */
+    @NonNull
+    public List<AppDrawerCategory> onOffer(@NonNull Function<AppDrawerCategory, String> shownName) {
+        List<AppDrawerCategory> out = new ArrayList<>();
+        for (String slug : pending) {
+            AppDrawerCategory builtIn = AppDrawerCategory.builtInFromSlug(slug);
+            if (builtIn != null && !hasNamed(slug, shownName.apply(builtIn))) out.add(builtIn);
+        }
+        return out;
+    }
+
+    private boolean hasNamed(@NonNull String slug, @Nullable String shownName) {
+        for (AppDrawerCategory category : categories)
+            if (category.title != null
+                && (slug.equals(meant(category.title)) || category.title.equalsIgnoreCase(shownName))) return true;
+        return false;
+    }
+
+    /** The id {@code name} means, read as an id's words or as a built-in's shown English name. */
+    @NonNull
+    private static String meant(@NonNull String name) {
+        String words = slugFor(name);
+        String shown = SHOWN_LABEL_SLUGS.get(words);
+        return shown == null ? words : shown;
     }
 
     /** Built-ins the user deleted or turned down. */

@@ -145,7 +145,7 @@ _Avoid_: page dots, rail, page indicator
 
 **Frequent apps** (decided 2026-12-22):
 A **Dock layout** item of its own that shows the apps opened most, as many as fit, with no pages. Its
-card's Show is All apps (the usual on Home) or Linux apps (the usual on Terminal and Display: the
+card's Show is All apps but Terminal (the usual on Home) or Linux apps (the usual on Terminal and Display: the
 Linux apps and desktops of the drawer, never Terminal, Display or Assistant). A launch counts one and
 fades by half in two weeks; going back to an open Linux window is a launch too. The icons keep their
 places: a newcomer takes the place of the app that dropped out. Beside the **Apps** item it leaves out
@@ -214,6 +214,12 @@ floating keyboard, which has its own; only a Workspace leaves the **peek card**.
 `KeyboardHandle`, `KeyboardGrip` (`com.termux.app.controlbar`).
 _Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
 
+**Keyboard mark** (2026-12-27):
+The long, low keyboard with an arrow up among its keys, drawn on the **peek card** where the keyboard's
+hairline was: it says what the card brings back. A tap anywhere on it shows the keyboard. Its lower part
+stands in the room where a swipe is Android's, so only a tap counts there. Code: `KeyboardMark`.
+_Avoid_: dash, pill, keyboard icon (the Dock button's)
+
 **Navigation item** (its look and its lean, 2026-12-22):
 The **Dock**'s button for **navigation mode**, drawn as four arrows or, by its card's Look, as one
 line whose ends are as round as the Dock's pieces. It leans towards where the user is heading: as
@@ -223,9 +229,9 @@ _Avoid_: joystick, d-pad, four-arrow widget
 
 **Peek card** (2026-12-03):
 With the keyboard down on a **Workspace**, the keyboard's top border peeking from the screen's
-bottom, above Android's home gesture: the keyboard's glass with the same **keyboard handle** in the
-middle. A tap shows the keyboard, a pull up brings it out under the finger; as the keyboard rises the
-card rides on its top, so the two are one surface. The control bar stands on it. Code:
+bottom, above Android's home gesture: the keyboard's glass with the **keyboard mark** in the
+middle. A tap shows the keyboard, a pull up on its band brings it out under the finger; as the keyboard rises the
+card rides on its top, so the two are one surface, and the **keyboard handle** takes the mark's place. The control bar stands on it. Code:
 `KeyboardPeekView`.
 _Avoid_: keyboard pill, drawer, tab
 
@@ -272,11 +278,13 @@ up. Code: `controlbar/DockSwipePolicy` decides, `tiling/ScreenDrag` moves, `tili
 _Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps one pane the way the finger went, once, without following it. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
 _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick on the four-arrow button, or a Directional swipe, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
-**Top row** (2026-12-10: a Dock row standing on top):
+**Top row** (2026-12-10: a Dock row standing on top; 2026-12-27: up to three lines):
 The row of a **Dock layout** that stands at the top of the screen, under Android's status bar: Home's
-over Home, Terminal's over a Workspace's windows. It is a Dock row like any other, one line on one
-page: buttons, tools, **status items**, groups and dividers (the pinned apps are too tall for it). A layout has one; a row
-dragged onto it by its handle swaps with it, and it comes down into the Dock the same way. An item
-stands once across the top and the Dock. It is drawn by the Dock's own view standing in the top spot.
-Code: `DockRow.Show.TOP`, `StatusItems.topAsDock`, `ControlBarView.topSpot`, `TopSpot`.
-_Avoid_: status bar (Android's own bar), top bar, status row
+over Home, Terminal's over a Workspace's windows. It is a Dock row like any other, one to three lines on
+one page: buttons, tools, **status items**, groups and dividers. A layout has one; a row
+dragged onto it by its handle goes under the lines there, and it comes down into the Dock as a row for
+each line. The user reads each line as a row of the **top bar**. Turned on its side the phone puts two
+of them on one line. An item stands once across the top and the Dock. It is drawn by the Dock's own view
+standing in the top spot.
+Code: `DockRow.Show.TOP`, `StatusItems.topRows`, `StatusItems.topAsDock`, `ControlBarView.topSpot`, `TopSpot`.
+_Avoid_: status bar (Android's own bar), status row

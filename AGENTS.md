@@ -16,7 +16,8 @@ glossary file to read for it.
   pixels sits behind a bounded store (`KittyImageStore.FrameBudget`, `LauncherIconStore`); count the
   pixels a drawable holds, not its declared size. See
   [`docs/agents/performance.md`](docs/agents/performance.md) for per-frame, at-rest and start-up work.
-- **Feel.** No continuously repainting animations and no layout work per frame. "Janky" from the
+- **Feel.** No continuously repainting animations and no layout work per frame; the one exception is
+  Now playing's scrolling title and sound bars (`MediaTitleItem`, ADR 0051). "Janky" from the
   developer means it looks wrong, not that it dropped frames.
 - **Finish.** A change that shows on screen is done when it looks like part of a current first-party
   app: aligned, evenly spaced, at home beside its neighbours. Working but tacked on is unfinished.
@@ -132,8 +133,10 @@ Raise these if you think they are wrong; don't silently undo them.
 | A feature or behaviour change, or a fix for the pre-release channel | `v2-redesign` |
 | A fix for the current stable | `dev` |
 
-- The main checkout is on `v2-redesign` and shared with the developer and other sessions: work in a
-  worktree. Never touch the local `pre` branch (the developer's testing branch).
+- Start every piece of work by creating a new branch in a worktree of its own, before the first edit:
+  `git worktree add -b <type>/<name> ../wt-<name> <base>`, with the base from the table. Edit, build and
+  commit there. The main checkout stays on `v2-redesign`, shared with the developer and other sessions.
+  Never touch the local `pre` branch (the developer's testing branch).
 - Merge into `v2-redesign` with `scripts/merge-gated.sh <branch>` after a review (a hook enforces it).
   Run it in the background: it waits for the merge before it. It merges and checks in its own
   worktree, `../wt-merge-check` (never work there), and the main checkout moves only to a merge that

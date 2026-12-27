@@ -57,7 +57,7 @@ The token is a startup-generated random secret stored owner-only at `~/.launcher
 ### Token-optional toggle (localhost only)
 <!-- asked: how do i turn off the api token requirement | lan access turns itself off after twelve hours | require api token -->
 
-A setting **Require API token** (default **on**) lives in the **Server** group of **Settings → AI features → On-device AI**, beside **LAN access** (whose summary says it "turns itself off after 12 hours"). When turned **off**, requests from localhost need no token — any placeholder API key (or none) works. This is convenient for local CLI clients that cannot easily read the token file.
+A setting **Require API token** (default **on**) lives in **Settings → AI features → Local API**, beside **LAN access** (whose summary says it "turns itself off after 12 hours"). When turned **off**, requests from localhost need no token — any placeholder API key (or none) works. This is convenient for local CLI clients that cannot easily read the token file.
 
 - `GET /` and `OPTIONS` never require auth, regardless of the toggle.
 - **LAN bind mode always requires the token**, no matter the toggle state. Anyone who can reach a LAN-exposed endpoint and does not present the token gets `401`.
@@ -496,7 +496,7 @@ answer with their own codes rather than a generic one:
   write from a pane keeps the on-screen rule, since any program printing to a pane can emit one.
 - Reading needs the launcher on screen. Off screen, `GET /v1/clipboard` answers 409
   `launcher_not_visible` — Android only lets the focused app read the clipboard anyway.
-- Reading also needs **Settings → Workspace → Clipboard → Let programs read the clipboard** (on by default), the
+- Reading also needs **Settings → Workspace → Clipboard & compatibility → Let programs read the clipboard** (on by default), the
   same switch that gates `OSC 52` queries. Off, `GET /v1/clipboard` is 403 `clipboard_read_disabled`.
 
 There is no separate clipboard history to keep in step: the Android clipboard is the one clipboard
@@ -588,8 +588,8 @@ What is recorded, and what is not:
 - Rows are pruned by age (`app_notification_history_retention_days`, 1 to 365, default 30), when
   something is written and at most once an hour.
 - Codes are masked at write time while `app_notification_history_mask_codes` is on (the default): a
-  4-8 digit run next to a word like code, OTP, verification, passcode, one-time or PIN is stored as
-  `••••••`.
+  4-8 digit run next to a word like code, OTP, verification, passcode, one-time or PIN, in the app's
+  languages or Arabic, is stored as `••••••`.
 
 The history lives in `~/.launcherctl/launcher.db`, readable by anything running as the app's user;
 that is why it is opt-in per app. The older `notifications.jsonl` mirror is gone and is deleted
@@ -1206,7 +1206,7 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 ### Token errors (`401`)
 <!-- asked: how do i fix 401 token error | token rotation did not work | fix 401 -->
 - Read the current token: `cat ~/.launcherctl/token`.
-- Rotate it with `POST /v1/auth/rotate` or from **Settings → AI features → On-device AI → OpenAI endpoint → Recreate token**, then re-run your command.
+- Rotate it with `POST /v1/auth/rotate` or from **Settings → AI features → Local API → OpenAI endpoint → Recreate token**, then re-run your command.
 - If you turned **Require API token** off, confirm you are still on `localhost` bind mode — LAN mode always requires the token.
 
 ### `Connection refused`

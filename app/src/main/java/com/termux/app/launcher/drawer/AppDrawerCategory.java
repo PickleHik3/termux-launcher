@@ -32,9 +32,13 @@ public final class AppDrawerCategory {
     public static final AppDrawerCategory PRODUCTIVITY = builtIn("productivity",
         R.string.app_drawer_category_productivity, false, false);
     public static final AppDrawerCategory AI = builtIn("ai",
-        R.string.app_drawer_category_ai, false, false);
+        R.string.app_drawer_category_ai, PRODUCTIVITY);
     public static final AppDrawerCategory UTILITIES = builtIn("utilities",
         R.string.app_drawer_category_utilities, false, false);
+    public static final AppDrawerCategory DEVICES_HOME = builtIn("devices_home",
+        R.string.app_drawer_category_devices_home, UTILITIES);
+    public static final AppDrawerCategory PERSONALISATION = builtIn("personalisation",
+        R.string.app_drawer_category_personalisation, UTILITIES);
     public static final AppDrawerCategory GAMES = builtIn("games",
         R.string.app_drawer_category_games, false, false);
     public static final AppDrawerCategory ENTERTAINMENT = builtIn("entertainment",
@@ -73,9 +77,15 @@ public final class AppDrawerCategory {
      * offered to a model (the synthetic views, the Linux groups, and Other, the fall-back).
      */
     public final boolean fixed;
+    /**
+     * For a built-in shipped after phones had drawers: the category that holds its apps on a phone
+     * that does not have it. See {@link AppDrawerCategoryList#place}.
+     */
+    @Nullable final AppDrawerCategory standIn;
 
     private AppDrawerCategory(@NonNull String slug, @StringRes int labelRes, @Nullable String title,
-                              boolean synthetic, boolean fixed) {
+                              boolean synthetic, boolean fixed, @Nullable AppDrawerCategory standIn) {
+        this.standIn = standIn;
         this.slug = slug;
         this.labelRes = labelRes;
         this.title = title;
@@ -86,7 +96,16 @@ public final class AppDrawerCategory {
     @NonNull
     private static AppDrawerCategory builtIn(@NonNull String slug, @StringRes int labelRes,
                                              boolean synthetic, boolean fixed) {
-        AppDrawerCategory category = new AppDrawerCategory(slug, labelRes, null, synthetic, fixed);
+        AppDrawerCategory category = new AppDrawerCategory(slug, labelRes, null, synthetic, fixed, null);
+        BUILT_INS.add(category);
+        return category;
+    }
+
+    /** A built-in newer than some installs, whose apps {@code standIn} holds where it is missing. */
+    @NonNull
+    private static AppDrawerCategory builtIn(@NonNull String slug, @StringRes int labelRes,
+                                             @NonNull AppDrawerCategory standIn) {
+        AppDrawerCategory category = new AppDrawerCategory(slug, labelRes, null, false, false, standIn);
         BUILT_INS.add(category);
         return category;
     }
@@ -94,7 +113,7 @@ public final class AppDrawerCategory {
     /** A category the user (or an accepted suggestion) made. */
     @NonNull
     public static AppDrawerCategory custom(@NonNull String slug, @NonNull String title) {
-        return new AppDrawerCategory(slug, 0, title, false, false);
+        return new AppDrawerCategory(slug, 0, title, false, false, null);
     }
 
     /**
@@ -107,7 +126,7 @@ public final class AppDrawerCategory {
         String trimmed = newTitle == null ? null : newTitle.trim();
         if (trimmed != null && trimmed.isEmpty()) trimmed = null;
         if (!isBuiltIn() && trimmed == null) return this;
-        return new AppDrawerCategory(slug, labelRes, trimmed, synthetic, fixed);
+        return new AppDrawerCategory(slug, labelRes, trimmed, synthetic, fixed, standIn);
     }
 
     public boolean isBuiltIn() {

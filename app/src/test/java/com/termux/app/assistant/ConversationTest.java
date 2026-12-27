@@ -113,7 +113,6 @@ public class ConversationTest {
         assertTrue("no ghost bubble", s.pending.isEmpty());
         assertEquals(-1, s.cutIndex);
         assertEquals("", s.title);
-        assertFalse(s.hasThread());
     }
 
     @Test public void newChatLeavesNothingOfTheLastOne() {
@@ -510,5 +509,28 @@ public class ConversationTest {
         runner.answering(a + 1, 90);
         c.send("later");
         assertFalse(c.awaitingModel());
+    }
+
+    // ------------------------------------------------------------------ another chat's answer
+
+    /** One answer runs at a time: a question here would wait for ever behind a command nobody was asked about. */
+    @Test public void aChatSaysThatAnotherOneWaitsForTheUser() {
+        long other = chatWith("build it");
+        long here = chatWith("hi");
+        memory.saved = here;
+        c.attach();
+        settle();
+        runner.answering(other, 77);
+        runner.job = AssistantJob.NONE.with("make", AssistantJob.State.ASKING, null, 0, false);
+        observer.changes.clear();
+        runner.emitMessage(other, 77);
+        settle();
+        assertEquals(java.util.Collections.singletonList(Conversation.Change.STREAMED), observer.changes);
+        assertEquals(other, c.snapshot().askingChatId);
+        runner.job = runner.job.lastBecame(AssistantJob.State.RUNNING, null, "");
+        runner.emitMessage(other, 77);
+        settle();
+        assertEquals(2, observer.changes.size());
+        assertEquals(-1L, c.snapshot().askingChatId);
     }
 }

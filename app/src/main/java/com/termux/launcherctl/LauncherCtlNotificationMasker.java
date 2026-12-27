@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
  *
  * <p>The history sits inside the shell's trust domain, so a verification code that outlived its
  * notification would be readable by anything running as the app UID. This masks a 4-8 digit run
- * only when a word like code, OTP, verification, passcode, one-time or PIN stands within
- * {@link #NEAR} characters of it. Deliberately conservative: an order number, an amount or a time
+ * only when a word like code, OTP, verification, passcode, one-time or PIN, in the app's languages and
+ * Arabic, stands within {@link #NEAR} characters of it. Deliberately conservative: an order number, an amount or a time
  * with no such word beside it is left alone, because a history full of {@code ••••••} is no use to
  * the agent reading it. Codes written as {@code 123 456} or {@code 123-456} count as one code.
  */
@@ -22,14 +22,18 @@ public final class LauncherCtlNotificationMasker {
     static final int NEAR = 40;
 
     private static final Pattern KEYWORD = Pattern.compile(
-        "(?i)(?<![a-z])(codes?|otp|verification|passcode|one[- ]time|pin)(?![a-z])");
+        "(?iu)(?<!\\p{L})(?:\\p{L}*codes?|otp|verification|one[- ]time|pin|password|m?tan"
+            // The app's other languages.
+            + "|kennwort|passwort|mot de passe|c[oó]digos?|clave|contraseña|senha|код(?:а|у|ом)?|парол[ьяе])(?!\\p{L})"
+            // Arabic joins its articles and endings on.
+            + "|رمز|كود|التحقق|كلمة المرور|الرقم السري");
 
     /**
      * Digits standing alone: not inside a longer number, a word, a decimal or a time. The split
      * form is tried first so {@code 123 456} is not read as two three-digit runs.
      */
     private static final Pattern CODE = Pattern.compile(
-        "(?<![\\dA-Za-z])(?<!\\d[.,:])(?:\\d{3}[ -]\\d{3}|\\d{4,8})(?![\\dA-Za-z])(?![.,:]\\d)");
+        "(?<![\\p{Nd}A-Za-z])(?<!\\p{Nd}[.,:])(?:\\p{Nd}{3}[ -]\\p{Nd}{3}|\\p{Nd}{4,8})(?![\\p{Nd}A-Za-z])(?![.,:]\\p{Nd})");
 
     private LauncherCtlNotificationMasker() {
     }

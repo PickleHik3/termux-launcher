@@ -47,6 +47,16 @@ public final class TaiFeaturePlans {
         }), new TaiEvidenceFiles(context));
     }
 
+    /**
+     * The model {@link #plan} names for {@code feature}, null for none. Nothing measured decides which one it
+     * is, so no evidence file is read: the one question here that the main thread may ask.
+     */
+    @Nullable
+    public static String modelOf(@NonNull Context context, @NonNull TaiFunction feature) {
+        return TaiFeaturePlan.of(feature, TaiFunctionModels.forContext(context), TaiEvidence.NONE,
+            Collections.emptyList(), 0L, false).requestModel();
+    }
+
     /** Where voice typing's speech model runs, as {@link TaiFeaturePlan.Parameters#speechAccelerator} answers it. */
     interface SpeechAccelerators {
         @Nullable

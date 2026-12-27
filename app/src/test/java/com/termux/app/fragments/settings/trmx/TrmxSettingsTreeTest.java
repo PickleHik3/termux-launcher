@@ -27,7 +27,7 @@ import java.util.Set;
 /**
  * Trmx's Settings tree: Home, Workspace, AI, Keyboard &amp; input and System (round 3 of
  * 2026-11-28), each holding everything about its place; no page deeper than two levels, every row
- * a registry declaration, v1's On-device AI pages under AI, and none of the rows that retire with
+ * a registry declaration, AI features as the AI group, and none of the rows that retire with
  * v1's surfaces.
  */
 public class TrmxSettingsTreeTest {
@@ -156,13 +156,13 @@ public class TrmxSettingsTreeTest {
     }
 
     @Test
-    public void v1sOnDeviceAiPagesAreReachedUnderAi() {
-        TrmxSettingsTree.Route runtime = TrmxSettingsTree.routeTo(PAGES + "TaiRuntimePreferencesFragment");
-        assertNotNull(runtime);
-        assertEquals(TrmxSettingsTree.Group.AI, runtime.group);
-        assertFalse(runtime.startsAtHostedPage());
-        assertEquals(2, runtime.pages.size());
-        assertEquals(PAGES + "TaiPreferencesFragment", runtime.pages.get(0).className);
+    public void theAiGroupIsTheAiFeaturesPageItself() {
+        assertEquals(PAGES + "TaiPreferencesFragment", TrmxSettingsTree.pageOf(TrmxSettingsTree.Group.AI));
+        TrmxSettingsTree.Route local = TrmxSettingsTree.routeTo(PAGES + "TaiModelCentreFragment");
+        assertNotNull(local);
+        assertEquals(TrmxSettingsTree.Group.AI, local.group);
+        assertTrue(local.startsAtHostedPage());
+        assertEquals(2, local.pages.size());
     }
 
     @Test

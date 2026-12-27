@@ -34,7 +34,7 @@
             app:title="@string/speech_model_idle_unload_title" />
     </PreferenceCategory>
 
-    <PreferenceCategory app:title="@string/settings_voice_group_cleanup">
+    <PreferenceCategory app:title="@string/tai_fn_name_tidy_dictation">
         <SwitchPreferenceCompat
             app:key="keyboard_voice_polish"
             app:title="@string/settings_keyboard_voice_polish_title"

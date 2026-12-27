@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.x11.X11Apps;
@@ -28,9 +29,9 @@ public final class FrequentApps {
 
     private FrequentApps() {}
 
-    /** Whether {@code show} has a place for {@code ref}: Terminal, Display and Assistant are not Linux apps. */
+    /** Whether {@code show} has a place for {@code ref}: never for Terminal; Display and Assistant are not Linux apps. */
     private static boolean shows(@NonNull FrequentShow show, @NonNull AppRef ref) {
-        return show == FrequentShow.ALL || X11Apps.isLinuxApp(ref);
+        return show == FrequentShow.ALL ? LauncherEntries.isOfferedByUse(ref) : X11Apps.isLinuxApp(ref);
     }
 
     /**

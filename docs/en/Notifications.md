@@ -25,8 +25,10 @@ swipe; see [The Dock](Dock.md#apps).
 <!-- asked: how do i put the notifications widget on my home screen? | my notifications widget is blank even though i have alerts | notifications widget -->
 
 On Home, the **Notifications** widget lists recent notifications ("All clear" when there are none),
-with **Clear all**. The **Media** widget shows what is playing. Both use the same notification
-access, and ask for it on the card if it is off. See [Widgets](Widgets.md).
+with **Clear all**. Its apps look as they do on Home; to give it icons of its own, tap it in
+[edit mode](Edit_Mode.md) and choose an **Icon pack**. The **Media** widget shows what is playing.
+Both use the same notification access, and ask for it on the card if it is off. See
+[Widgets](Widgets.md).
 
 ## Notification history
 <!-- asked: how do i see old notifications i already dismissed? | my notification history is not saving anything -->
@@ -56,7 +58,7 @@ launcher's **App notifications** permission under **Settings → System → Perm
 [launcherctl](LauncherCtl.md).
 
 ## The notification that keeps programs running
-<!-- asked: why does trmx show a persistent notification | my build stops when I turn the screen off | how do I hide the keeping your programs running notification -->
+<!-- asked: why does trmx show a persistent notification | what is the permanent notification for | my build stops when I turn the screen off | how do I hide the keeping your programs running notification -->
 
 While a program runs in a terminal and you leave the launcher or turn the screen off, a
 notification saying **Keeping your programs running** appears after about ten seconds. It goes when

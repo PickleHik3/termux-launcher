@@ -170,6 +170,16 @@ public final class RetroCaseSkin {
         layer(canvas, at, top + edge, height - foot - edge, lit ? c.lit : c.key, shape);
     }
 
+    /** The dark rim of a lamp that lies flat in the plastic, under it; nothing on dark plastic, where it glows enough. */
+    public void drawLampRim(@NonNull Canvas canvas, @NonNull RectF lamp, float radiusPx) {
+        RetroCase c = mCase;
+        if (c == null || c.litRim == 0 || mShare <= 0f) return;
+        float rim = EDGE_DP * mDensity;
+        mRect.set(lamp);
+        mRect.inset(-rim, -rim);
+        round(canvas, radiusPx + rim, c.litRim, 1f);
+    }
+
     /**
      * How far what is printed on a key moves from the middle of its box, px (down positive), to stand in the
      * middle of the face {@link #drawKey} draws: up from the foot, or down onto it while it is pressed.

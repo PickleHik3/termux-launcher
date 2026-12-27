@@ -84,10 +84,6 @@
     <string name="leader_not_a_key">„%1$s“ ist keine Taste, die ein Leader nutzen kann.</string>
     <string name="termux_ai_status_kept_warm">Bleibt %1$s geladen</string>
     <string name="termux_ai_status_unloads_in">Wird in %1$s entladen</string>
-    <string name="trmx_free_assistant_note_groq">Schnell, mit ein paar Hundert Anfragen am Tag.</string>
-    <string name="trmx_free_assistant_note_openrouter">Etwa 50 kostenlose Anfragen am Tag.</string>
-    <string name="trmx_free_assistant_note_nvidia">Starke Modelle. Zum Anmelden brauchst du eine Telefonnummer, die akzeptiert wird.</string>
-    <string name="trmx_free_assistant_note_google">Google kann lesen, was du sendest, und es zur Verbesserung seiner Produkte nutzen. Nicht erlaubt in der EU, in Großbritannien und der Schweiz.</string>
     <string name="file_receiver_error_content">Geteilter Inhalt kann nicht verarbeitet werden:\n\n%1$s</string>
     <string name="file_receiver_error_name">Der Dateiname ist leer</string>
     <string name="file_receiver_error_folder">Ordner %1$s kann nicht erstellt werden</string>

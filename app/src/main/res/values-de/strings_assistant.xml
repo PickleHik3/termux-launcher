@@ -21,6 +21,7 @@
     <string name="assistant_status_thinking">Denkt nach</string>
     <string name="assistant_status_responding">Antwortet</string>
     <string name="assistant_waiting">Wartet auf das Modell</string>
+    <string name="assistant_waiting_elsewhere">Ein anderer Chat wartet auf deine Antwort</string>
     <string name="assistant_stopped">Gestoppt</string>
     <string name="assistant_speed_tps">%1$s Tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>
@@ -47,6 +48,34 @@
     <string name="assistant_card_no_match">Keine passende Einstellung</string>
     <string name="assistant_card_search_settings">Einstellungen durchsuchen</string>
     <string name="assistant_card_find_setting">%1$s in den Einstellungen finden</string>
+    <string name="assistant_share_terminal">Ein Terminal teilen</string>
+    <string name="assistant_share_sent">%1$s liest, was es zeigt, und fragt, bevor es darin tippt.</string>
+    <string name="assistant_share_none">Kein weiteres Terminal ist offen.</string>
+    <string name="assistant_share_chip">%1$s · %2$s</string>
+    <string name="assistant_share_stop">%1$s nicht mehr teilen</string>
+    <string name="assistant_terminal">Terminal des Assistenten</string>
+    <string name="assistant_job_ask">Das im Terminal ausführen?</string>
+    <string name="assistant_job_ask_build">Workspace „%1$s“ einrichten?</string>
+    <string name="assistant_job_ask_in">Das in „%1$s“ ausführen?</string>
+    <string name="assistant_job_ask_yours">Das in deinem Terminal „%1$s“ ausführen?</string>
+    <string name="assistant_job_sent">Die Ausgabe wird an %1$s gesendet.</string>
+    <string name="assistant_job_run">Ausführen</string>
+    <string name="assistant_job_refuse">Nicht ausführen</string>
+    <string name="assistant_job_allow_chat">Für diesen Chat erlauben</string>
+    <string name="assistant_job_open">Im Workspace öffnen</string>
+    <string name="assistant_job_go">Zu „%1$s“ wechseln</string>
+    <string name="assistant_job_show">Anzeigen</string>
+    <string name="assistant_job_hide">Ausblenden</string>
+    <string name="assistant_job_failed">Fehlgeschlagen mit Code %1$d</string>
+    <string name="assistant_job_refused">Nicht ausgeführt</string>
+    <plurals name="assistant_job_ran">
+        <item quantity="one">%1$d Befehl ausgeführt</item>
+        <item quantity="other">%1$d Befehle ausgeführt</item>
+    </plurals>
+    <string name="assistant_status_asking">Wartet auf deine Antwort</string>
+    <string name="assistant_status_working">Arbeitet im Terminal</string>
+    <string name="assistant_away_working">Bin dabei</string>
+    <string name="assistant_away_done">Antwort ansehen</string>
     <string name="assistant_code">Code</string>
     <string name="assistant_copied">Kopiert</string>
     <string name="assistant_cutoff">Ältere Nachrichten sieht das Modell nicht mehr</string>
@@ -147,4 +176,24 @@
     <string name="assistant_no_chats_body">Chats bleiben auf diesem Handy, bis du sie löschst.</string>
     <string name="assistant_no_results_title">Keine Chats passen zu „%1$s“</string>
     <string name="assistant_no_results_body">Gesucht wird in Titeln und Nachrichten.</string>
+    <string name="assistant_missed_question">Was habe ich verpasst?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d neue Benachrichtigung</item>
+        <item quantity="other">%1$d neue Benachrichtigungen</item>
+    </plurals>
+    <string name="assistant_missed_since">Seit %1$s</string>
+    <string name="assistant_missed_offer">Zusammenfassen</string>
+    <string name="assistant_missed_nothing">Nichts wartet auf dich.</string>
+    <string name="assistant_missed_none">Es gibt keine neuen Benachrichtigungen.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">Und %1$d weitere App: %2$s</item>
+        <item quantity="other">Und %1$d weitere Apps: %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">Zum Zusammenfassen braucht der Launcher Zugriff auf Benachrichtigungen.</string>
+    <string name="assistant_missed_ask">Deine Benachrichtigungen an %1$s senden?</string>
+    <string name="assistant_missed_ask_note">Es liest sie, um sie zusammenzufassen. Anmeldecodes werden verborgen.</string>
+    <string name="assistant_missed_send">Senden</string>
+    <string name="assistant_missed_keep">Nicht senden</string>
+    <string name="assistant_missed_kept">Deine Benachrichtigungen werden nicht an %1$s gesendet und können dort nicht zusammengefasst werden.</string>
+    <string name="assistant_missed_change">Ändern</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.termux.app.chrome;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -49,6 +50,25 @@ public class RetroCaseTest {
                     reads(at + ", a lit key", worn.litInk, worn.lit, 4.3);
                     reads(at + ", a display", worn.displayInk, worn.display, 4.5);
                 }
+            }
+        }
+    }
+
+    /** On cream or white plastic the pale lamps all but vanished, and the pane in use could not be told. */
+    @Test
+    public void aLampOnLightPlasticStandsInARimThatShows() {
+        for (PaneRetroStyle style : PaneRetroStyle.values()) {
+            if (!style.usesCrt()) continue;
+            for (int panel : PANELS) {
+                RetroCase worn = RetroCase.of(style, panel, PRIMARIES[1]);
+                String at = style + " on " + Integer.toHexString(panel);
+                if (!worn.light) {
+                    assertEquals(at + " needs none", 0, worn.litRim);
+                    continue;
+                }
+                reads(at + ", the rim on the plastic", worn.litRim, worn.bed, 3);
+                reads(at + ", the rim in the well", worn.litRim, worn.well, 3);
+                reads(at + ", the rim round the lamp of a CRT", worn.litRim, RetroCase.of(PaneRetroStyle.CRT, panel, 0).lit, 3);
             }
         }
     }

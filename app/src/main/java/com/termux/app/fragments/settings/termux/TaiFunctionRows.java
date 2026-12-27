@@ -22,9 +22,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What the Model Centre's Functions, Installed and Get models segments say, decided from the
+ * What AI features' rows and the Local model page's segments say, decided from the
  * policy, the resolver and each function's {@link TaiFeaturePlan} (tai-device-tiers spec §4.2): the
- * device header, one row per function with how it runs and why, "Used by" and the delete warning, the fit line and the
+ * device header, where a function runs, how and why, "Used by" and the delete warning, the fit line and the
  * grouping of the catalogue. No Android types, so the wording rules are unit tested; the words
  * themselves come through {@link Labels}, which the fragment backs with string resources.
  */
@@ -33,7 +33,7 @@ final class TaiFunctionRows {
 
     private static final long GIB = 1024L * 1024L * 1024L;
     private static final String VISION = "-vision";
-    /** The order of the Functions rows. */
+    /** The features, in the order AI features lists them. */
     static final List<TaiFunction> ROW_FUNCTIONS = Collections.unmodifiableList(Arrays.asList(
         TaiFunction.ASSISTANT, TaiFunction.VOICE_TYPING, TaiFunction.TIDY_DICTATION, TaiFunction.READ_ALOUD,
         TaiFunction.APP_CATEGORIES, TaiFunction.EMBEDDINGS));
@@ -47,9 +47,9 @@ final class TaiFunctionRows {
         RULES_ONLY, RAW_TEXT, OFF,
         /** "Not set · Add a model". */
         NOT_SET,
-        /** "Remote · %s". */
+        /** "Online · %s". */
         REMOTE,
-        /** "Set up a remote model". */
+        /** "Set up an online model". */
         REMOTE_SETUP,
         GPU, CPU,
         FIT_FITS, FIT_ROOM, FIT_BIGGER,
@@ -63,10 +63,9 @@ final class TaiFunctionRows {
         DELETE_IN_USE,
         /** "%1$s: %2$s". */
         DELETE_LINE,
-        LEVEL_LIGHT, LEVEL_POLISHED,
         /** The feature load plan's line: "%1$s× faster". */
         PLAN_FASTER,
-        /** Why the plan is what it is: "Your choice", "Measured on this phone", "Suggested for this phone", "Remote · your provider". */
+        /** Why the plan is what it is: "Your choice", "Measured on this phone", "Suggested for this phone", "Online · your service". */
         PLAN_REASON_PICK, PLAN_REASON_MEASURED, PLAN_REASON_DEFAULT, PLAN_REASON_REMOTE,
         /** The one-tap offer of a faster setup than the pick: "Use %1$s: %2$s× faster on this phone". */
         PLAN_OFFER
@@ -76,7 +75,7 @@ final class TaiFunctionRows {
     interface Labels {
         @NonNull String text(@NonNull Msg msg, @NonNull Object... args);
 
-        /** "Default model", "Voice typing", .... */
+        /** "Assistant", "Dictation", .... */
         @NonNull String functionName(@NonNull TaiFunction function);
 
         /** The model's name as people read it; a {@code -vision} id and the file are the same name. */
@@ -103,50 +102,7 @@ final class TaiFunctionRows {
         return join(parts, " · ");
     }
 
-    // ----------------------------------------------------------------------------- function rows
-
-    /** One Functions row. */
-    static final class FunctionRow {
-        @NonNull final TaiFunction function;
-        @NonNull final String name;
-        /** The pick and where it runs: "Automatic (Gemma 4 E2B) · GPU", "Rules only", "Not set · Add a model". */
-        @NonNull final String summary;
-        /** "May close apps running in the background" belongs under the row. */
-        final boolean warnBackground;
-        /** Tidy dictation's level ("Polished"), else empty; shown at the end of the title. */
-        @NonNull final String badge;
-        /** Why the plan is what it is: "Your choice", "Measured on this phone", .... */
-        @NonNull final String reason;
-        /** "Check how it runs on this phone": the feature's model was never checked and the offer not yet taken. */
-        final boolean offerCheck;
-
-        FunctionRow(@NonNull TaiFunction function, @NonNull String name, @NonNull String summary,
-                    boolean warnBackground, @NonNull String badge, @NonNull String reason) {
-            this(function, name, summary, warnBackground, badge, reason, false);
-        }
-
-        private FunctionRow(@NonNull TaiFunction function, @NonNull String name, @NonNull String summary,
-                            boolean warnBackground, @NonNull String badge, @NonNull String reason, boolean offerCheck) {
-            this.function = function;
-            this.name = name;
-            this.summary = summary;
-            this.warnBackground = warnBackground;
-            this.badge = badge;
-            this.reason = reason;
-            this.offerCheck = offerCheck;
-        }
-
-        /** This row with the feature check offer shown or not. */
-        @NonNull
-        FunctionRow withOffer(boolean offer) {
-            return offer == offerCheck ? this : new FunctionRow(function, name, summary, warnBackground, badge, reason, offer);
-        }
-
-        @NonNull
-        String signature() {
-            return function + "|" + name + "|" + summary + "|" + warnBackground + "|" + badge + "|" + reason + "|" + offerCheck;
-        }
-    }
+    // ----------------------------------------------------------------------------- what a function uses
 
     /**
      * Each function's {@link TaiFeaturePlan} over a set of picks: the live plans in the fragment
@@ -156,30 +112,29 @@ final class TaiFunctionRows {
         @NonNull TaiFeaturePlan plan(@NonNull TaiFunction function, @NonNull TaiFunctionModels models);
     }
 
-    /**
-     * The rows for the functions, each read from its feature load plan, so a row says what a load
-     * does; image generation has none (spec §3.6). {@code tidyLevel} is the stored cleanup level
-     * ({@code light} or {@code polished}).
-     */
+    /** Where a feature's answers come from, in one word at the end of its row. */
+    enum RunsOn {
+        LOCAL, ONLINE,
+        /** No model, but the feature still does its part by rules. */
+        RULES,
+        OFF, NOT_SET
+    }
+
     @NonNull
-    static List<FunctionRow> functionRows(@NonNull TaiFunctionModels models, @NonNull Planner planner,
-                                          @NonNull Labels labels, @Nullable String tidyLevel) {
-        List<FunctionRow> rows = new ArrayList<>();
-        for (TaiFunction function : ROW_FUNCTIONS) {
-            TaiFeaturePlan plan = planner.plan(function, models);
-            String badge = "";
-            if (function == TaiFunction.TIDY_DICTATION) {
-                badge = labels.text("light".equals(tidyLevel) ? Msg.LEVEL_LIGHT : Msg.LEVEL_POLISHED);
-            }
-            rows.add(new FunctionRow(function, labels.functionName(function), summary(plan, labels),
-                plan.warnBackground, badge, reason(plan, labels)));
+    static RunsOn runsOn(@NonNull TaiFeaturePlan plan) {
+        if (plan.isRemote()) return RunsOn.ONLINE;
+        if (plan.where == TaiFeaturePlan.Where.ON_DEVICE && plan.requestModel() != null) return RunsOn.LOCAL;
+        switch (plan.without) {
+            case RULES_ONLY: return RunsOn.RULES;
+            case RAW_TEXT:
+            case OFF: return RunsOn.OFF;
+            default: return RunsOn.NOT_SET;
         }
-        return rows;
     }
 
     /**
      * What a plan reads as: "Automatic (Gemma 4 E2B) · GPU", "Gemma 4 E4B · CPU · 1.6× faster" for a
-     * pick, "Remote · gpt-x", "Rules only", "Raw text", "Off", or "Not set · Add a model" when nothing
+     * pick, "Online · gpt-x", "Rules only", "Raw text", "Off", or "Not set · Add a model" when nothing
      * is usable. Where it runs is said for the chat functions; the others always run on the CPU.
      */
     @NonNull
@@ -209,10 +164,12 @@ final class TaiFunctionRows {
 
     /**
      * Why the plan is what it is (decision 10): the user's pick ("Your choice"), a measurement on this
-     * phone, the phone's default ("Suggested for this phone"), or the remote routing.
+     * phone, the phone's default ("Suggested for this phone"), or the remote routing. Empty while
+     * nothing serves the feature: there is no choice to explain.
      */
     @NonNull
     static String reason(@NonNull TaiFeaturePlan plan, @NonNull Labels labels) {
+        if (runsOn(plan) == RunsOn.NOT_SET) return "";
         Msg reason;
         if (plan.isRemote()) {
             reason = plan.whereReason == TaiFeaturePlan.Reason.PICK ? Msg.PLAN_REASON_PICK : Msg.PLAN_REASON_REMOTE;
@@ -280,7 +237,7 @@ final class TaiFunctionRows {
         return modelId.endsWith(VISION) ? modelId.substring(0, modelId.length() - VISION.length()) : modelId;
     }
 
-    /** "Used by: Default model, Tidy dictation", or empty when no function uses the model. */
+    /** "Used by: Assistant, Tidy dictation", or empty when no function uses the model. */
     @NonNull
     static String usedByLine(@NonNull List<TaiFunction> functions, @NonNull Labels labels) {
         Set<String> names = functionNames(functions, labels);
@@ -300,7 +257,7 @@ final class TaiFunctionRows {
         return out;
     }
 
-    /** "For: Default model, Tidy dictation": what a catalogue model can serve; empty for none. */
+    /** "For: Assistant, Tidy dictation": what a catalogue model can serve; empty for none. */
     @NonNull
     static String forLine(@NonNull TaiTierPolicy.Env env, @NonNull ModelInfo info, @NonNull Labels labels) {
         Set<String> names = functionNames(servedBy(env, info), labels);

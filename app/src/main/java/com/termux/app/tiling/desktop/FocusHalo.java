@@ -7,7 +7,7 @@ import androidx.annotation.ColorInt;
  * ({@code chrome.UnderLight}) catching the edge and spilling a few dp past it, in the accent.
  * Rings of {@link #RING_DP}, each a share {@link #FALLOFF} of the one inside it, hug the rounded
  * outline; it shows wherever the focus cue does ({@link FocusRim#cueStrength}), a tile's only.
- * Pure arithmetic; the page's strip draws it beneath its panes, so a neighbour's glass stays over
+ * Pure arithmetic; the page draws it beneath its panes, so a neighbour's glass stays over
  * it.
  */
 public final class FocusHalo {

@@ -104,6 +104,45 @@ public class AssistantComposerTest {
     }
 
     @Test
+    public void aSharedTerminalStandsOverTheFieldAndIsTakenBackThere() {
+        AssistantComposer c = composer();
+        int[] taken = {-1};
+        c.setListener(new AssistantComposer.Listener() {
+            @Override public void onSend(String text) { }
+            @Override public void onStop() { }
+            @Override public void onMic() { }
+            @Override public void onCancelDictation() { }
+            @Override public void onDoneDictation() { }
+            @Override public void onFieldFocused(boolean focused) { }
+            @Override public void onUnshare(int index) { taken[0] = index; }
+        });
+        String stop = c.getContext().getString(com.termux.R.string.assistant_share_stop, "~/site");
+        java.util.List<OpenTerminal> shared = java.util.Collections.singletonList(new OpenTerminal(
+            new com.termux.terminal.TerminalSession("/bin/bash", "/", new String[0], new String[0], 10, null), "~/site", 2, null));
+        c.setShares(false, shared);
+        org.junit.Assert.assertNull("No model that could see it", button(c, com.termux.R.string.assistant_share_terminal));
+        org.junit.Assert.assertNull(find(c, stop));
+        for (AssistantComposer.Screen screen : AssistantComposer.Screen.values()) {
+            c.setScreen(screen);
+            c.setShares(true, shared);
+            layout(c, dp(c, 358));
+            View share = button(c, com.termux.R.string.assistant_share_terminal);
+            assertEquals(dp(c, 44), share.getWidth());
+            assertTrue(onScreenTop(c, find(c, stop)) < onScreenTop(c, c.field()));
+        }
+        find(c, stop).performClick();
+        assertEquals(0, taken[0]);
+        c.setShares(true, java.util.Collections.emptyList());
+        org.junit.Assert.assertNull(find(c, stop));
+    }
+
+    private static int onScreenTop(View root, View v) {
+        int top = 0;
+        for (View at = v; at != root; at = (View) at.getParent()) top += at.getTop();
+        return top;
+    }
+
+    @Test
     public void sendIsEnabledOnlyWithText() {
         AssistantComposer c = composer();
         c.setScreen(AssistantComposer.Screen.COMPOSING);

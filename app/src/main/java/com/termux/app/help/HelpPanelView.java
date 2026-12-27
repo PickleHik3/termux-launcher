@@ -76,6 +76,9 @@ public final class HelpPanelView extends FrameLayout {
     /** The stack the last render drew, so the page can redraw itself when only it changed. */
     private HelpNavigation navigation;
     private PageKind place = PageKind.TERMINAL;
+    /** The guide section on show, for the toolbar's title. */
+    @androidx.annotation.Nullable private com.termux.app.assistant.PaletteGuide.Page guide;
+    @androidx.annotation.Nullable private String guideId;
     /** The glossary's own filter. It is not the search query and does not outlive the page. */
     private String termFilter = "";
     private int panelWidth = -1;
@@ -163,6 +166,9 @@ public final class HelpPanelView extends FrameLayout {
             case TOPIC:
                 topicPage(frame);
                 break;
+            case GUIDE:
+                guidePage(frame);
+                break;
             default:
                 homePage();
                 break;
@@ -186,6 +192,7 @@ public final class HelpPanelView extends FrameLayout {
     }
 
     private String headerTitle(HelpNavigation.Frame frame) {
+        if (frame.screen == HelpNavigation.Screen.GUIDE && guide != null) return guide.heading;
         if (frame.screen == HelpNavigation.Screen.TOPIC) {
             HelpTopics.Entry entry = HelpTopics.entry(frame.id);
             if (entry != null) return text.get(entry.titleRes);
@@ -341,6 +348,53 @@ public final class HelpPanelView extends FrameLayout {
     }
 
     // ---- one topic ---------------------------------------------------------------------------
+
+    /** One section of the user guide, which is written in English. */
+    private void guidePage(HelpNavigation.Frame frame) {
+        // Read once a section: the page is drawn again on each return to it.
+        if (guide == null || !frame.id.equals(guideId))
+            guide = com.termux.app.assistant.PaletteGuide.markdown(getContext(), frame.id);
+        guideId = frame.id;
+        if (guide == null) {
+            body.addView(style.body(string(R.string.help_topic_unavailable)));
+            return;
+        }
+        if (!guide.above.isEmpty()) body.addView(style.sectionLabel(guide.above));
+        com.termux.app.assistant.AssistantMarkdown.Style inline =
+            new com.termux.app.assistant.AssistantMarkdown.Style(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(style.textColor(), 20),
+                style.textColor(), style.accent, android.graphics.Typeface.MONOSPACE);
+        for (com.termux.app.assistant.AssistantMarkdown.Block block
+            : com.termux.app.assistant.AssistantMarkdown.parse(guide.markdown)) {
+            if (block.kind == com.termux.app.assistant.AssistantMarkdown.Kind.CODE) {
+                body.addView(style.command(block.text), style.stacked(style.dp(8)));
+                continue;
+            }
+            boolean heading =
+                block.kind == com.termux.app.assistant.AssistantMarkdown.Kind.HEADING;
+            boolean item =
+                block.kind == com.termux.app.assistant.AssistantMarkdown.Kind.LIST_ITEM;
+            // The guide wraps its lines by hand; the page wraps them by its own width.
+            android.text.SpannableStringBuilder copy = new android.text.SpannableStringBuilder(
+                com.termux.app.assistant.AssistantMarkdown.inline(
+                    block.text.replace('\n', ' '), inline));
+            TextView view = heading ? style.groupLabel("") : style.body("");
+            if (item) {
+                String marker = block.marker + " ";
+                copy.insert(0, marker);
+                // Wrapped lines start where the words after the marker do.
+                copy.setSpan(new android.text.style.LeadingMarginSpan.Standard(0,
+                        Math.round(view.getPaint().measureText(marker))),
+                    0, copy.length(), android.text.Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
+            }
+            view.setText(copy);
+            if (item) view.setPadding(style.dp(12 * block.level), view.getPaddingTop(), 0,
+                view.getPaddingBottom());
+            view.setLinkTextColor(style.accent);
+            view.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+            body.addView(view);
+        }
+    }
 
     private void topicPage(HelpNavigation.Frame frame) {
         // By id alone: a topic reads on every place, and the page says nothing about whether its

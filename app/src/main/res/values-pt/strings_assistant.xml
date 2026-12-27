@@ -21,6 +21,7 @@
     <string name="assistant_status_thinking">Raciocínio</string>
     <string name="assistant_status_responding">Respondendo</string>
     <string name="assistant_waiting">Esperando o modelo</string>
+    <string name="assistant_waiting_elsewhere">Outro chat aguarda sua resposta</string>
     <string name="assistant_stopped">Parado</string>
     <string name="assistant_speed_tps">%1$s tok/s</string>
     <string name="assistant_speed_seconds">%1$s s</string>
@@ -47,6 +48,35 @@
     <string name="assistant_card_no_match">Nenhuma configuração encontrada</string>
     <string name="assistant_card_search_settings">Buscar nas Configurações</string>
     <string name="assistant_card_find_setting">Encontrar %1$s nas Configurações</string>
+    <string name="assistant_share_terminal">Compartilhar um terminal</string>
+    <string name="assistant_share_sent">%1$s lê o que ele mostra e pergunta antes de digitar nele.</string>
+    <string name="assistant_share_none">Nenhum outro terminal está aberto.</string>
+    <string name="assistant_share_chip">%1$s · %2$s</string>
+    <string name="assistant_share_stop">Parar de compartilhar %1$s</string>
+    <string name="assistant_terminal">Terminal do Assistente</string>
+    <string name="assistant_job_ask">Executar isto no terminal?</string>
+    <string name="assistant_job_ask_build">Montar o Workspace “%1$s”?</string>
+    <string name="assistant_job_ask_in">Executar isto em “%1$s”?</string>
+    <string name="assistant_job_ask_yours">Executar isto no seu terminal “%1$s”?</string>
+    <string name="assistant_job_sent">O que ele imprimir é enviado para %1$s.</string>
+    <string name="assistant_job_run">Executar</string>
+    <string name="assistant_job_refuse">Não executar</string>
+    <string name="assistant_job_allow_chat">Permitir neste chat</string>
+    <string name="assistant_job_open">Abrir no Workspace</string>
+    <string name="assistant_job_go">Ir para “%1$s”</string>
+    <string name="assistant_job_show">Mostrar</string>
+    <string name="assistant_job_hide">Ocultar</string>
+    <string name="assistant_job_failed">Falhou com o código %1$d</string>
+    <string name="assistant_job_refused">Não executado</string>
+    <plurals name="assistant_job_ran">
+        <item quantity="one">%1$d comando executado</item>
+        <item quantity="many">%1$d comandos executados</item>
+        <item quantity="other">%1$d comandos executados</item>
+    </plurals>
+    <string name="assistant_status_asking">Aguardando sua resposta</string>
+    <string name="assistant_status_working">Trabalhando no terminal</string>
+    <string name="assistant_away_working">Trabalhando nisso</string>
+    <string name="assistant_away_done">Ver a resposta</string>
     <string name="assistant_code">Código</string>
     <string name="assistant_copied">Copiado</string>
     <string name="assistant_cutoff">As mensagens mais antigas estão fora do que o modelo consegue ver</string>
@@ -148,4 +178,26 @@
     <string name="assistant_no_chats_body">Os chats ficam neste celular até você excluí-los.</string>
     <string name="assistant_no_results_title">Nenhum chat corresponde a “%1$s”</string>
     <string name="assistant_no_results_body">A busca olha títulos e mensagens.</string>
+    <string name="assistant_missed_question">O que eu perdi?</string>
+    <plurals name="assistant_missed_new">
+        <item quantity="one">%1$d notificação nova</item>
+        <item quantity="many">%1$d notificações novas</item>
+        <item quantity="other">%1$d notificações novas</item>
+    </plurals>
+    <string name="assistant_missed_since">Desde %1$s</string>
+    <string name="assistant_missed_offer">Resumir</string>
+    <string name="assistant_missed_nothing">Nada está esperando por você.</string>
+    <string name="assistant_missed_none">Não há notificações novas.</string>
+    <plurals name="assistant_missed_more">
+        <item quantity="one">E mais %1$d app: %2$s</item>
+        <item quantity="many">E mais %1$d apps: %2$s</item>
+        <item quantity="other">E mais %1$d apps: %2$s</item>
+    </plurals>
+    <string name="assistant_missed_no_access">O launcher precisa de acesso às notificações para resumi-las.</string>
+    <string name="assistant_missed_ask">Enviar suas notificações para %1$s?</string>
+    <string name="assistant_missed_ask_note">Ele as lê para resumir. Códigos de login ficam ocultos.</string>
+    <string name="assistant_missed_send">Enviar</string>
+    <string name="assistant_missed_keep">Não enviar</string>
+    <string name="assistant_missed_kept">Suas notificações não são enviadas para %1$s, então não dá para resumi-las.</string>
+    <string name="assistant_missed_change">Mudar</string>
 </resources>

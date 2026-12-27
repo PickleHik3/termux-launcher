@@ -22,22 +22,13 @@ public final class BotBand {
     public static final float CELL_MIN_DP = 2.5f;
     private static final double STEP_DP = 0.25;
 
-    /** The answer: both numbers in dp, zero when there is no bot. Compare with {@link #sameAs}. */
+    /** The answer: both numbers in dp, zero when there is no bot. */
     public static final class Result {
         public float bandDp;
         public float cellDp;
 
         public boolean visible() {
             return bandDp > 0f && cellDp > 0f;
-        }
-
-        public boolean sameAs(Result o) {
-            return o != null && bandDp == o.bandDp && cellDp == o.cellDp;
-        }
-
-        public void set(Result o) {
-            bandDp = o.bandDp;
-            cellDp = o.cellDp;
         }
     }
 

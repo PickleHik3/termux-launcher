@@ -266,10 +266,10 @@ if [ "$push" = 1 ] && [ -z "$held" ]; then
         echo "cut no drop from it before that. What stood in the way:"
         tail -5 "$STATE.out"
     fi
-    read -r tests url <<< "$(scripts/unit-tests-status.sh --branch "$here")"
+    read -r tests url about <<< "$(scripts/unit-tests-status.sh --branch "$here")"
     case "$tests" in
-        red) echo "CI's unit tests or lint are RED on $here: $url (read it before the next merge)" ;;
-        green) echo "CI's unit tests were green on $here at their last finished run" ;;
+        red) echo "CI's unit tests or lint are RED on $here $about: $url (read it before the next merge)" ;;
+        green) echo "CI's unit tests were green on $here $about" ;;
     esac
     close_issues
 else

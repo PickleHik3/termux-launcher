@@ -19,10 +19,12 @@ import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.FrequentShow;
+import com.termux.app.controlbar.dock.MediaLook;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
+import com.termux.app.launcher.LauncherEntries;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.surfaces.EditSurfaceLook;
@@ -220,8 +222,41 @@ final class DockThingCards {
             azOption(context, apps, controller, spot);
         }
         if (item.block() == DockBlock.FREQUENT_APPS) frequentApps(context, column, controller);
+        if (item.block() == DockBlock.MEDIA) nowPlaying(context, run(context, column), controller, spot, item, editMode);
         // The deck draws its plane and reflections on any row, the top one included.
         if (item.block() == DockBlock.PINNED_APPS) lookOptions(context, run(context, column), controller);
+    }
+
+    /**
+     * Now playing's own rows: on one line its title scrolls or stands with its buttons, and behind the
+     * scrolling title the sound's bars may move; at any size it may go away while nothing plays.
+     */
+    private static void nowPlaying(@NonNull Context context, @NonNull LinearLayout group,
+                                   @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
+                                   @NonNull DockItem item, @NonNull DockThings.EditMode editMode) {
+        MediaLook look = item.media();
+        if (item.height() <= 1) {
+            LinearLayout segment = DockEditorLook.row(context, group, context.getString(R.string.dock_navigation_look), true);
+            DockEditorLook.chip(context, segment, context.getString(R.string.dock_media_title), look.title(),
+                v -> controller.setMediaLook(spot, controller.mediaLook(spot).withTitle(true)));
+            DockEditorLook.chip(context, segment, context.getString(R.string.dock_media_buttons), !look.title(),
+                v -> controller.setMediaLook(spot, controller.mediaLook(spot).withTitle(false)));
+        }
+        if (item.height() <= 1 && look.title()) {
+            switchRow(context, group, R.string.dock_media_bars, R.string.dock_media_bars_note, look.bars(), (button, checked) -> {
+                if (!checked) {
+                    controller.setMediaLook(spot, controller.mediaLook(spot).withBars(false));
+                    return;
+                }
+                // On only once the microphone may be heard: a switch that is on moves the bars.
+                editMode.askMicrophone(allowed -> {
+                    if (allowed) controller.setMediaLook(spot, controller.mediaLook(spot).withBars(true));
+                    else button.setChecked(false);
+                });
+            });
+        }
+        switchRow(context, group, R.string.dock_media_hides, R.string.dock_media_hides_note, look.hides(), (button, checked) ->
+            controller.setMediaLook(spot, controller.mediaLook(spot).withHides(checked)));
     }
 
     /** The Frequent apps' own rows: which apps it shows, then the hidden ones, each a tap from coming back. */
@@ -240,6 +275,8 @@ final class DockThingCards {
         for (LauncherAppEntry entry : catalogue.getAllApps()) {
             String id = entry.appRef.stableId();
             if (entry.label == null || !catalogue.frequentHiddenApps().isHidden(id)) continue;
+            // Terminal, hidden while it could still be shown here, has nothing to come back to.
+            if (!LauncherEntries.isOfferedByUse(entry.appRef)) continue;
             if (group == null) {
                 groupLabel(context, column, R.string.dock_frequent_hidden);
                 group = DockEditorLook.capsuleRows(context, column);
@@ -271,6 +308,9 @@ final class DockThingCards {
         com.termux.app.editmode.RowCapsules.header(label);
         column.addView(label);
     }
+
+    /** The air over and under a switch's label and the line that says more, dp. */
+    private static final int NOTE_ROW_AIR_DP = 8;
 
     /** A group heading's text, sp, its air above, and its inset to stand over the rows' text, dp. */
     private static final int GROUP_LABEL_SP = 13;
@@ -331,13 +371,30 @@ final class DockThingCards {
     /** A switch row on an item's card: its words, then the switch at the row's end. */
     static void switchRow(@NonNull Context context, @NonNull LinearLayout group, int words, boolean on,
                                   @NonNull android.widget.CompoundButton.OnCheckedChangeListener changed) {
+        switchRow(context, group, words, 0, on, changed);
+    }
+
+    /** As above with a line under the label that says more, {@code note}; 0 for none. */
+    private static void switchRow(@NonNull Context context, @NonNull LinearLayout group, int words, int note, boolean on,
+                                  @NonNull android.widget.CompoundButton.OnCheckedChangeListener changed) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8));
         String said = context.getString(words);
-        row.addView(DockEditorLook.text(context, said, 15),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View label = DockEditorLook.text(context, said, 15);
+        if (note != 0) {
+            LinearLayout both = new LinearLayout(context);
+            both.setOrientation(LinearLayout.VERTICAL);
+            int air = DockEditorLook.dp(context, NOTE_ROW_AIR_DP);
+            both.setPadding(0, air, 0, air);
+            both.addView(label);
+            TextView more = com.termux.app.editmode.EditRows.KIT.note(context);
+            more.setText(note);
+            both.addView(more);
+            label = both;
+        }
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         com.google.android.material.materialswitch.MaterialSwitch toggle = EditSurfaceLook.newSwitch(context);
         toggle.setChecked(on);
         toggle.setContentDescription(said);

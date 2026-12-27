@@ -737,4 +737,16 @@ public class DockEditTest {
         DockLayouts off = ok(DockEdit.setAzStrip(on, terminal, 0, false));
         assertFalse(DockEdit.hasAzStrip(off.of(terminal), 0));
     }
+
+    @Test
+    public void nowPlayingsLookGoesWithTheItemWhereverItIsMoved() {
+        com.termux.app.controlbar.dock.MediaLook look = com.termux.app.controlbar.dock.MediaLook.ADDED.withBars(true);
+        DockLayouts layouts = DockLayouts.linked(layout(DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.added(DockBlock.MEDIA, 0, 4 * C)))), base().of(T));
+        DockEdit.Result set = DockEdit.setMediaLook(layouts, H, DockEdit.Spot.of(0, 0, 0), look);
+        assertTrue(set.message(), set.isOk());
+        DockEdit.Result moved = DockEdit.move(set.layouts(), H, DockEdit.Spot.of(0, 0, 0), 0, 0, 5 * C, 0);
+        assertTrue(moved.message(), moved.isOk());
+        assertEquals(look, DockEdit.itemAt(moved.layouts().of(H), moved.spot()).media());
+    }
 }

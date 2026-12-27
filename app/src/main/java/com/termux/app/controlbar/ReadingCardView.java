@@ -148,6 +148,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         /** The More page opened or closed: the processes are listed only while it is open. */
         default void onProcesses(boolean open) { }
 
+        /** The Media tab came in front of the open popover, or left it. */
+        default void onMediaShown(boolean shown) { }
+
         /** Whether the weather waits for the phone's location to be allowed. */
         default boolean weatherNeedsLocation() { return false; }
 
@@ -1204,8 +1207,9 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     }
 
     /**
-     * The pages' frame: as tall as the tallest overview (or Media). Every overview and the More page
-     * are then made that tall, so each page's foot stands at the same place.
+     * The pages' frame: as tall as the tallest overview (or Media). Every page is then made that tall,
+     * so each page's foot stands at the same place; Media no taller than the card shows without
+     * scrolling (a phone on its side), so its buttons stay in sight.
      */
     private final class Pages extends FrameLayout {
         Pages(@NonNull Context context) {
@@ -1218,6 +1222,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             int childWidth = MeasureSpec.makeMeasureSpec(Math.max(0, width - getPaddingLeft()
                 - getPaddingRight()), MeasureSpec.EXACTLY);
             int unbounded = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            // The card scrolls, so the spec is unbounded; its size is still what the scroller shows of this.
+            int shown = MeasureSpec.getSize(heightMeasureSpec) - getPaddingTop() - getPaddingBottom();
             int tallest = 0;
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
@@ -1228,8 +1234,13 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             int exact = MeasureSpec.makeMeasureSpec(tallest, MeasureSpec.EXACTLY);
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
-                if (child == mMedia || child.getVisibility() == GONE) continue;
-                if (child == mMore.root || child.getMeasuredHeight() != tallest) child.measure(childWidth, exact);
+                if (child.getVisibility() == GONE) continue;
+                if (child == mMedia) {
+                    int height = Math.max(child.getMeasuredHeight(), Math.min(tallest, shown));
+                    child.measure(childWidth, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+                } else if (child == mMore.root || child.getMeasuredHeight() != tallest) {
+                    child.measure(childWidth, exact);
+                }
             }
             setMeasuredDimension(width, tallest + getPaddingTop() + getPaddingBottom());
         }
@@ -1641,10 +1652,17 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         updateLive();
     }
 
+    /** Whether the Media page was on screen when the bar was last told ({@link Listener#onMediaShown}). */
+    private boolean mMediaShown;
+
     /** The Media tab is live (bars capturing, times moving) only while it is open, chosen and playing. */
     private void updateLive() {
         TopPaneMediaState media = TopPaneFeed.getMedia();
-        mMedia.setLive(isOpen() && mTab == StatusPopoverPage.MEDIA_TAB && media != null && media.playing);
+        boolean shown = isOpen() && mTab == StatusPopoverPage.MEDIA_TAB && media != null;
+        mMedia.setLive(shown && media.playing);
+        if (shown == mMediaShown) return;
+        mMediaShown = shown;
+        mListener.onMediaShown(shown);
     }
 
     @Override
@@ -1709,11 +1727,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         if (packageName.isEmpty()) return null;
         if (!packageName.equals(mMediaIconPackage)) {
             mMediaIconPackage = packageName;
-            try {
-                mMediaIcon = getContext().getPackageManager().getApplicationIcon(packageName);
-            } catch (Exception e) {
-                mMediaIcon = null;
-            }
+            mMediaIcon = com.termux.app.launcher.icon.PackageIcons.artwork(getContext(), packageName);
         }
         return mMediaIcon;
     }

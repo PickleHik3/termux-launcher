@@ -57,7 +57,6 @@ public class SettingsRegistryScreensTest {
         "tai_advanced_preferences.xml",
         "tai_api_preferences.xml",
         "tai_remote_preferences.xml",
-        "tai_runtime_preferences.xml",
         "terminal_clipboard_preferences.xml",
         "terminal_preferences.xml",
         "terminal_text_preferences.xml",

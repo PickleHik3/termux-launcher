@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trmx_edition_card_title">Prueba la nueva edición Trmx</string>
+    <string name="trmx_edition_card_line_nix">El mismo launcher, con los paquetes de Termux en lugar de Nix. Se instala junto a esta, así que puedes probarla antes de cambiar.</string>
+    <string name="trmx_edition_card_line_vaj">El mismo launcher, con los paquetes de Termux. Se instala junto a esta, así que puedes probarla antes de cambiar.</string>
+    <string name="trmx_edition_card_retires_nix">La edición Nix termina con la versión 2.0 y no recibirá actualizaciones después.</string>
+    <string name="trmx_edition_card_retires_vaj">La edición VAJ termina con la versión 2.0 y no recibirá actualizaciones después. Sus paquetes ya no reciben correcciones de seguridad.</string>
+    <string name="trmx_edition_card_dismiss">Descartar</string>
+    <string name="trmx_edition_card_open">Probar Trmx</string>
+</resources>

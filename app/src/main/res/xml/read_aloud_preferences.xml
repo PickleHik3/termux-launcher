@@ -1,11 +1,15 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <!-- The voice and speed Read aloud, tai speak and the API use when a request names none, and a
-         sample to hear them. The model itself comes from the Model centre's Speech segment. -->
+         sample to hear them. The model row takes the place of the first one once a voice model is here. -->
     <Preference
         app:key="speech_output_missing"
         app:title="@string/speech_output_missing_title"
         app:summary="@string/speech_output_missing_summary"
+        app:persistent="false"/>
+    <Preference
+        app:key="speech_output_model"
+        app:title="@string/speech_output_model_title"
         app:persistent="false"/>
     <Preference
         app:key="speech_output_voice"

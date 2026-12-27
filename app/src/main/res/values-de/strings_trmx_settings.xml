@@ -10,7 +10,7 @@
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Fenster, Terminals und Linux-Apps</string>
     <string name="trmx_settings_group_ai">KI-Funktionen</string>
-    <string name="trmx_settings_group_ai_summary">Modelle auf dem Gerät, Diktat, Vorlesen und Leistungstests</string>
+    <string name="trmx_settings_group_ai_summary">Online- und lokale Modelle und was sie nutzt</string>
     <string name="trmx_settings_group_keyboard">Tastatur &amp; Eingabe</string>
     <string name="trmx_settings_group_keyboard_summary">Tastaturen, Zusatztasten und Diktat</string>
     <string name="trmx_settings_group_system">System</string>
@@ -57,7 +57,6 @@
     <string name="trmx_settings_fonts_summary">Die Schrift, mit der Terminals zeichnen</string>
     <string name="trmx_settings_tool_colours_summary">Farben für Programme mit eigenem Design</string>
     <string name="trmx_settings_graphics_summary">Schnelleres Zeichnen für Linux-Apps</string>
-    <string name="trmx_settings_on_device_ai_summary">Modelle, Laufzeit, lokale API und Vorlesen</string>
     <string name="trmx_settings_keyboard_style_summary">Design, Tastenfarben und Schrift</string>
     <string name="trmx_settings_display_input_summary">Wie Tastatur und Touch in einer Linux-App arbeiten</string>
     <string name="trmx_settings_icon_pack_title">Symbolpaket</string>

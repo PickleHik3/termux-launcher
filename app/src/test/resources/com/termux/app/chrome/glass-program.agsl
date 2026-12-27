@@ -88,6 +88,9 @@ float sdRoundRect(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + float2(r, r);
     return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0, 0.0))) - r;
 }
+float2 turnDir() {
+    return uPose.xy / max(length(uPose.xy), 1.0e-5);
+}
 float2 rectNormal(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + float2(r, r);
     float2 outside = max(q, float2(0.0, 0.0));
@@ -203,7 +206,7 @@ half4 main(float2 fragCoord) {
     float2 sampleCoord = fragCoord - nb * shiftG;
     if (turned) {
         float faceT = min(uDepth * sizeK * sizeShare, hs * kSlabHold);
-        sampleCoord = sampleCoord - normalize(uPose.xy) * min(faceT * uPose.w, uPoseLight.w);
+        sampleCoord = sampleCoord - turnDir() * min(faceT * uPose.w, uPoseLight.w);
     }
     if (scaled) {
         sampleCoord = center + (sampleCoord - center) / uPoseLight.x;
@@ -322,7 +325,7 @@ half4 main(float2 fragCoord) {
             lin = lin * keep + float3(white);
         }
         if (turned && uGlint.w > 0.0) {
-            float2 gd = normalize(uPose.xy);
+            float2 gd = turnDir();
             float2 gq = p - uGlint.xy;
             float ga = dot(gq, gd) / uGlint.z;
             float gc = dot(gq, float2(-gd.y, gd.x)) / (3.0 * uGlint.z);

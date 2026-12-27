@@ -10,7 +10,7 @@
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Janelas, terminais e apps Linux</string>
     <string name="trmx_settings_group_ai">Recursos de IA</string>
-    <string name="trmx_settings_group_ai_summary">Modelos no aparelho, ditado, leitura em voz alta e testes</string>
+    <string name="trmx_settings_group_ai_summary">Modelos online e locais, e o que os usa</string>
     <string name="trmx_settings_group_keyboard">Teclado e entrada</string>
     <string name="trmx_settings_group_keyboard_summary">Teclados, teclas extras e ditado</string>
     <string name="trmx_settings_group_system">Sistema</string>
@@ -57,7 +57,6 @@
     <string name="trmx_settings_fonts_summary">A fonte usada nos terminais</string>
     <string name="trmx_settings_tool_colours_summary">Cores para programas com tema próprio</string>
     <string name="trmx_settings_graphics_summary">Desenho mais rápido para apps Linux</string>
-    <string name="trmx_settings_on_device_ai_summary">Modelos, execução, API local e leitura em voz alta</string>
     <string name="trmx_settings_keyboard_style_summary">Tema, cores das teclas e tipo de letra</string>
     <string name="trmx_settings_display_input_summary">Como o teclado e o toque funcionam em um app Linux</string>
     <string name="trmx_settings_icon_pack_title">Pacote de ícones</string>

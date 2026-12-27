@@ -2140,7 +2140,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The name of the Workspace in front; null on Home or when it has none. */
     @Nullable
     public String frontName() {
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return isWorkspaceInFront() ? workspaceName(currentLevel()) : null;
+    }
+
+    /** The name Workspace {@code number} goes by; null when it has none or is gone. */
+    @Nullable
+    public String workspaceName(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
         if (workspace != null && workspace.isDisplayPlace())
             return mView.getContext().getString(com.termux.R.string.display_place_name);
         return workspace == null ? null : workspace.name();
@@ -2581,7 +2587,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!mDestroyed) openTerminal();
     }
 
-    /** Starts Android's own shell, for a terminal whose setup or login shell is broken. */
+    /** Starts a shell that is not the user's own, for a terminal whose setup or login shell is broken. */
     public interface FailsafeShells {
         /** Whether one may start now: it needs no setup, so also after one that failed. */
         boolean ready();
@@ -2604,6 +2610,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mFailsafePanes.put(openTiled(shellSpec(null)), shells);
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
+    }
+
+    /**
+     * Starts one of {@code shells} in the pane of {@code ended}, whose own shell could not start: the
+     * pane keeps its place, its size and the focus. False when no pane here shows it.
+     */
+    public boolean restartPane(@NonNull TerminalSession ended, @NonNull FailsafeShells shells) {
+        long id = paneOfShell(ended);
+        TerminalPaneController panes = mHost.panes();
+        if (mDestroyed || id == TilingStack.NO_PANE || panes == null || !shells.ready()) return false;
+        TerminalPaneController.Window hosted = panes.hostedFloatFor(HostedOwner.workspacePane(id));
+        mShells.remove(id);
+        mFailsafePanes.put(id, shells);
+        if (hosted != null) panes.removeWindow(hosted);
+        mHost.killShell(ended);
+        // The same pane again, with another shell to give the keyboard to.
+        if (mFollowedPane == id) mFollowedPane = TilingStack.NO_PANE;
+        focusChanged();
+        return true;
     }
 
     /**
@@ -2829,6 +2854,65 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (pane.kind() != PaneKind.SHELL || id < first) return true;
         TerminalSession shell = shellOf(id);
         return shell != null && shell.getLastTypedUptimeMs() > 0L && (!asked || runsProgram(shell));
+    }
+
+    /**
+     * Makes {@code shell} the next pane of the Workspace {@code uid}: it takes half of the largest tile there,
+     * or a window of its own where no tile has room. 0 for a new Workspace, called {@code name}. The place in
+     * front stays, and the focus in that Workspace. Its uid; 0, with nothing opened, when it is gone.
+     */
+    public long addTo(long uid, @NonNull TerminalSession shell, @NonNull String name) {
+        int number = uid == 0L ? mStack.workspaceCount() : numberOf(uid);
+        TilingWorkspace workspace = mDestroyed ? null : mStack.workspace(number);
+        if (workspace == null || shell.mHandle == null || claimsShell(shell)) return 0L;
+        if (mView.isResizingGap()) endDragOnChange();
+        Windows.Metrics metrics = metrics();
+        Windows.State windows = uid == 0L ? Windows.State.EMPTY : windowsOf(workspace, metrics);
+        TilingPane kept = workspace.focusedPane();
+        long roomiest = TilingStack.NO_PANE;
+        float most = 0f;
+        for (Windows.Placed at : Windows.arrange(windows, metrics).placed) {
+            float room = (at.right - at.left) * (at.bottom - at.top);
+            if (room <= most || Windows.split(windows, at.id, SPLIT_PROBE, goesBeside(false, windows, metrics, at.id), metrics) == null) continue;
+            most = room;
+            roomiest = at.id;
+        }
+        long id = switchedOn(mStack.openIn(Place.workspace(number), PaneSpec.shell(shell.getCwd()), false));
+        mShells.put(id, shell.mHandle);
+        borrowSize(shell);
+        Windows.State split = roomiest == TilingStack.NO_PANE ? null
+            : Windows.split(windows, roomiest, id, goesBeside(false, windows, metrics, roomiest), metrics);
+        if (split == null) split = Windows.newWindow(windows, id);
+        if (kept != null && mStack.focusInWorkspace(kept.id())) split = Windows.focus(split, kept.id());
+        mWindows.put(workspace, split);
+        if (uid == 0L) mStack.renameWorkspace(number, name);
+        focusChanged();
+        return workspace.uid();
+    }
+
+    /**
+     * Where {@code shell}'s text begins on screen, into {@code text}, and the upper right terminal of its
+     * Workspace, below what lies over its top, into {@code corner}; false while that Workspace is not in front.
+     */
+    public boolean onScreen(@NonNull TerminalSession shell, @NonNull android.graphics.Rect text, @NonNull android.graphics.Rect corner) {
+        TilingWorkspace workspace = !mDestroyed && isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        TerminalPaneController panes = mHost.panes();
+        boolean here = false;
+        corner.setEmpty();
+        int[] at = new int[2];
+        for (TilingPane pane : workspace == null || panes == null ? new ArrayList<TilingPane>() : workspace.panes()) {
+            TerminalSession each = shellOf(pane.id());
+            TerminalView view = panes.getViewForSession(each);
+            if (view == null || !view.isLaidOut() || !view.isShown() || view.mEmulator == null) continue;
+            view.getLocationOnScreen(at);
+            int right = at[0] + view.getWidth(), bottom = at[1] + view.getHeight(), top = at[1] + view.getTextTopInsetPx();
+            if (each == shell) {
+                here = true;
+                text.set(at[0] + view.getPointX(0), at[1] + view.getPointY(view.getTopRow()), right, bottom);
+            }
+            if (corner.isEmpty() || top < corner.top || top == corner.top && at[0] > corner.left) corner.set(at[0], top, right, bottom);
+        }
+        return here;
     }
 
     /** When the focused terminal was last typed in, on the {@code uptimeMillis} clock, or 0. */

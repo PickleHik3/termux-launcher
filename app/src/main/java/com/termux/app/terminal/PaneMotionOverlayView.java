@@ -53,6 +53,8 @@ public final class PaneMotionOverlayView extends View {
     private final CursorTarget mCursorTarget = new CursorTarget();
     private boolean mCursorTargetValid;
     private boolean mCursorFrameScheduled;
+    /** Whether the last frame left a trail under way. */
+    private boolean mCursorTrailFlying;
     /**
      * Whether the move in flight started in another pane: drawn in the box of the two panes'
      * visible clips, not in one pane.
@@ -223,6 +225,7 @@ public final class PaneMotionOverlayView extends View {
     }
 
     private void stopCursorTrailFrames() {
+        mCursorTrailFlying = false;
         if (mCursorFrameScheduled) {
             Choreographer.getInstance().removeFrameCallback(mFrameCallback);
             mCursorFrameScheduled = false;
@@ -301,7 +304,13 @@ public final class PaneMotionOverlayView extends View {
             invalidate();
         }
         boolean styleLive = updateStyleEffects(now, moved);
-        if (needsFrame || styleLive) requestCursorTrailFrame();
+        mCursorTrailFlying = needsFrame || styleLive;
+        if (mCursorTrailFlying) requestCursorTrailFrame();
+    }
+
+    /** Whether a trail is still on its way to the cursor. */
+    public boolean isCursorTrailFlying() {
+        return mCursorTrailFlying;
     }
 
     /**
