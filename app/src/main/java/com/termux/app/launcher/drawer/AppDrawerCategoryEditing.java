@@ -344,7 +344,7 @@ final class AppDrawerCategoryEditing {
             })
             .setNeutralButton(R.string.app_drawer_category_review_later, null)
             .show();
-        AppDrawerCategoryMovesDialog.keepButtonsWhole(dialog);
+        AppDrawerCategoryMovesDialog.keepWhole(dialog);
     }
 
     @NonNull

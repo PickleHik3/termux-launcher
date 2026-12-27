@@ -477,7 +477,7 @@ final class CategorySuggestDialogs {
         }
         CharSequence[] rows = new CharSequence[changes.size()];
         for (int i = 0; i < rows.length; i++) rows[i] = describe(context, list, changes.get(i));
-        return builder
+        AlertDialog dialog = builder
             .setTitle(R.string.app_drawer_category_suggest_review_title)
             .setMultiChoiceItems(rows, ticked, (d, which, isChecked) -> ticked[which] = isChecked)
             .setPositiveButton(R.string.app_drawer_category_suggest_apply, (d, which) -> {
@@ -488,6 +488,8 @@ final class CategorySuggestDialogs {
             })
             .setNegativeButton(android.R.string.cancel, (d, which) -> go(null))
             .show();
+        AppDrawerCategoryMovesDialog.keepWhole(dialog);
+        return dialog;
     }
 
     private static void apply(@NonNull Context context, @NonNull List<Change> accepted) {

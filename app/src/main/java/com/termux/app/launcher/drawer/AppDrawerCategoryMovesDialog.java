@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ListAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -100,16 +101,20 @@ public final class AppDrawerCategoryMovesDialog {
         for (int i = 0; i < rows.getCount(); i++)
             if (rows.isEnabled(i)) view.setItemChecked(i, ticked[rows.moveAt(i)]);
         offerMove(dialog, ticked);
-        keepButtonsWhole(dialog);
+        keepWhole(dialog);
         return dialog;
     }
 
     /**
-     * A long list leaves stacked buttons (long words, large text) a strip that hides the last one: the
+     * Keeps the last row and the last button of a dialog with ticks in sight.
+     *
+     * <p>A long list leaves stacked buttons (long words, large text) a strip that hides the last one: the
      * panel they scroll in is told their whole height, and the list scrolls instead. Told again when the
-     * dialog is laid out anew, as after a turn. Call after {@code show}.
+     * dialog is laid out anew, as after a turn. Call right after {@code show}.
      */
-    static void keepButtonsWhole(@NonNull AlertDialog dialog) {
+    public static void keepWhole(@NonNull AlertDialog dialog) {
+        ListView list = dialog.getListView();
+        if (list != null && !(list.getAdapter() instanceof Rows)) list.setAdapter(new WholeRows(list.getAdapter()));
         Button last = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
         if (last == null) return;
         LinearLayout bar = (LinearLayout) last.getParent();
@@ -132,6 +137,42 @@ public final class AppDrawerCategoryMovesDialog {
         for (boolean tick : ticked) any |= tick;
         Button move = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         if (move != null) move.setEnabled(any);
+    }
+
+    /**
+     * A row leaves room for its tick only once it knows its direction, which it asks its parent. The list
+     * measures rows that have none yet, so one that wraps for the tick counted as a line less, and the
+     * last row was cut.
+     */
+    @NonNull
+    private static View measuredWhole(@NonNull View row, @NonNull ViewGroup parent) {
+        row.setLayoutDirection(parent.getLayoutDirection());
+        return row;
+    }
+
+    /** The dialog's own rows with ticks, each {@link #measuredWhole}. */
+    private static final class WholeRows extends BaseAdapter {
+        private final ListAdapter rows;
+
+        WholeRows(@NonNull ListAdapter rows) {
+            this.rows = rows;
+        }
+
+        @Override public int getCount() {
+            return rows.getCount();
+        }
+
+        @Override public Object getItem(int position) {
+            return rows.getItem(position);
+        }
+
+        @Override public long getItemId(int position) {
+            return rows.getItemId(position);
+        }
+
+        @Override public View getView(int position, @Nullable View reused, @NonNull ViewGroup parent) {
+            return measuredWhole(rows.getView(position, reused, parent), parent);
+        }
     }
 
     /** A review's rows: the doubtful moves under "Check these", then the rest; no headings without doubt. */
@@ -194,7 +235,7 @@ public final class AppDrawerCategoryMovesDialog {
                 : com.google.android.material.R.layout.mtrl_alert_select_dialog_multichoice, parent, false));
             if (row < 0) view.setText(-row);
             else view.setText(describe(parent.getContext(), list, moves.get(row)));
-            return view;
+            return measuredWhole(view, parent);
         }
     }
 
