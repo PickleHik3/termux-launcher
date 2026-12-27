@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Trmx edition's launcher icon as it looks in a drawer, for the card that introduces it
+     (TrmxEditionCard): the mark of ic_foreground on the icon's ground, with that edition's x. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+
+    <path
+        android:fillColor="@color/icon_accent_bg"
+        android:pathData="M20,0 H52 A20,20 0 0 1 72,20 V52 A20,20 0 0 1 52,72 H20 A20,20 0 0 1 0,52 V20 A20,20 0 0 1 20,0 Z" />
+
+    <!-- A launcher shows the middle 72 of the icon's 108. -->
+    <group
+        android:translateX="-18"
+        android:translateY="-18">
+        <group
+            android:name="mark"
+            android:pivotX="54"
+            android:pivotY="54"
+            android:scaleX="0.56"
+            android:scaleY="0.56">
+            <path
+                android:pathData="M20.8,17.9 L40.7,42.2 L20.8,63.5"
+                android:strokeWidth="7.5"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round">
+                <aapt:attr name="android:strokeColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="20" android:startY="18"
+                        android:endX="88" android:endY="88">
+                        <item android:offset="0" android:color="#13C8F5" />
+                        <item android:offset="1" android:color="#05E27C" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path
+                android:pathData="M53,31 L87.3,66.4 L87.3,88.2 L19.8,88.2"
+                android:strokeWidth="7.5"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round">
+                <aapt:attr name="android:strokeColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="20" android:startY="18"
+                        android:endX="88" android:endY="88">
+                        <item android:offset="0" android:color="#13C8F5" />
+                        <item android:offset="1" android:color="#05E27C" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path
+                android:pathData="M70.2,88.2 L70.2,75.9"
+                android:strokeWidth="7.5"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round">
+                <aapt:attr name="android:strokeColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="20" android:startY="18"
+                        android:endX="88" android:endY="88">
+                        <item android:offset="0" android:color="#13C8F5" />
+                        <item android:offset="1" android:color="#05E27C" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+        <path
+            android:pathData="M66,33 L75.6,42.6 M75.6,33 L66,42.6"
+            android:strokeWidth="4.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="34.96" android:startY="33.84"
+                    android:endX="73.04" android:endY="73.04">
+                    <item android:offset="0" android:color="#13C8F5" />
+                    <item android:offset="1" android:color="#05E27C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

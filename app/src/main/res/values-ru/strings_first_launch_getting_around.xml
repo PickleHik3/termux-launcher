@@ -11,7 +11,7 @@
     <string name="fl_around_keyboard_title">Клавиатура</string>
     <string name="fl_around_keyboard_line">Как скрыть клавиатуру и снова открыть</string>
     <string name="fl_around_keyboard_1">Убрать: нажмите ручку на верхнем краю клавиатуры.</string>
-    <string name="fl_around_keyboard_2">Вернуть: потяните вверх край, выглядывающий внизу экрана.</string>
+    <string name="fl_around_keyboard_2">Вернуть: нажмите на значок клавиатуры внизу экрана.</string>
     <string name="fl_around_hold_title">Настроить главный экран</string>
     <string name="fl_around_hold_line">Удерживайте пустое место, чтобы сменить обои, добавить виджеты или открыть плавающий терминал</string>
     <string name="fl_around_hold_edit_1">Удерживайте пустое место на главном экране: «Изменить», «Виджеты», «Обои», «Плавающий терминал» и «Настройки».</string>

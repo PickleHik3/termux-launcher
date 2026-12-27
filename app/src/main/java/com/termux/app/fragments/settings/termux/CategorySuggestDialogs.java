@@ -275,7 +275,7 @@ final class CategorySuggestDialogs {
                 go(null);
                 if (failed != null || read == null) say(failed);
                 else if (found == null) say(context.getString(R.string.app_drawer_category_suggest_unreadable));
-                else showReview(read, found);
+                else showReview(read, onOffer(context, read), found);
             });
         });
     }
@@ -297,7 +297,7 @@ final class CategorySuggestDialogs {
                 copy(page, snapshot.prompt, false);
                 showPasteBack(snapshot.prompt, R.string.app_drawer_category_suggest_title, reply -> {
                     List<Change> found = snapshot.read(reply);
-                    if (found != null) showReview(snapshot.list, found);
+                    if (found != null) showReview(snapshot.list, onOffer(context, snapshot.list), found);
                     else say(context.getString(R.string.app_drawer_category_suggest_unreadable));
                 });
             });
@@ -444,16 +444,22 @@ final class CategorySuggestDialogs {
     }
 
     /**
-     * One tick per change, all ticked; the defaults this phone has not taken yet
-     * come first. Accepting writes the new list, then asks the model where the apps go now.
+     * One tick per change, all ticked; the defaults on offer come first. Accepting writes the new
+     * list, then asks the model where the apps go now.
      */
-    static void showReview(@NonNull AppDrawerCategoryList list, @NonNull List<Change> suggested) {
+    static void showReview(@NonNull AppDrawerCategoryList list, @NonNull List<AppDrawerCategory> onOffer,
+                           @NonNull List<Change> suggested) {
         List<Change> changes = new ArrayList<>();
-        for (String slug : list.pending()) changes.add(Change.adopt(slug));
+        for (AppDrawerCategory category : onOffer) changes.add(Change.adopt(category.slug));
         changes.addAll(suggested);
         boolean[] ticked = new boolean[changes.size()];
         java.util.Arrays.fill(ticked, true);
         go(context -> review(context, list, changes, ticked));
+    }
+
+    @NonNull
+    private static List<AppDrawerCategory> onOffer(@NonNull Context context, @NonNull AppDrawerCategoryList list) {
+        return list.onOffer(category -> category.label(context.getResources()));
     }
 
     /** @param ticked the ticks so far, kept by the caller */
@@ -471,7 +477,7 @@ final class CategorySuggestDialogs {
         }
         CharSequence[] rows = new CharSequence[changes.size()];
         for (int i = 0; i < rows.length; i++) rows[i] = describe(context, list, changes.get(i));
-        return builder
+        AlertDialog dialog = builder
             .setTitle(R.string.app_drawer_category_suggest_review_title)
             .setMultiChoiceItems(rows, ticked, (d, which, isChecked) -> ticked[which] = isChecked)
             .setPositiveButton(R.string.app_drawer_category_suggest_apply, (d, which) -> {
@@ -482,6 +488,8 @@ final class CategorySuggestDialogs {
             })
             .setNegativeButton(android.R.string.cancel, (d, which) -> go(null))
             .show();
+        AppDrawerCategoryMovesDialog.keepWhole(dialog);
+        return dialog;
     }
 
     private static void apply(@NonNull Context context, @NonNull List<Change> accepted) {
@@ -493,11 +501,11 @@ final class CategorySuggestDialogs {
                 LauncherCategoryListStore list = new LauncherCategoryListStore(app);
                 // A change turned down this time is offered again; a default the person unticked is not.
                 AppDrawerCategoryList current = list.current();
-                for (String pending : current.pending()) {
+                for (AppDrawerCategory offered : onOffer(app, current)) {
                     boolean taken = false;
                     for (Change change : accepted)
-                        if (change.type == Change.Type.ADOPT && pending.equals(change.slug)) taken = true;
-                    if (!taken) current = current.declining(pending);
+                        if (change.type == Change.Type.ADOPT && offered.slug.equals(change.slug)) taken = true;
+                    if (!taken) current = current.declining(offered.slug);
                 }
                 list.write(current);
                 new LauncherCategoryEdits(app, list, new LauncherCategoryOrderStore(app),

@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.data.LauncherUsageStatsStore;
 import com.termux.shared.termux.TermuxConstants;
 
 import org.json.JSONException;
@@ -28,9 +29,9 @@ import java.util.Map;
  * <p>Queries are normalized the way {@link CommandPaletteRanking.Query} reads them (trimmed, lower
  * case, the actions-only {@code >} dropped) and point at rows by
  * {@link CommandPaletteActionStats#keyFor}. Each pick keeps a count and when it last happened, and
- * the row that leads is the one picked most for that query, its count decayed by
- * {@link com.termux.app.launcher.data.LauncherUsageStatsStore#decayedScore} the way usage is, so a
- * one-off pick of something else does not unseat a habit; recency only breaks ties. The least
+ * the row that leads is the one picked most for that query, each pick fading on its own
+ * ({@link LauncherUsageStatsStore#faded}) the way usage does, so a one-off pick of something else
+ * does not unseat a habit, nor bring an old one back; recency only breaks ties. The least
  * recently picked queries are forgotten past {@link #MAX_QUERIES}.
  *
  * <p>The book itself is pure and unit-tested; {@link Store} persists it the way the action stats
@@ -44,6 +45,7 @@ public final class CommandPaletteQueryMemory {
 
     private static final String FIELD_COUNT = "count";
     private static final String FIELD_LAST = "last";
+    private static final String FIELD_USE = "use";
 
     /** Query to its picks, in pick recency, oldest first, so eviction takes the head. */
     private final LinkedHashMap<String, LinkedHashMap<String, Pick>> mByQuery =
@@ -69,6 +71,7 @@ public final class CommandPaletteQueryMemory {
         Pick pick = picks.remove(rowKey);
         if (pick == null) pick = new Pick();
         pick.count = Math.max(0, pick.count) + 1;
+        pick.use = LauncherUsageStatsStore.faded(pick.use, pick.lastEpochMs, nowEpochMs) + 1.0;
         pick.lastEpochMs = nowEpochMs;
         picks.put(rowKey, pick);
         trim(picks, MAX_ROWS_PER_QUERY);
@@ -84,8 +87,8 @@ public final class CommandPaletteQueryMemory {
         Map<String, Remembered> out = new HashMap<>(picks.size());
         for (Map.Entry<String, Pick> pick : picks.entrySet()) {
             Pick value = pick.getValue();
-            out.put(pick.getKey(), new Remembered(com.termux.app.launcher.data
-                .LauncherUsageStatsStore.decayedScore(value.count, value.lastEpochMs, nowEpochMs),
+            out.put(pick.getKey(), new Remembered(
+                LauncherUsageStatsStore.faded(value.use, value.lastEpochMs, nowEpochMs),
                 value.lastEpochMs));
         }
         return out;
@@ -105,6 +108,7 @@ public final class CommandPaletteQueryMemory {
                     JSONObject json = new JSONObject();
                     json.put(FIELD_COUNT, pick.getValue().count);
                     json.put(FIELD_LAST, pick.getValue().lastEpochMs);
+                    json.put(FIELD_USE, pick.getValue().use);
                     picks.put(pick.getKey(), json);
                 }
                 root.put(query.getKey(), picks);
@@ -141,6 +145,8 @@ public final class CommandPaletteQueryMemory {
                     pick.count = Math.max(0, json.optInt(FIELD_COUNT, 0));
                     pick.lastEpochMs = Math.max(0L, json.optLong(FIELD_LAST, 0L));
                     if (pick.count <= 0) continue;
+                    pick.use = LauncherUsageStatsStore.validUse(
+                        json.optDouble(FIELD_USE, LauncherUsageStatsStore.useFromCount(pick.count)));
                     picks.add(new java.util.AbstractMap.SimpleEntry<>(row, pick));
                     newest = Math.max(newest, pick.lastEpochMs);
                 }
@@ -175,6 +181,8 @@ public final class CommandPaletteQueryMemory {
     private static final class Pick {
         int count;
         long lastEpochMs;
+        /** The picks as they had faded at {@link #lastEpochMs}. */
+        double use;
     }
 
     /**

@@ -20,7 +20,7 @@ import com.termux.app.page.PageKind;
 public final class HelpNavigation {
 
     /** The five things help can be showing. */
-    public enum Screen { HOME, SEARCH, GLOSSARY, TOPIC, EXPLORE }
+    public enum Screen { HOME, SEARCH, GLOSSARY, TOPIC, EXPLORE, GUIDE }
 
     /** One entry of the back stack. */
     public static final class Frame {
@@ -62,6 +62,12 @@ public final class HelpNavigation {
     public void openTopic(PageKind place, String topicId) {
         reset(place);
         stack.add(new Frame(Screen.TOPIC, topicId));
+    }
+
+    /** One section of the user guide ({@code Page.md#anchor}), with nothing under it. */
+    public void openGuide(PageKind place, String target) {
+        reset(place);
+        stack.add(new Frame(Screen.GUIDE, target));
     }
 
     // ---- moving about -------------------------------------------------------------------------

@@ -73,7 +73,7 @@ benchmarked only on the fixed list and its tuned descriptions.
 13. **Size limit.** A suggestion stops at about 16 categories in total, and folds groups of one or
     two apps into a neighbour. There is no limit on categories made by hand. (16 is the developer's
     decision of 27 December 2026, up from 14: with Devices & Home and Personalisation the defaults
-    alone are 14, which left a suggestion nothing to add.)
+    alone are 14, which left a suggestion nothing to add. Defaults still on offer count towards it.)
 14. **Order.** An accepted suggestion goes where the model places it (for example, AI near Work). A
     category you make goes last, above Other. Dragging headers to reorder works as today.
 15. **The category file.** A new `[section]` in `~/.termux/app-categories.conf` creates that
@@ -111,7 +111,9 @@ benchmarked only on the fixed list and its tuned descriptions.
     and a model answer that names Devices & Home or Personalisation file the app in Utilities
     (`AppDrawerCategoryList.place`, which also keeps AI apps in Work & School), and Utilities'
     description still names personalisation. A category you made under one of these names stays yours:
-    nothing is filed in it for you, and that default is not offered.
+    nothing is filed in it for you, and that default is not offered. Its name counts in English, US
+    spelling included, and in the phone's language. "AI" in an app's name says nothing until the AI
+    category is there.
 21. **One offer for both, after AI.** The row above the categories offers one thing at a time: the AI
     category first, then Devices & Home and Personalisation together, each app with where it is and
     where it would go. "No thanks" is for good. Apps placed by hand, or filed in a category you made,

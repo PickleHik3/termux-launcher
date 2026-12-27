@@ -1301,6 +1301,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mKeyboardPeek.invalidate();
     }
 
+    /** How much of the hairline the card shows in its mark's place on this frame ({@link KeyboardHandle#lineShare}), beside {@link #ridePeek}. */
+    void ridePeekLine(float share) {
+        mKeyboardPeek.setLineShare(share);
+    }
+
     /** The keyboard's top corners the peek card fills on this frame ({@link KeyboardHandle#peekCornersTopPx}), beside {@link #ridePeek}. */
     void ridePeekCorners(int topPx, float cornerPx) {
         mKeyboardPeek.setKeyboardCorners(topPx, cornerPx);
@@ -1327,8 +1332,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * Android's navigation ({@link KeyboardHandle#peekBottomPx}), and its band {@code bandPx} above
      * that. Read at a layout, never per frame.
      */
-    public void setKeyboardPeekFoot(int footPx, int bandPx) {
-        mKeyboardPeek.setFoot(footPx, bandPx);
+    public void setKeyboardPeekFoot(int footPx, int bandPx, int androidPx, int androidDrawnPx) {
+        mKeyboardPeek.setFoot(footPx, bandPx, androidPx, androidDrawnPx);
     }
 
     /**

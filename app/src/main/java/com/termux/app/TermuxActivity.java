@@ -2272,10 +2272,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // cutout place (#492); posted out of the dispatch, and the wall sets it only when it moved.
             v.post(this::applyHomeTopInset);
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
-            int mandatory = com.termux.app.controlbar.KeyboardHandle.gestureBottomPx(
-                insetsCompat, getResources().getDisplayMetrics().density);
-            if (mandatory != mGestureBottomPx) {
-                mGestureBottomPx = mandatory;
+            com.termux.app.controlbar.KeyboardHandle.Navigation navigation = com.termux.app.controlbar.KeyboardHandle
+                .Navigation.of(insetsCompat, getResources().getDisplayMetrics().density, mNavigation);
+            if (navigation != mNavigation) {
+                mNavigation = navigation;
                 syncControlBarPlacement();
             }
             mImeLiftPx = computeDockImeLiftPx(insetsCompat);
@@ -2940,6 +2940,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             nudgeContent.post(this::showGlassResetNudgeIfDue);
         if (nudgeContent != null && com.termux.app.setup.AppearanceResetCard.isDue(mPreferences))
             nudgeContent.post(this::showAppearanceResetCardIfDue);
+        if (nudgeContent != null && isTrmxEditionCardDue())
+            nudgeContent.post(this::showTrmxEditionCardIfDue);
         if (nudgeContent != null && com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences))
             nudgeContent.post(this::showExtraKeysMovedNoticeIfDue);
         // A permission page the setup cards sent the person to may have been answered.
@@ -3331,16 +3333,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         else resume.run();
     }
 
+    /** Whether a one-time notice that is {@code due} may come now: after the setup wizard and its cards. */
+    private boolean noticeMayShow(boolean due) {
+        return due && !isFinishing() && !isDestroyed() && !setupWizardComesFirst()
+            && (mSetupWizard == null || !mSetupWizard.isCardSheetShowing());
+    }
+
     /**
      * The upgrade nudge (appearance overhaul §6), once it is due: only on a Home page, after the
      * setup wizard and its cards, never over a terminal; else it waits for the next resume.
      */
     private void showGlassResetNudgeIfDue() {
-        if (isFinishing() || isDestroyed() || mPreferences == null) return;
-        if (!com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences)) return;
-        if (setupWizardComesFirst()) return;
-        if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
-        if (!homePageInFront()) return;
+        if (!noticeMayShow(com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences)) || !homePageInFront()) return;
         com.termux.app.setup.GlassResetNudgeCard.showIfDue(this, mPreferences, () -> {
             // Mode back to System, then the window restyled for the new glass and colours.
             String mode = com.termux.app.surfaces.GlassReset.NIGHT_MODE_DEFAULT;
@@ -3357,21 +3361,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * setup wizard and its cards, never over a terminal; else it waits for the next resume.
      */
     private void showAppearanceResetCardIfDue() {
-        if (isFinishing() || isDestroyed() || mPreferences == null) return;
-        if (!com.termux.app.setup.AppearanceResetCard.isDue(mPreferences)) return;
-        if (setupWizardComesFirst()) return;
-        if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
-        if (!homePageInFront()) return;
+        if (!noticeMayShow(com.termux.app.setup.AppearanceResetCard.isDue(mPreferences)) || !homePageInFront()) return;
         com.termux.app.setup.AppearanceResetCard.showIfDue(this, mPreferences, () -> {
             // The notice waits until the editor this opens has closed: its scrim never covers it.
             mNoticeSequence.resetCardOpened();
             openAppearanceSurface();
-        }, this::retryExtraKeysMovedNotice);
+        }, this::retryWaitingNotice);
+    }
+
+    /** Whether this is an edition that ends with 2.0 and its card for the Trmx edition was not settled yet. */
+    private boolean isTrmxEditionCardDue() {
+        return com.termux.app.setup.TrmxEditionCard.isDue(getPackageName(), mPreferences);
+    }
+
+    /**
+     * The card that introduces the Trmx edition, once it is due: after the setup wizard and its
+     * cards and the two cards about the look, and never over something open on the page.
+     */
+    private void showTrmxEditionCardIfDue() {
+        if (!noticeMayShow(isTrmxEditionCardDue()) || mOverlays.anyOpen()
+            || mNoticeSequence.extraKeysBlocked(mPicker.isOpen() || mEditMode.isOpen())
+            || !com.termux.app.setup.TrmxEditionCard.mayStandOver(useAs(), homePageInFront(),
+                com.termux.app.setup.AppearanceResetCard.isDue(mPreferences)
+                    || com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences))) return;
+        com.termux.app.setup.TrmxEditionCard.showIfDue(this, mPreferences, this::retryWaitingNotice);
     }
 
     /**
      * Home came to the front: the Appearance reset card first when it is due (settling it asks for
-     * the extra-keys notice), else the glass nudge, else the extra-keys notice.
+     * the next), else the glass nudge, else the Trmx edition's card, else the extra-keys notice.
      */
     private void showNoticesOnHomeArrival() {
         View bar = mControlBar == null ? null : mControlBar.view();
@@ -3379,12 +3397,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         switch (com.termux.app.setup.NoticeSequence.onHomeArrival(
             com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
             com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences),
+            isTrmxEditionCardDue(),
             com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences))) {
             case RESET_CARD:
                 bar.post(this::showAppearanceResetCardIfDue);
                 break;
             case GLASS_NUDGE:
                 bar.post(this::showGlassResetNudgeIfDue);
+                break;
+            case TRMX_EDITION:
+                bar.post(this::showTrmxEditionCardIfDue);
                 break;
             case EXTRA_KEYS_NOTICE:
                 bar.post(this::showExtraKeysMovedNoticeIfDue);
@@ -3397,18 +3419,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private final com.termux.app.setup.NoticeSequence mNoticeSequence =
         new com.termux.app.setup.NoticeSequence();
 
-    /** Asks again for the extra-keys notice, after the current event: Home came to the front, or the reset card was settled. */
-    private void retryExtraKeysMovedNotice() {
+    /**
+     * Asks again for the notice that waited, after the current event: the card before it was
+     * settled, or the editor that held it closed. The Trmx edition's card, then the extra-keys notice.
+     */
+    private void retryWaitingNotice() {
         View bar = mControlBar == null ? null : mControlBar.view();
-        if (bar != null && mPreferences != null
-                && com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences)) {
+        if (bar == null || mPreferences == null) return;
+        if (isTrmxEditionCardDue()) {
+            bar.post(this::showTrmxEditionCardIfDue);
+        } else if (com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences)) {
             bar.post(this::showExtraKeysMovedNoticeIfDue);
         }
     }
 
     /**
      * The one-time notice that the extra keys moved into the Dock, once it is due: the same gate
-     * as the Appearance reset card (a Home page, after the setup wizard), and never beside it.
+     * as the Appearance reset card (a Home page, after the setup wizard), and never beside it or the
+     * Trmx edition's.
      */
     private void showExtraKeysMovedNoticeIfDue() {
         if (isFinishing() || isDestroyed() || mPreferences == null) return;
@@ -3417,7 +3445,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
                 homePageInFront(),
-                com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
+                com.termux.app.setup.AppearanceResetCard.isDue(mPreferences) || isTrmxEditionCardDue(),
                 setupWizardComesFirst(),
                 mSetupWizard != null && mSetupWizard.isCardSheetShowing())) return;
         com.termux.app.setup.ExtraKeysMovedCard.showIfDue(this, mPreferences, this::openDockEditor);
@@ -9970,6 +9998,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // backdrop away rather than let it show a shifted crop until the new capture lands.
         updateWallpaperBackdrop();
         updateWindowBackgroundForCurrentSession();
+        // Last: an open drawer measures the Dock and the keyboard where this pass has put them.
+        mSheets.finishAppDrawerTurn();
     }
 
     /** True while a rotation's geometry pass is waiting for the new layout. */
@@ -12748,8 +12778,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             sEditModeCarry = null;
             releaseRecreateGateAfterWallpaper();
             if (mWidgetPaneController != null) mWidgetPaneController.onEditModeLeft();
-            // The extra-keys notice the reset card's Open or the Dock's editing held back comes now.
-            if (mNoticeSequence.onEditModeLeft()) retryExtraKeysMovedNotice();
+            // The notice the reset card's Open or the Dock's editing held back comes now.
+            if (mNoticeSequence.onEditModeLeft()) retryWaitingNotice();
             // Icon packs were applied live in edit mode (the dock followed, nothing else
             // restyled): the one full restyle comes now.
             if (mEditModeIconPackAppliedLive) {
@@ -16995,7 +17025,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mSheets.isFolderRenameActive() || isAppDrawerOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                mSheets.closeAppDrawerImmediate(reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME);
+                if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.ROTATION) mSheets.beginAppDrawerTurn();
+                else mSheets.closeAppDrawerImmediate(reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME);
             }
             @Override public void exitViews(@NonNull java.util.List<View> out) {
                 View plane = mSheets.appDrawerExitView();
@@ -26093,8 +26124,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences.getTrmxBarTools(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_TOOLS_LINUX));
     }
 
-    /** Android's mandatory bottom gesture inset, from the root's insets: the full-screen handle stands above it. */
-    private int mGestureBottomPx;
+    /** What Android holds of the screen's bottom, from the root's insets. */
+    @NonNull private com.termux.app.controlbar.KeyboardHandle.Navigation mNavigation =
+        com.termux.app.controlbar.KeyboardHandle.Navigation.NONE;
 
     /** Lays the control bar out for its form (#427); null with the bar. */
     @Nullable private com.termux.app.controlbar.ControlBarLayout mControlBarLayout;
@@ -26114,8 +26146,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mBottomKeptPx;
         }
 
-        @Override public int gestureBottomPx() {
-            return mGestureBottomPx;
+        @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Navigation navigation() {
+            return mNavigation;
         }
 
         @Override public int keyboardDownLaidOutPx() {

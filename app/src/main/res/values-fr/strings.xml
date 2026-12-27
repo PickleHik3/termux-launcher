@@ -1127,7 +1127,7 @@
     <string name="notice_program_done">%1$s a terminé</string>
     <string name="notice_program_error">%1$s s’est arrêté sur une erreur</string>
     <string name="notice_keyboard_turned_off">Clavier désactivé. La touche clavier le réactive.</string>
-    <string name="notice_keyboard_turned_off_dash">Clavier désactivé. Tirez le trait vers le haut pour le faire revenir.</string>
+    <string name="notice_keyboard_turned_off_mark">Clavier désactivé. Appuyez sur le symbole du clavier pour le rappeler.</string>
     <string name="notice_keyboard_turned_on">Clavier activé</string>
     <string name="shell_notification_channel">Messages des programmes</string>
     <string name="shell_notification_channel_description">Messages envoyés par un programme du terminal.</string>
@@ -2064,8 +2064,6 @@
     <string name="termux_app_launcher_notification_access_message">Les points utilisent l’accès aux notifications d’Android pour savoir quelles applis en ont d’effaçables. Leur contenu n’est pas utilisé pour cela.</string>
     <string name="termux_app_launcher_notification_access_enable">Ouvrir les paramètres</string>
     <string name="termux_app_launcher_notification_access_unavailable">Les paramètres d’accès aux notifications sont indisponibles sur cet appareil.</string>
-    <string name="termux_app_launcher_access_status_on">Autorisé</string>
-    <string name="termux_app_launcher_access_status_off">Action requise</string>
     <string name="termux_app_launcher_notification_access_settings_title">Accès aux notifications</string>
     <string name="termux_app_launcher_permission_settings_unavailable">Les paramètres d’autorisation sont indisponibles sur cet appareil.</string>
     <string name="termux_app_launcher_az_lock_method_off">Désactivé</string>
@@ -2820,7 +2818,7 @@
     <string name="help_topic_keyboard_action">Appuyez sur un terminal pour ouvrir le clavier ; appuyez sur sa poignée pour le ranger.</string>
     <string name="help_topic_keyboard_step1">Choisissez le clavier à ouvrir dans Paramètres, Clavier et saisie, Clavier.</string>
     <string name="help_topic_keyboard_step2">Lancez Activer/désactiver le clavier depuis la palette de commandes pour le garder fermé jusqu’à sa réactivation.</string>
-    <string name="help_topic_keyboard_back">Tirez vers le haut le bord visible au bas de l’écran pour le rappeler.</string>
+    <string name="help_topic_keyboard_back">Appuyez sur le symbole du clavier au bas de l’écran pour le rappeler.</string>
     <string name="help_topic_keyboard_aliases">clavier, afficher le clavier, masquer le clavier, activer désactiver le clavier, méthode de saisie, saisie</string>
     <string name="help_topic_keys_step1">Une touche peut envoyer une touche, armer Ctrl ou Alt, saisir du texte ou lancer une action.</string>
     <string name="help_topic_keys_step2">Maintenez une touche pour la répéter, ou pour verrouiller Ctrl ou Alt.</string>
@@ -2883,10 +2881,10 @@
     <string name="help_topic_display_keys_aliases">destination du clavier, focus, revenir, bloqué, raccourcis</string>
     <string name="help_topic_kswipe_title">Poignée du clavier</string>
     <string name="help_topic_kswipe_summary">Rangez et rappelez le clavier d’un seul geste.</string>
-    <string name="help_topic_kswipe_action">Appuyez sur la poignée en haut du clavier ou faites-la glisser pour le ranger ; appuyez sur le bord visible ou tirez-le vers le haut pour le rappeler.</string>
-    <string name="help_topic_kswipe_step1">La poignée et le bord visible sont sur les Workspaces.</string>
-    <string name="help_topic_kswipe_back">Tirez à nouveau le bord visible vers le haut pour rappeler le clavier.</string>
-    <string name="help_topic_kswipe_aliases">poignée du clavier, poignée, bord, masquer le clavier, afficher le clavier, ranger le clavier, rappeler le clavier, ouvrir le clavier, fermer le clavier, balayer</string>
+    <string name="help_topic_kswipe_action">Appuyez sur la poignée en haut du clavier ou faites-la glisser pour le ranger ; appuyez sur le symbole du clavier au bas de l’écran pour le rappeler.</string>
+    <string name="help_topic_kswipe_step1">La poignée et le symbole du clavier sont sur les Workspaces.</string>
+    <string name="help_topic_kswipe_back">Appuyez sur le symbole du clavier pour le rappeler.</string>
+    <string name="help_topic_kswipe_aliases">poignée du clavier, poignée, symbole du clavier, bord, masquer le clavier, afficher le clavier, ranger le clavier, rappeler le clavier, ouvrir le clavier, fermer le clavier, balayer</string>
     <string name="help_topic_voice_title">Dictée</string>
     <string name="help_topic_voice_summary">Dictez au lieu de taper ; votre voix devient du texte sur le téléphone.</string>
     <string name="help_topic_voice_action">Balayez Entrée vers le haut, ou appuyez sur Dictée dans le Dock, et parlez.</string>
@@ -2920,8 +2918,8 @@
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, appli de bureau, appli linux, installer une appli, graphique</string>
     <string name="help_fix_keyboard_title">Je ne peux pas saisir</string>
     <string name="help_fix_keyboard_summary">Le clavier est peut-être rangé ou désactivé, ou un autre clavier est choisi.</string>
-    <string name="help_fix_keyboard_action">Appuyez sur le bord du clavier au bas de l’écran. Si le mauvais clavier s’ouvre, vérifiez Paramètres, Clavier et saisie, Clavier.</string>
-    <string name="help_fix_keyboard_aliases">impossible de saisir, impossible d’écrire, pas de clavier, clavier absent, poignée du clavier, bord, saisie</string>
+    <string name="help_fix_keyboard_action">Appuyez sur le symbole du clavier au bas de l’écran. Si le mauvais clavier s’ouvre, vérifiez Paramètres, Clavier et saisie, Clavier.</string>
+    <string name="help_fix_keyboard_aliases">impossible de saisir, impossible d’écrire, pas de clavier, clavier absent, poignée du clavier, symbole du clavier, bord, saisie</string>
     <string name="help_fix_dock_title">Il manque quelque chose au Dock</string>
     <string name="help_fix_dock_summary">Une rangée du Dock peut n’apparaître que clavier fermé ou pendant la saisie, ou l’élément a pu être retiré.</string>
     <string name="help_fix_dock_action">Ouvrez le mode d’édition, appuyez sur le Dock, puis sur Modifier le Dock ; vérifiez la rangée ou appuyez sur Réinitialiser ce Dock.</string>
@@ -3003,7 +3001,7 @@
     <string name="help_term_editors_title">Mode d’édition</string>
     <string name="help_term_editors_definition">Maintenez une partie vide de l’accueil, appuyez sur Modifier, puis sur ce que vous voulez changer.</string>
     <string name="help_term_keyboard_swipe_title">Poignée du clavier</string>
-    <string name="help_term_keyboard_swipe_definition">Appuyez sur la poignée en haut du clavier ou faites-la glisser pour le ranger ; tirez le bord visible vers le haut pour le rappeler.</string>
+    <string name="help_term_keyboard_swipe_definition">Appuyez sur la poignée en haut du clavier ou faites-la glisser pour le ranger ; appuyez sur le symbole du clavier au bas de l’écran pour le rappeler.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">L’aspect du verre : Cristal, Givré, Teinté, Uni, Prisme ou le vôtre, Perso.</string>
     <string name="help_term_style_title">Ancré ou Flottant</string>

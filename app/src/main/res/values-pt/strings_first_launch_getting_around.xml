@@ -11,7 +11,7 @@
     <string name="fl_around_keyboard_title">Teclado</string>
     <string name="fl_around_keyboard_line">Veja como ocultar e reabrir o teclado</string>
     <string name="fl_around_keyboard_1">Fechar: toque na alça na borda superior do teclado.</string>
-    <string name="fl_around_keyboard_2">Abrir: puxe para cima a borda visível na parte de baixo da tela.</string>
+    <string name="fl_around_keyboard_2">Abrir: toque no símbolo do teclado na parte de baixo da tela.</string>
     <string name="fl_around_hold_title">Personalizar o Início</string>
     <string name="fl_around_hold_line">Segure uma parte vazia para trocar o papel de parede, adicionar widgets ou abrir um terminal flutuante</string>
     <string name="fl_around_hold_edit_1">Segure uma parte vazia do Início para Editar, Widgets, Papel de parede, Terminal flutuante e Configurações.</string>

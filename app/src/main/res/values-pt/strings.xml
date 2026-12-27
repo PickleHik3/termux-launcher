@@ -1127,7 +1127,7 @@
     <string name="notice_program_done">%1$s terminou</string>
     <string name="notice_program_error">%1$s parou com um erro</string>
     <string name="notice_keyboard_turned_off">Teclado desligado. A tecla do teclado liga de novo.</string>
-    <string name="notice_keyboard_turned_off_dash">Teclado desligado. Puxe o traço para cima para trazê-lo de volta.</string>
+    <string name="notice_keyboard_turned_off_mark">Teclado desligado. Toque no símbolo do teclado para trazê-lo de volta.</string>
     <string name="notice_keyboard_turned_on">Teclado ligado</string>
     <string name="shell_notification_channel">Mensagens de programas</string>
     <string name="shell_notification_channel_description">Mensagens que um programa no terminal envia para você.</string>
@@ -2064,8 +2064,6 @@
     <string name="termux_app_launcher_notification_access_message">Os pontos usam o acesso às notificações do Android para saber quais apps têm notificações que podem ser limpas. O conteúdo não é usado para os pontos.</string>
     <string name="termux_app_launcher_notification_access_enable">Abrir configurações</string>
     <string name="termux_app_launcher_notification_access_unavailable">As configurações de acesso às notificações não estão disponíveis neste aparelho.</string>
-    <string name="termux_app_launcher_access_status_on">Permitido</string>
-    <string name="termux_app_launcher_access_status_off">Ação necessária</string>
     <string name="termux_app_launcher_notification_access_settings_title">Acesso às notificações</string>
     <string name="termux_app_launcher_permission_settings_unavailable">As configurações de permissão não estão disponíveis neste aparelho.</string>
     <string name="termux_app_launcher_az_lock_method_off">Desligado</string>
@@ -2820,7 +2818,7 @@
     <string name="help_topic_keyboard_action">Toque em um terminal para abrir o teclado; toque na alça dele para fechá-lo.</string>
     <string name="help_topic_keyboard_step1">Escolha qual teclado abre em Configurações, Teclado e entrada, Teclado.</string>
     <string name="help_topic_keyboard_step2">Execute Ligar/desligar o teclado na paleta de comandos para mantê-lo fechado até ligar de novo.</string>
-    <string name="help_topic_keyboard_back">Puxe para cima a borda visível na parte de baixo da tela para trazê-lo de volta.</string>
+    <string name="help_topic_keyboard_back">Toque no símbolo do teclado na parte de baixo da tela para trazê-lo de volta.</string>
     <string name="help_topic_keyboard_aliases">teclado, mostrar teclado, ocultar teclado, ligar desligar teclado, método de entrada, digitação</string>
     <string name="help_topic_keys_step1">Uma tecla pode enviar uma tecla, armar Ctrl ou Alt, digitar um texto ou executar uma ação.</string>
     <string name="help_topic_keys_step2">Segure uma tecla para repeti-la, ou para travar Ctrl ou Alt.</string>
@@ -2883,10 +2881,10 @@
     <string name="help_topic_display_keys_aliases">destino do teclado, foco, voltar, preso, atalhos</string>
     <string name="help_topic_kswipe_title">Alça do teclado</string>
     <string name="help_topic_kswipe_summary">Feche e abra o teclado com um só movimento.</string>
-    <string name="help_topic_kswipe_action">Toque ou arraste a alça no topo do teclado para fechá-lo; toque ou puxe para cima a borda visível para trazê-lo de volta.</string>
-    <string name="help_topic_kswipe_step1">A alça e a borda visível ficam nos Workspaces.</string>
-    <string name="help_topic_kswipe_back">Puxe a borda visível para cima de novo para trazer o teclado de volta.</string>
-    <string name="help_topic_kswipe_aliases">alça do teclado, alça, borda, ocultar teclado, mostrar teclado, guardar teclado, trazer teclado, abrir teclado, fechar teclado, deslizar</string>
+    <string name="help_topic_kswipe_action">Toque ou arraste a alça no topo do teclado para fechá-lo; toque no símbolo do teclado na parte de baixo da tela para trazê-lo de volta.</string>
+    <string name="help_topic_kswipe_step1">A alça e o símbolo do teclado ficam nos Workspaces.</string>
+    <string name="help_topic_kswipe_back">Toque no símbolo do teclado para trazê-lo de volta.</string>
+    <string name="help_topic_kswipe_aliases">alça do teclado, alça, símbolo do teclado, borda, ocultar teclado, mostrar teclado, guardar teclado, trazer teclado, abrir teclado, fechar teclado, deslizar</string>
     <string name="help_topic_voice_title">Ditado</string>
     <string name="help_topic_voice_summary">Dite em vez de digitar; sua fala vira texto no próprio celular.</string>
     <string name="help_topic_voice_action">Deslize para cima no Enter, ou toque em Ditado no Dock, e fale.</string>
@@ -2920,8 +2918,8 @@
     <string name="help_topic_gui_apps_aliases">gui, x11, x11-repo, termux-x11, app de desktop, app linux, instalar app, gráfico</string>
     <string name="help_fix_keyboard_title">Não consigo digitar</string>
     <string name="help_fix_keyboard_summary">O teclado pode estar fechado ou desligado, ou outro teclado pode estar definido para abrir.</string>
-    <string name="help_fix_keyboard_action">Toque na borda do teclado na parte de baixo da tela. Se abrir o teclado errado, veja Configurações, Teclado e entrada, Teclado.</string>
-    <string name="help_fix_keyboard_aliases">não consigo digitar, sem teclado, teclado sumiu, alça do teclado, borda, digitação</string>
+    <string name="help_fix_keyboard_action">Toque no símbolo do teclado na parte de baixo da tela. Se abrir o teclado errado, veja Configurações, Teclado e entrada, Teclado.</string>
+    <string name="help_fix_keyboard_aliases">não consigo digitar, sem teclado, teclado sumiu, alça do teclado, símbolo do teclado, borda, digitação</string>
     <string name="help_fix_dock_title">Falta algo no Dock</string>
     <string name="help_fix_dock_summary">Uma linha do Dock pode aparecer só com o teclado fechado ou enquanto você digita, ou o item pode ter sido removido.</string>
     <string name="help_fix_dock_action">Abra o modo de edição, toque no Dock e em Editar Dock; confira a linha ou toque em Redefinir este Dock.</string>
@@ -3003,7 +3001,7 @@
     <string name="help_term_editors_title">Modo de edição</string>
     <string name="help_term_editors_definition">Segure uma parte vazia do Início, toque em Editar e toque no que quer mudar.</string>
     <string name="help_term_keyboard_swipe_title">Alça do teclado</string>
-    <string name="help_term_keyboard_swipe_definition">Toque ou arraste a alça no topo do teclado para fechá-lo; puxe para cima a borda visível para trazê-lo de volta.</string>
+    <string name="help_term_keyboard_swipe_definition">Toque ou arraste a alça no topo do teclado para fechá-lo; toque no símbolo do teclado na parte de baixo da tela para trazê-lo de volta.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">Como o vidro aparece: Cristal, Fosco, Tingido, Sólido, Prisma ou o seu Próprio.</string>
     <string name="help_term_style_title">Encaixado ou Flutuante</string>

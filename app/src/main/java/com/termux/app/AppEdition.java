@@ -35,6 +35,11 @@ public enum AppEdition {
         return TERMUX;
     }
 
+    /** Whether this edition ends with version 2.0, the Trmx edition taking its place. */
+    public boolean retires() {
+        return this == NIX || this == VAJ;
+    }
+
     /** What the release tags of the edition that ships under {@code packageName} begin with, before the {@code v}. */
     @NonNull
     public static String tagPrefix(@Nullable String packageName) {

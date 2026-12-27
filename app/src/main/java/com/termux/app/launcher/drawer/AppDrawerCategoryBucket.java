@@ -26,7 +26,7 @@ public final class AppDrawerCategoryBucket {
     }
 
     /**
-     * @param previewUsageScores per-stable-id decayed usage; when present the previews float the
+     * @param previewUsageScores per-stable-id present use; when present the previews float the
      *     most-used entries first (stable sort, so unused entries keep the source order) while the
      *     full entry list keeps the source order untouched
      */

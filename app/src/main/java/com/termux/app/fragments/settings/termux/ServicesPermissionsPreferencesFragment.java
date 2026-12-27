@@ -4,7 +4,9 @@ import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 
@@ -14,7 +16,7 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.preference.Preference;
 
 import com.termux.R;
-import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxInstaller;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.StatusActionPreference;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
@@ -32,12 +34,20 @@ public final class ServicesPermissionsPreferencesFragment extends MaterialPrefer
     private static final String STORAGE = "app_launcher_storage_access";
     private static final String WALLPAPER = "app_launcher_wallpaper_access";
     private static final int REQUEST_WALLPAPER_READ = 4713;
+    private static final int REQUEST_STORAGE = 4714;
+    private static final String STATE_STORAGE_ASKED = "storage_asked";
     private static final String NOTIFICATION_ACCESS = "app_launcher_notification_access";
     private static final String ACCESSIBILITY = "app_launcher_accessibility_lock_access";
     private static final String NOTIFICATIONS = "app_launcher_notification_settings";
     private static final String OTHER = "app_launcher_app_permissions";
 
+    /** The row sent the person to Android for the storage permission, and it was not given yet. */
+    private boolean mStorageAsked;
+    /** The permission asked for last had been refused once, so Android had one more dialog to show for it. */
+    private boolean mDialogDue;
+
     @Override public void onCreatePreferences(Bundle state, String rootKey) {
+        mStorageAsked = state != null && state.getBoolean(STATE_STORAGE_ASKED);
         Context context = getContext();
         if (context == null) return;
         setPreferencesFromResource(R.xml.services_permissions_preferences, rootKey);
@@ -55,12 +65,18 @@ public final class ServicesPermissionsPreferencesFragment extends MaterialPrefer
         super.onResume();
         if (getActivity() != null) getActivity().setTitle(R.string.settings_destination_services_permissions);
         Context context = getContext();
-        if (context != null) { configureTermuxApi(context); refresh(context); }
+        if (context == null) return;
+        configureTermuxApi(context);
+        refresh(context);
+        if (mStorageAsked && storageAllowed(context)) {
+            mStorageAsked = false;
+            TermuxInstaller.linkStorageIfMissing(context);
+        }
     }
 
     private void refresh(@NonNull Context context) {
         refreshShizuku();
-        setPermission(STORAGE, PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(context, -1, true, false));
+        setPermission(STORAGE, storageAllowed(context));
         refreshWallpaperRead(context);
         setPermission(NOTIFICATION_ACCESS, LauncherNotificationAccess.isEnabled(context));
         setOptionalPermission(ACCESSIBILITY, LauncherLockAccessibilityAccess.isEnabled(context));
@@ -104,16 +120,13 @@ public final class ServicesPermissionsPreferencesFragment extends MaterialPrefer
     }
 
     private void bindPermissionActions(@NonNull Context context) {
-        click(STORAGE, preference -> { startActivity(new Intent(context, TermuxActivity.class)
-            .setAction(TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY.ACTION_REQUEST_PERMISSIONS)); return true; });
+        click(STORAGE, preference -> { openStorageAccess(context); return true; });
         click(WALLPAPER, preference -> {
             // Once granted, the only way back out is the system screen — the app cannot revoke it.
             if (PermissionUtils.checkPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE))
-                start(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.parse("package:" + context.getPackageName())));
+                openAppDetails(context);
             else
-                requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE},
-                    REQUEST_WALLPAPER_READ);
+                askWithDialog(REQUEST_WALLPAPER_READ, Manifest.permission.READ_EXTERNAL_STORAGE);
             return true;
         });
         // The per-app detail screen only exists from API 30; older versions need the list.
@@ -125,8 +138,41 @@ public final class ServicesPermissionsPreferencesFragment extends MaterialPrefer
         click(ACCESSIBILITY, preference -> { start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return true; });
         click(NOTIFICATIONS, preference -> { start(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())); return true; });
-        click(OTHER, preference -> { start(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(Uri.parse("package:" + context.getPackageName()))); return true; });
+        click(OTHER, preference -> { openAppDetails(context); return true; });
+    }
+
+    private static boolean storageAllowed(@NonNull Context context) {
+        return PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(context, -1, true, false);
+    }
+
+    /** Android's own page for all files, where it is also taken back; its dialog on Android 10 and older. */
+    private void openStorageAccess(@NonNull Context context) {
+        mStorageAsked = !storageAllowed(context);
+        Uri app = Uri.parse("package:" + context.getPackageName());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!start(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).setData(app)))
+                start(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+        } else if (mStorageAsked) {
+            askWithDialog(REQUEST_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        } else {
+            openAppDetails(context);
+        }
+    }
+
+    private void askWithDialog(int requestCode, @NonNull String... permissions) {
+        mDialogDue = shouldShowRequestPermissionRationale(permissions[0]);
+        requestPermissions(permissions, requestCode);
+    }
+
+    private boolean openAppDetails(@NonNull Context context) {
+        return start(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.parse("package:" + context.getPackageName())));
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean(STATE_STORAGE_ASKED, mStorageAsked);
     }
 
     /**
@@ -147,7 +193,11 @@ public final class ServicesPermissionsPreferencesFragment extends MaterialPrefer
                                                      @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         Context context = getContext();
-        if (requestCode == REQUEST_WALLPAPER_READ && context != null) refreshWallpaperRead(context);
+        if (context == null || (requestCode != REQUEST_WALLPAPER_READ && requestCode != REQUEST_STORAGE)) return;
+        refreshWallpaperRead(context);
+        // Refused for good, Android answers at once and shows nothing: the app's page is where it can still be given.
+        if (grantResults.length > 0 && grantResults[0] != PackageManager.PERMISSION_GRANTED
+            && !mDialogDue && !shouldShowRequestPermissionRationale(permissions[0])) openAppDetails(context);
     }
 
     private void click(String key, Preference.OnPreferenceClickListener listener) {

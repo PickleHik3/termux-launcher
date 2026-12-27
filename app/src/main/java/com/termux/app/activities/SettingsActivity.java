@@ -92,6 +92,23 @@ public class SettingsActivity extends AppCompatActivity implements
         sLastClosedAtMs = closedAtMs;
     }
 
+    /** A setting the command palette found ({@code PaletteSettings}), walked to from the root. */
+    private static final String EXTRA_SETTING_TARGET = "settings_setting_target";
+
+    /** Settings opened on {@code target}'s setting, the pages above it under it. */
+    @NonNull
+    public static Intent settingIntent(@NonNull Context context, @NonNull String target) {
+        return SettingsDoor.plain(context).putExtra(EXTRA_SETTING_TARGET, target);
+    }
+
+    /** Once the base page is up: the pages down to the setting the Intent names, if any. */
+    private void openSettingTarget(@NonNull Intent intent) {
+        String target = intent.getStringExtra(EXTRA_SETTING_TARGET);
+        if (target == null) return;
+        getSupportFragmentManager().executePendingTransactions();
+        com.termux.app.fragments.settings.trmx.PaletteSettings.openIn(this, target);
+    }
+
     public static Intent createFragmentIntent(@NonNull Context context, @NonNull Class<? extends Fragment> fragmentClass, int titleResId) {
         Intent intent = SettingsDoor.plain(context);
         intent.putExtra(EXTRA_INITIAL_FRAGMENT, fragmentClass.getName());
@@ -227,6 +244,7 @@ public class SettingsActivity extends AppCompatActivity implements
                 && !SettingsReopenPolicy.shouldReset(sLastClosedAtMs, SystemClock.elapsedRealtime(), false);
             if (!(keepPage && restoreSavedStackIfFresh())) {
                 showInitialFragment(buildInitialFragment());
+                openSettingTarget(intent);
             }
         } else {
             restorePushedScreensBookkeeping(savedInstanceState);
@@ -357,6 +375,7 @@ public class SettingsActivity extends AppCompatActivity implements
             .replace(R.id.settings, base, screenTag(0))
             .commit();
         setTitleFromIntent(intent);
+        openSettingTarget(intent);
     }
 
     @Override
@@ -389,6 +408,7 @@ public class SettingsActivity extends AppCompatActivity implements
     static boolean isPlainEntryIntent(@NonNull Intent intent) {
         return TextUtils.isEmpty(intent.getStringExtra(EXTRA_INITIAL_FRAGMENT))
             && !intent.getBooleanExtra(EXTRA_OPEN_TAI_SETTINGS, false)
+            && intent.getStringExtra(EXTRA_SETTING_TARGET) == null
             && intent.getStringExtra(EXTRA_INITIAL_PLACE) == null
             && intent.getStringExtra(EXTRA_SCROLL_TO_KEY) == null;
     }

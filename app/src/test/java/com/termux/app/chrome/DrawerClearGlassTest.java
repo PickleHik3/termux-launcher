@@ -105,6 +105,40 @@ public class DrawerClearGlassTest {
         assertFalse(style.isPaneGlassActive());
     }
 
+    /** Turned on its side with the drawer open, the search bar's glass is as wide as the bar. */
+    @Test
+    public void theSearchBarsGlassFollowsTheBarsWidthWhenThePhoneTurns() {
+        DrawerCardGlassStyle style = cardStyle(true);
+        AppDrawerContentView drawer = new AppDrawerContentView(root.getContext());
+        drawer.setCapsule(true);
+        root.addView(drawer, new FrameLayout.LayoutParams(400, 800));
+        drawer.setSwitchGlassSource(wanted -> {
+            style.setWanted(wanted);
+            return wanted ? style : null;
+        });
+        drawer.setDrawerOpenForGlass(true);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertGlassFillsTheBar(drawer);
+
+        for (int[] size : new int[][] {{800, 400}, {400, 800}}) {
+            drawer.setLayoutParams(new FrameLayout.LayoutParams(size[0], size[1]));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertGlassFillsTheBar(drawer);
+        }
+    }
+
+    private static void assertGlassFillsTheBar(AppDrawerContentView drawer) {
+        View bar = drawer.getSearchPill();
+        View glass = drawer.getChildAt(drawer.indexOfChild(bar) - 1);
+        assertTrue(glass instanceof com.termux.app.terminal.PaneGlassBackdropView);
+        assertEquals(View.VISIBLE, glass.getVisibility());
+        android.graphics.Outline outline = new android.graphics.Outline();
+        glass.getOutlineProvider().getOutline(glass, outline);
+        android.graphics.Rect drawn = new android.graphics.Rect();
+        assertTrue(outline.getRect(drawn));
+        assertEquals(new android.graphics.Rect(0, 0, bar.getWidth(), bar.getHeight()), drawn);
+    }
+
     /**
      * A drawer that is only ready to open, before a pull or just after a close, stands on the
      * stored picture: a Live slot is taken from what is on screen, so only an open drawer asks.

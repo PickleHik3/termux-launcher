@@ -203,7 +203,7 @@ final class AppDrawerCategoryNames {
     @Nullable
     static Answer read(@NonNull String label, @NonNull String packageName, @NonNull AppDrawerCategoryList list) {
         List<String> words = words(label);
-        AppDrawerCategory whole = list.place(WHOLE_LABELS.get(String.join(" ", words)));
+        AppDrawerCategory whole = place(list, WHOLE_LABELS.get(String.join(" ", words)));
         if (whole != null) return new Answer(whole, true, 1f);
 
         Map<AppDrawerCategory, Score> scores = new LinkedHashMap<>();
@@ -240,14 +240,22 @@ final class AppDrawerCategoryNames {
             if (word == null) word = WORDS.get(words.get(i));
             if (word == null && label) word = byEnding(words.get(i));
             i = end;
-            // Words of a category the phone lacks count for the one that holds its apps.
-            AppDrawerCategory category = word == null ? null : list.place(word.category);
+            AppDrawerCategory category = word == null ? null : place(list, word.category);
             if (category == null) continue;
             Score score = scores.get(category);
             if (score == null) scores.put(category, score = new Score());
             score.points += share * (word.telling ? TELLING : HINT);
             if (label && word.telling) score.toldAt = i;
         }
+    }
+
+    /**
+     * Words of a category the phone lacks count for the one that holds its apps. Not AI's: "AI" is in the
+     * names of photo, video and chat apps, which stay where their other words put them.
+     */
+    @Nullable
+    private static AppDrawerCategory place(@NonNull AppDrawerCategoryList list, @Nullable AppDrawerCategory category) {
+        return AppDrawerCategory.AI.equals(category) && !list.has(category) ? null : list.place(category);
     }
 
     @Nullable
